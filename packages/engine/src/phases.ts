@@ -1,4 +1,4 @@
-import { addDays, mondayOf, weekdayOf, WEEKDAYS } from './dates.js';
+import { addDays, daysBetween, mondayOf, weekdayOf, WEEKDAYS } from './dates.js';
 import { PlanTooLongError, PlanTooShortError } from './errors.js';
 import {
   BUILD_PEAK_TARGET,
@@ -55,8 +55,8 @@ export function racePhases(
   warnings: Reason[];
 } {
   const key = nearestStandard(req.race.distance);
-  const { weekStarts } = planCalendar(req.startDate, req.race.date);
-  const n = weekStarts.length;
+  // Counted, not listed: a race years away must fail fast
+  const n = daysBetween(mondayOf(addDays(req.startDate, 6)), mondayOf(req.race.date)) / 7 + 1;
   const { floor, min, max } = PLAN_WEEKS[key];
   if (n < floor) throw new PlanTooShortError(n, floor);
   if (n > max) throw new PlanTooLongError(addDays(mondayOf(req.race.date), -(max - 1) * 7));

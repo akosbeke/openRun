@@ -1,4 +1,5 @@
 import { addDays, WEEKDAYS } from './dates.js';
+import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import type { Level, PlanRequest, StandardDistance, Style, Weekday } from './types.js';
@@ -128,6 +129,24 @@ for (const days of DAY_SETS)
     for (let weekday = 0; weekday < 7; weekday++)
       grid.push(request(1, days, distance, 16, weekday, undefined, false, 'comfortable', 10));
 
+// Race plans on two run days, the fewest a race plan takes
+const TWO_DAY_SETS: readonly (readonly Weekday[])[] = [
+  ['wed', 'sat'],
+  ['tue', 'sun'],
+  ['mon', 'thu'],
+];
+const twoDayCells: Cell[] = [];
+for (const level of LEVELS)
+  for (const days of TWO_DAY_SETS)
+    for (const distance of DISTANCES)
+      for (let weekday = 0; weekday < 7; weekday++)
+        for (const volumeKm of [undefined, 25]) {
+          const weeksOut = WEEKS_OUT[distance][1] as number;
+          twoDayCells.push(
+            request(level, days, distance, weeksOut, weekday, volumeKm, level > 2, 'balanced'),
+          );
+        }
+
 // Plans without a race, on the same runner shapes
 const common = { strength: bench.strength, style: bench.style };
 const CEILINGS_KM: readonly number[] = [5, 20, 40, 80, 150];
@@ -226,6 +245,15 @@ for (const level of LEVELS)
             });
           }
 
+function errorOf(req: PlanRequest): unknown {
+  try {
+    generatePlan(req);
+  } catch (e) {
+    return e;
+  }
+  return undefined;
+}
+
 function failures(cells: readonly (Cell | PlanCell)[]): string[] {
   return cells.flatMap(({ name, req }) => {
     try {
@@ -287,6 +315,29 @@ describe('generation matrix', () => {
     it('base plans hold for every sampled runner shape, open-ended or not', () => {
       expect(failures(baseCells.filter((c) => c.req.runner.level === level))).toEqual([]);
     });
+  });
+
+  it.each(DISTANCES)('%s plans hold on two run days a week', (distance) => {
+    expect(failures(twoDayCells.filter((c) => c.req.race.distance === distance))).toEqual([]);
+  });
+
+  it('rejects a race plan on one run day a week with a typed request error', () => {
+    for (const level of LEVELS)
+      for (const distance of DISTANCES) {
+        const { req } = request(
+          level,
+          ['sat'],
+          distance,
+          WEEKS_OUT[distance][1] as number,
+          5,
+          25,
+          false,
+          'balanced',
+        );
+        const e = errorOf(req);
+        expect(e).toBeInstanceOf(InvalidRequestError);
+        expect((e as InvalidRequestError).field).toBe('runner.runsPerWeek');
+      }
   });
 
   it.each(DISTANCES)('recovery after a %s holds for every sampled runner shape', (distance) => {

@@ -575,6 +575,21 @@ function runSessions(
   return { sessions, easyS, reasons, roles: finalRoles };
 }
 
+// A distance far from any standard race may have no predicted time at the runner's VDOT
+function predictedRaceS(vdot: number, distanceM: number): number {
+  try {
+    return predictRaceTimeS(vdot, distanceM);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) {
+      throw new InvalidRequestError(
+        'race.distance',
+        `has no race time at your fitness: ${e.message}`,
+      );
+    }
+    throw e;
+  }
+}
+
 function raceSession(req: RaceRequest, profile: Profile): RaceSession {
   const distanceM = distanceMetres(req.race.distance);
   return {
@@ -585,7 +600,7 @@ function raceSession(req: RaceRequest, profile: Profile): RaceSession {
     distanceM,
     ...(profile.vdot === undefined
       ? {}
-      : { targetTimeS: Math.round(predictRaceTimeS(profile.vdot, distanceM)) }),
+      : { targetTimeS: Math.round(predictedRaceS(profile.vdot, distanceM)) }),
     effort: 5,
     why: [{ code: 'RACE_DAY' }],
   };
@@ -781,13 +796,14 @@ function generateRacePlan(req: RaceRequest): Plan {
   if (conversionPace === undefined) {
     throw new InvalidRequestError('profile', 'a race plan needs a conversion pace');
   }
-  const { leadIn, weekStarts } = planCalendar(req.startDate, req.race.date);
   const canRun = req.runner.canRunContinuouslyMinutes;
   const runWalkWeeks =
     canRun !== undefined && canRun < RACE_PLAN_CONTINUOUS_MIN
       ? runWalkWeeksNeeded(canRun, RACE_PLAN_CONTINUOUS_MIN)
       : 0;
+  // racePhases rejects a plan of the wrong length before the calendar is built
   const { phases: calendarPhases, warnings: phaseWarnings } = racePhases(req, runWalkWeeks);
+  const { leadIn, weekStarts } = planCalendar(req.startDate, req.race.date);
   const earlyRace = isEarlyWeekRace(req.race.date);
   const phases = earlyRace ? taperOneWeekEarlier(calendarPhases) : calendarPhases;
   const weekPhases = weekStarts.map((_, i) => {

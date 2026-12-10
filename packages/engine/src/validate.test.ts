@@ -1,5 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { MAX_CUSTOM_DISTANCE_M, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
 import { validateRequest } from './validate.js';
 
 // Loose on purpose: tests mutate valid requests into invalid ones.
@@ -316,13 +317,23 @@ describe('validateRequest', () => {
       (r: Json) => (r.strength.availableDays = ['wed', 'wed']),
       'strength.availableDays',
     ],
+    [
+      'a race plan on one run a week',
+      (r: Json) => (r.runner.runsPerWeek = 1),
+      'runner.runsPerWeek',
+    ],
     ['race on start date', (r: Json) => (r.race.date = '2026-11-23'), 'race.date'],
     ['bad race date', (r: Json) => (r.race.date = '2027-02-30'), 'race.date'],
     ['unknown distance', (r: Json) => (r.race.distance = '15k'), 'race.distance'],
     ['customM zero', (r: Json) => (r.race.distance = { customM: 0 }), 'race.distance.customM'],
     [
       'customM too long',
-      (r: Json) => (r.race.distance = { customM: 100001 }),
+      (r: Json) => (r.race.distance = { customM: MAX_CUSTOM_DISTANCE_M + 1 }),
+      'race.distance.customM',
+    ],
+    [
+      'customM an ultra',
+      (r: Json) => (r.race.distance = { customM: 60000 }),
       'race.distance.customM',
     ],
     ['bad elevation', (r: Json) => (r.race.elevation = 'steep'), 'race.elevation'],
@@ -368,7 +379,22 @@ describe('validateRequest', () => {
     ).not.toThrow();
   });
 
+  it('accepts a race plan on the fewest runs a race needs', () => {
+    const req = mutated((r) => (r.runner.runsPerWeek = MIN_RACE_RUNS_PER_WEEK));
+    expect(validateRequest(req).runner.runsPerWeek).toBe(MIN_RACE_RUNS_PER_WEEK);
+  });
+
   describe('other kinds', () => {
+    it.each(['runWalk', 'base', 'recovery'])('accepts one run a week on a %s plan', (kind) => {
+      const req = mutated((r) => {
+        r.kind = kind;
+        r.runner.runsPerWeek = 1;
+        r.base = { ceilingKm: 30 };
+        r.recoveringFrom = { distance: 'half', date: '2026-11-23' };
+      });
+      expect(validateRequest(req).runner.runsPerWeek).toBe(1);
+    });
+
     it('accepts runWalk without extra fields', () => {
       expect(() => validateRequest(mutated((r) => (r.kind = 'runWalk')))).not.toThrow();
     });

@@ -1,6 +1,6 @@
 import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanTooLongError } from './errors.js';
 import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import {
@@ -19,6 +19,7 @@ import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
 import {
   LEVEL_LIMITS,
+  MAX_CUSTOM_DISTANCE_M,
   MAX_EASY_RUN_S,
   MIN_EASY_RUN_S,
   RECOVERY_FACTOR,
@@ -26,6 +27,7 @@ import {
   RECOVERY_MAX_EFFORT,
   RECOVERY_REST_DAYS,
   RECOVERY_WEEKS,
+  VDOT_RANGE,
 } from './tables.js';
 import { validateRequest } from './validate.js';
 import type {
@@ -43,6 +45,15 @@ import type { WeekVolume } from './volumes.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest() as RaceRequest;
+
+function errorOf(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a throw');
+}
 
 function weekOf(plan: ReturnType<typeof generatePlan>, index: number): Week {
   const w = plan.weeks.find((x) => x.index === index);
@@ -123,6 +134,33 @@ describe('generatePlan', () => {
         expect(s.templateId).toBe('run-walk');
       }
     }
+  });
+
+  it('rejects a race centuries away without building its calendar', () => {
+    const t = performance.now();
+    expect(() => generatePlan({ ...bench, race: { ...bench.race, date: '9999-06-01' } })).toThrow(
+      PlanTooLongError,
+    );
+    expect(performance.now() - t).toBeLessThan(100);
+  });
+
+  it('plans the longest custom race for the slowest runner it accepts', () => {
+    const plan = generatePlan({
+      ...bench,
+      fitness: { results: [{ distanceM: 5000, timeS: 3190, date: bench.startDate }] },
+      race: { ...bench.race, distance: { customM: MAX_CUSTOM_DISTANCE_M } },
+    });
+    expect(plan.profile.vdot).toBeLessThan(VDOT_RANGE.min + 1);
+    const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
+    expect(race?.kind === 'race' && race.targetTimeS).toBeGreaterThan(0);
+  });
+
+  it('names the race distance when no race time can be predicted for it', () => {
+    const e = errorOf(() =>
+      generatePlan({ ...bench, race: { ...bench.race, distance: { customM: 100 } } }),
+    );
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('race.distance');
   });
 
   it('hands over a valid recovery request for the race', () => {

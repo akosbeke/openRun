@@ -67,6 +67,14 @@ describe('racePhases', () => {
     }
   });
 
+  it('rejects a race centuries away without walking its calendar', () => {
+    const t = performance.now();
+    expect(() => racePhases(raceRequest('2026-11-23', '9999-06-20', 'marathon'), 0)).toThrow(
+      PlanTooLongError,
+    );
+    expect(performance.now() - t).toBeLessThan(50);
+  });
+
   it('puts run/walk weeks first, then build, peak and taper', () => {
     const { phases, warnings } = racePhases(raceRequest('2026-11-23', '2027-01-31', '5k'), 5);
     expect(phases).toEqual([

@@ -7,6 +7,7 @@ import { weekOfReason } from './reasons.js';
 import { diffPlans, extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
 import type { Level, Plan, PlanRequest, RunSession, Session, Week, Weekday } from './types.js';
 
+type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest();
 const benchPlan = generatePlan(bench);
 
@@ -242,6 +243,16 @@ describe('recalibrate', () => {
   it('rejects a result that leaves no week to recalibrate', () => {
     const e = errorOf(() => recalibrate(benchPlan, { ...result, date: '2027-01-24' }));
     expect((e as InvalidRequestError).field).toBe('result.date');
+  });
+
+  it('names the race distance when the new result leaves the race without a predicted time', () => {
+    const plan = generatePlan({
+      ...bench,
+      race: { ...(bench as RaceRequest).race, distance: { customM: 300 } },
+    });
+    const e = errorOf(() => recalibrate(plan, { ...result, timeS: 900 }));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('race.distance');
   });
 
   it('rejects a malformed result', () => {

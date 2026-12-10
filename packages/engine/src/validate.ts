@@ -18,6 +18,7 @@ import {
   MAX_TEXT_LENGTH,
   MAX_WEEKLY_VOLUME_KM,
   MIN_BASE_WEEKS,
+  MIN_RACE_RUNS_PER_WEEK,
   RUNS_PER_WEEK_RANGE,
   STRENGTH_SESSIONS_RANGE,
   VDOT_RANGE,
@@ -262,6 +263,9 @@ export function validateRequest(req: unknown): PlanRequest {
   };
 
   if (kind === 'race') {
+    if (common.runner.runsPerWeek < MIN_RACE_RUNS_PER_WEEK) {
+      fail('runner.runsPerWeek', `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`);
+    }
     const race = object(r.race, 'race');
     const raceDate = race.date as string;
     const raceDay = date(raceDate, 'race.date');

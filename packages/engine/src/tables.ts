@@ -41,7 +41,8 @@ export const AGE_RANGE = { min: 10, max: 100 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;
-export const MAX_CUSTOM_DISTANCE_M = 100_000;
+// Custom race distances stop short of ultras, which the engine does not plan for.
+export const MAX_CUSTOM_DISTANCE_M = 50_000;
 export const MIN_BASE_WEEKS = 4;
 export const MAX_BASE_WEEKS = 52;
 export const MAX_WEEKLY_VOLUME_KM = 300;
@@ -56,6 +57,8 @@ export const MAX_RESULT_TIME_S = 172_800;
 export const MAX_TEXT_LENGTH = 500;
 export const LEVEL_RANGE = { min: 1, max: 5 } as const;
 export const RUNS_PER_WEEK_RANGE = { min: 1, max: 7 } as const;
+// A race plan needs a run besides the race in race week, so one run a week is too few.
+export const MIN_RACE_RUNS_PER_WEEK = 2;
 export const STRENGTH_SESSIONS_RANGE = { min: 0, max: 4 } as const;
 export const HR_ZONE_COUNT = 5;
 
