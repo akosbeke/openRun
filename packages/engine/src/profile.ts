@@ -52,7 +52,7 @@ export function buildProfile(req: PlanRequest): { profile: Profile; warnings: Re
       vdotEstimated: !result,
       paces: paceZones(vdot),
       planBy,
-      conversionPace: paceAtFraction(vdot, CONVERSION_PACE_FRACTION),
+      conversionPace: req.fitness.conversionPace ?? paceAtFraction(vdot, CONVERSION_PACE_FRACTION),
       ...hr,
     },
     warnings,

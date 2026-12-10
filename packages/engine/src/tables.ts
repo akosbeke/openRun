@@ -46,6 +46,7 @@ export const MIN_BASE_WEEKS = 4;
 export const MAX_BASE_WEEKS = 52;
 export const MAX_WEEKLY_VOLUME_KM = 300;
 export const MAX_LONGEST_RUN_KM = 100;
+export const MAX_CONVERSION_PACE_S = 1200;
 export const MAX_CEILING_KM = 250;
 export const MAX_CONTINUOUS_MINUTES = 600;
 export const MAX_RESULT_DISTANCE_M = 100_000;
@@ -254,6 +255,8 @@ export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
 };
 // An open-ended base plan is generated this many weeks at a time.
 export const BASE_OPEN_ENDED_WEEKS = 12;
+// extendPlan adds one block of this many weeks to an open-ended base plan.
+export const BASE_EXTEND_WEEKS = 4;
 // Easy-day variants of base plans, one a week in this order; they are not quality sessions.
 export const BASE_EASY_VARIANTS: readonly TemplateId[] = [
   'easy-strides',

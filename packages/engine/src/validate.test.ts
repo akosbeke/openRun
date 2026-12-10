@@ -67,6 +67,33 @@ describe('validateRequest', () => {
     expect(({} as Json).polluted).toBeUndefined();
   });
 
+  it('accepts a result dated during the plan, up to race day', () => {
+    for (const date of ['2026-12-17', '2027-01-24']) {
+      const input = mutated((r) => (r.fitness.results[0].date = date));
+      expect(validateRequest(input).fitness.results[0]?.date).toBe(date);
+    }
+  });
+
+  it('accepts a late result on a plan without a race', () => {
+    const input = mutated((r) => {
+      r.kind = 'runWalk';
+      delete r.race;
+      r.fitness.results[0].date = '2030-01-01';
+    });
+    expect(validateRequest(input).fitness.results[0]?.date).toBe('2030-01-01');
+  });
+
+  it('does not echo the date when rejecting a result after race day', () => {
+    const input = mutated((r) => (r.fitness.results[0].date = '2027-02-01'));
+    expect(() => validateRequest(input)).toThrow(/must not be after race\.date/);
+    expect(() => validateRequest(input)).not.toThrow(/2027-02-01/);
+  });
+
+  it('keeps a pinned conversion pace', () => {
+    const input = mutated((r) => (r.fitness.conversionPace = 412.5));
+    expect(validateRequest(input).fitness.conversionPace).toBe(412.5);
+  });
+
   it('rejects sparse arrays', () => {
     // eslint-disable-next-line no-sparse-arrays
     expect(fieldOf(mutated((r) => (r.runner.availableDays = ['mon', , 'thu', 'sat'])))).toBe(
@@ -76,8 +103,8 @@ describe('validateRequest', () => {
 
   it.each([
     [
-      'result after start',
-      (r: Json) => (r.fitness.results[0].date = '2026-12-01'),
+      'result after race day',
+      (r: Json) => (r.fitness.results[0].date = '2027-01-25'),
       'fitness.results[0].date',
     ],
     ['zero timeS', (r: Json) => (r.fitness.results[0].timeS = 0), 'fitness.results[0].timeS'],
@@ -106,6 +133,12 @@ describe('validateRequest', () => {
       'negative weekly volume',
       (r: Json) => (r.fitness.weeklyVolumeKm = -1),
       'fitness.weeklyVolumeKm',
+    ],
+    ['zero conversion pace', (r: Json) => (r.fitness.conversionPace = 0), 'fitness.conversionPace'],
+    [
+      'string conversion pace',
+      (r: Json) => (r.fitness.conversionPace = '400'),
+      'fitness.conversionPace',
     ],
     ['negative longest run', (r: Json) => (r.fitness.longestRunKm = -1), 'fitness.longestRunKm'],
     ['fractional runsPerWeek', (r: Json) => (r.runner.runsPerWeek = 3.5), 'runner.runsPerWeek'],

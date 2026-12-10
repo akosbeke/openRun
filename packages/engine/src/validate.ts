@@ -8,6 +8,7 @@ import {
   MAX_BASE_WEEKS,
   MAX_CEILING_KM,
   MAX_CONTINUOUS_MINUTES,
+  MAX_CONVERSION_PACE_S,
   MAX_CUSTOM_DISTANCE_M,
   MAX_HR_RANGE,
   MAX_LONGEST_RUN_KM,
@@ -183,7 +184,7 @@ function runner(v: unknown): Runner {
   };
 }
 
-function fitness(v: unknown, startDay: number): Fitness {
+function fitness(v: unknown): Fitness {
   const f = object(v, 'fitness');
   const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i): RaceResult => {
     const p = `fitness.results[${i}]`;
@@ -191,7 +192,7 @@ function fitness(v: unknown, startDay: number): Fitness {
     const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
     const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
     const dateStr = res.date as string;
-    if (date(dateStr, `${p}.date`) > startDay) fail(`${p}.date`, 'must not be after startDate');
+    date(dateStr, `${p}.date`);
     return { distanceM, timeS, date: dateStr };
   });
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
@@ -200,10 +201,14 @@ function fitness(v: unknown, startDay: number): Fitness {
   const longestRunKm = optional(f, 'longestRunKm', 'fitness', (x, p) =>
     num(x, p, 0, MAX_LONGEST_RUN_KM),
   );
+  const conversionPace = optional(f, 'conversionPace', 'fitness', (x, p) =>
+    num(x, p, 0, MAX_CONVERSION_PACE_S, true),
+  );
   return {
     results,
     ...(weeklyVolumeKm !== undefined && { weeklyVolumeKm }),
     ...(longestRunKm !== undefined && { longestRunKm }),
+    ...(conversionPace !== undefined && { conversionPace }),
   };
 }
 
@@ -240,7 +245,7 @@ export function validateRequest(req: unknown): PlanRequest {
   const common = {
     startDate,
     runner: runner(r.runner),
-    fitness: fitness(r.fitness, startDay),
+    fitness: fitness(r.fitness),
     style: style(r.style),
     strength: strength(r.strength),
   };
@@ -248,7 +253,14 @@ export function validateRequest(req: unknown): PlanRequest {
   if (kind === 'race') {
     const race = object(r.race, 'race');
     const raceDate = race.date as string;
-    if (date(raceDate, 'race.date') <= startDay) fail('race.date', 'must be after startDate');
+    const raceDay = date(raceDate, 'race.date');
+    if (raceDay <= startDay) fail('race.date', 'must be after startDate');
+    // A result may come from inside the plan (recalibration), never from after the race
+    common.fitness.results.forEach((res, i) => {
+      if (parseIsoDate(res.date) > raceDay) {
+        fail(`fitness.results[${i}].date`, 'must not be after race.date');
+      }
+    });
     const name = optional(race, 'name', 'race', text);
     return {
       ...common,

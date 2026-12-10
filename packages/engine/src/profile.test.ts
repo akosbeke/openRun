@@ -27,6 +27,17 @@ describe('buildProfile', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('keeps a conversion pace pinned in fitness, whatever the result', () => {
+    const req = benchmarkRequest();
+    const fast = { distanceM: 5000, timeS: 1200, date: '2026-11-20' };
+    const { profile } = buildProfile({
+      ...req,
+      fitness: { ...req.fitness, results: [fast], conversionPace: 400 },
+    });
+    expect(profile.conversionPace).toBe(400);
+    expect(profile.vdot).toBeGreaterThan(buildProfile(req).profile.vdot ?? Infinity);
+  });
+
   it('uses the result closest to the goal distance', () => {
     const req = withFitness(halfMarathonRequest(), [
       { distanceM: 5000, timeS: 1500, date: '2026-11-15' },

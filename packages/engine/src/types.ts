@@ -32,6 +32,8 @@ export interface Fitness {
   readonly results: readonly RaceResult[];
   readonly weeklyVolumeKm?: number;
   readonly longestRunKm?: number;
+  // s/km that turns stated km into planned time; recalibration pins it so volume stays put
+  readonly conversionPace?: number;
 }
 export interface Style {
   readonly volume: 'steady' | 'progressive';
