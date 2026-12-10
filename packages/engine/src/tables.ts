@@ -188,7 +188,14 @@ export const TAPER_FACTORS: Record<number, readonly number[]> = {
   3: [0.8, 0.65, 0.45],
 };
 // Slack on the shape checks, absorbing the rounding of session goals.
-export const CHECK_TOLERANCE = { growth: 0.01, longRunShare: 0.02, taper: 0.05 } as const;
+export const CHECK_TOLERANCE = {
+  growth: 0.01,
+  longRunShare: 0.02,
+  taper: 0.05,
+  durationS: 1,
+} as const;
+// Run steps at or above this effort must carry a pace or heart-rate target.
+export const HARD_STEP_EFFORT = 3;
 // Recovery-plan volume relative to the starting volume.
 export const RECOVERY_FACTOR = 0.45;
 

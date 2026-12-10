@@ -13,6 +13,8 @@ import type {
   Session,
   StrengthSession,
   TemplateId,
+  HrZones,
+  StepTarget,
   Week,
 } from './types.js';
 
@@ -283,10 +285,6 @@ describe('checkPlan', () => {
     expect(failure(plan).rule).toBe('strengthGap');
   });
 
-  it('allows a lower session on the same day as a hard run', () => {
-    expect(() => checkPlan(buildPlan())).not.toThrow();
-  });
-
   it('allows an upper session before a hard run', () => {
     const plan = swapSession(
       buildPlan(),
@@ -297,7 +295,7 @@ describe('checkPlan', () => {
     expect(() => checkPlan(plan)).not.toThrow();
   });
 
-  it('lets a lead-in week skip volume-shape rules', () => {
+  it('lets a lead-in week be far shorter than the next week without tripping growth or share', () => {
     const plan = scaleWeek(buildPlan(), 0, 0.2);
     expect(() => checkPlan(plan)).not.toThrow();
   });
@@ -321,19 +319,86 @@ describe('checkPlan', () => {
     expect(() => checkPlan(plan)).not.toThrow();
   });
 
-  it('rejects a hard step with neither pace nor heart-rate zone when paces are absent', () => {
-    const tempo = run('2026-12-10', 'intervals-1000', 1500);
+  describe('hard step targets', () => {
+    const hrZones: HrZones = [
+      { min: 100, max: 120 },
+      { min: 120, max: 140 },
+      { min: 140, max: 150 },
+      { min: 150, max: 160 },
+      { min: 160, max: 180 },
+    ];
+    const withStep = (plan: Plan, templateId: TemplateId, target: StepTarget): Plan => {
+      const session = run('2026-12-10', templateId, 1500);
+      return swapSession(plan, 2, '2026-12-10-run-0', {
+        ...session,
+        blocks: [{ repeat: 1, steps: [{ kind: 'run', goal: { type: 'open' }, target }] }],
+      });
+    };
+    const withProfile = (plan: Plan, profile: Plan['profile']): Plan => ({ ...plan, profile });
+    const hrOnly: Plan['profile'] = { vdotEstimated: true, planBy: 'distance', hrZones };
+
+    it('rejects a threshold step with only a heart-rate zone when the profile has paces', () => {
+      const plan = withProfile(withStep(buildPlan(), 'intervals-1000', { effort: 5, hrZone: 5 }), {
+        ...buildPlan().profile,
+        hrZones,
+      });
+      expect(failure(plan).rule).toBe('hardStepTargets');
+    });
+
+    it('accepts hill steps with a heart-rate zone and no pace', () => {
+      const plan = withProfile(withStep(buildPlan(), 'hill-repeats', { effort: 5, hrZone: 5 }), {
+        ...buildPlan().profile,
+        hrZones,
+      });
+      expect(() => checkPlan(plan)).not.toThrow();
+    });
+
+    it('accepts effort-only steps when the profile has neither paces nor heart-rate zones', () => {
+      const plan = withProfile(withStep(buildPlan(), 'intervals-1000', { effort: 5 }), {
+        vdotEstimated: true,
+        planBy: 'distance',
+      });
+      expect(() => checkPlan(plan)).not.toThrow();
+    });
+
+    it('rejects an effort-only step when the profile has heart-rate zones but no paces', () => {
+      const plan = withProfile(withStep(buildPlan(), 'intervals-1000', { effort: 5 }), hrOnly);
+      expect(failure(plan).rule).toBe('hardStepTargets');
+    });
+  });
+
+  it('skips the long-run share check in a recovery week', () => {
+    const base = buildPlan();
     const plan = swapSession(
-      { ...buildPlan(), profile: { vdotEstimated: true, planBy: 'distance' } },
-      2,
-      tempo.id,
       {
-        ...tempo,
-        blocks: [
-          { repeat: 1, steps: [{ kind: 'run', goal: { type: 'open' }, target: { effort: 5 } }] },
+        ...mapWeek(base, 1, (w) => ({ ...w, phase: 'recovery' })),
+        phases: [
+          { name: 'recovery', startWeek: 1, endWeek: 1 },
+          { name: 'build', startWeek: 2, endWeek: 3 },
+          { name: 'taper', startWeek: 4, endWeek: 4 },
         ],
       },
+      1,
+      '2026-11-30-run-0',
+      run('2026-11-30', 'long-easy', 4000),
     );
-    expect(failure(plan).rule).toBe('hardStepTargets');
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('rejects a race session in a plan without a race', () => {
+    const request: PlanRequest = {
+      kind: 'runWalk',
+      startDate: baseRequest.startDate,
+      runner: baseRequest.runner,
+      fitness: baseRequest.fitness,
+      style: baseRequest.style,
+      strength: baseRequest.strength,
+    };
+    expect(failure(withRequest(buildPlan(), request)).rule).toBe('raceDay');
+  });
+
+  it('rejects a session dated outside its week', () => {
+    const plan = swapSession(buildPlan(), 2, '2026-12-12-run-0', run('2026-12-14', 'easy', 1000));
+    expect(failure(plan).rule).toBe('dates');
   });
 });

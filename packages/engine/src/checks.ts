@@ -4,6 +4,7 @@ import { getTemplate } from './library.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
+  HARD_STEP_EFFORT,
   LEVEL_LIMITS,
   LOADED_WEEKS_BEFORE_CUTBACK,
   TAPER_FACTORS,
@@ -41,8 +42,6 @@ export type Rule = (typeof RULES)[number];
 
 const LOADED_PHASES: readonly PhaseName[] = ['base', 'build', 'peak'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
-const DURATION_TOLERANCE_S = 1;
-const HARD_EFFORT = 3;
 const PLAN_WIDE = -1;
 
 type Check = (plan: Plan) => void;
@@ -57,9 +56,9 @@ const isLoaded = (w: Week): boolean => LOADED_PHASES.includes(w.phase) && !w.isC
 const isLowerStrength = (s: Session): s is StrengthSession =>
   s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
 
-const fail = (rule: Rule, weekIndex: number, detail: string): never => {
+function fail(rule: Rule, weekIndex: number, detail: string): never {
   throw new PlanInvariantError(rule, weekIndex, detail);
-};
+}
 
 function allSessions(plan: Plan): { week: Week; session: Session }[] {
   return plan.weeks.flatMap((week) => week.sessions.map((session) => ({ week, session })));
@@ -131,7 +130,7 @@ const checkPhaseTiling: Check = (plan) => {
 const checkPlannedDuration: Check = (plan) => {
   for (const w of plan.weeks) {
     const sum = runsOf(w).reduce((total, s) => total + s.estimatedDurationS, 0);
-    if (Math.abs(sum - w.plannedDurationS) > DURATION_TOLERANCE_S) {
+    if (Math.abs(sum - w.plannedDurationS) > CHECK_TOLERANCE.durationS) {
       fail(
         'plannedDuration',
         w.index,
@@ -287,16 +286,16 @@ const checkRunsPerWeek: Check = (plan) => {
 
 const checkTaper: Check = (plan) => {
   const taper = plan.weeks.filter((w) => w.phase === 'taper');
-  if (taper.length === 0) return;
+  const [first] = taper;
+  if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
-  const first = taper[0] as Week;
   const reference = plan.weeks.slice(0, first.index).filter(isLoaded).pop();
   if (!factors || !reference) {
     fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
-    return;
   }
   taper.forEach((w, i) => {
-    const expected = (factors[i] as number) * reference.plannedDurationS;
+    const expected =
+      (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * reference.plannedDurationS;
     if (
       Math.abs(w.plannedDurationS - expected) >
       CHECK_TOLERANCE.taper * reference.plannedDurationS
@@ -320,9 +319,10 @@ const checkHardStepTargets: Check = (plan) => {
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
     for (const step of stepsOf(session)) {
       const { target } = step;
-      if (step.kind !== 'run' || target.effort < HARD_EFFORT) continue;
+      if (step.kind !== 'run' || target.effort < HARD_STEP_EFFORT) continue;
       const hasTarget = target.pace !== undefined || target.hrZone !== undefined;
-      if (!hasTarget && !(effortOnly && !hrZones)) {
+      const targetRequired = (paces ?? hrZones) !== undefined && !(effortOnly && !hrZones);
+      if (!hasTarget && targetRequired) {
         fail(
           'hardStepTargets',
           week.index,
