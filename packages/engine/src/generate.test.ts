@@ -1,4 +1,5 @@
-import { weekdayOf } from './dates.js';
+import { checkPlan } from './checks.js';
+import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
@@ -6,6 +7,7 @@ import {
   fitQuality,
   fitToBudget,
   generatePlan,
+  generateWithHorizon,
   layoutFrame,
   raceDayRoles,
   timeTrialWeek,
@@ -15,7 +17,14 @@ import { getTemplate } from './library.js';
 import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
-import { LEVEL_LIMITS, MAX_EASY_RUN_S, MIN_EASY_RUN_S } from './tables.js';
+import {
+  LEVEL_LIMITS,
+  MAX_EASY_RUN_S,
+  MIN_EASY_RUN_S,
+  RECOVERY_FACTOR,
+  RECOVERY_REST_DAYS,
+  RECOVERY_WEEKS,
+} from './tables.js';
 import { validateRequest } from './validate.js';
 import type {
   IsoDate,
@@ -24,6 +33,7 @@ import type {
   PlanRequest,
   Reason,
   RunSession,
+  Step,
   Week,
   Weekday,
 } from './types.js';
@@ -47,18 +57,6 @@ describe('generatePlan', () => {
     expect(() => generatePlan({ ...bench, runner: { ...bench.runner, level: 9 } })).toThrow(
       InvalidRequestError,
     );
-  });
-
-  it('rejects plan kinds other than race for now', () => {
-    const runWalk: PlanRequest = {
-      kind: 'runWalk',
-      startDate: bench.startDate,
-      runner: bench.runner,
-      fitness: bench.fitness,
-      style: bench.style,
-      strength: bench.strength,
-    };
-    expect(() => generatePlan(runWalk)).toThrow(expect.objectContaining({ field: 'kind' }));
   });
 
   it('places a Sunday race outside the available days and rests the two days before', () => {
@@ -664,6 +662,269 @@ describe('generatePlan', () => {
           ),
         ),
       ).not.toThrow();
+    });
+  });
+});
+
+describe('generatePlan for plans without a race', () => {
+  const common = {
+    startDate: bench.startDate,
+    runner: bench.runner,
+    fitness: bench.fitness,
+    style: bench.style,
+    strength: bench.strength,
+  };
+  const runsOf = (w: Week) => w.sessions.filter((s): s is RunSession => s.kind === 'run');
+  const stepsOf = (s: RunSession): Step[] =>
+    [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown].filter(
+      (x): x is Step => x !== undefined,
+    );
+  const hasRunStep = (s: RunSession) => stepsOf(s).some((x) => x.kind === 'run');
+
+  describe('run/walk', () => {
+    const request: PlanRequest = {
+      ...common,
+      kind: 'runWalk',
+      runner: { ...bench.runner, level: 1, canRunContinuouslyMinutes: 2 },
+    };
+    const plan = generatePlan(request);
+
+    it("runs from the runner's first table row to 30 minutes of continuous running", () => {
+      expect(plan.weeks.map((w) => w.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(plan.weeks.every((w) => w.phase === 'runWalk')).toBe(true);
+      const last = runsOf(plan.weeks.at(-1) as Week).filter(hasRunStep);
+      expect(last.length).toBeGreaterThan(0);
+      for (const s of last) {
+        const steps = s.blocks.flatMap((b) => b.steps);
+        expect(steps.every((x) => x.kind === 'run')).toBe(true);
+        expect(steps[0]?.goal).toMatchObject({ type: 'time' });
+        expect(steps[0]?.goal.type === 'time' && steps[0].goal.seconds).toBeGreaterThanOrEqual(
+          1800,
+        );
+      }
+    });
+
+    it('runs at most three times a week, the longer session on the long-run day', () => {
+      for (const w of plan.weeks) {
+        const running = runsOf(w).filter(hasRunStep);
+        expect(running.length).toBeLessThanOrEqual(3);
+        const longest = running.reduce((a, b) =>
+          b.estimatedDurationS > a.estimatedDurationS ? b : a,
+        );
+        expect(weekdayOf(longest.date)).toBe(bench.runner.longRunDay);
+      }
+    });
+
+    it('adds a 30-minute easy walk as a fourth session', () => {
+      for (const w of plan.weeks) {
+        const walks = runsOf(w).filter((s) => !hasRunStep(s));
+        expect(walks).toHaveLength(1);
+        expect(walks[0]?.effort).toBe(1);
+        expect(walks[0]?.estimatedDurationS).toBe(1800);
+        expect(bench.runner.availableDays).toContain(weekdayOf(walks[0]?.date ?? ''));
+      }
+    });
+
+    it('prescribes effort and heart rate only, never a pace', () => {
+      expect(plan.profile.paces).toBeUndefined();
+      for (const s of plan.weeks.flatMap(runsOf)) {
+        for (const x of stepsOf(s)) {
+          expect(x.target.pace).toBeUndefined();
+          expect(x.target.paceCeiling).toBeUndefined();
+        }
+      }
+      expect(plan.weeks.flatMap(runsOf).some((s) => s.templateId === 'time-trial-5k')).toBe(false);
+    });
+
+    it("suggests a 12-week base plan at the level's starting volume next", () => {
+      expect(plan.nextPlan).toMatchObject({
+        kind: 'base',
+        startDate: addDays((plan.weeks.at(-1) as Week).startDate, 7),
+        base: { ceilingKm: LEVEL_LIMITS[1].defaultStartKm, weeks: 12 },
+      });
+      expect(() => validateRequest(plan.nextPlan)).not.toThrow();
+    });
+
+    it('passes checkPlan', () => {
+      expect(() => checkPlan(plan)).not.toThrow();
+    });
+  });
+
+  describe('base', () => {
+    const request: PlanRequest = {
+      ...common,
+      kind: 'base',
+      runner: { ...bench.runner, level: 3 },
+      base: { ceilingKm: 40 },
+    };
+    const plan = generatePlan(request);
+    const variants = ['easy-strides', 'fartlek-light', 'hill-sprints'];
+
+    it('runs 12 base weeks when open-ended', () => {
+      expect(plan.openEnded).toBe(true);
+      expect(plan.weeks.map((w) => w.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      expect(plan.phases).toEqual([{ name: 'base', startWeek: 1, endWeek: 12 }]);
+    });
+
+    it('has no quality sessions besides a 5K time trial in every cutback week', () => {
+      const trials = plan.weeks.filter((w) =>
+        runsOf(w).some((s) => s.templateId === 'time-trial-5k'),
+      );
+      expect(trials.map((w) => w.index)).toEqual([4, 8, 12]);
+      expect(trials.every((w) => w.isCutback)).toBe(true);
+      const quality = plan.weeks.flatMap(runsOf).filter((s) => s.quality);
+      expect(quality.every((s) => s.templateId === 'time-trial-5k')).toBe(true);
+    });
+
+    it('grows to the ceiling and holds there', () => {
+      const km = plan.weeks.map((w) => (w.plannedDistanceM ?? Infinity) / 1000);
+      expect(Math.max(...km)).toBeLessThanOrEqual(40);
+      expect(Math.max(...km)).toBeGreaterThan(38);
+    });
+
+    it('rotates strides, light fartlek and hill sprints through one easy day a week', () => {
+      const picked = plan.weeks.map((w) =>
+        runsOf(w)
+          .filter((s) => variants.includes(s.templateId))
+          .map((s) => s.templateId),
+      );
+      expect(picked.every((ids) => ids.length === 1)).toBe(true);
+      expect(picked.slice(0, 3).flat().sort()).toEqual([...variants].sort());
+      expect(picked.flat().every((id) => variants.includes(id))).toBe(true);
+    });
+
+    it('gives a level-1 runner only the variant open to that level', () => {
+      const level1 = generatePlan({ ...request, runner: { ...bench.runner, level: 1 } });
+      const ids = level1.weeks.flatMap(runsOf).map((s) => s.templateId);
+      expect(ids).toContain('fartlek-light');
+      expect(ids).not.toContain('easy-strides');
+      expect(ids).not.toContain('hill-sprints');
+    });
+
+    it('runs the stated number of weeks when given', () => {
+      const fixed = generatePlan({ ...request, base: { ceilingKm: 40, weeks: 8 } });
+      expect(fixed.openEnded).toBe(false);
+      expect(fixed.weeks).toHaveLength(8);
+    });
+
+    it('raises a ceiling below what the runs need at the easy floor, and says so', () => {
+      // 5 km a week is 42 minutes at level 1: under three 15-minute runs
+      const small = generatePlan({
+        ...request,
+        runner: {
+          ...bench.runner,
+          level: 1,
+          runsPerWeek: 3,
+          availableDays: ['tue', 'thu', 'sat'],
+          longRunDay: 'sat',
+        },
+        fitness: { results: [] },
+        base: { ceilingKm: 5 },
+      });
+      expect(small.warnings).toContainEqual({
+        code: 'START_VOLUME_RAISED',
+        params: { fromKm: 5, toKm: 5.6 },
+      });
+      expect(runsOf(small.weeks[0] as Week)).toHaveLength(3);
+    });
+
+    it('holds the ceiling only as far as the long run keeps within its share', () => {
+      // Week 11: a 20 min long run and a 20 min fartlek made 5.02 km; easing the fartlek to
+      // 15 min would leave the long run 0.57 of the week
+      const twoRuns = {
+        ...request,
+        runner: {
+          ...bench.runner,
+          level: 1,
+          runsPerWeek: 2,
+          availableDays: ['wed', 'sat'],
+          longRunDay: 'sat',
+        },
+        fitness: { results: [] },
+        base: { ceilingKm: 5 },
+      } as const;
+      expect(() => generatePlan(twoRuns)).not.toThrow();
+    });
+
+    it('extends an open-ended plan to a longer horizon', () => {
+      expect(generateWithHorizon(request, 16).weeks).toHaveLength(16);
+    });
+
+    it('passes checkPlan', () => {
+      expect(() => checkPlan(plan)).not.toThrow();
+    });
+  });
+
+  describe('recovery', () => {
+    const raceDate = '2027-01-24';
+    const request = (distance: '5k' | 'marathon'): PlanRequest => ({
+      ...common,
+      kind: 'recovery',
+      startDate: addDays(raceDate, 1),
+      recoveringFrom: { distance, date: raceDate },
+    });
+    const plan = generatePlan(request('marathon'));
+    const runs = plan.weeks.flatMap(runsOf);
+
+    it('lasts three weeks after a marathon and one after a 5K', () => {
+      expect(RECOVERY_WEEKS.marathon).toBe(3);
+      expect(plan.weeks).toHaveLength(3);
+      expect(plan.weeks.every((w) => w.phase === 'recovery')).toBe(true);
+      expect(generatePlan(request('5k')).weeks).toHaveLength(1);
+    });
+
+    it('keeps the first days after the race free of every session', () => {
+      for (const [distance, days] of [
+        ['marathon', 3],
+        ['5k', 2],
+      ] as const) {
+        expect(RECOVERY_REST_DAYS[distance]).toBe(days);
+        const sessions = generatePlan(request(distance)).weeks.flatMap((w) => w.sessions);
+        const first = sessions.map((s) => s.date).sort()[0];
+        expect(first && first > addDays(raceDate, days)).toBe(true);
+      }
+    });
+
+    it('runs only easy and recovery runs, with strides in the last week alone', () => {
+      expect(runs.some((s) => s.quality)).toBe(false);
+      expect(runs.some((s) => getTemplate(s.templateId).role === 'long')).toBe(false);
+      expect(runs.some((s) => s.templateId === 'recovery-run')).toBe(true);
+      expect(runs.some((s) => s.templateId === 'easy')).toBe(true);
+      for (const s of runs.filter((x) => x.templateId !== 'easy-strides')) {
+        expect(['easy', 'recovery-run']).toContain(s.templateId);
+        expect(s.effort).toBeLessThanOrEqual(2);
+      }
+      const strides = plan.weeks.filter((w) =>
+        runsOf(w).some((s) => s.templateId === 'easy-strides'),
+      );
+      expect(strides.map((w) => w.index)).toEqual([3]);
+    });
+
+    it('runs a fraction of the pre-race volume', () => {
+      const { profile } = buildProfile(validateRequest(request('marathon')));
+      const preRaceS = (bench.fitness.weeklyVolumeKm ?? 0) * (profile.conversionPace ?? 0);
+      const week2 = plan.weeks[1] as Week;
+      expect(week2.plannedDurationS).toBeGreaterThan(RECOVERY_FACTOR * preRaceS - 600);
+      expect(week2.plannedDurationS).toBeLessThan(RECOVERY_FACTOR * preRaceS + 600);
+    });
+
+    it('spreads the weekly share over the days left after the rest days', () => {
+      // Week 1 rests Monday to Wednesday, so it holds four days' worth of the weekly volume
+      const [week1, week2] = plan.weeks as [Week, Week];
+      expect(Math.abs(week1.plannedDurationS - (week2.plannedDurationS * 4) / 7)).toBeLessThan(450);
+    });
+
+    it('keeps strength to light core and upper-body work', () => {
+      const strength = plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'strength');
+      expect(strength.length).toBeGreaterThan(0);
+      for (const s of strength) {
+        expect(['core', 'upper']).toContain(s.type);
+        expect(s.intensity).toBe('light');
+      }
+    });
+
+    it('passes checkPlan', () => {
+      expect(() => checkPlan(plan)).not.toThrow();
     });
   });
 });

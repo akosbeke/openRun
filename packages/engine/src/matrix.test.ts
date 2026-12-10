@@ -36,6 +36,20 @@ interface Cell {
   readonly name: string;
   readonly req: RaceRequest;
 }
+interface PlanCell {
+  readonly name: string;
+  readonly req: PlanRequest;
+}
+
+function runnerOn(level: Level, days: readonly Weekday[]): PlanRequest['runner'] {
+  return {
+    ...bench.runner,
+    level,
+    runsPerWeek: days.length,
+    availableDays: [...days],
+    longRunDay: days.at(-1) as Weekday,
+  };
+}
 
 function request(
   level: Level,
@@ -114,7 +128,105 @@ for (const days of DAY_SETS)
     for (let weekday = 0; weekday < 7; weekday++)
       grid.push(request(1, days, distance, 16, weekday, undefined, false, 'comfortable', 10));
 
-function failures(cells: readonly Cell[]): string[] {
+// Plans without a race, on the same runner shapes
+const common = { strength: bench.strength, style: bench.style };
+const CEILINGS_KM: readonly number[] = [5, 20, 40, 80, 150];
+// Plans without a race also run on one or two days a week
+const FEW_DAY_SETS: readonly (readonly Weekday[])[] = [...DAY_SETS, ['wed', 'sat'], ['sun']];
+const BASE_WEEKS: readonly (number | undefined)[] = [undefined, 4, 10];
+
+const runWalkCells: PlanCell[] = [];
+for (const level of LEVELS)
+  for (const days of FEW_DAY_SETS)
+    for (const canRun of [undefined, 0, 2, 10, 25])
+      for (const offset of [0, 3]) {
+        runWalkCells.push({
+          name: `L${level} ${days.join(',')} run/walk from ${canRun ?? 'no'} min, start +${offset}`,
+          req: {
+            ...common,
+            kind: 'runWalk',
+            startDate: addDays(bench.startDate, offset),
+            runner: {
+              ...runnerOn(level, days),
+              ...(canRun === undefined ? {} : { canRunContinuouslyMinutes: canRun }),
+            },
+            fitness: { results: [] },
+          },
+        });
+      }
+
+const baseCells: PlanCell[] = [];
+index = 0;
+for (const level of LEVELS)
+  for (const days of FEW_DAY_SETS)
+    for (const volumeKm of VOLUMES_KM)
+      for (const ceilingKm of CEILINGS_KM)
+        for (const weeks of BASE_WEEKS)
+          for (const withResult of [false, true])
+            for (const volume of ['steady', 'progressive'] as const) {
+              if (index++ % SAMPLE !== 0) continue;
+              baseCells.push({
+                name: [
+                  `L${level}`,
+                  days.join(','),
+                  `${volumeKm ?? 'no'} km`,
+                  `ceiling ${ceilingKm} km`,
+                  weeks === undefined ? 'open-ended' : `${weeks} weeks`,
+                  withResult ? '5K result' : 'no result',
+                  volume,
+                ].join(' '),
+                req: {
+                  ...common,
+                  kind: 'base',
+                  startDate: addDays(bench.startDate, index % 7),
+                  runner: runnerOn(level, days),
+                  fitness: {
+                    results: withResult
+                      ? [{ distanceM: 5000, timeS: 2400 - level * 150, date: '2026-11-15' }]
+                      : [],
+                    ...(volumeKm === undefined ? {} : { weeklyVolumeKm: volumeKm }),
+                  },
+                  style: { ...bench.style, volume },
+                  base: { ceilingKm, ...(weeks === undefined ? {} : { weeks }) },
+                },
+              });
+            }
+
+const recoveryCells: PlanCell[] = [];
+index = 0;
+for (const level of LEVELS)
+  for (const days of FEW_DAY_SETS)
+    for (const distance of DISTANCES)
+      for (let weekday = 0; weekday < 7; weekday++)
+        for (const volumeKm of VOLUMES_KM)
+          for (const withResult of [false, true]) {
+            if (index++ % 7 !== 0) continue;
+            const raceDate = addDays(bench.startDate, weekday);
+            recoveryCells.push({
+              name: [
+                `L${level}`,
+                days.join(','),
+                `after a ${distance} on ${WEEKDAYS[weekday]}`,
+                `${volumeKm ?? 'no'} km`,
+                withResult ? '5K result' : 'no result',
+              ].join(' '),
+              req: {
+                ...common,
+                kind: 'recovery',
+                startDate: addDays(raceDate, 1),
+                runner: runnerOn(level, days),
+                fitness: {
+                  results: withResult
+                    ? [{ distanceM: 5000, timeS: 2400 - level * 150, date: '2026-11-15' }]
+                    : [],
+                  ...(volumeKm === undefined ? {} : { weeklyVolumeKm: volumeKm }),
+                },
+                recoveringFrom: { distance, date: raceDate },
+              },
+            });
+          }
+
+function failures(cells: readonly (Cell | PlanCell)[]): string[] {
   return cells.flatMap(({ name, req }) => {
     try {
       generatePlan(req);
@@ -137,6 +249,28 @@ describe('generation matrix', () => {
     }
   });
 
+  it('samples every level and day set for plans without a race', () => {
+    for (const cells of [runWalkCells, baseCells, recoveryCells]) {
+      for (const level of LEVELS) {
+        expect(cells.some((c) => c.req.runner.level === level)).toBe(true);
+      }
+      for (const days of FEW_DAY_SETS) {
+        expect(cells.some((c) => c.req.runner.availableDays.join() === days.join())).toBe(true);
+      }
+    }
+    for (const weeks of BASE_WEEKS) {
+      expect(baseCells.some((c) => c.req.kind === 'base' && c.req.base.weeks === weeks)).toBe(true);
+    }
+    for (const ceilingKm of CEILINGS_KM) {
+      expect(
+        baseCells.some((c) => c.req.kind === 'base' && c.req.base.ceilingKm === ceilingKm),
+      ).toBe(true);
+    }
+    for (const day of WEEKDAYS) {
+      expect(recoveryCells.some((c) => c.name.includes(`on ${day} `))).toBe(true);
+    }
+  });
+
   // Every valid request yields a plan that passes checkPlan; no typed errors are expected here
   describe.each(LEVELS)('level %i', (level) => {
     it.each(DISTANCES)('%s plans hold for every sampled runner shape', (distance) => {
@@ -145,5 +279,20 @@ describe('generation matrix', () => {
       );
       expect(failures(cells)).toEqual([]);
     });
+
+    it('run/walk plans hold for every sampled runner shape', () => {
+      expect(failures(runWalkCells.filter((c) => c.req.runner.level === level))).toEqual([]);
+    });
+
+    it('base plans hold for every sampled runner shape, open-ended or not', () => {
+      expect(failures(baseCells.filter((c) => c.req.runner.level === level))).toEqual([]);
+    });
+  });
+
+  it.each(DISTANCES)('recovery after a %s holds for every sampled runner shape', (distance) => {
+    const cells = recoveryCells.filter(
+      (c) => c.req.kind === 'recovery' && c.req.recoveringFrom.distance === distance,
+    );
+    expect(failures(cells)).toEqual([]);
   });
 });

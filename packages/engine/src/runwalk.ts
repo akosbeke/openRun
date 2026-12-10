@@ -2,7 +2,12 @@ import { InvalidRequestError } from './errors.js';
 import { HR_ZONE_FOR_EFFORT } from './hr.js';
 import { getTemplate } from './library.js';
 import { sessionId } from './steps.js';
-import { RUN_WALK_BOOKEND_S, RUN_WALK_EXTENSION_S, RUN_WALK_TABLE } from './tables.js';
+import {
+  RUN_WALK_BOOKEND_S,
+  RUN_WALK_EASY_WALK_S,
+  RUN_WALK_EXTENSION_S,
+  RUN_WALK_TABLE,
+} from './tables.js';
 import type { Block, Effort, IsoDate, Profile, RunSession, Step } from './types.js';
 
 const RUN_EFFORT: Effort = 2;
@@ -91,5 +96,29 @@ export function runWalkSession(input: {
     warmup,
     blocks,
     cooldown,
+  };
+}
+
+// The optional extra session of a run/walk week: a walk, no running
+export function easyWalkSession(input: {
+  date: IsoDate;
+  slot: number;
+  profile: Profile;
+}): RunSession {
+  const template = getTemplate('run-walk');
+  return {
+    kind: 'run',
+    id: sessionId(input.date, 'run', input.slot),
+    date: input.date,
+    templateId: 'run-walk',
+    name: 'Easy walk',
+    purpose: template.purpose,
+    quality: false,
+    effort: WALK_EFFORT,
+    why: [
+      { code: 'SESSION_PURPOSE', params: { templateId: 'run-walk', purpose: template.purpose } },
+    ],
+    estimatedDurationS: RUN_WALK_EASY_WALK_S,
+    blocks: [{ repeat: 1, steps: [step('walk', RUN_WALK_EASY_WALK_S, input.profile)] }],
   };
 }

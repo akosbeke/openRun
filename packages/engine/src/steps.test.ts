@@ -205,7 +205,16 @@ describe('buildRunSession: other shapes', () => {
   it('gives effort-zone templates effort-based targets without pace', () => {
     const s = build('fartlek-light', { profile: timeProfile });
     for (const st of allSteps(s)) expect(st.target.pace).toBeUndefined();
-    expect(s.blocks[0]?.steps[0]?.target.effort).toBe(3);
+    expect(s.blocks[1]?.steps[0]?.target.effort).toBe(3);
+  });
+
+  it('fills an easy run around light fartlek pickups, so it can stand in for an easy day', () => {
+    const s = build('fartlek-light', { targetS: 2400, progress: 0, profile: timeProfile });
+    const [easy, pickups] = s.blocks;
+    expect(easy?.steps[0]?.goal).toEqual({ type: 'time', seconds: 1800 });
+    expect(pickups?.repeat).toBe(4);
+    expect(pickups?.steps[0]?.goal).toEqual({ type: 'time', seconds: 60 });
+    expect(s.estimatedDurationS).toBe(2400);
   });
 
   it('builds a 5K time trial at the predicted race pace', () => {

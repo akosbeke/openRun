@@ -27,7 +27,7 @@ export type TemplateParams =
       repS: number;
       count: [number, number];
       recoverS: number;
-      zone: 'R' | 'I';
+      zone: 'R' | 'I' | 'effort';
     }
   | { kind: 'none' };
 
@@ -133,7 +133,7 @@ export const LIBRARY: readonly Template[] = [
     distances: 'all',
     minLevel: 1,
     role: 'easy',
-    params: { kind: 'reps', repS: 60, count: [4, 8], recoverS: 90, recoverWalk: false },
+    params: { kind: 'easyWithReps', repS: 60, count: [4, 8], recoverS: 90, zone: 'effort' },
   },
   {
     id: 'hill-sprints',

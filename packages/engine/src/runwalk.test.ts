@@ -1,5 +1,10 @@
 import { InvalidRequestError } from './errors.js';
-import { runWalkSession, runWalkStartIndex, runWalkWeeksNeeded } from './runwalk.js';
+import {
+  easyWalkSession,
+  runWalkSession,
+  runWalkStartIndex,
+  runWalkWeeksNeeded,
+} from './runwalk.js';
 import { RUN_WALK_TABLE } from './tables.js';
 import type { Profile, RunSession } from './types.js';
 
@@ -128,5 +133,22 @@ describe('runWalkSession', () => {
   it('rejects a week index outside the table', () => {
     expect(() => session(10)).toThrow(InvalidRequestError);
     expect(() => session(-1)).toThrow(InvalidRequestError);
+  });
+});
+
+describe('easyWalkSession', () => {
+  it('is a 30-minute walk at recovery effort', () => {
+    const s = easyWalkSession({ date: '2026-12-01', slot: 1, profile: richProfile });
+    expect(s.effort).toBe(1);
+    expect(s.estimatedDurationS).toBe(1800);
+    expect(s.blocks).toEqual([
+      {
+        repeat: 1,
+        steps: [
+          { kind: 'walk', goal: { type: 'time', seconds: 1800 }, target: { effort: 1, hrZone: 1 } },
+        ],
+      },
+    ]);
+    expect(s.quality).toBe(false);
   });
 });

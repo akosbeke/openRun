@@ -233,8 +233,35 @@ export const CHECK_TOLERANCE = {
 } as const;
 // Run steps at or above this effort must carry a pace or heart-rate target.
 export const HARD_STEP_EFFORT = 3;
-// Recovery-plan volume relative to the starting volume.
+// Recovery-plan volume relative to the pre-race weekly volume.
 export const RECOVERY_FACTOR = 0.45;
+// Recovery-plan length in weeks, by the distance raced.
+export const RECOVERY_WEEKS: Record<StandardDistance, number> = {
+  '5k': 1,
+  '10k': 1,
+  half: 2,
+  marathon: 3,
+};
+// Days after the race that hold no session at all, by the distance raced.
+export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
+  '5k': 2,
+  '10k': 2,
+  half: 3,
+  marathon: 3,
+};
+// An open-ended base plan is generated this many weeks at a time.
+export const BASE_OPEN_ENDED_WEEKS = 12;
+// Easy-day variants of base plans, one a week in this order; they are not quality sessions.
+export const BASE_EASY_VARIANTS: readonly TemplateId[] = [
+  'easy-strides',
+  'fartlek-light',
+  'hill-sprints',
+];
+// Run/walk plans: running sessions a week, and the optional extra session, an easy walk.
+export const RUN_WALK_MAX_RUNS = 3;
+export const RUN_WALK_EASY_WALK_S = 30 * 60;
+// After a run/walk plan, the suggested base plan runs this many weeks.
+export const RUN_WALK_NEXT_BASE_WEEKS = 12;
 
 // Weekly quality (hard) session counts.
 // Phases whose strides and fartlek are easy-day variants carry no quality day.
