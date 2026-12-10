@@ -340,8 +340,52 @@ describe('checkPlan', () => {
     const long = (s: number) => run('2026-11-30', 'long-easy', s);
     const within = swapSession(buildPlan(), 1, '2026-11-30-run-0', long(2900));
     expect(() => checkPlan(within)).not.toThrow();
-    const over = swapSession(buildPlan(), 1, '2026-11-30-run-0', long(3400));
+    const over = swapSession(buildPlan(), 1, '2026-11-30-run-0', long(3600));
     expect(failure(over).rule).toBe('longRunShare');
+  });
+
+  it('judges the long-run share against the other runs before they were rounded down', () => {
+    // Other runs total 3600 s; each may have lost up to 150 s to rounding
+    const plan = swapSession(
+      buildPlan(),
+      1,
+      '2026-11-30-run-0',
+      run('2026-11-30', 'long-easy', 3300),
+    );
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  describe('race week', () => {
+    // Reference week 3 is 6600 s; the 1-week factor 0.5 makes the ceiling 3300 s
+    const raceWeek = (raceS: number, runs: Session[]): Plan => {
+      const race = { ...raceSession, targetTimeS: raceS };
+      return mapWeek(buildPlan(), 4, (w) => ({
+        ...week(4, w.startDate, 'taper', [...runs, race]),
+        plannedDurationS: week(4, w.startDate, 'taper', runs).plannedDurationS + raceS,
+      }));
+    };
+
+    it('fails when its runs and the race together exceed the taper ceiling', () => {
+      const plan = raceWeek(3000, [
+        run('2026-12-21', 'easy', 1200),
+        run('2026-12-24', 'easy', 1200),
+        run('2026-12-26', 'easy', 900),
+      ]);
+      expect(failure(plan).rule).toBe('taper');
+    });
+
+    it('passes when lighter than its taper factor', () => {
+      expect(() => checkPlan(raceWeek(1500, [run('2026-12-24', 'easy', 1200)]))).not.toThrow();
+    });
+
+    it('is exempt when the race alone exceeds the ceiling, if its runs are short and easy', () => {
+      const short = [run('2026-12-21', 'easy', 1200), run('2026-12-24', 'easy', 1200)];
+      expect(() => checkPlan(raceWeek(10800, short))).not.toThrow();
+      const long = [run('2026-12-21', 'easy', 1200), run('2026-12-24', 'easy', 2400)];
+      expect(failure(raceWeek(10800, long)).rule).toBe('taper');
+      const sharp = [run('2026-12-21', 'easy', 1200), run('2026-12-24', 'sharpener', 1200)];
+      expect(failure(raceWeek(10800, sharp)).rule).toBe('taper');
+    });
   });
 
   it('names the offending week', () => {

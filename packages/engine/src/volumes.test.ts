@@ -27,6 +27,34 @@ function benchmark(overrides: Partial<VolumeInput> = {}): VolumeInput {
   };
 }
 
+describe('volumeCurve capped by run count', () => {
+  const otherRunsCapS = 3 * 1800;
+  const weeks = volumeCurve(benchmark({ otherRunsCapS }));
+
+  it('keeps every loaded week within what the runs besides the long run can hold', () => {
+    const loaded = weeks.slice(0, 8).filter((w) => !w.isCutback);
+    for (const w of loaded)
+      expect(w.targetS - w.longRunS).toBeLessThanOrEqual(otherRunsCapS + 1e-6);
+    expect(weeks.some((w) => w.limitedByRuns)).toBe(true);
+  });
+
+  it('keeps the long run within its share of a capped week', () => {
+    for (const w of weeks.filter((x) => x.limitedByRuns)) {
+      expect(w.longRunS / w.targetS).toBeLessThanOrEqual(0.42 + 1e-6);
+    }
+  });
+
+  it('grows and tapers from the capped weeks', () => {
+    const loaded = weeks.slice(0, 8).filter((w) => !w.isCutback);
+    const last = loaded.at(-1) as WeekVolume;
+    expect(at(weeks, 8).targetS).toBeCloseTo(0.5 * last.targetS, 6);
+  });
+
+  it('leaves an uncapped curve unflagged', () => {
+    expect(volumeCurve(benchmark()).some((w) => w.limitedByRuns)).toBe(false);
+  });
+});
+
 describe('volumeCurve (benchmark inputs)', () => {
   const weeks = volumeCurve(benchmark());
   const week = (n: number) => at(weeks, n - 1);

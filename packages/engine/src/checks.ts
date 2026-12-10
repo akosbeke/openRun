@@ -7,6 +7,7 @@ import {
   HARD_STEP_EFFORT,
   LEVEL_LIMITS,
   LOADED_WEEKS_BEFORE_CUTBACK,
+  MIN_EASY_RUN_S,
   PRE_RACE_REST_DAYS,
   TAPER_FACTORS,
 } from './tables.js';
@@ -224,8 +225,11 @@ const checkLongRunShare: Check = (plan) => {
     if (SHARE_EXEMPT_PHASES.includes(w.phase)) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     for (const s of runsOf(w).filter(isLong)) {
-      const unrounded = s.estimatedDurationS - CHECK_TOLERANCE.roundingPerRunS;
-      if (unrounded / total > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
+      // Least favourable rounding: the long run rounded up, every other run rounded down
+      const longS = s.estimatedDurationS - CHECK_TOLERANCE.roundingPerRunS;
+      const otherS =
+        total - s.estimatedDurationS + roundingSlackS(w) - CHECK_TOLERANCE.roundingPerRunS;
+      if (longS / (longS + otherS) > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
         fail(
           'longRunShare',
           w.index,
@@ -316,14 +320,25 @@ const checkTaper: Check = (plan) => {
   if (!factors || !reference) {
     fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
   }
+  const ref = reference.plannedDurationS;
   taper.forEach((w, i) => {
-    const expected =
-      (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * reference.plannedDurationS;
-    if (
-      Math.abs(w.plannedDurationS - expected) >
-      CHECK_TOLERANCE.taper * reference.plannedDurationS + roundingSlackS(w)
-    ) {
-      fail('taper', w.index, `${w.plannedDurationS} s, expected about ${Math.round(expected)} s`);
+    const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
+    const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
+    const race = w.sessions.find((s) => s.kind === 'race');
+    if (!race) {
+      if (Math.abs(w.plannedDurationS - expected) > slack) {
+        fail('taper', w.index, `${w.plannedDurationS} s, expected about ${Math.round(expected)} s`);
+      }
+      return;
+    }
+    // Race week: the factor is a ceiling, race included. A race that alone outweighs it leaves
+    // room only for short easy runs before it.
+    if ((race.targetTimeS ?? 0) > expected) {
+      const floorS = MIN_EASY_RUN_S[plan.request.runner.level] + CHECK_TOLERANCE.roundingPerRunS;
+      const heavy = runsOf(w).find((s) => s.templateId !== 'easy' || s.estimatedDurationS > floorS);
+      if (heavy) fail('taper', w.index, `run ${heavy.id} is more than a short easy run`);
+    } else if (w.plannedDurationS > expected + slack) {
+      fail('taper', w.index, `${w.plannedDurationS} s, ceiling about ${Math.round(expected)} s`);
     }
   });
 };

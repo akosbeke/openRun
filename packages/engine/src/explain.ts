@@ -77,6 +77,12 @@ export function explain(reason: Reason): string {
       return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
     case 'INJURY_GROWTH_REDUCED':
       return 'Weekly volume grows more slowly because of your injury history.';
+    case 'VOLUME_LIMITED_BY_RUNS':
+      return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
+    case 'RUNS_REDUCED':
+      return `This week is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
+    case 'TIME_TRIAL_SKIPPED':
+      return 'No week is big enough for a 5K time trial yet, so the plan leaves it out. Your paces stay as estimated.';
     case 'RUN_WALK_WEEK':
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
   }

@@ -168,6 +168,18 @@ export const MIN_EASY_RUN_S: Record<Level, number> = {
   4: 20 * 60,
   5: 20 * 60,
 };
+// Longest easy run by level: past this an easy run turns into a second long run. Also caps the
+// weekly volume at what the run count can hold (long run + the other runs at this length).
+export const MAX_EASY_RUN_S: Record<Level, number> = {
+  1: 60 * 60,
+  2: 75 * 60,
+  3: 90 * 60,
+  4: 90 * 60,
+  5: 90 * 60,
+};
+// The quality share of that weekly cap: a short quality session, so easy runs stay under the
+// maximum even when the week's quality sessions come in short.
+export const QUALITY_CAPACITY_S = 30 * 60;
 // Quality sessions that overrun the week's per-run time budget step their progress down by this.
 export const QUALITY_FIT_STEP = 0.1;
 // Race week: no runs on these days before the race; an easy run this many days out.

@@ -27,12 +27,14 @@ export interface VolumeInput {
   ceilingS?: number;
   longestRunS?: number;
   conversionPace?: number; // seconds per km, converts km caps to time
+  otherRunsCapS?: number; // most the runs besides the long run can hold in a week
 }
 
 export interface WeekVolume {
   targetS: number;
   longRunS: number;
   isCutback: boolean;
+  limitedByRuns?: true; // the run count, not growth or the peak cap, set this week's volume
 }
 
 const LOADED: readonly PhaseName[] = ['base', 'build', 'peak'];
@@ -114,10 +116,23 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
     );
     const longRunShare =
       LONG_RUN_SHARE_START + (limits.longRunShareCap - LONG_RUN_SHARE_START) * share;
-    const longRunLimits = [longRunShare * targetS, longRunCap];
+    const longRunLimits = [longRunCap];
     if (lastLoaded) longRunLimits.push(lastLoaded.longRunS + LONG_RUN_STEP_MAX_S);
     else if (input.longestRunS !== undefined) longRunLimits.push(input.longestRunS);
-    lastLoaded = { targetS, longRunS: Math.min(...longRunLimits), isCutback: false };
+    const longCapS = Math.min(...longRunLimits);
+    const longRunS = Math.min(longRunShare * targetS, longCapS);
+    const otherCap = input.otherRunsCapS;
+    if (otherCap !== undefined && targetS - longRunS > otherCap) {
+      // Largest week whose runs besides the long run fit the cap, the long run keeping its share
+      const byShare = otherCap / (1 - longRunShare);
+      const capped =
+        longRunShare * byShare <= longCapS
+          ? { targetS: byShare, longRunS: longRunShare * byShare }
+          : { targetS: longCapS + otherCap, longRunS: longCapS };
+      lastLoaded = { ...capped, isCutback: false, limitedByRuns: true };
+    } else {
+      lastLoaded = { targetS, longRunS, isCutback: false };
+    }
     return lastLoaded;
   });
 }

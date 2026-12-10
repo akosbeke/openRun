@@ -31,6 +31,9 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   },
   INJURY_GROWTH_REDUCED: { code: 'INJURY_GROWTH_REDUCED' },
   RUN_WALK_WEEK: { code: 'RUN_WALK_WEEK', params: { row: 3 } },
+  VOLUME_LIMITED_BY_RUNS: { code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 4 } },
+  RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3 } },
+  TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED' },
 };
 
 describe('explain', () => {

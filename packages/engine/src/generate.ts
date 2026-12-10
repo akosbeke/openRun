@@ -14,9 +14,13 @@ import { placeStrength } from './strength.js';
 import {
   ESTIMATED_TIME_TRIAL_WEEKS,
   LEVEL_LIMITS,
+  LOW_FREQUENCY_MAX_QUALITY,
+  LOW_FREQUENCY_RUNS,
+  MAX_EASY_RUN_S,
   MIN_EASY_RUN_S,
   PRE_RACE_EASY_DAYS_OUT,
   PRE_RACE_REST_DAYS,
+  QUALITY_CAPACITY_S,
   QUALITY_FIT_STEP,
   RACE_PLAN_CONTINUOUS_MIN,
   START_VOLUME_FACTOR,
@@ -71,6 +75,16 @@ function raceName(distance: Distance): string {
   return { '5k': '5K race', '10k': '10K race', half: 'Half marathon', marathon: 'Marathon' }[
     distance
   ];
+}
+
+// What the runs besides the long run can hold: the most quality sessions a week can carry at a
+// short quality length, the rest at the longest easy run
+function otherRunsCapS(req: RaceRequest): number {
+  const { level, runsPerWeek } = req.runner;
+  const others = runsPerWeek - 1;
+  const lowFrequency = runsPerWeek <= LOW_FREQUENCY_RUNS ? LOW_FREQUENCY_MAX_QUALITY : Infinity;
+  const quality = Math.min(LEVEL_LIMITS[level].maxQuality, lowFrequency, others);
+  return quality * QUALITY_CAPACITY_S + (others - quality) * MAX_EASY_RUN_S[level];
 }
 
 function statedStartVolumeS(req: RaceRequest, conversionPace: number): number {
@@ -139,13 +153,17 @@ export function layoutFrame(
     hasRace || fixed[runner.longRunDay] === undefined
       ? runner.longRunDay
       : (open.find((d) => fixed[d] === undefined) ?? runner.longRunDay);
+  const planned = Math.min(runner.runsPerWeek, open.length + (hasRace ? 1 : 0));
+  const runs = volume ? runsThatFit(volume, planned, fixed, MIN_EASY_RUN_S[runner.level]) : planned;
   const layout = layoutWeek({
     availableDays: runner.availableDays,
-    runs: Math.min(runner.runsPerWeek, open.length + (hasRace ? 1 : 0)),
+    runs,
     longRunDay,
     quality,
     fixed,
   });
+  const reasons: Reason[] =
+    runs < planned ? [{ code: 'RUNS_REDUCED', params: { from: planned, to: runs } }] : [];
   const frame: WeekFrame = {
     index,
     startDate,
@@ -154,7 +172,25 @@ export function layoutFrame(
     roles: layout.roles,
     isRaceWeek,
   };
-  return { frame, reasons: layout.reasons };
+  return { frame, reasons: [...reasons, ...layout.reasons] };
+}
+
+// Fewest runs down from `planned` so the runs besides the long run each get the easy floor
+function runsThatFit(
+  volume: WeekVolume,
+  planned: number,
+  fixed: Partial<Roles>,
+  floorS: number,
+): number {
+  const hasRace = Object.values(fixed).includes('race');
+  const longS = hasRace ? 0 : volume.longRunS;
+  const fixedRuns = Object.values(fixed).filter((r) => r !== 'rest').length;
+  const others = (n: number) => n - (hasRace ? 1 : 0) - (longS > 0 ? 1 : 0);
+  let runs = planned;
+  while (runs > fixedRuns && others(runs) > 1 && (volume.targetS - longS) / others(runs) < floorS) {
+    runs--;
+  }
+  return runs;
 }
 
 // The largest progress, in 0.1 steps down to 0, whose session fits the time budget
@@ -171,13 +207,23 @@ function hasQualitySlot(frame: WeekFrame | undefined): boolean {
   return frame !== undefined && WEEKDAYS.some((d) => frame.roles[d] === 'quality');
 }
 
-function timeTrialWeek(
+export type TimeTrialPlacement =
+  { readonly index: number; readonly reason: Reason } | { readonly skipped: Reason };
+
+// Weeks that may hold the time trial, in order; the first one it fits in gets it
+export function timeTrialWeek(
   frames: readonly WeekFrame[],
   profile: Profile,
-): { index: number; reason: Reason } | undefined {
+  fits: (frame: WeekFrame) => boolean,
+): TimeTrialPlacement | undefined {
+  const candidates: { frame: WeekFrame; reason: Reason }[] = [];
   if (profile.vdotEstimated) {
-    const index = ESTIMATED_TIME_TRIAL_WEEKS.find((n) => hasQualitySlot(frames[n - 1]));
-    if (index !== undefined) return { index, reason: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' } };
+    for (const n of ESTIMATED_TIME_TRIAL_WEEKS) {
+      const frame = frames[n - 1];
+      if (frame && hasQualitySlot(frame)) {
+        candidates.push({ frame, reason: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' } });
+      }
+    }
   }
   let loaded = 0;
   for (const [i, frame] of frames.entries()) {
@@ -188,11 +234,15 @@ function timeTrialWeek(
       frames[i + 1]?.phase === 'build' &&
       hasQualitySlot(frame)
     ) {
-      return { index: frame.index, reason: { code: 'TIME_TRIAL_RECALIBRATE' } };
+      candidates.push({ frame, reason: { code: 'TIME_TRIAL_RECALIBRATE' } });
     }
     if (LOADED.includes(frame.phase) && !cutback) loaded++;
   }
-  return undefined;
+  if (candidates.length === 0) return undefined;
+  const placed = candidates.find((c) => fits(c.frame));
+  return placed
+    ? { index: placed.frame.index, reason: placed.reason }
+    : { skipped: { code: 'TIME_TRIAL_SKIPPED' } };
 }
 
 function progressOf(frames: readonly WeekFrame[], frame: WeekFrame): number {
@@ -242,7 +292,6 @@ function runSessions(
   frame: WeekFrame,
   timeTrial: { index: number; reason: Reason } | undefined,
   history: History,
-  raceS: number,
 ): { sessions: RunSession[]; easyS: number; reasons: Reason[]; roles: Roles } {
   const { volume, roles, startDate, phase } = frame;
   const runDays = WEEKDAYS.filter((d) => roles[d] !== 'rest' && roles[d] !== 'race');
@@ -262,13 +311,14 @@ function runSessions(
   const qualityDays = runDays.filter((d) => roles[d] === 'quality');
   const plainDays = runDays.filter((d) => d !== longDay && roles[d] !== 'quality');
   const otherRuns = Math.max(1, runDays.length - (longDay ? 1 : 0));
-  const sideS = (volume.targetS - raceS - (longDay ? volume.longRunS : 0)) / otherRuns;
+  const sideS = (volume.targetS - (longDay ? volume.longRunS : 0)) / otherRuns;
 
   const build = (
     template: Template,
     day: Weekday,
     targetS: number,
     extra: Reason[] = [],
+    budgetS = sideS,
   ): RunSession =>
     fitToBudget(
       {
@@ -288,7 +338,7 @@ function runSessions(
           ...extra,
         ],
       },
-      template.quality ? sideS : Infinity,
+      template.quality ? budgetS : Infinity,
     );
   const selectInput = (role: 'quality' | 'long') => ({
     role,
@@ -317,12 +367,16 @@ function runSessions(
       sessions.push(build(getTemplate('time-trial-5k'), day, sideS, [timeTrial.reason]));
       return;
     }
-    const template = i === 0 && frame.isRaceWeek ? getTemplate('sharpener') : select('quality');
+    const sharpener = i === 0 && frame.isRaceWeek;
+    // The sharpener may take what the other race-week runs leave at the easy floor
+    const budgetS = sharpener
+      ? volume.targetS - (otherRuns - 1) * MIN_EASY_RUN_S[req.runner.level]
+      : sideS;
     const session = fitQuality(
-      (t) => build(t, day, sideS),
-      template,
+      (t) => build(t, day, sideS, [], budgetS),
+      sharpener ? getTemplate('sharpener') : select('quality'),
       candidatesFor(selectInput('quality')),
-      sideS,
+      budgetS,
     );
     if (session) {
       if (!UNROTATED.includes(session.templateId)) history.quality.push(session.templateId);
@@ -335,10 +389,13 @@ function runSessions(
   if (fitted < qualityDays.length) {
     reasons.push({ code: 'QUALITY_REDUCED', params: { from: qualityDays.length, to: fitted } });
   }
-  const usedS = sessions.reduce((sum, s) => sum + s.estimatedDurationS, 0) + raceS;
-  const easyS = Math.max(
-    MIN_EASY_RUN_S[req.runner.level],
-    (volume.targetS - usedS) / Math.max(1, easyDays.length),
+  const usedS = sessions.reduce((sum, s) => sum + s.estimatedDurationS, 0);
+  const easyS = Math.min(
+    MAX_EASY_RUN_S[req.runner.level],
+    Math.max(
+      MIN_EASY_RUN_S[req.runner.level],
+      (volume.targetS - usedS) / Math.max(1, easyDays.length),
+    ),
   );
   for (const day of easyDays) sessions.push(build(getTemplate('easy'), day, easyS));
   const finalRoles = { ...roles };
@@ -469,9 +526,14 @@ function generateRacePlan(req: RaceRequest): Plan {
   const last = weekStarts.length - 1;
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
+  const race = raceSession(req, profile);
+  const raceS = race.targetTimeS ?? 0;
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
-    const laid = layoutFrame(req, start, i + 1, weekPhases[i] as PhaseName, volume, i === last);
+    // Race week's volume includes the race; its runs get what is left, if anything
+    const runsVolume =
+      volume && i === last ? { ...volume, targetS: Math.max(0, volume.targetS - raceS) } : volume;
+    const laid = layoutFrame(req, start, i + 1, weekPhases[i] as PhaseName, runsVolume, i === last);
     frames.push(laid.frame);
     layoutReasons.push(...laid.reasons);
   };
@@ -493,19 +555,46 @@ function generateRacePlan(req: RaceRequest): Plan {
       ? {}
       : { longestRunS: req.fitness.longestRunKm * conversionPace }),
     conversionPace,
+    otherRunsCapS: otherRunsCapS(req),
   });
+  if (curve.some((w) => w.limitedByRuns)) {
+    layoutReasons.push({
+      code: 'VOLUME_LIMITED_BY_RUNS',
+      params: { runsPerWeek: req.runner.runsPerWeek },
+    });
+  }
   for (let i = offset; i < weekStarts.length; i++) {
     addFrame(i, curve[i - offset] ?? { targetS: 0, longRunS: 0, isCutback: false });
   }
 
-  const timeTrial = timeTrialWeek(frames, profile);
-  const race = raceSession(req, profile);
+  const trialS = buildRunSession({
+    template: getTemplate('time-trial-5k'),
+    date: req.startDate,
+    slot: 1,
+    targetS: 1,
+    progress: 0,
+    isCutback: false,
+    profile,
+    why: [],
+  }).estimatedDurationS;
+  const floorS = MIN_EASY_RUN_S[req.runner.level];
+  // The trial fits when it, the long run and the other runs at the easy floor fit the week
+  const trialFits = (frame: WeekFrame): boolean => {
+    const volume = frame.volume;
+    if (!volume) return false;
+    const runs = WEEKDAYS.filter((d) => frame.roles[d] !== 'rest' && frame.roles[d] !== 'race');
+    const hasLong = volume.longRunS > 0 && runs.some((d) => frame.roles[d] === 'long');
+    const others = runs.length - (hasLong ? 1 : 0) - 1;
+    return trialS + (hasLong ? volume.longRunS : 0) + others * floorS <= volume.targetS;
+  };
+  const placement = timeTrialWeek(frames, profile, trialFits);
+  const timeTrial = placement && 'index' in placement ? placement : undefined;
+  if (placement && 'skipped' in placement) layoutReasons.push(placement.skipped);
   const history: History = { quality: [], long: [] };
   const strengthReasons: Reason[] = [];
 
   const runWeeks = frames.map((frame) => {
-    const raceS = frame.isRaceWeek ? (race.targetTimeS ?? 0) : 0;
-    const result = runSessions(req, profile, frames, frame, timeTrial, history, raceS);
+    const result = runSessions(req, profile, frames, frame, timeTrial, history);
     layoutReasons.push(...result.reasons);
     return result;
   });

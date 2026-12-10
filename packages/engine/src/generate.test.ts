@@ -2,11 +2,20 @@ import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { fitQuality, fitToBudget, generatePlan, layoutFrame, raceDayRoles } from './generate.js';
+import {
+  fitQuality,
+  fitToBudget,
+  generatePlan,
+  layoutFrame,
+  raceDayRoles,
+  timeTrialWeek,
+} from './generate.js';
+import type { WeekFrame } from './generate.js';
 import { getTemplate } from './library.js';
 import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
+import { MAX_EASY_RUN_S, MIN_EASY_RUN_S } from './tables.js';
 import { validateRequest } from './validate.js';
 import type { PlanRequest, Reason, RunSession, Week } from './types.js';
 
@@ -177,12 +186,12 @@ describe('generatePlan', () => {
     });
   });
 
-  it("lets a level-2 runner's easy runs go down to 15 minutes", () => {
+  it("lets a level-1 runner's easy runs go down to 15 minutes", () => {
     const plan = generatePlan({
       ...bench,
-      runner: { ...bench.runner, level: 2 },
+      runner: { ...bench.runner, level: 1 },
       fitness: { results: [] },
-      race: { date: '2027-01-31', distance: '5k', elevation: 'flat' },
+      race: { date: '2027-02-14', distance: '10k', elevation: 'flat' },
     });
     const easy = plan.weeks
       .flatMap((w) => w.sessions)
@@ -292,5 +301,122 @@ describe('generatePlan', () => {
     );
     const reference = loaded.at(-1) as Week;
     expect(before.plannedDurationS / reference.plannedDurationS).toBeCloseTo(0.5, 1);
+  });
+
+  it('fills race week up to the taper factor, race included', () => {
+    const plan = generatePlan(benchmarkRequest());
+    expect(weekOf(plan, 9).plannedDurationS / weekOf(plan, 7).plannedDurationS).toBeCloseTo(0.5, 1);
+  });
+
+  it('gives a race week the race outweighs only short easy runs before the race', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: { ...bench.runner, level: 3 },
+      fitness: { results: [] },
+      race: { date: '2027-03-28', distance: 'marathon', elevation: 'flat' },
+    });
+    const raceWeek = plan.weeks.at(-1) as Week;
+    const runs = raceWeek.sessions.filter((s): s is RunSession => s.kind === 'run');
+    expect(runs.length).toBeGreaterThan(0);
+    for (const s of runs) {
+      expect(s.templateId).toBe('easy');
+      expect(s.estimatedDurationS).toBeLessThanOrEqual(MIN_EASY_RUN_S[3] + 150);
+    }
+  });
+
+  describe('when the run days cannot hold the volume', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: { ...bench.runner, level: 5 },
+      fitness: { results: [] },
+      race: { date: '2027-01-31', distance: '5k', elevation: 'flat' },
+    });
+    const runs = plan.weeks.flatMap((w) =>
+      w.sessions.filter((s): s is RunSession => s.kind === 'run'),
+    );
+
+    it('keeps easy runs within the level maximum', () => {
+      const easy = runs.filter((s) => s.templateId === 'easy');
+      // Easy goals round to 500 m, up to half a step over the planned length
+      for (const s of easy)
+        expect(s.estimatedDurationS).toBeLessThanOrEqual(MAX_EASY_RUN_S[5] + 150);
+    });
+
+    it('tells the runner that another run day would raise the volume', () => {
+      expect(plan.warnings).toContainEqual({
+        code: 'VOLUME_LIMITED_BY_RUNS',
+        params: { runsPerWeek: 4 },
+      });
+    });
+  });
+
+  describe('in weeks too small for every run', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: { ...bench.runner, level: 1 },
+      fitness: { results: [] },
+      race: { date: '2027-02-14', distance: '10k', elevation: 'flat' },
+    });
+
+    it('drops runs rather than going under the easy floor, and says so', () => {
+      const reduced = plan.warnings.filter((w) => w.code === 'RUNS_REDUCED');
+      expect(reduced.length).toBeGreaterThan(0);
+      for (const r of reduced) {
+        if (r.code === 'RUNS_REDUCED') expect(r.params.to).toBeLessThan(r.params.from);
+      }
+      const easy = plan.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s): s is RunSession => s.kind === 'run' && s.templateId === 'easy');
+      for (const s of easy) expect(s.estimatedDurationS).toBeGreaterThanOrEqual(MIN_EASY_RUN_S[1]);
+    });
+  });
+
+  it('skips a time trial that fits no week, and says so', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: { ...bench.runner, level: 1 },
+      fitness: { results: [] },
+      race: { date: '2027-02-25', distance: 'half', elevation: 'flat' },
+    });
+    const trials = plan.weeks.flatMap((w) =>
+      w.sessions.filter((s) => s.kind === 'run' && s.templateId === 'time-trial-5k'),
+    );
+    expect(trials).toEqual([]);
+    expect(plan.warnings).toContainEqual({ code: 'TIME_TRIAL_SKIPPED' });
+  });
+
+  describe('time trial placement', () => {
+    const roles = {
+      mon: 'long',
+      tue: 'easy',
+      wed: 'rest',
+      thu: 'quality',
+      fri: 'rest',
+      sat: 'easy',
+      sun: 'rest',
+    } as const;
+    const frame = (index: number, phase: WeekFrame['phase'], isCutback: boolean): WeekFrame => ({
+      index,
+      startDate: '2026-11-23',
+      phase,
+      volume: { targetS: 10000, longRunS: 3000, isCutback },
+      roles,
+      isRaceWeek: false,
+    });
+    const frames = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => frame(i, 'build', i % 4 === 0));
+    const { profile } = buildProfile(bench);
+
+    it('moves to the next eligible cutback week when the first cannot hold it', () => {
+      expect(timeTrialWeek(frames, profile, (f) => f.index !== 4)).toEqual({
+        index: 8,
+        reason: { code: 'TIME_TRIAL_RECALIBRATE' },
+      });
+    });
+
+    it('is skipped when no eligible week can hold it', () => {
+      expect(timeTrialWeek(frames, profile, () => false)).toEqual({
+        skipped: { code: 'TIME_TRIAL_SKIPPED' },
+      });
+    });
   });
 });

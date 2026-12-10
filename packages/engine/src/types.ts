@@ -138,6 +138,9 @@ export interface ReasonParams {
   };
   readonly INJURY_GROWTH_REDUCED: undefined;
   readonly RUN_WALK_WEEK: { readonly row: number }; // 1-based row of the run/walk table
+  readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
+  readonly RUNS_REDUCED: { readonly from: number; readonly to: number };
+  readonly TIME_TRIAL_SKIPPED: undefined;
 }
 export type ReasonCode = keyof ReasonParams;
 export type Reason = {
