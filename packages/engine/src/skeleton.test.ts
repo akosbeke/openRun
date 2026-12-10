@@ -190,6 +190,42 @@ describe('layoutWeek', () => {
     expect(reasons).toEqual([{ code: 'QUALITY_REDUCED', params: { from: 3, to: 0 } }]);
   });
 
+  it('throws when fixed puts a long run on another day than longRunDay', () => {
+    expect(() =>
+      layoutWeek({
+        availableDays: benchDays,
+        runs: 3,
+        longRunDay: 'mon',
+        quality: 0,
+        fixed: { thu: 'long' },
+      }),
+    ).toThrow(InvalidRequestError);
+  });
+
+  it('throws when fixed gives longRunDay a non-long role', () => {
+    expect(() =>
+      layoutWeek({
+        availableDays: benchDays,
+        runs: 3,
+        longRunDay: 'mon',
+        quality: 0,
+        fixed: { mon: 'rest' },
+      }),
+    ).toThrow(InvalidRequestError);
+  });
+
+  it('throws when fixed run days exceed runs', () => {
+    expect(() =>
+      layoutWeek({
+        availableDays: benchDays,
+        runs: 1,
+        longRunDay: 'mon',
+        quality: 0,
+        fixed: { tue: 'easy', thu: 'easy' },
+      }),
+    ).toThrow(/exceed/);
+  });
+
   it('throws when no layout exists even without quality', () => {
     expect(() =>
       layoutWeek({

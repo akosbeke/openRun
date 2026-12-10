@@ -1,4 +1,4 @@
-import type { Level, StandardDistance } from './types.js';
+import type { Level, PhaseName, StandardDistance } from './types.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -182,3 +182,15 @@ export const TAPER_FACTORS: Record<number, readonly number[]> = {
 };
 // Recovery-plan volume relative to the starting volume.
 export const RECOVERY_FACTOR = 0.45;
+
+// Weekly quality (hard) session counts.
+// Phases whose strides and fartlek are easy-day variants carry no quality day.
+export const ZERO_QUALITY_PHASES: readonly PhaseName[] = ['base', 'runWalk', 'leadIn', 'recovery'];
+export const QUALITY_ODD_WEEK = 2;
+export const QUALITY_EVEN_WEEK = 1;
+export const QUALITY_CUTBACK = 1;
+export const QUALITY_TAPER = 1;
+// Balanced runners at this level or above train like challenging ones.
+export const BALANCED_FULL_QUALITY_LEVEL = 4;
+export const LOW_FREQUENCY_RUNS = 3;
+export const LOW_FREQUENCY_MAX_QUALITY = 1;

@@ -1,5 +1,15 @@
 import { WEEKDAYS } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import {
+  BALANCED_FULL_QUALITY_LEVEL,
+  LOW_FREQUENCY_MAX_QUALITY,
+  LOW_FREQUENCY_RUNS,
+  QUALITY_CUTBACK,
+  QUALITY_EVEN_WEEK,
+  QUALITY_ODD_WEEK,
+  QUALITY_TAPER,
+  ZERO_QUALITY_PHASES,
+} from './tables.js';
 import type { Level, PhaseName, Reason, Style, Weekday } from './types.js';
 
 export type DayRole = 'long' | 'quality' | 'easy' | 'rest';
@@ -13,8 +23,6 @@ export interface WeekLayoutInput {
   readonly fixed?: Partial<Record<Weekday, Role>>;
 }
 
-const EASY_PHASES: readonly PhaseName[] = ['base', 'runWalk', 'leadIn', 'recovery'];
-
 export function qualityCount(input: {
   difficulty: Style['difficulty'];
   level: Level;
@@ -24,14 +32,18 @@ export function qualityCount(input: {
   weekNumber: number;
   maxQuality: number;
 }): number {
-  if (EASY_PHASES.includes(input.phase)) return 0;
+  if (ZERO_QUALITY_PHASES.includes(input.phase)) return 0;
+  if (input.phase === 'taper') return Math.min(QUALITY_TAPER, input.maxQuality);
   const twoInOddWeeks =
-    input.difficulty === 'challenging' || (input.difficulty === 'balanced' && input.level >= 4);
-  const wanted =
-    input.phase === 'taper' || input.isCutback || !twoInOddWeeks || input.weekNumber % 2 === 0
-      ? 1
-      : 2;
-  return Math.min(wanted, input.maxQuality, input.runsPerWeek <= 3 ? 1 : Infinity);
+    input.difficulty === 'challenging' ||
+    (input.difficulty === 'balanced' && input.level >= BALANCED_FULL_QUALITY_LEVEL);
+  const wanted = input.isCutback
+    ? QUALITY_CUTBACK
+    : twoInOddWeeks && input.weekNumber % 2 === 1
+      ? QUALITY_ODD_WEEK
+      : QUALITY_EVEN_WEEK;
+  const cap = input.runsPerWeek <= LOW_FREQUENCY_RUNS ? LOW_FREQUENCY_MAX_QUALITY : Infinity;
+  return Math.min(wanted, input.maxQuality, cap);
 }
 
 function combinations<T>(items: readonly T[], size: number): T[][] {
@@ -77,17 +89,14 @@ function isBetter(a: Candidate, b: Candidate): boolean {
 function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Role> | undefined {
   const fixed = input.fixed ?? {};
   const forced = new Map<Weekday, Role>();
+  const raceWeek = Object.values(fixed).includes('race');
   const blocked = new Set<Weekday>();
   for (const day of WEEKDAYS) {
     const role = fixed[day];
     if (role === 'rest') blocked.add(day);
     else if (role !== undefined) forced.set(day, role);
   }
-  const raceWeek = [...forced.values()].includes('race');
-  if (!raceWeek && !forced.has(input.longRunDay)) {
-    if (blocked.has(input.longRunDay)) return undefined;
-    forced.set(input.longRunDay, 'long');
-  }
+  if (!raceWeek && !forced.has(input.longRunDay)) forced.set(input.longRunDay, 'long');
 
   const pool = input.availableDays.filter((d) => !forced.has(d) && !blocked.has(d));
   const forcedQuality = [...forced.values()].filter((r) => r === 'quality').length;
@@ -105,10 +114,11 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       const legal = WEEKDAYS.every((d, i) => {
         if (!isHard(d)) return true;
         const next = WEEKDAYS[(i + 1) % 7] as Weekday;
-        return !isHard(next) && !(roles[next] === 'long' && roles[d] === 'quality');
+        return !isHard(next);
       });
       if (!legal) continue;
 
+      // Secondary score (easy or rest day after the long run) is implied: adjacency already rejects a hard day there.
       const candidate: Candidate = {
         roles,
         gap: minCircularGap(hard),
@@ -121,10 +131,36 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
   return best?.roles;
 }
 
+function validateFixed(input: WeekLayoutInput): void {
+  const fixed = input.fixed ?? {};
+  const entries = Object.entries(fixed) as [Weekday, Role][];
+  if (!entries.some(([, role]) => role === 'race')) {
+    const clash = entries.find(
+      ([day, role]) =>
+        (role === 'long') !== (day === input.longRunDay) &&
+        (role === 'long' || day === input.longRunDay),
+    );
+    if (clash) {
+      throw new InvalidRequestError(
+        'runner.longRunDay',
+        `Fixed ${clash[1]} on ${clash[0]} conflicts with the long run on ${input.longRunDay}`,
+      );
+    }
+  }
+  const forcedRuns = entries.filter(([, role]) => role !== 'rest').length;
+  if (forcedRuns > input.runs) {
+    throw new InvalidRequestError(
+      'runner.runsPerWeek',
+      `${forcedRuns} fixed run days exceed ${input.runs} runs a week`,
+    );
+  }
+}
+
 export function layoutWeek(input: WeekLayoutInput): {
   roles: Record<Weekday, Role>;
   reasons: Reason[];
 } {
+  validateFixed(input);
   for (let quality = input.quality; quality >= 0; quality--) {
     const roles = bestLayout(input, quality);
     if (roles) {
