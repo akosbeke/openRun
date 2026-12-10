@@ -70,7 +70,10 @@ export function placeStrength(input: StrengthInput): {
   const afterLongRun = (day: Weekday): boolean =>
     (index(day) === 0 ? input.prevWeekLastRole : roles[WEEKDAYS[index(day) - 1] as Weekday]) ===
     'long';
-  const free = (day: Weekday): boolean => !used.has(day);
+  // The day after a race is for rest, never strength
+  const afterRace = (day: Weekday): boolean =>
+    index(day) > 0 && roles[WEEKDAYS[index(day) - 1] as Weekday] === 'race';
+  const free = (day: Weekday): boolean => !used.has(day) && !afterRace(day);
 
   const lowerLegal = (day: Weekday, intensity: StrengthIntensity): boolean =>
     free(day) &&

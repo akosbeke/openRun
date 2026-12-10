@@ -114,6 +114,17 @@ describe('placeStrength', () => {
     expect(sessions.every((s) => s.intensity === 'light')).toBe(true);
   });
 
+  it('leaves the day after the race free of strength', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', thu: 'race', fri: 'rest', sat: 'rest' };
+    const { sessions } = run({
+      roles,
+      isRaceWeek: true,
+      phase: 'taper',
+      prefs: { sessionsPerWeek: 2, availableDays: ['fri', 'sat'] },
+    });
+    expect(sessions.map((s) => s.date)).toEqual(['2026-12-12']);
+  });
+
   it('keeps recovery and run/walk phases to light core and upper work', () => {
     for (const phase of ['recovery', 'runWalk'] as const) {
       const { sessions } = run({ phase });
