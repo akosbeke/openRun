@@ -57,12 +57,37 @@ describe('selectTemplate', () => {
       history.push(pick({ phase, weekNumber: i + 2, history: [...history] }));
     });
     expect(new Set(history).size).toBe(7);
+    const purposes = history.map((id) => getTemplate(id).purpose);
+    expect(purposes.filter((p) => p === 'threshold').length).toBeGreaterThanOrEqual(2);
+    expect(purposes.filter((p) => p === 'vo2max').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('gives a hilly course hill repeats in the first build quality slot', () => {
-    expect(pick({ elevation: 'hilly' })).toBe('hill-repeats');
-    expect(pick({ elevation: 'rolling' })).toBe('hill-repeats');
-    expect(pick({ elevation: 'flat' })).not.toBe('hill-repeats');
+  it('rotates purposes in the build order', () => {
+    expect(getTemplate(pick({ history: [] })).purpose).toBe('threshold');
+    expect(getTemplate(pick({ history: ['cruise-1k'] })).purpose).toBe('vo2max');
+    expect(getTemplate(pick({ history: ['cruise-1k', 'fartlek-structured'] })).purpose).toBe(
+      'speed',
+    );
+  });
+
+  it('has no quality sessions outside build, peak and taper', () => {
+    for (const phase of ['leadIn', 'runWalk', 'base', 'recovery'] as const) {
+      expect(() => selectTemplate({ ...base, phase })).toThrow(InvalidRequestError);
+    }
+  });
+
+  it('describes the pyramid as a ladder of rep distances', () => {
+    expect(getTemplate('pyramid').params).toMatchObject({
+      kind: 'ladder',
+      repsM: [400, 800, 1200, 800, 400],
+    });
+  });
+
+  it('puts hill repeats first among the vo2max sessions on a hilly course', () => {
+    const history: TemplateId[] = ['cruise-1k'];
+    expect(pick({ elevation: 'hilly', history })).toBe('hill-repeats');
+    expect(pick({ elevation: 'rolling', history })).toBe('hill-repeats');
+    expect(pick({ elevation: 'flat', history })).not.toBe('hill-repeats');
   });
 
   it('never gives a time planner a distance-only rep session', () => {
@@ -84,25 +109,33 @@ describe('selectTemplate', () => {
 
   it('reuses the least recently used candidate once all were used', () => {
     expect(pick({ phase: 'taper', history: ['sharpener'] })).toBe('sharpener');
-    const peakIds = new Set<TemplateId>();
-    for (let i = 0; i < 30; i++) {
-      peakIds.add(pick({ phase: 'peak', history: [...peakIds] }));
-    }
-    const ids = [...peakIds];
-    expect(pick({ phase: 'peak', history: ids })).toBe(ids[0]);
+    const history: TemplateId[] = [
+      'intervals-1200',
+      'hill-repeats',
+      'intervals-800',
+      'intervals-1000',
+      'intervals-3min',
+      'pyramid',
+      'cruise-1k',
+      'tempo-continuous',
+      'threshold-speed',
+    ];
+    expect(pick({ phase: 'peak', history })).toBe('intervals-1200');
   });
 
   it('respects distance scope and level', () => {
-    const ids = (d: StandardDistance) => {
+    const ids = (d: StandardDistance, phase: PhaseName) => {
       const out: TemplateId[] = [];
-      for (let i = 0; i < 20; i++) out.push(pick({ distance: d, history: [...out] }));
+      for (let i = 0; i < 20; i++) out.push(pick({ distance: d, phase, history: [...out] }));
       return out;
     };
-    expect(ids('marathon')).toContain('marathon-pace');
-    expect(ids('10k')).not.toContain('marathon-pace');
-    expect(ids('10k')).toContain('reps-200');
-    expect(ids('half')).not.toContain('reps-200');
-    expect(pick({ level: 1, history: [] })).not.toBe('pyramid');
+    expect(ids('marathon', 'peak')).toContain('marathon-pace');
+    expect(ids('10k', 'peak')).not.toContain('marathon-pace');
+    expect(ids('10k', 'build')).toContain('reps-200');
+    expect(ids('half', 'build')).not.toContain('reps-200');
+    expect(ids('10k', 'peak')).toContain('pyramid');
+    expect(ids('10k', 'peak').slice(0, 1)).not.toContain('pyramid');
+    expect(pick({ level: 1, phase: 'peak', history: [] })).not.toBe('pyramid');
   });
 
   it('never returns the time trial or run/walk', () => {

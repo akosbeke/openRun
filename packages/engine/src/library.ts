@@ -1,4 +1,5 @@
 import { InvalidRequestError } from './errors.js';
+import { QUALITY_PURPOSE_ROTATION } from './tables.js';
 import type { DayRole } from './skeleton.js';
 import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
 
@@ -11,6 +12,7 @@ export type TemplateParams =
       recoverS: number;
       recoverWalk: boolean;
     }
+  | { kind: 'ladder'; repsM: readonly number[]; recoverS: number; recoverWalk: boolean }
   | { kind: 'continuous'; mainS: [number, number] } // [min, max] seconds of the main block
   | { kind: 'mixed'; segments: { zone: 'E' | 'M' | 'T' | 'I' | 'R'; share: number }[] }
   | {
@@ -237,7 +239,7 @@ export const LIBRARY: readonly Template[] = [
     distances: 'all',
     minLevel: 4,
     role: 'quality',
-    params: { kind: 'mixed', segments: [{ zone: 'I', share: 1 }] },
+    params: { kind: 'ladder', repsM: [400, 800, 1200, 800, 400], recoverS: 90, recoverWalk: true },
   },
   {
     id: 'cruise-1k',
@@ -463,7 +465,7 @@ function candidatesFor(input: SelectInput): Template[] {
   );
 }
 
-function order(candidates: Template[], input: SelectInput): Template[] {
+function hillsFirst(candidates: Template[], input: SelectInput): Template[] {
   if (input.role === 'quality' && input.elevation !== 'flat') {
     return [
       ...candidates.filter((t) => HILL_FIRST.includes(t.id)),
@@ -480,6 +482,25 @@ function order(candidates: Template[], input: SelectInput): Template[] {
   return candidates;
 }
 
+// Purposes in the order the next quality slot should try them
+function rotatedPurposes(input: SelectInput): readonly Purpose[] {
+  const order = QUALITY_PURPOSE_ROTATION[input.phase];
+  if (!order)
+    throw new InvalidRequestError('phase', `Phase "${input.phase}" has no quality sessions`);
+  const lastId = input.history.at(-1);
+  const start = lastId === undefined ? 0 : order.indexOf(getTemplate(lastId).purpose) + 1;
+  return [...order.slice(start), ...order.slice(0, start)];
+}
+
+function pickFrom(ordered: Template[], history: readonly TemplateId[]): Template | undefined {
+  const unused = ordered.find((t) => !history.includes(t.id));
+  if (unused) return unused;
+  // All used: take the one whose latest use is oldest
+  const [first] = ordered;
+  const lastUse = (t: Template) => history.lastIndexOf(t.id);
+  return first && ordered.reduce((best, t) => (lastUse(t) < lastUse(best) ? t : best), first);
+}
+
 export function selectTemplate(input: SelectInput): Template {
   let candidates = candidatesFor(input);
   if (
@@ -488,17 +509,25 @@ export function selectTemplate(input: SelectInput): Template {
   ) {
     candidates = candidates.filter((t) => t.id === 'long-easy');
   }
-  const ordered = order(candidates, input);
-  const unused = ordered.find((t) => !input.history.includes(t.id));
-  if (unused) return unused;
-  const first = ordered[0];
-  if (!first) {
+  const groups =
+    input.role === 'quality'
+      ? rotatedPurposes(input).map((p) =>
+          hillsFirst(
+            candidates.filter((t) => t.purpose === p),
+            input,
+          ),
+        )
+      : [hillsFirst(candidates, input)];
+  // Prefer the first purpose that still has an unused session, else reuse within the first non-empty one
+  const group =
+    groups.find((g) => g.some((t) => !input.history.includes(t.id))) ??
+    groups.find((g) => g.length > 0);
+  const picked = group && pickFrom(group, input.history);
+  if (!picked) {
     throw new InvalidRequestError(
       'phase',
       `No ${input.role} session fits phase "${input.phase}" for this runner`,
     );
   }
-  // All used: take the one whose latest use is oldest
-  const lastUse = (t: Template) => input.history.lastIndexOf(t.id);
-  return ordered.reduce((best, t) => (lastUse(t) < lastUse(best) ? t : best), first);
+  return picked;
 }

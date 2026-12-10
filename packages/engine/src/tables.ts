@@ -1,4 +1,4 @@
-import type { Level, PhaseName, StandardDistance } from './types.js';
+import type { Level, PhaseName, Purpose, StandardDistance } from './types.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -194,3 +194,10 @@ export const QUALITY_TAPER = 1;
 export const BALANCED_FULL_QUALITY_LEVEL = 4;
 export const LOW_FREQUENCY_RUNS = 3;
 export const LOW_FREQUENCY_MAX_QUALITY = 1;
+
+// Order in which quality purposes rotate in each phase; phases absent here have no quality sessions.
+export const QUALITY_PURPOSE_ROTATION: Partial<Record<PhaseName, readonly Purpose[]>> = {
+  build: ['threshold', 'vo2max', 'speed'],
+  peak: ['raceSpecific', 'vo2max', 'threshold'],
+  taper: ['speed'],
+};
