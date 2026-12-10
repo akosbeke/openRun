@@ -5,7 +5,16 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { weekOfReason } from './reasons.js';
 import { diffPlans, extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
-import type { Level, Plan, PlanRequest, RunSession, Session, Week, Weekday } from './types.js';
+import type {
+  Level,
+  Plan,
+  PlanRequest,
+  Reason,
+  RunSession,
+  Session,
+  Week,
+  Weekday,
+} from './types.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest();
@@ -288,6 +297,24 @@ describe('repeatWeek', () => {
 
   it('leaves weeks before the repeat out of the diff', () => {
     expect(diff.days.every((d) => d.date >= week(proposed, 3).startDate)).toBe(true);
+  });
+
+  it('moves week warnings with their weeks and copies those of the repeated week', () => {
+    const downgraded = generatePlan(runWalkRequest());
+    const training = downgraded.weeks.filter((w) => w.index >= 1);
+    for (const w of training) {
+      expect(scopedWarnings(downgraded, (x) => x === w.index)).toContainEqual(
+        expect.objectContaining({ code: 'STRENGTH_DOWNGRADED' }),
+      );
+    }
+    const repeated = repeatWeek(downgraded, 2).proposed;
+    for (const w of repeated.weeks.filter((x) => x.index >= 1)) {
+      const source = w.index <= 2 ? w.index : w.index - 1;
+      const moved = (scopedWarnings(downgraded, (x) => x === source) as Reason[]).map((r) =>
+        'params' in r ? { ...r, params: { ...r.params, week: w.index } } : r,
+      );
+      expect(scopedWarnings(repeated, (x) => x === w.index)).toEqual(moved);
+    }
   });
 
   it('leaves a repeated plan out of regeneration with a typed error', () => {

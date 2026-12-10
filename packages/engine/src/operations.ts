@@ -202,6 +202,16 @@ function movedWeek(w: Week): Week {
   };
 }
 
+// Warnings of later weeks move back a week; the repeated week's warnings apply to its copy too
+function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reason[] {
+  return warnings.flatMap((r) => {
+    const week = weekOfReason(r);
+    if (week === undefined || week < weekIndex || !('params' in r)) return [r];
+    const next = { ...r, params: { ...r.params, week: week + 1 } } as Reason;
+    return week > weekIndex ? [next] : [r, next];
+  });
+}
+
 export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   if (plan.request.kind !== 'runWalk') {
     throw new InvalidRequestError('kind', 'only a run/walk plan can repeat a week');
@@ -219,6 +229,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       endWeek: p.endWeek >= weekIndex ? p.endWeek + 1 : p.endWeek,
     })),
     weeks: [...plan.weeks.slice(0, at + 1), ...plan.weeks.slice(at).map(movedWeek)],
+    warnings: repeatedWarnings(plan.warnings, weekIndex),
     ...(plan.nextPlan && {
       nextPlan: { ...plan.nextPlan, startDate: addDays(plan.nextPlan.startDate, 7) },
     }),
