@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Post-run check-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden">
+
+  <div aria-hidden="true" style="padding: 28px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">THU 31 DEC · DONE</div>
+    <div style="font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em">1km Repeats</div>
+    <div style="font: 500 24px 'IBM Plex Mono', monospace">8.12 km · 48:40</div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(28,27,24,0.45)"></div>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="ci-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 16px 16px 0 0; padding: 12px 20px 36px; display: flex; flex-direction: column; gap: 18px">
+    <div style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: #E3DED4"></div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h2 id="ci-title" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">How was it?</h2>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">5 of 5 reps on target. Takes five seconds and helps the plan fit you.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Effort</span>
+        <span style="font-size: 17px"><span style="font: 500 22px 'IBM Plex Mono', monospace">{{ rpe }}</span> · {{ rpeWord }}</span>
+      </div>
+      <div role="radiogroup" aria-label="Effort from 1 to 10" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; align-items: end; height: 56px">
+        <sc-for list="{{ scale }}" as="s" hint-placeholder-count="10">
+          <button role="radio" aria-checked="{{ s.checked }}" aria-label="{{ s.label }}" onClick="{{ s.pick }}" style="{{ s.style }}"></button>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F5B53"><span>Easy chat</span><span>All out</span></div>
+    </div>
+
+    <div role="group" aria-label="How did your body feel" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{ tags }}" as="t" hint-placeholder-count="4">
+        <button aria-pressed="{{ t.pressed }}" onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="ci-note" style="font-size: 13px; font-weight: 500; color: #5F5B53">Note <span style="font-weight: 400">(optional)</span></label>
+      <input id="ci-note" type="text" placeholder="Anything worth remembering?" style="height: 46px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #F5F2EC; font: 400 16px Inter, sans-serif; color: #1C1B18; box-sizing: border-box">
+    </div>
+
+    <div style="display: flex; gap: 10px">
+      <button style="flex: 1; height: 50px; border: 0; background: transparent; font: 500 15px Inter, sans-serif; color: #1C1B18; text-decoration: underline; text-underline-offset: 3px">Skip</button>
+      <a href="Activity.dc.html" style="flex: 2.2; display: flex; align-items: center; justify-content: center; height: 50px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Save</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const rpe = st.rpe ?? 8;
+const on = st.tags || { strong: true };
+const words = ['Barely moving', 'Very easy', 'Easy chat', 'Comfortable', 'Steady', 'Comfortably hard', 'Hard, controlled', 'Hard', 'Very hard', 'All out'];
+const col = (i) => i < 3 ? '#5FA88A' : i < 5 ? '#D4A93A' : i < 7 ? '#E0703A' : '#C23B36';
+const tagList = [{ id: 'strong', label: 'Felt strong' }, { id: 'heavy', label: 'Legs heavy' }, { id: 'pain', label: 'Something hurt' }, { id: 'hot', label: 'Hot or windy' }];
+return {
+rpe: rpe,
+rpeWord: words[rpe - 1],
+scale: words.map((w, i) => ({
+label: (i + 1) + ', ' + w,
+checked: i + 1 === rpe ? 'true' : 'false',
+pick: () => this.setState({ rpe: i + 1 }),
+style: 'height: ' + (18 + i * 4) + 'px; padding: 0; border-radius: 3px; cursor: pointer; border: 0; background: ' + (i + 1 <= rpe ? col(i) : '#EDE8DE') + (i + 1 === rpe ? '; outline: 2px solid #1C1B18; outline-offset: 2px' : '')
+})),
+tags: tagList.map((t) => ({
+...t,
+pressed: on[t.id] ? 'true' : 'false',
+pick: () => this.setState({ tags: { ...on, [t.id]: !on[t.id] } }),
+style: 'height: 38px; padding: 0 14px; border-radius: 19px; cursor: pointer; font: 500 14px Inter, sans-serif; ' + (on[t.id] ? 'background: #1C1B18; color: #F5F2EC; border: 1px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4')
+}))
+};
+}
+}
+</script>
+</body>
+</html>

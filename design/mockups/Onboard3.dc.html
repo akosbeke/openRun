@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Setup 3, about you</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
+    <a href="Onboard2.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div role="progressbar" aria-label="Step 3 of 6" aria-valuemin="1" aria-valuemax="6" aria-valuenow="3" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 50%; height: 2px; background: #1C1B18"></div></div>
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">ABOUT YOU</div>
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">Still right?</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">From your last plan. Change anything that’s different now.</p>
+  </div>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 500; color: #5F5B53">Ability</span><span style="font-size: 17px; font-weight: 600">{{ levelName }}</span></div>
+      <div role="radiogroup" aria-label="Ability" style="position: relative; height: 32px; display: flex; justify-content: space-between; align-items: center">
+        <div style="position: absolute; left: 10px; right: 10px; top: 15px; height: 2px; background: #E3DED4"></div>
+        <sc-for list="{{ levels }}" as="l" hint-placeholder-count="5">
+          <button role="radio" aria-checked="{{ l.checked }}" aria-label="{{ l.name }}" onClick="{{ l.pick }}" style="{{ l.style }}"></button>
+        </sc-for>
+      </div>
+      <div style="font-size: 14px; line-height: 20px; color: #5F5B53">{{ levelDesc }}</div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500; color: #5F5B53">Runs per week</span><span style="font-size: 13px; color: #5F5B53">Lately you average 4.</span></div>
+      <div style="display: flex; align-items: center; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF">
+        <button aria-label="Fewer runs" onClick="{{ fewer }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">−</button>
+        <span style="width: 32px; text-align: center; font: 500 20px 'IBM Plex Mono', monospace">{{ runs }}</span>
+        <button aria-label="More runs" onClick="{{ more }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">+</button>
+      </div>
+    </div>
+
+    <div role="group" aria-label="Days you can run" style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Days you can run</span>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+          <button aria-pressed="{{ d.pressed }}" aria-label="{{ d.full }}" onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.short }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div role="radiogroup" aria-label="Long run day" style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Long run day</span>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ longDays }}" as="d" hint-placeholder-count="7">
+          <button role="radio" aria-checked="{{ d.checked }}" aria-label="{{ d.full }}" disabled="{{ d.disabled }}" onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.short }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <button style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0; border: 0; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4; background: transparent; font-family: Inter, sans-serif; color: #1C1B18">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Injury history</span>
+      <span style="font-size: 15px">Rarely injured ›</span>
+    </button>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
+    <a href="Onboard4.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Looks right</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const level = st.level ?? 3;
+const runs = st.runs ?? 4;
+const avail = st.avail || [true, true, false, true, false, true, false];
+const longDay = st.longDay ?? 0;
+const names = ['New', 'Returning', 'Regular', 'Advanced', 'Competitive'];
+const descs = [
+'Just starting, or running under 15 km a week.',
+'You have run before and are building back up.',
+'You run most weeks and can do 5 km comfortably.',
+'You regularly run 10 km+ and do some structured sessions.',
+'You train to race, with intervals and tempo most weeks.'
+];
+const short = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const box = 'height: 44px; border-radius: 6px; font: 500 15px Inter, sans-serif; cursor: pointer; ';
+return {
+levelName: names[level],
+levelDesc: descs[level],
+runs: runs,
+fewer: () => this.setState({ runs: Math.max(2, runs - 1) }),
+more: () => this.setState({ runs: Math.min(7, runs + 1) }),
+levels: names.map((n, i) => ({
+name: n, checked: i === level ? 'true' : 'false',
+pick: () => this.setState({ level: i }),
+style: 'position: relative; width: 24px; height: 24px; padding: 0; border-radius: 12px; cursor: pointer; box-sizing: border-box; ' + (i === level ? 'background: #1C1B18; border: 0' : (i < level ? 'background: #1C1B18; border: 7px solid #F5F2EC' : 'background: #F5F2EC; border: 1.5px solid #9A958B'))
+})),
+days: short.map((s, i) => ({
+short: s, full: full[i], pressed: avail[i] ? 'true' : 'false',
+pick: () => { const a = avail.slice(); a[i] = !a[i]; this.setState({ avail: a }); },
+style: box + (avail[i] ? 'background: #1C1B18; color: #F5F2EC; border: 1.5px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4')
+})),
+longDays: short.map((s, i) => ({
+short: s, full: full[i], checked: i === longDay ? 'true' : 'false', disabled: !avail[i],
+pick: () => this.setState({ longDay: i }),
+style: box + (!avail[i] ? 'background: transparent; color: #C9C3B7; border: 1px dashed #E3DED4' : (i === longDay ? 'background: #FFFFFF; color: #1C1B18; border: 2px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4'))
+}))
+};
+}
+}
+</script>
+</body>
+</html>

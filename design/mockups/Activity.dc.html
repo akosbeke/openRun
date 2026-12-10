@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Activity detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 1260px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 20px 12px 0 8px; display: flex; align-items: center">
+    <a href="ActivityTab.dc.html" style="display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px; text-decoration: none; font-size: 16px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Activity</a>
+  </div>
+
+  <div style="padding: 12px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">THU 10 DEC · 14:03 · TREADMILL</div>
+    <h1 style="margin: 0; font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em">Tempo 2-1-1</h1>
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 15px; color: #5F5B53">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5FA88A" stroke-width="2.25" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>
+      Planned session, week 3 · all 3 reps on target</div>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; column-gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">DISTANCE</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">8.34<span style="font-size: 14px; color: #5F5B53"> km</span></div></div>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">TIME</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">49:57</div></div>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">AVG PACE</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">5:59</div></div>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">AVG HR</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">149</div></div>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">CADENCE</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">152</div></div>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">EFFORT</div><div style="font: 500 24px/28px 'IBM Plex Mono', monospace">7<span style="font-size: 14px; color: #5F5B53">/10</span></div></div>
+  </div>
+
+  <div style="padding: 32px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <div style="font-size: 20px; font-weight: 600">Plan vs actual</div>
+      <div style="font-size: 12px; color: #5F5B53">band = target · line = you</div>
+    </div>
+    <div role="img" aria-label="Pace per step against target. Warm-up 6:05, rep 1 5:15 against 5:06 to 5:26, rep 2 4:59 and rep 3 4:59 against 4:50 to 5:10, cool-down 6:04." style="position: relative; height: 150px; border-bottom: 1px solid #E3DED4; border-top: 1px solid #E3DED4">
+      <div style="position: absolute; left: 0; width: 82px; top: 89px; bottom: 0; background: rgba(95,168,138,0.22)"></div>
+      <div style="position: absolute; left: 0; width: 82px; top: 88px; height: 3px; background: #1C1B18"></div>
+      <div style="position: absolute; left: 96px; width: 70px; top: 34px; height: 19px; background: rgba(224,112,58,0.28)"></div>
+      <div style="position: absolute; left: 96px; width: 70px; top: 41px; height: 3px; background: #1C1B18"></div>
+      <div style="position: absolute; left: 180px; width: 34px; top: 19px; height: 19px; background: rgba(224,112,58,0.28)"></div>
+      <div style="position: absolute; left: 180px; width: 34px; top: 26px; height: 3px; background: #1C1B18"></div>
+      <div style="position: absolute; left: 224px; width: 34px; top: 19px; height: 19px; background: rgba(224,112,58,0.28)"></div>
+      <div style="position: absolute; left: 224px; width: 34px; top: 26px; height: 3px; background: #1C1B18"></div>
+      <div style="position: absolute; left: 268px; width: 82px; top: 89px; bottom: 0; background: rgba(95,168,138,0.22)"></div>
+      <div style="position: absolute; left: 268px; width: 82px; top: 87px; height: 3px; background: #1C1B18"></div>
+      <div style="position: absolute; left: 82px; width: 14px; bottom: 0; height: 6px; background: #93A6B4"></div>
+      <div style="position: absolute; left: 166px; width: 14px; bottom: 0; height: 6px; background: #93A6B4"></div>
+      <div style="position: absolute; left: 214px; width: 10px; bottom: 0; height: 6px; background: #93A6B4"></div>
+      <div style="position: absolute; left: 258px; width: 10px; bottom: 0; height: 6px; background: #93A6B4"></div>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; color: #5F5B53; padding-bottom: 6px"><span>STEP</span><span>DIST</span><span>PACE</span><span>TARGET</span><span></span></div>
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #E3DED4; font: 400 14px 'IBM Plex Mono', monospace"><span style="font-family: Inter, sans-serif">Warm-up</span><span>2.0</span><span>6:05</span><span style="color: #5F5B53">≥ 6:05</span><span style="color: #3E8A6C">✓</span></div>
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #E3DED4; font: 400 14px 'IBM Plex Mono', monospace"><span style="font-family: Inter, sans-serif">Rep 1</span><span>2.0</span><span style="font-weight: 500">5:15</span><span style="color: #5F5B53">5:06–5:26</span><span style="color: #3E8A6C">✓</span></div>
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #E3DED4; font: 400 14px 'IBM Plex Mono', monospace"><span style="font-family: Inter, sans-serif">Rep 2</span><span>1.0</span><span style="font-weight: 500">4:59</span><span style="color: #5F5B53">4:50–5:10</span><span style="color: #3E8A6C">✓</span></div>
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #E3DED4; font: 400 14px 'IBM Plex Mono', monospace"><span style="font-family: Inter, sans-serif">Rep 3</span><span>1.0</span><span style="font-weight: 500">4:59</span><span style="color: #5F5B53">4:50–5:10</span><span style="color: #3E8A6C">✓</span></div>
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 24px; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4; font: 400 14px 'IBM Plex Mono', monospace"><span style="font-family: Inter, sans-serif">Cool-down</span><span>2.0</span><span>6:04</span><span style="color: #5F5B53">≥ 6:05</span><span style="color: #3E8A6C">✓</span></div>
+    </div>
+  </div>
+
+  <div style="padding: 32px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 20px; font-weight: 600">Heart rate zones</div>
+    <div role="img" aria-label="Zone 1 8 percent, zone 2 78 percent, zone 3 14 percent" style="display: flex; height: 14px; border-radius: 2px; overflow: hidden">
+      <div style="flex: 8; background: #93A6B4"></div><div style="flex: 78; background: #5FA88A"></div><div style="flex: 14; background: #D4A93A"></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font: 400 13px 'IBM Plex Mono', monospace; color: #5F5B53">
+      <span>Z1 4:06</span><span>Z2 39:02</span><span>Z3 6:49</span>
+    </div>
+  </div>
+
+  <div style="padding: 32px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 20px; font-weight: 600">How it felt</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <span style="padding: 6px 12px; border: 1px solid #1C1B18; border-radius: 6px; font-size: 14px">7 · Hard, controlled</span>
+      <span style="padding: 6px 12px; border: 1px solid #E3DED4; border-radius: 6px; font-size: 14px">Felt strong</span>
+    </div>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">“Treadmill, so pacing was easy. Last rep felt fine.”</p>
+  </div>
+
+  <div style="margin: 28px 20px 0; display: flex; flex-direction: column">
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid #E3DED4; font-size: 15px"><span>Shoe</span><span style="color: #5F5B53">Gel-Nimbus 28 · <span style="font-family: 'IBM Plex Mono', monospace">64/800 km</span></span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4; font-size: 15px"><span>Source</span><span style="color: #5F5B53">Apple Watch via Health</span></div>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #F5F2EC; border-top: 1px solid #E3DED4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 20px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Today</a>
+    <a href="Plan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><path d="M4 18h3V9H4zM10.5 18h3V5h-3zM17 18h3v-6h-3z"/></svg>Plan</a>
+    <a href="ActivityTab.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #1C1B18; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</a>
+    <a href="Coach.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Coach</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1260}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

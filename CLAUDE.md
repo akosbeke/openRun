@@ -1,0 +1,195 @@
+# openRun: Instructions
+
+These instructions take precedence over skill defaults. Where a skill and this file disagree, follow this file.
+
+## Project
+
+openRun is an open-source, non-commercial, self-hostable running coach. It covers the useful functionality of Runna, Garmin Coach and Apple Workouts with its own design. It generates a plan from a goal race, current fitness, schedule and level. It adapts the plan, sends structured workouts to the Apple Watch, and exposes an MCP server so an AI assistant can adjust the plan.
+
+Source-of-truth documents (read before designing or building):
+
+| File                                | Holds                                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `docs/PRODUCT.md`                   | Feature selection (keep / change / leave out), strength–run coupling rules, onboarding flow, decisions    |
+| `docs/DESIGN.md`                    | Visual system (paper/ink, effort colour scale, Inter + IBM Plex Mono), components, screen specs           |
+| `docs/RESEARCH.md`                  | openGym architecture notes, WorkoutKit / HealthKit / Garmin / Strava findings, proposed architecture      |
+| `docs/BENCHMARK_PLAN.md`            | The user's real 10K plan as a benchmark for the plan engine (volumes, rhythm, VDOT pace check)             |
+| `design/mockups/`                   | Mockup sources (Design canvas `.dc.html` files); the live canvas is the user's private artifact           |
+
+### Layout
+
+No application code yet. Update this section when code lands.
+
+```
+docs/              Product, design, research and benchmark documents (committed)
+docs/superpowers/  Specs and plans (working documents, gitignored)
+design/mockups/    Design canvas sources (committed)
+reference/         openGym clone, Runna screenshots, plan PDF (local only, gitignored)
+```
+
+### Stack (proposed, confirm in brainstorming before relying on it)
+
+- **Plan engine:** TypeScript, pure functions, no I/O, shared by the app and the server. Daniels VDOT paces, periodisation, adaptation rules, strength placement.
+- **App:** React web app wrapped with Capacitor for iOS; native Swift plugins for WorkoutKit (scheduling workouts on the Apple Watch) and HealthKit (reading results).
+- **Server (optional, self-hosted):** Node, plus an MCP server in front of its API.
+- **Local-first:** the app works fully on the phone without a server; the server adds sync, the web UI and MCP.
+
+### Commands
+
+None yet. When the project is scaffolded, list the exact test, lint, typecheck and build commands here.
+
+### Constraints (decided, do not revisit without the user)
+
+- **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so openRun stays free to ship on the App Store.
+- **Not a Runna clone.** Take functionality, never Runna's look, copy, names, session names, coach personas or assets. Screenshots in `reference/screenshots` show features, not layouts.
+- **No Strava API.** Its terms ban AI use of the data. Activities come from HealthKit (later intervals.icu or FIT files).
+- **No gamification or marketing:** no points, badges, referrals or upsells.
+- **Privacy:** health and training data stay on the device or the user's own server. They go to an AI provider only when the user has configured one, and then only what the user allowed.
+- **Licence:** must be App Store compatible. MPL-2.0 is proposed but not decided; ask before adding a LICENSE file.
+- **Never commit `reference/`:** the openGym clone, the Runna screenshots and the plan PDF. Gitignore it together with `.DS_Store`.
+- **Strength:** a strength day is a simple checklist, with an optional link to openGym. The engine places lower-body work on hard-run days. Rules are in `docs/PRODUCT.md`.
+
+## Delivery Loop (Superpowers)
+
+Every change goes through the same loop. Scale it to the size of the work, but never skip verification.
+
+| #   | Stage           | Use                                                                                                                                                        | Gate                                              |
+| --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1   | Requirements    | `superpowers:brainstorming` (link the GitHub issue if one exists)                                                                                          | **User approves the spec**                        |
+| 2   | Workspace       | Feature branch (see Workspace below); `superpowers:using-git-worktrees` only when allowed                                                                  | Clean test baseline recorded                      |
+| 3   | Plan            | `superpowers:writing-plans`                                                                                                                                | **User approves the plan**                        |
+| 4   | Build           | `superpowers:subagent-driven-development` (default) or `superpowers:executing-plans` (small work)                                                          | Each task: TDD green, spec review, quality review |
+| 5   | Test discipline | `superpowers:test-driven-development` inside every task                                                                                                    | Red seen before green                             |
+| 6   | Failures        | `superpowers:systematic-debugging` for any failing test, error, or surprise                                                                                | Root cause named before a fix                     |
+| 7   | Simplify        | `code-simplifier:code-simplifier` agent on the changed files                                                                                               | Behavior unchanged, tests still green             |
+| 8   | Review          | In parallel: `/pr-review-toolkit:review-pr` and `/security-review` (built-in). Handle findings with `superpowers:receiving-code-review`                     | No unresolved critical/high findings              |
+| 9   | Prove it        | Full test suite, linters, typecheck; for UI or HTTP changes also drive the real app (`run` skill). Then `superpowers:verification-before-completion`       | Evidence quoted, not asserted                     |
+| 10  | Ship            | `superpowers:finishing-a-development-branch`                                                                                                               | **User approves commit, push, and PR**            |
+| 11  | Learn           | Record corrections as feedback memories; propose a CLAUDE.md edit when a rule should change                                                                | —                                                 |
+
+### Sizing
+
+- **Trivial** (one obvious edit, typo, config value): skip stages 1-3 and 7-8. Still write or update a test where behavior changes, and still run stage 9.
+- **Small** (one file or one behavior): short brainstorming (a few questions, a brief spec), a short plan, `executing-plans` inline.
+- **Medium/large** (multiple files, new behavior, native code, data model changes): the full loop with `subagent-driven-development`.
+- When unsure of the size, ask once, and say which size you'd pick.
+
+### Approval Model
+
+- The three bold gates (spec, plan, ship) are the checkpoints. Between an approved plan and the review results, work autonomously: edit files, run tests, linters, and read-only commands without asking each time.
+- Always stop and ask before anything outside the approved plan, and before any action listed under Hard Never-Dos.
+- If the approach fails or the plan turns out wrong, stop, explain what changed, and re-plan with the user. Do not improvise around a broken plan.
+
+### Specs and Plans
+
+- Save specs to `docs/superpowers/specs/` and plans to `docs/superpowers/plans/` in the repo root (Superpowers defaults).
+- Do **not** commit specs or plans unless the user asks. They are working documents, not repo documentation.
+- The plan's checkboxes are the task tracker. Update them as tasks complete. No separate TODO.md.
+
+### Workspace
+
+- Branches: `<type>/<short-description>`, kebab-case, types `feat`, `fix`, `chore`, `docs`, `refactor`, `test` (e.g. `feat/plan-engine-vdot`). With a GitHub issue, put its number first: `feat/12-plan-engine-vdot`.
+- No docker-bound test environment, so worktrees are allowed. Ask once per piece of work whether to use one.
+
+## Multi-Agent Use
+
+- Default build mode is `subagent-driven-development`: one fresh subagent per plan task, then spec review, then quality review.
+- Use `superpowers:dispatching-parallel-agents` when two or more tasks or investigations are independent. Send them in one message.
+- Use the `Explore` agent for wide codebase searches and the `Plan` agent for design alternatives, so the main context keeps conclusions, not file dumps.
+- Run the stage 8 reviewers in parallel; they are independent.
+- Do not delegate a check that takes a few tool calls. Do not run Workflows unless the user asks for one.
+- Brief every subagent with the goal, what's already ruled out, the files that matter, and the exact return shape. Treat its output as a claim to verify, not a fact.
+
+## Tool and Skill Routing
+
+| Situation                                        | Use                                                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| New feature, behavior change, anything to design | `superpowers:brainstorming`                                                                                                 |
+| Spec ready, multi-step work                      | `superpowers:writing-plans`                                                                                                 |
+| Any bug, failing test, unexpected behavior       | `superpowers:systematic-debugging`                                                                                          |
+| About to say done, fixed, or passing             | `superpowers:verification-before-completion`                                                                                |
+| Review feedback arrives (human or agent)         | `superpowers:receiving-code-review`                                                                                         |
+| Quick review of the current diff                 | `/code-review` (built-in)                                                                                                   |
+| Full pre-ship review                             | `/pr-review-toolkit:review-pr`                                                                                              |
+| Security review of pending changes               | `/security-review` (built-in)                                                                                               |
+| Clean up changed code                            | `code-simplifier:code-simplifier` agent, or `/simplify` (built-in)                                                          |
+| New or changed types (plan, workout, session)    | `pr-review-toolkit:type-design-analyzer` agent                                                                              |
+| See a change working in the real app             | `run` skill                                                                                                                 |
+| New or changed screens                           | Mock up on the design canvas first when the look is not already settled in `docs/DESIGN.md`                                       |
+| Improve CLAUDE.md after a session                | Propose the edit to the user, then edit the file directly                                                                   |
+| A Superpowers session went badly                 | `superpowers:diagnosing-superpowers`                                                                                        |
+| Write or edit a skill                            | `superpowers:writing-skills`                                                                                                |
+| Library or framework docs                        | Official docs via web search (react.dev, capacitorjs.com, developer.apple.com, nodejs.org, modelcontextprotocol.io); never blog posts first |
+
+Code navigation: prefer the TypeScript and Swift (sourcekit-lsp) LSP tools (definitions, references, diagnostics) over grep when they are available.
+
+## Code Quality
+
+- Simplicity first. Smallest change that solves the problem. Handle edge cases likely in real use.
+- Root causes only. No temporary fixes.
+- Read before editing. Match the surrounding code's naming, structure, idiom, and comment density.
+- Comments only where logic is not self-evident; short. No docblocks on self-describing code. Never comment code you did not change.
+- Throw early on unexpected state. Never swallow errors. Prefer explicit exception types over generic ones. Validate at system boundaries.
+- No premature abstractions, no backwards-compatibility shims, no dead code, no commented-out code, no unused imports.
+- One task at a time. No drive-by cleanups; mention unrelated issues instead of fixing them.
+- Prefer editing existing files over creating new ones. Do not create documentation files unless asked (specs and plans above are the exception).
+- For non-trivial changes, ask yourself once whether there is a simpler design before building.
+- Training logic (paces, volumes, phases, adaptation, strength placement) lives in the pure plan engine, never in UI or native code.
+- Keep dependencies few. Every new package needs a reason the platform or a few lines of code cannot cover.
+
+## Testing
+
+- Tests and code are written together, test first (`test-driven-development`). Never leave tests for later.
+- Test names describe observable behavior, not implementation details.
+- A bug fix needs a regression test that fails before the fix.
+- Every training-logic rule has a unit test beside it. Engine output for the benchmark inputs in `docs/BENCHMARK_PLAN.md` is checked against its shape (rhythm, cutbacks, taper, pace zones), not for an exact match.
+- Run the project's real test, lint and typecheck commands (see Commands).
+
+## Security
+
+- Never read, log, display, or commit `.env` files, credentials, API keys, or secrets.
+- Flag injection, XSS, CSRF, authorization gaps, and other OWASP Top 10 issues whenever you see them, even outside the current task.
+- Sanitize all input at system boundaries, including MCP tool arguments and data read from HealthKit or openGym.
+- MCP and API tokens are scoped and revocable; an AI write goes through the same preview-then-confirm path as a user change.
+- Dependencies: never add, remove, or update packages (including global tools) without explicit approval. When proposing one, say why it is needed and list alternatives.
+
+## Version Control
+
+- Commits: Conventional Commits, `<type>(<scope>): description` (e.g. `feat(engine): add VDOT pace zones`), subject under 72 chars, body for context on non-trivial changes. Add `(#12)` when a GitHub issue exists.
+- Never add the agent as co-author on commits.
+- PR descriptions: short, human-readable prose. Reference the issue in the title when one exists.
+- Never push or open a PR without explicit approval. Picking the push/PR option in `finishing-a-development-branch` counts only when the user chooses it in that moment.
+
+## Hard Never-Dos
+
+Ask first, every time, even mid-plan:
+
+- Force push to main/master; delete branches; rewrite published history.
+- Modify CI/CD pipelines.
+- Run destructive commands (drop, truncate, `rm -rf`, `git reset --hard`, `git clean`).
+- Touch the user's homelab: running containers or stacks (Portainer), their openGym instance, or any data in it. Reading their openGym through its MCP for context is fine; any write needs a yes.
+- Publish anything externally (App Store, TestFlight, Connect IQ store, package registries, public artifacts).
+- Edit lock files by hand.
+- Commit secrets, health data, or anything from `reference/`.
+
+## Don't Guess
+
+- Never fabricate URLs, file paths, API endpoints, class names, or config keys. Search, or ask.
+- Apple framework APIs (WorkoutKit, HealthKit) change between OS versions: check developer.apple.com for the target version before using one.
+- Do not assume unstated requirements or architecture. Brainstorming exists to surface them; use it.
+- A clarifying question is cheaper than a wrong implementation.
+
+## Learning Loop
+
+- Review this project's memory index at session start.
+- After any correction or mistake, save a feedback memory (with the why), and mark it as global when it applies beyond this project.
+- When the same correction happens twice, propose a CLAUDE.md change.
+
+## Communication
+
+- Direct and minimal. No emojis. Terse, factual. Code over paragraphs.
+- Report outcomes honestly: failing tests are reported with output, skipped steps are named.
+- Code, error messages, commit messages, PR descriptions, specs, and plans are written in clean professional English.
+- When the situation is serious (data loss risk, security issue, privacy), be direct.
+
+---

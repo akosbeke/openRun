@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Coach</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 28px 20px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3DED4">
+    <h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">Coach</h1>
+    <button style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 16px; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #1C1B18">
+      <span style="width: 6px; height: 6px; border-radius: 3px; background: #5FA88A"></span>Your server · Claude</button>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 20px">
+    <div style="align-self: flex-end; max-width: 280px; background: #1C1B18; color: #F5F2EC; padding: 12px 14px; border-radius: 12px 12px 2px 12px; font-size: 16px; line-height: 23px">Work moved a meeting to Thursday evening. Can I do the intervals on Friday instead?</div>
+
+    <p style="margin: 0; font-size: 16px; line-height: 24px">Yes. I’d move leg day with it, so the hard work stays on one day and Thursday becomes a full rest. Saturday is now the day after legs, so I’ve made it a little shorter.</p>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DED4; border-radius: 12px; overflow: hidden">
+      <div style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">PROPOSED CHANGE · WEEK 6</div>
+        <div style="font-size: 18px; line-height: 24px; font-weight: 600">Move 1km Repeats and leg day to Friday</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; border-top: 1px solid #E3DED4">
+        <div style="display: grid; grid-template-columns: 52px 1fr 20px 1fr; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #E3DED4">
+          <span style="font: 500 13px 'IBM Plex Mono', monospace">THU 31</span>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="height: 12px; display: flex; align-items: flex-end; gap: 1px"><div style="flex: 3; height: 40%; background: #5FA88A"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 2; height: 40%; background: #5FA88A"></div></div>
+            <span style="font-size: 13px; color: #5F5B53; text-decoration: line-through">Repeats + legs</span>
+          </div>
+          <span style="font-size: 14px; color: #5F5B53; text-align: center">→</span>
+          <span style="font-size: 14px; font-weight: 500">Rest</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 52px 1fr 20px 1fr; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #E3DED4">
+          <span style="font: 500 13px 'IBM Plex Mono', monospace">FRI 1</span>
+          <span style="font-size: 13px; color: #5F5B53">Rest</span>
+          <span style="font-size: 14px; color: #5F5B53; text-align: center">→</span>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="height: 12px; display: flex; align-items: flex-end; gap: 1px"><div style="flex: 3; height: 40%; background: #5FA88A"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 1; height: 100%; background: #C23B36"></div><div style="flex: 2; height: 40%; background: #5FA88A"></div></div>
+            <span style="font-size: 14px; font-weight: 500">Repeats + legs</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 52px 1fr 20px 1fr; gap: 8px; align-items: center; padding: 12px 16px">
+          <span style="font: 500 13px 'IBM Plex Mono', monospace">SAT 2</span>
+          <span style="font-size: 13px; color: #5F5B53">Easy <span style="font-family: 'IBM Plex Mono', monospace">9 km</span></span>
+          <span style="font-size: 14px; color: #5F5B53; text-align: center">→</span>
+          <span style="font-size: 14px; font-weight: 500">Easy <span style="font-family: 'IBM Plex Mono', monospace">7 km</span></span>
+        </div>
+      </div>
+
+      <div style="margin: 0 16px; padding: 12px; background: #FBF3E4; border-radius: 6px; display: flex; gap: 10px; font-size: 14px; line-height: 20px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9A5A16" stroke-width="1.75" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+        <span>Monday’s long run is 72 h after leg day. That’s fine. Week total drops from 42 to 40 km.</span>
+      </div>
+
+      <div style="padding: 16px; display: flex; gap: 10px">
+        <button style="flex: 1.4; height: 46px; border: 0; border-radius: 6px; background: #1C1B18; color: #F5F2EC; font: 500 15px Inter, sans-serif">Apply</button>
+        <button style="flex: 1; height: 46px; border: 1.5px solid #1C1B18; border-radius: 6px; background: transparent; color: #1C1B18; font: 500 15px Inter, sans-serif">Edit</button>
+        <button style="flex: 1; height: 46px; border: 0; background: transparent; color: #1C1B18; font: 500 15px Inter, sans-serif; text-decoration: underline; text-underline-offset: 3px">Cancel</button>
+      </div>
+    </div>
+
+    <p style="margin: 0; font-size: 13px; line-height: 19px; color: #5F5B53">Applied changes go to Plan › History, where you can undo them.</p>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 84px; padding: 12px 20px; border-top: 1px solid #E3DED4; background: #F5F2EC; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; gap: 8px; overflow: hidden">
+      <button style="flex: none; height: 34px; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 17px; background: #FFFFFF; font: 400 13px Inter, sans-serif; color: #1C1B18">I missed today</button>
+      <button style="flex: none; height: 34px; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 17px; background: #FFFFFF; font: 400 13px Inter, sans-serif; color: #1C1B18">Something hurts</button>
+      <button style="flex: none; height: 34px; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 17px; background: #FFFFFF; font: 400 13px Inter, sans-serif; color: #1C1B18">Explain this week</button>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center">
+      <label for="coach-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message the coach</label>
+      <input id="coach-input" type="text" placeholder="Ask about your plan…" style="flex: 1; height: 44px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 22px; background: #FFFFFF; font: 400 16px Inter, sans-serif; color: #1C1B18; box-sizing: border-box">
+      <button aria-label="Send" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #1C1B18; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5F2EC" stroke-width="2" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #F5F2EC; border-top: 1px solid #E3DED4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 20px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Today</a>
+    <a href="Plan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><path d="M4 18h3V9H4zM10.5 18h3V5h-3zM17 18h3v-6h-3z"/></svg>Plan</a>
+    <a href="ActivityTab.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #5F5B53; font-size: 11px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F5B53" stroke-width="1.5" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</a>
+    <a href="Coach.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #1C1B18; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Coach</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

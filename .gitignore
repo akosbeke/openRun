@@ -1,0 +1,12 @@
+# Local reference material: openGym clone (AGPL), Runna screenshots, plan PDF
+/reference/
+
+# Specs and plans are working documents
+/docs/superpowers/
+
+# Local Claude Code state
+/.claude/settings.local.json
+/.claude/*.lock
+
+# OS
+.DS_Store

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Foundations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 880px; height: 760px; box-sizing: border-box; padding: 44px 48px; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; justify-content: space-between; align-items: baseline">
+    <h1 style="margin: 0; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em">openRun foundations</h1>
+    <div style="font-size: 14px; color: #5F5B53">Ink on paper. Colour means effort, nothing else.</div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">EFFORT SCALE · LIGHT / DARK</div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 32px; height: 32px; border-radius: 4px; background: #93A6B4"></div><div style="width: 32px; height: 32px; border-radius: 4px; background: #7F94A3; outline: 4px solid #14130F; outline-offset: -4px"></div><span style="font: 500 13px 'IBM Plex Mono', monospace; width: 20px">1</span><span style="font-size: 15px; font-weight: 600; width: 92px">Recovery</span><span style="font-size: 13px; color: #5F5B53">walk rests, recovery jogs</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 32px; height: 32px; border-radius: 4px; background: #5FA88A"></div><div style="width: 32px; height: 32px; border-radius: 4px; background: #6DBB9A; outline: 4px solid #14130F; outline-offset: -4px"></div><span style="font: 500 13px 'IBM Plex Mono', monospace; width: 20px">2</span><span style="font-size: 15px; font-weight: 600; width: 92px">Easy</span><span style="font-size: 13px; color: #5F5B53">easy, long, warm-up</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 32px; height: 32px; border-radius: 4px; background: #D4A93A"></div><div style="width: 32px; height: 32px; border-radius: 4px; background: #E0B84E; outline: 4px solid #14130F; outline-offset: -4px"></div><span style="font: 500 13px 'IBM Plex Mono', monospace; width: 20px">3</span><span style="font-size: 15px; font-weight: 600; width: 92px">Steady</span><span style="font-size: 13px; color: #5F5B53">marathon pace, blocks</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 32px; height: 32px; border-radius: 4px; background: #E0703A"></div><div style="width: 32px; height: 32px; border-radius: 4px; background: #EC8350; outline: 4px solid #14130F; outline-offset: -4px"></div><span style="font: 500 13px 'IBM Plex Mono', monospace; width: 20px">4</span><span style="font-size: 15px; font-weight: 600; width: 92px">Threshold</span><span style="font-size: 13px; color: #5F5B53">tempo, cruise reps</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 32px; height: 32px; border-radius: 4px; background: #C23B36"></div><div style="width: 32px; height: 32px; border-radius: 4px; background: #DA5550; outline: 4px solid #14130F; outline-offset: -4px"></div><span style="font: 500 13px 'IBM Plex Mono', monospace; width: 20px">5</span><span style="font-size: 15px; font-weight: 600; width: 92px">Hard</span><span style="font-size: 13px; color: #5F5B53">VO2 reps, hills, race</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding-top: 6px"><div style="width: 74px; height: 32px; border: 1px solid #1C1B18; box-sizing: border-box; background: repeating-linear-gradient(45deg, #1C1B18 0 1px, transparent 1px 5px)"></div><span style="font-size: 15px; font-weight: 600; width: 122px">Strength</span><span style="font-size: 13px; color: #5F5B53">hatched ink, never a colour</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><div style="width: 74px; height: 32px; border-bottom: 1px dashed #9A958B; box-sizing: border-box"></div><span style="font-size: 15px; font-weight: 600; width: 122px">Rest</span><span style="font-size: 13px; color: #5F5B53">nothing to draw</span></div>
+
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53; padding-top: 14px">PAPER &amp; INK · LIGHT / DARK</div>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; font: 400 11px 'IBM Plex Mono', monospace; color: #5F5B53">
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 28px; background: #F5F2EC; border: 1px solid #E3DED4"></div><div style="height: 28px; background: #14130F"></div>paper</div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 28px; background: #FFFFFF; border: 1px solid #E3DED4"></div><div style="height: 28px; background: #1E1C17"></div>surface</div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 28px; background: #1C1B18"></div><div style="height: 28px; background: #F1ECE2"></div>ink</div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 28px; background: #5F5B53"></div><div style="height: 28px; background: #ADA799"></div>ink-2</div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 28px; background: #E3DED4"></div><div style="height: 28px; background: #2C2A23"></div>line</div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">TYPE · INTER + IBM PLEX MONO</div>
+      <div style="font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em">Tempo, 8 km.</div>
+      <div style="font-size: 16px; line-height: 24px">Sentences, not tiles. Body text says what the session is for and how it should feel.</div>
+      <div style="font: 500 34px/40px 'IBM Plex Mono', monospace">4:50 <span style="color: #5F5B53; font-size: 18px">/km</span> · 49:57</div>
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">SMALL CAPS LABELS, ALWAYS INK-2</div>
+
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53; padding-top: 14px">THE WORKOUT SHAPE · TIME → , HEIGHT = EFFORT</div>
+      <div style="display: grid; grid-template-columns: 110px 1fr; gap: 12px 16px; align-items: end">
+        <span style="font-size: 14px">Easy 8 km</span>
+        <div style="height: 32px; display: flex; align-items: flex-end"><div style="flex: 1; height: 40%; background: #5FA88A; border-radius: 2px"></div></div>
+        <span style="font-size: 14px">Tempo 5km</span>
+        <div style="height: 32px; display: flex; align-items: flex-end; gap: 2px"><div style="flex: 18; height: 40%; background: #5FA88A; border-radius: 2px"></div><div style="flex: 25; height: 80%; background: #E0703A; border-radius: 2px"></div><div style="flex: 2.5; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 12; height: 40%; background: #5FA88A; border-radius: 2px"></div></div>
+        <span style="font-size: 14px">Broken Miles</span>
+        <div style="height: 32px; display: flex; align-items: flex-end; gap: 2px"><div style="flex: 11; height: 40%; background: #5FA88A; border-radius: 2px"></div><div style="flex: 1.5; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 6; height: 80%; background: #E0703A; border-radius: 2px"></div><div style="flex: 2; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 2; height: 100%; background: #C23B36; border-radius: 2px"></div><div style="flex: 1; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 6; height: 80%; background: #E0703A; border-radius: 2px"></div><div style="flex: 2; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 2; height: 100%; background: #C23B36; border-radius: 2px"></div><div style="flex: 1; height: 16%; background: #93A6B4; border-radius: 2px"></div><div style="flex: 9; height: 40%; background: #5FA88A; border-radius: 2px"></div></div>
+        <span style="font-size: 14px">Block long 17k</span>
+        <div style="height: 32px; display: flex; align-items: flex-end; gap: 2px"><div style="flex: 9; height: 40%; background: #5FA88A; border-radius: 2px"></div><div style="flex: 8; height: 60%; background: #D4A93A; border-radius: 2px"></div></div>
+        <span style="font-size: 14px">Legs &amp; core</span>
+        <div style="height: 32px; display: flex; align-items: flex-end"><div style="width: 45%; height: 70%; border: 1px solid #1C1B18; box-sizing: border-box; background: repeating-linear-gradient(45deg, #1C1B18 0 1px, transparent 1px 5px)"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
