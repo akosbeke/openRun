@@ -136,7 +136,7 @@ export const TAPER_WEEKS: Record<StandardDistance, number> = {
   half: 2,
   marathon: 3,
 };
-// floor: hard minimum; min: recommended minimum; max: longest plan before suggesting a later start.
+// ≈ floor: hard minimum; min: recommended minimum; max: longest plan before suggesting a later start.
 export const PLAN_WEEKS: Record<StandardDistance, { floor: number; min: number; max: number }> = {
   '5k': { floor: 4, min: 6, max: 16 },
   '10k': { floor: 4, min: 6, max: 18 },
@@ -166,7 +166,7 @@ export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
 export const START_VOLUME_FACTOR = 0.9;
 // Race-plan runners who can't yet run this long continuously start with run/walk weeks.
 export const RACE_PLAN_CONTINUOUS_MIN = 20;
-// Shortest easy run by level; easy runs split what is left after the long run and quality sessions.
+// ≈ Shortest easy run by level; easy runs split what is left after the long run and quality sessions.
 export const MIN_EASY_RUN_S: Record<Level, number> = {
   1: 15 * 60,
   2: 15 * 60,
@@ -174,7 +174,7 @@ export const MIN_EASY_RUN_S: Record<Level, number> = {
   4: 20 * 60,
   5: 20 * 60,
 };
-// Longest easy run by level: past this an easy run turns into a second long run. Also caps the
+// ≈ Longest easy run by level: past this an easy run turns into a second long run. Also caps the
 // weekly volume at what the run count can hold (long run + the other runs at this length).
 export const MAX_EASY_RUN_S: Record<Level, number> = {
   1: 60 * 60,
@@ -183,7 +183,7 @@ export const MAX_EASY_RUN_S: Record<Level, number> = {
   4: 90 * 60,
   5: 90 * 60,
 };
-// The quality share of that weekly cap: a short quality session, so easy runs stay under the
+// ≈ The quality share of that weekly cap: a short quality session, so easy runs stay under the
 // maximum even when the week's quality sessions come in short.
 export const QUALITY_CAPACITY_S = 30 * 60;
 // Quality sessions that overrun the week's per-run time budget step their progress down by this.
@@ -196,32 +196,34 @@ export const TIME_TRIAL_MIN_LOADED_WEEKS = 3;
 // Weeks that can hold the time trial of a runner whose fitness is estimated, in order of preference.
 export const ESTIMATED_TIME_TRIAL_WEEKS: readonly number[] = [2, 3];
 
-// Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
+// ≈ Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
 export const GROWTH = { steady: 0.05, progressive: 0.08 } as const;
 export const INJURY_GROWTH_REDUCTION = 0.03;
 // A cutback comes after this many consecutive loaded weeks.
 export const LOADED_WEEKS_BEFORE_CUTBACK = 3;
+// ≈ Cutback week volume relative to the last loaded week; the one before a taper cuts less, and
+// the cutback long run shrinks by its own factor.
 export const CUTBACK_FACTOR = 0.72;
 export const PRE_TAPER_CUTBACK_FACTOR = 0.86;
 export const CUTBACK_LONG_FACTOR = 0.6;
-// Long-run share of weekly volume: starts here and rises linearly to the level's longRunShareCap.
+// ≈ Long-run share of weekly volume: starts here and rises linearly to the level's longRunShareCap.
 export const LONG_RUN_SHARE_START = 0.33;
 export const LONG_RUN_STEP_MAX_S = 15 * 60;
-// Longest long run as a multiple of the race distance.
+// ≈ Longest long run as a multiple of the race distance.
 export const LONG_RUN_PEAK_FACTOR: Record<StandardDistance, number> = {
   '5k': 2.4,
   '10k': 1.7,
   half: 1.0,
   marathon: 0.76,
 };
-// Weekly volume ceiling in km by level 1-5.
+// ≈ Weekly volume ceiling in km by level 1-5.
 export const PEAK_CAP_KM: Record<StandardDistance, Record<Level, number>> = {
   '5k': { 1: 25, 2: 35, 3: 45, 4: 60, 5: 80 },
   '10k': { 1: 30, 2: 40, 3: 50, 4: 65, 5: 90 },
   half: { 1: 35, 2: 45, 3: 60, 4: 75, 5: 100 },
   marathon: { 1: 45, 2: 55, 3: 70, 4: 90, 5: 120 },
 };
-// Taper week volumes relative to the last loaded week, by taper length.
+// ≈ Taper week volumes relative to the last loaded week, by taper length.
 export const TAPER_FACTORS: Record<number, readonly number[]> = {
   1: [0.5],
   2: [0.75, 0.5],
@@ -239,7 +241,7 @@ export const CHECK_TOLERANCE = {
 } as const;
 // Run steps at or above this effort must carry a pace or heart-rate target.
 export const HARD_STEP_EFFORT = 3;
-// Recovery-plan volume relative to the pre-race weekly volume.
+// ≈ Recovery-plan volume relative to the pre-race weekly volume.
 export const RECOVERY_FACTOR = 0.45;
 // Recovery-plan length in weeks, by the distance raced.
 export const RECOVERY_WEEKS: Record<StandardDistance, number> = {
@@ -311,7 +313,7 @@ export const GOAL_ROUNDING = { timeS: GOAL_ROUNDING_TIME_S, distanceM: 500 } as 
 export const MAIN_SET_ROUNDING_S = 60;
 export const TIME_TRIAL_DISTANCE_M = 5000;
 
-// Warm-up and cool-down of quality sessions; they grow with the main set.
+// ≈ Warm-up and cool-down of quality sessions; they grow with the main set.
 export const WARMUP = {
   distance: {
     baseM: 1500,

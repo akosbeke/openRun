@@ -191,7 +191,7 @@ const maxRuns = (req: PlanRequest): number =>
     : req.runner.runsPerWeek;
 
 // The race falls on or before the last pre-race rest day of its week, so no run fits before it
-export function isEarlyWeekRace(raceDate: IsoDate): boolean {
+function isEarlyWeekRace(raceDate: IsoDate): boolean {
   return WEEKDAYS.indexOf(weekdayOf(raceDate)) <= PRE_RACE_REST_DAYS;
 }
 
@@ -302,7 +302,7 @@ function hasQualitySlot(frame: WeekFrame | undefined): boolean {
   return frame !== undefined && WEEKDAYS.some((d) => frame.roles[d] === 'quality');
 }
 
-export type TimeTrialPlacement =
+type TimeTrialPlacement =
   { readonly index: number; readonly reason: Reason } | { readonly skipped: Reason };
 
 // Weeks that may hold the time trial, in order; the first one it fits in gets it

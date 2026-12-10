@@ -66,7 +66,7 @@ function allSessions(plan: Plan): { week: Week; session: Session }[] {
   return plan.weeks.flatMap((week) => week.sessions.map((session) => ({ week, session })));
 }
 
-function weekEnd(plan: Plan, w: Week): IsoDate {
+function weekEnd(w: Week): IsoDate {
   // week 0 is the lead-in and runs to the Sunday after its own Monday
   return addDays(w.index === 0 ? mondayOf(w.startDate) : w.startDate, 6);
 }
@@ -94,7 +94,7 @@ const checkDates: Check = (plan) => {
       fail('dates', i, `week starts ${w.startDate}, not the Monday after the previous week`);
     }
     for (const s of w.sessions) {
-      if (s.date < w.startDate || s.date > weekEnd(plan, w)) {
+      if (s.date < w.startDate || s.date > weekEnd(w)) {
         fail('dates', i, `session ${s.id} on ${s.date} falls outside the week`);
       }
       if (
