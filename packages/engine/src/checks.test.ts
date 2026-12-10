@@ -265,6 +265,42 @@ describe('checkPlan', () => {
     expect(error.rule).toBe(rule);
   });
 
+  it('accepts a plan that starts on a Monday, with no lead-in week', () => {
+    const plan = buildPlan();
+    const noLeadIn = {
+      ...withRequest(plan, { ...baseRequest, startDate: '2026-11-30' }),
+      weeks: plan.weeks.slice(1),
+    };
+    expect(() => checkPlan(noLeadIn)).not.toThrow();
+  });
+
+  it('rejects week indexes that skip a week', () => {
+    const plan = buildPlan();
+    const skipped = {
+      ...withRequest(plan, { ...baseRequest, startDate: '2026-11-30' }),
+      weeks: plan.weeks.slice(1).map((w) => ({ ...w, index: w.index + 1 })),
+    };
+    expect(failure(skipped).rule).toBe('dates');
+  });
+
+  it("counts the race's predicted time in the planned duration", () => {
+    const plan = mapWeek(buildPlan(), 4, (w) => ({
+      ...w,
+      plannedDurationS: w.plannedDurationS + 200,
+      sessions: w.sessions.map((s) => (s.kind === 'race' ? { ...s, targetTimeS: 200 } : s)),
+    }));
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('allows growth over the cap by up to half a rounding step per run', () => {
+    // Week 1 is 6000 s; level 4 allows 6000 × 1.11 = 6660 s plus 4 runs × 150 s
+    const easy = (s: number) => run('2026-12-08', 'easy', s);
+    const within = swapSession(buildPlan(), 2, '2026-12-08-run-0', easy(1200 + 950));
+    expect(() => checkPlan(within)).not.toThrow();
+    const over = swapSession(buildPlan(), 2, '2026-12-08-run-0', easy(1200 + 970));
+    expect(failure(over).rule).toBe('growth');
+  });
+
   it('names the offending week', () => {
     expect(failure(mutations.growth(buildPlan())).weekIndex).toBe(3);
     expect(failure(mutations.cutback(buildPlan())).weekIndex).toBe(4);

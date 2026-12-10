@@ -35,7 +35,7 @@ export function planCalendar(
 }
 
 // Nearest by absolute metres difference; a tie goes to the longer distance.
-function nearestStandard(distance: Distance): StandardDistance {
+export function nearestStandard(distance: Distance): StandardDistance {
   if (typeof distance === 'string') return distance;
   const m = distanceMetres(distance);
   let best: StandardDistance = '5k';

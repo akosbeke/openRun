@@ -156,6 +156,28 @@ export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
   marathon: 6,
 };
 
+// ≈ Starting weekly volume as a fraction of the runner's current volume, capped by startCapKm.
+export const START_VOLUME_FACTOR = 0.9;
+// Race-plan runners who can't yet run this long continuously start with run/walk weeks.
+export const RACE_PLAN_CONTINUOUS_MIN = 20;
+// Shortest easy run by level; easy runs split what is left after the long run and quality sessions.
+export const MIN_EASY_RUN_S: Record<Level, number> = {
+  1: 15 * 60,
+  2: 15 * 60,
+  3: 20 * 60,
+  4: 20 * 60,
+  5: 20 * 60,
+};
+// Quality sessions that overrun the week's per-run time budget step their progress down by this.
+export const QUALITY_FIT_STEP = 0.1;
+// Race week: no runs on these days before the race; an easy run this many days out.
+export const PRE_RACE_REST_DAYS = 2;
+export const PRE_RACE_EASY_DAYS_OUT = 3;
+// A cutback-week time trial needs this many loaded weeks before it.
+export const TIME_TRIAL_MIN_LOADED_WEEKS = 3;
+// Weeks that can hold the time trial of a runner whose fitness is estimated, in order of preference.
+export const ESTIMATED_TIME_TRIAL_WEEKS: readonly number[] = [2, 3];
+
 // Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
 export const GROWTH = { steady: 0.05, progressive: 0.08 } as const;
 export const INJURY_GROWTH_REDUCTION = 0.03;
@@ -187,9 +209,12 @@ export const TAPER_FACTORS: Record<number, readonly number[]> = {
   2: [0.75, 0.5],
   3: [0.8, 0.65, 0.45],
 };
+// Time-based session goals round to this many seconds (see GOAL_ROUNDING).
+const GOAL_ROUNDING_TIME_S = 300;
 // Slack on the shape checks, absorbing the rounding of session goals.
 export const CHECK_TOLERANCE = {
   growth: 0.01,
+  growthRoundingPerRunS: GOAL_ROUNDING_TIME_S / 2,
   longRunShare: 0.02,
   taper: 0.05,
   durationS: 1,
@@ -219,7 +244,7 @@ export const QUALITY_PURPOSE_ROTATION: Partial<Record<PhaseName, readonly Purpos
 };
 
 // Plain long runs for the first weeks, before variants start rotating.
-export const EARLY_LONG_RUN_WEEKS = 2;
+export const EARLY_LONG_RUN_WEEKS = 3;
 
 // Step effort (1-5) by pace zone; 'effort' zones have no pace, 'rest' is a recovery jog or walk.
 export const EFFORT_BY_ZONE = { E: 2, M: 3, T: 4, I: 5, R: 5, effort: 3, rest: 1 } as const;
@@ -228,7 +253,7 @@ export const PACE_WINDOW_S = 10;
 // Templates on a gradient: pace is meaningless there, so they carry effort and heart rate only.
 export const GRADIENT_TEMPLATES: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
 // Rounding of session-level goals: time in seconds, distance in metres.
-export const GOAL_ROUNDING = { timeS: 300, distanceM: 500 } as const;
+export const GOAL_ROUNDING = { timeS: GOAL_ROUNDING_TIME_S, distanceM: 500 } as const;
 // Rep-style main sets are sized in whole minutes.
 export const MAIN_SET_ROUNDING_S = 60;
 export const TIME_TRIAL_DISTANCE_M = 5000;

@@ -1,0 +1,58 @@
+import { explain } from './explain.js';
+import type { Reason, ReasonCode } from './types.js';
+
+const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
+  PHASE_PURPOSE: { code: 'PHASE_PURPOSE', params: { phase: 'build' } },
+  SESSION_PURPOSE: {
+    code: 'SESSION_PURPOSE',
+    params: { templateId: 'cruise-1k', purpose: 'threshold' },
+  },
+  CUTBACK_WEEK: { code: 'CUTBACK_WEEK' },
+  TIME_TRIAL_RECALIBRATE: { code: 'TIME_TRIAL_RECALIBRATE' },
+  TIME_TRIAL_ESTIMATED_FITNESS: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' },
+  TAPER_WEEK: { code: 'TAPER_WEEK' },
+  RACE_DAY: { code: 'RACE_DAY' },
+  LEAD_IN_WEEK: { code: 'LEAD_IN_WEEK' },
+  PLAN_SHORT: { code: 'PLAN_SHORT', params: { weeks: 5, recommended: 6 } },
+  RESULT_OLD: { code: 'RESULT_OLD', params: { days: 100 } },
+  RUN_WALK_PLAN_SUGGESTED: {
+    code: 'RUN_WALK_PLAN_SUGGESTED',
+    params: { weeksNeeded: 8, weeksAvailable: 2 },
+  },
+  QUALITY_REDUCED: { code: 'QUALITY_REDUCED', params: { from: 2, to: 1 } },
+  STRENGTH_DOWNGRADED: {
+    code: 'STRENGTH_DOWNGRADED',
+    params: { from: 'lower/moderate', to: 'core/moderate' },
+  },
+  STRENGTH_DROPPED: { code: 'STRENGTH_DROPPED', params: { type: 'upper' } },
+  STRENGTH_PLACEMENT: {
+    code: 'STRENGTH_PLACEMENT',
+    params: { type: 'lower', reason: 'withHardRun' },
+  },
+  INJURY_GROWTH_REDUCED: { code: 'INJURY_GROWTH_REDUCED' },
+  RUN_WALK_WEEK: { code: 'RUN_WALK_WEEK', params: { row: 3 } },
+};
+
+describe('explain', () => {
+  it.each(Object.values(SAMPLES))('renders $code as filled-in English', (reason) => {
+    const text = explain(reason);
+    expect(text.trim().length).toBeGreaterThan(0);
+    expect(text).not.toMatch(/[{}]/);
+    expect(text).not.toContain('undefined');
+  });
+
+  it('fills parameters into the text', () => {
+    expect(explain(SAMPLES.RESULT_OLD)).toContain('100');
+    expect(explain(SAMPLES.RUN_WALK_WEEK)).toContain('3');
+    expect(explain(SAMPLES.QUALITY_REDUCED)).toMatch(/2.*1/);
+  });
+
+  it('names every placement reason and strength type in words', () => {
+    for (const reason of ['withHardRun', 'qualityDay', 'restDay', 'easyDay'] as const) {
+      for (const type of ['lower', 'upper', 'full', 'core'] as const) {
+        const text = explain({ code: 'STRENGTH_PLACEMENT', params: { type, reason } });
+        expect(text).not.toMatch(/withHardRun|qualityDay|restDay|easyDay/);
+      }
+    }
+  });
+});

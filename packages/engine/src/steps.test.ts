@@ -3,7 +3,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession, sessionId } from './steps.js';
-import type { Profile, RunSession, Step, TemplateId } from './types.js';
+import type { Profile, Reason, RunSession, Step, TemplateId } from './types.js';
 import { predictRaceTimeS } from './vdot.js';
 
 const { profile } = buildProfile(benchmarkRequest());
@@ -305,7 +305,7 @@ describe('buildRunSession: targets and metadata', () => {
   });
 
   it('copies template fields and passes why through', () => {
-    const why = [{ code: 'X', params: {} }];
+    const why: Reason[] = [{ code: 'CUTBACK_WEEK' }];
     const s = buildRunSession({
       template: getTemplate('cruise-1k'),
       date: '2026-12-01',

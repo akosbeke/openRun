@@ -74,9 +74,13 @@ const checkDates: Check = (plan) => {
   if (first && first.startDate !== plan.request.startDate) {
     fail('dates', 0, `week 0 starts ${first.startDate}, not on the plan start`);
   }
+  // Without a lead-in week (a Monday start) the first week is week 1
+  const firstIndex = weekdayOf(plan.request.startDate) === 'mon' ? 1 : 0;
   let previous: Session | undefined;
   plan.weeks.forEach((w, i) => {
-    if (w.index !== i) fail('dates', i, `week at position ${i} has index ${w.index}`);
+    if (w.index !== i + firstIndex) {
+      fail('dates', i, `week at position ${i} has index ${w.index}`);
+    }
     if (i >= 1 && weekdayOf(w.startDate) !== 'mon') {
       fail('dates', i, `week starts ${w.startDate}, which is not a Monday`);
     }
@@ -115,7 +119,7 @@ const checkPhaseTiling: Check = (plan) => {
       fail('phaseTiling', PLAN_WIDE, `phase ${p.name} ends before it starts`);
   });
   const last = phases[phases.length - 1];
-  if (!last || last.endWeek !== weeks.length - 1) {
+  if (!last || last.endWeek !== weeks[weeks.length - 1]?.index) {
     fail('phaseTiling', PLAN_WIDE, 'phases do not reach the last week');
   }
   for (const w of weeks) {
@@ -129,7 +133,11 @@ const checkPhaseTiling: Check = (plan) => {
 
 const checkPlannedDuration: Check = (plan) => {
   for (const w of plan.weeks) {
-    const sum = runsOf(w).reduce((total, s) => total + s.estimatedDurationS, 0);
+    const sum = w.sessions.reduce(
+      (total, s) =>
+        total + (isRun(s) ? s.estimatedDurationS : s.kind === 'race' ? (s.targetTimeS ?? 0) : 0),
+      0,
+    );
     if (Math.abs(sum - w.plannedDurationS) > CHECK_TOLERANCE.durationS) {
       fail(
         'plannedDuration',
@@ -180,9 +188,12 @@ const checkGrowth: Check = (plan) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
+    // Each run's goal is rounded, so low-volume weeks get an absolute slack per run as well
+    const slackS = runsOf(w).length * CHECK_TOLERANCE.growthRoundingPerRunS;
     if (
       previous &&
-      w.plannedDurationS > previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth)
+      w.plannedDurationS >
+        previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) + slackS
     ) {
       fail(
         'growth',

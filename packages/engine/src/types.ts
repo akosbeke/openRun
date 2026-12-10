@@ -112,11 +112,39 @@ export interface Block {
   readonly steps: readonly Step[];
 }
 
-export interface Reason {
-  readonly code: ReasonCode;
-  readonly params: Readonly<Record<string, string | number>>;
+export type StrengthPlacement = 'withHardRun' | 'qualityDay' | 'restDay' | 'easyDay';
+// Parameters per reason code; `undefined` marks a code without parameters
+export interface ReasonParams {
+  readonly PHASE_PURPOSE: { readonly phase: PhaseName };
+  readonly SESSION_PURPOSE: { readonly templateId: TemplateId; readonly purpose: Purpose };
+  readonly CUTBACK_WEEK: undefined;
+  readonly TIME_TRIAL_RECALIBRATE: undefined;
+  readonly TIME_TRIAL_ESTIMATED_FITNESS: undefined;
+  readonly TAPER_WEEK: undefined;
+  readonly RACE_DAY: undefined;
+  readonly LEAD_IN_WEEK: undefined;
+  readonly PLAN_SHORT: { readonly weeks: number; readonly recommended: number };
+  readonly RESULT_OLD: { readonly days: number };
+  readonly RUN_WALK_PLAN_SUGGESTED: {
+    readonly weeksNeeded: number;
+    readonly weeksAvailable: number;
+  };
+  readonly QUALITY_REDUCED: { readonly from: number; readonly to: number };
+  readonly STRENGTH_DOWNGRADED: { readonly from: string; readonly to: string }; // "type/intensity"
+  readonly STRENGTH_DROPPED: { readonly type: StrengthSession['type'] };
+  readonly STRENGTH_PLACEMENT: {
+    readonly type: StrengthSession['type'];
+    readonly reason: StrengthPlacement;
+  };
+  readonly INJURY_GROWTH_REDUCED: undefined;
+  readonly RUN_WALK_WEEK: { readonly row: number }; // 1-based row of the run/walk table
 }
-export type ReasonCode = string; // narrowed to a union in Task 15
+export type ReasonCode = keyof ReasonParams;
+export type Reason = {
+  [C in ReasonCode]: ReasonParams[C] extends undefined
+    ? { readonly code: C }
+    : { readonly code: C; readonly params: ReasonParams[C] };
+}[ReasonCode];
 export type TemplateId =
   | 'easy'
   | 'recovery-run'

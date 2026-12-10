@@ -1,0 +1,83 @@
+import { getTemplate } from './library.js';
+import type { PhaseName, Purpose, Reason, StrengthPlacement, StrengthSession } from './types.js';
+
+const PHASE_TEXT: Record<PhaseName, string> = {
+  leadIn: 'The lead-in days ease you into the plan before the first full week.',
+  runWalk: 'Run/walk weeks build the habit and the tissue strength for continuous running.',
+  base: 'Base weeks build aerobic volume with mostly easy running.',
+  build: 'Build weeks raise volume and add harder sessions for speed and threshold.',
+  peak: 'Peak weeks bring the hardest, most race-specific training.',
+  taper: 'Taper weeks cut volume so you start the race fresh while keeping some intensity.',
+  recovery: 'Recovery weeks let your body absorb the race with short, easy running.',
+};
+
+const PURPOSE_TEXT: Record<Purpose, string> = {
+  vo2max: 'raises your aerobic ceiling (VO2max)',
+  threshold: 'lifts the pace you can hold for a long time (threshold)',
+  speed: 'sharpens speed and running economy',
+  endurance: 'builds endurance',
+  raceSpecific: 'practises the effort of your race',
+  recovery: 'helps you recover while keeping you moving',
+  aerobic: 'builds your aerobic base at an easy effort',
+  test: 'measures your current fitness',
+};
+
+const STRENGTH_TEXT: Record<StrengthSession['type'], string> = {
+  lower: 'Lower-body strength',
+  upper: 'Upper-body strength',
+  full: 'Full-body strength',
+  core: 'Core strength',
+};
+
+const PLACEMENT_TEXT: Record<StrengthPlacement, string> = {
+  withHardRun: 'goes after the hard run, so hard days stay hard and easy days stay easy',
+  qualityDay: 'shares a hard-run day, the only free day for it',
+  restDay: 'sits on a rest day, away from the hard runs',
+  easyDay: 'sits on an easy day, away from the hard runs',
+};
+
+// "lower/moderate" -> "moderate lower-body"
+function strengthLabel(value: string): string {
+  const [type = '', intensity] = value.split('/');
+  const name = type in STRENGTH_TEXT ? STRENGTH_TEXT[type as StrengthSession['type']] : type;
+  return [intensity, name.toLowerCase()].filter(Boolean).join(' ');
+}
+
+export function explain(reason: Reason): string {
+  switch (reason.code) {
+    case 'PHASE_PURPOSE':
+      return PHASE_TEXT[reason.params.phase];
+    case 'SESSION_PURPOSE':
+      return `${getTemplate(reason.params.templateId).name} ${PURPOSE_TEXT[reason.params.purpose]}.`;
+    case 'CUTBACK_WEEK':
+      return 'A lighter week after three loaded weeks lets your body absorb the training.';
+    case 'TIME_TRIAL_RECALIBRATE':
+      return 'A 5K time trial before the next block gives fresh fitness to update your paces.';
+    case 'TIME_TRIAL_ESTIMATED_FITNESS':
+      return 'Your paces are estimated from your level; an early 5K time trial measures them.';
+    case 'TAPER_WEEK':
+      return 'Volume drops before the race so you arrive rested.';
+    case 'RACE_DAY':
+      return 'Race day. Everything in the plan leads to this.';
+    case 'LEAD_IN_WEEK':
+      return 'Easy runs until the first full week of the plan starts on Monday.';
+    case 'PLAN_SHORT':
+      return `The plan has ${reason.params.weeks} weeks; ${reason.params.recommended} or more are recommended, so it builds less.`;
+    case 'RESULT_OLD':
+      return `Your result is ${reason.params.days} days old, so your paces may be off. A recent race or time trial will update them.`;
+    case 'RUN_WALK_PLAN_SUGGESTED':
+      return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
+    case 'QUALITY_REDUCED':
+      return `Instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to} this week, so no two hard days fall back to back.`;
+    case 'STRENGTH_DOWNGRADED':
+      return `A ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
+    case 'STRENGTH_DROPPED':
+      return `${STRENGTH_TEXT[reason.params.type]} was left out this week: no day fits it without hurting a hard run.`;
+    case 'STRENGTH_PLACEMENT':
+      return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
+    case 'INJURY_GROWTH_REDUCED':
+      return 'Weekly volume grows more slowly because of your injury history.';
+    case 'RUN_WALK_WEEK':
+      return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
+  }
+}

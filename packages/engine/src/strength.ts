@@ -14,6 +14,7 @@ import type {
   IsoDate,
   PhaseName,
   Reason,
+  StrengthPlacement,
   StrengthPrefs,
   StrengthSession,
   Weekday,
@@ -42,7 +43,7 @@ function sessionIntensity(phase: PhaseName, isCutback: boolean): StrengthIntensi
   return STRENGTH_INTENSITY_ORDER[step] as StrengthIntensity;
 }
 
-function placementReason(type: StrengthType, role: Role): string {
+function placementReason(type: StrengthType, role: Role): StrengthPlacement {
   if (role === 'quality') return isLower(type) ? 'withHardRun' : 'qualityDay';
   return role === 'rest' ? 'restDay' : 'easyDay';
 }

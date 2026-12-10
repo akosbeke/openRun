@@ -203,7 +203,10 @@ describe('placeStrength', () => {
       { code: 'STRENGTH_DOWNGRADED', params: { from: 'lower/light', to: 'core/light' } },
     ]);
     const race = run({ phase: 'taper', isRaceWeek: true, isCutback: true });
-    expect(race.reasons[0]?.params).toEqual({ from: 'lower/light', to: 'core/light' });
+    expect(race.reasons[0]).toEqual({
+      code: 'STRENGTH_DOWNGRADED',
+      params: { from: 'lower/light', to: 'core/light' },
+    });
   });
 
   it('gives a second upper session a day before core when days are scarce', () => {
