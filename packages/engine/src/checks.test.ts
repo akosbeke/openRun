@@ -1,0 +1,339 @@
+import { PlanInvariantError } from './errors.js';
+import { RULES, checkPlan } from './checks.js';
+import type { Rule } from './checks.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { getTemplate } from './library.js';
+import { sessionId } from './steps.js';
+import type {
+  IsoDate,
+  Plan,
+  PlanRequest,
+  RaceSession,
+  RunSession,
+  Session,
+  StrengthSession,
+  TemplateId,
+  Week,
+} from './types.js';
+
+type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
+
+function run(date: IsoDate, templateId: TemplateId, durationS: number): RunSession {
+  const template = getTemplate(templateId);
+  const hard = template.zone !== 'E';
+  return {
+    kind: 'run',
+    id: sessionId(date, 'run', 0),
+    date,
+    templateId,
+    name: template.name,
+    purpose: template.purpose,
+    quality: template.quality,
+    effort: hard ? 4 : 2,
+    why: [],
+    estimatedDurationS: durationS,
+    blocks: [
+      {
+        repeat: 1,
+        steps: [
+          {
+            kind: 'run',
+            goal: { type: 'time', seconds: durationS },
+            target: hard
+              ? { effort: 4, pace: { fast: 250, slow: 270 } }
+              : { effort: 2, paceCeiling: 360 },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function strength(
+  date: IsoDate,
+  type: StrengthSession['type'],
+  intensity: StrengthSession['intensity'],
+): StrengthSession {
+  return {
+    kind: 'strength',
+    id: sessionId(date, 'strength', 0),
+    date,
+    type,
+    intensity,
+    checklist: [],
+    why: [],
+  };
+}
+
+const raceSession: RaceSession = {
+  kind: 'race',
+  id: sessionId('2026-12-27', 'race', 0),
+  date: '2026-12-27',
+  name: '10K',
+  distanceM: 10000,
+  effort: 5,
+  why: [],
+};
+
+function week(
+  index: number,
+  startDate: IsoDate,
+  phase: Week['phase'],
+  sessions: Session[],
+  isCutback = false,
+): Week {
+  const plannedDurationS = sessions.reduce(
+    (sum, s) => sum + (s.kind === 'run' ? s.estimatedDurationS : 0),
+    0,
+  );
+  const sorted = [...sessions].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || Number(a.kind === 'strength') - Number(b.kind === 'strength'),
+  );
+  return { index, startDate, phase, isCutback, plannedDurationS, sessions: sorted };
+}
+
+const baseRequest: RaceRequest = {
+  ...(benchmarkRequest() as RaceRequest),
+  startDate: '2026-11-25',
+  race: { date: '2026-12-27', distance: '10k', elevation: 'flat' },
+};
+
+function buildPlan(): Plan {
+  return {
+    engineVersion: '0.1.0',
+    request: baseRequest,
+    profile: {
+      vdot: 50,
+      vdotEstimated: false,
+      paces: { easyCeiling: 360, marathon: 280, threshold: 260, interval: 240, repetition: 220 },
+      planBy: 'distance',
+    },
+    phases: [
+      { name: 'build', startWeek: 1, endWeek: 3 },
+      { name: 'taper', startWeek: 4, endWeek: 4 },
+    ],
+    weeks: [
+      week(0, '2026-11-25', 'leadIn', [
+        run('2026-11-26', 'easy', 1800),
+        run('2026-11-28', 'easy', 1800),
+      ]),
+      week(1, '2026-11-30', 'build', [
+        run('2026-11-30', 'long-easy', 2400),
+        run('2026-12-01', 'easy', 1200),
+        run('2026-12-03', 'tempo-continuous', 1500),
+        strength('2026-12-03', 'lower', 'moderate'),
+        run('2026-12-05', 'easy', 900),
+      ]),
+      week(2, '2026-12-07', 'build', [
+        run('2026-12-07', 'long-easy', 2600),
+        run('2026-12-08', 'easy', 1200),
+        run('2026-12-10', 'intervals-1000', 1500),
+        run('2026-12-12', 'easy', 1000),
+      ]),
+      week(3, '2026-12-14', 'build', [
+        run('2026-12-14', 'long-easy', 2700),
+        run('2026-12-15', 'easy', 1200),
+        run('2026-12-17', 'tempo-continuous', 1700),
+        run('2026-12-19', 'easy', 1000),
+      ]),
+      week(4, '2026-12-21', 'taper', [
+        run('2026-12-21', 'easy', 1200),
+        run('2026-12-24', 'easy', 1200),
+        run('2026-12-26', 'easy', 900),
+        raceSession,
+      ]),
+    ],
+    warnings: [],
+    openEnded: false,
+  };
+}
+
+function replaceWeek(plan: Plan, index: number, next: Week): Plan {
+  return { ...plan, weeks: plan.weeks.map((w) => (w.index === index ? next : w)) };
+}
+
+function mapWeek(plan: Plan, index: number, change: (w: Week) => Week): Plan {
+  return replaceWeek(plan, index, change(plan.weeks[index] as Week));
+}
+
+// Replace a session by id, keeping plannedDurationS in step with the run sessions.
+function swapSession(plan: Plan, index: number, id: string, next: Session): Plan {
+  return mapWeek(plan, index, (w) => {
+    const sessions = w.sessions.map((s) => (s.id === id ? next : s));
+    return week(w.index, w.startDate, w.phase, sessions, w.isCutback);
+  });
+}
+
+function addSession(plan: Plan, index: number, added: Session): Plan {
+  return mapWeek(plan, index, (w) => {
+    return week(w.index, w.startDate, w.phase, [...w.sessions, added], w.isCutback);
+  });
+}
+
+function scaleWeek(plan: Plan, index: number, factor: number): Plan {
+  return mapWeek(plan, index, (w) =>
+    week(
+      w.index,
+      w.startDate,
+      w.phase,
+      w.sessions.map((s) =>
+        s.kind === 'run' ? { ...s, estimatedDurationS: s.estimatedDurationS * factor } : s,
+      ),
+      w.isCutback,
+    ),
+  );
+}
+
+function withRequest(plan: Plan, request: PlanRequest): Plan {
+  return { ...plan, request };
+}
+
+const mutations: Record<Rule, (p: Plan) => Plan> = {
+  growth: (p) => scaleWeek(p, 3, 1.3),
+  cutback: (p) => ({
+    ...mapWeek(p, 4, (w) => ({ ...w, phase: 'build' })),
+    phases: [{ name: 'build', startWeek: 1, endWeek: 4 }],
+  }),
+  longRunShare: (p) => swapSession(p, 1, '2026-11-30-run-0', run('2026-11-30', 'long-easy', 4000)),
+  longRunCap: (p) => swapSession(p, 0, '2026-11-28-run-0', run('2026-11-28', 'long-easy', 11000)),
+  qualityAdjacent: (p) =>
+    swapSession(p, 2, '2026-12-08-run-0', run('2026-12-08', 'tempo-continuous', 1200)),
+  strengthGap: (p) =>
+    swapSession(p, 1, '2026-12-03-strength-0', strength('2026-12-02', 'lower', 'moderate')),
+  availableDays: (p) => swapSession(p, 2, '2026-12-12-run-0', run('2026-12-11', 'easy', 1000)),
+  runsPerWeek: (p) =>
+    withRequest(p, {
+      ...baseRequest,
+      runner: { ...baseRequest.runner, runsPerWeek: 3 },
+    }),
+  taper: (p) => scaleWeek(p, 4, 1.3),
+  hardStepTargets: (p) => {
+    const tempo = run('2026-12-10', 'intervals-1000', 1500);
+    return swapSession(p, 2, tempo.id, {
+      ...tempo,
+      blocks: [
+        {
+          repeat: 1,
+          steps: [{ kind: 'run', goal: { type: 'time', seconds: 1500 }, target: { effort: 5 } }],
+        },
+      ],
+    });
+  },
+  dates: (p) => mapWeek(p, 3, (w) => ({ ...w, startDate: '2026-12-15' })),
+  raceDay: (p) =>
+    withRequest(p, { ...baseRequest, race: { ...baseRequest.race, date: '2026-12-26' } }),
+  phaseTiling: (p) => ({
+    ...p,
+    phases: [
+      { name: 'build', startWeek: 1, endWeek: 3 },
+      { name: 'taper', startWeek: 5, endWeek: 5 },
+    ],
+  }),
+  plannedDuration: (p) =>
+    mapWeek(p, 2, (w) => ({ ...w, plannedDurationS: w.plannedDurationS + 100 })),
+  uniqueIds: (p) =>
+    swapSession(p, 2, '2026-12-12-run-0', {
+      ...run('2026-12-12', 'easy', 1000),
+      id: '2026-12-07-run-0',
+    }),
+  qualityFlag: (p) => {
+    const tempo = run('2026-12-17', 'tempo-continuous', 1700);
+    return swapSession(p, 3, tempo.id, { ...tempo, quality: false });
+  },
+};
+
+function failure(plan: Plan): PlanInvariantError {
+  try {
+    checkPlan(plan);
+  } catch (e) {
+    if (e instanceof PlanInvariantError) return e;
+    throw e;
+  }
+  throw new Error('checkPlan did not throw');
+}
+
+describe('checkPlan', () => {
+  it('accepts a valid plan', () => {
+    expect(() => checkPlan(buildPlan())).not.toThrow();
+  });
+
+  it.each(RULES)('throws the %s rule when a plan breaks it', (rule) => {
+    const error = failure(mutations[rule](buildPlan()));
+    expect(error.rule).toBe(rule);
+  });
+
+  it('names the offending week', () => {
+    expect(failure(mutations.growth(buildPlan())).weekIndex).toBe(3);
+    expect(failure(mutations.cutback(buildPlan())).weekIndex).toBe(4);
+  });
+
+  it('flags a lower-body session the day after a long run', () => {
+    const plan = swapSession(
+      buildPlan(),
+      1,
+      '2026-12-03-strength-0',
+      strength('2026-12-01', 'lower', 'light'),
+    );
+    expect(failure(plan).rule).toBe('strengthGap');
+  });
+
+  it('flags a heavy lower session the day before a hard run in the next week', () => {
+    const plan = addSession(buildPlan(), 1, strength('2026-12-06', 'full', 'heavy'));
+    expect(failure(plan).rule).toBe('strengthGap');
+  });
+
+  it('allows a lower session on the same day as a hard run', () => {
+    expect(() => checkPlan(buildPlan())).not.toThrow();
+  });
+
+  it('allows an upper session before a hard run', () => {
+    const plan = swapSession(
+      buildPlan(),
+      1,
+      '2026-12-03-strength-0',
+      strength('2026-12-02', 'upper', 'heavy'),
+    );
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('lets a lead-in week skip volume-shape rules', () => {
+    const plan = scaleWeek(buildPlan(), 0, 0.2);
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('lets a cutback week be shorter without growth being checked against it', () => {
+    const cut = mapWeek(scaleWeek(buildPlan(), 2, 0.7), 2, (w) => ({ ...w, isCutback: true }));
+    expect(() => checkPlan(cut)).not.toThrow();
+  });
+
+  it('allows effort-only hill steps when the runner has no heart-rate zones', () => {
+    const hill = run('2026-12-10', 'hill-repeats', 1500);
+    const plan = swapSession(buildPlan(), 2, '2026-12-10-run-0', {
+      ...hill,
+      blocks: [
+        {
+          repeat: 1,
+          steps: [{ kind: 'run', goal: { type: 'time', seconds: 1500 }, target: { effort: 5 } }],
+        },
+      ],
+    });
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('rejects a hard step with neither pace nor heart-rate zone when paces are absent', () => {
+    const tempo = run('2026-12-10', 'intervals-1000', 1500);
+    const plan = swapSession(
+      { ...buildPlan(), profile: { vdotEstimated: true, planBy: 'distance' } },
+      2,
+      tempo.id,
+      {
+        ...tempo,
+        blocks: [
+          { repeat: 1, steps: [{ kind: 'run', goal: { type: 'open' }, target: { effort: 5 } }] },
+        ],
+      },
+    );
+    expect(failure(plan).rule).toBe('hardStepTargets');
+  });
+});

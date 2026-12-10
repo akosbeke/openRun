@@ -187,6 +187,8 @@ export const TAPER_FACTORS: Record<number, readonly number[]> = {
   2: [0.75, 0.5],
   3: [0.8, 0.65, 0.45],
 };
+// Slack on the shape checks, absorbing the rounding of session goals.
+export const CHECK_TOLERANCE = { growth: 0.01, longRunShare: 0.02, taper: 0.05 } as const;
 // Recovery-plan volume relative to the starting volume.
 export const RECOVERY_FACTOR = 0.45;
 

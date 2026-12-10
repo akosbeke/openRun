@@ -1,0 +1,360 @@
+import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
+import { PlanInvariantError } from './errors.js';
+import { getTemplate } from './library.js';
+import {
+  CHECK_TOLERANCE,
+  GRADIENT_TEMPLATES,
+  LEVEL_LIMITS,
+  LOADED_WEEKS_BEFORE_CUTBACK,
+  TAPER_FACTORS,
+} from './tables.js';
+import type {
+  IsoDate,
+  PhaseName,
+  Plan,
+  RunSession,
+  Session,
+  StrengthSession,
+  Step,
+  Week,
+} from './types.js';
+
+export const RULES = [
+  'growth',
+  'cutback',
+  'longRunShare',
+  'longRunCap',
+  'qualityAdjacent',
+  'strengthGap',
+  'availableDays',
+  'runsPerWeek',
+  'taper',
+  'hardStepTargets',
+  'dates',
+  'raceDay',
+  'phaseTiling',
+  'plannedDuration',
+  'uniqueIds',
+  'qualityFlag',
+] as const;
+export type Rule = (typeof RULES)[number];
+
+const LOADED_PHASES: readonly PhaseName[] = ['base', 'build', 'peak'];
+const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
+const DURATION_TOLERANCE_S = 1;
+const HARD_EFFORT = 3;
+const PLAN_WIDE = -1;
+
+type Check = (plan: Plan) => void;
+
+const isRun = (s: Session): s is RunSession => s.kind === 'run';
+const runsOf = (w: Week): RunSession[] => w.sessions.filter(isRun);
+const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
+const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
+const isHard = (s: Session): boolean =>
+  s.kind === 'race' || (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
+const isLoaded = (w: Week): boolean => LOADED_PHASES.includes(w.phase) && !w.isCutback;
+const isLowerStrength = (s: Session): s is StrengthSession =>
+  s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
+
+const fail = (rule: Rule, weekIndex: number, detail: string): never => {
+  throw new PlanInvariantError(rule, weekIndex, detail);
+};
+
+function allSessions(plan: Plan): { week: Week; session: Session }[] {
+  return plan.weeks.flatMap((week) => week.sessions.map((session) => ({ week, session })));
+}
+
+function weekEnd(plan: Plan, w: Week): IsoDate {
+  // week 0 is the lead-in and runs to the Sunday after its own Monday
+  return addDays(w.index === 0 ? mondayOf(w.startDate) : w.startDate, 6);
+}
+
+const checkDates: Check = (plan) => {
+  const [first] = plan.weeks;
+  if (first && first.startDate !== plan.request.startDate) {
+    fail('dates', 0, `week 0 starts ${first.startDate}, not on the plan start`);
+  }
+  let previous: Session | undefined;
+  plan.weeks.forEach((w, i) => {
+    if (w.index !== i) fail('dates', i, `week at position ${i} has index ${w.index}`);
+    if (i >= 1 && weekdayOf(w.startDate) !== 'mon') {
+      fail('dates', i, `week starts ${w.startDate}, which is not a Monday`);
+    }
+    const prev = plan.weeks[i - 1];
+    if (prev && w.startDate !== addDays(mondayOf(prev.startDate), 7)) {
+      fail('dates', i, `week starts ${w.startDate}, not the Monday after the previous week`);
+    }
+    for (const s of w.sessions) {
+      if (s.date < w.startDate || s.date > weekEnd(plan, w)) {
+        fail('dates', i, `session ${s.id} on ${s.date} falls outside the week`);
+      }
+      if (
+        previous &&
+        (s.date < previous.date ||
+          (s.date === previous.date && previous.kind === 'strength' && s.kind !== 'strength'))
+      ) {
+        fail('dates', i, `session ${s.id} is out of order`);
+      }
+      previous = s;
+    }
+  });
+};
+
+const checkPhaseTiling: Check = (plan) => {
+  const { phases, weeks } = plan;
+  phases.forEach((p, i) => {
+    const prev = phases[i - 1];
+    if (prev ? p.startWeek !== prev.endWeek + 1 : p.startWeek > 1) {
+      fail(
+        'phaseTiling',
+        PLAN_WIDE,
+        `phase ${p.name} starts at week ${p.startWeek}, leaving a gap`,
+      );
+    }
+    if (p.endWeek < p.startWeek)
+      fail('phaseTiling', PLAN_WIDE, `phase ${p.name} ends before it starts`);
+  });
+  const last = phases[phases.length - 1];
+  if (!last || last.endWeek !== weeks.length - 1) {
+    fail('phaseTiling', PLAN_WIDE, 'phases do not reach the last week');
+  }
+  for (const w of weeks) {
+    const covering = phases.find((p) => p.startWeek <= w.index && w.index <= p.endWeek);
+    const expected = covering?.name ?? (w.index === 0 ? 'leadIn' : undefined);
+    if (w.phase !== expected) {
+      fail('phaseTiling', w.index, `week is ${w.phase} but its phase is ${expected ?? 'missing'}`);
+    }
+  }
+};
+
+const checkPlannedDuration: Check = (plan) => {
+  for (const w of plan.weeks) {
+    const sum = runsOf(w).reduce((total, s) => total + s.estimatedDurationS, 0);
+    if (Math.abs(sum - w.plannedDurationS) > DURATION_TOLERANCE_S) {
+      fail(
+        'plannedDuration',
+        w.index,
+        `planned ${w.plannedDurationS} s but sessions add up to ${sum} s`,
+      );
+    }
+  }
+};
+
+const checkUniqueIds: Check = (plan) => {
+  const seen = new Set<string>();
+  for (const { week, session } of allSessions(plan)) {
+    if (seen.has(session.id)) fail('uniqueIds', week.index, `session id ${session.id} is repeated`);
+    seen.add(session.id);
+  }
+};
+
+const checkQualityFlag: Check = (plan) => {
+  for (const { week, session } of allSessions(plan)) {
+    if (isRun(session) && session.quality !== getTemplate(session.templateId).quality) {
+      fail(
+        'qualityFlag',
+        week.index,
+        `session ${session.id} quality flag differs from its template`,
+      );
+    }
+  }
+};
+
+const checkRaceDay: Check = (plan) => {
+  const races = allSessions(plan).filter((x) => x.session.kind === 'race');
+  const { request } = plan;
+  if (request.kind !== 'race') {
+    if (races.length > 0)
+      fail('raceDay', races[0]?.week.index ?? PLAN_WIDE, 'plan has no race but contains one');
+    return;
+  }
+  if (races.length !== 1)
+    fail('raceDay', PLAN_WIDE, `expected one race session, found ${races.length}`);
+  const [race] = races;
+  if (race && race.session.date !== request.race.date) {
+    fail('raceDay', race.week.index, `race is on ${race.session.date}, not ${request.race.date}`);
+  }
+};
+
+const checkGrowth: Check = (plan) => {
+  const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
+  let previous: Week | undefined;
+  for (const w of plan.weeks.filter(isLoaded)) {
+    if (
+      previous &&
+      w.plannedDurationS > previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth)
+    ) {
+      fail(
+        'growth',
+        w.index,
+        `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth`,
+      );
+    }
+    previous = w;
+  }
+};
+
+const checkCutback: Check = (plan) => {
+  let streak = 0;
+  for (const w of plan.weeks) {
+    streak = isLoaded(w) ? streak + 1 : 0;
+    if (streak > LOADED_WEEKS_BEFORE_CUTBACK) {
+      fail('cutback', w.index, `${streak} loaded weeks in a row without a cutback`);
+    }
+  }
+};
+
+const checkLongRunShare: Check = (plan) => {
+  const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
+  for (const w of plan.weeks) {
+    if (SHARE_EXEMPT_PHASES.includes(w.phase)) continue;
+    const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
+    for (const s of runsOf(w).filter(isLong)) {
+      if (s.estimatedDurationS / total > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
+        fail(
+          'longRunShare',
+          w.index,
+          `long run is ${(s.estimatedDurationS / total).toFixed(2)} of the week`,
+        );
+      }
+    }
+  }
+};
+
+const checkLongRunCap: Check = (plan) => {
+  const { longRunCapMin } = LEVEL_LIMITS[plan.request.runner.level];
+  for (const { week, session } of allSessions(plan)) {
+    if (isRun(session) && session.estimatedDurationS > longRunCapMin * 60) {
+      fail('longRunCap', week.index, `run ${session.id} is over ${longRunCapMin} minutes`);
+    }
+  }
+};
+
+const checkQualityAdjacent: Check = (plan) => {
+  let previous: { date: IsoDate } | undefined;
+  for (const { week, session } of allSessions(plan).filter((x) => isHard(x.session))) {
+    if (previous && daysBetween(previous.date, session.date) === 1) {
+      fail('qualityAdjacent', week.index, `hard sessions on ${previous.date} and ${session.date}`);
+    }
+    previous = session;
+  }
+};
+
+const checkStrengthGap: Check = (plan) => {
+  const sessions = allSessions(plan);
+  for (const { week, session } of sessions.filter((x) => isLowerStrength(x.session))) {
+    const strength = session as StrengthSession;
+    const dayBefore = addDays(strength.date, -1);
+    const dayNext = addDays(strength.date, 1);
+    if (sessions.some((x) => x.session.date === dayBefore && isLong(x.session))) {
+      fail(
+        'strengthGap',
+        week.index,
+        `${strength.type} strength on ${strength.date} follows a long run`,
+      );
+    }
+    if (
+      strength.intensity !== 'light' &&
+      sessions.some((x) => x.session.date === dayNext && isHard(x.session))
+    ) {
+      fail(
+        'strengthGap',
+        week.index,
+        `${strength.intensity} ${strength.type} strength on ${strength.date} precedes a hard day`,
+      );
+    }
+  }
+};
+
+const checkAvailableDays: Check = (plan) => {
+  const { availableDays } = plan.request.runner;
+  for (const { week, session } of allSessions(plan)) {
+    if (isRun(session) && !availableDays.includes(weekdayOf(session.date))) {
+      fail('availableDays', week.index, `run ${session.id} is on ${weekdayOf(session.date)}`);
+    }
+  }
+};
+
+const checkRunsPerWeek: Check = (plan) => {
+  const { runsPerWeek } = plan.request.runner;
+  for (const w of plan.weeks) {
+    if (runsOf(w).length > runsPerWeek) {
+      fail('runsPerWeek', w.index, `${runsOf(w).length} runs, limit ${runsPerWeek}`);
+    }
+  }
+};
+
+const checkTaper: Check = (plan) => {
+  const taper = plan.weeks.filter((w) => w.phase === 'taper');
+  if (taper.length === 0) return;
+  const factors = TAPER_FACTORS[taper.length];
+  const first = taper[0] as Week;
+  const reference = plan.weeks.slice(0, first.index).filter(isLoaded).pop();
+  if (!factors || !reference) {
+    fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
+    return;
+  }
+  taper.forEach((w, i) => {
+    const expected = (factors[i] as number) * reference.plannedDurationS;
+    if (
+      Math.abs(w.plannedDurationS - expected) >
+      CHECK_TOLERANCE.taper * reference.plannedDurationS
+    ) {
+      fail('taper', w.index, `${w.plannedDurationS} s, expected about ${Math.round(expected)} s`);
+    }
+  });
+};
+
+function stepsOf(s: RunSession): Step[] {
+  return [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown].filter(
+    (step): step is Step => step !== undefined,
+  );
+}
+
+const checkHardStepTargets: Check = (plan) => {
+  const { paces, hrZones } = plan.profile;
+  for (const { week, session } of allSessions(plan)) {
+    if (!isRun(session)) continue;
+    const template = getTemplate(session.templateId);
+    const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
+    for (const step of stepsOf(session)) {
+      const { target } = step;
+      if (step.kind !== 'run' || target.effort < HARD_EFFORT) continue;
+      const hasTarget = target.pace !== undefined || target.hrZone !== undefined;
+      if (!hasTarget && !(effortOnly && !hrZones)) {
+        fail(
+          'hardStepTargets',
+          week.index,
+          `hard step in ${session.id} has no pace or heart-rate zone`,
+        );
+      }
+      if (paces && !effortOnly && target.pace === undefined) {
+        fail('hardStepTargets', week.index, `hard step in ${session.id} has no pace window`);
+      }
+    }
+  }
+};
+
+const CHECKS: Record<Rule, Check> = {
+  dates: checkDates,
+  phaseTiling: checkPhaseTiling,
+  plannedDuration: checkPlannedDuration,
+  uniqueIds: checkUniqueIds,
+  qualityFlag: checkQualityFlag,
+  raceDay: checkRaceDay,
+  growth: checkGrowth,
+  cutback: checkCutback,
+  longRunShare: checkLongRunShare,
+  longRunCap: checkLongRunCap,
+  qualityAdjacent: checkQualityAdjacent,
+  strengthGap: checkStrengthGap,
+  availableDays: checkAvailableDays,
+  runsPerWeek: checkRunsPerWeek,
+  taper: checkTaper,
+  hardStepTargets: checkHardStepTargets,
+};
+
+export function checkPlan(plan: Plan): void {
+  for (const check of Object.values(CHECKS)) check(plan);
+}
