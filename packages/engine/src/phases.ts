@@ -1,0 +1,98 @@
+import { addDays, mondayOf, weekdayOf, WEEKDAYS } from './dates.js';
+import { PlanTooLongError, PlanTooShortError } from './errors.js';
+import {
+  BUILD_PEAK_TARGET,
+  MIN_BUILD_PEAK,
+  PEAK_WEEKS,
+  PLAN_WEEKS,
+  TAPER_WEEKS,
+} from './tables.js';
+import type {
+  Distance,
+  IsoDate,
+  PhaseName,
+  PlanRequest,
+  Reason,
+  StandardDistance,
+} from './types.js';
+import { distanceMetres } from './vdot.js';
+
+type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
+
+const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
+
+export function planCalendar(
+  startDate: IsoDate,
+  endDate: IsoDate,
+): { leadIn?: { start: IsoDate; end: IsoDate }; weekStarts: IsoDate[] } {
+  const offset = WEEKDAYS.indexOf(weekdayOf(startDate));
+  const firstMonday = offset === 0 ? startDate : addDays(startDate, 7 - offset);
+  const weekStarts: IsoDate[] = [];
+  for (let d = firstMonday; d <= mondayOf(endDate); d = addDays(d, 7)) weekStarts.push(d);
+  return offset === 0
+    ? { weekStarts }
+    : { leadIn: { start: startDate, end: addDays(firstMonday, -1) }, weekStarts };
+}
+
+// Nearest by absolute metres difference; a tie goes to the longer distance.
+function nearestStandard(distance: Distance): StandardDistance {
+  if (typeof distance === 'string') return distance;
+  const m = distanceMetres(distance);
+  let best: StandardDistance = '5k';
+  for (const candidate of STANDARD_DISTANCES) {
+    const diff = Math.abs(distanceMetres(candidate) - m);
+    const bestDiff = Math.abs(distanceMetres(best) - m);
+    if (diff <= bestDiff) best = candidate;
+  }
+  return best;
+}
+
+export function racePhases(
+  req: RaceRequest,
+  runWalkWeeksNeeded: number,
+): {
+  phases: { name: PhaseName; startWeek: number; endWeek: number }[];
+  warnings: Reason[];
+} {
+  const key = nearestStandard(req.race.distance);
+  const { weekStarts } = planCalendar(req.startDate, req.race.date);
+  const n = weekStarts.length;
+  const { floor, min, max } = PLAN_WEEKS[key];
+  if (n < floor) throw new PlanTooShortError(n, floor);
+  if (n > max) throw new PlanTooLongError(addDays(mondayOf(req.race.date), -(max - 1) * 7));
+
+  const warnings: Reason[] = [];
+  const taper = TAPER_WEEKS[key];
+  let buildPeak = Math.min(n - taper, BUILD_PEAK_TARGET[key]);
+  let base = n - taper - buildPeak;
+
+  while (runWalkWeeksNeeded > base && buildPeak > MIN_BUILD_PEAK[key]) {
+    buildPeak -= 1;
+    base += 1;
+  }
+  if (runWalkWeeksNeeded > base) {
+    warnings.push({
+      code: 'RUN_WALK_PLAN_SUGGESTED',
+      params: { weeksNeeded: runWalkWeeksNeeded, weeksAvailable: base },
+    });
+  }
+  if (n < min) warnings.push({ code: 'PLAN_SHORT', params: { weeks: n, recommended: min } });
+
+  const runWalk = Math.min(runWalkWeeksNeeded, base);
+  const peak = Math.min(PEAK_WEEKS[key], buildPeak);
+  const lengths: [PhaseName, number][] = [
+    ['runWalk', runWalk],
+    ['base', base - runWalk],
+    ['build', buildPeak - peak],
+    ['peak', peak],
+    ['taper', taper],
+  ];
+  const phases: { name: PhaseName; startWeek: number; endWeek: number }[] = [];
+  let week = 1;
+  for (const [name, length] of lengths) {
+    if (length === 0) continue;
+    phases.push({ name, startWeek: week, endWeek: week + length - 1 });
+    week += length;
+  }
+  return { phases, warnings };
+}

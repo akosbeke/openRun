@@ -1,4 +1,4 @@
-import type { Level } from './types.js';
+import type { Level, StandardDistance } from './types.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -116,3 +116,35 @@ export const PLAN_BY_TIME_VDOT_BELOW = 30;
 export const CONVERSION_PACE_FRACTION = 0.7;
 // Goal distance for plans without a race.
 export const DEFAULT_GOAL_DISTANCE_M = 5000;
+
+export const TAPER_WEEKS: Record<StandardDistance, number> = {
+  '5k': 1,
+  '10k': 1,
+  half: 2,
+  marathon: 3,
+};
+// floor: hard minimum; min: recommended minimum; max: longest plan before suggesting a later start.
+export const PLAN_WEEKS: Record<StandardDistance, { floor: number; min: number; max: number }> = {
+  '5k': { floor: 4, min: 6, max: 16 },
+  '10k': { floor: 4, min: 6, max: 18 },
+  half: { floor: 6, min: 8, max: 20 },
+  marathon: { floor: 8, min: 12, max: 24 },
+};
+export const BUILD_PEAK_TARGET: Record<StandardDistance, number> = {
+  '5k': 6,
+  '10k': 8,
+  half: 10,
+  marathon: 12,
+};
+export const PEAK_WEEKS: Record<StandardDistance, number> = {
+  '5k': 1,
+  '10k': 2,
+  half: 2,
+  marathon: 3,
+};
+export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
+  '5k': 4,
+  '10k': 4,
+  half: 5,
+  marathon: 6,
+};
