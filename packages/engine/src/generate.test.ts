@@ -2,9 +2,11 @@ import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { fitToBudget, generatePlan, layoutFrame, raceDayRoles } from './generate.js';
+import { fitQuality, fitToBudget, generatePlan, layoutFrame, raceDayRoles } from './generate.js';
 import { getTemplate } from './library.js';
+import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
+import { buildRunSession } from './steps.js';
 import { validateRequest } from './validate.js';
 import type { PlanRequest, Reason, RunSession, Week } from './types.js';
 
@@ -220,5 +222,75 @@ describe('generatePlan', () => {
       expect(frame.roles.sat).toBe('rest');
       expect(Object.values(frame.roles)).toContain('long');
     });
+  });
+
+  describe('quality that cannot fit the week', () => {
+    const { profile } = buildProfile(bench);
+    const build = (template: Template): RunSession =>
+      buildRunSession({
+        template,
+        date: '2026-12-03',
+        slot: 1,
+        targetS: 1800,
+        progress: 0,
+        isCutback: false,
+        profile,
+        why: [],
+      });
+    const alternatives = ['cruise-1k', 'reps-200', 'intervals-1200'].map((id) =>
+      getTemplate(id as Template['id']),
+    );
+    const shortest = Math.min(...alternatives.map((t) => build(t).estimatedDurationS));
+
+    it('swaps in the shortest alternative that fits', () => {
+      const big = getTemplate('intervals-1200');
+      expect(build(big).estimatedDurationS).toBeGreaterThan(shortest);
+      const fitted = fitQuality(build, big, alternatives, shortest);
+      expect(fitted?.estimatedDurationS).toBe(shortest);
+      expect(fitted?.templateId).not.toBe('intervals-1200');
+    });
+
+    it('gives up when nothing fits, so the slot becomes an easy run', () => {
+      expect(
+        fitQuality(build, getTemplate('reps-200'), alternatives, shortest - 1),
+      ).toBeUndefined();
+    });
+
+    it('turns the slot into an easy run and says so', () => {
+      const plan = generatePlan({
+        ...bench,
+        runner: { ...bench.runner, level: 2 },
+        fitness: { results: [] },
+        race: { date: '2027-01-31', distance: '5k', elevation: 'flat' },
+      });
+      const reduced = plan.warnings.filter((w) => w.code === 'QUALITY_REDUCED');
+      expect(reduced.length).toBeGreaterThan(0);
+      for (const r of reduced) {
+        if (r.code === 'QUALITY_REDUCED') expect(r.params.to).toBeLessThan(r.params.from);
+      }
+      const build = plan.weeks.filter((w) => w.phase === 'build' && !w.isCutback);
+      const thursdays = build.flatMap((w) =>
+        w.sessions.filter((x) => x.kind === 'run' && weekdayOf(x.date) === 'thu'),
+      );
+      expect(thursdays.some((x) => x.kind === 'run' && x.templateId === 'easy')).toBe(true);
+    });
+  });
+
+  it('tapers the full week before a Monday race and leaves the race week to the race', () => {
+    const plan = generatePlan({
+      ...bench,
+      race: { date: '2027-01-25', distance: '10k', elevation: 'flat' },
+    });
+    const raceWeek = plan.weeks.at(-1) as Week;
+    const before = plan.weeks.at(-2) as Week;
+    expect(raceWeek.sessions.filter((x) => x.kind !== 'strength').map((x) => x.kind)).toEqual([
+      'race',
+    ]);
+    expect(before.phase).toBe('taper');
+    const loaded = plan.weeks.filter(
+      (w) => ['build', 'peak'].includes(w.phase) && !w.isCutback && w.index < before.index,
+    );
+    const reference = loaded.at(-1) as Week;
+    expect(before.plannedDurationS / reference.plannedDurationS).toBeCloseTo(0.5, 1);
   });
 });

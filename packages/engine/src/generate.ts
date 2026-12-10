@@ -1,7 +1,7 @@
 import { checkPlan } from './checks.js';
 import { addDays, daysBetween, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
-import { getTemplate, selectTemplate } from './library.js';
+import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
 import { nearestStandard, planCalendar, racePhases } from './phases.js';
 import { buildProfile } from './profile.js';
@@ -47,6 +47,7 @@ export const ENGINE_VERSION = '0.1.0';
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type Role = DayRole | 'race';
 type Roles = Record<Weekday, Role>;
+type PlanPhase = Plan['phases'][number];
 
 export interface WeekFrame {
   index: number;
@@ -58,6 +59,8 @@ export interface WeekFrame {
 }
 
 const BUILD_PEAK: readonly PhaseName[] = ['build', 'peak'];
+// Quality sessions placed by rule rather than picked by rotation
+const UNROTATED: readonly TemplateId[] = ['time-trial-5k', 'sharpener'];
 const LOADED: readonly PhaseName[] = ['base', 'build', 'peak'];
 const isHard = (role: Role): boolean => role === 'long' || role === 'quality' || role === 'race';
 const dateOf = (weekStart: IsoDate, day: Weekday): IsoDate =>
@@ -95,6 +98,19 @@ export function raceDayRoles(
     else if (daysOut === PRE_RACE_EASY_DAYS_OUT && availableDays.includes(day)) fixed[day] = 'easy';
   }
   return fixed;
+}
+
+// The race falls on or before the last pre-race rest day of its week, so no run fits before it
+export function isEarlyWeekRace(raceDate: IsoDate): boolean {
+  return WEEKDAYS.indexOf(weekdayOf(raceDate)) <= PRE_RACE_REST_DAYS;
+}
+
+function taperOneWeekEarlier(phases: readonly PlanPhase[]): PlanPhase[] {
+  const moved = phases.map((p, i) => {
+    if (p.name === 'taper') return { ...p, startWeek: p.startWeek - 1 };
+    return phases[i + 1]?.name === 'taper' ? { ...p, endWeek: p.endWeek - 1 } : p;
+  });
+  return moved.filter((p) => p.endWeek >= p.startWeek);
 }
 
 export function layoutFrame(
@@ -190,6 +206,22 @@ interface History {
   long: TemplateId[];
 }
 
+// A quality session too big for the week falls back to the shortest alternative that fits;
+// undefined means none fits and the slot becomes an easy run
+export function fitQuality(
+  build: (template: Template) => RunSession,
+  template: Template,
+  alternatives: readonly Template[],
+  budgetS: number,
+): RunSession | undefined {
+  const first = build(template);
+  if (first.estimatedDurationS <= budgetS) return first;
+  const shortest = alternatives
+    .map(build)
+    .reduce((a, b) => (b.estimatedDurationS < a.estimatedDurationS ? b : a), first);
+  return shortest.estimatedDurationS <= budgetS ? shortest : undefined;
+}
+
 function runWalkSessions(req: RaceRequest, profile: Profile, frame: WeekFrame): RunSession[] {
   const row = runWalkStartIndex(req.runner.canRunContinuouslyMinutes) + frame.index - 1;
   return WEEKDAYS.filter((d) => frame.roles[d] === 'long' || frame.roles[d] === 'easy').map((d) =>
@@ -211,11 +243,13 @@ function runSessions(
   timeTrial: { index: number; reason: Reason } | undefined,
   history: History,
   raceS: number,
-): { sessions: RunSession[]; easyS: number } {
+): { sessions: RunSession[]; easyS: number; reasons: Reason[]; roles: Roles } {
   const { volume, roles, startDate, phase } = frame;
   const runDays = WEEKDAYS.filter((d) => roles[d] !== 'rest' && roles[d] !== 'race');
 
-  if (!volume) return { sessions: runWalkSessions(req, profile, frame), easyS: 0 };
+  if (!volume) {
+    return { sessions: runWalkSessions(req, profile, frame), easyS: 0, reasons: [], roles };
+  }
 
   const isCutback = volume.isCutback;
   const progress = progressOf(frames, frame);
@@ -226,9 +260,9 @@ function runSessions(
   ];
   const longDay = volume.longRunS > 0 ? runDays.find((d) => roles[d] === 'long') : undefined;
   const qualityDays = runDays.filter((d) => roles[d] === 'quality');
-  const easyDays = runDays.filter((d) => d !== longDay && roles[d] !== 'quality');
+  const plainDays = runDays.filter((d) => d !== longDay && roles[d] !== 'quality');
   const otherRuns = Math.max(1, runDays.length - (longDay ? 1 : 0));
-  const sideS = (volume.targetS - (longDay ? volume.longRunS : 0)) / otherRuns;
+  const sideS = (volume.targetS - raceS - (longDay ? volume.longRunS : 0)) / otherRuns;
 
   const build = (
     template: Template,
@@ -256,40 +290,60 @@ function runSessions(
       },
       template.quality ? sideS : Infinity,
     );
-  const select = (role: 'quality' | 'long'): Template => {
-    const template = selectTemplate({
-      role,
-      phase,
-      distance: nearestStandard(req.race.distance),
-      level: req.runner.level,
-      elevation: req.race.elevation,
-      planBy: profile.planBy,
-      isCutback,
-      weekNumber: frame.index,
-      history: history[role],
-    });
-    history[role].push(template.id);
-    return template;
-  };
+  const selectInput = (role: 'quality' | 'long') => ({
+    role,
+    phase,
+    distance: nearestStandard(req.race.distance),
+    level: req.runner.level,
+    elevation: req.race.elevation,
+    planBy: profile.planBy,
+    isCutback,
+    weekNumber: frame.index,
+  });
+  const select = (role: 'quality' | 'long'): Template =>
+    selectTemplate({ ...selectInput(role), history: history[role] });
 
   const sessions: RunSession[] = [];
-  if (longDay) sessions.push(build(select('long'), longDay, volume.longRunS));
+  const reasons: Reason[] = [];
+  const easyDays = [...plainDays];
+  if (longDay) {
+    const long = select('long');
+    history.long.push(long.id);
+    sessions.push(build(long, longDay, volume.longRunS));
+  }
   qualityDays.forEach((day, i) => {
+    // The time trial keeps its fixed 5 km: it is placed for recalibration, not sized to the week
     if (i === 0 && timeTrial?.index === frame.index) {
       sessions.push(build(getTemplate('time-trial-5k'), day, sideS, [timeTrial.reason]));
-    } else if (i === 0 && frame.isRaceWeek) {
-      sessions.push(build(getTemplate('sharpener'), day, sideS));
+      return;
+    }
+    const template = i === 0 && frame.isRaceWeek ? getTemplate('sharpener') : select('quality');
+    const session = fitQuality(
+      (t) => build(t, day, sideS),
+      template,
+      candidatesFor(selectInput('quality')),
+      sideS,
+    );
+    if (session) {
+      if (!UNROTATED.includes(session.templateId)) history.quality.push(session.templateId);
+      sessions.push(session);
     } else {
-      sessions.push(build(select('quality'), day, sideS));
+      easyDays.push(day);
     }
   });
+  const fitted = sessions.filter((s) => s.quality).length;
+  if (fitted < qualityDays.length) {
+    reasons.push({ code: 'QUALITY_REDUCED', params: { from: qualityDays.length, to: fitted } });
+  }
   const usedS = sessions.reduce((sum, s) => sum + s.estimatedDurationS, 0) + raceS;
   const easyS = Math.max(
     MIN_EASY_RUN_S[req.runner.level],
     (volume.targetS - usedS) / Math.max(1, easyDays.length),
   );
   for (const day of easyDays) sessions.push(build(getTemplate('easy'), day, easyS));
-  return { sessions, easyS };
+  const finalRoles = { ...roles };
+  for (const day of easyDays) finalRoles[day] = 'easy';
+  return { sessions, easyS, reasons, roles: finalRoles };
 }
 
 function raceSession(req: RaceRequest, profile: Profile): RaceSession {
@@ -398,15 +452,20 @@ function generateRacePlan(req: RaceRequest): Plan {
     canRun !== undefined && canRun < RACE_PLAN_CONTINUOUS_MIN
       ? runWalkWeeksNeeded(canRun, RACE_PLAN_CONTINUOUS_MIN)
       : 0;
-  const { phases, warnings: phaseWarnings } = racePhases(req, runWalkWeeks);
+  const { phases: calendarPhases, warnings: phaseWarnings } = racePhases(req, runWalkWeeks);
+  const earlyRace = isEarlyWeekRace(req.race.date);
+  const phases = earlyRace ? taperOneWeekEarlier(calendarPhases) : calendarPhases;
   const weekPhases = weekStarts.map((_, i) => {
     const phase = phases.find((p) => p.startWeek <= i + 1 && i + 1 <= p.endWeek);
     if (!phase) throw new InvalidRequestError('phases', `week ${i + 1} has no phase`);
     return phase.name;
   });
 
-  const runningPhases = weekPhases.filter((p) => p !== 'runWalk');
-  const offset = weekPhases.length - runningPhases.length;
+  // An early-week race week holds only the race; the taper factors go on the full weeks before it
+  const runningPhases = weekPhases
+    .filter((p) => p !== 'runWalk')
+    .slice(0, earlyRace ? -1 : undefined);
+  const offset = weekPhases.filter((p) => p === 'runWalk').length;
   const last = weekStarts.length - 1;
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
@@ -435,32 +494,30 @@ function generateRacePlan(req: RaceRequest): Plan {
       : { longestRunS: req.fitness.longestRunKm * conversionPace }),
     conversionPace,
   });
-  for (let i = offset; i < weekStarts.length; i++) addFrame(i, curve[i - offset]);
+  for (let i = offset; i < weekStarts.length; i++) {
+    addFrame(i, curve[i - offset] ?? { targetS: 0, longRunS: 0, isCutback: false });
+  }
 
   const timeTrial = timeTrialWeek(frames, profile);
   const race = raceSession(req, profile);
   const history: History = { quality: [], long: [] };
   const strengthReasons: Reason[] = [];
 
-  let firstEasyS = MIN_EASY_RUN_S[req.runner.level];
+  const runWeeks = frames.map((frame) => {
+    const raceS = frame.isRaceWeek ? (race.targetTimeS ?? 0) : 0;
+    const result = runSessions(req, profile, frames, frame, timeTrial, history, raceS);
+    layoutReasons.push(...result.reasons);
+    return result;
+  });
+  const firstEasyS = runWeeks[0]?.easyS ?? MIN_EASY_RUN_S[req.runner.level];
 
   const weeks = frames.map((frame, i): Week => {
-    const raceS = frame.isRaceWeek ? (race.targetTimeS ?? 0) : 0;
-    const { sessions: runs, easyS } = runSessions(
-      req,
-      profile,
-      frames,
-      frame,
-      timeTrial,
-      history,
-      raceS,
-    );
-    if (i === 0) firstEasyS = easyS;
+    const { sessions: runs, roles } = runWeeks[i] as (typeof runWeeks)[number];
     const strength = placeStrength({
-      roles: frame.roles,
+      roles,
       // The lead-in before week 1 holds easy runs only, never a long run
-      prevWeekLastRole: frames[i - 1]?.roles.sun,
-      nextWeekFirstHard: firstHard(frames[i + 1]?.roles),
+      prevWeekLastRole: runWeeks[i - 1]?.roles.sun,
+      nextWeekFirstHard: firstHard(runWeeks[i + 1]?.roles),
       prefs: req.strength,
       phase: frame.phase,
       isCutback: frame.volume?.isCutback ?? false,

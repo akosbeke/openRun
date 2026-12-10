@@ -214,7 +214,7 @@ const GOAL_ROUNDING_TIME_S = 300;
 // Slack on the shape checks, absorbing the rounding of session goals.
 export const CHECK_TOLERANCE = {
   growth: 0.01,
-  growthRoundingPerRunS: GOAL_ROUNDING_TIME_S / 2,
+  roundingPerRunS: GOAL_ROUNDING_TIME_S / 2, // growth, taper and long-run share
   longRunShare: 0.02,
   taper: 0.05,
   durationS: 1,

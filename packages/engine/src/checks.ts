@@ -1,4 +1,4 @@
-import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
+import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import {
@@ -7,6 +7,7 @@ import {
   HARD_STEP_EFFORT,
   LEVEL_LIMITS,
   LOADED_WEEKS_BEFORE_CUTBACK,
+  PRE_RACE_REST_DAYS,
   TAPER_FACTORS,
 } from './tables.js';
 import type {
@@ -184,12 +185,14 @@ const checkRaceDay: Check = (plan) => {
   }
 };
 
+// Each run's goal is rounded, so low-volume weeks get an absolute slack per run as well
+const roundingSlackS = (w: Week): number => runsOf(w).length * CHECK_TOLERANCE.roundingPerRunS;
+
 const checkGrowth: Check = (plan) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
-    // Each run's goal is rounded, so low-volume weeks get an absolute slack per run as well
-    const slackS = runsOf(w).length * CHECK_TOLERANCE.growthRoundingPerRunS;
+    const slackS = roundingSlackS(w);
     if (
       previous &&
       w.plannedDurationS >
@@ -221,7 +224,8 @@ const checkLongRunShare: Check = (plan) => {
     if (SHARE_EXEMPT_PHASES.includes(w.phase)) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     for (const s of runsOf(w).filter(isLong)) {
-      if (s.estimatedDurationS / total > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
+      const unrounded = s.estimatedDurationS - CHECK_TOLERANCE.roundingPerRunS;
+      if (unrounded / total > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
         fail(
           'longRunShare',
           w.index,
@@ -295,8 +299,16 @@ const checkRunsPerWeek: Check = (plan) => {
   }
 };
 
+// A race on Monday to Wednesday leaves its week only the race, so that week has no taper factor
+function earlyRaceWeek(plan: Plan): Week | undefined {
+  const race = allSessions(plan).find((x) => x.session.kind === 'race');
+  const day = race && WEEKDAYS.indexOf(weekdayOf(race.session.date));
+  return day !== undefined && day <= PRE_RACE_REST_DAYS ? race?.week : undefined;
+}
+
 const checkTaper: Check = (plan) => {
-  const taper = plan.weeks.filter((w) => w.phase === 'taper');
+  const exempt = earlyRaceWeek(plan);
+  const taper = plan.weeks.filter((w) => w.phase === 'taper' && w !== exempt);
   const [first] = taper;
   if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
@@ -309,7 +321,7 @@ const checkTaper: Check = (plan) => {
       (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * reference.plannedDurationS;
     if (
       Math.abs(w.plannedDurationS - expected) >
-      CHECK_TOLERANCE.taper * reference.plannedDurationS
+      CHECK_TOLERANCE.taper * reference.plannedDurationS + roundingSlackS(w)
     ) {
       fail('taper', w.index, `${w.plannedDurationS} s, expected about ${Math.round(expected)} s`);
     }

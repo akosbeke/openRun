@@ -301,6 +301,49 @@ describe('checkPlan', () => {
     expect(failure(over).rule).toBe('growth');
   });
 
+  it('exempts the race week of a Monday-to-Wednesday race from the taper factor', () => {
+    // Race moves to Tuesday 2026-12-22: week 4 holds only the race, week 3 carries the taper
+    const plan = buildPlan();
+    const race = { ...raceSession, id: sessionId('2026-12-22', 'race', 0), date: '2026-12-22' };
+    const early: Plan = {
+      ...withRequest(plan, { ...baseRequest, race: { ...baseRequest.race, date: '2026-12-22' } }),
+      phases: [
+        { name: 'build', startWeek: 1, endWeek: 2 },
+        { name: 'taper', startWeek: 3, endWeek: 4 },
+      ],
+      weeks: [
+        ...plan.weeks.slice(0, 3),
+        week(3, '2026-12-14', 'taper', [
+          run('2026-12-14', 'easy', 1500),
+          run('2026-12-17', 'easy', 1650),
+        ]),
+        week(4, '2026-12-21', 'taper', [race]),
+      ],
+    };
+    expect(() => checkPlan(early)).not.toThrow();
+    const tooBig = mapWeek(early, 3, (w) =>
+      week(3, w.startDate, 'taper', [...w.sessions, run('2026-12-15', 'easy', 2000)]),
+    );
+    expect(failure(tooBig).rule).toBe('taper');
+  });
+
+  it('allows a taper week off its factor by up to half a rounding step per run', () => {
+    // Expected 0.5 × 6600 = 3300 s; 5% of 6600 is 330 s, plus 3 runs × 150 s
+    const easy = (s: number) => run('2026-12-21', 'easy', s);
+    const within = swapSession(buildPlan(), 4, '2026-12-21-run-0', easy(1200 + 700));
+    expect(() => checkPlan(within)).not.toThrow();
+    const over = swapSession(buildPlan(), 4, '2026-12-21-run-0', easy(1200 + 800));
+    expect(failure(over).rule).toBe('taper');
+  });
+
+  it('allows a long run over its share by up to half a rounding step', () => {
+    const long = (s: number) => run('2026-11-30', 'long-easy', s);
+    const within = swapSession(buildPlan(), 1, '2026-11-30-run-0', long(2900));
+    expect(() => checkPlan(within)).not.toThrow();
+    const over = swapSession(buildPlan(), 1, '2026-11-30-run-0', long(3400));
+    expect(failure(over).rule).toBe('longRunShare');
+  });
+
   it('names the offending week', () => {
     expect(failure(mutations.growth(buildPlan())).weekIndex).toBe(3);
     expect(failure(mutations.cutback(buildPlan())).weekIndex).toBe(4);

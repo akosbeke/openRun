@@ -462,7 +462,8 @@ function lacksTimeForm(t: Template): boolean {
   return p.kind === 'ladder' || (p.kind === 'reps' && p.repM !== undefined && p.repS === undefined);
 }
 
-function candidatesFor(input: SelectInput): Template[] {
+// Templates a role could use for this runner and phase, before rotation
+export function candidatesFor(input: Omit<SelectInput, 'history'>): Template[] {
   return LIBRARY.filter(
     (t) =>
       t.role === input.role &&
