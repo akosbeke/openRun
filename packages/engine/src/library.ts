@@ -1,0 +1,504 @@
+import { InvalidRequestError } from './errors.js';
+import type { DayRole } from './skeleton.js';
+import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
+
+export type TemplateParams =
+  | {
+      kind: 'reps';
+      repM?: number; // fixed rep distance in metres
+      repS?: number; // fixed rep time in seconds
+      count: [number, number]; // [min, max] reps
+      recoverS: number;
+      recoverWalk: boolean;
+    }
+  | { kind: 'continuous'; mainS: [number, number] } // [min, max] seconds of the main block
+  | { kind: 'mixed'; segments: { zone: 'E' | 'M' | 'T' | 'I' | 'R'; share: number }[] }
+  | {
+      kind: 'easyWithReps';
+      repS: number;
+      count: [number, number];
+      recoverS: number;
+      zone: 'R' | 'I';
+    }
+  | { kind: 'none' };
+
+export interface Template {
+  id: TemplateId;
+  name: string;
+  purpose: Purpose;
+  zone: 'E' | 'M' | 'T' | 'I' | 'R' | 'effort' | 'test'; // hardest zone in the session
+  quality: boolean;
+  phases: PhaseName[];
+  distances: StandardDistance[] | 'all';
+  minLevel: Level;
+  role: DayRole | 'race';
+  params: TemplateParams;
+}
+
+export interface SelectInput {
+  role: 'quality' | 'long';
+  phase: PhaseName;
+  distance?: StandardDistance;
+  level: Level;
+  elevation: 'flat' | 'rolling' | 'hilly';
+  planBy: 'time' | 'distance';
+  isCutback: boolean;
+  weekNumber: number;
+  history: readonly TemplateId[]; // earlier picks for this role, oldest first
+}
+
+const ALL_PHASES: PhaseName[] = ['leadIn', 'runWalk', 'base', 'build', 'peak', 'taper', 'recovery'];
+const BUILD_PEAK: PhaseName[] = ['build', 'peak'];
+const EARLY_LONG_RUN_WEEKS = 2;
+const HILL_FIRST: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
+const NEVER_SELECTED: readonly TemplateId[] = ['time-trial-5k', 'run-walk'];
+
+function reps(
+  repM: number | undefined,
+  repS: number | undefined,
+  count: [number, number],
+  recoverS: number,
+  recoverWalk = true,
+): TemplateParams {
+  return {
+    kind: 'reps',
+    ...(repM === undefined ? {} : { repM }),
+    ...(repS === undefined ? {} : { repS }),
+    count,
+    recoverS,
+    recoverWalk,
+  };
+}
+
+export const LIBRARY: readonly Template[] = [
+  {
+    id: 'easy',
+    name: 'Easy run',
+    purpose: 'aerobic',
+    zone: 'E',
+    quality: false,
+    phases: ALL_PHASES,
+    distances: 'all',
+    minLevel: 1,
+    role: 'easy',
+    params: { kind: 'none' },
+  },
+  {
+    id: 'recovery-run',
+    name: 'Recovery run',
+    purpose: 'recovery',
+    zone: 'E',
+    quality: false,
+    phases: ['recovery', 'taper'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'easy',
+    params: { kind: 'none' },
+  },
+  {
+    id: 'easy-strides',
+    name: 'Easy run with strides',
+    purpose: 'speed',
+    zone: 'R',
+    quality: false,
+    phases: ['base', 'build'],
+    distances: 'all',
+    minLevel: 2,
+    role: 'easy',
+    params: { kind: 'easyWithReps', repS: 20, count: [4, 8], recoverS: 60, zone: 'R' },
+  },
+  {
+    id: 'fartlek-light',
+    name: 'Light fartlek',
+    purpose: 'aerobic',
+    zone: 'effort',
+    quality: false,
+    phases: ['base'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'easy',
+    params: { kind: 'reps', repS: 60, count: [4, 8], recoverS: 90, recoverWalk: false },
+  },
+  {
+    id: 'hill-sprints',
+    name: 'Short hill sprints',
+    purpose: 'speed',
+    zone: 'R',
+    quality: false,
+    phases: ['base', 'build'],
+    distances: 'all',
+    minLevel: 2,
+    role: 'easy',
+    params: { kind: 'easyWithReps', repS: 10, count: [4, 8], recoverS: 90, zone: 'R' },
+  },
+  {
+    id: 'fartlek-structured',
+    name: 'Structured fartlek',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: ['build'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: reps(undefined, 120, [5, 10], 90, false),
+  },
+  {
+    id: 'hill-repeats',
+    name: 'Hill repeats',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 2,
+    role: 'quality',
+    params: reps(undefined, 90, [5, 10], 120),
+  },
+  {
+    id: 'reps-200',
+    name: '200 m reps',
+    purpose: 'speed',
+    zone: 'R',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: ['5k', '10k'],
+    minLevel: 3,
+    role: 'quality',
+    params: reps(200, undefined, [8, 16], 60),
+  },
+  {
+    id: 'reps-400',
+    name: '400 m reps',
+    purpose: 'speed',
+    zone: 'R',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 3,
+    role: 'quality',
+    params: reps(400, undefined, [6, 12], 90),
+  },
+  {
+    id: 'intervals-800',
+    name: '800 m intervals',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 3,
+    role: 'quality',
+    params: reps(800, undefined, [4, 8], 120),
+  },
+  {
+    id: 'intervals-1000',
+    name: 'Kilometre intervals',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 3,
+    role: 'quality',
+    params: reps(1000, undefined, [3, 6], 90),
+  },
+  {
+    id: 'intervals-1200',
+    name: '1200 m intervals',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 4,
+    role: 'quality',
+    params: reps(1200, undefined, [3, 5], 120),
+  },
+  {
+    id: 'intervals-3min',
+    name: 'Three-minute intervals',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 2,
+    role: 'quality',
+    params: reps(undefined, 180, [4, 6], 120),
+  },
+  {
+    id: 'pyramid',
+    name: 'Pyramid',
+    purpose: 'vo2max',
+    zone: 'I',
+    quality: true,
+    phases: ['peak'],
+    distances: 'all',
+    minLevel: 4,
+    role: 'quality',
+    params: { kind: 'mixed', segments: [{ zone: 'I', share: 1 }] },
+  },
+  {
+    id: 'cruise-1k',
+    name: 'Cruise kilometres',
+    purpose: 'threshold',
+    zone: 'T',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: reps(1000, undefined, [3, 6], 60),
+  },
+  {
+    id: 'cruise-2k',
+    name: 'Cruise 2 km',
+    purpose: 'threshold',
+    zone: 'T',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: ['half', 'marathon'],
+    minLevel: 3,
+    role: 'quality',
+    params: reps(2000, undefined, [2, 4], 90),
+  },
+  {
+    id: 'tempo-continuous',
+    name: 'Continuous tempo',
+    purpose: 'threshold',
+    zone: 'T',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: { kind: 'continuous', mainS: [1200, 2400] },
+  },
+  {
+    id: 'tempo-split',
+    name: 'Split tempo',
+    purpose: 'threshold',
+    zone: 'T',
+    quality: true,
+    phases: ['build'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: reps(undefined, 600, [2, 4], 120),
+  },
+  {
+    id: 'threshold-speed',
+    name: 'Threshold, then speed',
+    purpose: 'raceSpecific',
+    zone: 'I',
+    quality: true,
+    phases: ['peak'],
+    distances: 'all',
+    minLevel: 4,
+    role: 'quality',
+    params: {
+      kind: 'mixed',
+      segments: [
+        { zone: 'T', share: 0.7 },
+        { zone: 'I', share: 0.3 },
+      ],
+    },
+  },
+  {
+    id: 'progression',
+    name: 'Progression run',
+    purpose: 'threshold',
+    zone: 'T',
+    quality: true,
+    phases: ['build'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: {
+      kind: 'mixed',
+      segments: [
+        { zone: 'E', share: 0.5 },
+        { zone: 'M', share: 0.3 },
+        { zone: 'T', share: 0.2 },
+      ],
+    },
+  },
+  {
+    id: 'marathon-pace',
+    name: 'Marathon-pace run',
+    purpose: 'raceSpecific',
+    zone: 'M',
+    quality: true,
+    phases: BUILD_PEAK,
+    distances: ['marathon'],
+    minLevel: 3,
+    role: 'quality',
+    params: { kind: 'continuous', mainS: [2400, 6000] },
+  },
+  {
+    id: 'long-easy',
+    name: 'Long run',
+    purpose: 'endurance',
+    zone: 'E',
+    quality: false,
+    phases: ALL_PHASES,
+    distances: 'all',
+    minLevel: 1,
+    role: 'long',
+    params: { kind: 'none' },
+  },
+  {
+    id: 'long-progressive',
+    name: 'Progressive long run',
+    purpose: 'endurance',
+    zone: 'M',
+    quality: false,
+    phases: BUILD_PEAK,
+    distances: 'all',
+    minLevel: 2,
+    role: 'long',
+    params: {
+      kind: 'mixed',
+      segments: [
+        { zone: 'E', share: 0.75 },
+        { zone: 'M', share: 0.25 },
+      ],
+    },
+  },
+  {
+    id: 'long-fast-finish',
+    name: 'Long run, fast finish',
+    purpose: 'raceSpecific',
+    zone: 'T',
+    quality: false,
+    phases: ['peak'],
+    distances: ['10k', 'half'],
+    minLevel: 3,
+    role: 'long',
+    params: {
+      kind: 'mixed',
+      segments: [
+        { zone: 'E', share: 0.8 },
+        { zone: 'T', share: 0.2 },
+      ],
+    },
+  },
+  {
+    id: 'long-mp-blocks',
+    name: 'Long run with marathon-pace blocks',
+    purpose: 'raceSpecific',
+    zone: 'M',
+    quality: false,
+    phases: BUILD_PEAK,
+    distances: ['half', 'marathon'],
+    minLevel: 3,
+    role: 'long',
+    params: {
+      kind: 'mixed',
+      segments: [
+        { zone: 'E', share: 0.6 },
+        { zone: 'M', share: 0.4 },
+      ],
+    },
+  },
+  {
+    id: 'time-trial-5k',
+    name: '5K time trial',
+    purpose: 'test',
+    zone: 'test',
+    quality: true,
+    phases: ALL_PHASES,
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: { kind: 'none' },
+  },
+  {
+    id: 'sharpener',
+    name: 'Race-week sharpener',
+    purpose: 'speed',
+    zone: 'I',
+    quality: true,
+    phases: ['taper'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'quality',
+    params: reps(undefined, 60, [4, 6], 90),
+  },
+  {
+    id: 'run-walk',
+    name: 'Run/walk',
+    purpose: 'aerobic',
+    zone: 'effort',
+    quality: false,
+    phases: ['runWalk'],
+    distances: 'all',
+    minLevel: 1,
+    role: 'easy',
+    params: { kind: 'none' },
+  },
+];
+
+export function getTemplate(id: TemplateId): Template {
+  const template = LIBRARY.find((t) => t.id === id);
+  if (!template) throw new InvalidRequestError('templateId', `Unknown template "${id}"`);
+  return template;
+}
+
+function isDistanceOnlyReps(t: Template): boolean {
+  return t.params.kind === 'reps' && t.params.repM !== undefined && t.params.repS === undefined;
+}
+
+function candidatesFor(input: SelectInput): Template[] {
+  return LIBRARY.filter(
+    (t) =>
+      t.role === input.role &&
+      !NEVER_SELECTED.includes(t.id) &&
+      t.phases.includes(input.phase) &&
+      t.minLevel <= input.level &&
+      (t.distances === 'all' ||
+        (input.distance !== undefined && t.distances.includes(input.distance))) &&
+      !(input.planBy === 'time' && isDistanceOnlyReps(t)),
+  );
+}
+
+function order(candidates: Template[], input: SelectInput): Template[] {
+  if (input.role === 'quality' && input.elevation !== 'flat') {
+    return [
+      ...candidates.filter((t) => HILL_FIRST.includes(t.id)),
+      ...candidates.filter((t) => !HILL_FIRST.includes(t.id)),
+    ];
+  }
+  if (input.role === 'long') {
+    // Plain long run is the fallback; variants come first so loaded weeks rotate through them
+    return [
+      ...candidates.filter((t) => t.id !== 'long-easy'),
+      ...candidates.filter((t) => t.id === 'long-easy'),
+    ];
+  }
+  return candidates;
+}
+
+export function selectTemplate(input: SelectInput): Template {
+  let candidates = candidatesFor(input);
+  if (
+    input.role === 'long' &&
+    (input.isCutback || input.weekNumber <= EARLY_LONG_RUN_WEEKS || input.phase === 'base')
+  ) {
+    candidates = candidates.filter((t) => t.id === 'long-easy');
+  }
+  const ordered = order(candidates, input);
+  const unused = ordered.find((t) => !input.history.includes(t.id));
+  if (unused) return unused;
+  const first = ordered[0];
+  if (!first) {
+    throw new InvalidRequestError(
+      'phase',
+      `No ${input.role} session fits phase "${input.phase}" for this runner`,
+    );
+  }
+  // All used: take the one whose latest use is oldest
+  const lastUse = (t: Template) => input.history.lastIndexOf(t.id);
+  return ordered.reduce((best, t) => (lastUse(t) < lastUse(best) ? t : best), first);
+}

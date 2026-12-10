@@ -117,7 +117,35 @@ export interface Reason {
   readonly params: Readonly<Record<string, string | number>>;
 }
 export type ReasonCode = string; // narrowed to a union in Task 15
-export type TemplateId = string; // narrowed to a union in Task 10
+export type TemplateId =
+  | 'easy'
+  | 'recovery-run'
+  | 'easy-strides'
+  | 'fartlek-light'
+  | 'hill-sprints'
+  | 'fartlek-structured'
+  | 'hill-repeats'
+  | 'reps-200'
+  | 'reps-400'
+  | 'intervals-800'
+  | 'intervals-1000'
+  | 'intervals-1200'
+  | 'intervals-3min'
+  | 'pyramid'
+  | 'cruise-1k'
+  | 'cruise-2k'
+  | 'tempo-continuous'
+  | 'tempo-split'
+  | 'threshold-speed'
+  | 'progression'
+  | 'marathon-pace'
+  | 'long-easy'
+  | 'long-progressive'
+  | 'long-fast-finish'
+  | 'long-mp-blocks'
+  | 'time-trial-5k'
+  | 'sharpener'
+  | 'run-walk';
 
 export interface RunSession {
   readonly kind: 'run';
