@@ -23,7 +23,8 @@ type Role = DayRole | 'race';
 
 export interface StrengthInput {
   readonly roles: Record<Weekday, Role>;
-  readonly nextWeekFirstHard?: Weekday;
+  readonly nextWeekFirstHard: Weekday | undefined;
+  readonly prevWeekLastRole: Role | undefined;
   readonly prefs: StrengthPrefs;
   readonly phase: PhaseName;
   readonly isCutback: boolean;
@@ -66,7 +67,8 @@ export function placeStrength(input: StrengthInput): {
     return Infinity;
   };
   const afterLongRun = (day: Weekday): boolean =>
-    index(day) > 0 && roles[WEEKDAYS[index(day) - 1] as Weekday] === 'long';
+    (index(day) === 0 ? input.prevWeekLastRole : roles[WEEKDAYS[index(day) - 1] as Weekday]) ===
+    'long';
   const free = (day: Weekday): boolean => !used.has(day);
 
   const lowerLegal = (day: Weekday, intensity: StrengthIntensity): boolean =>
@@ -101,7 +103,16 @@ export function placeStrength(input: StrengthInput): {
   const wanted = STRENGTH_TYPES_BY_SESSIONS[prefs.sessionsPerWeek].map((type) => ({
     type: coreOnly && isLower(type) ? ('core' as const) : type,
     level: coreOnly ? ('light' as const) : base,
+    original: type,
   }));
+  for (const { type, original } of wanted) {
+    if (type !== original) {
+      reasons.push({
+        code: 'STRENGTH_DOWNGRADED',
+        params: { from: `${original}/${base}`, to: 'core/light' },
+      });
+    }
+  }
   const ofKind = (pick: (t: StrengthType) => boolean) => wanted.filter((w) => pick(w.type));
 
   for (const { type, level } of ofKind(isLower)) {
@@ -118,17 +129,19 @@ export function placeStrength(input: StrengthInput): {
       reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });
     }
   }
-  for (const { type, level } of ofKind((t) => t === 'upper' || t === 'core')) {
-    if (!placeFree(type, level)) reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });
+  for (const kind of ['upper', 'core'] as const) {
+    for (const { type, level } of ofKind((t) => t === kind)) {
+      if (!placeFree(type, level)) reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });
+    }
   }
 
   const sessions = placed
     .sort((a, b) => index(a.day) - index(b.day))
-    .map(({ day, type, intensity, role }, i): StrengthSession => {
+    .map(({ day, type, intensity, role }): StrengthSession => {
       const date = addDays(input.weekStart, index(day));
       return {
         kind: 'strength',
-        id: sessionId(date, 'strength', i + 1),
+        id: sessionId(date, 'strength', 1),
         date,
         type,
         intensity,

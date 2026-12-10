@@ -21,7 +21,8 @@ function run(over: {
   phase?: PhaseName;
   isCutback?: boolean;
   isRaceWeek?: boolean;
-  nextWeekFirstHard?: Weekday;
+  nextWeekFirstHard?: Weekday | undefined;
+  prevWeekLastRole?: DayRole | 'race';
 }) {
   return placeStrength({
     roles: over.roles ?? benchmark,
@@ -36,7 +37,8 @@ function run(over: {
     isCutback: over.isCutback ?? false,
     isRaceWeek: over.isRaceWeek ?? false,
     weekStart: '2026-12-07',
-    ...(over.nextWeekFirstHard ? { nextWeekFirstHard: over.nextWeekFirstHard } : {}),
+    nextWeekFirstHard: over.nextWeekFirstHard,
+    prevWeekLastRole: over.prevWeekLastRole,
   });
 }
 
@@ -53,7 +55,7 @@ describe('placeStrength', () => {
   it('builds ids, checklist and placement reason from the tables', () => {
     const { sessions } = run({});
     const lower = sessions[1];
-    expect(lower?.id).toBe('2026-12-10-strength-2');
+    expect(lower?.id).toBe('2026-12-10-strength-1');
     expect(lower?.checklist).toEqual(STRENGTH_CHECKLISTS.lower.moderate);
     expect(lower?.checklist).toContain('Squat 3×8');
     expect(lower?.why).toEqual([
@@ -178,5 +180,58 @@ describe('placeStrength', () => {
   it('plans nothing when strength is disabled or has zero sessions', () => {
     expect(run({ prefs: { enabled: false } })).toEqual({ sessions: [], reasons: [] });
     expect(run({ prefs: { sessionsPerWeek: 0 } })).toEqual({ sessions: [], reasons: [] });
+  });
+
+  it("keeps lower work off a Monday that follows last week's Sunday long run", () => {
+    const roles: Roles = { ...benchmark, mon: 'easy' };
+    const prefs = { sessionsPerWeek: 1, availableDays: ['mon'], legDay: 'separate' } as const;
+    expect(run({ roles, prefs }).sessions[0]?.type).toBe('full');
+    const after = run({ roles, prefs, prevWeekLastRole: 'long' });
+    expect(after.sessions.map((s) => s.type)).toEqual(['core']);
+    expect(after.reasons[0]?.code).toBe('STRENGTH_DOWNGRADED');
+  });
+
+  it('treats a missing next week as no upcoming hard day', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', sun: 'rest' };
+    const prefs = { sessionsPerWeek: 1, availableDays: ['sun'], legDay: 'separate' } as const;
+    expect(run({ roles, prefs, nextWeekFirstHard: undefined }).sessions[0]?.type).toBe('full');
+  });
+
+  it('reports the core-only conversion of lower work as a downgrade', () => {
+    const { reasons } = run({ phase: 'recovery' });
+    expect(reasons).toEqual([
+      { code: 'STRENGTH_DOWNGRADED', params: { from: 'lower/light', to: 'core/light' } },
+    ]);
+    const race = run({ phase: 'taper', isRaceWeek: true, isCutback: true });
+    expect(race.reasons[0]?.params).toEqual({ from: 'lower/light', to: 'core/light' });
+  });
+
+  it('gives a second upper session a day before core when days are scarce', () => {
+    const { sessions, reasons } = run({
+      prefs: { sessionsPerWeek: 4, availableDays: ['wed', 'thu', 'fri'] },
+    });
+    expect(sessions.map((s) => s.type)).toEqual(['upper', 'lower', 'upper']);
+    expect(reasons).toEqual([{ code: 'STRENGTH_DROPPED', params: { type: 'core' } }]);
+  });
+
+  it('drops lower work when no day is free', () => {
+    const { sessions, reasons } = run({
+      prefs: { sessionsPerWeek: 2, availableDays: ['mon'] },
+    });
+    expect(sessions).toEqual([]);
+    expect(reasons).toEqual([
+      { code: 'STRENGTH_DROPPED', params: { type: 'lower' } },
+      { code: 'STRENGTH_DROPPED', params: { type: 'upper' } },
+    ]);
+  });
+
+  it('downgrades a full session with a reason when there is no quality day to use', () => {
+    const { sessions, reasons } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'] },
+    });
+    expect(sessions.map((s) => s.type)).toEqual(['core']);
+    expect(reasons).toEqual([
+      { code: 'STRENGTH_DOWNGRADED', params: { from: 'full/moderate', to: 'core/moderate' } },
+    ]);
   });
 });
