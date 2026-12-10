@@ -3,7 +3,6 @@ import { HR_ZONE_FOR_EFFORT } from './hr.js';
 import type { Template } from './library.js';
 import {
   EFFORT_BY_ZONE,
-  FALLBACK_PACE_S_PER_KM,
   GOAL_ROUNDING,
   GRADIENT_TEMPLATES,
   MAIN_SET_ROUNDING_S,
@@ -102,8 +101,11 @@ function piece(
 ): Piece {
   const { profile, template } = input;
   const effort: Effort = EFFORT_BY_ZONE[zone];
-  const paces = GRADIENT_TEMPLATES.includes(template.id) ? undefined : profile.paces;
-  const hardPace = paces && isHard(zone) ? zonePace(profile, zone) : undefined;
+  const paces = profile.paces;
+  const hardPace =
+    paces && isHard(zone) && !GRADIENT_TEMPLATES.includes(template.id)
+      ? zonePace(profile, zone)
+      : undefined;
   const target: StepTarget = {
     effort,
     ...(hardPace === undefined
@@ -146,7 +148,13 @@ function mainBlocks(input: SessionInput): Draft[] {
       if (p.repM !== undefined && profile.planBy === 'time') {
         throw unsupported(template, 'is defined by distance and cannot be planned by time');
       }
-      const goal = p.repM !== undefined ? distanceGoal(p.repM) : timeGoal(p.repS ?? 0);
+      const goal =
+        p.repM !== undefined
+          ? distanceGoal(p.repM)
+          : p.repS !== undefined
+            ? timeGoal(p.repS)
+            : undefined;
+      if (!goal) throw unsupported(template, 'defines neither a rep distance nor a rep time');
       return [
         repBlock(
           lerpRound(p.count, input),
@@ -226,8 +234,7 @@ function timeTrialBlocks(input: SessionInput): Draft[] {
   const { vdot } = input.profile;
   const goal = distanceGoal(TIME_TRIAL_DISTANCE_M);
   if (vdot === undefined || input.profile.paces === undefined) {
-    const effortOnly = piece(input, 'run', 'R', goal, FALLBACK_PACE_S_PER_KM);
-    return [{ repeat: 1, pieces: [effortOnly] }];
+    throw new InvalidRequestError('profile', 'time trial needs a VDOT');
   }
   const pace = predictRaceTimeS(vdot, TIME_TRIAL_DISTANCE_M) / (TIME_TRIAL_DISTANCE_M / 1000);
   const { step } = piece(input, 'run', 'R', goal);
@@ -284,6 +291,13 @@ export function buildRunSession(input: SessionInput): RunSession {
       'progress',
       `progress must be within 0..1, got ${input.progress}`,
     );
+  }
+  const p = template.params;
+  if (
+    (p.kind === 'none' || p.kind === 'mixed' || p.kind === 'easyWithReps') &&
+    !(Number.isFinite(input.targetS) && input.targetS > 0)
+  ) {
+    throw new InvalidRequestError('targetS', `targetS must be positive, got ${input.targetS}`);
   }
   const main = template.zone === 'test' ? timeTrialBlocks(input) : mainBlocks(input);
   const edges = template.quality

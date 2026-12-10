@@ -33,6 +33,19 @@ function build(
   });
 }
 
+function baseInput() {
+  return {
+    template: getTemplate('easy'),
+    date: '2026-12-01',
+    slot: 0,
+    targetS: 2400,
+    progress: 1,
+    isCutback: false,
+    profile,
+    why: [],
+  };
+}
+
 function allSteps(s: RunSession): Step[] {
   return [
     ...(s.warmup ? [s.warmup] : []),
@@ -176,13 +189,16 @@ describe('buildRunSession: other shapes', () => {
     );
   });
 
-  it('gives hill reps effort and heart rate only', () => {
+  it('gives hill efforts no pace window but keeps easy ceilings', () => {
     for (const id of ['hill-repeats', 'hill-sprints'] as const) {
-      for (const st of allSteps(build(id, { targetS: 2400 }))) {
+      const s = build(id, { targetS: 2400 });
+      for (const st of allSteps(s)) {
         expect(st.target.pace).toBeUndefined();
-        expect(st.target.paceCeiling).toBeUndefined();
+        if (st.target.effort === 2) expect(st.target.paceCeiling).toBe(paces.easyCeiling);
+        else expect(st.target.paceCeiling).toBeUndefined();
       }
     }
+    expect(must(build('hill-repeats').warmup).target.paceCeiling).toBe(paces.easyCeiling);
     expect(build('hill-repeats').effort).toBe(5);
   });
 
@@ -204,10 +220,45 @@ describe('buildRunSession: other shapes', () => {
     expect(s.cooldown).toBeDefined();
   });
 
-  it('builds a 5K time trial with effort only when there is no VDOT', () => {
-    const s = build('time-trial-5k', { profile: runWalkProfile });
-    expect(JSON.stringify(s)).not.toContain('"pace');
-    expect(s.blocks[0]?.steps[0]?.target.effort).toBe(5);
+  it('rejects a 5K time trial without a VDOT', () => {
+    expect(() => build('time-trial-5k', { profile: runWalkProfile })).toThrow(InvalidRequestError);
+  });
+
+  it('rejects reps that define neither a distance nor a time', () => {
+    const template = {
+      ...getTemplate('intervals-1000'),
+      params: {
+        kind: 'reps' as const,
+        count: [3, 6] as [number, number],
+        recoverS: 60,
+        recoverWalk: true,
+      },
+    };
+    expect(() => buildRunSession({ ...baseInput(), template })).toThrow(InvalidRequestError);
+  });
+
+  it('uses the minimum threshold block, tempo and rep count in cutback weeks', () => {
+    const tb = build('threshold-speed', { isCutback: true }).blocks;
+    expect(tb[0]?.steps[0]?.goal).toEqual({ type: 'time', seconds: 600 });
+    expect(tb[1]?.repeat).toBe(3);
+    const tempo = build('tempo-continuous', { isCutback: true }).blocks[0]?.steps[0];
+    expect(tempo?.goal).toEqual({ type: 'time', seconds: 1200 });
+  });
+
+  it('sizes a mixed session from the target time, not the cutback flag', () => {
+    const goals = (isCutback: boolean) =>
+      build('progression', { targetS: 3000, isCutback }).blocks.flatMap((b) =>
+        b.steps.map((st) => st.goal),
+      );
+    expect(goals(true)).toEqual(goals(false));
+  });
+
+  it('rejects a non-positive or non-finite target time where it sizes the session', () => {
+    for (const targetS of [0, -60, Number.NaN, Number.POSITIVE_INFINITY]) {
+      for (const id of ['easy', 'progression', 'easy-strides'] as const) {
+        expect(() => build(id, { targetS })).toThrow(InvalidRequestError);
+      }
+    }
   });
 });
 

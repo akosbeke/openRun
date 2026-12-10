@@ -215,8 +215,6 @@ export const GRADIENT_TEMPLATES: readonly TemplateId[] = ['hill-repeats', 'hill-
 export const GOAL_ROUNDING = { timeS: 300, distanceM: 500 } as const;
 // Rep-style main sets are sized in whole minutes.
 export const MAIN_SET_ROUNDING_S = 60;
-// Duration estimate for a distance step when the profile has no paces (time trial without VDOT).
-export const FALLBACK_PACE_S_PER_KM = 360;
 export const TIME_TRIAL_DISTANCE_M = 5000;
 
 // Warm-up and cool-down of quality sessions; they grow with the main set.
