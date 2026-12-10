@@ -4,171 +4,188 @@ export type Level = 1 | 2 | 3 | 4 | 5;
 export type Effort = 1 | 2 | 3 | 4 | 5; // DESIGN.md: Recovery, Easy, Steady, Threshold, Hard
 export type HrZone = 1 | 2 | 3 | 4 | 5;
 export type StandardDistance = '5k' | '10k' | 'half' | 'marathon';
-export type Distance = StandardDistance | { customM: number };
+export type Distance = StandardDistance | { readonly customM: number };
 export type PlanKind = 'race' | 'runWalk' | 'base' | 'recovery';
 export type PhaseName = 'leadIn' | 'runWalk' | 'base' | 'build' | 'peak' | 'taper' | 'recovery';
 export type Purpose =
   'vo2max' | 'threshold' | 'speed' | 'endurance' | 'raceSpecific' | 'recovery' | 'aerobic' | 'test';
 
 export interface RaceResult {
-  distanceM: number;
-  timeS: number;
-  date: IsoDate;
+  readonly distanceM: number;
+  readonly timeS: number;
+  readonly date: IsoDate;
 }
 export interface Runner {
-  level: Level;
-  runsPerWeek: number;
-  availableDays: Weekday[];
-  longRunDay: Weekday;
-  injuryHistory: boolean;
-  injuryNotes?: string;
-  age?: number;
-  maxHr?: number;
-  lthr?: number;
-  hrZones?: HrZones;
-  canRunContinuouslyMinutes?: number;
+  readonly level: Level;
+  readonly runsPerWeek: number;
+  readonly availableDays: readonly Weekday[];
+  readonly longRunDay: Weekday;
+  readonly injuryHistory: boolean;
+  readonly injuryNotes?: string;
+  readonly age?: number;
+  readonly maxHr?: number;
+  readonly lthr?: number;
+  readonly hrZones?: HrZones;
+  readonly canRunContinuouslyMinutes?: number;
 }
 export interface Fitness {
-  results: RaceResult[];
-  weeklyVolumeKm?: number;
-  longestRunKm?: number;
+  readonly results: readonly RaceResult[];
+  readonly weeklyVolumeKm?: number;
+  readonly longestRunKm?: number;
 }
 export interface Style {
-  volume: 'steady' | 'progressive';
-  difficulty: 'comfortable' | 'balanced' | 'challenging';
+  readonly volume: 'steady' | 'progressive';
+  readonly difficulty: 'comfortable' | 'balanced' | 'challenging';
 }
 export interface StrengthPrefs {
-  enabled: boolean;
-  sessionsPerWeek: 0 | 1 | 2 | 3 | 4;
-  availableDays: Weekday[];
-  legDay: 'withHardRuns' | 'separate';
+  readonly enabled: boolean;
+  readonly sessionsPerWeek: 0 | 1 | 2 | 3 | 4;
+  readonly availableDays: readonly Weekday[];
+  readonly legDay: 'withHardRuns' | 'separate';
 }
 interface RequestBase {
-  startDate: IsoDate;
-  runner: Runner;
-  fitness: Fitness;
-  style: Style;
-  strength: StrengthPrefs;
+  readonly startDate: IsoDate;
+  readonly runner: Runner;
+  readonly fitness: Fitness;
+  readonly style: Style;
+  readonly strength: StrengthPrefs;
 }
 export type PlanRequest =
   | (RequestBase & {
-      kind: 'race';
-      race: {
-        date: IsoDate;
-        distance: Distance;
-        elevation: 'flat' | 'rolling' | 'hilly';
-        name?: string;
+      readonly kind: 'race';
+      readonly race: {
+        readonly date: IsoDate;
+        readonly distance: Distance;
+        readonly elevation: 'flat' | 'rolling' | 'hilly';
+        readonly name?: string;
       };
     })
-  | (RequestBase & { kind: 'runWalk' })
-  | (RequestBase & { kind: 'base'; base: { ceilingKm: number; weeks?: number } }) // weeks absent = open-ended
-  | (RequestBase & { kind: 'recovery'; recoveringFrom: { distance: Distance; date: IsoDate } });
+  | (RequestBase & { readonly kind: 'runWalk' })
+  | (RequestBase & {
+      readonly kind: 'base';
+      readonly base: { readonly ceilingKm: number; readonly weeks?: number }; // weeks absent = open-ended
+    })
+  | (RequestBase & {
+      readonly kind: 'recovery';
+      readonly recoveringFrom: { readonly distance: Distance; readonly date: IsoDate };
+    });
 
+// All paces in s/km
 export interface PaceZones {
-  easyCeiling: number;
-  marathon: number;
-  threshold: number;
-  interval: number;
-  repetition: number;
-} // s/km
+  readonly easyCeiling: number;
+  readonly marathon: number;
+  readonly threshold: number;
+  readonly interval: number;
+  readonly repetition: number;
+}
 export type HrZones = readonly [ZoneRange, ZoneRange, ZoneRange, ZoneRange, ZoneRange];
 export interface ZoneRange {
-  min: number;
-  max: number;
-} // bpm
+  readonly min: number; // bpm
+  readonly max: number; // bpm
+}
 export interface Profile {
-  vdot?: number;
-  vdotEstimated: boolean;
-  paces?: PaceZones;
-  hrZones?: HrZones;
-  planBy: 'time' | 'distance';
-  conversionPace?: number; // s/km used to turn time volume into km
+  readonly vdot?: number;
+  readonly vdotEstimated: boolean;
+  readonly paces?: PaceZones; // present exactly when vdot is
+  readonly hrZones?: HrZones;
+  readonly planBy: 'time' | 'distance';
+  readonly conversionPace?: number; // s/km used to turn time volume into km
 }
 
 export type StepGoal =
-  { type: 'distance'; metres: number } | { type: 'time'; seconds: number } | { type: 'open' };
+  | { readonly type: 'distance'; readonly metres: number }
+  | { readonly type: 'time'; readonly seconds: number }
+  | { readonly type: 'open' };
 export interface StepTarget {
-  pace?: { fast: number; slow: number };
-  paceCeiling?: number;
-  hrZone?: HrZone;
-  effort: Effort;
+  readonly pace?: { readonly fast: number; readonly slow: number };
+  readonly paceCeiling?: number;
+  readonly hrZone?: HrZone;
+  readonly effort: Effort;
 }
 export interface Step {
-  kind: 'run' | 'walk' | 'recover';
-  goal: StepGoal;
-  target: StepTarget;
+  readonly kind: 'run' | 'walk' | 'recover';
+  readonly goal: StepGoal;
+  readonly target: StepTarget;
 }
 export interface Block {
-  repeat: number;
-  steps: Step[];
+  readonly repeat: number;
+  readonly steps: readonly Step[];
 }
 
 export interface Reason {
-  code: ReasonCode;
-  params: Record<string, string | number>;
+  readonly code: ReasonCode;
+  readonly params: Readonly<Record<string, string | number>>;
 }
 export type ReasonCode = string; // narrowed to a union in Task 15
 export type TemplateId = string; // narrowed to a union in Task 10
 
 export interface RunSession {
-  kind: 'run';
-  id: string;
-  date: IsoDate;
-  templateId: TemplateId;
-  name: string;
-  purpose: Purpose;
-  quality: boolean;
-  effort: Effort;
-  why: Reason[];
-  estimatedDurationS: number;
-  estimatedDistanceM?: number;
-  warmup?: Step;
-  blocks: Block[];
-  cooldown?: Step;
+  readonly kind: 'run';
+  readonly id: string;
+  readonly date: IsoDate;
+  readonly templateId: TemplateId;
+  readonly name: string;
+  readonly purpose: Purpose;
+  readonly quality: boolean;
+  readonly effort: Effort;
+  readonly why: readonly Reason[];
+  readonly estimatedDurationS: number;
+  readonly estimatedDistanceM?: number;
+  readonly warmup?: Step;
+  readonly blocks: readonly Block[];
+  readonly cooldown?: Step;
 }
 export interface RaceSession {
-  kind: 'race';
-  id: string;
-  date: IsoDate;
-  name: string;
-  distanceM: number;
-  targetTimeS?: number;
-  effort: 5;
-  why: Reason[];
+  readonly kind: 'race';
+  readonly id: string;
+  readonly date: IsoDate;
+  readonly name: string;
+  readonly distanceM: number;
+  readonly targetTimeS?: number;
+  readonly effort: 5;
+  readonly why: readonly Reason[];
 }
 export interface StrengthSession {
-  kind: 'strength';
-  id: string;
-  date: IsoDate;
-  type: 'lower' | 'upper' | 'full' | 'core';
-  intensity: 'light' | 'moderate' | 'heavy';
-  checklist: string[];
-  why: Reason[];
+  readonly kind: 'strength';
+  readonly id: string;
+  readonly date: IsoDate;
+  readonly type: 'lower' | 'upper' | 'full' | 'core';
+  readonly intensity: 'light' | 'moderate' | 'heavy';
+  readonly checklist: readonly string[];
+  readonly why: readonly Reason[];
 }
 export type Session = RunSession | RaceSession | StrengthSession;
 export interface Week {
-  index: number;
-  startDate: IsoDate;
-  phase: PhaseName;
-  isCutback: boolean;
-  plannedDurationS: number;
-  plannedDistanceM?: number;
-  sessions: Session[]; // sorted by date, run before strength
+  readonly index: number;
+  readonly startDate: IsoDate;
+  readonly phase: PhaseName;
+  readonly isCutback: boolean;
+  readonly plannedDurationS: number;
+  readonly plannedDistanceM?: number;
+  readonly sessions: readonly Session[]; // sorted by date, run before strength
 }
 export interface Plan {
-  engineVersion: string;
-  request: PlanRequest;
-  profile: Profile;
-  phases: { name: PhaseName; startWeek: number; endWeek: number }[];
-  weeks: Week[];
-  warnings: Reason[];
-  openEnded: boolean;
-  nextPlan?: PlanRequest;
+  readonly engineVersion: string;
+  readonly request: PlanRequest;
+  readonly profile: Profile;
+  readonly phases: readonly {
+    readonly name: PhaseName;
+    readonly startWeek: number;
+    readonly endWeek: number;
+  }[];
+  readonly weeks: readonly Week[];
+  readonly warnings: readonly Reason[];
+  readonly openEnded: boolean;
+  readonly nextPlan?: PlanRequest;
 }
 export interface PlanDiff {
-  days: { date: IsoDate; before: Session[]; after: Session[] }[];
+  readonly days: readonly {
+    readonly date: IsoDate;
+    readonly before: readonly Session[];
+    readonly after: readonly Session[];
+  }[];
 }
 export interface Proposal {
-  proposed: Plan;
-  diff: PlanDiff;
+  readonly proposed: Plan;
+  readonly diff: PlanDiff;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EngineError,
   InvalidRequestError,
   PlanInvariantError,
   PlanTooLongError,
@@ -37,5 +38,15 @@ describe('errors', () => {
     expect(e.rule).toBe('longRunShare');
     expect(e.weekIndex).toBe(4);
     expect(e.detail).toBe('too long');
+  });
+
+  it('every engine error is an EngineError', () => {
+    const errors = [
+      new InvalidRequestError('f', 'm'),
+      new PlanTooShortError(1, 2),
+      new PlanTooLongError('2026-12-07'),
+      new PlanInvariantError('r', 0, 'd'),
+    ];
+    for (const e of errors) expect(e).toBeInstanceOf(EngineError);
   });
 });
