@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { QUALITY_PURPOSE_ROTATION } from './tables.js';
+import { EARLY_LONG_RUN_WEEKS, QUALITY_PURPOSE_ROTATION } from './tables.js';
 import type { DayRole } from './skeleton.js';
 import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
 
@@ -13,6 +13,13 @@ export type TemplateParams =
       recoverWalk: boolean;
     }
   | { kind: 'ladder'; repsM: readonly number[]; recoverS: number; recoverWalk: boolean }
+  | {
+      kind: 'blockThenReps'; // threshold block followed by short interval reps
+      blockS: [number, number];
+      repS: number;
+      count: [number, number];
+      recoverS: number;
+    }
   | { kind: 'continuous'; mainS: [number, number] } // [min, max] seconds of the main block
   | { kind: 'mixed'; segments: { zone: 'E' | 'M' | 'T' | 'I' | 'R'; share: number }[] }
   | {
@@ -30,8 +37,8 @@ export interface Template {
   purpose: Purpose;
   zone: 'E' | 'M' | 'T' | 'I' | 'R' | 'effort' | 'test'; // hardest zone in the session
   quality: boolean;
-  phases: PhaseName[];
-  distances: StandardDistance[] | 'all';
+  phases: readonly PhaseName[];
+  distances: readonly StandardDistance[] | 'all';
   minLevel: Level;
   role: DayRole | 'race';
   params: TemplateParams;
@@ -49,9 +56,16 @@ export interface SelectInput {
   history: readonly TemplateId[]; // earlier picks for this role, oldest first
 }
 
-const ALL_PHASES: PhaseName[] = ['leadIn', 'runWalk', 'base', 'build', 'peak', 'taper', 'recovery'];
-const BUILD_PEAK: PhaseName[] = ['build', 'peak'];
-const EARLY_LONG_RUN_WEEKS = 2;
+const ALL_PHASES: readonly PhaseName[] = [
+  'leadIn',
+  'runWalk',
+  'base',
+  'build',
+  'peak',
+  'taper',
+  'recovery',
+];
+const BUILD_PEAK: readonly PhaseName[] = ['build', 'peak'];
 const HILL_FIRST: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
 const NEVER_SELECTED: readonly TemplateId[] = ['time-trial-5k', 'run-walk'];
 
@@ -167,7 +181,7 @@ export const LIBRARY: readonly Template[] = [
     distances: ['5k', '10k'],
     minLevel: 3,
     role: 'quality',
-    params: reps(200, undefined, [8, 16], 60),
+    params: reps(200, undefined, [8, 16], 90),
   },
   {
     id: 'reps-400',
@@ -179,7 +193,7 @@ export const LIBRARY: readonly Template[] = [
     distances: 'all',
     minLevel: 3,
     role: 'quality',
-    params: reps(400, undefined, [6, 12], 90),
+    params: reps(400, undefined, [6, 12], 150),
   },
   {
     id: 'intervals-800',
@@ -203,7 +217,7 @@ export const LIBRARY: readonly Template[] = [
     distances: 'all',
     minLevel: 3,
     role: 'quality',
-    params: reps(1000, undefined, [3, 6], 90),
+    params: reps(1000, undefined, [3, 6], 120),
   },
   {
     id: 'intervals-1200',
@@ -239,7 +253,7 @@ export const LIBRARY: readonly Template[] = [
     distances: 'all',
     minLevel: 4,
     role: 'quality',
-    params: { kind: 'ladder', repsM: [400, 800, 1200, 800, 400], recoverS: 90, recoverWalk: true },
+    params: { kind: 'ladder', repsM: [400, 800, 1200, 800, 400], recoverS: 120, recoverWalk: true },
   },
   {
     id: 'cruise-1k',
@@ -296,16 +310,10 @@ export const LIBRARY: readonly Template[] = [
     zone: 'I',
     quality: true,
     phases: ['peak'],
-    distances: 'all',
+    distances: ['5k', '10k'],
     minLevel: 4,
     role: 'quality',
-    params: {
-      kind: 'mixed',
-      segments: [
-        { zone: 'T', share: 0.7 },
-        { zone: 'I', share: 0.3 },
-      ],
-    },
+    params: { kind: 'blockThenReps', blockS: [600, 1200], repS: 60, count: [3, 6], recoverS: 60 },
   },
   {
     id: 'progression',
@@ -381,8 +389,8 @@ export const LIBRARY: readonly Template[] = [
     params: {
       kind: 'mixed',
       segments: [
-        { zone: 'E', share: 0.8 },
-        { zone: 'T', share: 0.2 },
+        { zone: 'E', share: 0.87 },
+        { zone: 'T', share: 0.13 },
       ],
     },
   },
@@ -448,8 +456,10 @@ export function getTemplate(id: TemplateId): Template {
   return template;
 }
 
-function isDistanceOnlyReps(t: Template): boolean {
-  return t.params.kind === 'reps' && t.params.repM !== undefined && t.params.repS === undefined;
+// Ladders and rep sessions defined only by distance have no time form
+function lacksTimeForm(t: Template): boolean {
+  const p = t.params;
+  return p.kind === 'ladder' || (p.kind === 'reps' && p.repM !== undefined && p.repS === undefined);
 }
 
 function candidatesFor(input: SelectInput): Template[] {
@@ -461,11 +471,11 @@ function candidatesFor(input: SelectInput): Template[] {
       t.minLevel <= input.level &&
       (t.distances === 'all' ||
         (input.distance !== undefined && t.distances.includes(input.distance))) &&
-      !(input.planBy === 'time' && isDistanceOnlyReps(t)),
+      !(input.planBy === 'time' && lacksTimeForm(t)),
   );
 }
 
-function hillsFirst(candidates: Template[], input: SelectInput): Template[] {
+function orderCandidates(candidates: Template[], input: SelectInput): Template[] {
   if (input.role === 'quality' && input.elevation !== 'flat') {
     return [
       ...candidates.filter((t) => HILL_FIRST.includes(t.id)),
@@ -488,6 +498,7 @@ function rotatedPurposes(input: SelectInput): readonly Purpose[] {
   if (!order)
     throw new InvalidRequestError('phase', `Phase "${input.phase}" has no quality sessions`);
   const lastId = input.history.at(-1);
+  // A last purpose outside this phase's order (e.g. from the previous phase) starts the walk at the top
   const start = lastId === undefined ? 0 : order.indexOf(getTemplate(lastId).purpose) + 1;
   return [...order.slice(start), ...order.slice(0, start)];
 }
@@ -512,12 +523,12 @@ export function selectTemplate(input: SelectInput): Template {
   const groups =
     input.role === 'quality'
       ? rotatedPurposes(input).map((p) =>
-          hillsFirst(
+          orderCandidates(
             candidates.filter((t) => t.purpose === p),
             input,
           ),
         )
-      : [hillsFirst(candidates, input)];
+      : [orderCandidates(candidates, input)];
   // Prefer the first purpose that still has an unused session, else reuse within the first non-empty one
   const group =
     groups.find((g) => g.some((t) => !input.history.includes(t.id))) ??

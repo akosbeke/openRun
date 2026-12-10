@@ -163,8 +163,41 @@ describe('selectTemplate', () => {
     expect(new Set(history).size).toBe(history.length);
     expect(history[1]).not.toBe('long-easy');
   });
+});
 
-  it('throws when no template fits the phase', () => {
-    expect(() => selectTemplate({ ...base, phase: 'runWalk' })).toThrow(InvalidRequestError);
+describe('selection coverage', () => {
+  it('finds a candidate for every combination the generator asks for', () => {
+    const levels = [1, 2, 3, 4, 5] as const;
+    const distances = ['5k', '10k', 'half', 'marathon'] as const;
+    const planBys = ['time', 'distance'] as const;
+    const allPhases = ['leadIn', 'runWalk', 'base', 'build', 'peak', 'taper', 'recovery'] as const;
+    for (const level of levels) {
+      for (const distance of distances) {
+        for (const planBy of planBys) {
+          for (const phase of ['build', 'peak', 'taper'] as const) {
+            for (const elevation of ['flat', 'hilly'] as const) {
+              expect(() =>
+                pick({ role: 'quality', phase, level, distance, planBy, elevation }),
+              ).not.toThrow();
+            }
+          }
+          for (const phase of allPhases) {
+            for (const isCutback of [true, false]) {
+              expect(() =>
+                pick({ role: 'long', phase, level, distance, planBy, isCutback, weekNumber: 6 }),
+              ).not.toThrow();
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('never gives a time planner the pyramid', () => {
+    const history: TemplateId[] = [];
+    for (let i = 0; i < 12; i++) {
+      history.push(pick({ phase: 'peak', planBy: 'time', level: 5, history: [...history] }));
+    }
+    expect(history).not.toContain('pyramid');
   });
 });

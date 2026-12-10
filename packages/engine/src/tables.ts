@@ -201,3 +201,6 @@ export const QUALITY_PURPOSE_ROTATION: Partial<Record<PhaseName, readonly Purpos
   peak: ['raceSpecific', 'vo2max', 'threshold'],
   taper: ['speed'],
 };
+
+// Plain long runs for the first weeks, before variants start rotating.
+export const EARLY_LONG_RUN_WEEKS = 2;
