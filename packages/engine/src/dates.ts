@@ -7,12 +7,12 @@ export const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 
 
 export function parseIsoDate(s: string): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) throw new InvalidRequestError('date', `"${s}" is not a YYYY-MM-DD date`);
+  if (!m) throw new InvalidRequestError('date', 'not a YYYY-MM-DD date');
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const ms = Date.UTC(y, mo - 1, d);
   const check = new Date(ms);
   if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
-    throw new InvalidRequestError('date', `"${s}" is not a real calendar date`);
+    throw new InvalidRequestError('date', 'not a real calendar date');
   }
   return ms / MS_PER_DAY;
 }

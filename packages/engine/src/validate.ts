@@ -1,27 +1,43 @@
-import { parseIsoDate } from './dates.js';
+import { parseIsoDate, WEEKDAYS } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import {
   AGE_RANGE,
+  HR_ZONE_COUNT,
+  LEVEL_RANGE,
   LTHR_RANGE,
+  MAX_BASE_WEEKS,
+  MAX_CEILING_KM,
+  MAX_CONTINUOUS_MINUTES,
   MAX_CUSTOM_DISTANCE_M,
   MAX_HR_RANGE,
+  MAX_LONGEST_RUN_KM,
+  MAX_RESULT_DISTANCE_M,
+  MAX_RESULT_TIME_S,
   MAX_RESULTS,
+  MAX_TEXT_LENGTH,
+  MAX_WEEKLY_VOLUME_KM,
   MIN_BASE_WEEKS,
+  RUNS_PER_WEEK_RANGE,
+  STRENGTH_SESSIONS_RANGE,
 } from './tables.js';
-import type { PlanRequest } from './types.js';
+import type {
+  Distance,
+  Fitness,
+  HrZones,
+  Level,
+  PlanRequest,
+  RaceResult,
+  Runner,
+  StandardDistance,
+  Style,
+  StrengthPrefs,
+  Weekday,
+  ZoneRange,
+} from './types.js';
 
 type Obj = Record<string, unknown>;
 
-const WEEKDAY_SET: ReadonlySet<unknown> = new Set([
-  'mon',
-  'tue',
-  'wed',
-  'thu',
-  'fri',
-  'sat',
-  'sun',
-]);
-const STANDARD_DISTANCES = ['5k', '10k', 'half', 'marathon'];
+const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
 
 function fail(field: string, message: string): never {
   throw new InvalidRequestError(field, message);
@@ -32,8 +48,12 @@ function object(v: unknown, path: string): Obj {
   return v as Obj;
 }
 
-function array(v: unknown, path: string): unknown[] {
+function array(v: unknown, path: string, maxLength: number): unknown[] {
   if (!Array.isArray(v)) fail(path, 'must be an array');
+  if (v.length > maxLength) fail(path, `must have at most ${maxLength} items`);
+  for (let i = 0; i < v.length; i++) {
+    if (!(i in v)) fail(`${path}[${i}]`, 'must not be missing');
+  }
   return v;
 }
 
@@ -51,158 +71,212 @@ function bool(v: unknown, path: string): boolean {
 
 function text(v: unknown, path: string): string {
   if (typeof v !== 'string') fail(path, 'must be a string');
+  if (v.length > MAX_TEXT_LENGTH) fail(path, `must be at most ${MAX_TEXT_LENGTH} characters`);
   return v;
 }
 
-function num(
-  v: unknown,
-  path: string,
-  min = -Infinity,
-  max = Infinity,
-  exclusiveMin = false,
-): number {
+// exclusiveMin makes the lower bound strict (value must be greater than min).
+function num(v: unknown, path: string, min: number, max: number, exclusiveMin = false): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'must be a finite number');
   if (v < min || v > max || (exclusiveMin && v === min)) {
-    fail(
-      path,
-      `must be ${exclusiveMin ? 'greater than' : 'at least'} ${min}${max < Infinity ? ` and at most ${max}` : ''}`,
-    );
+    fail(path, `must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} and at most ${max}`);
   }
   return v;
 }
 
-function int(v: unknown, path: string, min: number, max = Infinity): number {
+function int(v: unknown, path: string, min: number, max: number): number {
   if (!Number.isInteger(v)) fail(path, 'must be an integer');
   return num(v, path, min, max);
 }
 
 function date(v: unknown, path: string): number {
+  if (typeof v !== 'string') fail(path, 'must be a string');
   try {
-    return parseIsoDate(text(v, path));
+    return parseIsoDate(v);
   } catch (e) {
     if (e instanceof InvalidRequestError && e.field === 'date') fail(path, e.message);
     throw e;
   }
 }
 
-function optional(
+function optional<T>(
   o: Obj,
   key: string,
-  check: (v: unknown, path: string) => unknown,
   path: string,
-): void {
-  if (o[key] !== undefined) check(o[key], `${path}.${key}`);
+  check: (v: unknown, path: string) => T,
+): T | undefined {
+  return o[key] === undefined ? undefined : check(o[key], `${path}.${key}`);
 }
 
-function weekdays(v: unknown, path: string): string[] {
-  const days = array(v, path);
-  days.forEach((d, i) => oneOf(d, `${path}[${i}]`, [...WEEKDAY_SET] as string[]));
+function weekdays(v: unknown, path: string): Weekday[] {
+  const days = array(v, path, WEEKDAYS.length).map((d, i) => oneOf(d, `${path}[${i}]`, WEEKDAYS));
   if (new Set(days).size !== days.length) fail(path, 'must not repeat a day');
-  return days as string[];
+  return days;
 }
 
-function distance(v: unknown, path: string): void {
-  if (typeof v === 'string') {
-    oneOf(v, path, STANDARD_DISTANCES);
-  } else if (typeof v === 'object' && v !== null && 'customM' in v) {
-    num((v as Obj).customM, `${path}.customM`, 0, MAX_CUSTOM_DISTANCE_M, true);
-  } else {
-    fail(path, 'must be a standard distance or { customM }');
+function distance(v: unknown, path: string): Distance {
+  if (typeof v === 'string') return oneOf(v, path, STANDARD_DISTANCES);
+  if (typeof v === 'object' && v !== null && Object.hasOwn(v, 'customM')) {
+    const customM = num((v as Obj).customM, `${path}.customM`, 0, MAX_CUSTOM_DISTANCE_M, true);
+    return { customM };
   }
+  return fail(path, 'must be a standard distance or { customM }');
 }
 
-function hrZones(v: unknown, path: string): void {
-  const zones = array(v, path);
-  if (zones.length !== 5) fail(path, 'must have 5 zones');
-  let prev: Obj | undefined;
-  zones.forEach((z, i) => {
+function hrZones(v: unknown, path: string): HrZones {
+  const raw = array(v, path, HR_ZONE_COUNT);
+  if (raw.length !== HR_ZONE_COUNT) fail(path, `must have ${HR_ZONE_COUNT} zones`);
+  const zones: ZoneRange[] = [];
+  raw.forEach((z, i) => {
     const p = `${path}[${i}]`;
     const zone = object(z, p);
-    const min = num(zone.min, `${p}.min`);
-    const max = num(zone.max, `${p}.max`);
+    const min = num(zone.min, `${p}.min`, 0, MAX_HR_RANGE.max, true);
+    const max = num(zone.max, `${p}.max`, 0, MAX_HR_RANGE.max, true);
     if (min >= max) fail(p, 'min must be below max');
-    if (prev && (min < (prev.min as number) || max <= (prev.max as number))) {
-      fail(p, 'zones must ascend');
-    }
-    prev = zone;
+    const prev = zones[i - 1];
+    if (prev && (min < prev.min || max <= prev.max)) fail(p, 'zones must ascend');
+    zones.push({ min, max });
   });
+  return zones as unknown as HrZones;
 }
 
-function runner(v: unknown): void {
+function runner(v: unknown): Runner {
   const r = object(v, 'runner');
-  int(r.level, 'runner.level', 1, 5);
-  const runs = int(r.runsPerWeek, 'runner.runsPerWeek', 1, 7);
-  const days = weekdays(r.availableDays, 'runner.availableDays');
-  if (runs > days.length) fail('runner.runsPerWeek', 'cannot exceed the number of available days');
-  if (!days.includes(oneOf(r.longRunDay, 'runner.longRunDay', [...WEEKDAY_SET] as string[]))) {
+  const level = int(r.level, 'runner.level', LEVEL_RANGE.min, LEVEL_RANGE.max) as Level;
+  const runsPerWeek = int(
+    r.runsPerWeek,
+    'runner.runsPerWeek',
+    RUNS_PER_WEEK_RANGE.min,
+    RUNS_PER_WEEK_RANGE.max,
+  );
+  const availableDays = weekdays(r.availableDays, 'runner.availableDays');
+  if (runsPerWeek > availableDays.length) {
+    fail('runner.runsPerWeek', 'cannot exceed the number of available days');
+  }
+  const longRunDay = oneOf(r.longRunDay, 'runner.longRunDay', WEEKDAYS);
+  if (!availableDays.includes(longRunDay)) {
     fail('runner.longRunDay', 'must be one of the available days');
   }
-  bool(r.injuryHistory, 'runner.injuryHistory');
-  optional(r, 'injuryNotes', text, 'runner');
-  optional(r, 'age', (x, p) => int(x, p, AGE_RANGE.min, AGE_RANGE.max), 'runner');
-  optional(r, 'maxHr', (x, p) => num(x, p, MAX_HR_RANGE.min, MAX_HR_RANGE.max), 'runner');
-  optional(r, 'lthr', (x, p) => num(x, p, LTHR_RANGE.min, LTHR_RANGE.max), 'runner');
-  optional(r, 'hrZones', hrZones, 'runner');
-  optional(r, 'canRunContinuouslyMinutes', (x, p) => num(x, p, 0), 'runner');
+  const injuryHistory = bool(r.injuryHistory, 'runner.injuryHistory');
+  const injuryNotes = optional(r, 'injuryNotes', 'runner', text);
+  const age = optional(r, 'age', 'runner', (x, p) => int(x, p, AGE_RANGE.min, AGE_RANGE.max));
+  const maxHr = optional(r, 'maxHr', 'runner', (x, p) =>
+    num(x, p, MAX_HR_RANGE.min, MAX_HR_RANGE.max),
+  );
+  const lthr = optional(r, 'lthr', 'runner', (x, p) => num(x, p, LTHR_RANGE.min, LTHR_RANGE.max));
+  const zones = optional(r, 'hrZones', 'runner', hrZones);
+  const minutes = optional(r, 'canRunContinuouslyMinutes', 'runner', (x, p) =>
+    num(x, p, 0, MAX_CONTINUOUS_MINUTES),
+  );
+  return {
+    level,
+    runsPerWeek,
+    availableDays,
+    longRunDay,
+    injuryHistory,
+    ...(injuryNotes !== undefined && { injuryNotes }),
+    ...(age !== undefined && { age }),
+    ...(maxHr !== undefined && { maxHr }),
+    ...(lthr !== undefined && { lthr }),
+    ...(zones !== undefined && { hrZones: zones }),
+    ...(minutes !== undefined && { canRunContinuouslyMinutes: minutes }),
+  };
 }
 
-function fitness(v: unknown, startDay: number): void {
+function fitness(v: unknown, startDay: number): Fitness {
   const f = object(v, 'fitness');
-  const results = array(f.results, 'fitness.results');
-  if (results.length > MAX_RESULTS) fail('fitness.results', `at most ${MAX_RESULTS} results`);
-  results.forEach((x, i) => {
+  const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i): RaceResult => {
     const p = `fitness.results[${i}]`;
     const res = object(x, p);
-    num(res.distanceM, `${p}.distanceM`, 0, Infinity, true);
-    num(res.timeS, `${p}.timeS`, 0, Infinity, true);
-    if (date(res.date, `${p}.date`) > startDay) fail(`${p}.date`, 'must not be after startDate');
+    const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
+    const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
+    const dateStr = res.date as string;
+    if (date(dateStr, `${p}.date`) > startDay) fail(`${p}.date`, 'must not be after startDate');
+    return { distanceM, timeS, date: dateStr };
   });
-  optional(f, 'weeklyVolumeKm', (x, p) => num(x, p, 0), 'fitness');
-  optional(f, 'longestRunKm', (x, p) => num(x, p, 0), 'fitness');
+  const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
+    num(x, p, 0, MAX_WEEKLY_VOLUME_KM),
+  );
+  const longestRunKm = optional(f, 'longestRunKm', 'fitness', (x, p) =>
+    num(x, p, 0, MAX_LONGEST_RUN_KM),
+  );
+  return {
+    results,
+    ...(weeklyVolumeKm !== undefined && { weeklyVolumeKm }),
+    ...(longestRunKm !== undefined && { longestRunKm }),
+  };
 }
 
-function style(v: unknown): void {
+function style(v: unknown): Style {
   const s = object(v, 'style');
-  oneOf(s.volume, 'style.volume', ['steady', 'progressive']);
-  oneOf(s.difficulty, 'style.difficulty', ['comfortable', 'balanced', 'challenging']);
+  return {
+    volume: oneOf(s.volume, 'style.volume', ['steady', 'progressive']),
+    difficulty: oneOf(s.difficulty, 'style.difficulty', ['comfortable', 'balanced', 'challenging']),
+  };
 }
 
-function strength(v: unknown): void {
+function strength(v: unknown): StrengthPrefs {
   const s = object(v, 'strength');
   const enabled = bool(s.enabled, 'strength.enabled');
-  const sessions = int(s.sessionsPerWeek, 'strength.sessionsPerWeek', 0, 4);
-  const days = weekdays(s.availableDays, 'strength.availableDays');
-  oneOf(s.legDay, 'strength.legDay', ['withHardRuns', 'separate']);
-  if (enabled && sessions > days.length) {
+  const sessionsPerWeek = int(
+    s.sessionsPerWeek,
+    'strength.sessionsPerWeek',
+    STRENGTH_SESSIONS_RANGE.min,
+    STRENGTH_SESSIONS_RANGE.max,
+  ) as StrengthPrefs['sessionsPerWeek'];
+  const availableDays = weekdays(s.availableDays, 'strength.availableDays');
+  const legDay = oneOf(s.legDay, 'strength.legDay', ['withHardRuns', 'separate']);
+  if (enabled && sessionsPerWeek > availableDays.length) {
     fail('strength.sessionsPerWeek', 'cannot exceed the number of strength days');
   }
+  return { enabled, sessionsPerWeek, availableDays, legDay };
 }
 
 export function validateRequest(req: unknown): PlanRequest {
   const r = object(req, '');
   const kind = oneOf(r.kind, 'kind', ['race', 'runWalk', 'base', 'recovery']);
-  const startDay = date(r.startDate, 'startDate');
-  runner(r.runner);
-  fitness(r.fitness, startDay);
-  style(r.style);
-  strength(r.strength);
+  const startDate = r.startDate as string;
+  const startDay = date(startDate, 'startDate');
+  const common = {
+    startDate,
+    runner: runner(r.runner),
+    fitness: fitness(r.fitness, startDay),
+    style: style(r.style),
+    strength: strength(r.strength),
+  };
 
   if (kind === 'race') {
     const race = object(r.race, 'race');
-    if (date(race.date, 'race.date') <= startDay) fail('race.date', 'must be after startDate');
-    distance(race.distance, 'race.distance');
-    oneOf(race.elevation, 'race.elevation', ['flat', 'rolling', 'hilly']);
-    optional(race, 'name', text, 'race');
-  } else if (kind === 'base') {
+    const raceDate = race.date as string;
+    if (date(raceDate, 'race.date') <= startDay) fail('race.date', 'must be after startDate');
+    const name = optional(race, 'name', 'race', text);
+    return {
+      ...common,
+      kind,
+      race: {
+        date: raceDate,
+        distance: distance(race.distance, 'race.distance'),
+        elevation: oneOf(race.elevation, 'race.elevation', ['flat', 'rolling', 'hilly']),
+        ...(name !== undefined && { name }),
+      },
+    };
+  }
+  if (kind === 'base') {
     const base = object(r.base, 'base');
-    num(base.ceilingKm, 'base.ceilingKm', 0, Infinity, true);
-    optional(base, 'weeks', (x, p) => int(x, p, MIN_BASE_WEEKS), 'base');
-  } else if (kind === 'recovery') {
+    const ceilingKm = num(base.ceilingKm, 'base.ceilingKm', 0, MAX_CEILING_KM, true);
+    const weeks = optional(base, 'weeks', 'base', (x, p) =>
+      int(x, p, MIN_BASE_WEEKS, MAX_BASE_WEEKS),
+    );
+    return { ...common, kind, base: { ceilingKm, ...(weeks !== undefined && { weeks }) } };
+  }
+  if (kind === 'recovery') {
     const from = object(r.recoveringFrom, 'recoveringFrom');
-    distance(from.distance, 'recoveringFrom.distance');
-    if (date(from.date, 'recoveringFrom.date') > startDay) {
+    const fromDate = from.date as string;
+    const dist = distance(from.distance, 'recoveringFrom.distance');
+    if (date(fromDate, 'recoveringFrom.date') > startDay) {
       fail('recoveringFrom.date', 'must not be after startDate');
     }
+    return { ...common, kind, recoveringFrom: { distance: dist, date: fromDate } };
   }
-  return req as PlanRequest;
+  return { ...common, kind };
 }

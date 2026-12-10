@@ -34,3 +34,9 @@ describe('dates', () => {
     expect(() => parseIsoDate('27-1-1')).toThrow(InvalidRequestError);
   });
 });
+
+describe('parseIsoDate error message', () => {
+  it('does not echo the raw input', () => {
+    expect(() => parseIsoDate('x'.repeat(10_000))).toThrow(/^[^x]*$/);
+  });
+});

@@ -42,8 +42,36 @@ describe('validateRequest', () => {
     expect(fieldOf(mutated((r) => (r.kind = 'ultra')))).toBe('kind');
   });
 
-  it('ignores unknown extra properties', () => {
-    expect(() => validateRequest(mutated((r) => (r.extra = 1)))).not.toThrow();
+  it('returns a whitelisted copy without unknown properties', () => {
+    const input = mutated((r) => {
+      r.extra = 1;
+      r.runner.extra = 2;
+    });
+    const out = validateRequest(input) as unknown as Json;
+    expect(out).not.toBe(input);
+    expect(out.extra).toBeUndefined();
+    expect(out.runner.extra).toBeUndefined();
+    expect(out).toEqual(benchmarkRequest());
+  });
+
+  it('does not leak a JSON __proto__ payload', () => {
+    const input = JSON.parse(
+      JSON.stringify(benchmarkRequest()).replace(
+        '{"kind"',
+        '{"__proto__":{"polluted":true},"kind"',
+      ),
+    ) as unknown;
+    const out = validateRequest(input) as unknown as Json;
+    expect(Object.hasOwn(out, '__proto__')).toBe(false);
+    expect(out.polluted).toBeUndefined();
+    expect(({} as Json).polluted).toBeUndefined();
+  });
+
+  it('rejects sparse arrays', () => {
+    // eslint-disable-next-line no-sparse-arrays
+    expect(fieldOf(mutated((r) => (r.runner.availableDays = ['mon', , 'thu', 'sat'])))).toBe(
+      'runner.availableDays[1]',
+    );
   });
 
   it.each([
@@ -144,6 +172,64 @@ describe('validateRequest', () => {
           { min: 160, max: 180 },
         ]),
       'runner.hrZones[1]',
+    ],
+    [
+      'weeks 1e9',
+      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 30, weeks: 1e9 })),
+      'base.weeks',
+    ],
+    [
+      'weeks 53',
+      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 30, weeks: 53 })),
+      'base.weeks',
+    ],
+    [
+      'ceiling 251',
+      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 251 })),
+      'base.ceilingKm',
+    ],
+    ['weekly volume 301', (r: Json) => (r.fitness.weeklyVolumeKm = 301), 'fitness.weeklyVolumeKm'],
+    ['longest run 101', (r: Json) => (r.fitness.longestRunKm = 101), 'fitness.longestRunKm'],
+    [
+      'continuous minutes 601',
+      (r: Json) => (r.runner.canRunContinuouslyMinutes = 601),
+      'runner.canRunContinuouslyMinutes',
+    ],
+    [
+      'result distance 100001',
+      (r: Json) => (r.fitness.results[0].distanceM = 100001),
+      'fitness.results[0].distanceM',
+    ],
+    [
+      'result time 172801',
+      (r: Json) => (r.fitness.results[0].timeS = 172801),
+      'fitness.results[0].timeS',
+    ],
+    [
+      'injuryNotes too long',
+      (r: Json) => (r.runner.injuryNotes = 'x'.repeat(501)),
+      'runner.injuryNotes',
+    ],
+    ['race name too long', (r: Json) => (r.race.name = 'x'.repeat(501)), 'race.name'],
+    [
+      'eight weekdays',
+      (r: Json) => (r.runner.availableDays = Array(8).fill('mon')),
+      'runner.availableDays',
+    ],
+    [
+      'hrZones 6 long',
+      (r: Json) => (r.runner.hrZones = Array(6).fill({ min: 1, max: 2 })),
+      'runner.hrZones',
+    ],
+    [
+      'hrZones max too high',
+      (r: Json) => (r.runner.hrZones = [{ min: 100, max: 1e9 }, 1, 2, 3, 4]),
+      'runner.hrZones[0].max',
+    ],
+    [
+      'hrZones negative min',
+      (r: Json) => (r.runner.hrZones = [{ min: -5, max: 100 }, 1, 2, 3, 4]),
+      'runner.hrZones[0].min',
     ],
     ['bad startDate', (r: Json) => (r.startDate = '2026-13-01'), 'startDate'],
     ['startDate not string', (r: Json) => (r.startDate = 20261123), 'startDate'],
