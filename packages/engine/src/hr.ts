@@ -1,22 +1,25 @@
 import { InvalidRequestError } from './errors.js';
-import { HR_ZONES_FROM_LTHR, HR_ZONES_FROM_MAX } from './tables.js';
-import type { Effort, HrZone, HrZones, Runner } from './types.js';
+import { HR_ZONES_FROM_LTHR, HR_ZONES_FROM_MAX, MAX_HR_AGE_BASE } from './tables.js';
+import type { Effort, HrZone, HrZones, Runner, ZoneRange } from './types.js';
 
 export const HR_ZONE_FOR_EFFORT: Record<Effort, HrZone> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 };
 
 function positive(field: string, value: number): number {
-  if (!(value > 0) || !Number.isFinite(value)) {
+  if (!(Number.isFinite(value) && value > 0)) {
     throw new InvalidRequestError(field, `${field} must be positive, got ${value}`);
   }
   return value;
 }
 
-function zonesFrom(table: readonly (readonly [number, number])[], base: number): HrZones {
-  const [z1, z2, z3, z4, z5] = table.map(([lo, hi]) => ({
+type Fractions = readonly [number, number];
+type FractionTable = readonly [Fractions, Fractions, Fractions, Fractions, Fractions];
+
+function zonesFrom(table: FractionTable, base: number): HrZones {
+  const zone = ([lo, hi]: Fractions): ZoneRange => ({
     min: Math.round(lo * base),
     max: Math.round(hi * base),
-  }));
-  return [z1, z2, z3, z4, z5] as unknown as HrZones;
+  });
+  return [zone(table[0]), zone(table[1]), zone(table[2]), zone(table[3]), zone(table[4])];
 }
 
 export function hrZones(runner: Runner): HrZones | undefined {
@@ -28,7 +31,7 @@ export function hrZones(runner: Runner): HrZones | undefined {
     return zonesFrom(HR_ZONES_FROM_MAX, positive('runner.maxHr', runner.maxHr));
   }
   if (runner.age !== undefined) {
-    return zonesFrom(HR_ZONES_FROM_MAX, 220 - positive('runner.age', runner.age));
+    return zonesFrom(HR_ZONES_FROM_MAX, MAX_HR_AGE_BASE - positive('runner.age', runner.age));
   }
   return undefined;
 }

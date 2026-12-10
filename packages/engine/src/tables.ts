@@ -23,3 +23,6 @@ export const HR_ZONES_FROM_MAX = [
   [0.8, 0.9],
   [0.9, 1.0],
 ] as const;
+
+// Estimated max HR = this base minus age.
+export const MAX_HR_AGE_BASE = 220;
