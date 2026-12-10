@@ -18,10 +18,12 @@ Source-of-truth documents (read before designing or building):
 
 ### Layout
 
-No app or server code yet. Update this section when code lands.
+No app or server code yet; the plan engine is in packages/engine. Update this section when code lands.
 
 ```
 packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
+packages/engine/cli/        Plan preview CLI and fixture writer
+packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -45,6 +47,7 @@ npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm run format:check  # prettier --check .
 npm run build         # tsc -p tsconfig.build.json
+npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 ```
 
 ### Constraints (decided, do not revisit without the user)
