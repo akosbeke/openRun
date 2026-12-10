@@ -1,0 +1,38 @@
+{
+  "kind": "race",
+  "startDate": "2026-12-14",
+  "race": {
+    "date": "2027-03-21",
+    "distance": "half",
+    "elevation": "hilly"
+  },
+  "runner": {
+    "level": 3,
+    "runsPerWeek": 3,
+    "availableDays": ["tue", "thu", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": false,
+    "age": 42
+  },
+  "fitness": {
+    "results": [
+      {
+        "distanceM": 21097.5,
+        "timeS": 7500,
+        "date": "2026-11-22"
+      }
+    ],
+    "weeklyVolumeKm": 28,
+    "longestRunKm": 14
+  },
+  "style": {
+    "volume": "progressive",
+    "difficulty": "balanced"
+  },
+  "strength": {
+    "enabled": true,
+    "sessionsPerWeek": 2,
+    "availableDays": ["tue", "thu"],
+    "legDay": "withHardRuns"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "kind": "recovery",
+  "startDate": "2027-04-19",
+  "recoveringFrom": {
+    "distance": "marathon",
+    "date": "2027-04-18"
+  },
+  "runner": {
+    "level": 5,
+    "runsPerWeek": 6,
+    "availableDays": ["mon", "tue", "wed", "thu", "fri", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": false,
+    "age": 38
+  },
+  "fitness": {
+    "results": [
+      {
+        "distanceM": 42195,
+        "timeS": 11700,
+        "date": "2027-04-18"
+      }
+    ],
+    "weeklyVolumeKm": 60,
+    "longestRunKm": 32
+  },
+  "style": {
+    "volume": "steady",
+    "difficulty": "comfortable"
+  },
+  "strength": {
+    "enabled": false,
+    "sessionsPerWeek": 0,
+    "availableDays": [],
+    "legDay": "withHardRuns"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "kind": "base",
+  "startDate": "2026-12-14",
+  "base": {
+    "ceilingKm": 40
+  },
+  "runner": {
+    "level": 3,
+    "runsPerWeek": 4,
+    "availableDays": ["mon", "wed", "fri", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": false,
+    "age": 33
+  },
+  "fitness": {
+    "results": [
+      {
+        "distanceM": 5000,
+        "timeS": 1560,
+        "date": "2026-11-15"
+      }
+    ],
+    "weeklyVolumeKm": 25,
+    "longestRunKm": 10
+  },
+  "style": {
+    "volume": "progressive",
+    "difficulty": "balanced"
+  },
+  "strength": {
+    "enabled": false,
+    "sessionsPerWeek": 0,
+    "availableDays": [],
+    "legDay": "withHardRuns"
+  }
+}

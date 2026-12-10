@@ -8,6 +8,7 @@
     "typecheck": "npm run typecheck -w @openrun/engine",
     "lint": "npm run lint -w @openrun/engine",
     "format:check": "npm run format:check -w @openrun/engine",
-    "build": "npm run build -w @openrun/engine"
+    "build": "npm run build -w @openrun/engine",
+    "preview": "npm run build && node packages/engine/dist/cli/preview.js"
   }
 }

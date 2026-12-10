@@ -1,0 +1,38 @@
+{
+  "kind": "race",
+  "startDate": "2026-12-14",
+  "race": {
+    "date": "2027-04-18",
+    "distance": "marathon",
+    "elevation": "flat"
+  },
+  "runner": {
+    "level": 5,
+    "runsPerWeek": 6,
+    "availableDays": ["mon", "tue", "wed", "thu", "fri", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": false,
+    "age": 38
+  },
+  "fitness": {
+    "results": [
+      {
+        "distanceM": 42195,
+        "timeS": 11700,
+        "date": "2026-10-11"
+      }
+    ],
+    "weeklyVolumeKm": 60,
+    "longestRunKm": 28
+  },
+  "style": {
+    "volume": "progressive",
+    "difficulty": "challenging"
+  },
+  "strength": {
+    "enabled": true,
+    "sessionsPerWeek": 2,
+    "availableDays": ["tue", "thu"],
+    "legDay": "withHardRuns"
+  }
+}

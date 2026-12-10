@@ -1,0 +1,39 @@
+{
+  "kind": "race",
+  "startDate": "2026-12-14",
+  "race": {
+    "date": "2027-04-04",
+    "distance": "marathon",
+    "elevation": "rolling"
+  },
+  "runner": {
+    "level": 2,
+    "runsPerWeek": 4,
+    "availableDays": ["tue", "wed", "fri", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": true,
+    "injuryNotes": "Shin splints two years ago",
+    "age": 45
+  },
+  "fitness": {
+    "results": [
+      {
+        "distanceM": 10000,
+        "timeS": 3300,
+        "date": "2026-11-29"
+      }
+    ],
+    "weeklyVolumeKm": 30,
+    "longestRunKm": 14
+  },
+  "style": {
+    "volume": "steady",
+    "difficulty": "comfortable"
+  },
+  "strength": {
+    "enabled": true,
+    "sessionsPerWeek": 2,
+    "availableDays": ["tue", "thu"],
+    "legDay": "withHardRuns"
+  }
+}

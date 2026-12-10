@@ -1,0 +1,30 @@
+{
+  "kind": "race",
+  "startDate": "2026-12-14",
+  "race": {
+    "date": "2027-02-21",
+    "distance": "5k",
+    "elevation": "flat"
+  },
+  "runner": {
+    "level": 1,
+    "runsPerWeek": 3,
+    "availableDays": ["tue", "thu", "sun"],
+    "longRunDay": "sun",
+    "injuryHistory": false,
+    "canRunContinuouslyMinutes": 10
+  },
+  "fitness": {
+    "results": []
+  },
+  "style": {
+    "volume": "steady",
+    "difficulty": "comfortable"
+  },
+  "strength": {
+    "enabled": false,
+    "sessionsPerWeek": 0,
+    "availableDays": [],
+    "legDay": "withHardRuns"
+  }
+}

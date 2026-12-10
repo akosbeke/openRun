@@ -1,0 +1,25 @@
+{
+  "kind": "runWalk",
+  "startDate": "2026-12-14",
+  "runner": {
+    "level": 1,
+    "runsPerWeek": 3,
+    "availableDays": ["mon", "wed", "sat"],
+    "longRunDay": "sat",
+    "injuryHistory": false,
+    "canRunContinuouslyMinutes": 2
+  },
+  "fitness": {
+    "results": []
+  },
+  "style": {
+    "volume": "steady",
+    "difficulty": "comfortable"
+  },
+  "strength": {
+    "enabled": false,
+    "sessionsPerWeek": 0,
+    "availableDays": [],
+    "legDay": "withHardRuns"
+  }
+}
