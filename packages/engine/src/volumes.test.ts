@@ -1,4 +1,5 @@
 import { InvalidRequestError } from './errors.js';
+import { LONG_RUN_STEP_MAX_S } from './tables.js';
 import type { PhaseName } from './types.js';
 import { paceAtFraction, vdotFromResult } from './vdot.js';
 import { volumeCurve, type VolumeInput, type WeekVolume } from './volumes.js';
@@ -71,7 +72,13 @@ describe('volumeCurve (benchmark inputs)', () => {
   });
 
   it('caps the first long run at the longest recent run', () => {
-    expect(week(1).longRunS).toBeLessThanOrEqual(11 * benchPace + 1e-6);
+    const capped = volumeCurve(benchmark({ longestRunS: 8 * benchPace }));
+    expect(km(at(capped, 0).longRunS)).toBeCloseTo(8, 9);
+  });
+
+  it('grows after a cutback from the last loaded week, not from the cutback', () => {
+    expect(week(5).targetS).toBeCloseTo(1.08 * week(3).targetS, 6);
+    expect(week(5).longRunS).toBeLessThanOrEqual(week(3).longRunS + LONG_RUN_STEP_MAX_S + 1e-6);
   });
 
   it('has no long run in the final taper week', () => {
@@ -96,8 +103,8 @@ describe('volumeCurve growth', () => {
   });
 
   it('caps growth at the level maximum', () => {
-    const weeks = volumeCurve(benchmark({ level: 1 }));
-    expect(at(weeks, 1).targetS / at(weeks, 0).targetS).toBeLessThanOrEqual(1.06 + 1e-9);
+    const weeks = volumeCurve(benchmark({ level: 1, startVolumeS: 15 * benchPace }));
+    expect(at(weeks, 1).targetS / at(weeks, 0).targetS).toBeCloseTo(1.06, 9);
   });
 });
 
@@ -160,6 +167,15 @@ describe('volumeCurve caps and special weeks', () => {
     expect(at(weeks, 3).targetS).toBeCloseTo(0.8 * last.targetS, 6);
     expect(at(weeks, 4).longRunS).toBeCloseTo(0.65 * last.longRunS, 6);
     expect(at(weeks, 5).longRunS).toBe(0);
+  });
+
+  it('rejects a four-week taper', () => {
+    const phases = [...repeat(4, 'build'), ...repeat(4, 'taper')];
+    expect(() => volumeCurve(benchmark({ phases }))).toThrow(InvalidRequestError);
+  });
+
+  it.each([0, -1])('rejects a start volume of %s', (startVolumeS) => {
+    expect(() => volumeCurve(benchmark({ startVolumeS }))).toThrow(InvalidRequestError);
   });
 
   it.each(['leadIn', 'runWalk'] as const)('rejects %s weeks', (phase) => {
