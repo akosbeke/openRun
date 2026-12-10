@@ -18,6 +18,7 @@ import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
 import {
+  BASE_EASY_VARIANTS,
   LEVEL_LIMITS,
   MAX_CUSTOM_DISTANCE_M,
   MAX_EASY_RUN_S,
@@ -310,6 +311,22 @@ describe('generatePlan', () => {
     expect(runs.map((s) => [s.templateId, s.estimatedDurationS])).toEqual([
       ['easy', MIN_EASY_RUN_S[1]],
     ]);
+  });
+
+  it('rotates strides, light fartlek and hill sprints through the base weeks of a race plan', () => {
+    const plan = generatePlan({
+      ...bench,
+      race: { ...bench.race, date: addDays(bench.startDate, 7 * 15 + 6) },
+    });
+    const variants: readonly string[] = BASE_EASY_VARIANTS;
+    const base = plan.weeks.filter((w) => w.phase === 'base');
+    expect(base.length).toBeGreaterThanOrEqual(3);
+    const picked = base.map((w) =>
+      w.sessions.flatMap((s) => (s.kind === 'run' && variants.includes(s.templateId) ? [s] : [])),
+    );
+    expect(picked.every((ids) => ids.length === 1)).toBe(true);
+    expect(new Set(picked.flat().map((s) => s.templateId))).toEqual(new Set(variants));
+    expect(picked.flat().every((s) => !s.quality)).toBe(true);
   });
 
   describe('before an early-week race', () => {

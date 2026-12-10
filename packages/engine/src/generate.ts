@@ -380,7 +380,7 @@ function runWalkSessions(req: PlanRequest, profile: Profile, frame: WeekFrame): 
   return sessions;
 }
 
-// Templates for a week's easy days, in order: a base plan turns one into its weekly variant; a
+// Templates for a week's easy days, in order: a base week turns one into its weekly variant; a
 // recovery plan alternates recovery and easy runs and ends its last week with strides
 function easyDayTemplates(
   req: PlanRequest,
@@ -391,7 +391,7 @@ function easyDayTemplates(
   const { level } = req.runner;
   const open = (id: TemplateId) => getTemplate(id).minLevel <= level;
   const ids: TemplateId[] = Array.from({ length: count }, () => 'easy');
-  if (req.kind === 'base') {
+  if (frame.phase === 'base') {
     const variants = BASE_EASY_VARIANTS.filter(open);
     const variant = variants[(frame.index - 1) % variants.length];
     if (variant && count > 0) ids[0] = variant;
