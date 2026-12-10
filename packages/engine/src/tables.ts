@@ -1,3 +1,5 @@
+import type { Level } from './types.js';
+
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
   easyCeiling: 0.74,
@@ -46,3 +48,71 @@ export const LEVEL_RANGE = { min: 1, max: 5 } as const;
 export const RUNS_PER_WEEK_RANGE = { min: 1, max: 7 } as const;
 export const STRENGTH_SESSIONS_RANGE = { min: 0, max: 4 } as const;
 export const HR_ZONE_COUNT = 5;
+
+export interface LevelLimits {
+  defaultStartKm: number;
+  startCapKm: number;
+  maxGrowth: number;
+  longRunShareCap: number;
+  longRunCapMin: number;
+  maxQuality: number;
+  defaultVdot: number;
+}
+
+export const LEVEL_LIMITS: Record<Level, LevelLimits> = {
+  1: {
+    defaultStartKm: 8,
+    startCapKm: 15,
+    maxGrowth: 0.06,
+    longRunShareCap: 0.45,
+    longRunCapMin: 90,
+    maxQuality: 1,
+    defaultVdot: 28,
+  },
+  2: {
+    defaultStartKm: 15,
+    startCapKm: 25,
+    maxGrowth: 0.08,
+    longRunShareCap: 0.45,
+    longRunCapMin: 150,
+    maxQuality: 1,
+    defaultVdot: 33,
+  },
+  3: {
+    defaultStartKm: 25,
+    startCapKm: 40,
+    maxGrowth: 0.1,
+    longRunShareCap: 0.42,
+    longRunCapMin: 180,
+    maxQuality: 2,
+    defaultVdot: 38,
+  },
+  4: {
+    defaultStartKm: 35,
+    startCapKm: 60,
+    maxGrowth: 0.1,
+    longRunShareCap: 0.42,
+    longRunCapMin: 180,
+    maxQuality: 2,
+    defaultVdot: 45,
+  },
+  5: {
+    defaultStartKm: 50,
+    startCapKm: 90,
+    maxGrowth: 0.1,
+    longRunShareCap: 0.38,
+    longRunCapMin: 195,
+    maxQuality: 2,
+    defaultVdot: 52,
+  },
+};
+
+// A result older than this (days before the start date) triggers a RESULT_OLD warning.
+export const RESULT_OLD_DAYS = 84;
+// Plan by time up to this level, or when VDOT is below the threshold.
+export const PLAN_BY_TIME_MAX_LEVEL = 2;
+export const PLAN_BY_TIME_VDOT_BELOW = 30;
+// Fraction of VDOT used to convert time-based volume to km.
+export const CONVERSION_PACE_FRACTION = 0.7;
+// Goal distance for plans without a race.
+export const DEFAULT_GOAL_DISTANCE_M = 5000;
