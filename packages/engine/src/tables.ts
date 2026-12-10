@@ -26,3 +26,11 @@ export const HR_ZONES_FROM_MAX = [
 
 // Estimated max HR = this base minus age.
 export const MAX_HR_AGE_BASE = 220;
+
+// Plausible input ranges, enforced when validating requests.
+export const AGE_RANGE = { min: 10, max: 100 } as const;
+export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
+export const LTHR_RANGE = { min: 80, max: 220 } as const;
+export const MAX_RESULTS = 2;
+export const MAX_CUSTOM_DISTANCE_M = 100_000;
+export const MIN_BASE_WEEKS = 4;
