@@ -1,0 +1,13 @@
+{
+  "name": "openrun",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm test -w @openrun/engine",
+    "typecheck": "npm run typecheck -w @openrun/engine",
+    "lint": "npm run lint -w @openrun/engine",
+    "format:check": "npm run format:check -w @openrun/engine",
+    "build": "npm run build -w @openrun/engine"
+  }
+}

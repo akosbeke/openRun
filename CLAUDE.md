@@ -18,9 +18,10 @@ Source-of-truth documents (read before designing or building):
 
 ### Layout
 
-No application code yet. Update this section when code lands.
+No app or server code yet. Update this section when code lands.
 
 ```
+packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -36,7 +37,15 @@ reference/         openGym clone, Runna screenshots, plan PDF (local only, gitig
 
 ### Commands
 
-None yet. When the project is scaffolded, list the exact test, lint, typecheck and build commands here.
+Run from the repo root (npm workspaces; each calls the `@openrun/engine` script):
+
+```
+npm test              # vitest run
+npm run typecheck     # tsc --noEmit
+npm run lint          # eslint .
+npm run format:check  # prettier --check .
+npm run build         # tsc -p tsconfig.build.json
+```
 
 ### Constraints (decided, do not revisit without the user)
 
