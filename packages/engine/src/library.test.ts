@@ -90,6 +90,24 @@ describe('selectTemplate', () => {
     expect(pick({ elevation: 'flat', history })).not.toBe('hill-repeats');
   });
 
+  it('makes every 3rd build or peak quality pick a hill session on a hilly course, even a repeat', () => {
+    for (const phase of ['build', 'peak'] as const) {
+      const history: TemplateId[] = [];
+      for (let i = 1; i <= 9; i++) {
+        const id = pick({ phase, elevation: 'hilly', history: [...history] });
+        if (i % 3 === 0) expect(id).toBe('hill-repeats');
+        history.push(id);
+      }
+      expect(history.filter((id) => id === 'hill-repeats').length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps the rotation on flat and rolling courses', () => {
+    const history: TemplateId[] = ['cruise-1k', 'reps-400', 'hill-repeats'];
+    expect(pick({ elevation: 'flat', history })).not.toBe('hill-repeats');
+    expect(pick({ elevation: 'rolling', history })).not.toBe('hill-repeats');
+  });
+
   it('never gives a time planner a distance-only rep session', () => {
     for (const phase of ['build', 'peak'] as const) {
       const history: TemplateId[] = [];

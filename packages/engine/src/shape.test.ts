@@ -45,9 +45,7 @@ describe('test runners', () => {
     expect(peakLong).toBeLessThanOrEqual(35);
   });
 
-  // Known engine gap: with one quality slot a week, a hill template is picked once per rotation
-  // cycle (library.ts pickFrom skips used templates), so this runner gets 1 hill session, not 2.
-  it.fails('half205Hilly has at least 2 hill sessions in build or peak', () => {
+  it('half205Hilly has at least 2 hill sessions in build or peak', () => {
     const hills = plans('half205Hilly')
       .weeks.filter((w) => w.phase === 'build' || w.phase === 'peak')
       .flatMap((w) => w.sessions.filter(isRun))

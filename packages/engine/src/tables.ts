@@ -290,6 +290,9 @@ export const QUALITY_PURPOSE_ROTATION: Partial<Record<PhaseName, readonly Purpos
   taper: ['speed'],
 };
 
+// On hilly races, every Nth build or peak quality pick is a hill session, even a repeat.
+export const HILLY_QUALITY_EVERY = 3;
+
 // Plain long runs for the first weeks, before variants start rotating.
 export const EARLY_LONG_RUN_WEEKS = 3;
 

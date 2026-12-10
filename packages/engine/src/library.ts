@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { EARLY_LONG_RUN_WEEKS, QUALITY_PURPOSE_ROTATION } from './tables.js';
+import { EARLY_LONG_RUN_WEEKS, HILLY_QUALITY_EVERY, QUALITY_PURPOSE_ROTATION } from './tables.js';
 import type { DayRole } from './skeleton.js';
 import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
 
@@ -513,6 +513,16 @@ function pickFrom(ordered: Template[], history: readonly TemplateId[]): Template
   return first && ordered.reduce((best, t) => (lastUse(t) < lastUse(best) ? t : best), first);
 }
 
+// History holds only this plan's quality picks, and only build and peak have them before taper
+function hillTurn(input: SelectInput): boolean {
+  return (
+    input.role === 'quality' &&
+    input.elevation === 'hilly' &&
+    (input.phase === 'build' || input.phase === 'peak') &&
+    (input.history.length + 1) % HILLY_QUALITY_EVERY === 0
+  );
+}
+
 export function selectTemplate(input: SelectInput): Template {
   let candidates = candidatesFor(input);
   if (
@@ -521,6 +531,8 @@ export function selectTemplate(input: SelectInput): Template {
   ) {
     candidates = candidates.filter((t) => t.id === 'long-easy');
   }
+  const hillPick = hillTurn(input) && candidates.find((t) => HILL_FIRST.includes(t.id));
+  if (hillPick) return hillPick;
   const groups =
     input.role === 'quality'
       ? rotatedPurposes(input).map((p) =>
