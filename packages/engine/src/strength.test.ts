@@ -1,0 +1,182 @@
+import type { DayRole } from './skeleton.js';
+import { placeStrength } from './strength.js';
+import { STRENGTH_CHECKLISTS } from './tables.js';
+import type { PhaseName, StrengthPrefs, Weekday } from './types.js';
+
+type Roles = Record<Weekday, DayRole | 'race'>;
+
+const benchmark: Roles = {
+  mon: 'long',
+  tue: 'easy',
+  wed: 'easy',
+  thu: 'quality',
+  fri: 'rest',
+  sat: 'quality',
+  sun: 'rest',
+};
+
+function run(over: {
+  roles?: Roles;
+  prefs?: Partial<StrengthPrefs>;
+  phase?: PhaseName;
+  isCutback?: boolean;
+  isRaceWeek?: boolean;
+  nextWeekFirstHard?: Weekday;
+}) {
+  return placeStrength({
+    roles: over.roles ?? benchmark,
+    prefs: {
+      enabled: true,
+      sessionsPerWeek: 2,
+      availableDays: ['wed', 'thu'],
+      legDay: 'withHardRuns',
+      ...over.prefs,
+    },
+    phase: over.phase ?? 'build',
+    isCutback: over.isCutback ?? false,
+    isRaceWeek: over.isRaceWeek ?? false,
+    weekStart: '2026-12-07',
+    ...(over.nextWeekFirstHard ? { nextWeekFirstHard: over.nextWeekFirstHard } : {}),
+  });
+}
+
+describe('placeStrength', () => {
+  it('puts moderate lower work on the quality day and upper on the easy day in build', () => {
+    const { sessions, reasons } = run({});
+    expect(sessions.map((s) => [s.date, s.type, s.intensity])).toEqual([
+      ['2026-12-09', 'upper', 'moderate'],
+      ['2026-12-10', 'lower', 'moderate'],
+    ]);
+    expect(reasons).toEqual([]);
+  });
+
+  it('builds ids, checklist and placement reason from the tables', () => {
+    const { sessions } = run({});
+    const lower = sessions[1];
+    expect(lower?.id).toBe('2026-12-10-strength-2');
+    expect(lower?.checklist).toEqual(STRENGTH_CHECKLISTS.lower.moderate);
+    expect(lower?.checklist).toContain('Squat 3×8');
+    expect(lower?.why).toEqual([
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'withHardRun' } },
+    ]);
+  });
+
+  it('downgrades lower to core when the quality day is followed by another hard day', () => {
+    const roles: Roles = { ...benchmark, fri: 'quality', sat: 'easy' };
+    const { sessions, reasons } = run({ roles });
+    expect(sessions.map((s) => [s.date, s.type])).toEqual([
+      ['2026-12-09', 'upper'],
+      ['2026-12-10', 'core'],
+    ]);
+    expect(reasons).toEqual([
+      {
+        code: 'STRENGTH_DOWNGRADED',
+        params: { from: 'lower/moderate', to: 'core/moderate' },
+      },
+    ]);
+  });
+
+  it('uses heavy in base, light in peak and one step lighter in a cutback', () => {
+    expect(run({ phase: 'base' }).sessions.map((s) => s.intensity)).toEqual(['heavy', 'heavy']);
+    expect(run({ phase: 'peak' }).sessions.map((s) => s.intensity)).toEqual(['light', 'light']);
+    expect(run({ phase: 'base', isCutback: true }).sessions[0]?.intensity).toBe('moderate');
+    expect(run({ phase: 'build', isCutback: true }).sessions[0]?.intensity).toBe('light');
+    expect(run({ phase: 'taper', isCutback: true }).sessions[0]?.intensity).toBe('light');
+  });
+
+  it('plans no lower or full work in race week', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', thu: 'easy', sat: 'race' };
+    const { sessions } = run({ roles, isRaceWeek: true, phase: 'taper' });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'upper']);
+    expect(sessions.every((s) => s.intensity === 'light')).toBe(true);
+  });
+
+  it('keeps recovery and run/walk phases to light core and upper work', () => {
+    for (const phase of ['recovery', 'runWalk'] as const) {
+      const { sessions } = run({ phase });
+      expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'upper']);
+      expect(sessions.every((s) => s.intensity === 'light')).toBe(true);
+    }
+  });
+
+  it('keeps lower work off the day after the long run in separate mode', () => {
+    const roles: Roles = { ...benchmark, wed: 'rest', thu: 'easy' };
+    const { sessions } = run({
+      roles,
+      prefs: { sessionsPerWeek: 2, availableDays: ['tue', 'wed'], legDay: 'separate' },
+    });
+    expect(sessions.find((s) => s.type === 'lower')?.date).toBe('2026-12-09');
+  });
+
+  it('downgrades lower to core when the only strength day follows the long run', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'], legDay: 'separate' },
+    });
+    expect(sessions.map((s) => [s.date, s.type])).toEqual([['2026-12-08', 'core']]);
+  });
+
+  it('applies the gap rule across Sunday into next week', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', sun: 'rest' };
+    const prefs = { sessionsPerWeek: 1, availableDays: ['sun'], legDay: 'separate' } as const;
+    expect(run({ roles, prefs }).sessions[0]?.type).toBe('full');
+    const crossing = run({ roles, prefs, nextWeekFirstHard: 'mon' });
+    expect(crossing.sessions[0]?.type).toBe('core');
+    expect(crossing.reasons[0]?.code).toBe('STRENGTH_DOWNGRADED');
+  });
+
+  it('allows light lower work the day before a quality run', () => {
+    const roles: Roles = { ...benchmark, mon: 'easy', fri: 'easy' };
+    const { sessions, reasons } = run({
+      roles,
+      phase: 'peak',
+      prefs: { sessionsPerWeek: 1, availableDays: ['fri'], legDay: 'separate' },
+    });
+    expect(sessions.map((s) => [s.type, s.intensity])).toEqual([['full', 'light']]);
+    expect(reasons).toEqual([]);
+  });
+
+  it('prefers the quality day with the largest gap to the next hard day, earliest on ties', () => {
+    const roles: Roles = { ...benchmark, mon: 'quality', tue: 'easy', thu: 'quality', sat: 'long' };
+    const { sessions } = run({
+      roles,
+      prefs: { sessionsPerWeek: 1, availableDays: ['mon', 'thu'] },
+    });
+    expect(sessions.map((s) => [s.date, s.type])).toEqual([['2026-12-07', 'full']]);
+  });
+
+  it('adds a core session at three sessions per week', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 3, availableDays: ['tue', 'wed', 'thu', 'fri'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower', 'upper']);
+  });
+
+  it('adds a second upper session at four sessions per week', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 4, availableDays: ['tue', 'wed', 'thu', 'fri'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower', 'upper', 'upper']);
+  });
+
+  it('plans one session a day, only on available days, sorted by date', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 4, availableDays: ['fri', 'thu', 'wed', 'tue'] },
+    });
+    const dates = sessions.map((s) => s.date);
+    expect(new Set(dates).size).toBe(dates.length);
+    expect(dates).toEqual([...dates].sort());
+  });
+
+  it('drops a session with a reason when no strength day is left', () => {
+    const { sessions, reasons } = run({
+      prefs: { sessionsPerWeek: 2, availableDays: ['thu'] },
+    });
+    expect(sessions.map((s) => s.type)).toEqual(['lower']);
+    expect(reasons).toEqual([{ code: 'STRENGTH_DROPPED', params: { type: 'upper' } }]);
+  });
+
+  it('plans nothing when strength is disabled or has zero sessions', () => {
+    expect(run({ prefs: { enabled: false } })).toEqual({ sessions: [], reasons: [] });
+    expect(run({ prefs: { sessionsPerWeek: 0 } })).toEqual({ sessions: [], reasons: [] });
+  });
+});

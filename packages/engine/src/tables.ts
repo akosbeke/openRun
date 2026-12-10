@@ -1,4 +1,11 @@
-import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
+import type {
+  Level,
+  PhaseName,
+  Purpose,
+  StandardDistance,
+  StrengthSession,
+  TemplateId,
+} from './types.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -254,3 +261,89 @@ export const RUN_WALK_TABLE: readonly {
 export const RUN_WALK_BOOKEND_S = 300;
 // A longer run/walk session with a single repeat extends its final run by this much.
 export const RUN_WALK_EXTENSION_S = 300;
+
+export type StrengthType = StrengthSession['type'];
+export type StrengthIntensity = StrengthSession['intensity'];
+
+export const STRENGTH_INTENSITY_ORDER: readonly StrengthIntensity[] = [
+  'light',
+  'moderate',
+  'heavy',
+];
+export const STRENGTH_INTENSITY_BY_PHASE: Record<PhaseName, StrengthIntensity> = {
+  leadIn: 'light',
+  runWalk: 'light',
+  base: 'heavy',
+  build: 'moderate',
+  peak: 'light',
+  taper: 'light',
+  recovery: 'light',
+};
+export const STRENGTH_CORE_ONLY_PHASES: readonly PhaseName[] = ['runWalk', 'recovery'];
+export const STRENGTH_TYPES_BY_SESSIONS: Record<1 | 2 | 3 | 4, readonly StrengthType[]> = {
+  1: ['full'],
+  2: ['lower', 'upper'],
+  3: ['lower', 'upper', 'core'],
+  4: ['lower', 'upper', 'core', 'upper'],
+};
+// calendar days between a moderate or heavy lower session and the next hard day
+export const STRENGTH_MIN_HARD_GAP_DAYS = 2;
+
+export const STRENGTH_CHECKLISTS: Record<
+  StrengthType,
+  Record<StrengthIntensity, readonly string[]>
+> = {
+  lower: {
+    light: ['Bodyweight squat 2×12', 'Glute bridge 2×12', 'Calf raises 2×15', 'Plank 2×30 s'],
+    moderate: ['Squat 3×8', 'Romanian deadlift 3×8', 'Calf raises 3×15', 'Plank 3×45 s'],
+    heavy: [
+      'Squat 4×5',
+      'Romanian deadlift 4×6',
+      'Split squat 3×8 each leg',
+      'Calf raises 3×12',
+      'Plank 3×60 s',
+    ],
+  },
+  upper: {
+    light: ['Push-ups 2×10', 'Band row 2×12', 'Shoulder press 2×10'],
+    moderate: [
+      'Push-ups 3×12',
+      'Dumbbell row 3×10',
+      'Shoulder press 3×10',
+      'Pull-up or lat pulldown 3×8',
+    ],
+    heavy: [
+      'Bench press 4×6',
+      'Barbell row 4×6',
+      'Overhead press 3×8',
+      'Pull-up or lat pulldown 3×8',
+    ],
+  },
+  full: {
+    light: ['Bodyweight squat 2×12', 'Push-ups 2×10', 'Band row 2×12', 'Plank 2×30 s'],
+    moderate: [
+      'Squat 3×8',
+      'Romanian deadlift 3×8',
+      'Push-ups 3×10',
+      'Dumbbell row 3×10',
+      'Plank 3×45 s',
+    ],
+    heavy: [
+      'Squat 4×5',
+      'Romanian deadlift 3×6',
+      'Bench press 3×6',
+      'Barbell row 3×6',
+      'Plank 3×60 s',
+    ],
+  },
+  core: {
+    light: ['Plank 2×30 s', 'Dead bug 2×10', 'Side plank 2×20 s each side'],
+    moderate: ['Plank 3×45 s', 'Dead bug 3×12', 'Side plank 3×30 s each side', 'Bird dog 3×10'],
+    heavy: [
+      'Plank 3×60 s',
+      'Hanging knee raise 3×10',
+      'Side plank 3×45 s each side',
+      'Pallof press 3×12',
+    ],
+  },
+};
