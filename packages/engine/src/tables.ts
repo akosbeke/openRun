@@ -148,3 +148,37 @@ export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
   half: 5,
   marathon: 6,
 };
+
+// Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
+export const GROWTH = { steady: 0.05, progressive: 0.08 } as const;
+export const INJURY_GROWTH_REDUCTION = 0.03;
+// A cutback comes after this many consecutive loaded weeks.
+export const LOADED_WEEKS_BEFORE_CUTBACK = 3;
+export const CUTBACK_FACTOR = 0.72;
+export const PRE_TAPER_CUTBACK_FACTOR = 0.86;
+export const CUTBACK_LONG_FACTOR = 0.6;
+// Long-run share of weekly volume: starts here and rises linearly to the level's longRunShareCap.
+export const LONG_RUN_SHARE_START = 0.33;
+export const LONG_RUN_STEP_MAX_S = 15 * 60;
+// Longest long run as a multiple of the race distance.
+export const LONG_RUN_PEAK_FACTOR: Record<StandardDistance, number> = {
+  '5k': 2.4,
+  '10k': 1.7,
+  half: 1.0,
+  marathon: 0.76,
+};
+// Weekly volume ceiling in km by level 1-5.
+export const PEAK_CAP_KM: Record<StandardDistance, Record<Level, number>> = {
+  '5k': { 1: 25, 2: 35, 3: 45, 4: 60, 5: 80 },
+  '10k': { 1: 30, 2: 40, 3: 50, 4: 65, 5: 90 },
+  half: { 1: 35, 2: 45, 3: 60, 4: 75, 5: 100 },
+  marathon: { 1: 45, 2: 55, 3: 70, 4: 90, 5: 120 },
+};
+// Taper week volumes relative to the last loaded week, by taper length.
+export const TAPER_FACTORS: Record<number, readonly number[]> = {
+  1: [0.5],
+  2: [0.75, 0.5],
+  3: [0.8, 0.65, 0.45],
+};
+// Recovery-plan volume relative to the starting volume.
+export const RECOVERY_FACTOR = 0.45;

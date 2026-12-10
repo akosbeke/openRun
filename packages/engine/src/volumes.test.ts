@@ -1,0 +1,168 @@
+import { InvalidRequestError } from './errors.js';
+import type { PhaseName } from './types.js';
+import { paceAtFraction, vdotFromResult } from './vdot.js';
+import { volumeCurve, type VolumeInput, type WeekVolume } from './volumes.js';
+
+const benchPace = paceAtFraction(vdotFromResult(10_000, 3120), 0.7);
+const km = (s: number) => s / benchPace;
+function at(weeks: WeekVolume[], index: number): WeekVolume {
+  const w = weeks[index];
+  if (!w) throw new Error(`no week at index ${index}`);
+  return w;
+}
+const repeat = (n: number, p: PhaseName): PhaseName[] => Array.from({ length: n }, () => p);
+
+function benchmark(overrides: Partial<VolumeInput> = {}): VolumeInput {
+  return {
+    phases: [...repeat(6, 'build'), ...repeat(2, 'peak'), 'taper'],
+    distance: '10k',
+    level: 4,
+    style: { volume: 'progressive', difficulty: 'challenging' },
+    injuryHistory: false,
+    startVolumeS: 0.9 * 34 * benchPace,
+    longestRunS: 11 * benchPace,
+    conversionPace: benchPace,
+    ...overrides,
+  };
+}
+
+describe('volumeCurve (benchmark inputs)', () => {
+  const weeks = volumeCurve(benchmark());
+  const week = (n: number) => at(weeks, n - 1);
+
+  it('grows loaded weeks by at most 11% each', () => {
+    expect(week(2).targetS / week(1).targetS).toBeLessThanOrEqual(1.11);
+    expect(week(3).targetS / week(2).targetS).toBeLessThanOrEqual(1.11);
+  });
+
+  it('cuts back the fourth week to 70-75% of the third', () => {
+    expect(week(4).isCutback).toBe(true);
+    expect(week(4).targetS / week(3).targetS).toBeGreaterThanOrEqual(0.7);
+    expect(week(4).targetS / week(3).targetS).toBeLessThanOrEqual(0.75);
+  });
+
+  it('uses a lighter cutback of 80-90% right before the taper', () => {
+    expect(week(8).isCutback).toBe(true);
+    expect(week(8).targetS / week(7).targetS).toBeGreaterThanOrEqual(0.8);
+    expect(week(8).targetS / week(7).targetS).toBeLessThanOrEqual(0.9);
+  });
+
+  it('tapers to 45-60% of the peak week', () => {
+    const max = Math.max(...weeks.map((w) => w.targetS));
+    expect(week(9).targetS / max).toBeGreaterThanOrEqual(0.45);
+    expect(week(9).targetS / max).toBeLessThanOrEqual(0.6);
+    expect(week(9).isCutback).toBe(false);
+  });
+
+  it('peaks at 1.2-1.5 times week 1', () => {
+    const max = Math.max(...weeks.map((w) => w.targetS));
+    expect(max / week(1).targetS).toBeGreaterThanOrEqual(1.2);
+    expect(max / week(1).targetS).toBeLessThanOrEqual(1.5);
+  });
+
+  it('peaks the long run at 15-18 km', () => {
+    const peak = Math.max(...weeks.map((w) => w.longRunS));
+    expect(km(peak)).toBeGreaterThanOrEqual(15);
+    expect(km(peak)).toBeLessThanOrEqual(18);
+  });
+
+  it('never makes a long run more than 42% of its week', () => {
+    for (const w of weeks) expect(w.longRunS).toBeLessThanOrEqual(0.42 * w.targetS + 1e-6);
+  });
+
+  it('caps the first long run at the longest recent run', () => {
+    expect(week(1).longRunS).toBeLessThanOrEqual(11 * benchPace + 1e-6);
+  });
+
+  it('has no long run in the final taper week', () => {
+    expect(week(9).longRunS).toBe(0);
+  });
+
+  it('shortens the long run in a cutback week to 60% of the last loaded one', () => {
+    expect(week(4).longRunS).toBeCloseTo(0.6 * week(3).longRunS, 6);
+  });
+});
+
+describe('volumeCurve growth', () => {
+  const total = (o: Partial<VolumeInput>) => at(volumeCurve(benchmark(o)), 2).targetS;
+
+  it('grows steady plans slower than progressive plans', () => {
+    const steady = total({ style: { volume: 'steady', difficulty: 'balanced' } });
+    expect(steady).toBeLessThan(total({}));
+  });
+
+  it('lowers growth with injury history', () => {
+    expect(total({ injuryHistory: true })).toBeLessThan(total({}));
+  });
+
+  it('caps growth at the level maximum', () => {
+    const weeks = volumeCurve(benchmark({ level: 1 }));
+    expect(at(weeks, 1).targetS / at(weeks, 0).targetS).toBeLessThanOrEqual(1.06 + 1e-9);
+  });
+});
+
+describe('volumeCurve caps and special weeks', () => {
+  it('never exceeds 150 minutes for a level 2 marathon runner at VDOT 25', () => {
+    const pace = paceAtFraction(25, 0.7);
+    const weeks = volumeCurve({
+      phases: [...repeat(3, 'base'), ...repeat(10, 'build'), ...repeat(3, 'taper')],
+      distance: 'marathon',
+      level: 2,
+      style: { volume: 'progressive', difficulty: 'balanced' },
+      injuryHistory: false,
+      startVolumeS: 20 * pace,
+      conversionPace: pace,
+    });
+    expect(weeks).toHaveLength(16);
+    for (const w of weeks) expect(w.longRunS).toBeLessThanOrEqual(150 * 60);
+  });
+
+  it('holds a base plan flat at the ceiling and keeps the 3:1 cutbacks', () => {
+    const ceilingS = 4 * 3600;
+    const weeks = volumeCurve({
+      phases: repeat(12, 'base'),
+      level: 3,
+      style: { volume: 'progressive', difficulty: 'balanced' },
+      injuryHistory: false,
+      startVolumeS: 3.5 * 3600,
+      ceilingS,
+    });
+    expect(weeks.map((w) => w.isCutback)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i % 4 === 3),
+    );
+    for (const w of weeks.filter((w) => !w.isCutback).slice(2))
+      expect(w.targetS).toBeCloseTo(ceilingS, 6);
+    expect(at(weeks, 3).targetS).toBeCloseTo(0.72 * ceilingS, 6);
+  });
+
+  it('skips the distance caps when no conversion pace is given', () => {
+    const noPace = benchmark();
+    delete noPace.conversionPace;
+    const weeks = volumeCurve(noPace);
+    expect(weeks).toHaveLength(9);
+    expect(weeks.every((w) => w.targetS > 0)).toBe(true);
+  });
+
+  it('sets recovery weeks to 45% of the start volume with no long run or cutback', () => {
+    const weeks = volumeCurve({ ...benchmark(), phases: repeat(5, 'recovery') });
+    for (const w of weeks) {
+      expect(w.targetS).toBeCloseTo(0.45 * benchmark().startVolumeS, 6);
+      expect(w.longRunS).toBe(0);
+      expect(w.isCutback).toBe(false);
+    }
+  });
+
+  it('scales a three-week taper from the last loaded week', () => {
+    const weeks = volumeCurve(
+      benchmark({ phases: [...repeat(3, 'build'), ...repeat(3, 'taper')] }),
+    );
+    const last = at(weeks, 2);
+    expect(at(weeks, 3).targetS).toBeCloseTo(0.8 * last.targetS, 6);
+    expect(at(weeks, 4).longRunS).toBeCloseTo(0.65 * last.longRunS, 6);
+    expect(at(weeks, 5).longRunS).toBe(0);
+  });
+
+  it.each(['leadIn', 'runWalk'] as const)('rejects %s weeks', (phase) => {
+    expect(() => volumeCurve(benchmark({ phases: [phase, 'build'] }))).toThrow(InvalidRequestError);
+  });
+});
