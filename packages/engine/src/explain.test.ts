@@ -33,7 +33,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   RUN_WALK_WEEK: { code: 'RUN_WALK_WEEK', params: { row: 3 } },
   VOLUME_LIMITED_BY_RUNS: { code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 4 } },
   RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3 } },
-  TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED' },
+  TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
   START_VOLUME_RAISED: { code: 'START_VOLUME_RAISED', params: { fromKm: 4.5, toKm: 7.5 } },
   QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1 } },
 };

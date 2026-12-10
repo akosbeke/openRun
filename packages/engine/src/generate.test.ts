@@ -393,7 +393,7 @@ describe('generatePlan', () => {
       w.sessions.filter((s) => s.kind === 'run' && s.templateId === 'time-trial-5k'),
     );
     expect(trials).toEqual([]);
-    expect(plan.warnings).toContainEqual({ code: 'TIME_TRIAL_SKIPPED' });
+    expect(plan.warnings).toContainEqual({ code: 'TIME_TRIAL_SKIPPED', params: { week: 3 } });
   });
 
   describe('time trial placement', () => {
@@ -426,7 +426,7 @@ describe('generatePlan', () => {
 
     it('is skipped when no eligible week can hold it', () => {
       expect(timeTrialWeek(frames, profile, () => false)).toEqual({
-        skipped: { code: 'TIME_TRIAL_SKIPPED' },
+        skipped: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
       });
     });
   });
@@ -863,7 +863,70 @@ describe('generatePlan for plans without a race', () => {
         fitness: { results: [] },
         base: { ceilingKm: 5 },
       } as const;
+      const plan2 = generatePlan(twoRuns);
+      const { profile } = buildProfile(validateRequest(twoRuns));
+      // One rounding step of a time-planned week, in metres at the conversion pace
+      const stepM = (300 / (profile.conversionPace ?? 1)) * 1000;
+      for (const w of plan2.weeks) {
+        expect(w.plannedDistanceM ?? 0).toBeLessThanOrEqual(5000 + stepM);
+        const long = runsOf(w).find((s) => getTemplate(s.templateId).role === 'long');
+        // The long run rounds up by up to half a step (150 s), as checkPlan allows
+        const share = ((long?.estimatedDurationS ?? 150) - 150) / w.plannedDurationS;
+        expect(share).toBeLessThanOrEqual(LEVEL_LIMITS[1].longRunShareCap + 0.02);
+      }
+    });
+
+    it('holds a 2-run plan whose variants would otherwise overrun their target', () => {
+      // Hill sprints ran 100 s over a 3000 s target, so week 6 grew from 4200 s to 4900 s
+      const twoRuns = {
+        ...request,
+        runner: {
+          ...bench.runner,
+          level: 2,
+          runsPerWeek: 2,
+          availableDays: ['wed', 'sat'],
+          longRunDay: 'sat',
+        },
+        fitness: { ...bench.fitness, weeklyVolumeKm: 10 },
+        style: { ...bench.style, volume: 'progressive' },
+        base: { ceilingKm: 15 },
+      } as const;
       expect(() => generatePlan(twoRuns)).not.toThrow();
+    });
+
+    it('keeps the time trial in every cutback week of a 2-run plan', () => {
+      const twoRuns = generatePlan({
+        ...request,
+        runner: {
+          ...bench.runner,
+          runsPerWeek: 2,
+          availableDays: ['wed', 'sat'],
+          longRunDay: 'sat',
+        },
+      });
+      const cutbacks = twoRuns.weeks.filter((w) => w.isCutback);
+      expect(cutbacks.map((w) => w.index)).toEqual([4, 8, 12]);
+      for (const w of cutbacks) {
+        expect(runsOf(w).some((s) => s.templateId === 'time-trial-5k')).toBe(true);
+      }
+    });
+
+    it('drops easy runs to make room for the time trial in a 5-run plan', () => {
+      const fiveRuns = generatePlan({
+        ...request,
+        runner: {
+          ...bench.runner,
+          level: 3,
+          runsPerWeek: 5,
+          availableDays: ['mon', 'tue', 'thu', 'sat', 'sun'],
+          longRunDay: 'sun',
+        },
+        fitness: { results: [] },
+      });
+      for (const w of fiveRuns.weeks.filter((x) => x.isCutback)) {
+        expect(runsOf(w).some((s) => s.templateId === 'time-trial-5k')).toBe(true);
+      }
+      expect(fiveRuns.warnings.some((r) => r.code === 'TIME_TRIAL_SKIPPED')).toBe(false);
     });
 
     it('extends an open-ended plan to a longer horizon', () => {
@@ -938,6 +1001,35 @@ describe('generatePlan for plans without a race', () => {
       // Week 1 rests Monday to Wednesday, so it holds four days' worth of the weekly volume
       const [week1, week2] = plan.weeks as [Week, Week];
       expect(Math.abs(week1.plannedDurationS - (week2.plannedDurationS * 4) / 7)).toBeLessThan(450);
+    });
+
+    it('tells the runner when the run days cannot hold the recovery share', () => {
+      const big = generatePlan({
+        ...request('marathon'),
+        runner: {
+          ...bench.runner,
+          level: 1,
+          runsPerWeek: 2,
+          availableDays: ['tue', 'sat'],
+          longRunDay: 'sat',
+        },
+        fitness: { ...bench.fitness, weeklyVolumeKm: 150 },
+      });
+      expect(big.warnings).toContainEqual({
+        code: 'VOLUME_LIMITED_BY_RUNS',
+        params: { runsPerWeek: 2 },
+      });
+    });
+
+    it('leaves out a lead-in that falls entirely on the rest days', () => {
+      // A Saturday marathon recovered from Sunday: the Sunday lead-in is a rest day
+      const saturday = generatePlan({
+        ...request('marathon'),
+        startDate: '2027-01-24',
+        recoveringFrom: { distance: 'marathon', date: '2027-01-23' },
+      });
+      expect(saturday.weeks[0]?.index).toBe(1);
+      expect(saturday.weeks[0]?.startDate).toBe('2027-01-25');
     });
 
     it('keeps strength to light core and upper-body work', () => {

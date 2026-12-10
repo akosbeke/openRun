@@ -77,7 +77,12 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
 
   return phases.map((phase, i): WeekVolume => {
     if (phase === 'recovery') {
-      return { targetS: RECOVERY_FACTOR * startVolumeS, longRunS: 0, isCutback: false };
+      // No long run: the whole week is the other runs
+      const targetS = RECOVERY_FACTOR * startVolumeS;
+      const cap = input.otherRunsCapS;
+      return cap !== undefined && targetS > cap
+        ? { targetS: cap, longRunS: 0, isCutback: false, limitedByRuns: true }
+        : { targetS, longRunS: 0, isCutback: false };
     }
 
     if (phase === 'taper') {

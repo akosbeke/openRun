@@ -73,11 +73,14 @@ function weekEnd(plan: Plan, w: Week): IsoDate {
 
 const checkDates: Check = (plan) => {
   const [first] = plan.weeks;
-  if (first && first.startDate !== plan.request.startDate) {
-    fail('dates', 0, `week 0 starts ${first.startDate}, not on the plan start`);
+  const start = plan.request.startDate;
+  // Week 1 starts on the first Monday from the start date; an optional lead-in week 0 before it
+  const firstMonday = mondayOf(addDays(start, 6));
+  const firstIndex = first?.index === 0 && start !== firstMonday ? 0 : 1;
+  const expectedStart = firstIndex === 0 ? start : firstMonday;
+  if (first && first.startDate !== expectedStart) {
+    fail('dates', 0, `week ${first.index} starts ${first.startDate}, not on the plan start`);
   }
-  // Without a lead-in week (a Monday start) the first week is week 1
-  const firstIndex = weekdayOf(plan.request.startDate) === 'mon' ? 1 : 0;
   let previous: Session | undefined;
   plan.weeks.forEach((w, i) => {
     if (w.index !== i + firstIndex) {

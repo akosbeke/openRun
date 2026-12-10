@@ -50,6 +50,13 @@ describe('volumeCurve capped by run count', () => {
     expect(at(weeks, 8).targetS).toBeCloseTo(0.5 * last.targetS, 6);
   });
 
+  it('caps recovery weeks at what the runs can hold, and flags them', () => {
+    const recovery = volumeCurve(
+      benchmark({ phases: repeat(2, 'recovery'), startVolumeS: 30000, otherRunsCapS: 5000 }),
+    );
+    for (const w of recovery) expect(w).toMatchObject({ targetS: 5000, limitedByRuns: true });
+  });
+
   it('leaves an uncapped curve unflagged', () => {
     expect(volumeCurve(benchmark()).some((w) => w.limitedByRuns)).toBe(false);
   });

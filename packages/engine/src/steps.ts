@@ -127,6 +127,12 @@ function sizedGoal(input: SessionInput, zone: Zone, seconds: number): StepGoal {
   return distanceGoal(roundTo(metres, GOAL_ROUNDING.distanceM));
 }
 
+// The easy remainder of a session with reps, unrounded so the session fills its target exactly
+function exactGoal(input: SessionInput, seconds: number): StepGoal {
+  if (input.profile.planBy === 'time') return timeGoal(Math.round(seconds));
+  return distanceGoal(Math.round((seconds / requirePace(input.profile, 'E')) * 1000));
+}
+
 // The length of one rounding step of an easy run, in seconds
 export function easyStepS(profile: Profile): number {
   return profile.planBy === 'time'
@@ -219,7 +225,7 @@ function mainBlocks(input: SessionInput): Draft[] {
         throw unsupported(template, 'does not fit the session time');
       }
       return [
-        { repeat: 1, pieces: [piece(input, 'run', 'E', sizedGoal(input, 'E', easyS))] },
+        { repeat: 1, pieces: [piece(input, 'run', 'E', exactGoal(input, easyS))] },
         repBlock(
           count,
           piece(input, 'run', p.zone, timeGoal(p.repS)),

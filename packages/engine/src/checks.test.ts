@@ -274,6 +274,13 @@ describe('checkPlan', () => {
     expect(() => checkPlan(noLeadIn)).not.toThrow();
   });
 
+  it('accepts a mid-week start without its lead-in week, from the next Monday', () => {
+    const plan = buildPlan();
+    expect(() => checkPlan({ ...plan, weeks: plan.weeks.slice(1) })).not.toThrow();
+    const late = { ...plan, weeks: plan.weeks.slice(2).map((w) => ({ ...w, index: w.index - 1 })) };
+    expect(failure(late).rule).toBe('dates');
+  });
+
   it('rejects week indexes that skip a week', () => {
     const plan = buildPlan();
     const skipped = {

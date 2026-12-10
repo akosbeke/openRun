@@ -176,11 +176,24 @@ describe('buildRunSession: other shapes', () => {
     const s = build('easy-strides', { targetS: 2400, profile: timeProfile });
     expect(s.warmup).toBeUndefined();
     const [easy, strides] = s.blocks;
-    expect(easy?.steps[0]?.goal).toEqual({ type: 'time', seconds: 1800 });
+    expect(easy?.steps[0]?.goal).toEqual({ type: 'time', seconds: 1760 });
     expect(strides?.repeat).toBe(8);
     expect(strides?.steps[0]?.goal).toEqual({ type: 'time', seconds: 20 });
     expect(strides?.steps[0]?.target.pace?.fast).toBeCloseTo(paces.repetition - 10, 5);
     expect(strides?.steps[1]?.kind).toBe('recover');
+  });
+
+  it('fills strides and hill sprints exactly to the session time', () => {
+    for (const id of ['easy-strides', 'hill-sprints'] as const) {
+      for (const progress of [0, 0.5, 1]) {
+        expect(
+          build(id, { targetS: 3000, progress, profile: timeProfile }).estimatedDurationS,
+        ).toBe(3000);
+        expect(
+          Math.abs(build(id, { targetS: 3000, progress }).estimatedDurationS - 3000),
+        ).toBeLessThanOrEqual(2);
+      }
+    }
   });
 
   it('rejects strides that do not fit the session time', () => {
