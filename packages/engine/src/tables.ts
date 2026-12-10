@@ -1,4 +1,4 @@
-import type { Level, PhaseName, Purpose, StandardDistance } from './types.js';
+import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -204,3 +204,32 @@ export const QUALITY_PURPOSE_ROTATION: Partial<Record<PhaseName, readonly Purpos
 
 // Plain long runs for the first weeks, before variants start rotating.
 export const EARLY_LONG_RUN_WEEKS = 2;
+
+// Step effort (1-5) by pace zone; 'effort' zones have no pace, 'rest' is a recovery jog or walk.
+export const EFFORT_BY_ZONE = { E: 2, M: 3, T: 4, I: 5, R: 5, effort: 3, rest: 1 } as const;
+// Hard steps get a pace window of the zone pace plus or minus this many s/km.
+export const PACE_WINDOW_S = 10;
+// Templates on a gradient: pace is meaningless there, so they carry effort and heart rate only.
+export const GRADIENT_TEMPLATES: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
+// Rounding of session-level goals: time in seconds, distance in metres.
+export const GOAL_ROUNDING = { timeS: 300, distanceM: 500 } as const;
+// Rep-style main sets are sized in whole minutes.
+export const MAIN_SET_ROUNDING_S = 60;
+// Duration estimate for a distance step when the profile has no paces (time trial without VDOT).
+export const FALLBACK_PACE_S_PER_KM = 360;
+export const TIME_TRIAL_DISTANCE_M = 5000;
+
+// Warm-up and cool-down of quality sessions; they grow with the main set.
+export const WARMUP = {
+  distance: {
+    baseM: 1500,
+    perChunkM: 500,
+    chunkS: 1200,
+    maxM: 3000,
+    roundM: 100,
+    cooldownM: 1000,
+    longCooldownM: 2000,
+    longMainS: 1800,
+  },
+  time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
+} as const;

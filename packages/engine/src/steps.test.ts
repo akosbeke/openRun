@@ -1,0 +1,317 @@
+import { InvalidRequestError } from './errors.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { getTemplate } from './library.js';
+import { buildProfile } from './profile.js';
+import { buildRunSession, sessionId } from './steps.js';
+import type { Profile, RunSession, Step, TemplateId } from './types.js';
+import { predictRaceTimeS } from './vdot.js';
+
+const { profile } = buildProfile(benchmarkRequest());
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('expected a value');
+  return value;
+}
+
+const paces = must(profile.paces);
+const conversionPace = must(profile.conversionPace);
+const timeProfile: Profile = { ...profile, planBy: 'time' };
+const runWalkProfile: Profile = { vdotEstimated: false, planBy: 'time' };
+
+function build(
+  id: TemplateId,
+  over: { progress?: number; isCutback?: boolean; targetS?: number; profile?: Profile } = {},
+): RunSession {
+  return buildRunSession({
+    template: getTemplate(id),
+    date: '2026-12-01',
+    slot: 0,
+    targetS: over.targetS ?? 2400,
+    progress: over.progress ?? 1,
+    isCutback: over.isCutback ?? false,
+    profile: over.profile ?? profile,
+    why: [],
+  });
+}
+
+function allSteps(s: RunSession): Step[] {
+  return [
+    ...(s.warmup ? [s.warmup] : []),
+    ...s.blocks.flatMap((b) => b.steps),
+    ...(s.cooldown ? [s.cooldown] : []),
+  ];
+}
+
+describe('sessionId', () => {
+  it('joins date, kind and slot', () => {
+    expect(sessionId('2026-12-01', 'run', 1)).toBe('2026-12-01-run-1');
+  });
+});
+
+describe('buildRunSession: reps', () => {
+  it('builds kilometre intervals with warm-up, pace window, walk recovery and cool-down', () => {
+    const s = build('intervals-1000');
+    expect(s.warmup?.goal.type).toBe('distance');
+    const warm = s.warmup?.goal.type === 'distance' ? s.warmup.goal.metres : 0;
+    expect(warm).toBeGreaterThanOrEqual(2000);
+    expect(warm).toBeLessThanOrEqual(3000);
+    const [block] = s.blocks;
+    expect(block?.repeat).toBeGreaterThanOrEqual(4);
+    const [rep, rest] = must(block).steps;
+    expect(rep?.goal).toEqual({ type: 'distance', metres: 1000 });
+    expect(rep?.target.pace?.fast).toBeCloseTo(paces.interval - 10, 5);
+    expect(rep?.target.pace?.slow).toBeCloseTo(paces.interval + 10, 5);
+    expect(rest?.kind).toBe('walk');
+    expect(rest?.goal).toEqual({ type: 'time', seconds: 120 });
+    expect(rest?.target.effort).toBe(1);
+    expect(s.cooldown?.goal).toEqual({ type: 'distance', metres: 2000 });
+    expect(s.effort).toBe(5);
+    expect(s.quality).toBe(true);
+  });
+
+  it('interpolates the rep count with progress and uses the minimum in cutback weeks', () => {
+    expect(build('intervals-1000', { progress: 0 }).blocks[0]?.repeat).toBe(3);
+    expect(build('intervals-1000', { progress: 1 }).blocks[0]?.repeat).toBe(6);
+    expect(build('intervals-1000', { progress: 1, isCutback: true }).blocks[0]?.repeat).toBe(3);
+  });
+
+  it('uses a jog recovery when the template does not walk', () => {
+    const rest = build('fartlek-structured', { profile: timeProfile }).blocks[0]?.steps[1];
+    expect(rest?.kind).toBe('recover');
+    expect(rest?.target.effort).toBe(1);
+    expect(rest?.target.pace).toBeUndefined();
+  });
+
+  it('uses time goals for time-defined reps', () => {
+    const rep = build('intervals-3min').blocks[0]?.steps[0];
+    expect(rep?.goal).toEqual({ type: 'time', seconds: 180 });
+  });
+
+  it('rejects distance-only reps for a time planner', () => {
+    expect(() => build('intervals-1000', { profile: timeProfile })).toThrow(InvalidRequestError);
+  });
+
+  it('uses time-based warm-up and cool-down for a time planner', () => {
+    const s = build('intervals-3min', { profile: timeProfile });
+    expect(s.warmup?.goal.type).toBe('time');
+    expect(s.cooldown?.goal).toEqual({ type: 'time', seconds: 600 });
+    const warmS = s.warmup?.goal.type === 'time' ? s.warmup.goal.seconds : 0;
+    expect(warmS).toBeGreaterThanOrEqual(600);
+    expect(warmS).toBeLessThanOrEqual(1200);
+  });
+});
+
+describe('buildRunSession: other shapes', () => {
+  it('lays out a ladder as one block of rungs with recoveries between', () => {
+    const [block] = build('pyramid').blocks;
+    expect(block?.repeat).toBe(1);
+    const goals = must(block).steps.map((st) => st.goal);
+    expect(goals).toHaveLength(9);
+    expect(goals[0]).toEqual({ type: 'distance', metres: 400 });
+    expect(goals[2]).toEqual({ type: 'distance', metres: 800 });
+    expect(goals[4]).toEqual({ type: 'distance', metres: 1200 });
+    expect(goals[8]).toEqual({ type: 'distance', metres: 400 });
+    expect(block?.steps[1]?.kind).toBe('walk');
+  });
+
+  it('rejects a ladder for a time planner', () => {
+    expect(() => build('pyramid', { profile: timeProfile })).toThrow(InvalidRequestError);
+  });
+
+  it('puts a threshold block before interval reps with jog recoveries', () => {
+    const s = build('threshold-speed');
+    const [tempo, reps] = s.blocks;
+    expect(tempo?.repeat).toBe(1);
+    expect(tempo?.steps[0]?.goal).toEqual({ type: 'time', seconds: 1200 });
+    expect(tempo?.steps[0]?.target.pace?.fast).toBeCloseTo(paces.threshold - 10, 5);
+    expect(reps?.repeat).toBe(6);
+    expect(reps?.steps[0]?.goal).toEqual({ type: 'time', seconds: 60 });
+    expect(reps?.steps[0]?.target.pace?.fast).toBeCloseTo(paces.interval - 10, 5);
+    expect(reps?.steps[1]?.kind).toBe('recover');
+  });
+
+  it('builds a continuous main step sized by progress', () => {
+    const lo = build('tempo-continuous', { progress: 0 }).blocks[0]?.steps[0];
+    const hi = build('tempo-continuous', { progress: 1 }).blocks[0]?.steps[0];
+    expect(lo?.goal).toEqual({ type: 'time', seconds: 1200 });
+    expect(hi?.goal).toEqual({ type: 'time', seconds: 2400 });
+    expect(hi?.target.effort).toBe(4);
+  });
+
+  it('splits a mixed session by share, in metres for a distance planner', () => {
+    const s = build('progression', { targetS: 3000 });
+    expect(s.warmup?.target.effort).toBe(2);
+    const steps = s.blocks.flatMap((b) => b.steps);
+    expect(steps.map((st) => st.target.effort)).toEqual([2, 3, 4]);
+    for (const st of steps) {
+      expect(st.goal.type).toBe('distance');
+      if (st.goal.type === 'distance') expect(st.goal.metres % 500).toBe(0);
+    }
+    expect(steps[0]?.target.paceCeiling).toBe(paces.easyCeiling);
+  });
+
+  it('splits a mixed session in 5 minute steps for a time planner', () => {
+    const steps = build('long-progressive', { targetS: 5400, profile: timeProfile }).blocks.flatMap(
+      (b) => b.steps,
+    );
+    expect(steps.map((st) => st.goal)).toEqual([
+      { type: 'time', seconds: 4200 },
+      { type: 'time', seconds: 1500 },
+    ]);
+  });
+
+  it('puts strides after an easy step that fills the remaining time', () => {
+    const s = build('easy-strides', { targetS: 2400, profile: timeProfile });
+    expect(s.warmup).toBeUndefined();
+    const [easy, strides] = s.blocks;
+    expect(easy?.steps[0]?.goal).toEqual({ type: 'time', seconds: 1800 });
+    expect(strides?.repeat).toBe(8);
+    expect(strides?.steps[0]?.goal).toEqual({ type: 'time', seconds: 20 });
+    expect(strides?.steps[0]?.target.pace?.fast).toBeCloseTo(paces.repetition - 10, 5);
+    expect(strides?.steps[1]?.kind).toBe('recover');
+  });
+
+  it('rejects strides that do not fit the session time', () => {
+    expect(() => build('easy-strides', { targetS: 600, profile: timeProfile })).toThrow(
+      InvalidRequestError,
+    );
+  });
+
+  it('gives hill reps effort and heart rate only', () => {
+    for (const id of ['hill-repeats', 'hill-sprints'] as const) {
+      for (const st of allSteps(build(id, { targetS: 2400 }))) {
+        expect(st.target.pace).toBeUndefined();
+        expect(st.target.paceCeiling).toBeUndefined();
+      }
+    }
+    expect(build('hill-repeats').effort).toBe(5);
+  });
+
+  it('gives effort-zone templates effort-based targets without pace', () => {
+    const s = build('fartlek-light', { profile: timeProfile });
+    for (const st of allSteps(s)) expect(st.target.pace).toBeUndefined();
+    expect(s.blocks[0]?.steps[0]?.target.effort).toBe(3);
+  });
+
+  it('builds a 5K time trial at the predicted race pace', () => {
+    const s = build('time-trial-5k');
+    const [main] = must(s.blocks[0]).steps;
+    const racePace = predictRaceTimeS(must(profile.vdot), 5000) / 5;
+    expect(main?.goal).toEqual({ type: 'distance', metres: 5000 });
+    expect(main?.target.pace?.fast).toBeCloseTo(racePace - 10, 5);
+    expect(main?.target.pace?.slow).toBeCloseTo(racePace + 10, 5);
+    expect(main?.target.effort).toBe(5);
+    expect(s.warmup).toBeDefined();
+    expect(s.cooldown).toBeDefined();
+  });
+
+  it('builds a 5K time trial with effort only when there is no VDOT', () => {
+    const s = build('time-trial-5k', { profile: runWalkProfile });
+    expect(JSON.stringify(s)).not.toContain('"pace');
+    expect(s.blocks[0]?.steps[0]?.target.effort).toBe(5);
+  });
+});
+
+describe('buildRunSession: easy and long runs', () => {
+  it('builds a single easy step in metres for a distance planner', () => {
+    const s = build('easy', { targetS: 8 * conversionPace });
+    expect(s.warmup).toBeUndefined();
+    expect(s.cooldown).toBeUndefined();
+    expect(s.blocks).toHaveLength(1);
+    const [step] = must(s.blocks[0]).steps;
+    expect(step?.goal).toEqual({ type: 'distance', metres: 8000 });
+    expect(step?.target.paceCeiling).toBeCloseTo(364, -1);
+    expect(step?.target.paceCeiling).toBe(paces.easyCeiling);
+    expect(step?.target.pace).toBeUndefined();
+    expect(step?.target.effort).toBe(2);
+    expect(s.quality).toBe(false);
+  });
+
+  it('rounds time to 5 minutes for a time planner', () => {
+    const s = build('easy', { targetS: 37 * 60, profile: timeProfile });
+    expect(s.blocks[0]?.steps[0]?.goal).toEqual({ type: 'time', seconds: 2100 });
+  });
+});
+
+describe('buildRunSession: targets and metadata', () => {
+  it('gives every step a heart-rate zone when zones exist', () => {
+    expect(profile.hrZones).toBeDefined();
+    const s = build('intervals-1000');
+    for (const st of allSteps(s)) expect(st.target.hrZone).toBe(st.target.effort);
+  });
+
+  it('leaves out heart-rate zones when none exist', () => {
+    const noHr: Profile = { ...profile };
+    delete (noHr as { hrZones?: unknown }).hrZones;
+    for (const st of allSteps(build('intervals-1000', { profile: noHr }))) {
+      expect(st.target.hrZone).toBeUndefined();
+    }
+  });
+
+  it('writes no pace fields for a profile without paces', () => {
+    for (const id of ['easy', 'easy-strides', 'tempo-continuous', 'progression'] as const) {
+      expect(JSON.stringify(build(id, { profile: runWalkProfile }))).not.toContain('"pace');
+    }
+  });
+
+  it('copies template fields and passes why through', () => {
+    const why = [{ code: 'X', params: {} }];
+    const s = buildRunSession({
+      template: getTemplate('cruise-1k'),
+      date: '2026-12-01',
+      slot: 2,
+      targetS: 2400,
+      progress: 0.5,
+      isCutback: false,
+      profile,
+      why,
+    });
+    expect(s).toMatchObject({
+      kind: 'run',
+      id: '2026-12-01-run-2',
+      date: '2026-12-01',
+      templateId: 'cruise-1k',
+      name: 'Cruise kilometres',
+      purpose: 'threshold',
+      quality: true,
+      effort: 4,
+      why,
+    });
+  });
+
+  it('is deterministic', () => {
+    expect(build('intervals-800')).toEqual(build('intervals-800'));
+  });
+
+  it('rejects progress outside 0..1', () => {
+    expect(() => build('easy', { progress: 1.5 })).toThrow(InvalidRequestError);
+  });
+});
+
+describe('buildRunSession: estimates', () => {
+  it('sums time steps and repeats', () => {
+    const s = build('tempo-continuous', { profile: timeProfile });
+    const main = 2400;
+    const warm = s.warmup?.goal.type === 'time' ? s.warmup.goal.seconds : 0;
+    expect(s.estimatedDurationS).toBe(warm + main + 600);
+  });
+
+  it('estimates distance steps at zone pace and sets distance when paces exist', () => {
+    const s = build('easy', { targetS: 8 * conversionPace });
+    expect(s.estimatedDurationS).toBe(Math.round(8 * conversionPace));
+    expect(s.estimatedDistanceM).toBe(8000);
+  });
+
+  it('counts repeats and hard-pace durations', () => {
+    const s = build('intervals-1000', { progress: 0 });
+    const warm = s.warmup?.goal.type === 'distance' ? s.warmup.goal.metres : 0;
+    const expected = (warm / 1000) * conversionPace + 3 * (paces.interval + 120) + conversionPace;
+    expect(s.estimatedDurationS).toBeCloseTo(expected, 0);
+    expect(s.estimatedDistanceM).toBeGreaterThan(warm + 3000 + 1000);
+  });
+
+  it('omits the distance estimate without paces', () => {
+    const s = build('tempo-continuous', { profile: runWalkProfile });
+    expect(s.estimatedDistanceM).toBeUndefined();
+    expect(s.estimatedDurationS).toBeGreaterThan(0);
+  });
+});
