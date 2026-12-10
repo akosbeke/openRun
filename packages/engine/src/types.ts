@@ -141,6 +141,7 @@ export interface ReasonParams {
   readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
   readonly RUNS_REDUCED: { readonly from: number; readonly to: number };
   readonly TIME_TRIAL_SKIPPED: undefined;
+  readonly START_VOLUME_RAISED: { readonly fromKm: number; readonly toKm: number };
   readonly QUALITY_FIT_TO_WEEK: { readonly from: number; readonly to: number };
 }
 export type ReasonCode = keyof ReasonParams;

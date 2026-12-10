@@ -88,14 +88,30 @@ function otherRunsCapS(req: RaceRequest): number {
   return quality * QUALITY_CAPACITY_S + (others - quality) * MAX_EASY_RUN_S[level];
 }
 
-function statedStartVolumeS(req: RaceRequest, conversionPace: number): number {
-  const limits = LEVEL_LIMITS[req.runner.level];
+// The stated or default start volume, raised to what the week's runs need at the easy floor
+function statedStartVolume(
+  req: RaceRequest,
+  conversionPace: number,
+): { startS: number; reasons: Reason[] } {
+  const { level, runsPerWeek } = req.runner;
+  const limits = LEVEL_LIMITS[level];
   const current = req.fitness.weeklyVolumeKm;
   const km =
     current === undefined
       ? limits.defaultStartKm
       : Math.min(START_VOLUME_FACTOR * current, limits.startCapKm);
-  return km * conversionPace;
+  const floorS = runsPerWeek * MIN_EASY_RUN_S[level];
+  if (km * conversionPace >= floorS) return { startS: km * conversionPace, reasons: [] };
+  const toKm = (n: number) => Math.round(n * 10) / 10;
+  return {
+    startS: floorS,
+    reasons: [
+      {
+        code: 'START_VOLUME_RAISED',
+        params: { fromKm: toKm(km), toKm: toKm(floorS / conversionPace) },
+      },
+    ],
+  };
 }
 
 // Days of the week starting weekStart fixed by the race: the race itself, rest after it and on
@@ -585,9 +601,14 @@ function generateRacePlan(req: RaceRequest): Plan {
 
   // After run/walk weeks, volume picks up where the last run/walk week left off
   const lastRunWalk = frames[offset - 1];
-  const startVolumeS = lastRunWalk
-    ? runWalkSessions(req, profile, lastRunWalk).reduce((sum, s) => sum + s.estimatedDurationS, 0)
-    : statedStartVolumeS(req, conversionPace);
+  const stated = lastRunWalk ? undefined : statedStartVolume(req, conversionPace);
+  if (stated) layoutReasons.push(...stated.reasons);
+  const startVolumeS =
+    stated?.startS ??
+    runWalkSessions(req, profile, frames[offset - 1] as WeekFrame).reduce(
+      (sum, s) => sum + s.estimatedDurationS,
+      0,
+    );
   const curve = volumeCurve({
     phases: runningPhases,
     distance: nearestStandard(req.race.distance),

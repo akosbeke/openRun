@@ -17,7 +17,17 @@ import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
 import { LEVEL_LIMITS, MAX_EASY_RUN_S, MIN_EASY_RUN_S } from './tables.js';
 import { validateRequest } from './validate.js';
-import type { Level, PlanRequest, Reason, RunSession, Week, Weekday } from './types.js';
+import type {
+  IsoDate,
+  Level,
+  PhaseName,
+  PlanRequest,
+  Reason,
+  RunSession,
+  Week,
+  Weekday,
+} from './types.js';
+import type { WeekVolume } from './volumes.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest() as RaceRequest;
@@ -572,58 +582,70 @@ describe('generatePlan', () => {
       expect(runsOf(plan.weeks[9] as Week)).toHaveLength(3);
     });
 
-    it('drops a run when the floors would overshoot the week by more than half a rounding step', () => {
-      // Week 5: 3616 s, long 1351 s; three 900 s runs would make 4200 s
-      const plan = generatePlan(
-        shaped(
-          1,
-          ['mon', 'tue', 'thu', 'sat'],
-          'sat',
-          { results: result5k(1500) },
-          {
-            date: '2027-02-22',
-            distance: '5k',
-            elevation: 'flat',
-          },
-        ),
-      );
-      expect(runsOf(plan.weeks[4] as Week)).toHaveLength(3);
-    });
-
-    it('keeps an easy run beside the long run when a week shrinks to two runs', () => {
+    it('raises a start volume below what the runs need at the easy floor, and says so', () => {
       const plan = generatePlan(
         shaped(
           4,
           ['tue', 'thu', 'sat'],
           'sat',
-          { results: [], weeklyVolumeKm: 10 },
+          { results: [], weeklyVolumeKm: 5 },
           {
-            date: '2027-02-08',
-            distance: 'half',
-            elevation: 'flat',
-          },
-        ),
-      );
-      const week10 = runsOf(plan.weeks[9] as Week);
-      expect(week10.map((s) => s.templateId).sort()).toEqual(['easy', 'long-easy']);
-    });
-
-    it('needs no long-run day in a taper week without a long run', () => {
-      // Week 7 is 1821 s; a long-run day held as an easy run would force two 1200 s runs
-      const plan = generatePlan(
-        shaped(
-          5,
-          ['mon', 'wed', 'fri', 'sun'],
-          'sun',
-          { results: [], weeklyVolumeKm: 10 },
-          {
-            date: '2027-01-11',
+            date: '2026-12-28',
             distance: '5k',
             elevation: 'flat',
           },
         ),
       );
-      expect(runsOf(plan.weeks[6] as Week)).toHaveLength(1);
+      expect(plan.weeks[0]?.plannedDurationS).toBeGreaterThanOrEqual(3 * MIN_EASY_RUN_S[4] - 450);
+      const raised = plan.warnings.find((w) => w.code === 'START_VOLUME_RAISED');
+      expect(raised?.code === 'START_VOLUME_RAISED' && raised.params.toKm).toBeGreaterThan(5);
+    });
+
+    describe('in a small week', () => {
+      const roles = (
+        level: Level,
+        days: Weekday[],
+        race: RaceRequest['race'],
+        start: IsoDate,
+        phase: PhaseName,
+        volume: WeekVolume,
+      ) =>
+        Object.values(
+          layoutFrame(
+            shaped(level, days, days.at(-1) as Weekday, { results: [] }, race),
+            start,
+            5,
+            phase,
+            volume,
+            false,
+          ).frame.roles,
+        ).filter((r) => r !== 'rest');
+
+      it('drops a run when the floors would overshoot the week by more than half a rounding step', () => {
+        // 3616 s with a 1351 s long run; three more 900 s runs would make 4051 s
+        const race = { date: '2027-02-22', distance: '5k', elevation: 'flat' } as const;
+        const volume = { targetS: 3616, longRunS: 1351, isCutback: false };
+        expect(
+          roles(1, ['mon', 'tue', 'thu', 'sat'], race, '2026-12-21', 'base', volume),
+        ).toHaveLength(3);
+      });
+
+      it('keeps an easy run beside the long run when a week shrinks to two runs', () => {
+        const race = { date: '2027-02-08', distance: 'half', elevation: 'flat' } as const;
+        const volume = { targetS: 3577, longRunS: 1502, isCutback: false };
+        expect(roles(4, ['tue', 'thu', 'sat'], race, '2027-01-25', 'taper', volume).sort()).toEqual(
+          ['easy', 'long'],
+        );
+      });
+
+      it('needs no long-run day in a taper week without a long run', () => {
+        // 1821 s; a long-run day held as an easy run would force two 1200 s runs
+        const race = { date: '2027-01-11', distance: '5k', elevation: 'flat' } as const;
+        const volume = { targetS: 1821, longRunS: 0, isCutback: false };
+        expect(
+          roles(5, ['mon', 'wed', 'fri', 'sun'], race, '2027-01-04', 'taper', volume),
+        ).toHaveLength(1);
+      });
     });
 
     it('drops no more runs than the long run and fixed days need before an early-week race', () => {
