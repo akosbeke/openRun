@@ -131,9 +131,13 @@ export interface ReasonParams {
     readonly weeksNeeded: number;
     readonly weeksAvailable: number;
   };
-  readonly QUALITY_REDUCED: { readonly from: number; readonly to: number };
-  readonly STRENGTH_DOWNGRADED: { readonly from: string; readonly to: string }; // "type/intensity"
-  readonly STRENGTH_DROPPED: { readonly type: StrengthSession['type'] };
+  readonly QUALITY_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
+  readonly STRENGTH_DOWNGRADED: {
+    readonly from: string; // "type/intensity"
+    readonly to: string;
+    readonly week: number;
+  };
+  readonly STRENGTH_DROPPED: { readonly type: StrengthSession['type']; readonly week: number };
   readonly STRENGTH_PLACEMENT: {
     readonly type: StrengthSession['type'];
     readonly reason: StrengthPlacement;
@@ -141,10 +145,14 @@ export interface ReasonParams {
   readonly INJURY_GROWTH_REDUCED: undefined;
   readonly RUN_WALK_WEEK: { readonly row: number }; // 1-based row of the run/walk table
   readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
-  readonly RUNS_REDUCED: { readonly from: number; readonly to: number };
+  readonly RUNS_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
   readonly TIME_TRIAL_SKIPPED: { readonly week: number };
   readonly START_VOLUME_RAISED: { readonly fromKm: number; readonly toKm: number };
-  readonly QUALITY_FIT_TO_WEEK: { readonly from: number; readonly to: number };
+  readonly QUALITY_FIT_TO_WEEK: {
+    readonly from: number;
+    readonly to: number;
+    readonly week: number;
+  };
 }
 export type ReasonCode = keyof ReasonParams;
 export type Reason = {

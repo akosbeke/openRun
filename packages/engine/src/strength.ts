@@ -1,4 +1,5 @@
 import { WEEKDAYS, addDays } from './dates.js';
+import type { UnscopedReason } from './reasons.js';
 import type { DayRole } from './skeleton.js';
 import { sessionId } from './steps.js';
 import {
@@ -13,7 +14,6 @@ import type { StrengthIntensity, StrengthType } from './tables.js';
 import type {
   IsoDate,
   PhaseName,
-  Reason,
   StrengthPlacement,
   StrengthPrefs,
   StrengthSession,
@@ -50,7 +50,7 @@ function placementReason(type: StrengthType, role: Role): StrengthPlacement {
 
 export function placeStrength(input: StrengthInput): {
   sessions: StrengthSession[];
-  reasons: Reason[];
+  reasons: UnscopedReason[];
 } {
   const { prefs, roles } = input;
   if (!prefs.enabled || prefs.sessionsPerWeek === 0) return { sessions: [], reasons: [] };
@@ -59,7 +59,7 @@ export function placeStrength(input: StrengthInput): {
   const used = new Set<Weekday>();
   const placed: { day: Weekday; type: StrengthType; intensity: StrengthIntensity; role: Role }[] =
     [];
-  const reasons: Reason[] = [];
+  const reasons: UnscopedReason[] = [];
 
   const daysToNextHard = (day: Weekday): number => {
     const next = WEEKDAYS.findIndex((d, i) => i > index(day) && isHard(roles[d]));

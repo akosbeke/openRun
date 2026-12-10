@@ -3,6 +3,7 @@ import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
+import { weekOfReason } from './reasons.js';
 import { diffPlans, extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
 import type { Level, Plan, PlanRequest, RunSession, Session, Week, Weekday } from './types.js';
 
@@ -54,6 +55,14 @@ function withoutDates(sessions: readonly Session[]): unknown[] {
   return sessions.map((s) => ({ ...s, id: '', date: '' }));
 }
 
+// Week-scoped warnings of `plan` for the weeks `keep` selects
+function scopedWarnings(plan: Plan, keep: (week: number) => boolean): unknown[] {
+  return plan.warnings.filter((r) => {
+    const week = weekOfReason(r);
+    return week !== undefined && keep(week);
+  });
+}
+
 function errorOf(fn: () => unknown): unknown {
   try {
     fn();
@@ -98,6 +107,25 @@ describe('regenerateFrom', () => {
     expect(dates.length).toBeGreaterThan(0);
     expect(dates.every((d) => d >= '2026-12-07')).toBe(true);
     expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('ignores a tampered profile conversion pace', () => {
+    const tampered = { ...benchPlan, profile: { ...benchPlan.profile, conversionPace: 0.001 } };
+    const plan = regenerateFrom(tampered, '2026-12-21', { fitness: bench.fitness });
+    expect(plan.request.fitness.conversionPace).toBe(benchPlan.profile.conversionPace);
+    expect(week(plan, 5).plannedDurationS).toBe(week(benchPlan, 5).plannedDurationS);
+  });
+
+  it('rejects missing changes', () => {
+    const e = errorOf(() => regenerateFrom(benchPlan, '2026-12-21', undefined as never));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('changes');
+  });
+
+  it('refuses a run/walk plan, which has no paces to change', () => {
+    const plan = generatePlan(runWalkRequest());
+    const e = errorOf(() => regenerateFrom(plan, plan.weeks[2]?.startDate ?? '', {}));
+    expect((e as InvalidRequestError).field).toBe('kind');
   });
 
   it('rejects a date that is not a real date', () => {
@@ -179,9 +207,36 @@ describe('recalibrate', () => {
     expect(() => checkPlan(extended)).not.toThrow();
   });
 
+  it('keeps the warnings of kept weeks and takes new ones only for regenerated weeks', () => {
+    const estimated = generatePlan({ ...bench, fitness: { ...bench.fitness, results: [] } });
+    const slow = recalibrate(estimated, { distanceM: 5000, timeS: 2100, date: '2026-12-16' });
+    const kept = (w: number) => w <= 4;
+    expect(scopedWarnings(slow.proposed, kept)).toEqual(scopedWarnings(estimated, kept));
+    expect(slow.proposed.warnings).not.toContainEqual({
+      code: 'TIME_TRIAL_SKIPPED',
+      params: { week: 4 },
+    });
+    expect(slow.proposed.warnings.filter((r) => r.code === 'QUALITY_FIT_TO_WEEK')).toEqual(
+      scopedWarnings(slow.proposed, (w) => w >= 1).filter(
+        (r) => (r as { code: string }).code === 'QUALITY_FIT_TO_WEEK',
+      ),
+    );
+  });
+
   it('rejects a result after race day', () => {
     const e = errorOf(() => recalibrate(benchPlan, { ...result, date: '2027-02-01' }));
-    expect((e as InvalidRequestError).field).toBe('fitness.results[0].date');
+    expect((e as InvalidRequestError).field).toBe('result.date');
+  });
+
+  it('rejects a result no runner could run', () => {
+    const e = errorOf(() => recalibrate(benchPlan, { ...result, timeS: 60 }));
+    expect((e as InvalidRequestError).field).toBe('result');
+  });
+
+  it('refuses a run/walk plan', () => {
+    const plan = generatePlan(runWalkRequest());
+    const e = errorOf(() => recalibrate(plan, { ...result, date: '2026-11-25' }));
+    expect((e as InvalidRequestError).field).toBe('kind');
   });
 
   it('rejects a result that leaves no week to recalibrate', () => {
@@ -191,7 +246,7 @@ describe('recalibrate', () => {
 
   it('rejects a malformed result', () => {
     const e = errorOf(() => recalibrate(benchPlan, { ...result, timeS: 0 }));
-    expect((e as InvalidRequestError).field).toBe('fitness.results[0].timeS');
+    expect((e as InvalidRequestError).field).toBe('result.timeS');
   });
 });
 
@@ -224,6 +279,11 @@ describe('repeatWeek', () => {
     expect(diff.days.every((d) => d.date >= week(proposed, 3).startDate)).toBe(true);
   });
 
+  it('leaves a repeated plan out of regeneration with a typed error', () => {
+    const e = errorOf(() => regenerateFrom(proposed, week(proposed, 4).startDate, {}));
+    expect((e as InvalidRequestError).field).toBe('kind');
+  });
+
   it('refuses a race plan', () => {
     const e = errorOf(() => repeatWeek(benchPlan, 2));
     expect((e as InvalidRequestError).field).toBe('kind');
@@ -243,6 +303,30 @@ describe('extendPlan', () => {
     expect(extended.weeks.slice(0, plan.weeks.length)).toEqual(plan.weeks);
     expect(extended.phases).toEqual([{ name: 'base', startWeek: 1, endWeek: 16 }]);
     expect(extendPlan(extended).weeks.filter((w) => w.index >= 1)).toHaveLength(20);
+  });
+
+  it('keeps the warnings of the kept weeks', () => {
+    const plan = generatePlan(baseRequest());
+    const extended = extendPlan(plan);
+    const kept = (w: number) => w <= 12;
+    expect(scopedWarnings(extended, kept)).toEqual(scopedWarnings(plan, kept));
+  });
+
+  it('goes by the request, not the openEnded flag', () => {
+    const open = generatePlan(baseRequest());
+    expect(extendPlan({ ...open, openEnded: false }).weeks.length).toBe(open.weeks.length + 4);
+    const fixed = generatePlan(baseRequest(8));
+    const e = errorOf(() => extendPlan({ ...fixed, openEnded: true }));
+    expect((e as InvalidRequestError).field).toBe('kind');
+  });
+
+  it('stops at the longest base plan', () => {
+    let plan = generatePlan(baseRequest());
+    for (let i = 0; i < 10; i++) plan = extendPlan(plan);
+    expect(plan.weeks.filter((w) => w.index >= 1)).toHaveLength(52);
+    const e = errorOf(() => extendPlan(plan));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('plan');
   });
 
   it('refuses a race plan', () => {
@@ -309,6 +393,16 @@ describe('operations over generated plans', () => {
     const plan = generatePlan(req);
     const mid = plan.weeks[Math.floor((plan.weeks.length - 1) / 2)] as Week;
     const resultDate = addDays(mid.startDate, 2);
+    if (plan.request.kind === 'runWalk') {
+      const e = errorOf(() =>
+        recalibrate(plan, { distanceM: 5000, timeS: 1900, date: resultDate }),
+      );
+      expect((e as InvalidRequestError).field, name).toBe('kind');
+      for (const w of plan.weeks.filter((x) => x.index >= 1)) {
+        assertOk(name, `repeatWeek ${w.index}`, () => repeatWeek(plan, w.index).proposed);
+      }
+      return;
+    }
     for (const timeS of [1200, 1500, 1900]) {
       assertOk(
         name,
@@ -317,24 +411,20 @@ describe('operations over generated plans', () => {
       );
     }
     for (const w of plan.weeks) {
-      assertOk(name, `regenerateFrom ${w.startDate}`, () =>
-        regenerateFrom(plan, w.startDate, {
-          fitness: {
-            ...plan.request.fitness,
-            results: [{ distanceM: 5000, timeS: 1500, date: resultDate }],
-          },
-        }),
-      );
+      const regenerated = regenerateFrom(plan, w.startDate, {
+        fitness: {
+          ...plan.request.fitness,
+          results: [{ distanceM: 5000, timeS: 1500, date: resultDate }],
+        },
+      });
+      expect(() => checkPlan(regenerated), `${name}: regenerateFrom ${w.startDate}`).not.toThrow();
+      const kept = (i: number) => i < w.index;
+      expect(scopedWarnings(regenerated, kept), name).toEqual(scopedWarnings(plan, kept));
     }
     const volumeChange = { ...plan.request.fitness, weeklyVolumeKm: 60 };
     const refused = errorOf(() => regenerateFrom(plan, mid.startDate, { fitness: volumeChange }));
     expect(refused, name).toBeInstanceOf(InvalidRequestError);
     expect((refused as InvalidRequestError).field, name).toBe('fitness');
-    if (plan.request.kind === 'runWalk') {
-      for (const w of plan.weeks.filter((x) => x.index >= 1)) {
-        assertOk(name, `repeatWeek ${w.index}`, () => repeatWeek(plan, w.index).proposed);
-      }
-    }
     if (plan.openEnded) {
       assertOk(name, 'extendPlan', () => extendPlan(extendPlan(plan)));
     }

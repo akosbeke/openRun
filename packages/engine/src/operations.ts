@@ -2,13 +2,16 @@ import { checkPlan } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { generateWithHorizon, toWeek } from './generate.js';
+import { buildProfile } from './profile.js';
+import { weekOfReason } from './reasons.js';
 import { sessionId } from './steps.js';
-import { BASE_EXTEND_WEEKS } from './tables.js';
+import { BASE_EXTEND_WEEKS, MAX_BASE_WEEKS } from './tables.js';
 import type {
   Fitness,
   IsoDate,
   Plan,
   PlanDiff,
+  PlanRequest,
   Proposal,
   RaceResult,
   Reason,
@@ -74,6 +77,20 @@ function isoDate(v: unknown, field: string): IsoDate {
   return v;
 }
 
+// Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built the week
+function mergeWarnings(old: Plan, fresh: Plan, kept: (week: number) => boolean): Reason[] {
+  const scoped = (plan: Plan, keep: boolean): Reason[] =>
+    plan.warnings.filter((r) => {
+      const week = weekOfReason(r);
+      return week !== undefined && kept(week) === keep;
+    });
+  return [
+    ...fresh.warnings.filter((r) => weekOfReason(r) === undefined),
+    ...scoped(old, true),
+    ...scoped(fresh, false),
+  ];
+}
+
 function spliceWeek(old: Week, fresh: Week, fromDate: IsoDate): Week {
   if (old.index !== fresh.index || old.startDate !== fresh.startDate) {
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
@@ -86,13 +103,13 @@ function spliceWeek(old: Week, fresh: Week, fromDate: IsoDate): Week {
   ]);
 }
 
-// A new result changes paces, never the volume plan: the old plan's volume anchors stay pinned
-function anchoredFitness(plan: Plan, changed: Fitness): Fitness {
-  const before = plan.request.fitness;
-  const pinned = plan.profile.conversionPace;
+// A new result changes paces, never the volume plan: the old plan's volume anchors stay pinned.
+// The pinned pace comes from the validated request, never from the stored profile.
+function anchoredFitness(before: PlanRequest, changed: Fitness): Fitness {
+  const pinned = before.fitness.conversionPace ?? buildProfile(before).profile.conversionPace;
   if (
-    changed.weeklyVolumeKm !== before.weeklyVolumeKm ||
-    changed.longestRunKm !== before.longestRunKm ||
+    changed.weeklyVolumeKm !== before.fitness.weeklyVolumeKm ||
+    changed.longestRunKm !== before.fitness.longestRunKm ||
     (changed.conversionPace !== undefined && changed.conversionPace !== pinned)
   ) {
     throw new InvalidRequestError('fitness', 'a volume change needs a new plan');
@@ -105,13 +122,21 @@ export function regenerateFrom(
   fromDate: IsoDate,
   changes: { readonly fitness?: Fitness },
 ): Plan {
+  if (typeof changes !== 'object' || changes === null) {
+    throw new InvalidRequestError('changes', 'must be an object');
+  }
   isoDate(fromDate, 'fromDate');
   if (fromDate > lastDay(plan)) throw new InvalidRequestError('fromDate', 'is after the plan ends');
+  const before = validateRequest(plan.request);
+  // Run/walk weeks have no paces, and a repeated week leaves the request unable to rebuild them
+  if (before.kind === 'runWalk') {
+    throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
+  }
   const merged = validateRequest({
-    ...plan.request,
+    ...before,
     ...(changes.fitness !== undefined && { fitness: changes.fitness }),
   });
-  const request = { ...merged, fitness: anchoredFitness(plan, merged.fitness) };
+  const request = { ...merged, fitness: anchoredFitness(before, merged.fitness) };
   const fresh = generateWithHorizon(
     request,
     request.kind === 'base' ? trainingWeeks(plan) : undefined,
@@ -120,16 +145,35 @@ export function regenerateFrom(
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
   }
   const weeks = plan.weeks.map((w, i) => spliceWeek(w, fresh.weeks[i] as Week, fromDate));
-  const spliced: Plan = { ...fresh, weeks };
+  const keptWeeks = new Set(weeks.filter((w, i) => w === plan.weeks[i]).map((w) => w.index));
+  const spliced: Plan = {
+    ...fresh,
+    weeks,
+    warnings: mergeWarnings(plan, fresh, (week) => keptWeeks.has(week)),
+  };
   checkPlan(spliced);
   return spliced;
 }
 
+// Errors about the result name the caller's argument, not the request field it lands in
+function validatedFitness(request: PlanRequest, result: RaceResult): Fitness {
+  const field = 'fitness.results[0]';
+  try {
+    return validateRequest({ ...request, fitness: { ...request.fitness, results: [result] } })
+      .fitness;
+  } catch (e) {
+    if (e instanceof InvalidRequestError && e.field.startsWith(field)) {
+      throw new InvalidRequestError(`result${e.field.slice(field.length)}`, e.message);
+    }
+    throw e;
+  }
+}
+
 export function recalibrate(plan: Plan, result: RaceResult): Proposal {
-  const { fitness } = validateRequest({
-    ...plan.request,
-    fitness: { ...plan.request.fitness, results: [result] },
-  });
+  if (plan.request.kind === 'runWalk') {
+    throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
+  }
+  const fitness = validatedFitness(plan.request, result);
   const [validated] = fitness.results as [RaceResult];
   const fromDate = addDays(mondayOf(validated.date), 7);
   if (fromDate > lastDay(plan)) {
@@ -184,22 +228,21 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
 }
 
 export function extendPlan(plan: Plan): Plan {
-  if (plan.request.kind !== 'base' || !plan.openEnded) {
+  const request = validateRequest(plan.request);
+  if (request.kind !== 'base' || request.base.weeks !== undefined) {
     throw new InvalidRequestError('kind', 'only an open-ended base plan can be extended');
   }
   const current = trainingWeeks(plan);
-  const longer = generateWithHorizon(plan.request, current + BASE_EXTEND_WEEKS);
-  // Reasons from the longer plan that concern only weeks already kept do not describe this plan
-  const keptWeek = (r: Reason): boolean =>
-    r.code === 'TIME_TRIAL_SKIPPED' && r.params.week <= current;
-  const added = longer.warnings.filter(
-    (r) => !keptWeek(r) && !plan.warnings.some((w) => deepEqual(w, r)),
-  );
+  if (current + BASE_EXTEND_WEEKS > MAX_BASE_WEEKS) {
+    throw new InvalidRequestError('plan', `a base plan cannot grow past ${MAX_BASE_WEEKS} weeks`);
+  }
+  const longer = generateWithHorizon(request, current + BASE_EXTEND_WEEKS);
   const extended: Plan = {
     ...plan,
+    openEnded: longer.openEnded,
     phases: longer.phases,
     weeks: [...plan.weeks, ...longer.weeks.filter((w) => w.index > current)],
-    warnings: [...plan.warnings, ...added],
+    warnings: mergeWarnings(plan, longer, (week) => week <= current),
   };
   checkPlan(extended);
   return extended;

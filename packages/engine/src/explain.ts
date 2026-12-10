@@ -68,11 +68,11 @@ export function explain(reason: Reason): string {
     case 'RUN_WALK_PLAN_SUGGESTED':
       return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
     case 'QUALITY_REDUCED':
-      return `Instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to} this week, so no two hard days fall back to back.`;
+      return `Week ${reason.params.week}: instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to}, so no two hard days fall back to back.`;
     case 'STRENGTH_DOWNGRADED':
-      return `A ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
+      return `Week ${reason.params.week}: a ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
     case 'STRENGTH_DROPPED':
-      return `${STRENGTH_TEXT[reason.params.type]} was left out this week: no day fits it without hurting a hard run.`;
+      return `Week ${reason.params.week}: ${STRENGTH_TEXT[reason.params.type].toLowerCase()} was left out, as no day fits it without hurting a hard run.`;
     case 'STRENGTH_PLACEMENT':
       return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
     case 'INJURY_GROWTH_REDUCED':
@@ -80,13 +80,13 @@ export function explain(reason: Reason): string {
     case 'VOLUME_LIMITED_BY_RUNS':
       return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
     case 'RUNS_REDUCED':
-      return `This week is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
+      return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
     case 'TIME_TRIAL_SKIPPED':
       return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
     case 'START_VOLUME_RAISED':
       return `The plan starts at about ${reason.params.toKm} km a week instead of ${reason.params.fromKm} km, the least your weekly runs need at a useful easy length.`;
     case 'QUALITY_FIT_TO_WEEK':
-      return `This week's volume is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
+      return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
     case 'RUN_WALK_WEEK':
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
   }

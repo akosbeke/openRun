@@ -46,7 +46,9 @@ export const MIN_BASE_WEEKS = 4;
 export const MAX_BASE_WEEKS = 52;
 export const MAX_WEEKLY_VOLUME_KM = 300;
 export const MAX_LONGEST_RUN_KM = 100;
-export const MAX_CONVERSION_PACE_S = 1200;
+// VDOT a result may imply. 90 sits above every road world record (marathon 2:00:35 is about 86);
+// 15 admits a 5K of about 55 minutes. Outside it a result is a typo, not a run to plan from.
+export const VDOT_RANGE = { min: 15, max: 90 } as const;
 export const MAX_CEILING_KM = 250;
 export const MAX_CONTINUOUS_MINUTES = 600;
 export const MAX_RESULT_DISTANCE_M = 100_000;

@@ -10,7 +10,8 @@ import {
   QUALITY_TAPER,
   ZERO_QUALITY_PHASES,
 } from './tables.js';
-import type { Level, PhaseName, Reason, Style, Weekday } from './types.js';
+import type { UnscopedReason } from './reasons.js';
+import type { Level, PhaseName, Style, Weekday } from './types.js';
 
 export type DayRole = 'long' | 'quality' | 'easy' | 'rest';
 type Role = DayRole | 'race';
@@ -172,13 +173,13 @@ function validateFixed(input: WeekLayoutInput): void {
 
 export function layoutWeek(input: WeekLayoutInput): {
   roles: Record<Weekday, Role>;
-  reasons: Reason[];
+  reasons: UnscopedReason[];
 } {
   validateFixed(input);
   for (let quality = input.quality; quality >= 0; quality--) {
     const roles = bestLayout(input, quality);
     if (roles) {
-      const reasons: Reason[] =
+      const reasons: UnscopedReason[] =
         quality < input.quality
           ? [{ code: 'QUALITY_REDUCED', params: { from: input.quality, to: quality } }]
           : [];

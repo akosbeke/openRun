@@ -158,6 +158,43 @@ describe('generatePlan', () => {
     for (const r of reasons) expect(explain(r).length).toBeGreaterThan(0);
   });
 
+  it('tags every week-specific warning with the week it describes', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: {
+        ...bench.runner,
+        level: 1,
+        runsPerWeek: 3,
+        availableDays: ['tue', 'thu', 'sat'],
+        longRunDay: 'sat',
+      },
+      race: { ...bench.race, date: '2027-03-14', distance: 'half' },
+    });
+    const scoped = plan.warnings.filter((r) =>
+      [
+        'QUALITY_REDUCED',
+        'STRENGTH_DOWNGRADED',
+        'STRENGTH_DROPPED',
+        'RUNS_REDUCED',
+        'QUALITY_FIT_TO_WEEK',
+      ].includes(r.code),
+    );
+    expect(new Set(scoped.map((r) => r.code)).size).toBeGreaterThanOrEqual(3);
+    for (const r of scoped) {
+      const week = 'params' in r && 'week' in r.params ? r.params.week : undefined;
+      expect(
+        plan.weeks.map((w) => w.index),
+        r.code,
+      ).toContain(week);
+      if (r.code === 'QUALITY_FIT_TO_WEEK') {
+        const quality = weekOf(plan, r.params.week).sessions.filter(
+          (x) => x.kind === 'run' && x.quality,
+        );
+        expect(quality).toHaveLength(r.params.to);
+      }
+    }
+  });
+
   it('shrinks a quality session to fit a tight week', () => {
     const { profile } = buildProfile(bench);
     const input = {

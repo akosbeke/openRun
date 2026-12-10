@@ -19,12 +19,12 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     code: 'RUN_WALK_PLAN_SUGGESTED',
     params: { weeksNeeded: 8, weeksAvailable: 2 },
   },
-  QUALITY_REDUCED: { code: 'QUALITY_REDUCED', params: { from: 2, to: 1 } },
+  QUALITY_REDUCED: { code: 'QUALITY_REDUCED', params: { from: 2, to: 1, week: 7 } },
   STRENGTH_DOWNGRADED: {
     code: 'STRENGTH_DOWNGRADED',
-    params: { from: 'lower/moderate', to: 'core/moderate' },
+    params: { from: 'lower/moderate', to: 'core/moderate', week: 7 },
   },
-  STRENGTH_DROPPED: { code: 'STRENGTH_DROPPED', params: { type: 'upper' } },
+  STRENGTH_DROPPED: { code: 'STRENGTH_DROPPED', params: { type: 'upper', week: 7 } },
   STRENGTH_PLACEMENT: {
     code: 'STRENGTH_PLACEMENT',
     params: { type: 'lower', reason: 'withHardRun' },
@@ -32,10 +32,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   INJURY_GROWTH_REDUCED: { code: 'INJURY_GROWTH_REDUCED' },
   RUN_WALK_WEEK: { code: 'RUN_WALK_WEEK', params: { row: 3 } },
   VOLUME_LIMITED_BY_RUNS: { code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 4 } },
-  RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3 } },
+  RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3, week: 7 } },
   TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
   START_VOLUME_RAISED: { code: 'START_VOLUME_RAISED', params: { fromKm: 4.5, toKm: 7.5 } },
-  QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1 } },
+  QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week: 7 } },
 };
 
 describe('explain', () => {
@@ -50,6 +50,16 @@ describe('explain', () => {
     expect(explain(SAMPLES.RESULT_OLD)).toContain('100');
     expect(explain(SAMPLES.RUN_WALK_WEEK)).toContain('3');
     expect(explain(SAMPLES.QUALITY_REDUCED)).toMatch(/2.*1/);
+  });
+
+  it.each([
+    'QUALITY_REDUCED',
+    'STRENGTH_DOWNGRADED',
+    'STRENGTH_DROPPED',
+    'RUNS_REDUCED',
+    'QUALITY_FIT_TO_WEEK',
+  ] as const)('names the week of a %s warning', (code) => {
+    expect(explain(SAMPLES[code])).toContain('Week 7');
   });
 
   it('names every placement reason and strength type in words', () => {

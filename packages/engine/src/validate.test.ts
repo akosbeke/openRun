@@ -89,6 +89,16 @@ describe('validateRequest', () => {
     expect(() => validateRequest(input)).not.toThrow(/2027-02-01/);
   });
 
+  it('accepts a world-record marathon and a slow 5K', () => {
+    for (const result of [
+      { distanceM: 42195, timeS: 7235, date: '2026-11-15' },
+      { distanceM: 5000, timeS: 2700, date: '2026-11-15' },
+    ]) {
+      const input = mutated((r) => (r.fitness.results = [result]));
+      expect(validateRequest(input).fitness.results).toEqual([result]);
+    }
+  });
+
   it('keeps a pinned conversion pace', () => {
     const input = mutated((r) => (r.fitness.conversionPace = 412.5));
     expect(validateRequest(input).fitness.conversionPace).toBe(412.5);
@@ -135,6 +145,26 @@ describe('validateRequest', () => {
       'fitness.weeklyVolumeKm',
     ],
     ['zero conversion pace', (r: Json) => (r.fitness.conversionPace = 0), 'fitness.conversionPace'],
+    [
+      'conversion pace faster than any runner',
+      (r: Json) => (r.fitness.conversionPace = 150),
+      'fitness.conversionPace',
+    ],
+    [
+      'conversion pace slower than a walk',
+      (r: Json) => (r.fitness.conversionPace = 1000),
+      'fitness.conversionPace',
+    ],
+    [
+      'a 5K in one minute',
+      (r: Json) => (r.fitness.results[0] = { distanceM: 5000, timeS: 60, date: '2026-11-15' }),
+      'fitness.results[0]',
+    ],
+    [
+      'a 5K in two hours',
+      (r: Json) => (r.fitness.results[0] = { distanceM: 5000, timeS: 7200, date: '2026-11-15' }),
+      'fitness.results[0]',
+    ],
     [
       'string conversion pace',
       (r: Json) => (r.fitness.conversionPace = '400'),

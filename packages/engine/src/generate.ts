@@ -5,6 +5,7 @@ import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
 import { nearestStandard, planCalendar, racePhases } from './phases.js';
 import { buildProfile } from './profile.js';
+import { inWeek } from './reasons.js';
 import {
   easyWalkSession,
   runWalkSession,
@@ -237,7 +238,9 @@ export function layoutFrame(
     ...(req.kind === 'runWalk' ? { spread: true } : {}),
   });
   const reasons: Reason[] =
-    runs < planned ? [{ code: 'RUNS_REDUCED', params: { from: planned, to: runs } }] : [];
+    runs < planned
+      ? [{ code: 'RUNS_REDUCED', params: { from: planned, to: runs, week: index } }]
+      : [];
   const frame: WeekFrame = {
     index,
     startDate,
@@ -246,7 +249,7 @@ export function layoutFrame(
     roles: layout.roles,
     isRaceWeek,
   };
-  return { frame, reasons: [...reasons, ...layout.reasons] };
+  return { frame, reasons: [...reasons, ...layout.reasons.map((r) => inWeek(r, index))] };
 }
 
 // Fewest runs down from `planned` whose runs besides the long run, at the easy floor, overshoot
@@ -520,7 +523,10 @@ function runSessions(
   });
   const fitted = sessions.filter((s) => s.quality).length;
   if (fitted < qualityDays.length) {
-    reasons.push({ code: 'QUALITY_FIT_TO_WEEK', params: { from: qualityDays.length, to: fitted } });
+    reasons.push({
+      code: 'QUALITY_FIT_TO_WEEK',
+      params: { from: qualityDays.length, to: fitted, week: frame.index },
+    });
   }
   const usedS = sessions.reduce((sum, s) => sum + s.estimatedDurationS, 0);
   const floorS = MIN_EASY_RUN_S[req.runner.level];
@@ -703,7 +709,7 @@ function buildWeeks(
       isRaceWeek: frame.isRaceWeek,
       weekStart: frame.startDate,
     });
-    strengthReasons.push(...strength.reasons);
+    strengthReasons.push(...strength.reasons.map((r) => inWeek(r, frame.index)));
     return toWeek(frame.index, frame.startDate, frame.phase, frame.volume?.isCutback ?? false, [
       ...runs,
       ...strength.sessions,

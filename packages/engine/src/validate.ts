@@ -2,13 +2,13 @@ import { parseIsoDate, WEEKDAYS } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import {
   AGE_RANGE,
+  CONVERSION_PACE_FRACTION,
   HR_ZONE_COUNT,
   LEVEL_RANGE,
   LTHR_RANGE,
   MAX_BASE_WEEKS,
   MAX_CEILING_KM,
   MAX_CONTINUOUS_MINUTES,
-  MAX_CONVERSION_PACE_S,
   MAX_CUSTOM_DISTANCE_M,
   MAX_HR_RANGE,
   MAX_LONGEST_RUN_KM,
@@ -20,6 +20,7 @@ import {
   MIN_BASE_WEEKS,
   RUNS_PER_WEEK_RANGE,
   STRENGTH_SESSIONS_RANGE,
+  VDOT_RANGE,
 } from './tables.js';
 import type {
   Distance,
@@ -35,6 +36,7 @@ import type {
   Weekday,
   ZoneRange,
 } from './types.js';
+import { paceAtFraction, vdotFromResult } from './vdot.js';
 
 type Obj = Record<string, unknown>;
 
@@ -193,6 +195,10 @@ function fitness(v: unknown): Fitness {
     const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
     const dateStr = res.date as string;
     date(dateStr, `${p}.date`);
+    const vdot = vdotFromResult(distanceM, timeS);
+    if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
+      fail(p, 'is not a realistic running result');
+    }
     return { distanceM, timeS, date: dateStr };
   });
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
@@ -202,7 +208,12 @@ function fitness(v: unknown): Fitness {
     num(x, p, 0, MAX_LONGEST_RUN_KM),
   );
   const conversionPace = optional(f, 'conversionPace', 'fitness', (x, p) =>
-    num(x, p, 0, MAX_CONVERSION_PACE_S, true),
+    num(
+      x,
+      p,
+      paceAtFraction(VDOT_RANGE.max, CONVERSION_PACE_FRACTION),
+      paceAtFraction(VDOT_RANGE.min, CONVERSION_PACE_FRACTION),
+    ),
   );
   return {
     results,
