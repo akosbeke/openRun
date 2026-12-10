@@ -824,13 +824,10 @@ function generateRacePlan(req: RaceRequest): Plan {
   const raceS = race.targetTimeS ?? 0;
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
-    // Race week's volume includes the race. When the race and one shakeout at the easy floor
-    // already outweigh it, the runs get nothing and shrink to short easy runs.
-    const shakeoutOnly = raceS + MIN_EASY_RUN_S[req.runner.level] > (volume?.targetS ?? 0);
+    // Race week's volume includes the race. What is left for the runs may be less than one easy
+    // run at the floor, or nothing; either way the runs shrink to short easy runs.
     const runsVolume =
-      volume && i === last
-        ? { ...volume, targetS: shakeoutOnly ? 0 : volume.targetS - raceS }
-        : volume;
+      volume && i === last ? { ...volume, targetS: Math.max(0, volume.targetS - raceS) } : volume;
     const laid = layoutFrame(
       req,
       start,

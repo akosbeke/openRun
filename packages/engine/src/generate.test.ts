@@ -27,6 +27,7 @@ import {
   RECOVERY_MAX_EFFORT,
   RECOVERY_REST_DAYS,
   RECOVERY_WEEKS,
+  TAPER_FACTORS,
   VDOT_RANGE,
 } from './tables.js';
 import { validateRequest } from './validate.js';
@@ -283,6 +284,32 @@ describe('generatePlan', () => {
       .filter((s): s is RunSession => s.kind === 'run' && s.templateId === 'easy')
       .map((s) => s.estimatedDurationS);
     expect(Math.min(...easy)).toBe(15 * 60);
+  });
+
+  it('keeps only a floor-length shakeout when the race leaves less than one easy run under the ceiling', () => {
+    const plan = generatePlan({
+      ...bench,
+      runner: {
+        ...bench.runner,
+        level: 1,
+        runsPerWeek: 3,
+        availableDays: ['thu', 'sat', 'sun'],
+        longRunDay: 'sun',
+      },
+      fitness: { results: [] },
+      race: { date: addDays(bench.startDate, 7 * 7 + 6), distance: '5k', elevation: 'flat' },
+    });
+    const raceWeek = plan.weeks.at(-1) as Week;
+    const reference = plan.weeks.filter((w) => w.phase === 'peak' && !w.isCutback).at(-1) as Week;
+    const ceilingS = (TAPER_FACTORS[1]?.[0] ?? NaN) * reference.plannedDurationS;
+    const race = raceWeek.sessions.find((s) => s.kind === 'race');
+    const raceS = race?.kind === 'race' ? (race.targetTimeS ?? NaN) : NaN;
+    expect(raceS).toBeLessThan(ceilingS);
+    expect(ceilingS).toBeLessThan(raceS + MIN_EASY_RUN_S[1]);
+    const runs = raceWeek.sessions.filter((s) => s.kind === 'run');
+    expect(runs.map((s) => [s.templateId, s.estimatedDurationS])).toEqual([
+      ['easy', MIN_EASY_RUN_S[1]],
+    ]);
   });
 
   describe('before an early-week race', () => {
