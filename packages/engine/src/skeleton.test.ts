@@ -10,6 +10,14 @@ function hardIndices(roles: Record<Weekday, DayRole | 'race'>): number[] {
 }
 
 describe('layoutWeek', () => {
+  it('spreads the runs over non-consecutive days when asked and the days allow it', () => {
+    const input = { availableDays: benchDays, runs: 3, longRunDay: 'mon' as const, quality: 0 };
+    const runDays = (spread: boolean) =>
+      WEEKDAYS.filter((d) => layoutWeek({ ...input, spread }).roles[d] !== 'rest');
+    expect(runDays(false)).toEqual(['mon', 'tue', 'thu']);
+    expect(runDays(true)).toEqual(['mon', 'thu', 'sat']);
+  });
+
   it('leaves the long-run day free in a week without a long run', () => {
     const { roles } = layoutWeek({
       availableDays: ['mon', 'wed', 'fri', 'sun'],

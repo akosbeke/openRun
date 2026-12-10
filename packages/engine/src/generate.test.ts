@@ -22,6 +22,8 @@ import {
   MAX_EASY_RUN_S,
   MIN_EASY_RUN_S,
   RECOVERY_FACTOR,
+  RECOVERY_LAST_WEEK_STRIDES,
+  RECOVERY_MAX_EFFORT,
   RECOVERY_REST_DAYS,
   RECOVERY_WEEKS,
 } from './tables.js';
@@ -745,6 +747,16 @@ describe('generatePlan for plans without a race', () => {
       expect(() => validateRequest(plan.nextPlan)).not.toThrow();
     });
 
+    it('spreads its running sessions over non-consecutive days', () => {
+      for (const w of plan.weeks) {
+        const days = runsOf(w)
+          .filter(hasRunStep)
+          .map((s) => s.date)
+          .sort();
+        days.slice(1).forEach((d, i) => expect(d).not.toBe(addDays(days[i] ?? '', 1)));
+      }
+    });
+
     it('passes checkPlan', () => {
       expect(() => checkPlan(plan)).not.toThrow();
     });
@@ -799,6 +811,14 @@ describe('generatePlan for plans without a race', () => {
       expect(ids).toContain('fartlek-light');
       expect(ids).not.toContain('easy-strides');
       expect(ids).not.toContain('hill-sprints');
+    });
+
+    it('places lower-body strength in loaded weeks without a quality day', () => {
+      expect(bench.strength.legDay).toBe('withHardRuns');
+      for (const w of plan.weeks.filter((x) => !x.isCutback)) {
+        expect(w.sessions.some((s) => s.kind === 'strength' && s.type === 'lower')).toBe(true);
+      }
+      expect(plan.warnings.some((r) => r.code === 'STRENGTH_DOWNGRADED')).toBe(false);
     });
 
     it('runs the stated number of weeks when given', () => {
@@ -890,14 +910,20 @@ describe('generatePlan for plans without a race', () => {
       expect(runs.some((s) => getTemplate(s.templateId).role === 'long')).toBe(false);
       expect(runs.some((s) => s.templateId === 'recovery-run')).toBe(true);
       expect(runs.some((s) => s.templateId === 'easy')).toBe(true);
-      for (const s of runs.filter((x) => x.templateId !== 'easy-strides')) {
-        expect(['easy', 'recovery-run']).toContain(s.templateId);
-        expect(s.effort).toBeLessThanOrEqual(2);
+      // The one exemption from the effort cap: the strides session of the last week
+      const lastWeek = plan.weeks.at(-1) as Week;
+      for (const w of plan.weeks) {
+        for (const s of runsOf(w)) {
+          const lastWeekStrides = w === lastWeek && s.templateId === RECOVERY_LAST_WEEK_STRIDES;
+          if (lastWeekStrides) continue;
+          expect(['easy', 'recovery-run']).toContain(s.templateId);
+          expect(s.effort).toBeLessThanOrEqual(RECOVERY_MAX_EFFORT);
+        }
       }
       const strides = plan.weeks.filter((w) =>
-        runsOf(w).some((s) => s.templateId === 'easy-strides'),
+        runsOf(w).some((s) => s.templateId === RECOVERY_LAST_WEEK_STRIDES),
       );
-      expect(strides.map((w) => w.index)).toEqual([3]);
+      expect(strides).toEqual([lastWeek]);
     });
 
     it('runs a fraction of the pre-race volume', () => {

@@ -31,6 +31,8 @@ import {
   QUALITY_CAPACITY_S,
   QUALITY_FIT_STEP,
   RACE_PLAN_CONTINUOUS_MIN,
+  RECOVERY_LAST_WEEK_STRIDES,
+  RECOVERY_MAX_EFFORT,
   RECOVERY_REST_DAYS,
   RECOVERY_WEEKS,
   RUN_WALK_MAX_RUNS,
@@ -229,6 +231,7 @@ export function layoutFrame(
     fixed,
     ...(previousSunday ? { previousSunday } : {}),
     ...(volume?.longRunS === 0 ? { longRun: false } : {}),
+    ...(req.kind === 'runWalk' ? { spread: true } : {}),
   });
   const reasons: Reason[] =
     runs < planned ? [{ code: 'RUNS_REDUCED', params: { from: planned, to: runs } }] : [];
@@ -384,7 +387,9 @@ function easyDayTemplates(
     if (variant && count > 0) ids[0] = variant;
   } else if (req.kind === 'recovery') {
     ids.forEach((_, i) => (ids[i] = i % 2 === 0 ? 'recovery-run' : 'easy'));
-    if (isLastWeek && count > 1 && open('easy-strides')) ids[count - 1] = 'easy-strides';
+    if (isLastWeek && count > 1 && open(RECOVERY_LAST_WEEK_STRIDES)) {
+      ids[count - 1] = RECOVERY_LAST_WEEK_STRIDES;
+    }
   }
   return ids;
 }
@@ -1039,6 +1044,21 @@ function generateRecoveryPlan(req: RecoveryRequest): Plan {
   });
   const laid = layoutWeeks(req, weekStarts, 'recovery', volumes);
   const built = buildWeeks(req, profile, laid.frames, new Map(), leadIn);
+  // Every recovery run stays easy, except the strides session of the last week
+  const lastWeek = built.weeks.at(-1);
+  for (const week of built.weeks) {
+    for (const s of week.sessions) {
+      const strides =
+        week === lastWeek && s.kind === 'run' && s.templateId === RECOVERY_LAST_WEEK_STRIDES;
+      if (s.kind === 'run' && !strides && s.effort > RECOVERY_MAX_EFFORT) {
+        throw new PlanInvariantError(
+          'recoveryEffort',
+          week.index,
+          `run ${s.id} is effort ${s.effort}`,
+        );
+      }
+    }
+  }
   const plan: Plan = {
     engineVersion: ENGINE_VERSION,
     request: req,

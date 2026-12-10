@@ -24,6 +24,7 @@ export interface WeekLayoutInput {
   readonly fixed?: Partial<Record<Weekday, Role>>;
   readonly previousSunday?: Role; // the role of the day before this week's Monday
   readonly longRun?: boolean; // false for a week without a long run; default true
+  readonly spread?: boolean; // prefer run days apart from each other, e.g. for run/walk beginners
 }
 
 export function qualityCount(input: {
@@ -78,12 +79,14 @@ function compareLex(a: readonly number[], b: readonly number[]): number {
 interface Candidate {
   readonly roles: Record<Weekday, Role>;
   readonly gap: number;
+  readonly runGap: number; // smallest gap between run days, scored only when spreading
   readonly qualityDays: number[];
   readonly runDays: number[];
 }
 
 function isBetter(a: Candidate, b: Candidate): boolean {
   if (a.gap !== b.gap) return a.gap > b.gap;
+  if (a.runGap !== b.runGap) return a.runGap > b.runGap;
   const byQuality = compareLex(a.qualityDays, b.qualityDays);
   if (byQuality !== 0) return byQuality < 0;
   return compareLex(a.runDays, b.runDays) < 0;
@@ -130,6 +133,9 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       const candidate: Candidate = {
         roles,
         gap: minCircularGap(hard),
+        runGap: input.spread
+          ? minCircularGap(WEEKDAYS.filter((d) => roles[d] !== 'rest').map(index))
+          : 0,
         qualityDays: WEEKDAYS.filter((d) => roles[d] === 'quality').map(index),
         runDays: WEEKDAYS.filter((d) => roles[d] !== 'rest').map(index),
       };

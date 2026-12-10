@@ -242,6 +242,9 @@ export const RECOVERY_WEEKS: Record<StandardDistance, number> = {
   half: 2,
   marathon: 3,
 };
+// Recovery runs stay at or under this effort; the last week's strides session is the one exemption.
+export const RECOVERY_MAX_EFFORT = 2;
+export const RECOVERY_LAST_WEEK_STRIDES: TemplateId = 'easy-strides';
 // Days after the race that hold no session at all, by the distance raced.
 export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
   '5k': 2,

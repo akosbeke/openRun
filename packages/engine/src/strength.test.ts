@@ -43,6 +43,27 @@ function run(over: {
 }
 
 describe('placeStrength', () => {
+  it('places lower work on an easy or rest day that keeps the gap when a week has no quality day', () => {
+    const base: Roles = {
+      mon: 'long',
+      tue: 'easy',
+      wed: 'rest',
+      thu: 'easy',
+      fri: 'rest',
+      sat: 'easy',
+      sun: 'rest',
+    };
+    const { sessions, reasons } = run({ roles: base, phase: 'base', nextWeekFirstHard: 'mon' });
+    expect(sessions.map((s) => [s.date, s.type, s.intensity])).toEqual([
+      ['2026-12-09', 'lower', 'heavy'],
+      ['2026-12-10', 'upper', 'heavy'],
+    ]);
+    expect(sessions[0]?.why).toEqual([
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'restDay' } },
+    ]);
+    expect(reasons).toEqual([]);
+  });
+
   it('puts moderate lower work on the quality day and upper on the easy day in build', () => {
     const { sessions, reasons } = run({});
     expect(sessions.map((s) => [s.date, s.type, s.intensity])).toEqual([

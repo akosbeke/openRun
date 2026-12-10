@@ -80,8 +80,11 @@ export function placeStrength(input: StrengthInput): {
   const byRole = (order: readonly Role[]): Weekday[] =>
     order.flatMap((role) => strengthDays.filter((d) => free(d) && roles[d] === role));
 
+  // A week without a quality day places lower work as if legs went on separate days
+  const withHardRuns =
+    prefs.legDay === 'withHardRuns' && WEEKDAYS.some((d) => roles[d] === 'quality');
   const lowerCandidates = (): Weekday[] =>
-    prefs.legDay === 'withHardRuns'
+    withHardRuns
       ? strengthDays
           .filter((d) => roles[d] === 'quality')
           .sort((a, b) => daysToNextHard(b) - daysToNextHard(a) || index(a) - index(b))
