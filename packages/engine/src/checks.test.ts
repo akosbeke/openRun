@@ -191,6 +191,27 @@ function withRequest(plan: Plan, request: PlanRequest): Plan {
   return { ...plan, request };
 }
 
+const recoveryRequest: PlanRequest = {
+  ...baseRequest,
+  kind: 'recovery',
+  startDate: '2026-11-30',
+  recoveringFrom: { distance: '10k', date: '2026-11-29' },
+};
+
+// A two-week recovery plan whose sessions `last` and `first` may replace
+function recoveryPlan(first: RunSession[] = [], last: RunSession[] = []): Plan {
+  return {
+    ...withRequest(buildPlan(), recoveryRequest),
+    phases: [{ name: 'recovery', startWeek: 1, endWeek: 2 }],
+    weeks: [
+      week(1, '2026-11-30', 'recovery', [run('2026-12-03', 'recovery-run', 1200), ...first]),
+      week(2, '2026-12-07', 'recovery', [run('2026-12-08', 'easy', 1500), ...last]),
+    ],
+  };
+}
+
+const effort = (s: RunSession, n: RunSession['effort']): RunSession => ({ ...s, effort: n });
+
 const mutations: Record<Rule, (p: Plan) => Plan> = {
   growth: (p) => scaleWeek(p, 3, 1.3),
   cutback: (p) => ({
@@ -239,6 +260,7 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
       ...run('2026-12-12', 'easy', 1000),
       id: '2026-12-07-run-0',
     }),
+  recoveryEffort: () => recoveryPlan([run('2026-12-05', 'tempo-continuous', 1500)]),
   qualityFlag: (p) => {
     const tempo = run('2026-12-17', 'tempo-continuous', 1700);
     return swapSession(p, 3, tempo.id, { ...tempo, quality: false });
@@ -364,6 +386,23 @@ describe('checkPlan', () => {
       run('2026-11-30', 'long-easy', 3300),
     );
     expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  describe('recovery effort', () => {
+    it('accepts easy recovery weeks', () => {
+      expect(() => checkPlan(recoveryPlan())).not.toThrow();
+    });
+
+    it('exempts the strides session of the last week only', () => {
+      const strides = (date: IsoDate) => effort(run(date, 'easy-strides', 1500), 4);
+      expect(() => checkPlan(recoveryPlan([], [strides('2026-12-12')]))).not.toThrow();
+      expect(failure(recoveryPlan([strides('2026-12-05')])).rule).toBe('recoveryEffort');
+    });
+
+    it('rejects a run above the recovery effort even in the last week', () => {
+      const steady = effort(run('2026-12-12', 'easy', 1500), 3);
+      expect(failure(recoveryPlan([], [steady])).rule).toBe('recoveryEffort');
+    });
   });
 
   describe('race week', () => {

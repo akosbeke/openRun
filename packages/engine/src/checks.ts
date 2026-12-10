@@ -9,6 +9,8 @@ import {
   LOADED_WEEKS_BEFORE_CUTBACK,
   MIN_EASY_RUN_S,
   PRE_RACE_REST_DAYS,
+  RECOVERY_LAST_WEEK_STRIDES,
+  RECOVERY_MAX_EFFORT,
   TAPER_FACTORS,
 } from './tables.js';
 import type {
@@ -39,6 +41,7 @@ export const RULES = [
   'plannedDuration',
   'uniqueIds',
   'qualityFlag',
+  'recoveryEffort',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
@@ -170,6 +173,17 @@ const checkQualityFlag: Check = (plan) => {
         `session ${session.id} quality flag differs from its template`,
       );
     }
+  }
+};
+
+// Every run of a recovery plan stays easy, except the strides session of the last week
+const checkRecoveryEffort: Check = (plan) => {
+  if (plan.request.kind !== 'recovery') return;
+  const last = plan.weeks.at(-1);
+  for (const { week, session } of allSessions(plan)) {
+    if (!isRun(session) || session.effort <= RECOVERY_MAX_EFFORT) continue;
+    if (week === last && session.templateId === RECOVERY_LAST_WEEK_STRIDES) continue;
+    fail('recoveryEffort', week.index, `run ${session.id} is effort ${session.effort}`);
   }
 };
 
@@ -393,6 +407,7 @@ const CHECKS: Record<Rule, Check> = {
   plannedDuration: checkPlannedDuration,
   uniqueIds: checkUniqueIds,
   qualityFlag: checkQualityFlag,
+  recoveryEffort: checkRecoveryEffort,
   raceDay: checkRaceDay,
   growth: checkGrowth,
   cutback: checkCutback,
