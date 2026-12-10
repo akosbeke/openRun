@@ -231,3 +231,26 @@ export const WARMUP = {
   },
   time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
 } as const;
+
+// Beginner run/walk progression, one row per week.
+export const RUN_WALK_TABLE: readonly {
+  readonly runS: number;
+  readonly walkS: number;
+  readonly repeat: number;
+  readonly tailRunS?: number;
+}[] = [
+  { runS: 60, walkS: 90, repeat: 8 },
+  { runS: 90, walkS: 90, repeat: 7 },
+  { runS: 120, walkS: 60, repeat: 7 },
+  { runS: 180, walkS: 60, repeat: 6 },
+  { runS: 300, walkS: 90, repeat: 4 },
+  { runS: 480, walkS: 90, repeat: 3 },
+  { runS: 600, walkS: 60, repeat: 3 },
+  { runS: 900, walkS: 60, repeat: 2 },
+  { runS: 1200, walkS: 60, repeat: 1, tailRunS: 600 },
+  { runS: 1800, walkS: 0, repeat: 1 },
+];
+// Run/walk sessions open and close with a walk of this length.
+export const RUN_WALK_BOOKEND_S = 300;
+// A longer run/walk session with a single repeat extends its final run by this much.
+export const RUN_WALK_EXTENSION_S = 300;
