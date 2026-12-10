@@ -15,9 +15,9 @@ import { getTemplate } from './library.js';
 import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession } from './steps.js';
-import { MAX_EASY_RUN_S, MIN_EASY_RUN_S } from './tables.js';
+import { LEVEL_LIMITS, MAX_EASY_RUN_S, MIN_EASY_RUN_S } from './tables.js';
 import { validateRequest } from './validate.js';
-import type { PlanRequest, Reason, RunSession, Week } from './types.js';
+import type { Level, PlanRequest, Reason, RunSession, Week, Weekday } from './types.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest() as RaceRequest;
@@ -272,11 +272,12 @@ describe('generatePlan', () => {
         fitness: { results: [] },
         race: { date: '2027-01-31', distance: '5k', elevation: 'flat' },
       });
-      const reduced = plan.warnings.filter((w) => w.code === 'QUALITY_REDUCED');
-      expect(reduced.length).toBeGreaterThan(0);
-      for (const r of reduced) {
-        if (r.code === 'QUALITY_REDUCED') expect(r.params.to).toBeLessThan(r.params.from);
+      const fitted = plan.warnings.filter((w) => w.code === 'QUALITY_FIT_TO_WEEK');
+      expect(fitted.length).toBeGreaterThan(0);
+      for (const r of fitted) {
+        if (r.code === 'QUALITY_FIT_TO_WEEK') expect(r.params.to).toBeLessThan(r.params.from);
       }
+      expect(plan.warnings.some((w) => w.code === 'QUALITY_REDUCED')).toBe(false);
       const build = plan.weeks.filter((w) => w.phase === 'build' && !w.isCutback);
       const thursdays = build.flatMap((w) =>
         w.sessions.filter((x) => x.kind === 'run' && weekdayOf(x.date) === 'thu'),
@@ -417,6 +418,230 @@ describe('generatePlan', () => {
       expect(timeTrialWeek(frames, profile, () => false)).toEqual({
         skipped: { code: 'TIME_TRIAL_SKIPPED' },
       });
+    });
+  });
+
+  describe('for other runner shapes', () => {
+    const shaped = (
+      level: Level,
+      availableDays: Weekday[],
+      longRunDay: Weekday,
+      fitness: RaceRequest['fitness'],
+      race: RaceRequest['race'],
+    ): RaceRequest => ({
+      ...bench,
+      runner: {
+        ...bench.runner,
+        level,
+        runsPerWeek: availableDays.length,
+        availableDays,
+        longRunDay,
+      },
+      fitness,
+      race,
+    });
+    const result5k = (timeS: number) => [{ distanceM: 5000, timeS, date: '2026-11-15' }];
+    const runsOf = (w: Week) => w.sessions.filter((s): s is RunSession => s.kind === 'run');
+
+    it('keeps each week near its volume target, without easy runs all rounding one way', () => {
+      // Equal easy runs of 31.75 and 33 min all rounded to 30 and 35, so week 2 outgrew week 1
+      const plan = generatePlan(
+        shaped(
+          2,
+          ['mon', 'tue', 'thu', 'sat', 'sun'],
+          'sun',
+          {
+            results: result5k(1800),
+            weeklyVolumeKm: 40,
+          },
+          { date: '2027-02-25', distance: '10k', elevation: 'flat' },
+        ),
+      );
+      for (const w of plan.weeks) {
+        const easy = runsOf(w)
+          .filter((s) => s.templateId === 'easy')
+          .map((s) => s.estimatedDurationS);
+        if (easy.length > 1) expect(Math.max(...easy) - Math.min(...easy)).toBeLessThanOrEqual(300);
+      }
+    });
+
+    it('gives the one run left before a race only the easy floor', () => {
+      const plan = generatePlan(
+        shaped(
+          2,
+          ['mon', 'tue', 'thu', 'sat', 'sun'],
+          'sun',
+          {
+            results: result5k(1800),
+            weeklyVolumeKm: 40,
+          },
+          { date: '2027-02-25', distance: '10k', elevation: 'flat' },
+        ),
+      );
+      const runs = runsOf(plan.weeks.at(-1) as Week);
+      expect(runs).toHaveLength(1);
+      expect(runs[0]?.estimatedDurationS).toBeLessThanOrEqual(MIN_EASY_RUN_S[2] + 150);
+    });
+
+    it('keeps only a short shakeout when the race and one easy run outweigh the race-week taper', () => {
+      const plan = generatePlan(
+        shaped(
+          1,
+          ['mon', 'tue', 'thu', 'sat'],
+          'sat',
+          {
+            results: result5k(1500),
+            weeklyVolumeKm: 15,
+          },
+          { date: '2027-01-31', distance: '10k', elevation: 'flat' },
+        ),
+      );
+      const runs = runsOf(plan.weeks.at(-1) as Week);
+      expect(runs.map((s) => s.templateId)).toEqual(['easy']);
+      expect(runs[0]?.date).toBe('2027-01-28');
+    });
+
+    it('keeps a hard day off the Monday after a Sunday long run, across the week edge', () => {
+      const plan = generatePlan(
+        shaped(
+          1,
+          ['mon', 'tue', 'thu', 'sat', 'sun'],
+          'sun',
+          {
+            results: [],
+            weeklyVolumeKm: 25,
+          },
+          { date: '2027-01-15', distance: '5k', elevation: 'flat' },
+        ),
+      );
+      const monday = plan.weeks.flatMap(runsOf).find((s) => s.date === '2027-01-11');
+      expect(monday?.templateId).toBe('easy');
+    });
+
+    it('keeps a long run whose segments round up within the level cap', () => {
+      const plan = generatePlan(
+        shaped(
+          2,
+          ['mon', 'tue', 'thu', 'sat', 'sun'],
+          'sun',
+          {
+            results: result5k(1800),
+            weeklyVolumeKm: 50,
+          },
+          { date: '2027-02-22', distance: 'half', elevation: 'flat' },
+        ),
+      );
+      for (const s of plan.weeks.flatMap(runsOf)) {
+        expect(s.estimatedDurationS).toBeLessThanOrEqual(LEVEL_LIMITS[2].longRunCapMin * 60);
+      }
+    });
+
+    it('keeps a multi-segment long run within half a rounding step of its target', () => {
+      // A 20.75 min long-fast-finish rounded each segment up to 25 min, half of a 50 min week
+      const plan = generatePlan(
+        shaped(
+          3,
+          ['tue', 'thu', 'sat'],
+          'sat',
+          { results: result5k(1950), weeklyVolumeKm: 5 },
+          {
+            date: '2027-01-11',
+            distance: '10k',
+            elevation: 'flat',
+          },
+        ),
+      );
+      expect(plan.weeks).toHaveLength(8);
+    });
+
+    it('keeps a run whose floor overshoots the week by less than its rounding', () => {
+      // Taper week 10: 4091 s, long 1718 s; two more runs average 1186 s against a 1200 s floor
+      const plan = generatePlan(
+        shaped(
+          3,
+          ['tue', 'thu', 'sat'],
+          'sat',
+          { results: [], weeklyVolumeKm: 10 },
+          {
+            date: '2027-02-08',
+            distance: 'half',
+            elevation: 'flat',
+          },
+        ),
+      );
+      expect(runsOf(plan.weeks[9] as Week)).toHaveLength(3);
+    });
+
+    it('drops a run when the floors would overshoot the week by more than half a rounding step', () => {
+      // Week 5: 3616 s, long 1351 s; three 900 s runs would make 4200 s
+      const plan = generatePlan(
+        shaped(
+          1,
+          ['mon', 'tue', 'thu', 'sat'],
+          'sat',
+          { results: result5k(1500) },
+          {
+            date: '2027-02-22',
+            distance: '5k',
+            elevation: 'flat',
+          },
+        ),
+      );
+      expect(runsOf(plan.weeks[4] as Week)).toHaveLength(3);
+    });
+
+    it('keeps an easy run beside the long run when a week shrinks to two runs', () => {
+      const plan = generatePlan(
+        shaped(
+          4,
+          ['tue', 'thu', 'sat'],
+          'sat',
+          { results: [], weeklyVolumeKm: 10 },
+          {
+            date: '2027-02-08',
+            distance: 'half',
+            elevation: 'flat',
+          },
+        ),
+      );
+      const week10 = runsOf(plan.weeks[9] as Week);
+      expect(week10.map((s) => s.templateId).sort()).toEqual(['easy', 'long-easy']);
+    });
+
+    it('needs no long-run day in a taper week without a long run', () => {
+      // Week 7 is 1821 s; a long-run day held as an easy run would force two 1200 s runs
+      const plan = generatePlan(
+        shaped(
+          5,
+          ['mon', 'wed', 'fri', 'sun'],
+          'sun',
+          { results: [], weeklyVolumeKm: 10 },
+          {
+            date: '2027-01-11',
+            distance: '5k',
+            elevation: 'flat',
+          },
+        ),
+      );
+      expect(runsOf(plan.weeks[6] as Week)).toHaveLength(1);
+    });
+
+    it('drops no more runs than the long run and fixed days need before an early-week race', () => {
+      expect(() =>
+        generatePlan(
+          shaped(
+            3,
+            ['tue', 'thu', 'sun'],
+            'sun',
+            { results: [], weeklyVolumeKm: 10 },
+            {
+              date: '2027-01-13',
+              distance: '5k',
+              elevation: 'flat',
+            },
+          ),
+        ),
+      ).not.toThrow();
     });
   });
 });

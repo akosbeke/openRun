@@ -14,6 +14,7 @@ import type { Level, PhaseName, Reason, Style, Weekday } from './types.js';
 
 export type DayRole = 'long' | 'quality' | 'easy' | 'rest';
 type Role = DayRole | 'race';
+const HARD_ROLES: readonly Role[] = ['long', 'quality', 'race'];
 
 export interface WeekLayoutInput {
   readonly availableDays: readonly Weekday[];
@@ -21,6 +22,8 @@ export interface WeekLayoutInput {
   readonly longRunDay: Weekday;
   readonly quality: number;
   readonly fixed?: Partial<Record<Weekday, Role>>;
+  readonly previousSunday?: Role; // the role of the day before this week's Monday
+  readonly longRun?: boolean; // false for a week without a long run; default true
 }
 
 export function qualityCount(input: {
@@ -96,7 +99,8 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
     if (role === 'rest') blocked.add(day);
     else if (role !== undefined) forced.set(day, role);
   }
-  if (!raceWeek && !forced.has(input.longRunDay)) forced.set(input.longRunDay, 'long');
+  const hasLong = !raceWeek && input.longRun !== false;
+  if (hasLong && !forced.has(input.longRunDay)) forced.set(input.longRunDay, 'long');
 
   const pool = input.availableDays.filter((d) => !forced.has(d) && !blocked.has(d));
   const forcedQuality = [...forced.values()].filter((r) => r === 'quality').length;
@@ -109,7 +113,11 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       for (const d of picked) roles[d] = qualityPick.includes(d) ? 'quality' : 'easy';
       for (const [d, role] of forced) roles[d] = role;
 
-      const isHard = (d: Weekday) => ['long', 'quality', 'race'].includes(roles[d]);
+      const isHard = (d: Weekday) => HARD_ROLES.includes(roles[d]);
+      // Across the week edge: no hard Monday after a hard Sunday, unless Monday is fixed
+      const afterHard =
+        input.previousSunday !== undefined && HARD_ROLES.includes(input.previousSunday);
+      if (afterHard && isHard('mon') && !forced.has('mon')) continue;
       const hard = WEEKDAYS.filter(isHard).map(index);
       const legal = WEEKDAYS.every((d, i) => {
         if (!isHard(d)) return true;
@@ -134,7 +142,7 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
 function validateFixed(input: WeekLayoutInput): void {
   const fixed = input.fixed ?? {};
   const entries = Object.entries(fixed) as [Weekday, Role][];
-  if (!entries.some(([, role]) => role === 'race')) {
+  if (!entries.some(([, role]) => role === 'race') && input.longRun !== false) {
     const clash = entries.find(
       ([day, role]) =>
         (role === 'long') !== (day === input.longRunDay) &&

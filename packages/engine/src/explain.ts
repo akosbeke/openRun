@@ -83,6 +83,8 @@ export function explain(reason: Reason): string {
       return `This week is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
     case 'TIME_TRIAL_SKIPPED':
       return 'No week is big enough for a 5K time trial yet, so the plan leaves it out. Your paces stay as estimated.';
+    case 'QUALITY_FIT_TO_WEEK':
+      return `This week's volume is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
     case 'RUN_WALK_WEEK':
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
   }

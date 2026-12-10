@@ -10,6 +10,30 @@ function hardIndices(roles: Record<Weekday, DayRole | 'race'>): number[] {
 }
 
 describe('layoutWeek', () => {
+  it('leaves the long-run day free in a week without a long run', () => {
+    const { roles } = layoutWeek({
+      availableDays: ['mon', 'wed', 'fri', 'sun'],
+      runs: 1,
+      longRunDay: 'sun',
+      quality: 0,
+      longRun: false,
+      fixed: { fri: 'easy', sat: 'rest', sun: 'rest' },
+    });
+    expect(Object.values(roles).filter((r) => r !== 'rest')).toEqual(['easy']);
+  });
+
+  it('keeps Monday easy after a hard Sunday the week before', () => {
+    const input = {
+      availableDays: ['mon', 'tue', 'thu', 'sat', 'sun'] as const,
+      runs: 3,
+      longRunDay: 'sun' as const,
+      quality: 1,
+      fixed: { thu: 'race', tue: 'rest', wed: 'rest' } as const,
+    };
+    expect(layoutWeek(input).roles.mon).toBe('quality');
+    expect(layoutWeek({ ...input, previousSunday: 'long' }).roles.mon).toBe('easy');
+  });
+
   it('places two quality days on thu and sat for the benchmark week', () => {
     const { roles, reasons } = layoutWeek({
       availableDays: benchDays,

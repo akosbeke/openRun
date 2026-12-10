@@ -312,6 +312,13 @@ function earlyRaceWeek(plan: Plan): Week | undefined {
 
 const checkTaper: Check = (plan) => {
   const exempt = earlyRaceWeek(plan);
+  if (exempt && runsOf(exempt).length > 0) {
+    fail(
+      'taper',
+      exempt.index,
+      'the week of a Monday-to-Wednesday race holds runs besides the race',
+    );
+  }
   const taper = plan.weeks.filter((w) => w.phase === 'taper' && w !== exempt);
   const [first] = taper;
   if (!first) return;
@@ -331,11 +338,14 @@ const checkTaper: Check = (plan) => {
       }
       return;
     }
-    // Race week: the factor is a ceiling, race included. A race that alone outweighs it leaves
-    // room only for short easy runs before it.
-    if ((race.targetTimeS ?? 0) > expected) {
-      const floorS = MIN_EASY_RUN_S[plan.request.runner.level] + CHECK_TOLERANCE.roundingPerRunS;
-      const heavy = runsOf(w).find((s) => s.templateId !== 'easy' || s.estimatedDurationS > floorS);
+    // Race week: the factor is a ceiling, race included. When the race and one shakeout at the
+    // easy floor already outweigh it, the week holds only short easy runs before the race.
+    const floorS = MIN_EASY_RUN_S[plan.request.runner.level];
+    if ((race.targetTimeS ?? 0) + floorS > expected) {
+      const longest = floorS + CHECK_TOLERANCE.roundingPerRunS;
+      const heavy = runsOf(w).find(
+        (s) => s.templateId !== 'easy' || s.estimatedDurationS > longest,
+      );
       if (heavy) fail('taper', w.index, `run ${heavy.id} is more than a short easy run`);
     } else if (w.plannedDurationS > expected + slack) {
       fail('taper', w.index, `${w.plannedDurationS} s, ceiling about ${Math.round(expected)} s`);

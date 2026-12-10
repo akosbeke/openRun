@@ -1,6 +1,6 @@
 import { checkPlan } from './checks.js';
 import { addDays, daysBetween, WEEKDAYS, weekdayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
 import { nearestStandard, planCalendar, racePhases } from './phases.js';
@@ -8,11 +8,12 @@ import { buildProfile } from './profile.js';
 import { runWalkSession, runWalkStartIndex, runWalkWeeksNeeded } from './runwalk.js';
 import { layoutWeek, qualityCount } from './skeleton.js';
 import type { DayRole } from './skeleton.js';
-import { buildRunSession, sessionId } from './steps.js';
+import { buildRunSession, easyStepS, sessionId } from './steps.js';
 import type { SessionInput } from './steps.js';
 import { placeStrength } from './strength.js';
 import {
   ESTIMATED_TIME_TRIAL_WEEKS,
+  GOAL_ROUNDING,
   LEVEL_LIMITS,
   LOW_FREQUENCY_MAX_QUALITY,
   LOW_FREQUENCY_RUNS,
@@ -134,6 +135,7 @@ export function layoutFrame(
   phase: PhaseName,
   volume: WeekVolume | undefined,
   isRaceWeek: boolean,
+  previousSunday?: Role,
 ): { frame: WeekFrame; reasons: Reason[] } {
   const { runner, style } = req;
   const quality = qualityCount({
@@ -159,8 +161,11 @@ export function layoutFrame(
     availableDays: runner.availableDays,
     runs,
     longRunDay,
-    quality,
+    // Outside race week an easy run stays beside the long run, to take up the week's remaining time
+    quality: hasRace ? quality : Math.min(quality, Math.max(0, runs - 2)),
     fixed,
+    ...(previousSunday ? { previousSunday } : {}),
+    ...(volume?.longRunS === 0 ? { longRun: false } : {}),
   });
   const reasons: Reason[] =
     runs < planned ? [{ code: 'RUNS_REDUCED', params: { from: planned, to: runs } }] : [];
@@ -175,7 +180,8 @@ export function layoutFrame(
   return { frame, reasons: [...reasons, ...layout.reasons] };
 }
 
-// Fewest runs down from `planned` so the runs besides the long run each get the easy floor
+// Fewest runs down from `planned` whose runs besides the long run, at the easy floor, overshoot
+// the week by at most half a rounding step
 function runsThatFit(
   volume: WeekVolume,
   planned: number,
@@ -184,10 +190,12 @@ function runsThatFit(
 ): number {
   const hasRace = Object.values(fixed).includes('race');
   const longS = hasRace ? 0 : volume.longRunS;
-  const fixedRuns = Object.values(fixed).filter((r) => r !== 'rest').length;
+  // The fixed days stay, and so does the long run
+  const minRuns = Object.values(fixed).filter((r) => r !== 'rest').length + (longS > 0 ? 1 : 0);
   const others = (n: number) => n - (hasRace ? 1 : 0) - (longS > 0 ? 1 : 0);
   let runs = planned;
-  while (runs > fixedRuns && others(runs) > 1 && (volume.targetS - longS) / others(runs) < floorS) {
+  const overshootS = (n: number) => others(n) * floorS - (volume.targetS - longS);
+  while (runs > minRuns && others(runs) > 1 && overshootS(runs) > GOAL_ROUNDING.timeS / 2) {
     runs--;
   }
   return runs;
@@ -356,10 +364,23 @@ function runSessions(
   const sessions: RunSession[] = [];
   const reasons: Reason[] = [];
   const easyDays = [...plainDays];
+  const stepS = easyStepS(profile);
   if (longDay) {
     const long = select('long');
     history.long.push(long.id);
-    sessions.push(build(long, longDay, volume.longRunS));
+    // Each segment rounds on its own; step down until the rounded run is within half a step of
+    // its target and within the level cap
+    const capS = Math.min(
+      LEVEL_LIMITS[req.runner.level].longRunCapMin * 60,
+      volume.longRunS + stepS / 2,
+    );
+    let longS = volume.longRunS;
+    let session = build(long, longDay, longS);
+    while (session.estimatedDurationS > capS && longS > stepS) {
+      longS -= stepS;
+      session = build(long, longDay, longS);
+    }
+    sessions.push(session);
   }
   qualityDays.forEach((day, i) => {
     // The time trial keeps its fixed 5 km: it is placed for recalibration, not sized to the week
@@ -387,17 +408,28 @@ function runSessions(
   });
   const fitted = sessions.filter((s) => s.quality).length;
   if (fitted < qualityDays.length) {
-    reasons.push({ code: 'QUALITY_REDUCED', params: { from: qualityDays.length, to: fitted } });
+    reasons.push({ code: 'QUALITY_FIT_TO_WEEK', params: { from: qualityDays.length, to: fitted } });
   }
   const usedS = sessions.reduce((sum, s) => sum + s.estimatedDurationS, 0);
+  const floorS = MIN_EASY_RUN_S[req.runner.level];
+  // A lone run before the race is a shakeout, never a long easy run
+  const maxS = frame.isRaceWeek && runDays.length === 1 ? floorS : MAX_EASY_RUN_S[req.runner.level];
   const easyS = Math.min(
-    MAX_EASY_RUN_S[req.runner.level],
-    Math.max(
-      MIN_EASY_RUN_S[req.runner.level],
-      (volume.targetS - usedS) / Math.max(1, easyDays.length),
-    ),
+    maxS,
+    Math.max(floorS, (volume.targetS - usedS) / Math.max(1, easyDays.length)),
   );
-  for (const day of easyDays) sessions.push(build(getTemplate('easy'), day, easyS));
+  // Split the week's easy time in whole rounding steps, so the runs do not all round one way
+  const minSteps = Math.max(1, Math.round(floorS / stepS));
+  const maxSteps = Math.max(minSteps, Math.round(maxS / stepS));
+  const totalSteps = Math.min(
+    easyDays.length * maxSteps,
+    Math.max(easyDays.length * minSteps, Math.round((volume.targetS - usedS) / stepS)),
+  );
+  const baseSteps = Math.floor(totalSteps / Math.max(1, easyDays.length));
+  easyDays.forEach((day, i) => {
+    const steps = baseSteps + (i < totalSteps - baseSteps * easyDays.length ? 1 : 0);
+    sessions.push(build(getTemplate('easy'), day, steps * stepS));
+  });
   const finalRoles = { ...roles };
   for (const day of easyDays) finalRoles[day] = 'easy';
   return { sessions, easyS, reasons, roles: finalRoles };
@@ -514,7 +546,7 @@ function generateRacePlan(req: RaceRequest): Plan {
   const phases = earlyRace ? taperOneWeekEarlier(calendarPhases) : calendarPhases;
   const weekPhases = weekStarts.map((_, i) => {
     const phase = phases.find((p) => p.startWeek <= i + 1 && i + 1 <= p.endWeek);
-    if (!phase) throw new InvalidRequestError('phases', `week ${i + 1} has no phase`);
+    if (!phase) throw new PlanInvariantError('phaseTiling', i + 1, 'week has no phase');
     return phase.name;
   });
 
@@ -530,10 +562,22 @@ function generateRacePlan(req: RaceRequest): Plan {
   const raceS = race.targetTimeS ?? 0;
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
-    // Race week's volume includes the race; its runs get what is left, if anything
+    // Race week's volume includes the race. When the race and one shakeout at the easy floor
+    // already outweigh it, the runs get nothing and shrink to short easy runs.
+    const shakeoutOnly = raceS + MIN_EASY_RUN_S[req.runner.level] > (volume?.targetS ?? 0);
     const runsVolume =
-      volume && i === last ? { ...volume, targetS: Math.max(0, volume.targetS - raceS) } : volume;
-    const laid = layoutFrame(req, start, i + 1, weekPhases[i] as PhaseName, runsVolume, i === last);
+      volume && i === last
+        ? { ...volume, targetS: shakeoutOnly ? 0 : volume.targetS - raceS }
+        : volume;
+    const laid = layoutFrame(
+      req,
+      start,
+      i + 1,
+      weekPhases[i] as PhaseName,
+      runsVolume,
+      i === last,
+      frames.at(-1)?.roles.sun,
+    );
     frames.push(laid.frame);
     layoutReasons.push(...laid.reasons);
   };
@@ -564,7 +608,11 @@ function generateRacePlan(req: RaceRequest): Plan {
     });
   }
   for (let i = offset; i < weekStarts.length; i++) {
-    addFrame(i, curve[i - offset] ?? { targetS: 0, longRunS: 0, isCutback: false });
+    const volume = curve[i - offset];
+    if (volume) addFrame(i, volume);
+    // An early-week race week holds only the race, so the curve stops before it
+    else if (earlyRace && i === last) addFrame(i, { targetS: 0, longRunS: 0, isCutback: false });
+    else throw new PlanInvariantError('phaseTiling', i + 1, 'week has no volume');
   }
 
   const trialS = buildRunSession({

@@ -325,6 +325,10 @@ describe('checkPlan', () => {
       week(3, w.startDate, 'taper', [...w.sessions, run('2026-12-15', 'easy', 2000)]),
     );
     expect(failure(tooBig).rule).toBe('taper');
+    const withRun = mapWeek(early, 4, (w) =>
+      week(4, w.startDate, 'taper', [run('2026-12-21', 'easy', 900), race]),
+    );
+    expect(failure(withRun).rule).toBe('taper');
   });
 
   it('allows a taper week off its factor by up to half a rounding step per run', () => {
@@ -366,7 +370,7 @@ describe('checkPlan', () => {
     };
 
     it('fails when its runs and the race together exceed the taper ceiling', () => {
-      const plan = raceWeek(3000, [
+      const plan = raceWeek(1500, [
         run('2026-12-21', 'easy', 1200),
         run('2026-12-24', 'easy', 1200),
         run('2026-12-26', 'easy', 900),
@@ -376,6 +380,15 @@ describe('checkPlan', () => {
 
     it('passes when lighter than its taper factor', () => {
       expect(() => checkPlan(raceWeek(1500, [run('2026-12-24', 'easy', 1200)]))).not.toThrow();
+    });
+
+    it('is exempt when the race and one floor-length easy run exceed the ceiling', () => {
+      // 3000 s race + 1200 s level-4 floor > 3300 s
+      const short = [run('2026-12-24', 'easy', 1200)];
+      expect(() => checkPlan(raceWeek(3000, short))).not.toThrow();
+      expect(failure(raceWeek(2000, short.concat(run('2026-12-21', 'easy', 1200)))).rule).toBe(
+        'taper',
+      );
     });
 
     it('is exempt when the race alone exceeds the ceiling, if its runs are short and easy', () => {

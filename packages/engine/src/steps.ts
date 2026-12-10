@@ -127,6 +127,13 @@ function sizedGoal(input: SessionInput, zone: Zone, seconds: number): StepGoal {
   return distanceGoal(roundTo(metres, GOAL_ROUNDING.distanceM));
 }
 
+// The length of one rounding step of an easy run, in seconds
+export function easyStepS(profile: Profile): number {
+  return profile.planBy === 'time'
+    ? GOAL_ROUNDING.timeS
+    : (GOAL_ROUNDING.distanceM / 1000) * requirePace(profile, 'E');
+}
+
 function rest(input: SessionInput, seconds: number, walk: boolean): Piece {
   return piece(input, walk ? 'walk' : 'recover', 'rest', timeGoal(seconds));
 }
