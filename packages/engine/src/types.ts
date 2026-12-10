@@ -147,7 +147,12 @@ export interface ReasonParams {
   readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
   readonly RUNS_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
   readonly TIME_TRIAL_SKIPPED: { readonly week: number };
-  readonly START_VOLUME_RAISED: { readonly fromKm: number; readonly toKm: number };
+  // fromKm is the volume or ceiling the runner gave (stated), or the level default
+  readonly START_VOLUME_RAISED: {
+    readonly fromKm: number;
+    readonly toKm: number;
+    readonly stated: boolean;
+  };
   readonly QUALITY_FIT_TO_WEEK: {
     readonly from: number;
     readonly to: number;

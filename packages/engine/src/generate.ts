@@ -108,33 +108,46 @@ function otherRunsCapS(runner: Runner, maxQuality: number): number {
   return quality * QUALITY_CAPACITY_S + (others - quality) * MAX_EASY_RUN_S[level];
 }
 
-// The stated or default weekly volume to start from
-function startKm(req: PlanRequest): number {
-  const limits = LEVEL_LIMITS[req.runner.level];
+// The weekly volume the runner gave, or the level default
+function givenKm(req: PlanRequest): { km: number; stated: boolean } {
   const current = req.fitness.weeklyVolumeKm;
   return current === undefined
-    ? limits.defaultStartKm
-    : Math.min(START_VOLUME_FACTOR * current, limits.startCapKm);
+    ? { km: LEVEL_LIMITS[req.runner.level].defaultStartKm, stated: false }
+    : { km: current, stated: true };
 }
 
-// A weekly volume in km, raised to what the week's runs need at the easy floor
+// The weekly volume to start from: a share of the given volume, capped by the level
+function startKm(req: PlanRequest): number {
+  const given = givenKm(req);
+  return given.stated
+    ? Math.min(START_VOLUME_FACTOR * given.km, LEVEL_LIMITS[req.runner.level].startCapKm)
+    : given.km;
+}
+
+// A weekly volume in km, raised to what the week's runs need at the easy floor. A raise past the
+// volume the runner gave (`from`) is reported.
 function statedStartVolume(
   runner: Runner,
   km: number,
   conversionPace: number,
+  from: { km: number; stated: boolean },
 ): { startS: number; reasons: Reason[] } {
   const { level, runsPerWeek } = runner;
   const floorS = runsPerWeek * MIN_EASY_RUN_S[level];
   if (km * conversionPace >= floorS) return { startS: km * conversionPace, reasons: [] };
   const toKm = (n: number) => Math.round(n * 10) / 10;
+  const raisedKm = floorS / conversionPace;
   return {
     startS: floorS,
-    reasons: [
-      {
-        code: 'START_VOLUME_RAISED',
-        params: { fromKm: toKm(km), toKm: toKm(floorS / conversionPace) },
-      },
-    ],
+    reasons:
+      raisedKm > from.km
+        ? [
+            {
+              code: 'START_VOLUME_RAISED',
+              params: { fromKm: toKm(from.km), toKm: toKm(raisedKm), stated: from.stated },
+            },
+          ]
+        : [],
   };
 }
 
@@ -846,7 +859,7 @@ function generateRacePlan(req: RaceRequest): Plan {
   const lastRunWalk = frames[offset - 1];
   const stated = lastRunWalk
     ? undefined
-    : statedStartVolume(req.runner, startKm(req), conversionPace);
+    : statedStartVolume(req.runner, startKm(req), conversionPace, givenKm(req));
   if (stated) layoutReasons.push(...stated.reasons);
   const startVolumeS =
     stated?.startS ??
@@ -992,10 +1005,12 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
   const weeks = horizonWeeks ?? req.base.weeks ?? BASE_OPEN_ENDED_WEEKS;
   const { leadIn, weekStarts } = calendarOf(req.startDate, weeks);
   // The ceiling bounds the start; the easy floor of the week's runs bounds both
+  const ceilingBinds = req.base.ceilingKm < startKm(req);
   const stated = statedStartVolume(
     req.runner,
-    Math.min(startKm(req), req.base.ceilingKm),
+    ceilingBinds ? req.base.ceilingKm : startKm(req),
     conversionPace,
+    ceilingBinds ? { km: req.base.ceilingKm, stated: true } : givenKm(req),
   );
   const ceilingS = Math.max(req.base.ceilingKm * conversionPace, stated.startS);
   const curve = volumeCurve({
@@ -1076,8 +1091,8 @@ function generateRecoveryPlan(req: RecoveryRequest): Plan {
   const weeks = RECOVERY_WEEKS[distance];
   const { leadIn, weekStarts } = calendarOf(req.startDate, weeks);
   // Recovery volume is a share of the weekly volume before the race
-  const preRaceKm = req.fitness.weeklyVolumeKm ?? LEVEL_LIMITS[req.runner.level].defaultStartKm;
-  const stated = statedStartVolume(req.runner, preRaceKm, conversionPace);
+  const preRace = givenKm(req);
+  const stated = statedStartVolume(req.runner, preRace.km, conversionPace, preRace);
   const curve = volumeCurve({
     phases: weekStarts.map(() => 'recovery'),
     level: req.runner.level,

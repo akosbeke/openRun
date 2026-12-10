@@ -480,7 +480,7 @@ describe('checkPlan', () => {
     const withProfile = (plan: Plan, profile: Plan['profile']): Plan => ({ ...plan, profile });
     const hrOnly: Plan['profile'] = { vdotEstimated: true, planBy: 'distance', hrZones };
 
-    it('rejects a threshold step with only a heart-rate zone when the profile has paces', () => {
+    it('rejects an interval step with only a heart-rate zone when the profile has paces', () => {
       const plan = withProfile(withStep(buildPlan(), 'intervals-1000', { effort: 5, hrZone: 5 }), {
         ...buildPlan().profile,
         hrZones,

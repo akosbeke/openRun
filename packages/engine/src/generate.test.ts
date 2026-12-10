@@ -572,7 +572,7 @@ describe('generatePlan', () => {
     const result5k = (timeS: number) => [{ distanceM: 5000, timeS, date: '2026-11-15' }];
     const runsOf = (w: Week) => w.sessions.filter((s): s is RunSession => s.kind === 'run');
 
-    it('keeps each week near its volume target, without easy runs all rounding one way', () => {
+    it("keeps a week's easy runs within one rounding step of each other", () => {
       // Equal easy runs of 31.75 and 33 min all rounded to 30 and 35, so week 2 outgrew week 1
       const plan = generatePlan(
         shaped(
@@ -717,7 +717,29 @@ describe('generatePlan', () => {
       );
       expect(plan.weeks[0]?.plannedDurationS).toBeGreaterThanOrEqual(3 * MIN_EASY_RUN_S[4] - 450);
       const raised = plan.warnings.find((w) => w.code === 'START_VOLUME_RAISED');
+      expect(raised).toMatchObject({ params: { fromKm: 5, stated: true } });
       expect(raised?.code === 'START_VOLUME_RAISED' && raised.params.toKm).toBeGreaterThan(5);
+    });
+
+    it('quotes the level default, not a stated volume, when the runner gave none', () => {
+      const days: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      const plan = generatePlan(
+        shaped(1, days, 'sun', { results: [] }, { ...bench.race, distance: '5k' }),
+      );
+      const raised = plan.warnings.find((w) => w.code === 'START_VOLUME_RAISED');
+      expect(raised).toMatchObject({
+        params: { fromKm: LEVEL_LIMITS[1].defaultStartKm, stated: false },
+      });
+      expect(explain(raised as Reason)).not.toMatch(/you gave/);
+    });
+
+    it('does not report a raise that stays within the volume the runner gave', () => {
+      const req = shaped(4, ['tue', 'thu', 'sat'], 'sat', { results: [] }, bench.race);
+      const pace = buildProfile(req).profile.conversionPace ?? NaN;
+      // The runs need 95% of the stated volume: more than the 90% start, less than stated
+      const weeklyVolumeKm = (3 * MIN_EASY_RUN_S[4]) / pace / 0.95;
+      const plan = generatePlan({ ...req, fitness: { results: [], weeklyVolumeKm } });
+      expect(plan.warnings.map((w) => w.code)).not.toContain('START_VOLUME_RAISED');
     });
 
     describe('in a small week', () => {
@@ -962,7 +984,7 @@ describe('generatePlan for plans without a race', () => {
       });
       expect(small.warnings).toContainEqual({
         code: 'START_VOLUME_RAISED',
-        params: { fromKm: 5, toKm: 5.6 },
+        params: { fromKm: 5, toKm: 5.6, stated: true },
       });
       expect(runsOf(small.weeks[0] as Week)).toHaveLength(3);
     });

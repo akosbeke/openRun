@@ -1,4 +1,6 @@
+import { InvalidRequestError } from './errors.js';
 import { explain } from './explain.js';
+import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
 import type { Reason, ReasonCode } from './types.js';
 
 const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
@@ -34,7 +36,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   VOLUME_LIMITED_BY_RUNS: { code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 4 } },
   RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3, week: 7 } },
   TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
-  START_VOLUME_RAISED: { code: 'START_VOLUME_RAISED', params: { fromKm: 4.5, toKm: 7.5 } },
+  START_VOLUME_RAISED: {
+    code: 'START_VOLUME_RAISED',
+    params: { fromKm: 4.5, toKm: 7.5, stated: true },
+  },
   QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week: 7 } },
 };
 
@@ -60,6 +65,27 @@ describe('explain', () => {
     'QUALITY_FIT_TO_WEEK',
   ] as const)('names the week of a %s warning', (code) => {
     expect(explain(SAMPLES[code])).toContain('Week 7');
+  });
+
+  it("presents a level default start volume as a default, not as the runner's", () => {
+    const stated = explain(SAMPLES.START_VOLUME_RAISED);
+    const fallback = explain({
+      code: 'START_VOLUME_RAISED',
+      params: { fromKm: 8, toKm: 10, stated: false },
+    });
+    expect(stated).toContain('4.5 km you gave');
+    expect(fallback).not.toContain('you gave');
+    expect(fallback).toContain('8 km');
+    expect(fallback).toMatch(/level/);
+  });
+
+  it('counts the loaded weeks before a cutback from the table', () => {
+    expect(explain(SAMPLES.CUTBACK_WEEK)).toContain(`${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks`);
+  });
+
+  it('throws a typed error on an unknown reason code', () => {
+    const unknown = { code: 'NOT_A_CODE' } as unknown as Reason;
+    expect(() => explain(unknown)).toThrow(InvalidRequestError);
   });
 
   it('names every placement reason and strength type in words', () => {

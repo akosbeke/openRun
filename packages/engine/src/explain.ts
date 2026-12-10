@@ -1,4 +1,6 @@
+import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
+import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
 import type { PhaseName, Purpose, Reason, StrengthPlacement, StrengthSession } from './types.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -50,7 +52,7 @@ export function explain(reason: Reason): string {
     case 'SESSION_PURPOSE':
       return `${getTemplate(reason.params.templateId).name} ${PURPOSE_TEXT[reason.params.purpose]}.`;
     case 'CUTBACK_WEEK':
-      return 'A lighter week after three loaded weeks lets your body absorb the training.';
+      return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
     case 'TIME_TRIAL_RECALIBRATE':
       return 'A 5K time trial before the next block gives fresh fitness to update your paces.';
     case 'TIME_TRIAL_ESTIMATED_FITNESS':
@@ -83,11 +85,19 @@ export function explain(reason: Reason): string {
       return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
     case 'TIME_TRIAL_SKIPPED':
       return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
-    case 'START_VOLUME_RAISED':
-      return `The plan starts at about ${reason.params.toKm} km a week instead of ${reason.params.fromKm} km, the least your weekly runs need at a useful easy length.`;
+    case 'START_VOLUME_RAISED': {
+      const { fromKm, toKm, stated } = reason.params;
+      const from = stated
+        ? `the ${fromKm} km you gave`
+        : `the ${fromKm} km a week your level usually starts from`;
+      return `The plan starts at about ${toKm} km a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
+    }
     case 'QUALITY_FIT_TO_WEEK':
       return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
     case 'RUN_WALK_WEEK':
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
+    default:
+      // A reason read back from a stored plan may carry a code this engine does not know
+      throw new InvalidRequestError('reason.code', 'is not a known reason code');
   }
 }
