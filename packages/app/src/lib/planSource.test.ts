@@ -128,6 +128,15 @@ describe('loadRequest', () => {
     if (r.status === 'invalid') expect(r.message).not.toMatch(/^Not valid JSON/);
   });
 
+  it.each(['null', '42', '"x"', '[]'])(
+    'reports invalid when the stored value %s is not an object',
+    (stored) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const r = loadRequest({ getItem: () => stored });
+      expect(r.status).toBe('invalid');
+    },
+  );
+
   it('restores a stored request', () => {
     const stored = fixture('marathon315').request;
     const r = loadRequest({ getItem: () => JSON.stringify(stored) });

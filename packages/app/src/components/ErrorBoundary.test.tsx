@@ -1,13 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { STORAGE_KEY } from '../lib/planSource';
+import { DRAFT_KEY } from '../lib/setup/storage';
 import { ErrorBoundary } from './ErrorBoundary';
 
 function Broken(): never {
   throw new Error('render failed');
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('ErrorBoundary', () => {
   it('shows the error instead of a blank page', () => {
@@ -20,11 +24,12 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('render failed')).toBeTruthy();
   });
 
-  it('removes the saved plan and reloads when reset', () => {
+  it('removes the saved plan and the setup draft and reloads when reset', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reload = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
     localStorage.setItem(STORAGE_KEY, '{}');
+    localStorage.setItem(DRAFT_KEY, '{}');
     render(
       <ErrorBoundary>
         <Broken />
@@ -32,6 +37,26 @@ describe('ErrorBoundary', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('still reloads when storage cannot be written', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
+    vi.stubGlobal('localStorage', {
+      removeItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
     expect(reload).toHaveBeenCalledOnce();
   });
 

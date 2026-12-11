@@ -141,6 +141,13 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/setup/kind');
   });
 
+  it('shows the setup notice when the stored plan is not an object', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    localStorage.setItem(STORAGE_KEY, 'null');
+    render(<App />);
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+  });
+
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
     window.location.hash = '#/setup/preview';
     render(<App />);
