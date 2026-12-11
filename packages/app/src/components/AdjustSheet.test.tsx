@@ -16,9 +16,15 @@ const OPTIONS = [
 const option = (title: string) =>
   screen.getByRole('button', { name: new RegExp(`^${title.replace(/[%]/g, '\\$&')}`) });
 
-const ACTIVE = ['Going away', 'Not feeling 100%', 'Add a tune-up race', 'Update race time'];
+const ACTIVE = [
+  'Going away',
+  'Not feeling 100%',
+  'Add a tune-up race',
+  'Update race time',
+  'Change running days',
+];
 
-const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn()) =>
+const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn(), onDays = vi.fn()) =>
   render(
     <AdjustSheet
       plan={plan}
@@ -27,11 +33,12 @@ const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn()) =>
       onAway={vi.fn()}
       onEase={vi.fn()}
       onTuneUp={vi.fn()}
+      onDays={onDays}
     />,
   );
 
 describe('AdjustSheet', () => {
-  it('lists the seven options, with the first four active for a race plan', () => {
+  it('lists the seven options, with the first five active for a race plan', () => {
     const onRaceTime = vi.fn();
     sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
@@ -69,6 +76,7 @@ describe('AdjustSheet', () => {
         onAway={onAway}
         onEase={onEase}
         onTuneUp={onTuneUp}
+        onDays={vi.fn()}
       />,
     );
     fireEvent.click(option('Going away'));
@@ -78,6 +86,16 @@ describe('AdjustSheet', () => {
     expect(onEase).toHaveBeenCalledOnce();
     expect(onTuneUp).toHaveBeenCalledOnce();
   });
+
+  it.each(['benchmark', 'baseOpenEnded', 'runWalkFirstTimer', 'recoveryAfterMarathon'] as const)(
+    'opens Change running days for the %s plan',
+    (id) => {
+      const onDays = vi.fn();
+      sheet(fixturePlans[id], vi.fn(), onDays);
+      fireEvent.click(option('Change running days'));
+      expect(onDays).toHaveBeenCalledOnce();
+    },
+  );
 
   it('disables Add a tune-up race for a plan without a goal race', () => {
     sheet(fixturePlans.runWalkFirstTimer);

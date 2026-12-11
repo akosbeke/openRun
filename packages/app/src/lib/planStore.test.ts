@@ -1,4 +1,4 @@
-import { diffPlans, easeOff, goAway } from '@openrun/engine';
+import { changeDays, diffPlans, easeOff, goAway } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, withTuneUp } from '../test/plans';
@@ -76,6 +76,25 @@ describe('loadPlan', () => {
     const storage = memoryStorage();
     savePlan(storage, state);
     expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+  });
+
+  it('loads a plan with changed running days, both as the plan and as a history entry', () => {
+    const changed = changeDays(
+      benchmark,
+      {
+        from: '2026-12-14',
+        days: { availableDays: ['mon', 'wed', 'fri', 'sun'], longRunDay: 'sun', runsPerWeek: 3 },
+      },
+      '2026-12-11',
+    ).proposed;
+    expect(changed.adjustments).toHaveLength(1);
+    const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, changed), 'x', NOW);
+    const storage = memoryStorage();
+    savePlan(storage, state);
+    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+    const undone = applyProposal(state, proposalTo(changed, benchmark), 'y', NOW);
+    savePlan(storage, undone);
+    expect(loadPlan(storage)).toEqual({ status: 'ok', ...undone });
   });
 
   it('migrates a legacy request once: writes openrun.plan with empty history and removes openrun.request', () => {

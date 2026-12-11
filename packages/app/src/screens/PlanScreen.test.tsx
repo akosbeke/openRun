@@ -285,4 +285,13 @@ describe('PlanScreen', () => {
     expect(propose).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('opens the Change running days sheet from Adjust', () => {
+    show(benchmark, '2026-12-11');
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change running days/ }));
+    expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Change running days',
+    ]);
+  });
 });
