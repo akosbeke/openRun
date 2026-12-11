@@ -30,6 +30,7 @@ export interface VolumeInput {
   conversionPace?: number; // seconds per km, converts km caps to time
   otherRunsCapS?: number; // most the runs besides the long run can hold in a week
   weekCeilingS?: (week: number) => number | undefined; // caps a loaded week, by position
+  styleAt?: (week: number) => Style; // the style in effect for a week, by position; default `style`
 }
 
 export interface WeekVolume {
@@ -52,10 +53,11 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
   }
 
   const limits = LEVEL_LIMITS[level];
-  const growth = Math.min(
-    GROWTH[style.volume] - (injuryHistory ? INJURY_GROWTH_REDUCTION : 0),
-    limits.maxGrowth,
-  );
+  const growthAt = (i: number): number =>
+    Math.min(
+      GROWTH[(input.styleAt?.(i) ?? style).volume] - (injuryHistory ? INJURY_GROWTH_REDUCTION : 0),
+      limits.maxGrowth,
+    );
   const volumeCaps = [input.ceilingS];
   const longRunCaps = [limits.longRunCapMin * 60];
   if (distance !== undefined && conversionPace !== undefined) {
@@ -119,7 +121,7 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
 
     consecutiveLoaded++;
     const targetS = Math.min(
-      lastLoaded ? lastLoaded.targetS * (1 + growth) : startVolumeS,
+      lastLoaded ? lastLoaded.targetS * (1 + growthAt(i)) : startVolumeS,
       volumeCap,
       input.weekCeilingS?.(i) ?? Infinity,
     );
