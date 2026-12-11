@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { recalibrate } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { formatKm, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
@@ -18,7 +18,8 @@ export const RaceTimeSheet: FC<{
   propose: Propose;
   onClose: () => void;
   initial?: { distanceM: number; date: IsoDate };
-}> = ({ plan, today, propose, onClose, initial }) => {
+  source?: RaceResult['source'];
+}> = ({ plan, today, propose, onClose, initial, source }) => {
   const [result, setResult] = useState<DraftResult>();
   const [error, setError] = useState<string>();
 
@@ -26,7 +27,11 @@ export const RaceTimeSheet: FC<{
     if (result?.date === undefined) throw new Error('Preview change needs a complete result');
     const { distanceM, timeS, date } = result;
     try {
-      const proposal = recalibrate(plan, { distanceM, timeS, date }, today);
+      const proposal = recalibrate(
+        plan,
+        { distanceM, timeS, date, ...(source && { source }) },
+        today,
+      );
       propose(proposal, `Update race time: ${formatKm(distanceM)} in ${formatRaceTime(timeS)}`);
       onClose();
     } catch (e) {
