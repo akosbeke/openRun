@@ -32,6 +32,7 @@ import type {
   Trip,
   Week,
 } from './types.js';
+import { object } from './validate.js';
 
 export type { EaseWindow, Trip } from './types.js';
 
@@ -147,9 +148,7 @@ export function rebuiltWeek(
 }
 
 function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
-  if (typeof trip !== 'object' || trip === null) {
-    throw new InvalidRequestError('trip', 'must be an object');
-  }
+  object(trip, 'trip', ['start', 'end', 'running']);
   const start = isoDate(trip.start, 'trip.start');
   const end = isoDate(trip.end, 'trip.end');
   isoDate(today, 'today');
@@ -275,9 +274,7 @@ export function applyTrip(
 }
 
 function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
-  if (typeof window !== 'object' || window === null) {
-    throw new InvalidRequestError('window', 'must be an object');
-  }
+  object(window, 'window', ['start', 'days']);
   const start = isoDate(window.start, 'window.start');
   isoDate(today, 'today');
   if (
