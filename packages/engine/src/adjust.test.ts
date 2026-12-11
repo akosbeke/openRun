@@ -587,10 +587,10 @@ describe('easeOff', () => {
   });
 
   it('easing over a return ramp compounds and never drops below the easy minimum', () => {
-    // A 7-day break ending Sunday 12-20 ramps Mon 12-21 to Sun 12-27 at 80%
+    // A 14-day break ending Sunday 12-20 ramps Mon 12-21 to Sun 12-27 at 70%
     const ramped = goAway(
       plan,
-      { start: '2026-12-14', end: '2026-12-20', running: 'none' },
+      { start: '2026-12-07', end: '2026-12-20', running: 'none' },
       today,
     ).proposed;
     const proposed = ease('2026-12-21', 7, ramped);

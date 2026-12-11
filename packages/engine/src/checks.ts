@@ -217,16 +217,20 @@ const checkGrowth: Check = (plan) => {
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
     const slackS = roundingSlackS(w);
-    if (
-      previous &&
-      w.plannedDurationS >
-        previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) + slackS
-    ) {
-      fail(
-        'growth',
-        w.index,
-        `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth`,
-      );
+    if (previous) {
+      // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
+      const from = previous.index;
+      const gap = plan.weeks.some((a) => a.adjustment && a.index > from && a.index < w.index)
+        ? w.index - from
+        : 1;
+      const limitS = previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) ** gap;
+      if (w.plannedDurationS > limitS + slackS) {
+        fail(
+          'growth',
+          w.index,
+          `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth`,
+        );
+      }
     }
     previous = w;
   }

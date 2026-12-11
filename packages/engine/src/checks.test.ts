@@ -529,6 +529,29 @@ describe('checkPlan', () => {
       expect(failure(adjusted(grown, 2, 'away')).rule).toBe('growth');
     });
 
+    it('growth after an adjusted week may compound over the weeks elapsed, but not beyond', () => {
+      // Week 1 is 6000 s; week 3 has 4 runs: 6000 × 1.11² plus 4 × 150 s
+      const limitS = 6000 * 1.11 ** 2 + 4 * 150;
+      const at = (s: number) =>
+        adjusted(
+          scaleWeek(buildPlan(), 3, s / (buildPlan().weeks[3] as Week).plannedDurationS),
+          2,
+          'away',
+        );
+      expect(() => checkPlan(at(limitS - 1))).not.toThrow();
+      expect(failure(at(limitS + 1)).rule).toBe('growth');
+    });
+
+    it('the same growth fails without an adjusted week between', () => {
+      const limitS = 6000 * 1.11 ** 2 + 4 * 150;
+      const plan = scaleWeek(
+        buildPlan(),
+        3,
+        (limitS - 1) / (buildPlan().weeks[3] as Week).plannedDurationS,
+      );
+      expect(failure(plan).rule).toBe('growth');
+    });
+
     it('an adjusted week ends a loaded streak', () => {
       const four = mutations.cutback(buildPlan());
       expect(failure(four).rule).toBe('cutback');
