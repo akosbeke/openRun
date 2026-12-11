@@ -5,6 +5,8 @@ import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
+import { AwaySheet } from '../components/AwaySheet';
+import { EaseSheet } from '../components/EaseSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
@@ -20,6 +22,8 @@ import {
 import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
+
+const ADJUSTMENT_NOTES = { away: 'Away', easing: 'Easing off', return: 'Building back' };
 
 function Header({
   plan,
@@ -121,6 +125,12 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
           <>
             {' '}
             <span className="plan-week-note">Cutback week</span>
+          </>
+        )}
+        {week.adjustment && (
+          <>
+            {' '}
+            <span className="plan-week-note">{ADJUSTMENT_NOTES[week.adjustment]}</span>
           </>
         )}
       </h2>
@@ -229,7 +239,7 @@ export const PlanScreen: FC<{
   onUndo: (id: string) => void;
   propose: Propose;
 }> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
-  const [sheet, setSheet] = useState<'adjust' | 'raceTime'>();
+  const [sheet, setSheet] = useState<'adjust' | 'raceTime' | 'away' | 'ease'>();
   const close = () => setSheet(undefined);
   return (
     <div className="plan">
@@ -241,7 +251,19 @@ export const PlanScreen: FC<{
       <History history={history} onUndo={onUndo} />
       <Details plan={plan} />
       {sheet === 'adjust' && (
-        <AdjustSheet plan={plan} onClose={close} onRaceTime={() => setSheet('raceTime')} />
+        <AdjustSheet
+          plan={plan}
+          onClose={close}
+          onRaceTime={() => setSheet('raceTime')}
+          onAway={() => setSheet('away')}
+          onEase={() => setSheet('ease')}
+        />
+      )}
+      {sheet === 'away' && (
+        <AwaySheet plan={plan} today={today} propose={propose} onClose={close} />
+      )}
+      {sheet === 'ease' && (
+        <EaseSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}
       {sheet === 'raceTime' && (
         <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />

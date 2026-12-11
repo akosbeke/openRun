@@ -474,6 +474,32 @@ describe('App', () => {
     expect(stored.plan.profile.vdot).toBeGreaterThan(fixturePlans.benchmark.profile.vdot ?? 0);
   });
 
+  it.each([
+    ['Going away', 'Going away 23–29 Dec'],
+    ['Not feeling 100%', 'Not feeling 100% · 5 days from 11 Dec'],
+  ])('applies %s from Plan and adds a History entry', (option, label) => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${option}`) }));
+    if (option === 'Going away') {
+      fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
+      fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-29' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+      history: { label: string }[];
+    };
+    expect(stored.history.map((e) => e.label)).toEqual([label]);
+  });
+
   it('moves a session from Workout and shows it on its new day after Apply', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';

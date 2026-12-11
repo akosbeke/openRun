@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { explain, generatePlan } from '@openrun/engine';
+import { easeOff, explain, generatePlan } from '@openrun/engine';
 import type { IsoDate, RunSession, Session } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
@@ -93,6 +93,20 @@ describe('Workout', () => {
     show(intervals().id);
     expect(screen.getAllByText('Hard').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Easy').length).toBeGreaterThan(0);
+  });
+
+  it('reads an eased run without pace targets as effort words with no empty target', () => {
+    const { proposed: plan } = easeOff(benchmark, { start: '2026-12-14', days: 7 }, TODAY);
+    const eased = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && s.date === '2026-12-15');
+    if (!eased) throw new Error('expected an eased run');
+    const { container } = render(
+      <Workout plan={plan} date="2026-12-15" id={eased.id} {...props} />,
+    );
+    const targets = [...container.querySelectorAll('.step-target')].map((el) => el.textContent);
+    expect(targets.length).toBeGreaterThan(0);
+    expect(targets.every((t) => t !== '' && !/\/km|km\/h/.test(t ?? ''))).toBe(true);
   });
 
   it('explains the session with every reason exactly once, purpose first', () => {

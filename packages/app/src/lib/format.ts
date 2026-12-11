@@ -114,3 +114,11 @@ export function splitMeasure(text: string): { prefix: string; parts: MeasurePart
     parts: words.slice(first).map((w) => ({ text: w, num: NUMBER.test(w) })),
   };
 }
+
+export function formatDateRange(start: IsoDate, end: IsoDate): string {
+  if (start === end) return formatDate(start, 'short');
+  const [first, last] = [formatDate(start, 'short'), formatDate(end, 'short')];
+  return first.split(' ')[1] === last.split(' ')[1]
+    ? `${formatDate(start, 'day')}–${last}`
+    : `${first}–${last}`;
+}

@@ -1,6 +1,7 @@
 import {
   formatAbout,
   formatDate,
+  formatDateRange,
   formatDuration,
   formatKm,
   formatPace,
@@ -162,5 +163,19 @@ describe('splitMeasure', () => {
 
   it('treats text without a number as a single word part', () => {
     expect(splitMeasure('open')).toEqual({ prefix: '', parts: [{ text: 'open', num: false }] });
+  });
+});
+
+describe('formatDateRange', () => {
+  it('names the month once when both days share it', () => {
+    expect(formatDateRange('2026-12-23', '2026-12-29')).toBe('23–29 Dec');
+  });
+
+  it('names both months when the range spans two', () => {
+    expect(formatDateRange('2026-12-30', '2027-01-03')).toBe('30 Dec–3 Jan');
+  });
+
+  it('names a single day once', () => {
+    expect(formatDateRange('2026-12-23', '2026-12-23')).toBe('23 Dec');
   });
 });

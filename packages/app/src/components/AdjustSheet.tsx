@@ -4,11 +4,13 @@ import { Sheet } from './Sheet';
 
 type Option = { title: string; desc: string; onSelect?: () => void };
 
-export const AdjustSheet: FC<{ plan: Plan; onClose: () => void; onRaceTime: () => void }> = ({
-  plan,
-  onClose,
-  onRaceTime,
-}) => {
+export const AdjustSheet: FC<{
+  plan: Plan;
+  onClose: () => void;
+  onRaceTime: () => void;
+  onAway: () => void;
+  onEase: () => void;
+}> = ({ plan, onClose, onRaceTime, onAway, onEase }) => {
   // A run/walk plan has no paces to recalibrate
   const raceTime: Option[] =
     plan.request.kind === 'runWalk'
@@ -21,8 +23,12 @@ export const AdjustSheet: FC<{ plan: Plan; onClose: () => void; onRaceTime: () =
           },
         ];
   const options: Option[] = [
-    { title: 'Going away', desc: 'Holiday or travel. Eases the days around it.' },
-    { title: 'Not feeling 100%', desc: 'Easier sessions and no pace targets for 3–14 days.' },
+    { title: 'Going away', desc: 'Holiday or travel. Eases the days around it.', onSelect: onAway },
+    {
+      title: 'Not feeling 100%',
+      desc: 'Easier sessions and no pace targets for 3–14 days.',
+      onSelect: onEase,
+    },
     { title: 'Add a tune-up race', desc: 'Taper and recover around a shorter race.' },
     ...raceTime,
     { title: 'Change running days', desc: 'Available days, long-run day, runs per week.' },
