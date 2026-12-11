@@ -19,6 +19,11 @@ export function addDays(d: IsoDate, n: number): IsoDate {
   return fromUtc(toUtc(d) + n * DAY_MS);
 }
 
+export function nextMonday(d: IsoDate): IsoDate {
+  const weekday = new Date(toUtc(d)).getUTCDay();
+  return addDays(d, (8 - weekday) % 7 || 7);
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function countdown(from: IsoDate, to: IsoDate): string {

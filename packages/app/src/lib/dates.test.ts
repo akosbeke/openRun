@@ -7,6 +7,7 @@ import {
   findSession,
   isValidIsoDate,
   localToday,
+  nextMonday,
   nextRunAfter,
   planRange,
   raceSession,
@@ -31,6 +32,18 @@ describe('addDays', () => {
   it('crosses month and year boundaries both ways', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+  });
+});
+
+describe('nextMonday', () => {
+  it('is the coming Monday from a midweek day', () => {
+    expect(nextMonday('2026-12-10')).toBe('2026-12-14');
+  });
+  it('is a full week ahead when today is a Monday', () => {
+    expect(nextMonday('2026-12-14')).toBe('2026-12-21');
+  });
+  it('is tomorrow from a Sunday', () => {
+    expect(nextMonday('2026-12-13')).toBe('2026-12-14');
   });
 });
 
