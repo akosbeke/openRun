@@ -8,6 +8,10 @@ import { weekOfReason } from './reasons.js';
 import { buildRunSession } from './steps.js';
 import { strengthSession } from './strength.js';
 import {
+  EASE_HARD_FACTOR,
+  EASE_LONG_FACTOR,
+  EASE_MAX_DAYS,
+  EASE_MIN_DAYS,
   MIN_EASY_RUN_S,
   RETURN_RAMP,
   TRIP_EASY_CAP_S,
@@ -205,6 +209,69 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
       return [easedDays.has(s.date) ? easedStrength(s, back) : s];
     });
     return rebuiltWeek(w, sessions, adjustment);
+  };
+
+  const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
+  checkPlan(proposed);
+  const before = planWarnings(plan);
+  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
+  return { proposed, diff: diffPlans(plan, proposed), warnings };
+}
+
+export type EaseWindow = { readonly start: IsoDate; readonly days: number };
+
+function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
+  if (typeof window !== 'object' || window === null) {
+    throw new InvalidRequestError('window', 'must be an object');
+  }
+  const start = isoDate(window.start, 'window.start');
+  isoDate(today, 'today');
+  if (
+    !Number.isInteger(window.days) ||
+    window.days < EASE_MIN_DAYS ||
+    window.days > EASE_MAX_DAYS
+  ) {
+    throw new InvalidRequestError(
+      'window.days',
+      `must be a whole number from ${EASE_MIN_DAYS} to ${EASE_MAX_DAYS}`,
+    );
+  }
+  if (start < today) throw new InvalidRequestError('window.start', 'must be today or later');
+  if (start < (plan.weeks[0]?.startDate ?? start) || start > lastDay(plan)) {
+    throw new InvalidRequestError('window.start', 'must fall within the plan');
+  }
+}
+
+export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposal {
+  checkedInput(plan);
+  checkedWindow(plan, window, today);
+  const { start } = window;
+  const end =
+    addDays(start, window.days - 1) < lastDay(plan)
+      ? addDays(start, window.days - 1)
+      : lastDay(plan);
+  const inWindow = (date: IsoDate): boolean => date >= start && date <= end;
+
+  const easedRun = (s: RunSession, reason: Reason): RunSession => {
+    if (isRunWalk(s)) return s;
+    const factor = isLongRun(s) ? EASE_LONG_FACTOR : isHard(s) ? EASE_HARD_FACTOR : 1;
+    const plain = !isHard(s) && !isLongRun(s) && ['easy', 'recovery-run'].includes(s.templateId);
+    const eased = plain
+      ? { ...s, why: s.why.some((r) => sameReason(r, reason)) ? s.why : [...s.why, reason] }
+      : toEasy(plan, s, Math.round(factor * s.estimatedDurationS), reason);
+    return withoutPaceTargets(eased);
+  };
+
+  const adjusted = (w: Week): Week => {
+    const last = addDays(mondayOf(w.startDate), 6);
+    if (start > last || end < w.startDate) return w;
+    const reason: Reason = { code: 'EASING', params: { week: w.index } };
+    const sessions = w.sessions.map((s): Session => {
+      if (!inWindow(s.date)) return s;
+      if (s.kind === 'run') return easedRun(s, reason);
+      return s.kind === 'strength' ? easedStrength(s, reason) : s;
+    });
+    return rebuiltWeek(w, sessions, 'easing');
   };
 
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };

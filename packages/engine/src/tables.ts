@@ -258,6 +258,11 @@ export const TRIP_MAX_DAYS = 28;
 // ≈ Easy running while away: runs capped at this length, the long run cut to this share.
 export const TRIP_EASY_CAP_S = 2700;
 export const TRIP_LONG_FACTOR = 2 / 3;
+// ≈ Easing off while unwell: length in days, and the share of a hard session or long run kept.
+export const EASE_MIN_DAYS = 3;
+export const EASE_MAX_DAYS = 14;
+export const EASE_HARD_FACTOR = 0.8;
+export const EASE_LONG_FACTOR = 0.75;
 // ≈ Return to running after a trip, by days off (easy-running days count half). Each entry of
 // `weeks` scales the runs of the next 7 days; hard sessions in the first `hardEasyDays` days (or
 // the whole first week with `firstWeekAllEasy`) become easy, later ones stay as planned.

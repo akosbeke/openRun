@@ -1,10 +1,19 @@
 import { InvalidRequestError } from './errors.js';
-import { easedStrength, goAway, rebuiltWeek, toEasy, withoutPaceTargets } from './adjust.js';
-import type { Trip } from './adjust.js';
+import {
+  easeOff,
+  easedStrength,
+  goAway,
+  rebuiltWeek,
+  toEasy,
+  withoutPaceTargets,
+} from './adjust.js';
+import type { EaseWindow, Trip } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
+import { getTemplate } from './library.js';
+import { buildRunSession } from './steps.js';
 import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
   IsoDate,
@@ -449,6 +458,191 @@ describe('goAway', () => {
 
     it('a malformed today', () => {
       expect(field(trip('2026-12-21', '2026-12-22'), 'today' as IsoDate)).toBe('today');
+    });
+  });
+});
+
+describe('easeOff', () => {
+  // Benchmark plan: week 5 runs Mon 2026-12-21 (long) to Sat 12-26; the race is Sun 2027-01-24
+  const today = '2026-12-01';
+  const sessionsOn = (p: Plan, date: IsoDate): Session[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const runOn = (p: Plan, date: IsoDate): RunSession => {
+    const run = sessionsOn(p, date).find((s): s is RunSession => s.kind === 'run');
+    if (!run) throw new Error(`no run on ${date}`);
+    return run;
+  };
+  const weekAt = (p: Plan, index: number): Week => {
+    const w = p.weeks.find((x) => x.index === index);
+    if (!w) throw new Error(`no week ${index}`);
+    return w;
+  };
+  const near = (actual: number, want: number) => expect(Math.abs(actual - want)).toBeLessThan(150);
+  const ease = (start: IsoDate, days: number, from: Plan = plan) =>
+    easeOff(from, { start, days }, today).proposed;
+  const paceless = (s: RunSession): boolean =>
+    [s.warmup, s.cooldown, ...s.blocks.flatMap((b) => b.steps)].every(
+      (st) =>
+        st === undefined || (st.target.pace === undefined && st.target.paceCeiling === undefined),
+    );
+  const week5: Reason = { code: 'EASING', params: { week: 5 } };
+
+  it('hard sessions become easy at 80% and the long run long-easy at 75%', () => {
+    const proposed = ease('2026-12-21', 7);
+    const long = runOn(proposed, '2026-12-21');
+    expect(long.templateId).toBe('long-easy');
+    near(long.estimatedDurationS, 0.75 * runOn(plan, '2026-12-21').estimatedDurationS);
+    for (const date of ['2026-12-24', '2026-12-26']) {
+      const run = runOn(proposed, date);
+      expect(run.templateId).toBe('easy');
+      expect(run.quality).toBe(false);
+      near(run.estimatedDurationS, 0.8 * runOn(plan, date).estimatedDurationS);
+    }
+  });
+
+  it('every run in the window loses its pace targets and keeps effort', () => {
+    const proposed = ease('2026-12-21', 7);
+    for (const date of ['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-26']) {
+      const run = runOn(proposed, date);
+      expect(paceless(run)).toBe(true);
+      expect(run.why).toContainEqual(week5);
+    }
+    const before = runOn(plan, '2026-12-22');
+    const after = runOn(proposed, '2026-12-22');
+    expect(after.blocks.map((b) => b.steps.map((st) => st.target.effort))).toEqual(
+      before.blocks.map((b) => b.steps.map((st) => st.target.effort)),
+    );
+    expect(after.estimatedDurationS).toBe(before.estimatedDurationS);
+    expect(after.why.filter((r) => r.code === 'EASING')).toHaveLength(1);
+  });
+
+  it('easy runs with strides become plain easy runs', () => {
+    const date = '2026-12-22';
+    const original = runOn(plan, date);
+    const strides = buildRunSession({
+      template: getTemplate('easy-strides'),
+      date,
+      slot: Number(original.id.slice(original.id.lastIndexOf('-') + 1)),
+      targetS: original.estimatedDurationS,
+      progress: 0,
+      isCutback: false,
+      profile: plan.profile,
+      why: [],
+    });
+    const withStrides: Plan = {
+      ...plan,
+      weeks: plan.weeks.map((w) =>
+        w.index === 5
+          ? rebuiltWeek(
+              w,
+              w.sessions.map((s) => (s.id === original.id ? strides : s)),
+              undefined,
+            )
+          : w,
+      ),
+    };
+    expect(runOn(withStrides, date).templateId).toBe('easy-strides');
+    const run = runOn(ease('2026-12-21', 7, withStrides), date);
+    expect(run.templateId).toBe('easy');
+    expect(paceless(run)).toBe(true);
+    expect(run.why).toContainEqual(week5);
+  });
+
+  it('strength is eased', () => {
+    const proposed = ease('2026-12-21', 7);
+    const strength = sessionsOn(proposed, '2026-12-24').find(
+      (s): s is StrengthSession => s.kind === 'strength',
+    );
+    expect([strength?.type, strength?.intensity]).toEqual(['core', 'light']);
+    expect(strength?.why).toEqual([week5]);
+    const upper = sessionsOn(proposed, '2026-12-23').find(
+      (s): s is StrengthSession => s.kind === 'strength',
+    );
+    expect([upper?.type, upper?.intensity]).toEqual(['upper', 'light']);
+  });
+
+  it('days outside the window are untouched', () => {
+    const proposed = ease('2026-12-22', 3);
+    expect(sessionsOn(proposed, '2026-12-21')).toEqual(sessionsOn(plan, '2026-12-21'));
+    expect(sessionsOn(proposed, '2026-12-26')).toEqual(sessionsOn(plan, '2026-12-26'));
+  });
+
+  it('race day in the window is left untouched', () => {
+    const proposed = ease('2027-01-20', 5);
+    expect(sessionsOn(proposed, '2027-01-24')).toEqual(sessionsOn(plan, '2027-01-24'));
+    expect(paceless(runOn(proposed, '2027-01-21'))).toBe(true);
+  });
+
+  it('weeks holding window days are marked easing, but away weeks stay away', () => {
+    const proposed = ease('2026-12-24', 7);
+    expect([5, 6].map((i) => weekAt(proposed, i).adjustment)).toEqual(['easing', 'easing']);
+    expect(weekAt(proposed, 4).adjustment).toBeUndefined();
+    expect(weekAt(proposed, 7).adjustment).toBeUndefined();
+    const awayPlan = goAway(
+      plan,
+      { start: '2026-12-21', end: '2026-12-27', running: 'easy' },
+      today,
+    ).proposed;
+    expect(weekAt(ease('2026-12-24', 3, awayPlan), 5).adjustment).toBe('away');
+  });
+
+  it('easing over a return ramp compounds and never drops below the easy minimum', () => {
+    // A 7-day break ending Sunday 12-20 ramps Mon 12-21 to Sun 12-27 at 80%
+    const ramped = goAway(
+      plan,
+      { start: '2026-12-14', end: '2026-12-20', running: 'none' },
+      today,
+    ).proposed;
+    const proposed = ease('2026-12-21', 7, ramped);
+    const long = runOn(proposed, '2026-12-21');
+    near(long.estimatedDurationS, 0.75 * runOn(ramped, '2026-12-21').estimatedDurationS);
+    expect(long.why).toContainEqual({ code: 'RETURN', params: { week: 5 } });
+    expect(long.why).toContainEqual(week5);
+    const floor = MIN_EASY_RUN_S[plan.request.runner.level];
+    for (const run of weekAt(proposed, 5).sessions.filter((s) => s.kind === 'run')) {
+      expect(run.estimatedDurationS).toBeGreaterThanOrEqual(floor);
+    }
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it("a window past the plan's end is clipped", () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded as PlanRequest);
+    const { proposed } = easeOff(base, { start: '2027-03-05', days: 14 }, today);
+    expect(proposed.weeks).toHaveLength(base.weeks.length);
+    expect(weekAt(proposed, 12).adjustment).toBe('easing');
+  });
+
+  it('passes checkPlan and reports no new warnings on the benchmark plan', () => {
+    const { proposed, warnings } = easeOff(plan, { start: '2026-12-21', days: 7 }, today);
+    expect(() => checkPlan(proposed)).not.toThrow();
+    expect(warnings).toEqual([]);
+  });
+
+  describe('rejects', () => {
+    const field = (window: unknown, at: IsoDate = today): string => {
+      try {
+        easeOff(plan, window as EaseWindow, at);
+      } catch (e) {
+        if (e instanceof InvalidRequestError) return e.field;
+        throw e;
+      }
+      throw new Error('did not throw');
+    };
+
+    it.each([
+      ['2 days', { start: '2026-12-21', days: 2 }, 'window.days'],
+      ['15 days', { start: '2026-12-21', days: 15 }, 'window.days'],
+      ['3.5 days', { start: '2026-12-21', days: 3.5 }, 'window.days'],
+      ['a malformed start', { start: '2026-12-32', days: 3 }, 'window.start'],
+      ['a start before today', { start: '2026-11-30', days: 3 }, 'window.start'],
+      ['a start after the plan', { start: '2027-01-25', days: 3 }, 'window.start'],
+      ['a window that is not an object', null, 'window'],
+    ])('%s', (_, input, want) => {
+      expect(field(input)).toBe(want);
+    });
+
+    it('a start before the plan', () => {
+      expect(field({ start: '2026-11-20', days: 3 }, '2026-11-01')).toBe('window.start');
     });
   });
 });
