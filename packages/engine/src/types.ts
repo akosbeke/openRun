@@ -284,4 +284,5 @@ export interface PlanDiff {
 export interface Proposal {
   readonly proposed: Plan;
   readonly diff: PlanDiff;
+  readonly warnings: readonly Reason[];
 }

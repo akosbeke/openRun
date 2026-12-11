@@ -727,6 +727,22 @@ describe('moved sessions', () => {
     ]);
   });
 
+  it('lists the warnings of one week by date', () => {
+    const wednesday = moved(run('2026-12-09', 'easy', 1200), '2026-12-08');
+    const tempo = moved(run('2026-12-11', 'tempo-continuous', 1500), '2026-12-12');
+    const plan = swapSession(
+      swapSession(buildPlan(), 2, '2026-12-08-run-0', wednesday),
+      2,
+      '2026-12-12-run-0',
+      tempo,
+    );
+    expect(planWarnings(plan).map((w) => w.code)).toEqual([
+      'MOVED_RUN_UNAVAILABLE',
+      'MOVED_HARD_ADJACENT',
+      'MOVED_RUN_UNAVAILABLE',
+    ]);
+  });
+
   it('has no move warnings on a generated plan', () => {
     expect(planWarnings(generatePlan(benchmarkRequest()))).toEqual([]);
   });

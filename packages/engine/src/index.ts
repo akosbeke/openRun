@@ -4,7 +4,14 @@ export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { hrZones } from './hr.js';
-export { diffPlans, extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
+export {
+  diffPlans,
+  extendPlan,
+  moveSession,
+  recalibrate,
+  regenerateFrom,
+  repeatWeek,
+} from './operations.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,

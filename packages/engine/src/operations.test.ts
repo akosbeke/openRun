@@ -4,7 +4,14 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { weekOfReason } from './reasons.js';
-import { diffPlans, extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
+import {
+  diffPlans,
+  extendPlan,
+  moveSession,
+  recalibrate,
+  regenerateFrom,
+  repeatWeek,
+} from './operations.js';
 import type {
   Level,
   Plan,
@@ -518,6 +525,157 @@ describe('extendPlan', () => {
   it('refuses a base plan with a fixed length', () => {
     const e = errorOf(() => extendPlan(generatePlan(baseRequest(8))));
     expect((e as InvalidRequestError).field).toBe('kind');
+  });
+});
+
+describe('moveSession', () => {
+  // Week 2 of the benchmark: Mon long, Tue easy, Wed upper, Thu reps + lower, Sat easy
+  const onDate = (plan: Plan, date: string): Session[] =>
+    plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const idOf = (plan: Plan, date: string, kind: Session['kind']): string => {
+    const found = onDate(plan, date).find((s) => s.kind === kind);
+    if (!found) throw new Error(`no ${kind} on ${date}`);
+    return found.id;
+  };
+  const move = (plan: Plan, from: string, kind: Session['kind'], to: string) =>
+    moveSession(plan, idOf(plan, from, kind), to);
+  const field = (fn: () => unknown): unknown => (errorOf(fn) as InvalidRequestError).field;
+
+  it('moving a run swaps its whole day with the target day', () => {
+    const { proposed, diff } = move(benchPlan, '2026-12-03', 'run', '2026-12-05');
+    const thursday = onDate(benchPlan, '2026-12-03');
+    const saturday = onDate(benchPlan, '2026-12-05');
+    expect(onDate(proposed, '2026-12-05').map((s) => s.kind)).toEqual(['run', 'strength']);
+    expect(onDate(proposed, '2026-12-05')).toEqual(
+      thursday.map((s) => ({
+        ...s,
+        date: '2026-12-05',
+        id: s.id.replace('12-03', '12-05'),
+        movedFrom: '2026-12-03',
+      })),
+    );
+    expect(onDate(proposed, '2026-12-03')).toEqual(
+      saturday.map((s) => ({
+        ...s,
+        date: '2026-12-03',
+        id: s.id.replace('12-05', '12-03'),
+        movedFrom: '2026-12-05',
+      })),
+    );
+    expect(diff.days.map((d) => d.date)).toEqual(['2026-12-03', '2026-12-05']);
+  });
+
+  it('moving a run onto a day with a run and a strength session swaps both and keeps run-before-strength order', () => {
+    const { proposed } = move(benchPlan, '2026-12-01', 'run', '2026-12-03');
+    expect(onDate(proposed, '2026-12-01').map((s) => s.kind)).toEqual(['run', 'strength']);
+    expect(onDate(proposed, '2026-12-03').map((s) => s.kind)).toEqual(['run']);
+    expect(week(proposed, 2).sessions.map((s) => s.date)).toEqual(
+      [...week(proposed, 2).sessions.map((s) => s.date)].sort(),
+    );
+  });
+
+  it('moving a strength session moves only it, and swaps with a strength session already on the target day', () => {
+    const swapped = move(benchPlan, '2026-12-02', 'strength', '2026-12-03').proposed;
+    expect(onDate(swapped, '2026-12-03').map((s) => s.kind)).toEqual(['run', 'strength']);
+    const upper = onDate(swapped, '2026-12-03').find((s) => s.kind === 'strength');
+    const lower = onDate(swapped, '2026-12-02').find((s) => s.kind === 'strength');
+    expect([upper?.movedFrom, lower?.movedFrom]).toEqual(['2026-12-02', '2026-12-03']);
+    expect(onDate(swapped, '2026-12-03').find((s) => s.kind === 'run')).toEqual(
+      onDate(benchPlan, '2026-12-03').find((s) => s.kind === 'run'),
+    );
+    const joined = move(benchPlan, '2026-12-02', 'strength', '2026-12-05').proposed;
+    expect(onDate(joined, '2026-12-05').map((s) => s.kind)).toEqual(['run', 'strength']);
+    expect(onDate(joined, '2026-12-02')).toEqual([]);
+  });
+
+  it('moving a session back to its original date clears movedFrom', () => {
+    const first = move(benchPlan, '2026-12-03', 'run', '2026-12-05').proposed;
+    const back = move(first, '2026-12-05', 'run', '2026-12-03').proposed;
+    expect(back).toEqual(benchPlan);
+  });
+
+  it('keeps the first planned date across repeated moves', () => {
+    const first = move(benchPlan, '2026-12-01', 'run', '2026-12-02').proposed;
+    const second = move(first, '2026-12-02', 'run', '2026-12-04').proposed;
+    expect(onDate(second, '2026-12-04').find((s) => s.kind === 'run')).toMatchObject({
+      movedFrom: '2026-12-01',
+    });
+  });
+
+  it('a move that breaks a coaching rule returns the warning it introduced, and none it did not', () => {
+    const first = move(benchPlan, '2026-12-03', 'run', '2026-12-04');
+    expect(first.warnings).toEqual([
+      { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-04' } },
+    ]);
+    const second = move(first.proposed, '2026-12-01', 'run', '2026-12-02');
+    expect(second.warnings).toEqual([
+      { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-02' } },
+    ]);
+  });
+
+  it('existing operations return no warnings', () => {
+    const result = { distanceM: 5000, timeS: 1500, date: '2026-12-03' };
+    expect(recalibrate(benchPlan, result).warnings).toEqual([]);
+  });
+
+  it('allows a lead-in week session onto the week start day', () => {
+    const leadIn = generatePlan({ ...bench, startDate: '2026-11-25' });
+    const { proposed } = move(leadIn, '2026-11-26', 'run', '2026-11-25');
+    expect(onDate(proposed, '2026-11-25').map((s) => s.kind)).toEqual(['run']);
+  });
+
+  describe('rejects', () => {
+    const leadIn = generatePlan({ ...bench, startDate: '2026-11-25' });
+    const raceWeek = benchPlan.weeks.at(-1) as Week;
+    const thursdayRace = generatePlan({
+      ...bench,
+      startDate: '2026-11-25',
+      race: { ...(bench as RaceRequest).race, date: '2027-01-21' },
+    });
+
+    it('an unknown session id', () => {
+      expect(field(() => moveSession(benchPlan, 'nope', '2026-12-04'))).toBe('sessionId');
+    });
+
+    it('a race session', () => {
+      const race = raceWeek.sessions.find((s) => s.kind === 'race') as Session;
+      expect(field(() => moveSession(benchPlan, race.id, '2027-01-23'))).toBe('sessionId');
+    });
+
+    it('the race day as a target', () => {
+      expect(field(() => move(benchPlan, '2027-01-18', 'run', '2027-01-24'))).toBe('toDate');
+    });
+
+    it('a day after the race in race week', () => {
+      expect(field(() => move(thursdayRace, '2027-01-18', 'run', '2027-01-22'))).toBe('toDate');
+    });
+
+    it('a different week', () => {
+      expect(field(() => move(benchPlan, '2026-12-01', 'run', '2026-12-08'))).toBe('toDate');
+    });
+
+    it('a day before the start of a lead-in week', () => {
+      expect(field(() => move(leadIn, '2026-11-26', 'run', '2026-11-24'))).toBe('toDate');
+    });
+
+    it("the session's own date", () => {
+      expect(field(() => move(benchPlan, '2026-12-01', 'run', '2026-12-01'))).toBe('toDate');
+    });
+
+    it.each(['2026-13-01', 'tomorrow', ''])('a malformed date %j', (to) => {
+      expect(field(() => move(benchPlan, '2026-12-01', 'run', to))).toBe('toDate');
+    });
+  });
+
+  it("repeatWeek keeps a moved session's movedFrom in step with its date", () => {
+    const plan = generatePlan(runWalkRequest());
+    const run = week(plan, 2).sessions.find((s) => s.kind === 'run') as Session;
+    const to = addDays(run.date, run.date === week(plan, 2).startDate ? 1 : -1);
+    const moved = moveSession(plan, run.id, to).proposed;
+    const copy = week(repeatWeek(moved, 2).proposed, 3).sessions.find(
+      (s) => s.kind === 'run' && s.date === addDays(to, 7),
+    );
+    expect(copy).toMatchObject({ movedFrom: addDays(run.date, 7) });
   });
 });
 

@@ -487,11 +487,13 @@ export function checkPlan(plan: Plan): void {
   for (const check of Object.values(CHECKS)) check(plan);
 }
 
-// Rules broken only because a session was moved, in plan order
+const firstDate = (v: Violation): IsoDate => v.involved.map((s) => s.date).sort()[0] as IsoDate;
+
+// Rules broken only because a session was moved, by week then by date
 export function planWarnings(plan: Plan): Reason[] {
   return [findQualityAdjacent, findStrengthGap, findUnavailableRuns]
     .flatMap((find) => find(plan))
     .filter((v) => v.involved.some(isMoved))
-    .sort((a, b) => a.week.index - b.week.index)
+    .sort((a, b) => a.week.index - b.week.index || firstDate(a).localeCompare(firstDate(b)))
     .map((v) => v.warning);
 }
