@@ -8,6 +8,7 @@ import { PlanTimeline } from '../components/PlanTimeline';
 import { AwaySheet } from '../components/AwaySheet';
 import { DaysSheet } from '../components/DaysSheet';
 import { EaseSheet } from '../components/EaseSheet';
+import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
@@ -246,7 +247,7 @@ export const PlanScreen: FC<{
   propose: Propose;
 }> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
   const [sheet, setSheet] = useState<
-    'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style'
+    'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
   return (
@@ -274,6 +275,7 @@ export const PlanScreen: FC<{
           onTuneUp={() => setSheet('tuneUp')}
           onDays={() => setSheet('days')}
           onStyle={() => setSheet('style')}
+          onGoal={() => setSheet('goal')}
         />
       )}
       {sheet === 'away' && (
@@ -291,6 +293,7 @@ export const PlanScreen: FC<{
       {sheet === 'style' && (
         <StyleSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}
+      {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}
       {sheet === 'raceTime' && (
         <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}

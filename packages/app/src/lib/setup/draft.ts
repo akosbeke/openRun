@@ -44,6 +44,8 @@ export interface SetupDraft {
     readonly date?: IsoDate;
     readonly distance?: Distance;
     readonly elevation?: 'flat' | 'rolling' | 'hilly';
+    // null: the typed text is not a time, which holds the step back
+    readonly goalTimeS?: number | null;
   };
   readonly base?: { readonly ceilingKm?: number; readonly weeks?: number | 'open' };
   readonly recovery?: { readonly distance?: Distance; readonly date?: IsoDate };
@@ -116,10 +118,17 @@ function kindFields(d: SetupDraft, kind: PlanKind): (common: Common) => PlanRequ
       const distance = need(d.race?.distance, 'race');
       const elevation = need(d.race?.elevation, 'race');
       const name = trimmed(d.race?.name);
+      const goalTimeS = d.race?.goalTimeS ?? undefined;
       return (c) => ({
         ...c,
         kind,
-        race: { date, distance, elevation, ...(name !== undefined && { name }) },
+        race: {
+          date,
+          distance,
+          elevation,
+          ...(name !== undefined && { name }),
+          ...(goalTimeS !== undefined && { goalTimeS }),
+        },
       });
     }
     case 'runWalk':
@@ -228,6 +237,7 @@ export function requestToDraft(r: PlanRequest): SetupDraft {
             distance: r.race.distance,
             elevation: r.race.elevation,
             ...(r.race.name !== undefined && { name: r.race.name }),
+            ...(r.race.goalTimeS !== undefined && { goalTimeS: r.race.goalTimeS }),
           },
         };
       case 'runWalk':

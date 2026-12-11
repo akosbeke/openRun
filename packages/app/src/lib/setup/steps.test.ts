@@ -104,6 +104,12 @@ describe('stepValid', () => {
     expect(stepValid(race, 'kind')).toBe(true);
   });
 
+  it('blocks the race step for a goal time that could not be read', () => {
+    const base = { date: '2027-01-24', distance: '10k', elevation: 'flat' } as const;
+    expect(stepValid({ ...race, race: { ...base, goalTimeS: 3000 } }, 'race')).toBe(true);
+    expect(stepValid({ ...race, race: { ...base, goalTimeS: null } }, 'race')).toBe(false);
+  });
+
   it('needs race date, distance and elevation but not a name', () => {
     expect(stepValid(race, 'race')).toBe(true);
     expect(stepValid({ ...race, race: { distance: '10k', elevation: 'flat' } }, 'race')).toBe(

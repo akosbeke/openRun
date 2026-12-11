@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { AdjustSheet } from './AdjustSheet';
@@ -30,6 +30,7 @@ const sheet = (
   onRaceTime = vi.fn(),
   onDays = vi.fn(),
   onStyle = vi.fn(),
+  onGoal = vi.fn(),
 ) =>
   render(
     <AdjustSheet
@@ -41,11 +42,12 @@ const sheet = (
       onTuneUp={vi.fn()}
       onDays={onDays}
       onStyle={onStyle}
+      onGoal={onGoal}
     />,
   );
 
 describe('AdjustSheet', () => {
-  it('lists the seven options, with the first six active for a race plan', () => {
+  it('lists the options of a race plan, all active except Strength setup', () => {
     const onRaceTime = vi.fn();
     sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
@@ -85,6 +87,7 @@ describe('AdjustSheet', () => {
         onTuneUp={onTuneUp}
         onDays={vi.fn()}
         onStyle={vi.fn()}
+        onGoal={vi.fn()}
       />,
     );
     fireEvent.click(option('Going away'));
@@ -118,5 +121,17 @@ describe('AdjustSheet', () => {
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('Only for plans with a goal race.');
     expect(button.textContent).not.toContain('Coming later');
+  });
+
+  it('offers Goal time for race plans only', () => {
+    const onGoal = vi.fn();
+    sheet(fixturePlans.benchmark, vi.fn(), vi.fn(), vi.fn(), onGoal);
+    const button = option('Goal time') as HTMLButtonElement;
+    expect(button.textContent).toContain("Set or clear a goal for race day. Paces don't change.");
+    fireEvent.click(button);
+    expect(onGoal).toHaveBeenCalledOnce();
+    cleanup();
+    sheet(fixturePlans.baseOpenEnded);
+    expect(screen.queryByRole('button', { name: /^Goal time/ })).toBeNull();
   });
 });
