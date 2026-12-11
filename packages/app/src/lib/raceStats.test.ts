@@ -34,6 +34,17 @@ describe('fitnessSourceLines', () => {
     expect(fitnessSourceLines(plan, '2099-01-01')[0]).toBe('from the 10K time you entered, 11 Dec');
   });
 
+  it('writes a long distance in lower case inside the sentence', () => {
+    const half = planWith([{ ...entered, distanceM: 21_097.5, timeS: 6300 }]);
+    expect(fitnessSourceLines(half, '2099-01-01')[0]).toBe(
+      'from the half marathon time you entered, 11 Dec',
+    );
+    const full = planWith([{ ...entered, distanceM: 42_195, timeS: 13_500 }]);
+    expect(fitnessSourceLines(full, '2099-01-01')[0]).toBe(
+      'from the marathon time you entered, 11 Dec',
+    );
+  });
+
   it('says a time trial result comes from the time trial', () => {
     const plan = planWith([
       { ...entered, distanceM: 5000, timeS: 1500, date: '2027-01-07', source: 'timeTrial' },

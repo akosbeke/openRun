@@ -5,8 +5,8 @@ import { formatDate, formatKm } from './format';
 const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
   [distanceMetres('5k'), '5K'],
   [distanceMetres('10k'), '10K'],
-  [distanceMetres('half'), 'Half marathon'],
-  [distanceMetres('marathon'), 'Marathon'],
+  [distanceMetres('half'), 'half marathon'],
+  [distanceMetres('marathon'), 'marathon'],
 ];
 
 const distanceName = (metres: number): string =>

@@ -27,9 +27,10 @@ export const RaceTimeSheet: FC<{
     if (result?.date === undefined) throw new Error('Preview change needs a complete result');
     const { distanceM, timeS, date } = result;
     try {
+      const unchanged = distanceM === initial?.distanceM && date === initial.date;
       const proposal = recalibrate(
         plan,
-        { distanceM, timeS, date, ...(source && { source }) },
+        { distanceM, timeS, date, ...(source && unchanged && { source }) },
         today,
       );
       propose(proposal, `Update race time: ${formatKm(distanceM)} in ${formatRaceTime(timeS)}`);

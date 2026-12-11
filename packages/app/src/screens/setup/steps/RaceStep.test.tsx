@@ -83,6 +83,11 @@ describe('RaceStep', () => {
     expect(isDisabled(continueButton())).toBe(false);
   });
 
+  it('says the goal is a race-day target that leaves paces alone', () => {
+    renderStep('race', { kind: 'race' });
+    expect(screen.getByText("Your target for race day. Paces don't change.")).toBeTruthy();
+  });
+
   it('shows a stored goal time', () => {
     renderStep('race', { kind: 'race', race: { goalTimeS: 3000 } });
     expect((screen.getByLabelText('Goal time (optional)') as HTMLInputElement).value).toBe('50:00');

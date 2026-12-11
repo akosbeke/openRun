@@ -139,6 +139,16 @@ describe('Today', () => {
     );
   });
 
+  it('judges the time-trial line against the real today, not the viewed date', () => {
+    const trial = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k');
+    const race = raceSession(benchmark);
+    if (!trial || !race) throw new Error('expected a time trial and a race');
+    render(<Today plan={benchmark} date={race.date} today={trial.date} go={vi.fn()} />);
+    expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
+  });
+
   it('shows a race name that looks like HTML as literal text', () => {
     const request = benchmark.request;
     if (request.kind !== 'race') throw new Error('benchmark is a race');

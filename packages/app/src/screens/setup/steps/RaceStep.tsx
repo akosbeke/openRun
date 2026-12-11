@@ -136,7 +136,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           />
         </label>
         <span id={hintId} className="setup-hint">
-          Leave empty to use your predicted time.
+          Your target for race day. Paces don't change.
         </span>
         {race.goalTimeS === null && (
           <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>

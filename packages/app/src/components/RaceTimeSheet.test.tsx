@@ -75,6 +75,21 @@ describe('RaceTimeSheet', () => {
     ).toBe('timeTrial');
   });
 
+  it.each([
+    ['distance', () => press('10K')],
+    ['date', () => type('Date', '2026-12-05')],
+  ])('a changed %s no longer counts as a time trial', (_, change) => {
+    const { propose } = show(TODAY, { distanceM: 5000, date: '2026-12-06' }, 'timeTrial');
+    change();
+    type('Time', '48:30');
+    press('Preview change');
+    const [proposal] = propose.mock.calls[0] as [Proposal];
+    expect(
+      proposal.proposed.request.kind === 'race' &&
+        proposal.proposed.request.fitness.results[0]?.source,
+    ).toBeUndefined();
+  });
+
   it('keeps Preview change disabled until distance, time and date are valid', () => {
     show();
     expect(submit().disabled).toBe(true);
