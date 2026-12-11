@@ -6,6 +6,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  TuneUpSession,
 } from '@openrun/engine';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
@@ -56,7 +57,15 @@ function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDat
   );
 }
 
-function RaceDay({ plan, race, date }: { plan: Plan; race: RaceSession; date: IsoDate }) {
+function RaceDay({
+  plan,
+  race,
+  date,
+}: {
+  plan: Plan;
+  race: RaceSession | TuneUpSession;
+  date: IsoDate;
+}) {
   return (
     <section className="today-day">
       <RaceSummary plan={plan} race={race} />
@@ -98,7 +107,9 @@ function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
   return (
     <>
       {main?.kind === 'run' && <RunDay plan={plan} run={main} date={date} />}
-      {main?.kind === 'race' && <RaceDay plan={plan} race={main} date={date} />}
+      {(main?.kind === 'race' || main?.kind === 'tuneUp') && (
+        <RaceDay plan={plan} race={main} date={date} />
+      )}
       {!main && firstStrength && <h1 className="display">{headline(firstStrength)}</h1>}
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
       {strength.map((s) => (

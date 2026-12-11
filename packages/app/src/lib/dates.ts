@@ -1,4 +1,12 @@
-import type { IsoDate, Plan, RaceSession, RunSession, Session, Week } from '@openrun/engine';
+import type {
+  IsoDate,
+  Plan,
+  RaceSession,
+  RunSession,
+  Session,
+  TuneUpSession,
+  Week,
+} from '@openrun/engine';
 
 const DAY_MS = 86_400_000;
 
@@ -71,9 +79,12 @@ function allSessions(plan: Plan): Session[] {
   return plan.weeks.flatMap((w) => w.sessions);
 }
 
-export function nextRunAfter(plan: Plan, date: IsoDate): RunSession | RaceSession | undefined {
+export function nextRunAfter(
+  plan: Plan,
+  date: IsoDate,
+): RunSession | RaceSession | TuneUpSession | undefined {
   return allSessions(plan).find(
-    (s): s is RunSession | RaceSession => s.date > date && (s.kind === 'run' || s.kind === 'race'),
+    (s): s is RunSession | RaceSession | TuneUpSession => s.date > date && s.kind !== 'strength',
   );
 }
 

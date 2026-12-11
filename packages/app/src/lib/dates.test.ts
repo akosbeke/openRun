@@ -1,4 +1,5 @@
 import { generatePlan } from '@openrun/engine';
+import type { Plan, TuneUpSession } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
 import { fixturePlans } from '../test/plans';
@@ -89,6 +90,27 @@ describe('session lookups', () => {
   });
   it('returns the race as the next run', () => {
     expect(nextRunAfter(benchmark, '2027-01-23')?.kind).toBe('race');
+  });
+  it('returns a tune-up race as the next run', () => {
+    const tuneUp: TuneUpSession = {
+      kind: 'tuneUp',
+      id: '2026-11-28-tuneUp-1',
+      date: '2026-11-28',
+      name: 'Parkrun',
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    const tuned: Plan = {
+      ...benchmark,
+      weeks: benchmark.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) => (s.date === tuneUp.date && s.kind === 'run' ? tuneUp : s)),
+      })),
+    };
+    expect(nextRunAfter(tuned, '2026-11-26')).toEqual(tuneUp);
   });
   it('skips strength-only days', () => {
     expect(sessionsOn(benchmark, '2026-11-25').map((s) => s.kind)).toEqual(['strength']);

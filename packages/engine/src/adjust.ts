@@ -42,7 +42,13 @@ function slotOf(id: string): number {
   return slot;
 }
 
-const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set(['AWAY_EASY', 'EASING', 'RETURN']);
+const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
+  'AWAY_EASY',
+  'EASING',
+  'RETURN',
+  'TUNE_UP_BEFORE',
+  'TUNE_UP_AFTER',
+]);
 
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
@@ -152,6 +158,10 @@ function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   if (race && start <= race.date && race.date <= end) {
     throw new InvalidRequestError('trip', 'may not include race day');
   }
+  const tuneUp = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'tuneUp' && start <= s.date && s.date <= end);
+  if (tuneUp) throw new InvalidRequestError('trip', 'must not include a tune-up race');
 }
 
 export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {

@@ -19,6 +19,7 @@ import type {
   IsoDate,
   PhaseName,
   Plan,
+  RaceSession,
   Reason,
   RunSession,
   Session,
@@ -237,7 +238,9 @@ const checkTuneUp: Check = (plan) => {
   );
   const [first] = tuneUps;
   if (!first) return;
-  const mainRace = allSessions(plan).find((x) => x.session.kind === 'race');
+  const mainRace = allSessions(plan).find(
+    (x): x is { week: Week; session: RaceSession } => x.session.kind === 'race',
+  );
   if (plan.request.kind !== 'race' || !mainRace) {
     fail('tuneUp', first.week.index, 'a plan without a race has a tune-up');
   }
@@ -249,7 +252,7 @@ const checkTuneUp: Check = (plan) => {
     if (!(session.targetTimeS > 0)) {
       fail('tuneUp', week.index, `tune-up ${session.id} has no positive target time`);
     }
-    if (mainRace.session.kind === 'race' && session.distanceM >= mainRace.session.distanceM) {
+    if (session.distanceM >= mainRace.session.distanceM) {
       fail('tuneUp', week.index, `tune-up ${session.id} is not shorter than the race`);
     }
     if (previous && daysBetween(previous.date, session.date) < TUNE_UP_MIN_GAP_DAYS) {
