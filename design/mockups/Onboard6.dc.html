@@ -23,21 +23,21 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
     <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
-  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 6px">
+  <div style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 6px">
     <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">YOUR NEXT PLAN</div>
     <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">Fut a Ring 10K</h1>
     <div style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">14 Dec – 6 Mar · 12 weeks · 414 km</div>
   </div>
 
-  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 8px">
-    <div role="img" aria-label="Twelve weeks: base 34 to 36 km, build up to 41 km with cutbacks in weeks 4 and 8, peak 41 and 42 km, race week 15 km" style="position: relative; height: 116px">
+  <div style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div role="img" aria-label="Twelve weeks: base 34 to 36 km, build up to 41 km with cutbacks in weeks 4 and 8, peak 41 and 42 km, race week 15 km" style="position: relative; height: 108px">
       <div style="position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 4px">
         <div style="grid-column: 1 / span 3; background: #EDE8DE; border-radius: 4px; padding: 6px 4px; font-size: 9px; font-weight: 600; letter-spacing: 0.02em; color: #5F5B53">BASE</div>
         <div style="grid-column: 4 / span 6; background: #E4DED2; border-radius: 4px; padding: 6px 4px; font-size: 9px; font-weight: 600; letter-spacing: 0.02em; color: #5F5B53">BUILD</div>
         <div style="grid-column: 10 / span 2; background: #DBD4C6; border-radius: 4px; padding: 6px 4px; font-size: 9px; font-weight: 600; letter-spacing: 0.02em; color: #5F5B53">PEAK</div>
         <div style="background: #EDE8DE; border-radius: 4px"></div>
       </div>
-      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 4px; align-items: end">
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 82px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 4px; align-items: end">
         <sc-for list="{{ bars }}" as="b" hint-placeholder-count="12">
           <div style="{{ b.style }}"></div>
         </sc-for>
@@ -49,20 +49,20 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
     </div>
   </div>
 
-  <div style="padding: 16px 20px 0; display: flex; flex-direction: column">
+  <div style="padding: 12px 20px 0; display: flex; flex-direction: column">
     <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53; padding-bottom: 4px">BUILT FROM · TAP TO CHANGE</div>
     <sc-for list="{{ facts }}" as="f" hint-placeholder-count="7">
-      <a href="{{ f.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid #E3DED4; text-decoration: none; font-size: 14px; line-height: 19px">
+      <a href="{{ f.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid #E3DED4; text-decoration: none; font-size: 14px; line-height: 19px">
         <span style="flex: 1">{{ f.text }}</span><span style="color: #5F5B53">›</span>
       </a>
     </sc-for>
   </div>
 
-  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 36px; background: #F5F2EC; display: flex; flex-direction: column; gap: 12px">
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 36px; background: #F5F2EC; display: flex; flex-direction: column; gap: 8px">
     <button onClick="{{ create }}" aria-expanded="{{ confirmOpen }}" style="{{ createStyle }}">Create plan</button>
     <sc-if value="{{ confirming }}" hint-placeholder-val="{{ false }}">
-      <div role="alertdialog" aria-label="Replace current plan" style="display: flex; flex-direction: column; gap: 10px">
-        <p style="margin: 0; font-size: 15px; line-height: 21px">This replaces your current plan, Powerade Frost 10K.</p>
+      <div role="alertdialog" aria-label="Replace current plan" style="display: flex; flex-direction: column; gap: 8px">
+        <p style="margin: 0; font-size: 15px; line-height: 21px">This replaces your Powerade Frost 10K plan.</p>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
           <button onClick="{{ cancel }}" style="height: 44px; border-radius: 6px; border: 1px solid #E3DED4; background: transparent; font: 500 15px Inter, sans-serif; color: #1C1B18; cursor: pointer">Keep current</button>
           <a href="Plan.dc.html" style="display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 15px; font-weight: 500">Replace plan</a>
@@ -84,7 +84,7 @@ confirmOpen: confirming ? 'true' : 'false',
 create: () => this.setState({ confirming: true }),
 cancel: () => this.setState({ confirming: false }),
 createStyle: cta + (confirming ? 'background: transparent; color: #1C1B18; border: 1.5px solid #1C1B18' : 'background: #1C1B18; color: #F5F2EC; border: 0'),
-bars: km.map((k) => ({ style: 'height: ' + Math.round(k * 2) + 'px; margin: 0 2px; border: 1.5px solid #1C1B18; border-bottom: 0; box-sizing: border-box' })),
+bars: km.map((k) => ({ style: 'height: ' + Math.round(k * 1.9) + 'px; margin: 0 2px; border: 1.5px solid #1C1B18; border-bottom: 0; box-sizing: border-box' })),
 facts: [
 { text: '10K on Sat 6 Mar, flat course', href: 'Onboard2.dc.html' },
 { text: 'Advanced · no injuries this year', href: 'SetupYou.dc.html' },

@@ -26,36 +26,36 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
   <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
     <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">ABOUT YOU</div>
     <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">How do you run now?</h1>
-    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">Your level sets where the plan starts and how fast it builds.</p>
   </div>
 
-  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 24px">
-    <div style="display: flex; flex-direction: column; gap: 8px">
-      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 500; color: #5F5B53">Ability</span><span style="font-size: 17px; font-weight: 600">{{ levelName }}</span></div>
-      <div role="radiogroup" aria-label="Ability" style="position: relative; height: 32px; display: flex; justify-content: space-between; align-items: center">
-        <div style="position: absolute; left: 10px; right: 10px; top: 15px; height: 2px; background: #E3DED4"></div>
-        <sc-for list="{{ levels }}" as="l" hint-placeholder-count="5">
-          <button role="radio" aria-checked="{{ l.checked }}" aria-label="{{ l.name }}" onClick="{{ l.pick }}" style="{{ l.style }}"></button>
-        </sc-for>
-      </div>
-      <div style="font-size: 14px; line-height: 20px; color: #5F5B53">{{ levelDesc }}</div>
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 20px">
+    <div role="radiogroup" aria-label="Ability" style="display: flex; flex-direction: column">
+      <div style="font-size: 13px; font-weight: 500; color: #5F5B53; padding-bottom: 6px">Ability</div>
+      <sc-for list="{{ levels }}" as="l" hint-placeholder-count="5">
+        <button role="radio" aria-checked="{{ l.checked }}" onClick="{{ l.pick }}" style="{{ l.style }}">
+          <span style="{{ l.dot }}"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 500">{{ l.name }}</span>
+            <span style="font-size: 13px; line-height: 18px; color: #5F5B53">{{ l.desc }}</span>
+          </span>
+        </button>
+      </sc-for>
     </div>
 
     <div role="radiogroup" aria-label="Running injuries in the last year" style="display: flex; flex-direction: column">
       <div style="font-size: 17px; line-height: 24px; font-weight: 600">Any running injuries in the last year?</div>
-      <div style="font-size: 14px; line-height: 20px; color: #5F5B53; padding: 2px 0 8px">We ramp more gently and keep more easy days.</div>
-      <sc-for list="{{ injury }}" as="o" hint-placeholder-count="2">
-        <button role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="{{ o.style }}">
-          <span style="{{ o.dot }}"></span>
-          <span style="flex: 1; font-size: 15px; font-weight: 500">{{ o.title }}</span>
-        </button>
-      </sc-for>
+      <div style="font-size: 14px; line-height: 20px; color: #5F5B53; padding: 2px 0 10px">We ramp more gently and keep more easy days.</div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ injury }}" as="o" hint-placeholder-count="2">
+          <button role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.title }}</button>
+        </sc-for>
+      </div>
     </div>
 
     <sc-if value="{{ injured }}" hint-placeholder-val="{{ true }}">
       <div style="display: flex; flex-direction: column; gap: 6px; margin-top: -8px">
         <label for="injury-note" style="font-size: 13px; font-weight: 500; color: #5F5B53">What happened? <span style="font-weight: 400">(optional)</span></label>
-        <textarea id="injury-note" rows="3" placeholder="e.g. Shin splints in spring, fine since June" style="height: 72px; padding: 12px 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 15px/21px Inter, sans-serif; color: #1C1B18; box-sizing: border-box; resize: none"></textarea>
+        <textarea id="injury-note" rows="2" placeholder="e.g. Shin splints in spring, fine since June" style="height: 64px; padding: 10px 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 15px/21px Inter, sans-serif; color: #1C1B18; box-sizing: border-box; resize: none"></textarea>
       </div>
     </sc-if>
   </div>
@@ -82,18 +82,16 @@ const descs = [
 const dot = (on) => 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid #1C1B18' : 'border: 1.5px solid #9A958B');
 const options = [{ id: false, title: 'No' }, { id: true, title: 'Yes' }];
 return {
-levelName: names[level],
-levelDesc: descs[level],
 injured: injured,
 levels: names.map((n, i) => ({
-name: n, checked: i === level ? 'true' : 'false',
+name: n, desc: descs[i], checked: i === level ? 'true' : 'false', dot: dot(i === level),
 pick: () => this.setState({ level: i }),
-style: 'position: relative; width: 24px; height: 24px; padding: 0; border-radius: 12px; cursor: pointer; box-sizing: border-box; ' + (i === level ? 'background: #1C1B18; border: 0' : (i < level ? 'background: #1C1B18; border: 7px solid #F5F2EC' : 'background: #F5F2EC; border: 1.5px solid #9A958B'))
+style: 'display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 0; border: 0; border-top: 1px solid #E3DED4; ' + (i === names.length - 1 ? 'border-bottom: 1px solid #E3DED4; ' : '') + 'background: transparent; font-family: Inter, sans-serif; color: #1C1B18; cursor: pointer; text-align: left'
 })),
-injury: options.map((o, i) => ({
-title: o.title, checked: o.id === injured ? 'true' : 'false', dot: dot(o.id === injured),
+injury: options.map((o) => ({
+title: o.title, checked: o.id === injured ? 'true' : 'false',
 pick: () => this.setState({ injured: o.id }),
-style: 'display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid #E3DED4; ' + (i === options.length - 1 ? 'border-bottom: 1px solid #E3DED4; ' : '') + 'background: transparent; font-family: Inter, sans-serif; color: #1C1B18; cursor: pointer; text-align: left'
+style: 'height: 44px; border-radius: 6px; cursor: pointer; font: 500 15px Inter, sans-serif; ' + (o.id === injured ? 'background: #1C1B18; color: #F5F2EC; border: 1.5px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4')
 }))
 };
 }
