@@ -23,7 +23,7 @@ import {
   RUNS_PER_WEEK_RANGE,
   STRENGTH_MINUTES,
   STRENGTH_SESSIONS_RANGE,
-  TUNE_UP_PACE_RANGE_S_PER_KM,
+  GOAL_PACE_RANGE_S_PER_KM,
   VDOT_RANGE,
 } from './tables.js';
 import type {
@@ -312,7 +312,7 @@ export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: s
     throw new InvalidRequestError(field, 'must be a positive whole number');
   }
   const pace = goalTimeS / (distanceM / 1000);
-  const { fast, slow } = TUNE_UP_PACE_RANGE_S_PER_KM;
+  const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
   if (pace < fast || pace > slow) {
     throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km');
   }

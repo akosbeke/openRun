@@ -278,7 +278,7 @@ export const TUNE_UP_DAY_AFTER = { factor: 0.6, capS: 2400 } as const;
 export const TUNE_UP_RECOVERY_DAYS = { upTo10k: 2, longer: 5 } as const;
 export const TUNE_UP_HARD_FACTOR = 0.8;
 export const TUNE_UP_LONG_FACTOR = 0.75;
-export const TUNE_UP_PACE_RANGE_S_PER_KM = { fast: 150, slow: 900 } as const;
+export const GOAL_PACE_RANGE_S_PER_KM = { fast: 150, slow: 900 } as const;
 // ≈ Return to running after a trip, by days off (easy-running days count half). Each entry of
 // `weeks` scales the runs of the next 7 days; hard sessions in the first `hardEasyDays` days (or
 // the whole first week with `firstWeekAllEasy`) become easy, later ones stay as planned.

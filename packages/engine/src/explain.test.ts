@@ -76,6 +76,12 @@ describe('explain', () => {
     expect(text).not.toContain('undefined');
   });
 
+  it('words the forecast span in singular and plural weeks', () => {
+    const forecast = (weeks: number) => explain({ code: 'RACE_FORECAST', params: { weeks } });
+    expect(forecast(1)).toContain('over 1 week of training');
+    expect(forecast(12)).toContain('over 12 weeks of training');
+  });
+
   it('words the tune-up reasons', () => {
     expect(explain(SAMPLES.TUNE_UP)).toBe('A tune-up race: a rehearsal and a fitness check.');
     expect(explain(SAMPLES.TUNE_UP_BEFORE)).toBe('Easy before your tune-up race.');
