@@ -14,6 +14,12 @@ const STYLE = { volume: 'progressive', difficulty: 'challenging' } as const;
 const CALM = { volume: 'steady', difficulty: 'comfortable' } as const;
 const without = (d: SetupDraft, key: keyof SetupDraft): SetupDraft =>
   Object.fromEntries(Object.entries(d).filter(([k]) => k !== key)) as unknown as SetupDraft;
+const withoutMinutes = (r: PlanRequest): PlanRequest => {
+  const runner = Object.fromEntries(
+    Object.entries(r.runner).filter(([k]) => k !== 'canRunContinuouslyMinutes'),
+  ) as unknown as PlanRequest['runner'];
+  return { ...r, runner };
+};
 const OFF = { mode: 'off' } as const;
 
 const benchmarkDraft: SetupDraft = {
@@ -111,6 +117,25 @@ describe('draftToRequest', () => {
     expect(request).not.toHaveProperty('recoveringFrom');
   });
 
+  it('ignores base and run/walk answers on a race path', () => {
+    const request = draftToRequest({
+      ...benchmarkDraft,
+      base: { ceilingKm: 50, weeks: 8 },
+      runWalk: { minutes: 5 },
+    });
+    expect(request.kind).toBe('race');
+    expect(request).not.toHaveProperty('base');
+    expect(request.runner).not.toHaveProperty('canRunContinuouslyMinutes');
+  });
+
+  it('ignores fitness answers on the run/walk path', () => {
+    const request = draftToRequest({
+      ...runWalkDraft,
+      fitness: { result: { distanceM: 5000, timeS: 1500, date: '2026-11-01' }, weeklyVolumeKm: 20 },
+    });
+    expect(request.fitness).toEqual({ results: [] });
+  });
+
   it('turns fitness result none into no results', () => {
     const { fitness } = draftToRequest({
       ...benchmarkDraft,
@@ -187,6 +212,12 @@ describe('draftToRequest', () => {
     expect(step(without(benchmarkDraft, 'style'))).toBe('style');
   });
 
+  it('reports the strength step when a checklist lacks its fields', () => {
+    expect(() => draftToRequest({ ...benchmarkDraft, strength: { mode: 'checklist' } })).toThrow(
+      expect.objectContaining({ step: 'strength' }),
+    );
+  });
+
   it('reports the you step when the level is missing', () => {
     expect(() => draftToRequest({ ...benchmarkDraft, you: { injuryHistory: false } })).toThrow(
       expect.objectContaining({ step: 'you' }),
@@ -211,6 +242,9 @@ describe('requestToDraft', () => {
 
   it.each(ids)('round-trips the %s fixture once the dates are filled in', (id) => {
     const original = fixture(id);
+    // a race does not emit the run/walk minutes, so beginner5k loses canRunContinuouslyMinutes
+    const expected = id === 'beginner5k' ? withoutMinutes(original) : original;
+    const date = original.fitness.results[0]?.date;
     const d = requestToDraft(original);
     const result = d.fitness?.result;
     const filled: SetupDraft = {
@@ -222,12 +256,13 @@ describe('requestToDraft', () => {
       }),
       fitness: {
         ...d.fitness,
-        ...(typeof result === 'object' && {
-          result: { ...result, date: original.fitness.results[0]?.date ?? '' },
-        }),
+        ...(typeof result === 'object' &&
+          date !== undefined && {
+            result: { ...result, date },
+          }),
       },
     };
-    expect(draftToRequest(filled)).toEqual(original);
+    expect(draftToRequest(filled)).toEqual(expected);
   });
 
   it('keeps a second result as the longer one', () => {

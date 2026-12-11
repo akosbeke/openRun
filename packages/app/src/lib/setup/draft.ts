@@ -1,5 +1,6 @@
 import type {
   Distance,
+  Fitness,
   IsoDate,
   Level,
   PlanKind,
@@ -122,6 +123,17 @@ function kindFields(d: SetupDraft, kind: PlanKind): (common: Common) => PlanRequ
   }
 }
 
+function fitnessFrom(f: SetupDraft['fitness']): Fitness {
+  const main = need(f?.result, 'fitness');
+  const results =
+    main === 'none' ? [] : [toResult(main), ...(f?.longer ? [toResult(f.longer)] : [])];
+  return {
+    results,
+    ...(f?.weeklyVolumeKm !== undefined && { weeklyVolumeKm: f.weeklyVolumeKm }),
+    ...(f?.longestRunKm !== undefined && { longestRunKm: f.longestRunKm }),
+  };
+}
+
 export function draftToRequest(d: SetupDraft): PlanRequest {
   const kind = need(d.kind, 'kind');
   const withKind = kindFields(d, kind);
@@ -134,17 +146,8 @@ export function draftToRequest(d: SetupDraft): PlanRequest {
   const availableDays = need(d.week?.availableDays, 'week');
   const longRunDay = need(d.week?.longRunDay, 'week');
 
-  const results: RaceResult[] = [];
-  if (kind === 'runWalk') {
-    need(d.runWalk?.minutes, 'runWalk');
-  } else {
-    need(d.fitness?.result, 'fitness');
-  }
-  const main = d.fitness?.result;
-  if (main !== undefined && main !== 'none') {
-    results.push(toResult(main));
-    if (d.fitness?.longer) results.push(toResult(d.fitness.longer));
-  }
+  const minutes = kind === 'runWalk' ? need(d.runWalk?.minutes, 'runWalk') : undefined;
+  const fitness = kind === 'runWalk' ? { results: [] } : fitnessFrom(d.fitness);
 
   const startDate = need(d.startDate, 'start');
 
@@ -170,13 +173,9 @@ export function draftToRequest(d: SetupDraft): PlanRequest {
       injuryHistory,
       ...(injuryNotes !== undefined && { injuryNotes }),
       ...(d.you?.age !== undefined && { age: d.you.age }),
-      ...(d.runWalk?.minutes !== undefined && { canRunContinuouslyMinutes: d.runWalk.minutes }),
+      ...(minutes !== undefined && { canRunContinuouslyMinutes: minutes }),
     },
-    fitness: {
-      results,
-      ...(d.fitness?.weeklyVolumeKm !== undefined && { weeklyVolumeKm: d.fitness.weeklyVolumeKm }),
-      ...(d.fitness?.longestRunKm !== undefined && { longestRunKm: d.fitness.longestRunKm }),
-    },
+    fitness,
     style,
     strength,
   });
