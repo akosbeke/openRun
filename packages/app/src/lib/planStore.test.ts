@@ -35,6 +35,11 @@ const proposalTo = (from: Plan, proposed: Plan): Proposal => ({
   warnings: [],
 });
 
+const withFirstSessions = (sessions: unknown[]) => {
+  const [first, ...rest] = benchmark.weeks;
+  return { ...benchmark, weeks: [{ ...first, sessions }, ...rest] };
+};
+
 const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
 
 afterEach(() => vi.restoreAllMocks());
@@ -79,6 +84,26 @@ describe('loadPlan', () => {
     ['plan not an object', { version: 1, plan: null, history: [] }],
     ['plan without weeks', { version: 1, plan: { ...benchmark, weeks: undefined }, history: [] }],
     ['a malformed history entry', { version: 1, plan: benchmark, history: [{ id: 1 }] }],
+    [
+      'a plan whose request is empty',
+      { version: 1, plan: { ...benchmark, request: {} }, history: [] },
+    ],
+    [
+      'a plan whose request has no runner',
+      {
+        version: 1,
+        plan: { ...benchmark, request: { ...benchmark.request, runner: undefined } },
+        history: [],
+      },
+    ],
+    [
+      'a session that is not an object',
+      { version: 1, plan: withFirstSessions([null]), history: [] },
+    ],
+    [
+      'a session without an id',
+      { version: 1, plan: withFirstSessions([{ date: '2026-12-01', kind: 'easy' }]), history: [] },
+    ],
     ['not an object', 'x'],
   ])('stored JSON that is not a plan state is invalid (%s)', (_case, value) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

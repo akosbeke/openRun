@@ -9,3 +9,8 @@ test('exposes the plan operations', async () => {
     expect(typeof (api as Record<string, unknown>)[name]).toBe('function');
   }
 });
+
+test('exposes the request validator', async () => {
+  const api = await import('./index.js');
+  expect(typeof (api as Record<string, unknown>).validateRequest).toBe('function');
+});

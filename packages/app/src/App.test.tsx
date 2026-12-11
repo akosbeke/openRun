@@ -146,6 +146,23 @@ describe('App', () => {
 
   it.each([
     ['corrupt', PLAN_KEY, 'garbage'],
+    [
+      'a plan with an empty request',
+      PLAN_KEY,
+      JSON.stringify({ version: 1, plan: { ...fixturePlans.benchmark, request: {} }, history: [] }),
+    ],
+    [
+      'a plan with a malformed session',
+      PLAN_KEY,
+      JSON.stringify({
+        version: 1,
+        plan: {
+          ...fixturePlans.benchmark,
+          weeks: fixturePlans.benchmark.weeks.map((w) => ({ ...w, sessions: [null] })),
+        },
+        history: [],
+      }),
+    ],
     ['not an object', PLAN_KEY, 'null'],
     ['a legacy request rejected by the engine', LEGACY_KEY, '{"kind":"race"}'],
   ])('says so on the kind step when the saved plan is %s', async (_case, key, stored) => {

@@ -1,4 +1,9 @@
-import { InvalidRequestError, PlanInvariantError, checkPlan } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  PlanInvariantError,
+  checkPlan,
+  validateRequest,
+} from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal } from '@openrun/engine';
 import { generateFromJson } from './planSource';
 
@@ -24,12 +29,18 @@ export type LoadedPlan =
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const isSession = (v: unknown) =>
+  isRecord(v) &&
+  typeof v.id === 'string' &&
+  typeof v.date === 'string' &&
+  typeof v.kind === 'string';
+
 // Deep enough that the engine checks can walk it; the checks judge the rest
 const isPlan = (v: unknown): v is Plan =>
   isRecord(v) &&
   isRecord(v.request) &&
   Array.isArray(v.weeks) &&
-  v.weeks.every((w) => isRecord(w) && Array.isArray(w.sessions)) &&
+  v.weeks.every((w) => isRecord(w) && Array.isArray(w.sessions) && w.sessions.every(isSession)) &&
   Array.isArray(v.phases) &&
   Array.isArray(v.warnings);
 
@@ -65,11 +76,19 @@ function parseState(json: string): LoadedPlan {
     return invalid('not a saved plan of version 1');
   }
   const plan = parsed.plan;
+  // The checks read the request, so it must be valid before they run
+  let request: PlanRequest;
+  try {
+    request = validateRequest(plan.request);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return invalid(`request: ${e.message}`);
+    throw e;
+  }
   try {
     checkPlan(plan);
   } catch (e) {
     if (e instanceof PlanInvariantError || e instanceof InvalidRequestError) {
-      return invalid(e.message, plan.request);
+      return invalid(e.message, request);
     }
     throw e;
   }

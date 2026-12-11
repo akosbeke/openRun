@@ -12,6 +12,7 @@ export {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
+export { validateRequest } from './validate.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,
