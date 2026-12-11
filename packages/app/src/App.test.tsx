@@ -90,7 +90,7 @@ describe('App', () => {
 
   it('opens the kind step without a tab bar when no plan is stored', async () => {
     render(<App />);
-    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('kind');
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('What’s next?');
     expect(window.location.hash).toBe('#/setup/kind');
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
     expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
@@ -143,7 +143,8 @@ describe('App', () => {
   it('advances from the kind step and saves the draft', async () => {
     window.location.hash = '#/setup/kind';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    fireEvent.click(screen.getByRole('button', { name: /Train for a race/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toMatchObject({ kind: 'race' });
   });
@@ -158,9 +159,12 @@ describe('App', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     window.location.hash = '#/setup/kind';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    fireEvent.click(screen.getByRole('button', { name: /Train for a race/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('race'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Which race?'),
+    );
   });
 
   it('opens setup when storage cannot be read', async () => {

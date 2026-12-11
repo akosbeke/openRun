@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import type { FC } from 'react';
+import type { Distance, StandardDistance } from '@openrun/engine';
+import { isValidIsoDate } from '../../../lib/dates';
+import type { SetupDraft } from '../../../lib/setup/draft';
+import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
+import { setAnswer } from '../StepProps';
+import type { StepProps } from '../StepProps';
+
+type Race = NonNullable<SetupDraft['race']>;
+
+const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
+  { id: '5k', label: '5K' },
+  { id: '10k', label: '10K' },
+  { id: 'half', label: 'Half' },
+  { id: 'marathon', label: 'Marathon' },
+];
+
+const COURSES: readonly { id: NonNullable<Race['elevation']>; label: string }[] = [
+  { id: 'flat', label: 'Flat' },
+  { id: 'rolling', label: 'Rolling' },
+  { id: 'hilly', label: 'Hilly' },
+];
+
+function customFromKm(text: string): Distance | undefined {
+  const km = Number(text);
+  return text.trim() !== '' && Number.isFinite(km) && km > 0
+    ? { customM: Math.round(km * 1000) }
+    : undefined;
+}
+
+export const RaceStep: FC<StepProps> = ({ draft, update }) => {
+  const race: Race = draft.race ?? {};
+  const stored = race.distance;
+  const [custom, setCustom] = useState(typeof stored === 'object');
+  const [km, setKm] = useState(typeof stored === 'object' ? String(stored.customM / 1000) : '');
+  const set = <K extends keyof Race>(key: K, value: Race[K] | undefined) =>
+    update({ race: setAnswer(race, key, value) });
+
+  return (
+    <div className="setup-fields">
+      <label className="setup-field">
+        <span className="setup-label">
+          Name <span className="setup-optional">(optional)</span>
+        </span>
+        <input
+          className="setup-input"
+          type="text"
+          value={race.name ?? ''}
+          onChange={(e) => set('name', e.target.value)}
+        />
+      </label>
+      <label className="setup-field">
+        <span className="setup-label">Date</span>
+        <input
+          className="setup-input setup-input-num"
+          type="date"
+          value={race.date ?? ''}
+          onChange={(e) => set('date', isValidIsoDate(e.target.value) ? e.target.value : undefined)}
+        />
+      </label>
+      <ChoiceGroup label="Distance" columns={5}>
+        {DISTANCES.map(({ id, label }) => (
+          <ChoiceRow
+            key={id}
+            variant="chip"
+            label={label}
+            selected={!custom && stored === id}
+            onSelect={() => {
+              setCustom(false);
+              set('distance', id);
+            }}
+          />
+        ))}
+        <ChoiceRow
+          variant="chip"
+          label="Custom"
+          selected={custom}
+          onSelect={() => {
+            setCustom(true);
+            set('distance', customFromKm(km));
+          }}
+        />
+      </ChoiceGroup>
+      {custom && (
+        <label className="setup-field">
+          <span className="setup-label">Distance in km</span>
+          <input
+            className="setup-input setup-input-num"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.1"
+            value={km}
+            onChange={(e) => {
+              setKm(e.target.value);
+              set('distance', customFromKm(e.target.value));
+            }}
+          />
+        </label>
+      )}
+      <ChoiceGroup label="Course" columns={3}>
+        {COURSES.map(({ id, label }) => (
+          <ChoiceRow
+            key={id}
+            variant="chip"
+            label={label}
+            selected={race.elevation === id}
+            onSelect={() => set('elevation', id)}
+          />
+        ))}
+      </ChoiceGroup>
+    </div>
+  );
+};

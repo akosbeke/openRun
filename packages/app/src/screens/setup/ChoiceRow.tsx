@@ -1,0 +1,54 @@
+import { useId } from 'react';
+import type { CSSProperties, FC, ReactNode } from 'react';
+
+export type ChoiceVariant = 'card' | 'line' | 'chip';
+
+export const ChoiceRow: FC<{
+  label: string;
+  detail?: string | undefined;
+  selected: boolean;
+  onSelect: () => void;
+  variant?: ChoiceVariant;
+}> = ({ label, detail, selected, onSelect, variant = 'card' }) => (
+  <button
+    type="button"
+    className={`choice choice-${variant}`}
+    aria-pressed={selected}
+    onClick={onSelect}
+  >
+    {variant === 'chip' ? (
+      label
+    ) : (
+      <>
+        <span className="choice-dot" aria-hidden="true" />
+        <span className="choice-text">
+          <span className="choice-label">{label}</span>
+          {detail !== undefined && <span className="choice-detail">{detail}</span>}
+        </span>
+      </>
+    )}
+  </button>
+);
+
+// A labelled set of choices: a list of rows, or a grid of chips when columns is given
+export const ChoiceGroup: FC<{
+  label: string;
+  columns?: number;
+  children: ReactNode;
+}> = ({ label, columns, children }) => {
+  const id = useId();
+  return (
+    <div className="setup-field" role="group" aria-labelledby={id}>
+      <span id={id} className="setup-label">
+        {label}
+      </span>
+      {columns === undefined ? (
+        <div className="choice-list">{children}</div>
+      ) : (
+        <div className="choice-grid" style={{ '--columns': columns } as CSSProperties}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};

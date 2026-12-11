@@ -1,0 +1,24 @@
+import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { vi } from 'vitest';
+import { emptyDraft } from '../lib/setup/draft';
+import type { SetupDraft, SetupStep } from '../lib/setup/draft';
+import { SetupFlow } from '../screens/setup/SetupFlow';
+
+// Renders one setup step with a live draft so answers enable Continue as in the app
+export function renderStep(step: SetupStep, initial: Partial<SetupDraft> = {}) {
+  const clear = vi.fn();
+  let current: SetupDraft = { ...emptyDraft('first'), ...initial };
+  const Harness = () => {
+    const [draft, setDraft] = useState(current);
+    current = draft;
+    const update = (patch: Partial<SetupDraft>) => setDraft((d) => ({ ...d, ...patch }));
+    return <SetupFlow draft={draft} update={update} clear={clear} step={step} />;
+  };
+  render(<Harness />);
+  return { clear, draft: () => current };
+}
+
+export const continueButton = () => screen.getByRole('button', { name: 'Continue' });
+
+export const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled;

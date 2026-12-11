@@ -1,0 +1,26 @@
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach } from 'vitest';
+import { DRAFT_KEY } from '../../lib/setup/storage';
+import { useSetupDraft } from './useSetupDraft';
+
+beforeEach(() => localStorage.clear());
+
+describe('useSetupDraft', () => {
+  it('saves each change to storage', () => {
+    const { result } = renderHook(() => useSetupDraft(() => ({ v: 1, mode: 'new' })));
+    act(() => result.current[1]({ kind: 'base' }));
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
+      v: 1,
+      mode: 'new',
+      kind: 'base',
+    });
+  });
+
+  it('clears the draft in memory and in storage', () => {
+    const { result } = renderHook(() => useSetupDraft(() => ({ v: 1, mode: 'new' })));
+    act(() => result.current[1]({ kind: 'base', base: { ceilingKm: 40 } }));
+    act(() => result.current[2]());
+    expect(result.current[0]).toEqual({ v: 1, mode: 'new' });
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+});

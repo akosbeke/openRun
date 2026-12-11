@@ -42,8 +42,10 @@ export function parseHash(hash: string): { route: Route; date?: IsoDate } {
   return date !== null && isValidIsoDate(date) ? { route, date } : { route };
 }
 
+export const setupHash = (step: SetupStep): string => `#/setup/${step}`;
+
 export function toHash(route: Route, date: IsoDate): string {
-  if (route.name === 'setup') return `#/setup/${route.step}`;
+  if (route.name === 'setup') return setupHash(route.step);
   const path =
     route.name === 'workout' ? `/workout/${encodeURIComponent(route.id)}` : `/${route.name}`;
   return `#${path}?date=${date}`;

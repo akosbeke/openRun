@@ -1,33 +1,98 @@
 import type { FC } from 'react';
-import { localToday } from '../../lib/dates';
-import { toHash } from '../../lib/route';
-import { nextStep } from '../../lib/setup/steps';
+import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
+import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
+import { SetupFrame } from './SetupFrame';
+import type { StepProps } from './StepProps';
+import { BaseStep } from './steps/BaseStep';
+import { KindStep } from './steps/KindStep';
+import { RaceStep } from './steps/RaceStep';
+import { RecoveryStep } from './steps/RecoveryStep';
 
-// Placeholder until the step screens land
+type StepScreen = { eyebrow: string; title: string; why?: string; Body?: FC<StepProps> };
+
+const COMING_NEXT = 'Coming next';
+
+const SCREENS: Record<SetupStep, StepScreen> = {
+  kind: {
+    eyebrow: 'New plan',
+    title: 'What’s next?',
+    why: 'Pick what the coming weeks should be about.',
+    Body: KindStep,
+  },
+  race: {
+    eyebrow: 'The race',
+    title: 'Which race?',
+    why: 'Rolling and hilly courses get more hill sessions.',
+    Body: RaceStep,
+  },
+  base: {
+    eyebrow: 'Build a base',
+    title: 'How much, for how long?',
+    why: 'Weekly distance builds up to your ceiling, then holds there.',
+    Body: BaseStep,
+  },
+  recovery: {
+    eyebrow: 'Recover',
+    title: 'Which race did you run?',
+    why: 'Longer races need more easy days before hard running comes back.',
+    Body: RecoveryStep,
+  },
+  you: { eyebrow: 'About you', title: COMING_NEXT },
+  week: { eyebrow: 'Your week', title: COMING_NEXT },
+  fitness: { eyebrow: 'Your fitness', title: COMING_NEXT },
+  runWalk: { eyebrow: 'Start running', title: COMING_NEXT },
+  start: { eyebrow: 'Start date', title: COMING_NEXT },
+  strength: { eyebrow: 'Strength', title: COMING_NEXT },
+  style: { eyebrow: 'Training style', title: COMING_NEXT },
+  preview: { eyebrow: 'Your plan', title: COMING_NEXT },
+};
+
+const go = (hash: string) => {
+  window.location.hash = hash;
+};
+
 export const SetupFlow: FC<{
   draft: SetupDraft;
   update: (patch: Partial<SetupDraft>) => void;
+  clear: () => void;
   step: SetupStep;
   notice?: string | undefined;
-}> = ({ draft, update, step, notice }) => {
-  const chooseRace = () => {
-    update({ kind: 'race' });
-    const next = nextStep({ ...draft, kind: 'race' }, 'kind');
-    if (next !== undefined) {
-      window.location.hash = toHash({ name: 'setup', step: next }, localToday(new Date()));
-    }
-  };
+}> = ({ draft, update, clear, step, notice }) => {
+  // Before a kind is chosen, the progress line counts the race path
+  const path = stepsFor(draft.kind ?? 'race');
+  const at = path.indexOf(step);
+  if (at === -1) throw new Error(`The ${step} step is not on the path of this plan kind`);
+
+  const prev = prevStep(draft, step);
+  const next = nextStep(draft, step);
+  const isNew = draft.mode === 'new';
+  const back =
+    prev !== undefined ? () => go(setupHash(prev)) : isNew ? () => go('#/plan') : undefined;
+  const close = isNew
+    ? () => {
+        clear();
+        go('#/plan');
+      }
+    : undefined;
+  const { eyebrow, title, why, Body } = SCREENS[step];
 
   return (
-    <div className="setup">
-      {step === 'kind' && notice !== undefined && <p className="body">{notice}</p>}
-      <h1 className="title">{step}</h1>
-      {step === 'kind' && (
-        <button type="button" className="picker-row" onClick={chooseRace}>
-          Race
-        </button>
-      )}
-    </div>
+    <SetupFrame
+      eyebrow={eyebrow}
+      title={title}
+      why={why}
+      position={at + 1}
+      total={path.length}
+      onBack={back}
+      onClose={close}
+      canContinue={next !== undefined && stepValid(draft, step)}
+      onContinue={() => {
+        if (next !== undefined) go(setupHash(next));
+      }}
+    >
+      {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
+      {Body && <Body draft={draft} update={update} />}
+    </SetupFrame>
   );
 };

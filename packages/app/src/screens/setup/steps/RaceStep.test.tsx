@@ -1,0 +1,60 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+describe('RaceStep', () => {
+  it('enables Continue only once the date, distance and course are set', () => {
+    const { draft } = renderStep('race', { kind: 'race' });
+    type('Date', '2027-03-06');
+    expect(isDisabled(continueButton())).toBe(true);
+    press('10K');
+    expect(isDisabled(continueButton())).toBe(true);
+    press('Hilly');
+    expect(isDisabled(continueButton())).toBe(false);
+    expect(draft().race).toEqual({ date: '2027-03-06', distance: '10k', elevation: 'hilly' });
+  });
+
+  it('marks the chosen distance and course as pressed', () => {
+    renderStep('race', { kind: 'race', race: { distance: 'half', elevation: 'rolling' } });
+    expect(screen.getByRole('button', { name: 'Half' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '5K' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Rolling' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('accepts a custom distance in km', () => {
+    const { draft } = renderStep('race', { kind: 'race' });
+    press('Custom');
+    expect(draft().race?.distance).toBeUndefined();
+    type('Distance in km', '15.5');
+    expect(draft().race?.distance).toEqual({ customM: 15500 });
+    type('Distance in km', '0');
+    expect(draft().race?.distance).toBeUndefined();
+  });
+
+  it('shows a stored custom distance', () => {
+    renderStep('race', { kind: 'race', race: { distance: { customM: 21000 } } });
+    expect(screen.getByRole('button', { name: 'Custom' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect((screen.getByLabelText('Distance in km') as HTMLInputElement).value).toBe('21');
+  });
+
+  it('clears the date when the input is emptied', () => {
+    const { draft } = renderStep('race', { kind: 'race', race: { date: '2027-03-06' } });
+    type('Date', '');
+    expect(draft().race?.date).toBeUndefined();
+  });
+
+  it('keeps a typed race name as plain text', () => {
+    const { draft } = renderStep('race', { kind: 'race' });
+    type('Name (optional)', '<b>x</b>');
+    expect((screen.getByLabelText('Name (optional)') as HTMLInputElement).value).toBe('<b>x</b>');
+    expect(draft().race?.name).toBe('<b>x</b>');
+    expect(document.querySelector('b')).toBeNull();
+  });
+});
