@@ -108,7 +108,6 @@ describe('loadPlan', () => {
     ['history not an array', { version: 1, plan: benchmark, history: {} }],
     ['plan not an object', { version: 1, plan: null, history: [] }],
     ['plan without weeks', { version: 1, plan: { ...benchmark, weeks: undefined }, history: [] }],
-    ['a malformed history entry', { version: 1, plan: benchmark, history: [{ id: 1 }] }],
     [
       'a plan whose request is empty',
       { version: 1, plan: { ...benchmark, request: {} }, history: [] },
@@ -137,6 +136,48 @@ describe('loadPlan', () => {
     expect(loaded.status).toBe('invalid');
     expect(loaded.status === 'invalid' && loaded.request).toBeUndefined();
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('drops history entries that are malformed or whose plan fails the checks, keeping the rest', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const [first, ...rest] = benchmark.weeks;
+    if (first === undefined) throw new Error('no weeks');
+    const broken: Plan = { ...benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
+    const entry = (id: string, before: unknown) => ({
+      id,
+      label: id,
+      appliedAt: NOW.toISOString(),
+      before,
+    });
+    const loaded = loadPlan(
+      stored({
+        version: 1,
+        plan: marathon,
+        history: [
+          entry('a', benchmark),
+          entry('b', broken),
+          { id: 1 },
+          entry('c', { ...benchmark, request: {} }),
+          entry('d', marathon),
+        ],
+      }),
+    );
+    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(['a', 'd']);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toMatch(/3 /);
+  });
+
+  it('keeps at most 20 history entries on load, newest first', () => {
+    const history = Array.from({ length: MAX_HISTORY + 2 }, (_, i) => ({
+      id: `e${i}`,
+      label: `change ${i}`,
+      appliedAt: NOW.toISOString(),
+      before: benchmark,
+    }));
+    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history }));
+    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(
+      history.slice(0, MAX_HISTORY).map((e) => e.id),
+    );
   });
 
   it('a stored plan that fails the engine checks is invalid and carries its request', () => {

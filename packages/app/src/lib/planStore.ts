@@ -73,6 +73,36 @@ function invalid(message: string, request?: PlanRequest): LoadedPlan {
     : { status: 'invalid', message, request };
 }
 
+type Checked = { ok: true } | { ok: false; message: string; request?: PlanRequest };
+
+// The checks read the request, so it must be valid before they run
+function checked(plan: Plan): Checked {
+  let request: PlanRequest;
+  try {
+    request = validateRequest(plan.request);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return { ok: false, message: `request: ${e.message}` };
+    throw e;
+  }
+  try {
+    checkPlan(plan);
+  } catch (e) {
+    if (e instanceof PlanInvariantError || e instanceof InvalidRequestError) {
+      return { ok: false, message: e.message, request };
+    }
+    throw e;
+  }
+  return { ok: true };
+}
+
+// Undo installs an entry's plan, so it must pass the same checks as the current plan
+function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
+  const usable = entries.filter((e): e is HistoryEntry => isEntry(e) && checked(e.before).ok);
+  const dropped = entries.length - usable.length;
+  if (dropped > 0) console.warn(`Dropped ${dropped} unreadable history entries`);
+  return usable.slice(0, MAX_HISTORY);
+}
+
 function parseState(json: string): LoadedPlan {
   let parsed: unknown;
   try {
@@ -85,29 +115,14 @@ function parseState(json: string): LoadedPlan {
     !isRecord(parsed) ||
     parsed.version !== 1 ||
     !isPlan(parsed.plan) ||
-    !Array.isArray(parsed.history) ||
-    !parsed.history.every(isEntry)
+    !Array.isArray(parsed.history)
   ) {
     return invalid('not a saved plan of version 1');
   }
   const plan = parsed.plan;
-  // The checks read the request, so it must be valid before they run
-  let request: PlanRequest;
-  try {
-    request = validateRequest(plan.request);
-  } catch (e) {
-    if (e instanceof InvalidRequestError) return invalid(`request: ${e.message}`);
-    throw e;
-  }
-  try {
-    checkPlan(plan);
-  } catch (e) {
-    if (e instanceof PlanInvariantError || e instanceof InvalidRequestError) {
-      return invalid(e.message, request);
-    }
-    throw e;
-  }
-  return { status: 'ok', plan, history: parsed.history };
+  const result = checked(plan);
+  if (!result.ok) return invalid(result.message, result.request);
+  return { status: 'ok', plan, history: usableHistory(parsed.history) };
 }
 
 export function loadPlan(storage: PlanStorage): LoadedPlan {
