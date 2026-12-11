@@ -182,16 +182,23 @@ function validatedFitness(request: PlanRequest, result: RaceResult): Fitness {
   }
 }
 
-export function recalibrate(plan: Plan, result: RaceResult): Proposal {
+export function recalibrate(plan: Plan, result: RaceResult, notBefore?: IsoDate): Proposal {
   checkedInput(plan);
   if (plan.request.kind === 'runWalk') {
     throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
   }
   const fitness = validatedFitness(plan.request, result);
   const [validated] = fitness.results as [RaceResult];
-  const fromDate = addDays(mondayOf(validated.date), 7);
+  let fromDate = addDays(mondayOf(validated.date), 7);
   if (fromDate > lastDay(plan)) {
     throw new InvalidRequestError('result.date', 'leaves no week of the plan to recalibrate');
+  }
+  if (notBefore !== undefined) {
+    const floor = addDays(mondayOf(isoDate(notBefore, 'notBefore')), 7);
+    if (floor > lastDay(plan)) {
+      throw new InvalidRequestError('notBefore', 'leaves no week of the plan to recalibrate');
+    }
+    if (floor > fromDate) fromDate = floor;
   }
   const proposed = regenerateFrom(plan, fromDate, { fitness });
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };

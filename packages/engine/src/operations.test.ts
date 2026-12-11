@@ -13,6 +13,7 @@ import {
   repeatWeek,
 } from './operations.js';
 import type {
+  IsoDate,
   Level,
   Plan,
   PlanRequest,
@@ -335,6 +336,23 @@ describe('recalibrate', () => {
         (r) => (r as { code: string }).code === 'QUALITY_FIT_TO_WEEK',
       ),
     );
+  });
+
+  it('a result from weeks ago with notBefore today changes no week before next Monday', () => {
+    const old = recalibrate(benchPlan, { ...result, date: '2026-11-05' }, '2026-12-17');
+    expect(old.diff.days.length).toBeGreaterThan(0);
+    expect(old.diff.days.every((d) => d.date >= '2026-12-21')).toBe(true);
+  });
+
+  it('rejects a notBefore that leaves no week to recalibrate', () => {
+    const e = errorOf(() => recalibrate(benchPlan, result, '2027-02-01'));
+    expect((e as InvalidRequestError).field).toBe('notBefore');
+    expect((e as InvalidRequestError).message).toContain('leaves no week of the plan');
+  });
+
+  it('rejects a malformed notBefore', () => {
+    const e = errorOf(() => recalibrate(benchPlan, result, 'tomorrow' as IsoDate));
+    expect((e as InvalidRequestError).field).toBe('notBefore');
   });
 
   it('rejects a result after race day', () => {
