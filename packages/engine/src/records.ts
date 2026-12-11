@@ -1,10 +1,10 @@
 import { mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { EASE_MAX_DAYS, EASE_MIN_DAYS, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
-import type { IsoDate, Plan, PlanAdjustment, PlanKind, RunDays } from './types.js';
+import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays } from './types.js';
 import { date, int, object, oneOf, runDays } from './validate.js';
 
-type DaysRecord = Extract<PlanAdjustment, { kind: 'days' }>;
+type DaysRecord = Extract<PlanRecord, { kind: 'days' }>;
 
 const RECORD_FIELDS = {
   away: ['kind', 'trip'],
@@ -13,6 +13,7 @@ const RECORD_FIELDS = {
 } as const;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
+// Relies on records checked by checkPlan: sorted by `from`
 export function runDaysOn(plan: Plan, date: IsoDate): RunDays {
   const monday = mondayOf(date);
   const record = plan.adjustments
@@ -62,7 +63,7 @@ export function checkRecords(plan: Plan): void {
     const kind = oneOf(
       object(entry, path).kind,
       `${path}.kind`,
-      Object.keys(RECORD_FIELDS) as PlanAdjustment['kind'][],
+      Object.keys(RECORD_FIELDS) as PlanRecord['kind'][],
     );
     const record = object(entry, path, RECORD_FIELDS[kind]);
     if (kind === 'away') {

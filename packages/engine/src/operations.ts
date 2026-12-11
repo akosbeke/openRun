@@ -16,7 +16,7 @@ import type {
   Fitness,
   IsoDate,
   Plan,
-  PlanAdjustment,
+  PlanRecord,
   PlanDiff,
   PlanRequest,
   Proposal,
@@ -373,7 +373,7 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 }
 
 // A record dated after the repeated week moves on a week with that week's sessions
-function movedRecord(r: PlanAdjustment, weekEnd: IsoDate): PlanAdjustment {
+function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   if (r.kind === 'days') return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;

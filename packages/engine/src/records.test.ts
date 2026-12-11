@@ -1,7 +1,7 @@
 import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { runDaysOn, sameRunDays } from './records.js';
-import type { Plan, PlanAdjustment, RunDays } from './types.js';
+import type { Plan, PlanRecord, RunDays } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const changed: RunDays = {
@@ -10,7 +10,7 @@ const changed: RunDays = {
   runsPerWeek: 3,
 };
 const later: RunDays = { ...changed, runsPerWeek: 2 };
-const withRecords = (...adjustments: PlanAdjustment[]): Plan => ({ ...plan, adjustments });
+const withRecords = (...adjustments: PlanRecord[]): Plan => ({ ...plan, adjustments });
 
 describe('runDaysOn', () => {
   it('returns the request days with no records', () => {

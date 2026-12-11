@@ -290,7 +290,7 @@ export type Trip = {
   readonly running: 'none' | 'easy';
 };
 export type EaseWindow = { readonly start: IsoDate; readonly days: number };
-export type PlanAdjustment =
+export type PlanRecord =
   | { readonly kind: 'away'; readonly trip: Trip }
   | { readonly kind: 'easing'; readonly window: EaseWindow }
   | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays };
@@ -307,7 +307,7 @@ export interface Plan {
   readonly warnings: readonly Reason[];
   readonly openEnded: boolean;
   readonly nextPlan?: PlanRequest;
-  readonly adjustments?: readonly PlanAdjustment[];
+  readonly adjustments?: readonly PlanRecord[];
 }
 export interface PlanDiff {
   readonly days: readonly {

@@ -16,7 +16,7 @@ import type {
   TemplateId,
   TuneUpSession,
   HrZones,
-  PlanAdjustment,
+  PlanRecord,
   RunDays,
   Step,
   StepTarget,
@@ -956,7 +956,7 @@ describe('moved sessions', () => {
 
 const withAdjustments = (plan: Plan, adjustments: unknown): Plan => ({
   ...plan,
-  adjustments: adjustments as readonly PlanAdjustment[],
+  adjustments: adjustments as readonly PlanRecord[],
 });
 
 describe('records', () => {

@@ -22,7 +22,7 @@ import type {
   EaseWindow,
   IsoDate,
   Plan,
-  PlanAdjustment,
+  PlanRecord,
   Proposal,
   Reason,
   RunSession,
@@ -193,7 +193,7 @@ export function tripReach(plan: Plan, trip: Trip): IsoDate {
 
 export const easingEnd = (window: EaseWindow): IsoDate => addDays(window.start, window.days - 1);
 
-const appended = (plan: Plan, record: PlanAdjustment): readonly PlanAdjustment[] => [
+const appended = (plan: Plan, record: PlanRecord): readonly PlanRecord[] => [
   ...(plan.adjustments ?? []),
   record,
 ];
