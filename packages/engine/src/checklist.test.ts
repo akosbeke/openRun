@@ -169,8 +169,8 @@ describe('strengthChecklist', () => {
     );
     expect(squat).toMatchObject({ sets: 3 });
     // a timed squat (wall sit) takes the accessory seconds instead of reps
-    expect(squat?.seconds === undefined ? squat?.reps : squat.seconds).toBe(
-      squat?.seconds === undefined ? 10 : 40,
+    expect(squat && ('seconds' in squat ? squat.seconds : squat.reps)).toBe(
+      squat && 'seconds' in squat ? 40 : 10,
     );
   });
 
@@ -221,6 +221,18 @@ describe('strengthChecklist', () => {
       expect(() => strengthChecklist(plan, session.id)).toThrow(PlanInvariantError);
     } finally {
       RECIPES.overall.upper = upper;
+    }
+  });
+
+  it('throws PlanInvariantError when a timed exercise meets a reps-only scheme', () => {
+    const plan = planWith({ focus: 'running', minutes: 75 }, undefined, true);
+    const { session } = find(plan, (s) => s.type === 'lower' && s.intensity === 'heavy');
+    const plyo = EXERCISES.filter((e) => e.movement === 'plyo');
+    for (const e of plyo) Object.assign(e, { timed: true });
+    try {
+      expect(() => strengthChecklist(plan, session.id)).toThrow(PlanInvariantError);
+    } finally {
+      for (const e of plyo) Reflect.deleteProperty(e, 'timed');
     }
   });
 

@@ -15,10 +15,12 @@ const MAIN: readonly Movement[] = [
 ];
 const ACCESSORY: readonly Movement[] = ['singleLeg', 'calf', 'arms'];
 
-interface Scheme {
+interface RepsScheme {
   readonly sets: number;
   readonly reps: number;
-  readonly seconds?: number;
+}
+interface Scheme extends RepsScheme {
+  readonly seconds: number;
 }
 
 const MAIN_SCHEME: Record<StrengthIntensity, Scheme> = {
@@ -36,7 +38,7 @@ const CORE_SCHEME: Record<StrengthIntensity, Scheme> = {
   moderate: { sets: 3, reps: 12, seconds: 40 },
   heavy: { sets: 3, reps: 12, seconds: 45 },
 };
-const PLYO_SCHEME: Scheme = { sets: 3, reps: 5 };
+const PLYO_SCHEME: RepsScheme = { sets: 3, reps: 5 };
 
 // A new block starts at a phase change and after a cutback week, so exercises hold steady within one.
 export function strengthBlocks(weeks: readonly Week[]): number[] {
@@ -52,7 +54,7 @@ function schemeFor(
   movement: Movement,
   intensity: StrengthIntensity,
   equipment: Plan['request']['strength']['equipment'],
-): Scheme {
+): RepsScheme | Scheme {
   if (movement === 'plyo') return PLYO_SCHEME;
   if (MAIN.includes(movement)) {
     return equipment === 'none' ? ACCESSORY_SCHEME[intensity] : MAIN_SCHEME[intensity];
@@ -60,16 +62,22 @@ function schemeFor(
   return (ACCESSORY.includes(movement) ? ACCESSORY_SCHEME : CORE_SCHEME)[intensity];
 }
 
-function itemFor(exercise: Exercise, scheme: Scheme): StrengthItem {
-  return {
+function itemFor(exercise: Exercise, scheme: RepsScheme | Scheme, weekIndex: number): StrengthItem {
+  const base = {
     exerciseId: exercise.id,
     name: exercise.name,
     sets: scheme.sets,
-    ...(exercise.timed && scheme.seconds !== undefined
-      ? { seconds: scheme.seconds }
-      : { reps: scheme.reps }),
     ...(exercise.perSide ? { perSide: true as const } : {}),
   };
+  if (!exercise.timed) return { ...base, reps: scheme.reps };
+  if (!('seconds' in scheme)) {
+    throw new PlanInvariantError(
+      'strengthExercise',
+      weekIndex,
+      `${exercise.id} is timed but its scheme has no seconds`,
+    );
+  }
+  return { ...base, seconds: scheme.seconds };
 }
 
 export function strengthChecklist(plan: Plan, sessionId: string): readonly StrengthItem[] {
@@ -105,7 +113,7 @@ function checklistFor(
     const exercise = options[(offset + occurrence) % options.length];
     if (!exercise)
       throw new PlanInvariantError('strengthExercise', weekIndex, `no ${movement} exercise`);
-    return itemFor(exercise, schemeFor(movement, session.intensity, equipment));
+    return itemFor(exercise, schemeFor(movement, session.intensity, equipment), weekIndex);
   });
   if (items.length < ITEM_COUNT[session.minutes]) {
     throw new PlanInvariantError(

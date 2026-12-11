@@ -91,7 +91,7 @@ export function sessionRowText(s: Session): { name: string; size: string; note?:
 }
 
 export function strengthItemText(item: StrengthItem): string {
-  const amount = item.reps !== undefined ? `${item.reps}` : `${item.seconds} s`;
+  const amount = 'reps' in item ? `${item.reps}` : `${item.seconds} s`;
   return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 

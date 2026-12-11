@@ -274,14 +274,12 @@ export interface StrengthSession {
   readonly why: readonly Reason[];
   readonly movedFrom?: IsoDate;
 }
-export interface StrengthItem {
+export type StrengthItem = {
   readonly exerciseId: string;
   readonly name: string;
   readonly sets: number;
-  readonly reps?: number;
-  readonly seconds?: number;
   readonly perSide?: true;
-}
+} & ({ readonly reps: number } | { readonly seconds: number });
 export type Session = RunSession | RaceSession | TuneUpSession | StrengthSession;
 export interface Week {
   readonly index: number;
