@@ -515,4 +515,41 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/workout/2026-12-27-run-1?date=2026-12-11');
     expect(screen.queryByRole('status')).toBeNull();
   });
+
+  it.each([
+    [
+      'a run onto a day with a run and strength',
+      '2026-12-26-run-1',
+      /^Thursday/,
+      '2026-12-24-run-1',
+      'Thu 24 Dec 2026',
+    ],
+    [
+      'a run onto a day with a run',
+      '2026-12-22-run-1',
+      /^Monday/,
+      '2026-12-21-run-1',
+      'Mon 21 Dec 2026',
+    ],
+    [
+      'strength onto a day with strength',
+      '2026-12-23-strength-1',
+      /^Thursday/,
+      '2026-12-24-strength-1',
+      'Thu 24 Dec 2026',
+    ],
+  ])('lands on the moved session after swapping %s', async (_case, id, day, movedId, dayText) => {
+    storeFixture('benchmark');
+    window.location.hash = `#/workout/${id}?date=2026-12-11`;
+    render(<App />);
+    const heading = (await screen.findByRole('heading', { level: 1 })).textContent;
+    fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
+    fireEvent.click(screen.getByRole('button', { name: day }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    expect(window.location.hash).toBe(`#/workout/${movedId}?date=2026-12-11`);
+    expect(await screen.findByText(dayText)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
+  });
 });
