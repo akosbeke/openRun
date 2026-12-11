@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { parseHash, toHash } from './route';
+
+describe('parseHash', () => {
+  it('parses each route with and without the leading hash', () => {
+    expect(parseHash('#/plan').route).toEqual({ name: 'plan' });
+    expect(parseHash('/plans').route).toEqual({ name: 'plans' });
+    expect(parseHash('#/today').route).toEqual({ name: 'today' });
+  });
+  it('reads a valid date', () => {
+    expect(parseHash('#/plan?date=2027-02-27')).toEqual({
+      route: { name: 'plan' },
+      date: '2027-02-27',
+    });
+  });
+  it('drops an impossible date', () => {
+    expect(parseHash('#/plan?date=2027-02-30')).toEqual({ route: { name: 'plan' } });
+  });
+  it('falls back to today for unknown or empty paths', () => {
+    expect(parseHash('#/nope').route).toEqual({ name: 'today' });
+    expect(parseHash('').route).toEqual({ name: 'today' });
+  });
+  it('treats a workout route without an id as today', () => {
+    expect(parseHash('#/workout/').route).toEqual({ name: 'today' });
+  });
+});
+
+describe('toHash', () => {
+  it('writes a workout route with the date', () => {
+    expect(toHash({ name: 'workout', id: 'abc' }, '2026-12-11')).toBe(
+      '#/workout/abc?date=2026-12-11',
+    );
+  });
+  it('round-trips a workout id containing slashes', () => {
+    const id = 'a/b c?d';
+    expect(parseHash(toHash({ name: 'workout', id }, '2026-12-11'))).toEqual({
+      route: { name: 'workout', id },
+      date: '2026-12-11',
+    });
+  });
+});
