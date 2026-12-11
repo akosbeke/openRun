@@ -4,6 +4,7 @@ import { changeDays, runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
+import { nextMonday } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -12,16 +13,16 @@ import { Sheet } from './Sheet';
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
   change: 'Change at least one thing.',
-  plan: 'A repeated week in your plan cannot change its days.',
+  'plan.weeks': 'A repeated week in your plan cannot change its days.',
 };
 
 // The long run day stays unset until picked, as in setup
 type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
 
-const startLabel = (date: IsoDate, today: IsoDate, first: boolean) => {
+const startLabel = (date: IsoDate, today: IsoDate) => {
   const label = `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
-  if (!first) return label;
-  return date === today ? `${label} (today)` : `${label} (next week)`;
+  if (date === today) return `${label} (today)`;
+  return date === nextMonday(today) ? `${label} (next week)` : label;
 };
 
 export const DaysSheet: FC<{
@@ -104,9 +105,9 @@ export const DaysSheet: FC<{
                 edit(runDaysOn(plan, e.target.value));
               }}
             >
-              {mondays.map((date, i) => (
+              {mondays.map((date) => (
                 <option key={date} value={date}>
-                  {startLabel(date, today, i === 0)}
+                  {startLabel(date, today)}
                 </option>
               ))}
             </select>

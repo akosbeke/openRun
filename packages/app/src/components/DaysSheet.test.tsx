@@ -44,6 +44,11 @@ describe('DaysSheet', () => {
     expect(list.at(-1)).toBe('Mon 18 Jan');
   });
 
+  it('adds no suffix when the first Monday is later than next week', () => {
+    show(fixturePlans.benchmark, '2026-11-10');
+    expect(options()[0]).toBe('Mon 23 Nov');
+  });
+
   it('starts today when today is a Monday', () => {
     show(fixturePlans.benchmark, '2026-12-14');
     expect(options()[0]).toBe('Mon 14 Dec (today)');
@@ -69,6 +74,18 @@ describe('DaysSheet', () => {
     expect(submit().disabled).toBe(true);
     fireEvent.click(day('Long run day', 'Wednesday'));
     expect(submit().disabled).toBe(false);
+  });
+
+  it('clears the long run day when its weekday is switched off and leaves it unset when switched back on', () => {
+    show();
+    fireEvent.click(day('Days you can run', 'Wednesday'));
+    expect(submit().disabled).toBe(false);
+    fireEvent.click(day('Days you can run', 'Monday'));
+    expect(pressed('Long run day')).toEqual([]);
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(day('Days you can run', 'Monday'));
+    expect(pressed('Long run day')).toEqual([]);
+    expect(submit().disabled).toBe(true);
   });
 
   it('refills the days from the plan when the start changes', () => {
@@ -157,7 +174,10 @@ describe('DaysSheet', () => {
   it('explains a plan with a repeated week in plain words', () => {
     const { propose } = show();
     vi.mocked(changeDays).mockImplementationOnce(() => {
-      throw new InvalidRequestError('plan', 'a plan with a repeated week cannot change its days');
+      throw new InvalidRequestError(
+        'plan.weeks',
+        'a plan with a repeated week cannot change its days',
+      );
     });
     fireEvent.click(day('Days you can run', 'Wednesday'));
     fireEvent.click(submit());
@@ -165,6 +185,16 @@ describe('DaysSheet', () => {
       'A repeated week in your plan cannot change its days.',
     );
     expect(propose).not.toHaveBeenCalled();
+  });
+
+  it('does not explain a plan error that is not a repeated week as one', () => {
+    show();
+    vi.mocked(changeDays).mockImplementationOnce(() => {
+      throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
+    });
+    fireEvent.click(day('Days you can run', 'Wednesday'));
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).not.toContain('repeated week');
   });
 
   it('shows only a message and Cancel when no Monday is left', () => {
