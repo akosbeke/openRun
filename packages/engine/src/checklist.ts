@@ -78,8 +78,10 @@ export function strengthChecklist(plan: Plan, sessionId: string): readonly Stren
   if (session?.kind !== 'strength') {
     throw new InvalidRequestError('sessionId', 'is not a strength session of the plan');
   }
-  // Blocks never decrease, so the maximum up to this week is this week's block
-  const block = Math.max(...strengthBlocks(plan.weeks).slice(0, weekIndex + 1));
+  const block = strengthBlocks(plan.weeks)[weekIndex];
+  if (block === undefined) {
+    throw new PlanInvariantError('strengthBlock', weekIndex, 'week has no strength block');
+  }
   return checklistFor(plan, session, weekIndex, block);
 }
 
