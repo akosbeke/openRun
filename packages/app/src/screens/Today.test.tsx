@@ -98,6 +98,16 @@ describe('Today', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
+  it('falls back to the distance on race day when the race name is empty', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, race: { ...request.race, name: '' } });
+    const race = raceSession(plan);
+    if (!race) throw new Error('expected a race');
+    show(race.date, plan);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
+  });
+
   it('offers a race-day jump only when the plan has a race', () => {
     const go = show('2026-11-26');
     fireEvent.click(screen.getByRole('button', { name: 'Race day' }));

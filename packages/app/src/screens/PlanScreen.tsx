@@ -14,7 +14,7 @@ import {
   formatRaceTime,
 } from '../lib/format';
 import { toHash } from '../lib/route';
-import { PHASE_NAMES, sessionBars, sessionSize } from '../lib/session';
+import { PHASE_NAMES, raceTitle, sessionBars, sessionSize } from '../lib/session';
 
 const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'Run/walk plan',
@@ -47,7 +47,7 @@ function Header({ plan, date }: { plan: Plan; date: IsoDate }) {
       <header className="plan-header">
         <div className="plan-title">
           <p className="label">{formatDate(race.date, 'long')}</p>
-          <h1 className="title">{request.race.name ?? `${formatKm(race.distanceM)} race`}</h1>
+          <h1 className="title">{raceTitle(plan, `${formatKm(race.distanceM)} race`)}</h1>
           <p className="plan-countdown">{countdown(date, race.date)}</p>
         </div>
         {plans}

@@ -44,6 +44,13 @@ describe('PlanScreen', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
+  it('falls back to the distance when the race name is empty', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    show(generatePlan({ ...request, race: { ...request.race, name: '' } }), '2026-11-23');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
+  });
+
   it('lists one heading per week with dates, total and phase, and marks the cutback', () => {
     show(benchmark, '2026-11-23');
     const headings = weekHeadings();

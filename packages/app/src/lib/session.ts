@@ -3,6 +3,7 @@ import type {
   Block,
   Effort,
   PhaseName,
+  Plan,
   Profile,
   Reason,
   RunSession,
@@ -68,6 +69,11 @@ export function headline(s: Session): string {
     case 'strength':
       return `Strength, ${STRENGTH_WORDS[s.type]}.`;
   }
+}
+
+// An empty race name counts as no name.
+export function raceTitle(plan: Plan, fallback: string): string {
+  return (plan.request.kind === 'race' && plan.request.race.name) || fallback;
 }
 
 export function mainPaceText(s: RunSession, mode: Mode = 'outdoor'): string | undefined {
