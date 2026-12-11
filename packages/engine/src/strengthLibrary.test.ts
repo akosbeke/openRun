@@ -40,6 +40,11 @@ describe('exercise library', () => {
     expect(goblet?.equipment).toEqual(['gym', 'dumbbells']);
   });
 
+  it('times carries and holds instead of counting reps', () => {
+    const untimed = EXERCISES.filter((e) => /carry|hold/.test(e.id) && !e.timed);
+    expect(untimed.map((e) => e.id)).toEqual([]);
+  });
+
   it('returns exercises in library order', () => {
     const ids = exercisesFor('squat', 'gym').map((e) => e.id);
     expect(ids).toEqual(EXERCISES.filter((e) => e.movement === 'squat').map((e) => e.id));

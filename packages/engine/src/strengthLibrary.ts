@@ -115,7 +115,7 @@ const ROWS: readonly Row[] = [
   ['plank-arm-reach', 'Plank arm reach', 'antiRotation', 'none'],
 
   ['cable-suitcase-hold', 'Cable suitcase hold', 'lateralCore', 'gym', 'timed', 'perSide'],
-  ['suitcase-carry', 'Suitcase carry', 'lateralCore', 'dumbbells', 'perSide'],
+  ['suitcase-carry', 'Suitcase carry', 'lateralCore', 'dumbbells', 'timed', 'perSide'],
   ['side-plank', 'Side plank', 'lateralCore', 'none', 'timed', 'perSide'],
   ['side-plank-hip-dip', 'Side plank hip dip', 'lateralCore', 'none', 'perSide'],
   ['side-plank-leg-raise', 'Side plank leg raise', 'lateralCore', 'none', 'perSide'],
