@@ -71,6 +71,13 @@ describe('session lookups', () => {
   it('finds the next run strictly after a date', () => {
     expect(nextRunAfter(benchmark, '2026-11-26')?.date).toBe('2026-11-28');
   });
+  it('returns the race as the next run', () => {
+    expect(nextRunAfter(benchmark, '2027-01-23')?.kind).toBe('race');
+  });
+  it('skips strength-only days', () => {
+    expect(sessionsOn(benchmark, '2026-11-25').map((s) => s.kind)).toEqual(['strength']);
+    expect(nextRunAfter(benchmark, '2026-11-24')?.date).toBe('2026-11-26');
+  });
   it('has no next run after the race', () => {
     expect(nextRunAfter(benchmark, '2027-01-24')).toBeUndefined();
   });

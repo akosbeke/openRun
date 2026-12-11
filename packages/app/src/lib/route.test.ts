@@ -16,6 +16,11 @@ describe('parseHash', () => {
   it('drops an impossible date', () => {
     expect(parseHash('#/plan?date=2027-02-30')).toEqual({ route: { name: 'plan' } });
   });
+  it('drops a malformed or empty date', () => {
+    expect(parseHash('#/plan?date=abc')).toEqual({ route: { name: 'plan' } });
+    expect(parseHash('#/plan?date=2027-2-3')).toEqual({ route: { name: 'plan' } });
+    expect(parseHash('#/plan?date=')).toEqual({ route: { name: 'plan' } });
+  });
   it('falls back to today for unknown or empty paths', () => {
     expect(parseHash('#/nope').route).toEqual({ name: 'today' });
     expect(parseHash('').route).toEqual({ name: 'today' });
