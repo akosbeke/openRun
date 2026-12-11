@@ -48,6 +48,12 @@ const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set(['AWAY_EASY', 'EAS
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
 
+// Earlier adjustment reasons plus this one, never the same twice
+const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => {
+  const earlier = why.filter((r) => ADJUSTMENT_CODES.has(r.code));
+  return earlier.some((r) => sameReason(r, reason)) ? earlier : [...earlier, reason];
+};
+
 export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reason): RunSession {
   const week = plan.weeks.find((w) => w.sessions.some((x) => x.id === s.id));
   if (!week) throw new InvalidRequestError('id', `No session ${s.id} in the plan`);
@@ -58,7 +64,6 @@ export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reaso
     code: 'SESSION_PURPOSE',
     params: { templateId: template.id, purpose: template.purpose },
   };
-  const earlier = s.why.filter((r) => ADJUSTMENT_CODES.has(r.code));
   const eased = buildRunSession({
     template,
     date: s.date,
@@ -67,7 +72,7 @@ export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reaso
     progress: 0,
     isCutback: week.isCutback,
     profile: plan.profile,
-    why: [purpose, ...earlier, ...(earlier.some((r) => sameReason(r, reason)) ? [] : [reason])],
+    why: [purpose, ...adjustmentReasons(s.why, reason)],
   });
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }
@@ -88,10 +93,11 @@ export function withoutPaceTargets(s: RunSession): RunSession {
 }
 
 export function easedStrength(s: StrengthSession, reason: Reason): StrengthSession {
+  const why = adjustmentReasons(s.why, reason);
   const eased =
     s.type === 'lower' || s.type === 'full'
-      ? strengthSession(s.date, 'core', 'light', [reason])
-      : strengthSession(s.date, s.type, 'light', [reason]);
+      ? strengthSession(s.date, 'core', 'light', why)
+      : strengthSession(s.date, s.type, 'light', why);
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }
 
@@ -246,10 +252,7 @@ export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposa
   checkedInput(plan);
   checkedWindow(plan, window, today);
   const { start } = window;
-  const end =
-    addDays(start, window.days - 1) < lastDay(plan)
-      ? addDays(start, window.days - 1)
-      : lastDay(plan);
+  const end = addDays(start, window.days - 1);
   const inWindow = (date: IsoDate): boolean => date >= start && date <= end;
 
   const easedRun = (s: RunSession, reason: Reason): RunSession => {

@@ -228,7 +228,7 @@ const checkGrowth: Check = (plan) => {
         fail(
           'growth',
           w.index,
-          `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth`,
+          `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth${gap > 1 ? ` over ${gap} weeks` : ''}`,
         );
       }
     }

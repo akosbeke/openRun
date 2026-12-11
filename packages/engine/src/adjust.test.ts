@@ -148,6 +148,13 @@ describe('easedStrength', () => {
     expect([upper.type, upper.intensity]).toEqual(['upper', 'light']);
   });
 
+  it('keeps earlier adjustment reasons and does not repeat one', () => {
+    const back: Reason = { code: 'RETURN', params: { week: 3 } };
+    const once = easedStrength(easedStrength(strength('upper', 'heavy'), back), reason);
+    expect(once.why).toEqual([back, reason]);
+    expect(easedStrength(once, reason).why).toEqual([back, reason]);
+  });
+
   it.each([
     ['lower', 'heavy', 'core'],
     ['full', 'moderate', 'core'],
@@ -605,7 +612,7 @@ describe('easeOff', () => {
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 
-  it("a window past the plan's end is clipped", () => {
+  it("a window running past the plan's end adds no weeks and marks the last week easing", () => {
     const base = generatePlan(RUNNERS.baseOpenEnded as PlanRequest);
     const { proposed } = easeOff(base, { start: '2027-03-05', days: 14 }, today);
     expect(proposed.weeks).toHaveLength(base.weeks.length);
