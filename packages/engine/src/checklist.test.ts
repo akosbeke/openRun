@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { strengthBlocks, strengthChecklist } from './checklist.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { moveSession } from './operations.js';
-import { EXERCISES, exercisesFor } from './strengthLibrary.js';
+import { EXERCISES, exercisesFor, RECIPES } from './strengthLibrary.js';
 import type { Plan, PlanRequest, StrengthPrefs, StrengthSession, Week } from './types.js';
 
 const THREE_A_WEEK: StrengthPrefs['availableDays'] = ['mon', 'wed', 'thu', 'sat'];
@@ -210,6 +210,18 @@ describe('strengthChecklist', () => {
     const moved = strengthSessions(proposed).find((x) => x.session.movedFrom === session.date);
     if (!moved) throw new Error('moved session not found');
     expect(strengthChecklist(proposed, moved.session.id)).toEqual(before);
+  });
+
+  it('throws PlanInvariantError when the library cannot fill the session length', () => {
+    const plan = planWith({ focus: 'overall', minutes: 75 });
+    const { session } = find(plan, (s) => s.type === 'upper');
+    const upper = RECIPES.overall.upper;
+    RECIPES.overall.upper = upper.slice(0, 4);
+    try {
+      expect(() => strengthChecklist(plan, session.id)).toThrow(PlanInvariantError);
+    } finally {
+      RECIPES.overall.upper = upper;
+    }
   });
 
   it('throws InvalidRequestError for an unknown session id', () => {

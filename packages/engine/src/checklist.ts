@@ -98,7 +98,7 @@ function checklistFor(
       !(m === 'plyo' && session.intensity === 'light') && exercisesFor(m, equipment).length > 0,
   );
   const seen = new Map<Movement, number>();
-  return recipe.slice(0, ITEM_COUNT[session.minutes]).map((movement) => {
+  const items = recipe.slice(0, ITEM_COUNT[session.minutes]).map((movement) => {
     const occurrence = seen.get(movement) ?? 0;
     seen.set(movement, occurrence + 1);
     const options = exercisesFor(movement, equipment);
@@ -107,4 +107,12 @@ function checklistFor(
       throw new PlanInvariantError('strengthExercise', weekIndex, `no ${movement} exercise`);
     return itemFor(exercise, schemeFor(movement, session.intensity, equipment));
   });
+  if (items.length < ITEM_COUNT[session.minutes]) {
+    throw new PlanInvariantError(
+      'strengthChecklist',
+      weekIndex,
+      `${session.id} has ${items.length} exercises, ${ITEM_COUNT[session.minutes]} needed`,
+    );
+  }
+  return items;
 }
