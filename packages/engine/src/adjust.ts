@@ -100,6 +100,10 @@ export function easedStrength(s: StrengthSession, reason: Reason): StrengthSessi
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }
 
+// Same sessions in the same order: nothing to rebuild or mark
+const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
+  sessions.length === w.sessions.length && sessions.every((s, i) => s === w.sessions[i]);
+
 export function rebuiltWeek(
   w: Week,
   sessions: Session[],
@@ -213,7 +217,7 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
       if (inTrip(s.date)) return [];
       return [easedDays.has(s.date) ? easedStrength(s, back) : s];
     });
-    return rebuiltWeek(w, sessions, adjustment);
+    return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, adjustment);
   };
 
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
@@ -270,7 +274,7 @@ export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposa
       if (s.kind === 'run') return easedRun(s, reason);
       return s.kind === 'strength' ? easedStrength(s, reason) : s;
     });
-    return rebuiltWeek(w, sessions, 'easing');
+    return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'easing');
   };
 
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };

@@ -273,6 +273,11 @@ describe('goAway', () => {
     expect(weekAt(proposed, 5).adjustment).toBe('away');
   });
 
+  it('a trip over rest days only leaves the week unmarked and unchanged', () => {
+    // Friday 12-25 is a rest day in week 5
+    expect(weekAt(away('2026-12-25', '2026-12-25'), 5)).toEqual(weekAt(plan, 5));
+  });
+
   it('a 4-day break changes nothing after the trip', () => {
     const proposed = away('2026-12-21', '2026-12-24');
     const after = (p: Plan) =>
@@ -389,7 +394,8 @@ describe('goAway', () => {
     expect(tripWeeks(easy).map((w) => w.sessions)).toEqual(
       tripWeeks(runWalk).map((w) => w.sessions),
     );
-    expect(tripWeeks(easy).map((w) => w.adjustment)).toEqual(['away', 'away']);
+    // Nothing changed, so nothing is marked
+    expect(tripWeeks(easy).map((w) => w.adjustment)).toEqual([undefined, undefined]);
   });
 
   it("a trip past the plan's end is clipped", () => {
@@ -675,6 +681,13 @@ describe('easeOff', () => {
       expect(run.estimatedDurationS).toBeGreaterThanOrEqual(floor);
     }
     expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('a window over rest days only of a week leaves that week unmarked and unchanged', () => {
+    // Sunday 12-27 is a rest day in week 5; Monday and Tuesday of week 6 hold runs
+    const proposed = ease('2026-12-27', 3);
+    expect(weekAt(proposed, 5)).toEqual(weekAt(plan, 5));
+    expect(weekAt(proposed, 6).adjustment).toBe('easing');
   });
 
   it("a window running past the plan's end adds no weeks and marks the last week easing", () => {
