@@ -728,10 +728,10 @@ describe('easeOff', () => {
     );
     expect([strength?.type, strength?.intensity]).toEqual(['core', 'light']);
     expect(strength?.why).toEqual([week5]);
-    const upper = sessionsOn(proposed, '2026-12-23').find(
+    const core = sessionsOn(proposed, '2026-12-23').find(
       (s): s is StrengthSession => s.kind === 'strength',
     );
-    expect([upper?.type, upper?.intensity]).toEqual(['upper', 'light']);
+    expect([core?.type, core?.intensity]).toEqual(['core', 'light']);
   });
 
   it('days outside the window are untouched', () => {

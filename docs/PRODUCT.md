@@ -86,9 +86,15 @@ both.
   moving leg day with it, and warns you if the move breaks the 48 h rule.
 
 **The two ways to do a strength day**
-- **Checklist (built in):** a short list such as "Squat 3×8, RDL 3×8, calf raises 3×15, plank
-  3×45 s" with tick boxes and a done button. No weights, sets or timers; that's openGym's job.
-- **openGym link (optional):** connect your openGym server with a scoped token.
+- **Checklist (built in):** each session stores a type, an intensity, a length and a slot (A or
+  B), and the app derives the exercise list from them: a short list such as "Squat 3×8, RDL 3×8,
+  calf raises 3×15, plank 3×45 s" with tick boxes and a done button. No weights, sets or timers;
+  that's openGym's job.
+  - The list fits your focus, equipment and length, and rotates at phase changes and after
+    cutback weeks. When a type appears twice in a week, the two days differ (A and B).
+- **openGym link (optional):** openGym is the power-user path: openRun plans the strength
+  slots and openGym picks the exercises (the hand-off is future work). Connect your openGym
+  server with a scoped token.
   - openRun proposes a slot ("Lower, heavy, Thu after tempo"), and you map it to an openGym
     routine, once per slot type.
   - Today shows "Open in openGym". When openGym logs the session, openRun reads it back
@@ -121,7 +127,9 @@ Our own flow, informed by Runna's.
    - Choose today, tomorrow or next Monday; the plan length follows from the race date.
    - If another plan overlaps, choose between "replace", "after current plan" and "save as draft".
 6. **Strength and mobility.** Off / checklist / openGym. Sessions per week, available days, and
-   leg-day preference ("with my hard runs", the recommended default).
+   leg-day preference ("with my hard runs", the recommended default). Focus (overall / running),
+   equipment (gym / dumbbells / none) and session length (20 to 75 min). The exercise list is
+   derived from these; with openGym, it picks the exercises.
 7. **Training style.** Volume (steady / progressive) and difficulty (comfortable / balanced /
    challenging). Prefilled with a recommendation that explains *why*.
 8. **Preview, then create.**
