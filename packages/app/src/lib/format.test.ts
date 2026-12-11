@@ -7,6 +7,7 @@ import {
   formatPace,
   formatPaceCeiling,
   formatPaceRange,
+  formatRaceRange,
   formatRaceTime,
   formatSpeed,
   formatSpeedRange,
@@ -110,6 +111,12 @@ describe('race time', () => {
   it('shows m:ss under an hour and h:mm:ss otherwise', () => {
     expect(formatRaceTime(3080)).toBe('51:20');
     expect(formatRaceTime(11645)).toBe('3:14:05');
+  });
+});
+
+describe('race range', () => {
+  it('joins the fast and slow times with an en dash', () => {
+    expect(formatRaceRange(2900, 3050)).toBe('48:20–50:50');
   });
 });
 

@@ -43,7 +43,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
 
   it('renders Today on every date in the plan', () => {
     for (const date of allDates(plan)) {
-      expectCleanOutput(<Today plan={plan} date={date} go={go} />);
+      expectCleanOutput(<Today plan={plan} date={date} today={date} go={go} />);
     }
   });
 

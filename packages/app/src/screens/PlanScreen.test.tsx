@@ -3,7 +3,7 @@ import { generatePlan } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
-import { formatRaceTime } from '../lib/format';
+import { formatRaceRange, formatRaceTime } from '../lib/format';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -48,6 +48,46 @@ describe('PlanScreen', () => {
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(screen.getByText('2 weeks')).toBeTruthy();
     expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+    expect(screen.getByText('Estimated finish')).toBeTruthy();
+  });
+
+  it('race header shows forecast, fitness today and goal', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, race: { ...request.race, goalTimeS: 3000 } });
+    const race = raceSession(plan);
+    if (!race?.forecast) throw new Error('expected a forecast');
+    show(plan, '2026-12-11');
+    const value = (label: string) => screen.getByText(label).parentElement?.textContent;
+    expect(value('Estimated finish')).toContain(
+      formatRaceRange(race.forecast.fastS, race.forecast.slowS),
+    );
+    expect(value('Fitness today')).toContain(formatRaceTime(race.targetTimeS));
+    expect(value('Fitness today')).toContain('from the 10K time you entered, 15 Nov');
+    expect(value('Your goal')).toContain('50:00');
+  });
+
+  it('shows no goal block without a goal', () => {
+    show(benchmark, '2026-12-11');
+    expect(screen.queryByText('Your goal')).toBeNull();
+  });
+
+  it('a stored plan without a forecast shows fitness today only', () => {
+    const stored: Plan = {
+      ...benchmark,
+      weeks: benchmark.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) => {
+          if (s.kind !== 'race') return s;
+          return Object.fromEntries(
+            Object.entries(s).filter(([k]) => k !== 'forecast'),
+          ) as typeof s;
+        }),
+      })),
+    };
+    show(stored, '2026-12-11');
+    expect(screen.queryByText('Estimated finish')).toBeNull();
+    expect(screen.getByText('Fitness today')).toBeTruthy();
   });
 
   it('says race day when viewing the race date', () => {

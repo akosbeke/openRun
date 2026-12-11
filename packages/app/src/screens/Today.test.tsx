@@ -20,7 +20,7 @@ const benchmark = fixturePlans.benchmark;
 
 const show = (date: IsoDate, plan: Plan = benchmark) => {
   const go = vi.fn();
-  render(<Today plan={plan} date={date} go={go} />);
+  render(<Today plan={plan} date={date} today={date} go={go} />);
   return go;
 };
 
@@ -145,7 +145,9 @@ describe('Today', () => {
     const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    const { container } = render(<Today plan={plan} date={race.date} go={vi.fn()} />);
+    const { container } = render(
+      <Today plan={plan} date={race.date} today={race.date} go={vi.fn()} />,
+    );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
     expect(container.querySelector('b')).toBeNull();
   });
@@ -164,7 +166,9 @@ describe('Today', () => {
     const go = show('2026-11-26');
     fireEvent.click(screen.getByRole('button', { name: 'Race day' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, '2027-01-24');
-    render(<Today plan={fixturePlans.baseOpenEnded} date="2026-12-15" go={vi.fn()} />);
+    render(
+      <Today plan={fixturePlans.baseOpenEnded} date="2026-12-15" today="2026-12-15" go={vi.fn()} />,
+    );
     expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
   });
 

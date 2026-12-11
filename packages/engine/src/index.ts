@@ -3,6 +3,7 @@ export { checkPlan, planWarnings } from './checks.js';
 export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
+export { fitnessBasis } from './profile.js';
 export { hrZones } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { runDaysOn, sameRunDays, styleOn } from './records.js';

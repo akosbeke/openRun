@@ -167,7 +167,7 @@ function RacePage({
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: RaceSession | TuneUpSession }) {
   return (
     <Page session={race}>
-      <RaceSummary plan={move.plan} race={race} />
+      <RaceSummary plan={move.plan} race={race} today={move.today} />
       <Why texts={allWhy(race)} />
       {race.kind === 'tuneUp' && <AddResult race={race} {...move} />}
     </Page>

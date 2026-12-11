@@ -11,17 +11,10 @@ import { EaseSheet } from '../components/EaseSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { StatBlock } from '../components/StatBlock';
+import { RaceFigures } from '../components/RaceSummary';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
-import {
-  formatDate,
-  formatDuration,
-  formatKm,
-  formatPace,
-  formatPaceCeiling,
-  formatRaceTime,
-} from '../lib/format';
+import { formatDate, formatDuration, formatKm, formatPace, formatPaceCeiling } from '../lib/format';
 import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
@@ -36,11 +29,13 @@ const ADJUSTMENT_NOTES = {
 function Header({
   plan,
   date,
+  today,
   onNewPlan,
   onAdjust,
 }: {
   plan: Plan;
   date: IsoDate;
+  today: IsoDate;
   onNewPlan: () => void;
   onAdjust: () => void;
 }) {
@@ -81,8 +76,8 @@ function Header({
         </div>
         {plans}
       </header>
-      <div className="stats">
-        <StatBlock label="Estimated finish" value={formatRaceTime(race.targetTimeS)} />
+      <div className="stats stats-stacked">
+        <RaceFigures plan={plan} race={race} today={today} />
       </div>
     </>
   );
@@ -256,7 +251,13 @@ export const PlanScreen: FC<{
   const close = () => setSheet(undefined);
   return (
     <div className="plan">
-      <Header plan={plan} date={date} onNewPlan={onNewPlan} onAdjust={() => setSheet('adjust')} />
+      <Header
+        plan={plan}
+        date={date}
+        today={today}
+        onNewPlan={onNewPlan}
+        onAdjust={() => setSheet('adjust')}
+      />
       <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
       {plan.weeks.map((week) => (
         <WeekSection key={week.index} week={week} plan={plan} date={date} />
