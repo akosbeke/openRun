@@ -9,12 +9,18 @@ const noStrength: StrengthPrefs = {
   sessionsPerWeek: 0,
   availableDays: [],
   legDay: 'withHardRuns',
+  focus: 'overall',
+  minutes: 45,
+  equipment: 'gym',
 };
 const strength: StrengthPrefs = {
   enabled: true,
   sessionsPerWeek: 2,
   availableDays: ['tue', 'thu'],
   legDay: 'withHardRuns',
+  focus: 'overall',
+  minutes: 45,
+  equipment: 'gym',
 };
 
 const marathonRunner: Runner = {

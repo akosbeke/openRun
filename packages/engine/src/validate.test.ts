@@ -346,6 +346,12 @@ describe('validateRequest', () => {
       (r: Json) => (r.strength.sessionsPerWeek = 3),
       'strength.sessionsPerWeek',
     ],
+    ['strength focus', (r: Json) => (r.strength.focus = 'legs'), 'strength.focus'],
+    ['strength minutes', (r: Json) => (r.strength.minutes = 40), 'strength.minutes'],
+    ['strength equipment', (r: Json) => (r.strength.equipment = 'home'), 'strength.equipment'],
+    ['strength focus missing', (r: Json) => delete r.strength.focus, 'strength.focus'],
+    ['strength minutes missing', (r: Json) => delete r.strength.minutes, 'strength.minutes'],
+    ['strength equipment missing', (r: Json) => delete r.strength.equipment, 'strength.equipment'],
     ['strength legDay', (r: Json) => (r.strength.legDay = 'always'), 'strength.legDay'],
     [
       'strength duplicate days',
@@ -409,6 +415,9 @@ describe('validateRequest', () => {
             sessionsPerWeek: 0,
             availableDays: [],
             legDay: 'separate',
+            focus: 'overall',
+            minutes: 45,
+            equipment: 'gym',
           };
         }),
       ),

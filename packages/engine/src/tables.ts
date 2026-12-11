@@ -3,6 +3,8 @@ import type {
   PhaseName,
   Purpose,
   StandardDistance,
+  StrengthFocus,
+  StrengthMinutes,
   StrengthSession,
   TemplateId,
 } from './types.js';
@@ -421,12 +423,26 @@ export const STRENGTH_INTENSITY_BY_PHASE: Record<PhaseName, StrengthIntensity> =
   recovery: 'light',
 };
 export const STRENGTH_CORE_ONLY_PHASES: readonly PhaseName[] = ['runWalk', 'recovery'];
-export const STRENGTH_TYPES_BY_SESSIONS: Record<1 | 2 | 3 | 4, readonly StrengthType[]> = {
-  1: ['full'],
-  2: ['lower', 'upper'],
-  3: ['lower', 'upper', 'core'],
-  4: ['lower', 'upper', 'core', 'upper'],
+export const STRENGTH_TYPES_BY_FOCUS: Record<
+  StrengthFocus,
+  Record<1 | 2 | 3 | 4, readonly StrengthType[]>
+> = {
+  overall: {
+    1: ['full'],
+    2: ['lower', 'upper'],
+    3: ['lower', 'upper', 'core'],
+    4: ['lower', 'upper', 'core', 'upper'],
+  },
+  running: {
+    1: ['lower'],
+    2: ['lower', 'core'],
+    3: ['lower', 'core', 'lower'],
+    4: ['lower', 'core', 'lower', 'core'],
+  },
 };
+export const STRENGTH_MINUTES: readonly StrengthMinutes[] = [20, 30, 45, 60, 75];
+// A session turned into core work is a short one whatever length was chosen.
+export const STRENGTH_DOWNGRADED_MINUTES = 20;
 // Minimum date difference (2 = one clear day between) from a moderate or heavy lower session to the
 // next hard day.
 export const STRENGTH_MIN_HARD_GAP_DAYS = 2;

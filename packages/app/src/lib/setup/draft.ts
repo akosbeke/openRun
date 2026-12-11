@@ -148,14 +148,29 @@ function fitnessFrom(f: SetupDraft['fitness']): Fitness {
   };
 }
 
+// Task 5 replaces these with the draft's own choices
+const placeholder = { focus: 'running', minutes: 30, equipment: 'gym' } as const;
+
 function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
   if (need(s?.mode, 'strength') === 'off') {
-    return { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' };
+    return {
+      enabled: false,
+      sessionsPerWeek: 0,
+      availableDays: [],
+      legDay: 'withHardRuns',
+      ...placeholder,
+    };
   }
   const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');
   const availableDays = need(s?.availableDays, 'strength');
   if (availableDays.length < sessionsPerWeek) throw new IncompleteDraftError('strength');
-  return { enabled: true, sessionsPerWeek, availableDays, legDay: need(s?.legDay, 'strength') };
+  return {
+    enabled: true,
+    sessionsPerWeek,
+    availableDays,
+    legDay: need(s?.legDay, 'strength'),
+    ...placeholder,
+  };
 }
 
 export function draftToRequest(d: SetupDraft): PlanRequest {

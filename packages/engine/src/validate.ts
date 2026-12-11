@@ -21,6 +21,7 @@ import {
   MIN_BASE_WEEKS,
   MIN_RACE_RUNS_PER_WEEK,
   RUNS_PER_WEEK_RANGE,
+  STRENGTH_MINUTES,
   STRENGTH_SESSIONS_RANGE,
   VDOT_RANGE,
 } from './tables.js';
@@ -34,6 +35,7 @@ import type {
   RunDays,
   Runner,
   Style,
+  StrengthMinutes,
   StrengthPrefs,
   Weekday,
   ZoneRange,
@@ -263,7 +265,15 @@ export function style(v: unknown, path = 'style'): Style {
 }
 
 function strength(v: unknown): StrengthPrefs {
-  const s = object(v, 'strength', ['enabled', 'sessionsPerWeek', 'availableDays', 'legDay']);
+  const s = object(v, 'strength', [
+    'enabled',
+    'sessionsPerWeek',
+    'availableDays',
+    'legDay',
+    'focus',
+    'minutes',
+    'equipment',
+  ]);
   const enabled = bool(s.enabled, 'strength.enabled');
   const sessionsPerWeek = int(
     s.sessionsPerWeek,
@@ -273,10 +283,16 @@ function strength(v: unknown): StrengthPrefs {
   ) as StrengthPrefs['sessionsPerWeek'];
   const availableDays = weekdays(s.availableDays, 'strength.availableDays');
   const legDay = oneOf(s.legDay, 'strength.legDay', ['withHardRuns', 'separate']);
+  const focus = oneOf(s.focus, 'strength.focus', ['overall', 'running']);
+  if (!STRENGTH_MINUTES.includes(s.minutes as StrengthMinutes)) {
+    fail('strength.minutes', `must be one of ${STRENGTH_MINUTES.join(', ')}`);
+  }
+  const minutes = s.minutes as StrengthMinutes;
+  const equipment = oneOf(s.equipment, 'strength.equipment', ['gym', 'dumbbells', 'none']);
   if (enabled && sessionsPerWeek > availableDays.length) {
     fail('strength.sessionsPerWeek', 'cannot exceed the number of strength days');
   }
-  return { enabled, sessionsPerWeek, availableDays, legDay };
+  return { enabled, sessionsPerWeek, availableDays, legDay, focus, minutes, equipment };
 }
 
 const REQUEST_FIELDS = ['kind', 'startDate', 'runner', 'fitness', 'style', 'strength'] as const;

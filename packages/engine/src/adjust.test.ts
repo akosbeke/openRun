@@ -172,6 +172,8 @@ describe('easedStrength', () => {
       date: '2026-12-09',
       type,
       intensity,
+      minutes: 60,
+      slot: 'B',
       checklist: [],
       why: [],
       movedFrom: '2026-12-08',
@@ -184,6 +186,13 @@ describe('easedStrength', () => {
     expect(lower.movedFrom).toBe('2026-12-08');
     const upper = easedStrength(strength('upper', 'moderate'), reason);
     expect([upper.type, upper.intensity]).toEqual(['upper', 'light']);
+  });
+
+  it('shortens a lower session turned into core and keeps the length of an eased upper one', () => {
+    const lower = easedStrength(strength('lower', 'heavy'), reason);
+    expect([lower.minutes, lower.slot]).toEqual([20, 'B']);
+    const upper = easedStrength(strength('upper', 'heavy'), reason);
+    expect([upper.minutes, upper.slot]).toEqual([60, 'B']);
   });
 
   it('keeps earlier adjustment reasons and does not repeat one', () => {

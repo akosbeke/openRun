@@ -31,6 +31,9 @@ function run(over: {
       sessionsPerWeek: 2,
       availableDays: ['wed', 'thu'],
       legDay: 'withHardRuns',
+      focus: 'overall',
+      minutes: 45,
+      equipment: 'gym',
       ...over.prefs,
     },
     phase: over.phase ?? 'build',
@@ -285,6 +288,49 @@ describe('placeStrength', () => {
           to: { type: 'core', intensity: 'moderate' },
         },
       },
+    ]);
+  });
+
+  it('gives running focus legs and core and no upper body', () => {
+    const { sessions } = run({
+      prefs: { focus: 'running', sessionsPerWeek: 2, availableDays: ['wed', 'thu'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower']);
+  });
+
+  it('marks the second session of the same type as the B day', () => {
+    const { sessions } = run({
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'thu', 'sat'] },
+    });
+    const lowers = sessions.filter((s) => s.type === 'lower');
+    expect(lowers.map((s) => [s.date, s.slot])).toEqual([
+      ['2026-12-10', 'A'],
+      ['2026-12-12', 'B'],
+    ]);
+  });
+
+  it('keeps a lone remaining lower as the A day when the other is downgraded', () => {
+    const roles: Roles = { ...benchmark, sat: 'easy' };
+    const { sessions } = run({
+      roles,
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'thu', 'sat'] },
+    });
+    expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A']);
+    expect(sessions.filter((s) => s.type === 'core').map((s) => s.slot)).toEqual(['A', 'B']);
+  });
+
+  it('builds sessions for the chosen length', () => {
+    const { sessions } = run({ prefs: { minutes: 75 } });
+    expect(sessions.map((s) => s.minutes)).toEqual([75, 75]);
+  });
+
+  it('caps downgraded core sessions at 20 minutes', () => {
+    const { sessions } = run({ isRaceWeek: true, prefs: { minutes: 75 } });
+    expect(sessions.map((s) => [s.type, s.minutes]).sort()).toEqual([
+      ['core', 20],
+      ['upper', 75],
     ]);
   });
 });

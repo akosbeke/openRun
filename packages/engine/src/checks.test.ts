@@ -67,6 +67,8 @@ function strength(
     date,
     type,
     intensity,
+    minutes: 45,
+    slot: 'A',
     checklist: [],
     why: [],
   };

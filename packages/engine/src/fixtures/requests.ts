@@ -24,6 +24,9 @@ export function benchmarkRequest(): PlanRequest {
       sessionsPerWeek: 2,
       availableDays: ['wed', 'thu'],
       legDay: 'withHardRuns',
+      focus: 'overall',
+      minutes: 45,
+      equipment: 'gym',
     },
   };
 }

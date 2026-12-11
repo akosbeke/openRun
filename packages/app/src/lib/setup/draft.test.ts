@@ -10,10 +10,13 @@ import {
 } from './draft';
 import type { SetupDraft } from './draft';
 
+const PLACEHOLDER = { focus: 'running', minutes: 30, equipment: 'gym' } as const;
+
 const fixture = (id: string): PlanRequest => {
   const f = FIXTURES.find((x) => x.id === id);
   if (!f) throw new Error(`no fixture ${id}`);
-  return f.request;
+  // The draft has no focus, length or equipment yet; draftToRequest fills a placeholder
+  return { ...f.request, strength: { ...f.request.strength, ...PLACEHOLDER } };
 };
 
 const STYLE = { volume: 'progressive', difficulty: 'challenging' } as const;
@@ -168,6 +171,7 @@ describe('draftToRequest', () => {
       sessionsPerWeek: 0,
       availableDays: [],
       legDay: 'withHardRuns',
+      ...PLACEHOLDER,
     });
   });
 

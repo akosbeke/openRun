@@ -13,6 +13,7 @@ import {
   EASE_MIN_DAYS,
   MIN_EASY_RUN_S,
   RETURN_RAMP,
+  STRENGTH_DOWNGRADED_MINUTES,
   TRIP_EASY_CAP_S,
   TRIP_LONG_FACTOR,
   TRIP_MAX_DAYS,
@@ -118,8 +119,8 @@ export function easedStrength(s: StrengthSession, reason: Reason): StrengthSessi
   const why = adjustmentReasons(s.why, reason);
   const eased =
     s.type === 'lower' || s.type === 'full'
-      ? strengthSession(s.date, 'core', 'light', why)
-      : strengthSession(s.date, s.type, 'light', why);
+      ? strengthSession(s.date, 'core', 'light', STRENGTH_DOWNGRADED_MINUTES, s.slot, why)
+      : strengthSession(s.date, s.type, 'light', s.minutes, s.slot, why);
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }
 
