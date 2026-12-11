@@ -23,9 +23,10 @@ export const MoveSheet: FC<{
   if (!week) throw new Error(`No week holds session ${session.id}`);
   const monday = addDays(weekEnd(week), -6);
   const race = week.sessions.find((s) => s.kind === 'race');
-  // Same range as the engine (week start to Sunday, before the race), and never in the past
+  // Same range as the engine (week start to Sunday, before the race), not in the past, not a tune-up day
   const movable = (date: IsoDate) =>
     date !== session.date &&
+    !week.sessions.some((s) => s.kind === 'tuneUp' && s.date === date) &&
     date >= today &&
     date >= week.startDate &&
     (race === undefined || date < race.date);

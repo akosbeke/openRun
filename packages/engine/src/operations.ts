@@ -6,6 +6,7 @@ import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, MAX_BASE_WEEKS } from './tables.js';
+import { placeTuneUp } from './tuneup.js';
 import type {
   Fitness,
   IsoDate,
@@ -18,6 +19,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  TuneUpSession,
   Week,
 } from './types.js';
 import { validateRequest } from './validate.js';
@@ -166,11 +168,24 @@ export function regenerateFrom(
     return w.startDate >= monday ? next : w;
   });
   const fromFresh = new Set(weeks.filter((w, i) => w !== plan.weeks[i]).map((w) => w.index));
-  const spliced: Plan = {
+  const regenerated: Plan = {
     ...fresh,
     weeks,
     warnings: mergeWarnings(plan, fresh, (week) => fromFresh.has(week)),
   };
+  // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
+  const spliced = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is TuneUpSession => s.kind === 'tuneUp' && s.date >= addDays(monday, -7))
+    .reduce(
+      (p, { date, distanceM, name, targetTimeS, goal }) =>
+        placeTuneUp(
+          p,
+          { date, distanceM, name, ...(goal && { goalTimeS: targetTimeS }) },
+          (day) => day >= monday,
+        ),
+      regenerated,
+    );
   checkPlan(spliced);
   return spliced;
 }
@@ -229,7 +244,7 @@ function movedWeek(w: Week): Week {
     startDate: addDays(w.startDate, 7),
     sessions: w.sessions.map((s) => {
       const next = relocated(s, addDays(s.date, 7));
-      return next.kind !== 'race' && next.movedFrom !== undefined
+      return (next.kind === 'run' || next.kind === 'strength') && next.movedFrom !== undefined
         ? { ...next, movedFrom: addDays(next.movedFrom, 7) }
         : next;
     }),
@@ -304,7 +319,7 @@ function movedTo(s: Movable, date: IsoDate): Movable {
   return Object.fromEntries(Object.entries(next).filter(([k]) => k !== 'movedFrom')) as Movable;
 }
 
-const isMovable = (s: Session): s is Movable => s.kind !== 'race';
+const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
 
 export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Proposal {
   checkedInput(plan);
@@ -312,6 +327,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
   if (!week || !session) throw new InvalidRequestError('sessionId', 'is not a session of the plan');
+  if (session.kind === 'tuneUp') {
+    throw new InvalidRequestError('sessionId', 'a tune-up race cannot move');
+  }
   if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
   if (toDate === session.date) {
     throw new InvalidRequestError('toDate', 'is where the session already is');
@@ -322,6 +340,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
   const race = week.sessions.find((s) => s.kind === 'race');
   if (race && toDate >= race.date) {
     throw new InvalidRequestError('toDate', 'must be before the race');
+  }
+  if (week.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
+    throw new InvalidRequestError('toDate', 'is a tune-up race day');
   }
   const from = session.date;
   // A run takes its whole day with it; a strength session goes alone

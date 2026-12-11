@@ -2,6 +2,7 @@ import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
+import { sessionId } from './steps.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
@@ -13,17 +14,21 @@ import {
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
   TAPER_FACTORS,
+  TUNE_UP_MIN_GAP_DAYS,
+  TUNE_UP_NAME_MAX_CHARS,
 } from './tables.js';
 import type {
   Adjustment,
   IsoDate,
   PhaseName,
   Plan,
+  RaceSession,
   Reason,
   RunSession,
   Session,
   StrengthSession,
   Step,
+  TuneUpSession,
   Week,
 } from './types.js';
 
@@ -40,6 +45,7 @@ export const RULES = [
   'hardStepTargets',
   'dates',
   'raceDay',
+  'tuneUp',
   'phaseTiling',
   'plannedDuration',
   'uniqueIds',
@@ -49,7 +55,7 @@ export const RULES = [
 ] as const;
 export type Rule = (typeof RULES)[number];
 
-const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'return'];
+const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'tuneUp', 'return'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
@@ -60,7 +66,9 @@ const runsOf = (w: Week): RunSession[] => w.sessions.filter(isRun);
 const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
 const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
 const isHard = (s: Session): boolean =>
-  s.kind === 'race' || (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
+  s.kind === 'race' ||
+  s.kind === 'tuneUp' ||
+  (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
 // An adjusted week is neither a load to grow from nor part of a loaded streak
 const isLoaded = (w: Week): boolean =>
   LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
@@ -157,7 +165,12 @@ const checkPlannedDuration: Check = (plan) => {
   for (const w of plan.weeks) {
     const sum = w.sessions.reduce(
       (total, s) =>
-        total + (isRun(s) ? s.estimatedDurationS : s.kind === 'race' ? s.targetTimeS : 0),
+        total +
+        (isRun(s)
+          ? s.estimatedDurationS
+          : s.kind === 'race' || s.kind === 'tuneUp'
+            ? s.targetTimeS
+            : 0),
       0,
     );
     if (Math.abs(sum - w.plannedDurationS) > CHECK_TOLERANCE.durationS) {
@@ -217,6 +230,49 @@ const checkRaceDay: Check = (plan) => {
   }
   if (race?.session.kind === 'race' && typeof race.session.targetTimeS !== 'number') {
     fail('raceDay', race.week.index, 'race has no target time');
+  }
+};
+
+const checkTuneUp: Check = (plan) => {
+  const tuneUps = allSessions(plan).filter(
+    (x): x is { week: Week; session: TuneUpSession } => x.session.kind === 'tuneUp',
+  );
+  const [first] = tuneUps;
+  if (!first) return;
+  const mainRace = allSessions(plan).find(
+    (x): x is { week: Week; session: RaceSession } => x.session.kind === 'race',
+  );
+  if (plan.request.kind !== 'race' || !mainRace) {
+    fail('tuneUp', first.week.index, 'a plan without a race has a tune-up');
+  }
+  let previous: TuneUpSession | undefined;
+  for (const { week, session } of tuneUps) {
+    if (session.date >= mainRace.session.date) {
+      fail('tuneUp', week.index, `tune-up ${session.id} is not before the race`);
+    }
+    const name = typeof session.name === 'string' ? session.name.trim() : '';
+    if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has an invalid name`);
+    }
+    if (typeof session.goal !== 'boolean') {
+      fail('tuneUp', week.index, `tune-up ${session.id} has no goal flag`);
+    }
+    if (session.id !== sessionId(session.date, 'tuneUp', 1)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} does not match its date`);
+    }
+    if (!Number.isFinite(session.distanceM) || !Number.isFinite(session.targetTimeS)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has a non-finite distance or time`);
+    }
+    if (!(session.targetTimeS > 0)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has no positive target time`);
+    }
+    if (session.distanceM >= mainRace.session.distanceM) {
+      fail('tuneUp', week.index, `tune-up ${session.id} is not shorter than the race`);
+    }
+    if (previous && daysBetween(previous.date, session.date) < TUNE_UP_MIN_GAP_DAYS) {
+      fail('tuneUp', week.index, `tune-ups on ${previous.date} and ${session.date} are too close`);
+    }
+    previous = session;
   }
 };
 
@@ -298,7 +354,8 @@ interface Violation {
 }
 type Finder = (plan: Plan) => Violation[];
 
-const isMoved = (s: Session): boolean => s.kind !== 'race' && s.movedFrom !== undefined;
+const isMoved = (s: Session): boolean =>
+  (s.kind === 'run' || s.kind === 'strength') && s.movedFrom !== undefined;
 
 const strictCheck =
   (rule: Rule, find: Finder): Check =>
@@ -498,6 +555,7 @@ const CHECKS: Record<Rule, Check> = {
   qualityFlag: checkQualityFlag,
   recoveryEffort: checkRecoveryEffort,
   raceDay: checkRaceDay,
+  tuneUp: checkTuneUp,
   growth: checkGrowth,
   cutback: checkCutback,
   longRunShare: checkLongRunShare,

@@ -263,6 +263,20 @@ export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;
 export const EASE_HARD_FACTOR = 0.8;
 export const EASE_LONG_FACTOR = 0.75;
+// ≈ Tune-up race: how close to the main race and to another tune-up it may be, its shortest
+// distance, the shakeout the day before, the easy run the day after, the recovery days by distance
+// (up to 10K or longer), the share of a hard run or long run kept while recovering, and the range
+// of goal paces accepted (s/km).
+export const TUNE_UP_MIN_DAYS_BEFORE_RACE = 14;
+export const TUNE_UP_MIN_GAP_DAYS = 7;
+export const TUNE_UP_MIN_DISTANCE_M = 1000;
+export const TUNE_UP_NAME_MAX_CHARS = 60;
+export const TUNE_UP_SHAKEOUT_S = 1200;
+export const TUNE_UP_DAY_AFTER = { factor: 0.6, capS: 2400 } as const;
+export const TUNE_UP_RECOVERY_DAYS = { upTo10k: 2, longer: 5 } as const;
+export const TUNE_UP_HARD_FACTOR = 0.8;
+export const TUNE_UP_LONG_FACTOR = 0.75;
+export const TUNE_UP_PACE_RANGE_S_PER_KM = { fast: 150, slow: 900 } as const;
 // ≈ Return to running after a trip, by days off (easy-running days count half). Each entry of
 // `weeks` scales the runs of the next 7 days; hard sessions in the first `hardEasyDays` days (or
 // the whole first week with `firstWeekAllEasy`) become easy, later ones stay as planned.

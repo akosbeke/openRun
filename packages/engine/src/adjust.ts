@@ -34,7 +34,7 @@ export const isHard = (s: RunSession): boolean => s.quality;
 export const isLongRun = (s: RunSession): boolean => getTemplate(s.templateId).role === 'long';
 export const isRunWalk = (s: RunSession): boolean => s.templateId === 'run-walk';
 
-const STRENGTH_ORDER: readonly Adjustment[] = ['return', 'easing', 'away'];
+const STRENGTH_ORDER: readonly Adjustment[] = ['return', 'tuneUp', 'easing', 'away'];
 
 function slotOf(id: string): number {
   const slot = Number(id.slice(id.lastIndexOf('-') + 1));
@@ -42,7 +42,13 @@ function slotOf(id: string): number {
   return slot;
 }
 
-const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set(['AWAY_EASY', 'EASING', 'RETURN']);
+const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
+  'AWAY_EASY',
+  'EASING',
+  'RETURN',
+  'TUNE_UP_BEFORE',
+  'TUNE_UP_AFTER',
+]);
 
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
@@ -53,11 +59,22 @@ const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => 
   return earlier.some((r) => sameReason(r, reason)) ? earlier : [...earlier, reason];
 };
 
-export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reason): RunSession {
+// `plain` makes even a long run a plain easy run
+export function toEasy(
+  plan: Plan,
+  s: RunSession,
+  targetS: number,
+  reason: Reason,
+  opts: { readonly plain?: boolean } = {},
+): RunSession {
   const week = plan.weeks.find((w) => w.sessions.some((x) => x.id === s.id));
   if (!week) throw new InvalidRequestError('id', `No session ${s.id} in the plan`);
   const template = getTemplate(
-    isLongRun(s) ? 'long-easy' : plan.request.kind === 'recovery' ? 'recovery-run' : 'easy',
+    isLongRun(s) && opts.plain !== true
+      ? 'long-easy'
+      : plan.request.kind === 'recovery'
+        ? 'recovery-run'
+        : 'easy',
   );
   const purpose: Reason = {
     code: 'SESSION_PURPOSE',
@@ -101,7 +118,7 @@ export function easedStrength(s: StrengthSession, reason: Reason): StrengthSessi
 }
 
 // Same sessions in the same order: nothing to rebuild or mark
-const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
+export const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
   sessions.length === w.sessions.length && sessions.every((s, i) => s === w.sessions[i]);
 
 export function rebuiltWeek(
@@ -152,6 +169,10 @@ function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   if (race && start <= race.date && race.date <= end) {
     throw new InvalidRequestError('trip', 'may not include race day');
   }
+  const tuneUp = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'tuneUp' && start <= s.date && s.date <= end);
+  if (tuneUp) throw new InvalidRequestError('trip', 'must not include a tune-up race');
 }
 
 export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {

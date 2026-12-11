@@ -6,6 +6,8 @@ export type { StyleInput } from './style.js';
 export { hrZones } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export type { EaseWindow, Trip } from './adjust.js';
+export { addTuneUp } from './tuneup.js';
+export type { TuneUp } from './tuneup.js';
 export {
   diffPlans,
   extendPlan,

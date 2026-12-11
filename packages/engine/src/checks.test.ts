@@ -14,6 +14,7 @@ import type {
   Session,
   StrengthSession,
   TemplateId,
+  TuneUpSession,
   HrZones,
   Step,
   StepTarget,
@@ -69,6 +70,21 @@ function strength(
   };
 }
 
+function tuneUp(date: IsoDate, over: Partial<TuneUpSession> = {}): TuneUpSession {
+  return {
+    kind: 'tuneUp',
+    id: sessionId(date, 'tuneUp', 1),
+    date,
+    name: 'Tune-up 5K',
+    distanceM: 5000,
+    targetTimeS: 1500,
+    goal: false,
+    effort: 5,
+    why: [],
+    ...over,
+  };
+}
+
 const raceSession: RaceSession = {
   kind: 'race',
   id: sessionId('2026-12-27', 'race', 0),
@@ -88,7 +104,8 @@ function week(
   isCutback = false,
 ): Week {
   const plannedDurationS = sessions.reduce(
-    (sum, s) => sum + (s.kind === 'run' ? s.estimatedDurationS : 0),
+    (sum, s) =>
+      sum + (s.kind === 'run' ? s.estimatedDurationS : s.kind === 'tuneUp' ? s.targetTimeS : 0),
     0,
   );
   const sorted = [...sessions].sort(
@@ -234,6 +251,7 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
       runner: { ...baseRequest.runner, runsPerWeek: 3 },
     }),
   taper: (p) => scaleWeek(p, 4, 1.3),
+  tuneUp: (p) => addSession(p, 3, tuneUp('2026-12-20', { targetTimeS: 0 })),
   adjustment: (p) =>
     mapWeek(p, 2, (w) => ({ ...w, adjustment: 'x' as NonNullable<Week['adjustment']> })),
   hardStepTargets: (p) => {
@@ -766,6 +784,89 @@ describe('checkPlan', () => {
   it('rejects a session dated outside its week', () => {
     const plan = swapSession(buildPlan(), 2, '2026-12-12-run-0', run('2026-12-14', 'easy', 1000));
     expect(failure(plan).rule).toBe('dates');
+  });
+});
+
+describe('tune-up races', () => {
+  const withTuneUp = (plan: Plan, session: TuneUpSession): Plan => {
+    const week = plan.weeks.filter((w) => w.startDate <= session.date).at(-1) as Week;
+    return mapWeek(addSession(plan, week.index, session), week.index, (w) => ({
+      ...w,
+      adjustment: 'tuneUp',
+    }));
+  };
+
+  it('a tune-up is not a second main race', () => {
+    expect(() => checkPlan(withTuneUp(buildPlan(), tuneUp('2026-12-19')))).not.toThrow();
+  });
+
+  it('accepts tuneUp as an adjustment', () => {
+    expect(() =>
+      checkPlan(mapWeek(buildPlan(), 2, (w) => ({ ...w, adjustment: 'tuneUp' }))),
+    ).not.toThrow();
+  });
+
+  it('fails the tuneUp rule for a tune-up in a plan without a race', () => {
+    const noRace = mapWeek(buildPlan(), 4, (w) =>
+      week(
+        4,
+        w.startDate,
+        w.phase,
+        w.sessions.filter((s) => s.kind !== 'race'),
+      ),
+    );
+    const request: PlanRequest = {
+      kind: 'runWalk',
+      startDate: baseRequest.startDate,
+      runner: baseRequest.runner,
+      fitness: baseRequest.fitness,
+      style: baseRequest.style,
+      strength: baseRequest.strength,
+    };
+    const plan = withTuneUp(withRequest(noRace, request), tuneUp('2026-12-19'));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp' });
+  });
+
+  it('fails the tuneUp rule for a tune-up on the main race date', () => {
+    const plan = addSession(buildPlan(), 4, tuneUp('2026-12-27'));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 4 });
+  });
+
+  it.each([0, -60])('fails the tuneUp rule for a target time of %s', (targetTimeS) => {
+    const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { targetTimeS }));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+  });
+
+  it.each([
+    ['an empty name', { name: '   ' }],
+    ['a name over 60 characters', { name: 'x'.repeat(61) }],
+    ['a non-string name', { name: 5 as unknown as string }],
+    ['a non-finite distance', { distanceM: Number.NaN }],
+    ['a non-finite target time', { targetTimeS: Number.POSITIVE_INFINITY }],
+    ['a non-boolean goal', { goal: 'yes' as unknown as boolean }],
+    ['an id that does not match the date', { id: '2026-12-18-tuneUp-1' }],
+  ])('fails the tuneUp rule for %s', (_, over) => {
+    const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', over));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+  });
+
+  it.each([10000, 21097])('fails the tuneUp rule for a distance of %s m', (distanceM) => {
+    const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { distanceM }));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+  });
+
+  it('fails the tuneUp rule for two tune-ups 6 days apart and passes 7 days apart', () => {
+    const first = withTuneUp(buildPlan(), tuneUp('2026-12-12'));
+    expect(failure(withTuneUp(first, tuneUp('2026-12-18'))).rule).toBe('tuneUp');
+    expect(() => checkPlan(withTuneUp(first, tuneUp('2026-12-19')))).not.toThrow();
+  });
+
+  it('counts a tune-up as hard for the run the day after', () => {
+    const plan = withTuneUp(
+      addSession(buildPlan(), 3, run('2026-12-20', 'tempo-continuous', 1200)),
+      tuneUp('2026-12-19'),
+    );
+    expect(failure(plan)).toMatchObject({ rule: 'qualityAdjacent', weekIndex: 3 });
   });
 });
 

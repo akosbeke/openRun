@@ -16,7 +16,7 @@ const OPTIONS = [
 const option = (title: string) =>
   screen.getByRole('button', { name: new RegExp(`^${title.replace(/[%]/g, '\\$&')}`) });
 
-const ACTIVE = ['Going away', 'Not feeling 100%', 'Update race time'];
+const ACTIVE = ['Going away', 'Not feeling 100%', 'Add a tune-up race', 'Update race time'];
 
 const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn()) =>
   render(
@@ -26,11 +26,12 @@ const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn()) =>
       onRaceTime={onRaceTime}
       onAway={vi.fn()}
       onEase={vi.fn()}
+      onTuneUp={vi.fn()}
     />,
   );
 
 describe('AdjustSheet', () => {
-  it('lists the seven options, with Going away, Not feeling 100% and Update race time active', () => {
+  it('lists the seven options, with the first four active for a race plan', () => {
     const onRaceTime = vi.fn();
     sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
@@ -56,9 +57,10 @@ describe('AdjustSheet', () => {
     expect(screen.getAllByRole('button')).toHaveLength(6);
   });
 
-  it('opens the matching sheet for Going away and Not feeling 100%', () => {
+  it('opens the matching sheet for Going away, Not feeling 100% and Add a tune-up race', () => {
     const onAway = vi.fn();
     const onEase = vi.fn();
+    const onTuneUp = vi.fn();
     render(
       <AdjustSheet
         plan={fixturePlans.benchmark}
@@ -66,11 +68,22 @@ describe('AdjustSheet', () => {
         onRaceTime={vi.fn()}
         onAway={onAway}
         onEase={onEase}
+        onTuneUp={onTuneUp}
       />,
     );
     fireEvent.click(option('Going away'));
     fireEvent.click(option('Not feeling 100%'));
+    fireEvent.click(option('Add a tune-up race'));
     expect(onAway).toHaveBeenCalledOnce();
     expect(onEase).toHaveBeenCalledOnce();
+    expect(onTuneUp).toHaveBeenCalledOnce();
+  });
+
+  it('disables Add a tune-up race for a plan without a goal race', () => {
+    sheet(fixturePlans.runWalkFirstTimer);
+    const button = option('Add a tune-up race') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('Only for plans with a goal race.');
+    expect(button.textContent).not.toContain('Coming later');
   });
 });

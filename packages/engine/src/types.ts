@@ -154,6 +154,9 @@ export interface ReasonParams {
   readonly AWAY_EASY: { readonly week: number };
   readonly EASING: { readonly week: number };
   readonly RETURN: { readonly week: number };
+  readonly TUNE_UP: { readonly week: number };
+  readonly TUNE_UP_BEFORE: { readonly week: number };
+  readonly TUNE_UP_AFTER: { readonly week: number };
   readonly MOVED_HARD_ADJACENT: {
     readonly week: number;
     readonly first: IsoDate;
@@ -243,6 +246,17 @@ export interface RaceSession {
   readonly effort: 5;
   readonly why: readonly Reason[];
 }
+export interface TuneUpSession {
+  readonly kind: 'tuneUp';
+  readonly id: string;
+  readonly date: IsoDate;
+  readonly name: string;
+  readonly distanceM: number;
+  readonly targetTimeS: number; // the runner's goal time if given, else predicted from the plan's VDOT
+  readonly goal: boolean; // true when targetTimeS is the runner's goal
+  readonly effort: 5;
+  readonly why: readonly Reason[];
+}
 export interface StrengthSession {
   readonly kind: 'strength';
   readonly id: string;
@@ -253,13 +267,13 @@ export interface StrengthSession {
   readonly why: readonly Reason[];
   readonly movedFrom?: IsoDate;
 }
-export type Session = RunSession | RaceSession | StrengthSession;
+export type Session = RunSession | RaceSession | TuneUpSession | StrengthSession;
 export interface Week {
   readonly index: number;
   readonly startDate: IsoDate;
   readonly phase: PhaseName;
   readonly isCutback: boolean;
-  readonly adjustment?: 'away' | 'easing' | 'return'; // set by time-off operations; relaxes week-to-week checks
+  readonly adjustment?: 'away' | 'easing' | 'tuneUp' | 'return'; // set by time-off operations; relaxes week-to-week checks
   readonly plannedDurationS: number;
   readonly plannedDistanceM?: number;
   readonly sessions: readonly Session[]; // sorted by date, run before strength

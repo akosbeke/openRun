@@ -25,11 +25,32 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  TuneUpSession,
   Week,
 } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const reason: Reason = { code: 'EASING', params: { week: 3 } };
+
+const tuneUp: TuneUpSession = {
+  kind: 'tuneUp',
+  id: '2026-12-26-tuneUp-1',
+  date: '2026-12-26',
+  name: 'Parkrun',
+  distanceM: 5000,
+  targetTimeS: 1500,
+  goal: false,
+  effort: 5,
+  why: [],
+};
+const tunedPlan: Plan = {
+  ...plan,
+  weeks: plan.weeks.map((w) =>
+    w.sessions.some((s) => s.date === tuneUp.date)
+      ? rebuiltWeek(w, [...w.sessions.filter((s) => s.date !== tuneUp.date), tuneUp], 'tuneUp')
+      : w,
+  ),
+};
 
 const runs = plan.weeks.flatMap((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'));
 const find = (id: string): RunSession => {
@@ -48,6 +69,21 @@ describe('toEasy', () => {
     expect(Math.abs(easy.estimatedDurationS - 2400)).toBeLessThan(150);
     expect(easy.why).toContainEqual(reason);
     expect(easy.id).toBe(hard.id);
+  });
+
+  it('makes a long run a plain easy run when asked', () => {
+    const long = find('long-progressive');
+    expect(toEasy(plan, long, 2400, reason).templateId).toBe('long-easy');
+    expect(toEasy(plan, long, 2400, reason, { plain: true }).templateId).toBe('easy');
+  });
+
+  it('keeps a tune-up reason on the run it rebuilds, but not the tune-up itself', () => {
+    const after: Reason = { code: 'TUNE_UP_AFTER', params: { week: 3 } };
+    const onTuneUp: Reason = { code: 'TUNE_UP', params: { week: 3 } };
+    const hard = runs.find((r) => r.quality && !r.templateId.startsWith('long')) as RunSession;
+    const out = toEasy(plan, { ...hard, why: [after, onTuneUp] }, 2400, reason);
+    expect(out.why).toContainEqual(after);
+    expect(out.why).not.toContainEqual(onTuneUp);
   });
 
   it('turns a long run with a fast finish into long-easy', () => {
@@ -217,6 +253,13 @@ describe('rebuiltWeek', () => {
     expect(rebuiltWeek(week('away'), [...w.sessions], 'easing').adjustment).toBe('away');
     expect(rebuiltWeek(w, [...w.sessions], undefined).adjustment).toBeUndefined();
   });
+
+  it('ranks a tune-up above return and below easing', () => {
+    const w = week();
+    expect(rebuiltWeek(week('return'), [...w.sessions], 'tuneUp').adjustment).toBe('tuneUp');
+    expect(rebuiltWeek(week('tuneUp'), [...w.sessions], 'easing').adjustment).toBe('easing');
+    expect(rebuiltWeek(week('tuneUp'), [...w.sessions], 'return').adjustment).toBe('tuneUp');
+  });
 });
 
 describe('goAway', () => {
@@ -238,6 +281,14 @@ describe('goAway', () => {
   const near = (actual: number, want: number) => expect(Math.abs(actual - want)).toBeLessThan(150);
   const away = (start: IsoDate, end: IsoDate, running: Trip['running'] = 'none') =>
     goAway(plan, { start, end, running }, today).proposed;
+
+  it('refuses a trip that includes a tune-up race', () => {
+    expect(() =>
+      goAway(tunedPlan, { start: '2026-12-24', end: '2026-12-28', running: 'none' }, today),
+    ).toThrow(
+      expect.objectContaining({ field: 'trip', message: 'must not include a tune-up race' }),
+    );
+  });
 
   it('a break removes every run and strength session in the trip and marks those weeks away', () => {
     const { proposed, diff, warnings } = goAway(
@@ -566,6 +617,11 @@ describe('easeOff', () => {
         st === undefined || (st.target.pace === undefined && st.target.paceCeiling === undefined),
     );
   const week5: Reason = { code: 'EASING', params: { week: 5 } };
+
+  it('leaves a tune-up race inside the window untouched', () => {
+    const { proposed } = easeOff(tunedPlan, { start: '2026-12-21', days: 7 }, today);
+    expect(sessionsOn(proposed, tuneUp.date).find((s) => s.kind === 'tuneUp')).toEqual(tuneUp);
+  });
 
   it('hard sessions become easy at 80% and the long run long-easy at 75%', () => {
     const proposed = ease('2026-12-21', 7);

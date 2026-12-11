@@ -1,0 +1,190 @@
+import { useId, useState } from 'react';
+import type { FC } from 'react';
+import { InvalidRequestError, addTuneUp } from '@openrun/engine';
+import type { IsoDate, Plan, TuneUp } from '@openrun/engine';
+import { raceSession } from '../lib/dates';
+import { formatDate, formatKm } from '../lib/format';
+import type { Propose } from '../lib/planStore';
+import { engineErrorMessage } from '../lib/setup/errors';
+import { parseTime } from '../lib/setup/time';
+import { Sheet } from './Sheet';
+
+const PRESETS = [
+  { label: '1 mile', distanceM: 1609.344 },
+  { label: '5K', distanceM: 5000 },
+  { label: '10K', distanceM: 10_000 },
+  { label: 'Half', distanceM: 21_097.5 },
+];
+const OTHER = 'Other';
+
+const FIELD_MESSAGES = {
+  'race.distanceM': 'Pick a distance of at least 1 km, shorter than your race.',
+  'race.name': 'Give the race a name of 1 to 60 characters.',
+  'race.goalTimeS': 'Goal time must give a pace from 2:30 to 15:00 per km.',
+};
+
+// One engine message per way a date can be refused
+const DATE_MESSAGES: [string, string][] = [
+  ['today or later', 'Pick a date from today on.'],
+  ['within the plan', 'Pick a date inside your plan.'],
+  ['days before the race', 'Pick a date at least two weeks before your race.'],
+  ['the taper', 'Pick a date before your taper starts.'],
+  ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
+];
+
+const kmToMetres = (text: string): number | undefined => {
+  const trimmed = text.trim();
+  if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
+  const km = Number(trimmed.replace(',', '.'));
+  return km > 0 ? Math.round(km * 1000) : undefined;
+};
+
+export const TuneUpSheet: FC<{
+  plan: Plan;
+  today: IsoDate;
+  propose: Propose;
+  onClose: () => void;
+}> = ({ plan, today, propose, onClose }) => {
+  const [date, setDate] = useState('');
+  const [choice, setChoice] = useState<string>();
+  const [otherKm, setOtherKm] = useState('');
+  const [typedName, setTypedName] = useState<string>();
+  const [goalTime, setGoalTime] = useState('');
+  const [error, setError] = useState<string>();
+  const hintId = useId();
+
+  const main = raceSession(plan);
+  if (!main) throw new Error('A tune-up needs a plan with a race');
+  const presets = PRESETS.filter((p) => p.distanceM < main.distanceM);
+
+  const distanceM =
+    choice === OTHER ? kmToMetres(otherKm) : presets.find((p) => p.label === choice)?.distanceM;
+  const name =
+    typedName ??
+    (distanceM === undefined ? '' : `Tune-up ${choice === OTHER ? formatKm(distanceM) : choice}`);
+  const goalTimeS = goalTime.trim() === '' ? undefined : parseTime(goalTime);
+  const valid = date !== '' && distanceM !== undefined && name.trim() !== '' && goalTimeS !== null;
+
+  const changed =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setError(undefined);
+    };
+
+  const submit = () => {
+    if (distanceM === undefined || goalTimeS === null) {
+      throw new Error('Preview change needs a valid distance and goal time');
+    }
+    const race: TuneUp = {
+      date,
+      distanceM,
+      name: name.trim(),
+      ...(goalTimeS !== undefined && { goalTimeS }),
+    };
+    try {
+      propose(
+        addTuneUp(plan, race, today),
+        `Tune-up race: ${race.name}, ${formatDate(date, 'short')}`,
+      );
+      onClose();
+    } catch (e) {
+      const dateMessage =
+        e instanceof InvalidRequestError && e.field === 'race.date'
+          ? DATE_MESSAGES.find(([part]) => e.message.includes(part))?.[1]
+          : undefined;
+      setError(dateMessage ?? engineErrorMessage(e, FIELD_MESSAGES));
+    }
+  };
+
+  return (
+    <Sheet title="Add a tune-up race" onClose={onClose}>
+      <div className="race-time">
+        <h2 className="adjust-title">Add a tune-up race</h2>
+        <div className="setup-fields">
+          <label className="setup-field">
+            <span className="setup-label">Name</span>
+            <input
+              className="setup-input"
+              type="text"
+              maxLength={60}
+              value={name}
+              onChange={(e) => changed(setTypedName)(e.target.value)}
+            />
+          </label>
+          <label className="setup-field">
+            <span className="setup-label">Date</span>
+            <input
+              className="setup-input setup-input-num"
+              type="date"
+              min={today}
+              value={date}
+              onChange={(e) => changed(setDate)(e.target.value)}
+            />
+          </label>
+          <fieldset className="setup-field">
+            <legend className="setup-label">Distance</legend>
+            <div className="choice-list">
+              {[...presets.map((p) => p.label), OTHER].map((label) => (
+                <label key={label} className="choice-line">
+                  <input
+                    type="radio"
+                    name="distance"
+                    checked={choice === label}
+                    onChange={() => changed(setChoice)(label)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {choice === OTHER && (
+              <label className="setup-field">
+                <span className="setup-label">Other distance in km</span>
+                <input
+                  className="setup-input setup-input-num"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="7.5"
+                  value={otherKm}
+                  onChange={(e) => changed(setOtherKm)(e.target.value)}
+                />
+              </label>
+            )}
+          </fieldset>
+          <div className="setup-field">
+            <label className="setup-field">
+              <span className="setup-label">Goal time</span>
+              <input
+                className="setup-input setup-input-num"
+                type="text"
+                placeholder="22:30"
+                aria-describedby={hintId}
+                value={goalTime}
+                onChange={(e) => changed(setGoalTime)(e.target.value)}
+              />
+            </label>
+            <span id={hintId} className="setup-hint">
+              Leave empty to use your predicted time.
+            </span>
+            {goalTimeS === null && (
+              <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+            )}
+          </div>
+        </div>
+        {error !== undefined && (
+          <p role="alert" className="setup-hint">
+            {error}
+          </p>
+        )}
+        <div className="preview-actions">
+          <button type="button" className="preview-apply" disabled={!valid} onClick={submit}>
+            Preview change
+          </button>
+          <button type="button" className="preview-cancel" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+};

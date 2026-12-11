@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import {
   addDays,
@@ -23,6 +23,48 @@ const show = (date: IsoDate, plan: Plan = benchmark) => {
   render(<Today plan={plan} date={date} go={go} />);
   return go;
 };
+
+describe('Today on a tune-up day', () => {
+  const tuneUp: TuneUpSession = {
+    kind: 'tuneUp',
+    id: '2026-11-28-tuneUp-1',
+    date: '2026-11-28',
+    name: 'Parkrun',
+    distanceM: 5000,
+    targetTimeS: 1500,
+    goal: false,
+    effort: 5,
+    why: [],
+  };
+  const tuned: Plan = {
+    ...benchmark,
+    weeks: benchmark.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) => (s.date === tuneUp.date && s.kind === 'run' ? tuneUp : s)),
+    })),
+  };
+
+  it('shows the tune-up like a race, with a link to its details', () => {
+    show('2026-11-28', tuned);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun');
+    expect(screen.getByText('Tune-up')).toBeTruthy();
+    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance5 km');
+    expect(screen.getByText('Predicted').parentElement?.textContent).toBe(
+      `Predicted ${formatRaceTime(1500)}`,
+    );
+    const link = screen.getByRole('link', { name: 'Full details' });
+    expect(link.getAttribute('href')).toBe(
+      toHash({ name: 'workout', id: tuneUp.id }, '2026-11-28'),
+    );
+  });
+
+  it('names the tune-up as the next session on the rest day before it', () => {
+    show('2026-11-27', tuned);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Rest. Tomorrow: Parkrun, 5 km.',
+    );
+  });
+});
 
 describe('Today', () => {
   it('shows a run day with its pace, a link to the workout and the strength below', () => {

@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import type { Plan } from '@openrun/engine';
 import { Sheet } from './Sheet';
 
-type Option = { title: string; desc: string; onSelect?: () => void };
+type Option = { title: string; desc: string; onSelect?: () => void; note?: string };
 
 export const AdjustSheet: FC<{
   plan: Plan;
@@ -10,7 +10,8 @@ export const AdjustSheet: FC<{
   onRaceTime: () => void;
   onAway: () => void;
   onEase: () => void;
-}> = ({ plan, onClose, onRaceTime, onAway, onEase }) => {
+  onTuneUp: () => void;
+}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp }) => {
   // A run/walk plan has no paces to recalibrate
   const raceTime: Option[] =
     plan.request.kind === 'runWalk'
@@ -29,7 +30,13 @@ export const AdjustSheet: FC<{
       desc: 'Easier sessions and no pace targets for 3–14 days.',
       onSelect: onEase,
     },
-    { title: 'Add a tune-up race', desc: 'Taper and recover around a shorter race.' },
+    {
+      title: 'Add a tune-up race',
+      desc: 'Taper and recover around a shorter race.',
+      ...(plan.request.kind === 'race'
+        ? { onSelect: onTuneUp }
+        : { note: 'Only for plans with a goal race.' }),
+    },
     ...raceTime,
     { title: 'Change running days', desc: 'Available days, long-run day, runs per week.' },
     { title: 'Volume and difficulty', desc: 'Steady or progressive, comfortable to challenging.' },
@@ -43,7 +50,7 @@ export const AdjustSheet: FC<{
         <p className="adjust-subtitle">Every change shows a preview before anything moves.</p>
       </header>
       <ul className="adjust-options">
-        {options.map(({ title, desc, onSelect }) => (
+        {options.map(({ title, desc, onSelect, note }) => (
           <li key={title}>
             <button
               type="button"
@@ -53,7 +60,9 @@ export const AdjustSheet: FC<{
             >
               <span className="adjust-option-title">{title}</span>
               <span className="adjust-option-desc">{desc}</span>
-              {onSelect === undefined && <span className="adjust-option-later">Coming later</span>}
+              {onSelect === undefined && (
+                <span className="adjust-option-later">{note ?? 'Coming later'}</span>
+              )}
             </button>
           </li>
         ))}

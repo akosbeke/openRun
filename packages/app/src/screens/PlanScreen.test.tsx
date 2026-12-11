@@ -7,7 +7,7 @@ import { formatRaceTime } from '../lib/format';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withTuneUp } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
@@ -78,6 +78,15 @@ describe('PlanScreen', () => {
     expect(headings[0]?.textContent).toMatch(/^Week 1 · 23 Nov–29 Nov · \d+(\.\d)? km · Build$/);
     expect(headings[3]?.textContent).toContain('Cutback week');
     expect(headings[2]?.textContent).not.toContain('Cutback week');
+  });
+
+  it('shows a tune-up with its name, distance and predicted time, and notes its week', () => {
+    const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    show(tuned, '2026-12-11');
+    const row = screen.getByRole('link', { name: /Parkrun/ });
+    expect(row.textContent).toMatch(/Parkrun.*Tune-up · Predicted \d+:\d{2}.*5 km/);
+    expect(weekHeadings()[3]?.textContent).toContain('Tune-up race');
+    expect(weekHeadings()[0]?.textContent).not.toContain('Tune-up race');
   });
 
   it('notes weeks adjusted for time off', () => {

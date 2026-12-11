@@ -2,6 +2,7 @@ import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { rebuiltWeek } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { weekOfReason } from './reasons.js';
 import {
@@ -12,6 +13,7 @@ import {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
+import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
   Level,
@@ -20,6 +22,7 @@ import type {
   Reason,
   RunSession,
   Session,
+  TuneUpSession,
   Week,
   Weekday,
 } from './types.js';
@@ -414,6 +417,64 @@ describe('recalibrate', () => {
   });
 });
 
+describe('recalibrate with a tune-up race', () => {
+  const result = { distanceM: 5000, timeS: 1410, date: '2026-12-17' };
+  const withTuneUp = (date: IsoDate, extra: object = {}): Plan =>
+    addTuneUp(benchPlan, { date, distanceM: 5000, name: 'Parkrun', ...extra }, bench.startDate)
+      .proposed;
+  const sessionsOf = (p: Plan, date: IsoDate): Session[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const easyOf = (p: Plan, date: IsoDate): RunSession =>
+    sessionsOf(p, date).find((s): s is RunSession => s.kind === 'run') as RunSession;
+
+  it('keeps a tune-up dated in the regenerated weeks, with its easing', () => {
+    const plan = withTuneUp('2026-12-26');
+    const { proposed } = recalibrate(plan, result);
+    expect(sessionsOf(proposed, '2026-12-26')).toMatchObject([{ kind: 'tuneUp', goal: false }]);
+    const eased = proposed.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'run' && s.why.some((r) => r.code.startsWith('TUNE_UP')));
+    expect(eased.length).toBeGreaterThan(0);
+  });
+
+  it('predicts a non-goal tune-up from the new fitness and keeps a goal time', () => {
+    const plain = recalibrate(withTuneUp('2026-12-26'), result).proposed;
+    const goal = recalibrate(withTuneUp('2026-12-26', { goalTimeS: 1500 }), result).proposed;
+    const time = (p: Plan): number => (sessionsOf(p, '2026-12-26')[0] as TuneUpSession).targetTimeS;
+    expect(time(plain)).toBeLessThan(
+      (sessionsOf(withTuneUp('2026-12-26'), '2026-12-26')[0] as TuneUpSession).targetTimeS,
+    );
+    expect(time(goal)).toBe(1500);
+  });
+
+  it('from the week after a weekend tune-up re-applies its recovery and long-run rules', () => {
+    const plan = withTuneUp('2026-12-20');
+    const { proposed } = recalibrate(plan, result);
+    expect(sessionsOf(proposed, '2026-12-20')).toMatchObject([{ kind: 'tuneUp' }]);
+    const day1 = easyOf(proposed, '2026-12-21');
+    expect(day1.why).toContainEqual(expect.objectContaining({ code: 'TUNE_UP_AFTER' }));
+    expect(day1).toMatchObject({ quality: false });
+  });
+
+  it('leaves a tune-up more than 7 days before the regenerated weeks alone', () => {
+    const plan = withTuneUp('2026-12-12');
+    const { proposed } = recalibrate(plan, result);
+    expect(sessionsOf(proposed, '2026-12-12')).toEqual(sessionsOf(plan, '2026-12-12'));
+    expect(diffPlans(plan, proposed).days.every((d) => d.date >= '2026-12-21')).toBe(true);
+  });
+
+  it('passes checkPlan with tune-ups before and inside the regenerated weeks', () => {
+    const plan = addTuneUp(
+      withTuneUp('2026-12-20'),
+      { date: '2027-01-03', distanceM: 5000, name: 'Second' },
+      bench.startDate,
+    ).proposed;
+    const { proposed } = recalibrate(plan, result);
+    expect(() => checkPlan(proposed)).not.toThrow();
+    expect(sessionsOf(proposed, '2027-01-03')).toMatchObject([{ kind: 'tuneUp' }]);
+  });
+});
+
 describe('repeatWeek', () => {
   const plan = generatePlan(runWalkRequest());
   const { proposed, diff } = repeatWeek(plan, 2);
@@ -626,6 +687,37 @@ describe('moveSession', () => {
     const joined = move(benchPlan, '2026-12-02', 'strength', '2026-12-05').proposed;
     expect(onDate(joined, '2026-12-05').map((s) => s.kind)).toEqual(['run', 'strength']);
     expect(onDate(joined, '2026-12-02')).toEqual([]);
+  });
+
+  describe('with a tune-up race', () => {
+    const tuneUp: TuneUpSession = {
+      kind: 'tuneUp',
+      id: '2026-12-05-tuneUp-1',
+      date: '2026-12-05',
+      name: 'Parkrun',
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    const tuned: Plan = {
+      ...benchPlan,
+      weeks: benchPlan.weeks.map((w) =>
+        w.sessions.some((s) => s.date === tuneUp.date)
+          ? rebuiltWeek(w, [...w.sessions.filter((s) => s.date !== tuneUp.date), tuneUp], 'tuneUp')
+          : w,
+      ),
+    };
+
+    it('refuses to move the tune-up', () => {
+      const e = errorOf(() => moveSession(tuned, tuneUp.id, '2026-12-04')) as InvalidRequestError;
+      expect([e.field, e.message]).toEqual(['sessionId', 'a tune-up race cannot move']);
+    });
+
+    it('refuses to move a run onto the tune-up date', () => {
+      expect(field(() => move(tuned, '2026-12-01', 'run', '2026-12-05'))).toBe('toDate');
+    });
   });
 
   it('moving a session back to its original date clears movedFrom', () => {

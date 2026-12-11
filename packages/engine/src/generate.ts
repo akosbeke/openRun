@@ -589,7 +589,7 @@ function runSessions(
 }
 
 // A distance far from any standard race may have no predicted time at the runner's VDOT
-function predictedRaceS(vdot: number, distanceM: number): number {
+export function predictedRaceS(vdot: number, distanceM: number): number {
   try {
     return predictRaceTimeS(vdot, distanceM);
   } catch (e) {
@@ -679,7 +679,7 @@ export function weekTotals(sessions: readonly Session[]): {
         distanceM === undefined || s.estimatedDistanceM === undefined
           ? undefined
           : distanceM + s.estimatedDistanceM;
-    } else if (s.kind === 'race') {
+    } else if (s.kind === 'race' || s.kind === 'tuneUp') {
       durationS += s.targetTimeS;
       distanceM = distanceM === undefined ? undefined : distanceM + s.distanceM;
     }

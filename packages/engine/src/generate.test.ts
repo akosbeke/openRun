@@ -11,6 +11,7 @@ import {
   raceDayRoles,
   raceSession,
   timeTrialWeek,
+  weekTotals,
 } from './generate.js';
 import type { WeekFrame } from './generate.js';
 import { getTemplate } from './library.js';
@@ -39,6 +40,7 @@ import type {
   RunSession,
   Session,
   Step,
+  TuneUpSession,
   Week,
   Weekday,
 } from './types.js';
@@ -61,6 +63,29 @@ function weekOf(plan: ReturnType<typeof generatePlan>, index: number): Week {
   if (!w) throw new Error(`no week ${index}`);
   return w;
 }
+
+describe('weekTotals', () => {
+  it('counts a tune-up like a race', () => {
+    const run = generatePlan(benchmarkRequest()).weeks[2]?.sessions.find(
+      (s) => s.kind === 'run',
+    ) as RunSession;
+    const tuneUp: TuneUpSession = {
+      kind: 'tuneUp',
+      id: '2026-12-05-tuneUp-1',
+      date: '2026-12-05',
+      name: 'Parkrun',
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    const base = weekTotals([run]);
+    const both = weekTotals([run, tuneUp]);
+    expect(both.plannedDurationS).toBe(base.plannedDurationS + 1500);
+    expect(both.plannedDistanceM).toBe((base.plannedDistanceM as number) + 5000);
+  });
+});
 
 describe('generatePlan', () => {
   it('is deterministic', () => {
