@@ -1,22 +1,33 @@
-import type { Reason, ReasonParams } from './types.js';
+import type { Reason, ReasonParams, WeekScopedCode } from './types.js';
 
-type WeekReasonCode =
-  | 'QUALITY_REDUCED'
-  | 'STRENGTH_DOWNGRADED'
-  | 'STRENGTH_DROPPED'
-  | 'RUNS_REDUCED'
-  | 'QUALITY_FIT_TO_WEEK';
+type WeekScopedReason = Extract<Reason, { code: WeekScopedCode }>;
 
 // A week-specific reason before the week it belongs to is known
 export type UnscopedReason = {
-  [C in WeekReasonCode]: { readonly code: C; readonly params: Omit<ReasonParams[C], 'week'> };
-}[WeekReasonCode];
+  [C in WeekScopedCode]: { readonly code: C; readonly params: Omit<ReasonParams[C], 'week'> };
+}[WeekScopedCode];
+
+const WEEK_SCOPED: Record<WeekScopedCode, true> = {
+  QUALITY_REDUCED: true,
+  STRENGTH_DOWNGRADED: true,
+  STRENGTH_DROPPED: true,
+  RUNS_REDUCED: true,
+  TIME_TRIAL_SKIPPED: true,
+  QUALITY_FIT_TO_WEEK: true,
+};
+
+export const isWeekScoped = (reason: Reason): reason is WeekScopedReason =>
+  Object.hasOwn(WEEK_SCOPED, reason.code);
 
 export function inWeek(reason: UnscopedReason, week: number): Reason {
   return { ...reason, params: { ...reason.params, week } } as Reason;
 }
 
+export function withWeek<R extends WeekScopedReason>(reason: R, week: number): R {
+  return { ...reason, params: { ...reason.params, week } };
+}
+
 // The week a reason describes, or undefined for a plan-wide reason
 export function weekOfReason(reason: Reason): number | undefined {
-  return 'params' in reason && 'week' in reason.params ? reason.params.week : undefined;
+  return isWeekScoped(reason) ? reason.params.week : undefined;
 }

@@ -114,7 +114,10 @@ export function placeStrength(input: StrengthInput): {
     if (type !== original) {
       reasons.push({
         code: 'STRENGTH_DOWNGRADED',
-        params: { from: `${original}/${base}`, to: 'core/light' },
+        params: {
+          from: { type: original, intensity: base },
+          to: { type: 'core', intensity: 'light' },
+        },
       });
     }
   }
@@ -128,7 +131,10 @@ export function placeStrength(input: StrengthInput): {
     } else if (placeFree('core', level, candidates[0])) {
       reasons.push({
         code: 'STRENGTH_DOWNGRADED',
-        params: { from: `${type}/${level}`, to: `core/${level}` },
+        params: {
+          from: { type, intensity: level },
+          to: { type: 'core', intensity: level },
+        },
       });
     } else {
       reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });

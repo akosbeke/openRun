@@ -1,7 +1,14 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
-import type { PhaseName, Purpose, Reason, StrengthPlacement, StrengthSession } from './types.js';
+import type {
+  PhaseName,
+  Purpose,
+  Reason,
+  StrengthKind,
+  StrengthPlacement,
+  StrengthSession,
+} from './types.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
@@ -38,11 +45,12 @@ const PLACEMENT_TEXT: Record<StrengthPlacement, string> = {
   easyDay: 'sits on an easy day, away from the hard runs',
 };
 
-// "lower/moderate" -> "moderate lower-body"
-function strengthLabel(value: string): string {
-  const [type = '', intensity] = value.split('/');
-  const name = type in STRENGTH_TEXT ? STRENGTH_TEXT[type as StrengthSession['type']] : type;
-  return [intensity, name.toLowerCase()].filter(Boolean).join(' ');
+// { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
+function strengthLabel({ type, intensity }: StrengthKind): string {
+  if (!Object.hasOwn(STRENGTH_TEXT, type)) {
+    throw new InvalidRequestError('reason.params', 'names an unknown strength type');
+  }
+  return `${intensity} ${STRENGTH_TEXT[type].toLowerCase()}`;
 }
 
 export function explain(reason: Reason): string {

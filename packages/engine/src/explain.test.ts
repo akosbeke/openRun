@@ -24,7 +24,11 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   QUALITY_REDUCED: { code: 'QUALITY_REDUCED', params: { from: 2, to: 1, week: 7 } },
   STRENGTH_DOWNGRADED: {
     code: 'STRENGTH_DOWNGRADED',
-    params: { from: 'lower/moderate', to: 'core/moderate', week: 7 },
+    params: {
+      from: { type: 'lower', intensity: 'moderate' },
+      to: { type: 'core', intensity: 'moderate' },
+      week: 7,
+    },
   },
   STRENGTH_DROPPED: { code: 'STRENGTH_DROPPED', params: { type: 'upper', week: 7 } },
   STRENGTH_PLACEMENT: {
@@ -77,6 +81,20 @@ describe('explain', () => {
     expect(fallback).not.toContain('you gave');
     expect(fallback).toContain('8 km');
     expect(fallback).toMatch(/level/);
+  });
+
+  it('names both strength sessions of a downgrade in words', () => {
+    expect(explain(SAMPLES.STRENGTH_DOWNGRADED)).toBe(
+      'Week 7: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
+    );
+  });
+
+  it('throws a typed error on a downgrade of an unknown strength type', () => {
+    const odd = {
+      code: 'STRENGTH_DOWNGRADED',
+      params: { ...SAMPLES.STRENGTH_DOWNGRADED.params, from: { type: 'legs', intensity: 'light' } },
+    } as unknown as Reason;
+    expect(() => explain(odd)).toThrow(InvalidRequestError);
   });
 
   it('counts the loaded weeks before a cutback from the table', () => {

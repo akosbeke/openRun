@@ -115,6 +115,10 @@ export interface Block {
 }
 
 export type StrengthPlacement = 'withHardRun' | 'qualityDay' | 'restDay' | 'easyDay';
+export interface StrengthKind {
+  readonly type: StrengthSession['type'];
+  readonly intensity: StrengthSession['intensity'];
+}
 // Parameters per reason code; `undefined` marks a code without parameters
 export interface ReasonParams {
   readonly PHASE_PURPOSE: { readonly phase: PhaseName };
@@ -133,8 +137,8 @@ export interface ReasonParams {
   };
   readonly QUALITY_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
   readonly STRENGTH_DOWNGRADED: {
-    readonly from: string; // "type/intensity"
-    readonly to: string;
+    readonly from: StrengthKind;
+    readonly to: StrengthKind;
     readonly week: number;
   };
   readonly STRENGTH_DROPPED: { readonly type: StrengthSession['type']; readonly week: number };
@@ -160,6 +164,10 @@ export interface ReasonParams {
   };
 }
 export type ReasonCode = keyof ReasonParams;
+// Codes whose params name the week they describe
+export type WeekScopedCode = {
+  [C in ReasonCode]: ReasonParams[C] extends { readonly week: number } ? C : never;
+}[ReasonCode];
 export type Reason = {
   [C in ReasonCode]: ReasonParams[C] extends undefined
     ? { readonly code: C }

@@ -3,7 +3,7 @@ import { addDays, mondayOf, parseIsoDate } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon, toWeek } from './generate.js';
 import { buildProfile } from './profile.js';
-import { weekOfReason } from './reasons.js';
+import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, MAX_BASE_WEEKS } from './tables.js';
 import type {
@@ -217,10 +217,9 @@ function movedWeek(w: Week): Week {
 // Warnings of later weeks move back a week; the repeated week's warnings apply to its copy too
 function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reason[] {
   return warnings.flatMap((r) => {
-    const week = weekOfReason(r);
-    if (week === undefined || week < weekIndex || !('params' in r)) return [r];
-    const next = { ...r, params: { ...r.params, week: week + 1 } } as Reason;
-    return week > weekIndex ? [next] : [r, next];
+    if (!isWeekScoped(r) || r.params.week < weekIndex) return [r];
+    const next = withWeek(r, r.params.week + 1);
+    return r.params.week > weekIndex ? [next] : [r, next];
   });
 }
 

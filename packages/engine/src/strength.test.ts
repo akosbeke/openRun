@@ -94,7 +94,10 @@ describe('placeStrength', () => {
     expect(reasons).toEqual([
       {
         code: 'STRENGTH_DOWNGRADED',
-        params: { from: 'lower/moderate', to: 'core/moderate' },
+        params: {
+          from: { type: 'lower', intensity: 'moderate' },
+          to: { type: 'core', intensity: 'moderate' },
+        },
       },
     ]);
   });
@@ -232,12 +235,21 @@ describe('placeStrength', () => {
   it('reports the core-only conversion of lower work as a downgrade', () => {
     const { reasons } = run({ phase: 'recovery' });
     expect(reasons).toEqual([
-      { code: 'STRENGTH_DOWNGRADED', params: { from: 'lower/light', to: 'core/light' } },
+      {
+        code: 'STRENGTH_DOWNGRADED',
+        params: {
+          from: { type: 'lower', intensity: 'light' },
+          to: { type: 'core', intensity: 'light' },
+        },
+      },
     ]);
     const race = run({ phase: 'taper', isRaceWeek: true, isCutback: true });
     expect(race.reasons[0]).toEqual({
       code: 'STRENGTH_DOWNGRADED',
-      params: { from: 'lower/light', to: 'core/light' },
+      params: {
+        from: { type: 'lower', intensity: 'light' },
+        to: { type: 'core', intensity: 'light' },
+      },
     });
   });
 
@@ -266,7 +278,13 @@ describe('placeStrength', () => {
     });
     expect(sessions.map((s) => s.type)).toEqual(['core']);
     expect(reasons).toEqual([
-      { code: 'STRENGTH_DOWNGRADED', params: { from: 'full/moderate', to: 'core/moderate' } },
+      {
+        code: 'STRENGTH_DOWNGRADED',
+        params: {
+          from: { type: 'full', intensity: 'moderate' },
+          to: { type: 'core', intensity: 'moderate' },
+        },
+      },
     ]);
   });
 });
