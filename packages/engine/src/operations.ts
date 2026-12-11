@@ -6,6 +6,7 @@ import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, MAX_BASE_WEEKS } from './tables.js';
+import { placeTuneUp } from './tuneup.js';
 import type {
   Fitness,
   IsoDate,
@@ -18,6 +19,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  TuneUpSession,
   Week,
 } from './types.js';
 import { validateRequest } from './validate.js';
@@ -166,11 +168,24 @@ export function regenerateFrom(
     return w.startDate >= monday ? next : w;
   });
   const fromFresh = new Set(weeks.filter((w, i) => w !== plan.weeks[i]).map((w) => w.index));
-  const spliced: Plan = {
+  const regenerated: Plan = {
     ...fresh,
     weeks,
     warnings: mergeWarnings(plan, fresh, (week) => fromFresh.has(week)),
   };
+  // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
+  const spliced = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is TuneUpSession => s.kind === 'tuneUp' && s.date >= addDays(monday, -7))
+    .reduce(
+      (p, { date, distanceM, name, targetTimeS, goal }) =>
+        placeTuneUp(
+          p,
+          { date, distanceM, name, ...(goal && { goalTimeS: targetTimeS }) },
+          (day) => day >= monday,
+        ),
+      regenerated,
+    );
   checkPlan(spliced);
   return spliced;
 }
