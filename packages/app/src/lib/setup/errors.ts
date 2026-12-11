@@ -43,6 +43,10 @@ export function engineErrorMessage(e: unknown, fieldMessages: Record<string, str
     console.error(e);
     return ENGINE_BUG_MESSAGE;
   }
-  if (e instanceof EngineError) return e.message;
+  if (e instanceof EngineError) {
+    // Any other engine error is an internal fault: keep a trace of it
+    console.error(e);
+    return e.message;
+  }
   throw e;
 }

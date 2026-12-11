@@ -1,4 +1,4 @@
-import { InvalidRequestError, PlanInvariantError } from '@openrun/engine';
+import { EngineError, InvalidRequestError, PlanInvariantError } from '@openrun/engine';
 import { vi } from 'vitest';
 import { ENGINE_BUG_MESSAGE, engineErrorMessage, invalidMessage } from './errors';
 
@@ -40,6 +40,14 @@ describe('engineErrorMessage', () => {
     const e = new PlanInvariantError('growth', 5, 'too steep');
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(engineErrorMessage(e)).toBe(ENGINE_BUG_MESSAGE);
+    expect(logged).toHaveBeenCalledWith(e);
+    logged.mockRestore();
+  });
+
+  it('shows an internal engine fault and logs it', () => {
+    const e = new EngineError('No return ramp band for 30 days off');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(engineErrorMessage(e)).toBe('No return ramp band for 30 days off');
     expect(logged).toHaveBeenCalledWith(e);
     logged.mockRestore();
   });
