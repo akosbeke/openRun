@@ -223,6 +223,28 @@ describe('loadPlan', () => {
     );
   });
 
+  it('a stored plan whose strength lacks a focus is invalid and carries no request', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const strength = Object.fromEntries(
+      Object.entries(benchmark.request.strength).filter(([k]) => k !== 'focus'),
+    );
+    const plan = { ...benchmark, request: { ...benchmark.request, strength } };
+    const loaded = loadPlan(stored({ version: 1, plan, history: [] }));
+    expect(loaded.status).toBe('invalid');
+    expect(loaded.status === 'invalid' && loaded.request).toBeUndefined();
+  });
+
+  it('a stored plan with a strength session of an unsupported length is invalid', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const weeks = benchmark.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) => (s.kind === 'strength' ? { ...s, minutes: 40 } : s)),
+    }));
+    const plan = { ...benchmark, weeks };
+    const loaded = loadPlan(stored({ version: 1, plan, history: [] }));
+    expect(loaded.status).toBe('invalid');
+  });
+
   it('a stored plan that fails the engine checks is invalid and carries its request', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const [first, ...rest] = benchmark.weeks;

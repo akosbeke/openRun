@@ -12,6 +12,7 @@ import {
   stepName,
   stepSections,
   stepTarget,
+  strengthItemText,
   tuneUpTarget,
   whyTexts,
 } from './session';
@@ -26,6 +27,39 @@ function findRun(id: keyof typeof fixturePlans, templateId: string): RunSession 
 }
 
 const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
+
+describe('strengthItemText', () => {
+  const base = { exerciseId: 'x', name: 'Back squat', sets: 4 };
+
+  it('writes sets and reps', () => {
+    expect(strengthItemText({ ...base, reps: 5 })).toBe('Back squat 4 × 5');
+  });
+
+  it('writes sets and seconds', () => {
+    expect(strengthItemText({ ...base, name: 'Plank', sets: 3, seconds: 40 })).toBe(
+      'Plank 3 × 40 s',
+    );
+  });
+
+  it('adds each side for one-sided work', () => {
+    expect(strengthItemText({ ...base, name: 'Split squat', reps: 8, perSide: true })).toBe(
+      'Split squat 4 × 8 each side',
+    );
+  });
+});
+
+describe('sessionRowText for strength', () => {
+  it('shows the session length with body area and intensity as the note', () => {
+    const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');
+    if (!s || s.kind !== 'strength') throw new Error('no strength session');
+    const words = { lower: 'lower body', upper: 'upper body', full: 'full body', core: 'core' };
+    expect(sessionRowText(s)).toEqual({
+      name: 'Strength',
+      size: `${s.minutes} min`,
+      note: `${words[s.type]}, ${s.intensity}`,
+    });
+  });
+});
 
 describe('headline', () => {
   it('names a run with its distance', () => {

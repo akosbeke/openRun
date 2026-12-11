@@ -10,6 +10,7 @@ import type {
   RunSession,
   Session,
   Step,
+  StrengthItem,
   TuneUpSession,
 } from '@openrun/engine';
 import {
@@ -81,8 +82,17 @@ export function sessionRowText(s: Session): { name: string; size: string; note?:
     case 'tuneUp':
       return { name: s.name, size: formatKm(s.distanceM), note: `Tune-up · ${tuneUpTarget(s)}` };
     case 'strength':
-      return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
+      return {
+        name: 'Strength',
+        size: `${s.minutes} min`,
+        note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
+      };
   }
+}
+
+export function strengthItemText(item: StrengthItem): string {
+  const amount = 'reps' in item ? `${item.reps}` : `${item.seconds} s`;
+  return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
 export function headline(s: Session): string {

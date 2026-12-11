@@ -9,6 +9,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import { strengthChecklist } from '@openrun/engine';
 import { MoveSheet } from '../components/MoveSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
@@ -188,7 +189,7 @@ export const Workout: FC<MoveProps & { id: string }> = ({ id, ...move }) => {
       return (
         <Page session={session}>
           <h1 className="display">{headline(session)}</h1>
-          <StrengthBlock session={session} />
+          <StrengthBlock session={session} items={strengthChecklist(plan, session.id)} />
           <Why texts={purpose ? [purpose] : []} />
           <Move session={session} {...move} />
         </Page>

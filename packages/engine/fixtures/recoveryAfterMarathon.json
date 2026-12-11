@@ -32,6 +32,9 @@
     "enabled": false,
     "sessionsPerWeek": 0,
     "availableDays": [],
-    "legDay": "withHardRuns"
+    "legDay": "withHardRuns",
+    "focus": "overall",
+    "minutes": 45,
+    "equipment": "gym"
   }
 }

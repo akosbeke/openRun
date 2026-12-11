@@ -19,6 +19,9 @@ const race: SetupDraft = {
     sessionsPerWeek: 2,
     availableDays: ['wed', 'thu'],
     legDay: 'withHardRuns',
+    focus: 'running',
+    minutes: 30,
+    equipment: 'gym',
   },
   style: { volume: 'progressive', difficulty: 'challenging' },
 };
@@ -33,7 +36,10 @@ describe('builtFrom', () => {
       { step: 'week', text: '4 runs a week on Mon, Tue, Thu, Sat, long run on Mon.' },
       { step: 'fitness', text: '10K in 52:00 on 15 Nov, 34 km a week, longest run 11 km.' },
       { step: 'start', text: 'Starts Mon 23 Nov.' },
-      { step: 'strength', text: '2 strength sessions a week on Wed, Thu, legs with hard runs.' },
+      {
+        step: 'strength',
+        text: '2 strength sessions a week on Wed, Thu, 30 min, strength for running, gym, legs with hard runs.',
+      },
       { step: 'style', text: 'Progressive volume, challenging sessions.' },
     ]);
   });
@@ -132,11 +138,21 @@ describe('builtFrom', () => {
         sessionsPerWeek: 1,
         availableDays: ['tue'],
         legDay: 'separate',
+        focus: 'overall',
+        minutes: 75,
+        equipment: 'dumbbells',
       },
     };
     expect(text(d, 'you')).toBe('Level 2, injured in the last year.');
     expect(text(d, 'week')).toBe('3 runs a week from Mon, Wed, Fri, Sun, long run on Sun.');
-    expect(text(d, 'strength')).toBe('1 strength session a week on Tue, legs on separate days.');
+    expect(text(d, 'strength')).toBe(
+      '1 strength session a week on Tue, 75 min, overall strength, dumbbells at home, legs on separate days.',
+    );
+  });
+
+  it('names no equipment as no equipment', () => {
+    const strength = { ...race.strength, equipment: 'none' } as const;
+    expect(text({ ...race, strength }, 'strength')).toContain(', no equipment, ');
   });
 
   it('says when strength is off', () => {

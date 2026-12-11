@@ -471,6 +471,9 @@ describe('generatePlan', () => {
         sessionsPerWeek: 2,
         availableDays: ['wed', 'thu'],
         legDay: 'withHardRuns',
+        focus: 'overall',
+        minutes: 45,
+        equipment: 'gym',
       },
       race: { date: '2027-03-15', distance: 'marathon', elevation: 'flat' },
     });
@@ -503,7 +506,15 @@ describe('generatePlan', () => {
         longestRunKm: 12,
       },
       style: { volume: 'progressive', difficulty: 'challenging' },
-      strength: { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'separate' },
+      strength: {
+        enabled: false,
+        sessionsPerWeek: 0,
+        availableDays: [],
+        legDay: 'separate',
+        focus: 'overall',
+        minutes: 45,
+        equipment: 'gym',
+      },
       race: { date: '2027-05-10', distance: 'half', elevation: 'flat' },
     });
     const preRace = plan.weeks.at(-2) as Week;
@@ -1063,6 +1074,9 @@ describe('generatePlan strength across weeks', () => {
         sessionsPerWeek: 1,
         availableDays: [strengthDay],
         legDay: 'separate',
+        focus: 'overall',
+        minutes: 45,
+        equipment: 'gym',
       },
     });
   const sessionsOn = (plan: ReturnType<typeof generatePlan>, date: IsoDate) =>

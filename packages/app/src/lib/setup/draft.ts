@@ -148,14 +148,31 @@ function fitnessFrom(f: SetupDraft['fitness']): Fitness {
   };
 }
 
+// The engine validates every field, so a plan without strength still carries valid choices
+const STRENGTH_OFF: StrengthPrefs = {
+  enabled: false,
+  sessionsPerWeek: 0,
+  availableDays: [],
+  legDay: 'withHardRuns',
+  focus: 'overall',
+  minutes: 45,
+  equipment: 'gym',
+};
+
 function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
-  if (need(s?.mode, 'strength') === 'off') {
-    return { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' };
-  }
+  if (need(s?.mode, 'strength') === 'off') return STRENGTH_OFF;
   const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');
   const availableDays = need(s?.availableDays, 'strength');
   if (availableDays.length < sessionsPerWeek) throw new IncompleteDraftError('strength');
-  return { enabled: true, sessionsPerWeek, availableDays, legDay: need(s?.legDay, 'strength') };
+  return {
+    enabled: true,
+    sessionsPerWeek,
+    availableDays,
+    legDay: need(s?.legDay, 'strength'),
+    focus: need(s?.focus, 'strength'),
+    minutes: need(s?.minutes, 'strength'),
+    equipment: need(s?.equipment, 'strength'),
+  };
 }
 
 export function draftToRequest(d: SetupDraft): PlanRequest {

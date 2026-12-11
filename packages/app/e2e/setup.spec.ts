@@ -28,6 +28,7 @@ test.describe('plan setup from empty storage', () => {
     await expectStep(page, 'strength');
     // Checklist strength with a lifting day, to cover the optional branch
     await page.getByRole('button', { name: /^Checklist/ }).click();
+    await page.getByRole('button', { name: /^Gym/ }).click();
     await pickDays(page, 'Days you can lift', ['Monday', 'Wednesday']);
     await cont(page);
     await style(page);

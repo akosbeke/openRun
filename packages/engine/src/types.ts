@@ -39,11 +39,17 @@ export interface Style {
   readonly volume: 'steady' | 'progressive';
   readonly difficulty: 'comfortable' | 'balanced' | 'challenging';
 }
+export type StrengthFocus = 'overall' | 'running';
+export type StrengthMinutes = 20 | 30 | 45 | 60 | 75;
+export type StrengthEquipment = 'gym' | 'dumbbells' | 'none';
 export interface StrengthPrefs {
   readonly enabled: boolean;
   readonly sessionsPerWeek: 0 | 1 | 2 | 3 | 4;
   readonly availableDays: readonly Weekday[];
   readonly legDay: 'withHardRuns' | 'separate';
+  readonly focus: StrengthFocus;
+  readonly minutes: StrengthMinutes;
+  readonly equipment: StrengthEquipment;
 }
 interface RequestBase {
   readonly startDate: IsoDate;
@@ -263,10 +269,17 @@ export interface StrengthSession {
   readonly date: IsoDate;
   readonly type: 'lower' | 'upper' | 'full' | 'core';
   readonly intensity: 'light' | 'moderate' | 'heavy';
-  readonly checklist: readonly string[];
+  readonly minutes: StrengthMinutes;
+  readonly slot: 'A' | 'B';
   readonly why: readonly Reason[];
   readonly movedFrom?: IsoDate;
 }
+export type StrengthItem = {
+  readonly exerciseId: string;
+  readonly name: string;
+  readonly sets: number;
+  readonly perSide?: true;
+} & ({ readonly reps: number } | { readonly seconds: number });
 export type Session = RunSession | RaceSession | TuneUpSession | StrengthSession;
 export interface Week {
   readonly index: number;

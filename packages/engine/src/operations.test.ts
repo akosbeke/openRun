@@ -281,7 +281,15 @@ describe('regenerateFrom in mid-week', () => {
       },
       fitness: { results: [] },
       style: { volume: 'steady', difficulty: 'comfortable' },
-      strength: { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' },
+      strength: {
+        enabled: false,
+        sessionsPerWeek: 0,
+        availableDays: [],
+        legDay: 'withHardRuns',
+        focus: 'overall',
+        minutes: 45,
+        equipment: 'gym',
+      },
     };
     const estimated = generatePlan(request);
     const result = { distanceM: 21_097.5, timeS: 8563, date: '2026-12-28' };
@@ -591,7 +599,15 @@ describe('extendPlan', () => {
     const request: PlanRequest = {
       ...baseRequest(),
       runner: { ...bench.runner, runsPerWeek: 2, availableDays: ['tue', 'thu'], longRunDay: 'thu' },
-      strength: { enabled: true, sessionsPerWeek: 1, availableDays: ['fri'], legDay: 'separate' },
+      strength: {
+        enabled: true,
+        sessionsPerWeek: 1,
+        availableDays: ['fri'],
+        legDay: 'separate',
+        focus: 'overall',
+        minutes: 45,
+        equipment: 'gym',
+      },
     };
     const plan = generatePlan(request);
     const extended = extendPlan(plan).proposed;

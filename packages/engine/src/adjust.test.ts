@@ -10,13 +10,14 @@ import {
 import type { EaseWindow, Trip } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
+import { strengthChecklist } from './checklist.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { recalibrate } from './operations.js';
 import { buildRunSession } from './steps.js';
-import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
+import { MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -172,7 +173,8 @@ describe('easedStrength', () => {
       date: '2026-12-09',
       type,
       intensity,
-      checklist: [],
+      minutes: 60,
+      slot: 'B',
       why: [],
       movedFrom: '2026-12-08',
     }) satisfies StrengthSession;
@@ -184,6 +186,13 @@ describe('easedStrength', () => {
     expect(lower.movedFrom).toBe('2026-12-08');
     const upper = easedStrength(strength('upper', 'moderate'), reason);
     expect([upper.type, upper.intensity]).toEqual(['upper', 'light']);
+  });
+
+  it('shortens a lower session turned into core and keeps the length of an eased upper one', () => {
+    const lower = easedStrength(strength('lower', 'heavy'), reason);
+    expect([lower.minutes, lower.slot]).toEqual([20, 'B']);
+    const upper = easedStrength(strength('upper', 'heavy'), reason);
+    expect([upper.minutes, upper.slot]).toEqual([60, 'B']);
   });
 
   it('keeps earlier adjustment reasons and does not repeat one', () => {
@@ -198,10 +207,9 @@ describe('easedStrength', () => {
     ['full', 'moderate', 'core'],
     ['core', 'moderate', 'core'],
     ['upper', 'heavy', 'upper'],
-  ] as const)('eases %s %s to light %s with the matching checklist', (type, intensity, want) => {
+  ] as const)('eases %s %s to light %s', (type, intensity, want) => {
     const out = easedStrength(strength(type, intensity), reason);
     expect([out.type, out.intensity]).toEqual([want, 'light']);
-    expect(out.checklist).toEqual(STRENGTH_CHECKLISTS[want].light);
   });
 });
 
@@ -635,6 +643,31 @@ describe('easeOff', () => {
         st === undefined || (st.target.pace === undefined && st.target.paceCeiling === undefined),
     );
   const week5: Reason = { code: 'EASING', params: { week: 5 } };
+
+  it('gives two cores of an eased week different slots and different exercise lists', () => {
+    const base = benchmarkRequest();
+    const three = generatePlan({
+      ...base,
+      strength: {
+        ...base.strength,
+        sessionsPerWeek: 3,
+        availableDays: ['mon', 'wed', 'thu', 'sat'],
+      },
+    });
+    const source = three.weeks.find((w) => {
+      if (w.startDate < today) return false;
+      const types = w.sessions.flatMap((s) => (s.kind === 'strength' ? [s.type] : []));
+      return types.includes('lower') && types.includes('core');
+    }) as Week;
+    const proposed = ease(source.startDate, 7, three);
+    const eased = weekAt(proposed, source.index);
+    const cores = eased.sessions.filter(
+      (s): s is StrengthSession => s.kind === 'strength' && s.type === 'core',
+    );
+    expect(cores.map((s) => s.slot)).toEqual(['A', 'B']);
+    const [first, second] = cores.map((s) => strengthChecklist(proposed, s.id)[0]?.exerciseId);
+    expect(first).not.toBe(second);
+  });
 
   it('refuses a window with an unknown field as an invalid request', () => {
     const window = { start: '2026-12-21', days: 3, note: 'x' };

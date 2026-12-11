@@ -20,7 +20,9 @@ export {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
+export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
+export { STRENGTH_MINUTES } from './tables.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,

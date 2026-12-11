@@ -1,7 +1,9 @@
+import { strengthChecklist } from './checklist.js';
 import { weekdayOf } from './dates.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
+import { EXERCISES } from './strengthLibrary.js';
 import type { RunSession, Session, Step, Week } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -111,6 +113,20 @@ describe('benchmark 10K plan', () => {
     for (const st of threshold) {
       const { fast, slow } = st.target.pace ?? { fast: NaN, slow: NaN };
       expect(Math.abs((fast + slow) / 2 - 317)).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('gives the benchmark runner ten-exercise gym strength sessions outside downgrades', () => {
+    const full = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'strength' && s.minutes === 75);
+    expect(full.length).toBeGreaterThan(0);
+    for (const s of full) {
+      const items = strengthChecklist(plan, s.id);
+      expect(items).toHaveLength(10);
+      for (const item of items) {
+        expect(EXERCISES.find((e) => e.id === item.exerciseId)?.equipment).toContain('gym');
+      }
     }
   });
 });

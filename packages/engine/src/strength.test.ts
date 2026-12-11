@@ -1,6 +1,5 @@
 import type { DayRole } from './skeleton.js';
 import { placeStrength } from './strength.js';
-import { STRENGTH_CHECKLISTS } from './tables.js';
 import type { PhaseName, StrengthPrefs, Weekday } from './types.js';
 
 type Roles = Record<Weekday, DayRole | 'race'>;
@@ -31,6 +30,9 @@ function run(over: {
       sessionsPerWeek: 2,
       availableDays: ['wed', 'thu'],
       legDay: 'withHardRuns',
+      focus: 'overall',
+      minutes: 45,
+      equipment: 'gym',
       ...over.prefs,
     },
     phase: over.phase ?? 'build',
@@ -73,12 +75,16 @@ describe('placeStrength', () => {
     expect(reasons).toEqual([]);
   });
 
-  it('builds ids, checklist and placement reason from the tables', () => {
+  it('builds ids, length, slot and placement reason from the tables', () => {
     const { sessions } = run({});
     const lower = sessions[1];
     expect(lower?.id).toBe('2026-12-10-strength-1');
-    expect(lower?.checklist).toEqual(STRENGTH_CHECKLISTS.lower.moderate);
-    expect(lower?.checklist).toContain('Squat 3×8');
+    expect([lower?.type, lower?.intensity, lower?.minutes, lower?.slot]).toEqual([
+      'lower',
+      'moderate',
+      45,
+      'A',
+    ]);
     expect(lower?.why).toEqual([
       { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'withHardRun' } },
     ]);
@@ -286,5 +292,88 @@ describe('placeStrength', () => {
         },
       },
     ]);
+  });
+
+  it('gives running focus legs and core and no upper body', () => {
+    const { sessions } = run({
+      prefs: { focus: 'running', sessionsPerWeek: 2, availableDays: ['wed', 'thu'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'lower']);
+  });
+
+  it('marks the second session of the same type as the B day', () => {
+    const { sessions } = run({
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'thu', 'sat'] },
+    });
+    const lowers = sessions.filter((s) => s.type === 'lower');
+    expect(lowers.map((s) => [s.date, s.slot])).toEqual([
+      ['2026-12-10', 'A'],
+      ['2026-12-12', 'B'],
+    ]);
+  });
+
+  it('keeps a lone remaining lower as the A day when the other is downgraded', () => {
+    const roles: Roles = { ...benchmark, sat: 'easy' };
+    const { sessions } = run({
+      roles,
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 3, availableDays: ['tue', 'thu', 'sat'] },
+    });
+    expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A']);
+    expect(sessions.filter((s) => s.type === 'core').map((s) => s.slot)).toEqual(['A', 'B']);
+  });
+
+  it('builds sessions for the chosen length', () => {
+    const { sessions } = run({ prefs: { minutes: 75 } });
+    expect(sessions.map((s) => s.minutes)).toEqual([75, 75]);
+  });
+
+  it('caps downgraded core sessions at 20 minutes', () => {
+    const { sessions } = run({ isRaceWeek: true, prefs: { minutes: 75 } });
+    expect(sessions.map((s) => [s.type, s.minutes]).sort()).toEqual([
+      ['core', 20],
+      ['upper', 75],
+    ]);
+  });
+
+  it('caps every downgraded core session at 20 minutes in core-only phases', () => {
+    for (const phase of ['recovery', 'runWalk'] as const) {
+      const { sessions } = run({ phase, prefs: { minutes: 75 } });
+      expect(sessions.map((s) => [s.type, s.minutes]).sort()).toEqual([
+        ['core', 20],
+        ['upper', 75],
+      ]);
+    }
+  });
+
+  it('caps lower work turned into core for lack of a legal day at 20 minutes', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'], legDay: 'separate', minutes: 75 },
+    });
+    expect(sessions.map((s) => [s.type, s.minutes])).toEqual([['core', 20]]);
+  });
+
+  it('caps a full session turned into core for lack of a quality day at 20 minutes', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'], minutes: 75 },
+    });
+    expect(sessions.map((s) => [s.type, s.minutes])).toEqual([['core', 20]]);
+  });
+
+  it('gives running focus one lower session at one session a week', () => {
+    const { sessions } = run({
+      prefs: { focus: 'running', sessionsPerWeek: 1, availableDays: ['thu'] },
+    });
+    expect(sessions.map((s) => s.type)).toEqual(['lower']);
+  });
+
+  it('gives running focus two lower and two core sessions at four a week, lowers A and B', () => {
+    const { sessions } = run({
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 4, availableDays: ['tue', 'wed', 'thu', 'sat'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'core', 'lower', 'lower']);
+    expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A', 'B']);
   });
 });

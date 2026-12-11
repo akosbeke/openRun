@@ -4,12 +4,12 @@ import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import {
-  STRENGTH_CHECKLISTS,
   STRENGTH_CORE_ONLY_PHASES,
+  STRENGTH_DOWNGRADED_MINUTES,
   STRENGTH_INTENSITY_BY_PHASE,
   STRENGTH_INTENSITY_ORDER,
   STRENGTH_MIN_HARD_GAP_DAYS,
-  STRENGTH_TYPES_BY_SESSIONS,
+  STRENGTH_TYPES_BY_FOCUS,
 } from './tables.js';
 import type { StrengthIntensity, StrengthType } from './tables.js';
 import type {
@@ -17,6 +17,7 @@ import type {
   PhaseName,
   Reason,
   StrengthPlacement,
+  StrengthMinutes,
   StrengthPrefs,
   StrengthSession,
   Weekday,
@@ -51,6 +52,8 @@ export function strengthSession(
   date: IsoDate,
   type: StrengthType,
   intensity: StrengthIntensity,
+  minutes: StrengthMinutes,
+  slot: 'A' | 'B',
   why: Reason[],
 ): StrengthSession {
   return {
@@ -59,7 +62,8 @@ export function strengthSession(
     date,
     type,
     intensity,
-    checklist: STRENGTH_CHECKLISTS[type][intensity],
+    minutes,
+    slot,
     why,
   };
 }
@@ -73,8 +77,13 @@ export function placeStrength(input: StrengthInput): {
 
   const strengthDays = WEEKDAYS.filter((d) => prefs.availableDays.includes(d));
   const used = new Set<Weekday>();
-  const placed: { day: Weekday; type: StrengthType; intensity: StrengthIntensity; role: Role }[] =
-    [];
+  const placed: {
+    day: Weekday;
+    type: StrengthType;
+    intensity: StrengthIntensity;
+    minutes: StrengthMinutes;
+    role: Role;
+  }[] = [];
   const reasons: UnscopedReason[] = [];
 
   const daysToNextHard = (day: Weekday): number => {
@@ -110,25 +119,39 @@ export function placeStrength(input: StrengthInput): {
           .sort((a, b) => daysToNextHard(b) - daysToNextHard(a) || index(a) - index(b))
       : strengthDays.filter((d) => roles[d] === 'easy' || roles[d] === 'rest');
 
-  const place = (type: StrengthType, intensity: StrengthIntensity, day: Weekday): void => {
+  const place = (
+    type: StrengthType,
+    intensity: StrengthIntensity,
+    minutes: StrengthMinutes,
+    day: Weekday,
+  ): void => {
     used.add(day);
-    placed.push({ day, type, intensity, role: roles[day] });
+    placed.push({ day, type, intensity, minutes, role: roles[day] });
   };
 
-  const placeFree = (type: StrengthType, level: StrengthIntensity, aimed?: Weekday): boolean => {
+  const placeFree = (
+    type: StrengthType,
+    level: StrengthIntensity,
+    minutes: StrengthMinutes,
+    aimed?: Weekday,
+  ): boolean => {
     const day = aimed && free(aimed) ? aimed : byRole(['rest', 'easy', 'quality'])[0];
     if (!day) return false;
-    place(type, level, day);
+    place(type, level, minutes, day);
     return true;
   };
 
   const base = sessionIntensity(input.phase, input.isCutback);
   const coreOnly = input.isRaceWeek || STRENGTH_CORE_ONLY_PHASES.includes(input.phase);
-  const wanted = STRENGTH_TYPES_BY_SESSIONS[prefs.sessionsPerWeek].map((type) => ({
-    type: coreOnly && isLower(type) ? ('core' as const) : type,
-    level: coreOnly ? ('light' as const) : base,
-    original: type,
-  }));
+  const wanted = STRENGTH_TYPES_BY_FOCUS[prefs.focus][prefs.sessionsPerWeek].map((type) => {
+    const downgraded = coreOnly && isLower(type);
+    return {
+      type: downgraded ? ('core' as const) : type,
+      level: coreOnly ? ('light' as const) : base,
+      minutes: downgraded ? STRENGTH_DOWNGRADED_MINUTES : prefs.minutes,
+      original: type,
+    };
+  });
   for (const { type, original } of wanted) {
     if (type !== original) {
       reasons.push({
@@ -142,12 +165,12 @@ export function placeStrength(input: StrengthInput): {
   }
   const ofKind = (pick: (t: StrengthType) => boolean) => wanted.filter((w) => pick(w.type));
 
-  for (const { type, level } of ofKind(isLower)) {
+  for (const { type, level, minutes } of ofKind(isLower)) {
     const candidates = lowerCandidates();
     const day = candidates.find((d) => lowerLegal(d, level));
     if (day) {
-      place(type, level, day);
-    } else if (placeFree('core', level, candidates[0])) {
+      place(type, level, minutes, day);
+    } else if (placeFree('core', level, STRENGTH_DOWNGRADED_MINUTES, candidates[0])) {
       reasons.push({
         code: 'STRENGTH_DOWNGRADED',
         params: {
@@ -160,16 +183,20 @@ export function placeStrength(input: StrengthInput): {
     }
   }
   for (const kind of ['upper', 'core'] as const) {
-    for (const { type, level } of ofKind((t) => t === kind)) {
-      if (!placeFree(type, level)) reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });
+    for (const { type, level, minutes } of ofKind((t) => t === kind)) {
+      if (!placeFree(type, level, minutes))
+        reasons.push({ code: 'STRENGTH_DROPPED', params: { type } });
     }
   }
 
+  const seen = new Set<StrengthType>();
   const sessions = placed
     .sort((a, b) => index(a.day) - index(b.day))
-    .map(({ day, type, intensity, role }): StrengthSession => {
+    .map(({ day, type, intensity, minutes, role }): StrengthSession => {
       const date = addDays(input.weekStart, index(day));
-      return strengthSession(date, type, intensity, [
+      const slot = seen.has(type) ? 'B' : 'A';
+      seen.add(type);
+      return strengthSession(date, type, intensity, minutes, slot, [
         { code: 'STRENGTH_PLACEMENT', params: { type, reason: placementReason(type, role) } },
       ]);
     });

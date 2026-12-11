@@ -86,9 +86,16 @@ both.
   moving leg day with it, and warns you if the move breaks the 48 h rule.
 
 **The two ways to do a strength day**
-- **Checklist (built in):** a short list such as "Squat 3×8, RDL 3×8, calf raises 3×15, plank
-  3×45 s" with tick boxes and a done button. No weights, sets or timers; that's openGym's job.
-- **openGym link (optional):** connect your openGym server with a scoped token.
+- **Checklist (built in):** a list of exercises with sets and reps or times, such as "Back squat
+  4 × 5, Romanian deadlift 4 × 5, calf raise 3 × 8, Pallof press 3 × 12", with tick boxes and a
+  done button. No weights or timers; that's openGym's job.
+  - The list follows the focus (overall or for running), equipment (gym, dumbbells at home, none)
+    and length (20 to 75 min). Exercises change at phase changes and after cutback weeks; when a
+    type comes twice in a week, the two days differ (A and B).
+  - The plan stores only the slot (type, intensity, length, A or B); the engine derives the list.
+- **openGym link (optional):** the power-user path. openRun plans the strength slots and openGym
+  picks the exercises (the hand-off is future work). Connect your openGym server with a scoped
+  token.
   - openRun proposes a slot ("Lower, heavy, Thu after tempo"), and you map it to an openGym
     routine, once per slot type.
   - Today shows "Open in openGym". When openGym logs the session, openRun reads it back
@@ -121,7 +128,8 @@ Our own flow, informed by Runna's.
    - Choose today, tomorrow or next Monday; the plan length follows from the race date.
    - If another plan overlaps, choose between "replace", "after current plan" and "save as draft".
 6. **Strength and mobility.** Off / checklist / openGym. Sessions per week, available days, and
-   leg-day preference ("with my hard runs", the recommended default).
+   leg-day preference ("with my hard runs", the recommended default). Focus (overall / for
+   running), equipment (gym / dumbbells / none) and session length (20 to 75 min).
 7. **Training style.** Volume (steady / progressive) and difficulty (comfortable / balanced /
    challenging). Prefilled with a recommendation that explains *why*.
 8. **Preview, then create.**

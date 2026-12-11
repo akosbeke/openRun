@@ -14,6 +14,9 @@ import {
   MIN_EASY_RUN_S,
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
+  STRENGTH_INTENSITY_ORDER,
+  STRENGTH_MINUTES,
+  STRENGTH_TYPES,
   TAPER_FACTORS,
   TUNE_UP_MIN_GAP_DAYS,
   TUNE_UP_NAME_MAX_CHARS,
@@ -39,6 +42,7 @@ export const RULES = [
   'longRunShare',
   'longRunCap',
   'qualityAdjacent',
+  'strengthSession',
   'strengthGap',
   'availableDays',
   'runsPerWeek',
@@ -450,6 +454,22 @@ const findUnavailableRuns: Finder = (plan) =>
       },
     }));
 
+const checkStrengthSession: Check = (plan) => {
+  for (const { week, session } of allSessions(plan)) {
+    if (session.kind !== 'strength') continue;
+    const bad = !STRENGTH_TYPES.includes(session.type)
+      ? 'type'
+      : !STRENGTH_INTENSITY_ORDER.includes(session.intensity)
+        ? 'intensity'
+        : !STRENGTH_MINUTES.includes(session.minutes)
+          ? 'minutes'
+          : session.slot !== 'A' && session.slot !== 'B'
+            ? 'slot'
+            : undefined;
+    if (bad) fail('strengthSession', week.index, `strength ${session.id} has an invalid ${bad}`);
+  }
+};
+
 const checkQualityAdjacent = strictCheck('qualityAdjacent', findQualityAdjacent);
 const checkStrengthGap = strictCheck('strengthGap', findStrengthGap);
 const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
@@ -580,6 +600,7 @@ const CHECKS: Record<Rule, Check> = {
   longRunShare: checkLongRunShare,
   longRunCap: checkLongRunCap,
   qualityAdjacent: checkQualityAdjacent,
+  strengthSession: checkStrengthSession,
   strengthGap: checkStrengthGap,
   availableDays: checkAvailableDays,
   runsPerWeek: checkRunsPerWeek,
