@@ -445,4 +445,31 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
     expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
   });
+  it('applies an updated race time from Plan and saves it with a History entry', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    const vdotBefore = screen.getByText(/^VDOT /).textContent;
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: '10K' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-06' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    const label = 'Update race time: 10 km in 48:30';
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(/^VDOT /).textContent).not.toBe(vdotBefore);
+    expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+      plan: Plan;
+      history: { label: string; before: Plan }[];
+    };
+    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(stored.history[0]?.before).toEqual(fixturePlans.benchmark);
+    expect(stored.plan.profile.vdot).toBeGreaterThan(fixturePlans.benchmark.profile.vdot ?? 0);
+  });
 });

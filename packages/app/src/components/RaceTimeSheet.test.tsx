@@ -1,0 +1,81 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { Proposal } from '@openrun/engine';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { fixturePlans } from '../test/plans';
+import { RaceTimeSheet } from './RaceTimeSheet';
+
+const TODAY = '2026-12-11';
+
+const show = () => {
+  const propose = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <RaceTimeSheet
+      plan={fixturePlans.benchmark}
+      today={TODAY}
+      propose={propose}
+      onClose={onClose}
+    />,
+  );
+  return { propose, onClose };
+};
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const submit = () => screen.getByRole('button', { name: 'Preview change' }) as HTMLButtonElement;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('RaceTimeSheet', () => {
+  it('starts with the date set to today', () => {
+    show();
+    expect(screen.getByRole('heading', { name: 'Update race time' })).toBeTruthy();
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(TODAY);
+  });
+
+  it('keeps Preview change disabled until distance, time and date are valid', () => {
+    show();
+    expect(submit().disabled).toBe(true);
+    press('10K');
+    expect(submit().disabled).toBe(true);
+    type('Time', '48');
+    expect(submit().disabled).toBe(true);
+    type('Time', '48:30');
+    expect(submit().disabled).toBe(false);
+    type('Date', '2026-12-12');
+    expect(submit().disabled).toBe(true);
+    type('Date', '2026-12-06');
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('opens the preview with the recalibrated plan for a valid result', () => {
+    const { propose, onClose } = show();
+    press('10K');
+    type('Time', '48:30');
+    type('Date', '2026-12-06');
+    press('Preview change');
+    expect(propose).toHaveBeenCalledOnce();
+    const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Update race time: 10 km in 48:30');
+    expect(proposal.diff.days.length).toBeGreaterThan(0);
+    expect(proposal.diff.days.every((d) => d.date >= '2026-12-14')).toBe(true);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('shows an engine error as one line in the sheet', () => {
+    const { propose, onClose } = show();
+    press('5K');
+    type('Time', '10:00');
+    press('Preview change');
+    expect(screen.getByRole('alert').textContent).toBe('Result is not a realistic running result.');
+    expect(propose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

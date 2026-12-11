@@ -17,6 +17,7 @@ const show = (
   onNewPlan = vi.fn(),
   history: readonly HistoryEntry[] = [],
   onUndo = vi.fn(),
+  propose = vi.fn(),
 ) =>
   render(
     <PlanScreen
@@ -26,7 +27,7 @@ const show = (
       history={history}
       onNewPlan={onNewPlan}
       onUndo={onUndo}
-      propose={vi.fn()}
+      propose={propose}
     />,
   );
 
@@ -218,5 +219,21 @@ describe('PlanScreen', () => {
       expect(weekHeadings()).toHaveLength(plan.weeks.length);
       unmount();
     }
+  });
+  it('opens one sheet at a time from Adjust to the race time preview', () => {
+    const propose = vi.fn();
+    show(benchmark, '2026-12-11', vi.fn(), [], vi.fn(), propose);
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    expect(screen.getByRole('dialog', { name: 'Adjust your plan' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Update race time',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '10K' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-06' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    expect(propose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

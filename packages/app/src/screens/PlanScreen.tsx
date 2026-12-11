@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import type { FC } from 'react';
 import { explain } from '@openrun/engine';
 import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
+import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
+import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { addDays, countdown, raceSession, weekOn } from '../lib/dates';
@@ -18,10 +21,23 @@ import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
 
-function Header({ plan, date, onNewPlan }: { plan: Plan; date: IsoDate; onNewPlan: () => void }) {
+function Header({
+  plan,
+  date,
+  onNewPlan,
+  onAdjust,
+}: {
+  plan: Plan;
+  date: IsoDate;
+  onNewPlan: () => void;
+  onAdjust: () => void;
+}) {
   const { request } = plan;
   const plans = (
     <div className="plan-actions">
+      <button type="button" className="plan-plans" onClick={onAdjust}>
+        Adjust
+      </button>
       <button type="button" className="plan-plans" onClick={onNewPlan}>
         New plan
       </button>
@@ -210,14 +226,24 @@ export const PlanScreen: FC<{
   onNewPlan: () => void;
   onUndo: (id: string) => void;
   propose: Propose;
-}> = ({ plan, date, history, onNewPlan, onUndo }) => (
-  <div className="plan">
-    <Header plan={plan} date={date} onNewPlan={onNewPlan} />
-    <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
-    {plan.weeks.map((week) => (
-      <WeekSection key={week.index} week={week} plan={plan} date={date} />
-    ))}
-    <History history={history} onUndo={onUndo} />
-    <Details plan={plan} />
-  </div>
-);
+}> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
+  const [sheet, setSheet] = useState<'adjust' | 'raceTime'>();
+  const close = () => setSheet(undefined);
+  return (
+    <div className="plan">
+      <Header plan={plan} date={date} onNewPlan={onNewPlan} onAdjust={() => setSheet('adjust')} />
+      <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
+      {plan.weeks.map((week) => (
+        <WeekSection key={week.index} week={week} plan={plan} date={date} />
+      ))}
+      <History history={history} onUndo={onUndo} />
+      <Details plan={plan} />
+      {sheet === 'adjust' && (
+        <AdjustSheet plan={plan} onClose={close} onRaceTime={() => setSheet('raceTime')} />
+      )}
+      {sheet === 'raceTime' && (
+        <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />
+      )}
+    </div>
+  );
+};

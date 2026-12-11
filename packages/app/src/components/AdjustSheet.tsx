@@ -1,0 +1,57 @@
+import type { FC } from 'react';
+import type { Plan } from '@openrun/engine';
+import { Sheet } from './Sheet';
+
+type Option = { title: string; desc: string; onSelect?: () => void };
+
+export const AdjustSheet: FC<{ plan: Plan; onClose: () => void; onRaceTime: () => void }> = ({
+  plan,
+  onClose,
+  onRaceTime,
+}) => {
+  // A run/walk plan has no paces to recalibrate
+  const raceTime: Option[] =
+    plan.request.kind === 'runWalk'
+      ? []
+      : [
+          {
+            title: 'Update race time',
+            desc: 'A new result or a better estimate. Paces follow.',
+            onSelect: onRaceTime,
+          },
+        ];
+  const options: Option[] = [
+    { title: 'Going away', desc: 'Holiday or travel. Eases the days around it.' },
+    { title: 'Not feeling 100%', desc: 'Easier sessions and no pace targets for 3–14 days.' },
+    { title: 'Add a tune-up race', desc: 'Taper and recover around a shorter race.' },
+    ...raceTime,
+    { title: 'Change running days', desc: 'Available days, long-run day, runs per week.' },
+    { title: 'Volume and difficulty', desc: 'Steady or progressive, comfortable to challenging.' },
+    { title: 'Strength setup', desc: 'Sessions per week, leg-day placement, openGym.' },
+  ];
+
+  return (
+    <Sheet title="Adjust your plan" onClose={onClose}>
+      <header className="adjust-head">
+        <h2 className="adjust-title">Adjust your plan</h2>
+        <p className="adjust-subtitle">Every change shows a preview before anything moves.</p>
+      </header>
+      <ul className="adjust-options">
+        {options.map(({ title, desc, onSelect }) => (
+          <li key={title}>
+            <button
+              type="button"
+              className="adjust-option"
+              disabled={onSelect === undefined}
+              onClick={onSelect}
+            >
+              <span className="adjust-option-title">{title}</span>
+              <span className="adjust-option-desc">{desc}</span>
+              {onSelect === undefined && <span className="adjust-option-later">Coming later</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+};

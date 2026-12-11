@@ -10,7 +10,7 @@ import type { StepProps } from '../StepProps';
 
 type Option = { label: string; distanceM: number };
 
-const MAIN: readonly Option[] = [
+export const MAIN: readonly Option[] = [
   { label: '5K', distanceM: distanceMetres('5k') },
   { label: '10K', distanceM: distanceMetres('10k') },
   { label: 'Half', distanceM: distanceMetres('half') },
@@ -22,14 +22,14 @@ const TIME_HINT = 'Write the time as 52:00 or 1:45:30.';
 const FUTURE_HINT = 'That date is in the future.';
 
 // Incomplete input stays here; onChange gets a result only when all three parts are valid
-const ResultFields: FC<{
+export const ResultFields: FC<{
   name: string;
   options: readonly Option[];
-  value: DraftResult | undefined;
+  value: Partial<DraftResult> | undefined;
   onChange: (result: DraftResult | undefined) => void;
 }> = ({ name, options, value, onChange }) => {
   const [distanceM, setDistanceM] = useState(value?.distanceM);
-  const [time, setTime] = useState(value ? formatTime(value.timeS) : '');
+  const [time, setTime] = useState(value?.timeS === undefined ? '' : formatTime(value.timeS));
   const [date, setDate] = useState(value?.date ?? '');
   const today = localToday(new Date());
 
