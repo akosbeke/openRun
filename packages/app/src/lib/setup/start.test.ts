@@ -1,7 +1,29 @@
-import { generatePlan } from '@openrun/engine';
+import { PlanTooShortError, generatePlan } from '@openrun/engine';
+import type * as Engine from '@openrun/engine';
+import type { PlanRequest } from '@openrun/engine';
+import { vi } from 'vitest';
 import type { SetupDraft } from './draft';
 import { draftToRequest } from './draft';
 import { startOptions } from './start';
+
+const engine = vi.hoisted(() => ({
+  fail: undefined as ((r: PlanRequest) => Error | undefined) | undefined,
+}));
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof Engine>();
+  return {
+    ...actual,
+    generatePlan: (r: PlanRequest) => {
+      const e = engine.fail?.(r);
+      if (e) throw e;
+      return actual.generatePlan(r);
+    },
+  };
+});
+
+afterEach(() => {
+  engine.fail = undefined;
+});
 
 const base: SetupDraft = {
   v: 1,
@@ -90,6 +112,46 @@ describe('startOptions', () => {
     for (const o of options) {
       expect(o).toMatchObject({ ok: true, weeks: weeksFor(d, o.date) });
     }
+  });
+});
+
+describe('startOptions with later answers already given', () => {
+  it('ignores a strength answer the engine would reject', () => {
+    const d: SetupDraft = {
+      ...base,
+      strength: {
+        mode: 'checklist',
+        sessionsPerWeek: 2,
+        availableDays: [],
+        legDay: 'withHardRuns',
+      },
+    };
+    const options = startOptions(d, '2026-12-10');
+    expect(options).toHaveLength(3);
+    for (const o of options) {
+      expect(o).toMatchObject({ ok: true, weeks: weeksFor(base, o.date) });
+    }
+  });
+});
+
+describe('startOptions error messages', () => {
+  it('explains other request errors in a plain sentence without field names', () => {
+    const d: SetupDraft = { ...base, week: { ...base.week, longRunDay: 'sun' } };
+    const options = startOptions(d, '2026-12-10');
+    for (const o of options) {
+      expect(o).toMatchObject({
+        ok: false,
+        message: 'The long run day must be one of the available days.',
+      });
+    }
+  });
+
+  it('shows the earliest sensible start as unavailable when the engine rejects it too', () => {
+    const d = { ...base, race: { ...base.race, date: '2028-01-01' } } as SetupDraft;
+    const suggested = startOptions(d, '2026-12-10')[3]?.date;
+    engine.fail = (r) => (r.startDate === suggested ? new PlanTooShortError(11, 12) : undefined);
+    const extra = startOptions(d, '2026-12-10')[3];
+    expect(extra).toMatchObject({ label: 'Earliest sensible start', ok: false });
   });
 });
 

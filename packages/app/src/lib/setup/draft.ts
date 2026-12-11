@@ -137,6 +137,16 @@ function fitnessFrom(f: SetupDraft['fitness']): Fitness {
   };
 }
 
+function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
+  if (need(s?.mode, 'strength') === 'off') {
+    return { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' };
+  }
+  const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');
+  const availableDays = need(s?.availableDays, 'strength');
+  if (availableDays.length < sessionsPerWeek) throw new IncompleteDraftError('strength');
+  return { enabled: true, sessionsPerWeek, availableDays, legDay: need(s?.legDay, 'strength') };
+}
+
 export function draftToRequest(d: SetupDraft): PlanRequest {
   const kind = need(d.kind, 'kind');
   const withKind = kindFields(d, kind);
@@ -154,16 +164,7 @@ export function draftToRequest(d: SetupDraft): PlanRequest {
 
   const startDate = need(d.startDate, 'start');
 
-  const s = d.strength;
-  const strength: StrengthPrefs =
-    need(s?.mode, 'strength') === 'off'
-      ? { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' }
-      : {
-          enabled: true,
-          sessionsPerWeek: need(s?.sessionsPerWeek, 'strength'),
-          availableDays: need(s?.availableDays, 'strength'),
-          legDay: need(s?.legDay, 'strength'),
-        };
+  const strength = strengthFrom(d.strength);
   const style = need(d.style, 'style');
 
   return withKind({

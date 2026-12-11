@@ -208,7 +208,7 @@ describe('stepValid', () => {
     const checklist = {
       mode: 'checklist',
       sessionsPerWeek: 2,
-      availableDays: ['wed'],
+      availableDays: ['wed', 'sat'],
       legDay: 'withHardRuns',
     } as const;
     expect(stepValid({ ...race, strength: checklist }, 'strength')).toBe(true);
@@ -219,6 +219,19 @@ describe('stepValid', () => {
       false,
     );
     expect(stepValid({ ...race, strength: omit(checklist, 'legDay') }, 'strength')).toBe(false);
+  });
+
+  it('needs at least as many strength days as sessions per week', () => {
+    const checklist = {
+      mode: 'checklist',
+      sessionsPerWeek: 2,
+      availableDays: ['wed'],
+      legDay: 'withHardRuns',
+    } as const;
+    expect(stepValid({ ...race, strength: checklist }, 'strength')).toBe(false);
+    expect(stepValid({ ...race, strength: { ...checklist, sessionsPerWeek: 1 } }, 'strength')).toBe(
+      true,
+    );
   });
 
   it('needs both style fields on the style step', () => {
@@ -272,7 +285,7 @@ describe('firstIncomplete', () => {
         strength: {
           mode: 'checklist',
           sessionsPerWeek: 2,
-          availableDays: ['wed'],
+          availableDays: ['wed', 'sat'],
           legDay: 'withHardRuns',
         },
       };

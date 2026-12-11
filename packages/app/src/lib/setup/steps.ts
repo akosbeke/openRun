@@ -31,10 +31,11 @@ function fitnessValid(f: SetupDraft['fitness']): boolean {
 
 function strengthValid(s: SetupDraft['strength']): boolean {
   if (s?.mode === 'off') return true;
+  const sessions = s?.sessionsPerWeek ?? 0;
   return (
     s?.mode === 'checklist' &&
-    (s.sessionsPerWeek ?? 0) >= 1 &&
-    (s.availableDays?.length ?? 0) >= 1 &&
+    sessions >= 1 &&
+    (s.availableDays?.length ?? 0) >= sessions &&
     s.legDay !== undefined
   );
 }

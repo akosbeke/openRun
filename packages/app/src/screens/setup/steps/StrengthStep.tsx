@@ -12,6 +12,7 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
   const checklist = strength?.mode === 'checklist';
   const days = strength?.availableDays ?? [];
   const legDay = strength?.legDay ?? 'withHardRuns';
+  const sessions = strength?.sessionsPerWeek ?? START_SESSIONS;
   const set = (patch: Partial<StrengthPrefs>) =>
     update({ strength: { ...strength, mode: 'checklist', ...patch } });
 
@@ -55,7 +56,7 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
         <>
           <Stepper
             label="Sessions per week"
-            value={strength.sessionsPerWeek ?? START_SESSIONS}
+            value={sessions}
             min={1}
             max={4}
             decreaseLabel="Fewer sessions"
@@ -67,6 +68,12 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
             selected={days}
             onToggle={(day: Weekday) => set({ availableDays: toggleDay(days, day) })}
           />
+          {days.length > 0 && sessions > days.length && (
+            <p role="status" className="setup-hint">
+              {sessions} sessions need {sessions} days, and you picked {days.length}. Add a day or
+              lift less often.
+            </p>
+          )}
           <ChoiceGroup label="Leg day goes">
             <ChoiceRow
               variant="line"

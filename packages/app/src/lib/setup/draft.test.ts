@@ -218,6 +218,13 @@ describe('draftToRequest', () => {
     );
   });
 
+  it('reports the strength step when a checklist has fewer days than sessions', () => {
+    const strength = { ...benchmarkDraft.strength, availableDays: ['wed'] } as const;
+    expect(() => draftToRequest({ ...benchmarkDraft, strength })).toThrow(
+      expect.objectContaining({ step: 'strength' }),
+    );
+  });
+
   it('reports the you step when the level is missing', () => {
     expect(() => draftToRequest({ ...benchmarkDraft, you: { injuryHistory: false } })).toThrow(
       expect.objectContaining({ step: 'you' }),

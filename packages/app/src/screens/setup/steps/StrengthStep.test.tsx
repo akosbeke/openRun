@@ -38,15 +38,30 @@ describe('StrengthStep', () => {
     expect(row.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('enables Continue once strength days are picked', () => {
+  it('enables Continue once enough strength days are picked', () => {
     const { draft } = renderStep('strength', { kind: 'race' });
+    press(/^Checklist/);
+    const days = within(screen.getByRole('group', { name: 'Days you can lift' }));
+    fireEvent.click(days.getByRole('button', { name: 'Tuesday' }));
+    fireEvent.click(days.getByRole('button', { name: 'Friday' }));
+    expect(draft().strength?.availableDays).toEqual(['tue', 'fri']);
+    expect(isDisabled(continueButton())).toBe(false);
+  });
+
+  it('notes and blocks Continue when sessions per week exceed the strength days', () => {
+    renderStep('strength', { kind: 'race' });
     press(/^Checklist/);
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Days you can lift' })).getByRole('button', {
         name: 'Tuesday',
       }),
     );
-    expect(draft().strength?.availableDays).toEqual(['tue']);
+    expect(
+      screen.getByText('2 sessions need 2 days, and you picked 1. Add a day or lift less often.'),
+    ).toBeTruthy();
+    expect(isDisabled(continueButton())).toBe(true);
+    press('Fewer sessions');
+    expect(screen.queryByText(/sessions need/)).toBeNull();
     expect(isDisabled(continueButton())).toBe(false);
   });
 
