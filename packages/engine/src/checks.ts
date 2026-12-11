@@ -1,7 +1,8 @@
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
-import { PlanInvariantError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
+import { checkRecords, runDaysOn, sameRunDays } from './records.js';
 import { sessionId } from './steps.js';
 import {
   CHECK_TOLERANCE,
@@ -52,6 +53,7 @@ export const RULES = [
   'qualityFlag',
   'recoveryEffort',
   'adjustment',
+  'records',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
@@ -70,7 +72,7 @@ const isHard = (s: Session): boolean =>
   s.kind === 'tuneUp' ||
   (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
 // An adjusted week is neither a load to grow from nor part of a loaded streak
-const isLoaded = (w: Week): boolean =>
+export const isLoaded = (w: Week): boolean =>
   LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
 const isLowerStrength = (s: Session): s is StrengthSession =>
   s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
@@ -131,6 +133,16 @@ const checkAdjustment: Check = (plan) => {
     if (w.adjustment !== undefined && !ADJUSTMENTS.includes(w.adjustment)) {
       fail('adjustment', w.index, `unknown adjustment ${JSON.stringify(w.adjustment)}`);
     }
+  }
+};
+
+// The shape rules live in records.ts as request errors; here they become a failed plan rule
+const checkRecordsRule: Check = (plan) => {
+  try {
+    checkRecords(plan);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) fail('records', PLAN_WIDE, `${e.field} ${e.message}`);
+    throw e;
   }
 };
 
@@ -421,10 +433,13 @@ const findStrengthGap: Finder = (plan) => {
   return violations;
 };
 
-const findUnavailableRuns: Finder = (plan) => {
-  const { availableDays } = plan.request.runner;
-  return allSessions(plan)
-    .filter(({ session }) => isRun(session) && !availableDays.includes(weekdayOf(session.date)))
+const findUnavailableRuns: Finder = (plan) =>
+  allSessions(plan)
+    .filter(
+      ({ week, session }) =>
+        isRun(session) &&
+        !runDaysOn(plan, week.startDate).availableDays.includes(weekdayOf(session.date)),
+    )
     .map(({ week, session }) => ({
       week,
       detail: `run ${session.id} is on ${weekdayOf(session.date)}`,
@@ -434,15 +449,14 @@ const findUnavailableRuns: Finder = (plan) => {
         params: { week: week.index, date: session.date },
       },
     }));
-};
 
 const checkQualityAdjacent = strictCheck('qualityAdjacent', findQualityAdjacent);
 const checkStrengthGap = strictCheck('strengthGap', findStrengthGap);
 const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
 
 const checkRunsPerWeek: Check = (plan) => {
-  const { runsPerWeek } = plan.request.runner;
   for (const w of plan.weeks) {
+    const { runsPerWeek } = runDaysOn(plan, w.startDate);
     if (runsOf(w).length > runsPerWeek) {
       fail('runsPerWeek', w.index, `${runsOf(w).length} runs, limit ${runsPerWeek}`);
     }
@@ -479,17 +493,21 @@ const checkTaper: Check = (plan) => {
   }
   if (!reference || unreferenced) return;
   const ref = reference.plannedDurationS;
+  const referenceDays = runDaysOn(plan, reference.startDate);
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
     if (w.adjustment !== undefined) return;
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
-      // A week that loses run days to the pre-race rest days has the factor as a ceiling only
+      // A week that loses run days to the pre-race rest days, or runs on other days than the
+      // reference week, has the factor as a ceiling only
       const request = plan.request;
+      const days = runDaysOn(plan, w.startDate);
       const restsTaken =
-        request.kind === 'race' &&
-        restsBeforeRace(request.race.date, request.runner.availableDays, w.startDate);
+        (request.kind === 'race' &&
+          restsBeforeRace(request.race.date, days.availableDays, w.startDate)) ||
+        !sameRunDays(days, referenceDays);
       const off = restsTaken
         ? w.plannedDurationS - expected
         : Math.abs(w.plannedDurationS - expected);
@@ -548,6 +566,7 @@ const checkHardStepTargets: Check = (plan) => {
 
 const CHECKS: Record<Rule, Check> = {
   adjustment: checkAdjustment,
+  records: checkRecordsRule,
   dates: checkDates,
   phaseTiling: checkPhaseTiling,
   plannedDuration: checkPlannedDuration,

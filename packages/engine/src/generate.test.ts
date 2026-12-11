@@ -35,6 +35,7 @@ import type {
   IsoDate,
   Level,
   PhaseName,
+  Plan,
   PlanRequest,
   Reason,
   RunSession,
@@ -1557,5 +1558,53 @@ describe('generatePlan for plans without a race', () => {
         expect(s.intensity).toBe('light');
       }
     });
+  });
+});
+
+describe('generateWithHorizon options', () => {
+  const half: RaceRequest = {
+    ...bench,
+    race: { date: '2027-03-21', distance: 'half', elevation: 'flat' },
+  };
+  const onDays = (availableDays: Weekday[], longRunDay: Weekday): RaceRequest => ({
+    ...half,
+    runner: { ...half.runner, runsPerWeek: availableDays.length, availableDays, longRunDay },
+  });
+  const weekOf = (plan: Plan, index: number): Week => {
+    const w = plan.weeks.find((x) => x.index === index);
+    if (!w) throw new Error(`no week ${index}`);
+    return w;
+  };
+  const isHard = (s: Session): boolean =>
+    s.kind === 'run' && ['long', 'quality'].includes(getTemplate(s.templateId).role);
+
+  it('keeps a hard Monday off a week whose previous Sunday is hard', () => {
+    const request = onDays(['mon', 'tue', 'thu', 'sat'], 'sat');
+    const hardMonday = (w: Week): boolean =>
+      w.sessions.some((s) => s.date === w.startDate && isHard(s));
+    expect(hardMonday(weekOf(generatePlan(request), 9))).toBe(true);
+    const plan = generateWithHorizon(request, undefined, {
+      previousSunday: (i) => (i === 9 ? 'long' : undefined),
+    });
+    expect(hardMonday(weekOf(plan, 9))).toBe(false);
+  });
+
+  it('caps a week at its ceiling and lets later weeks follow the capped week', () => {
+    const request = onDays(['mon', 'tue', 'thu', 'fri', 'sun'], 'sun');
+    const free = generatePlan(request);
+    const ceilingS = 200 * 60;
+    expect(weekOf(free, 9).plannedDurationS).toBeGreaterThan(ceilingS * 1.2);
+    const plan = generateWithHorizon(request, undefined, {
+      ceilingS: (i) => (i >= 9 ? ceilingS : undefined),
+    });
+    for (const w of plan.weeks.filter((x) => x.index < 9)) {
+      expect(w).toEqual(weekOf(free, w.index));
+    }
+    for (const w of plan.weeks.filter((x) => x.index >= 9)) {
+      expect(w.plannedDurationS).toBeLessThanOrEqual(ceilingS + 300);
+    }
+    // The cutback and the taper take their factors from the capped weeks
+    expect(weekOf(plan, 12).plannedDurationS).toBeLessThan(weekOf(plan, 11).plannedDurationS);
+    expect(weekOf(plan, 16).plannedDurationS).toBeLessThan(weekOf(free, 16).plannedDurationS);
   });
 });

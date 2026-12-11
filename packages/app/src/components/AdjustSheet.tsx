@@ -11,7 +11,8 @@ export const AdjustSheet: FC<{
   onAway: () => void;
   onEase: () => void;
   onTuneUp: () => void;
-}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp }) => {
+  onDays: () => void;
+}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp, onDays }) => {
   // A run/walk plan has no paces to recalibrate
   const raceTime: Option[] =
     plan.request.kind === 'runWalk'
@@ -38,7 +39,11 @@ export const AdjustSheet: FC<{
         : { note: 'Only for plans with a goal race.' }),
     },
     ...raceTime,
-    { title: 'Change running days', desc: 'Available days, long-run day, runs per week.' },
+    {
+      title: 'Change running days',
+      desc: 'Available days, long-run day, runs per week.',
+      onSelect: onDays,
+    },
     { title: 'Volume and difficulty', desc: 'Steady or progressive, comfortable to challenging.' },
     { title: 'Strength setup', desc: 'Sessions per week, leg-day placement, openGym.' },
   ];

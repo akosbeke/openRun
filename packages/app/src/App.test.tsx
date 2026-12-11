@@ -182,10 +182,13 @@ describe('App', () => {
     storeBrokenPlan();
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
-      ...requestToDraft(fixture('benchmark').request),
-      mode: 'first',
-    });
+    // Setup saves its mode in an effect that can run after the notice appears
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
+        ...requestToDraft(fixture('benchmark').request),
+        mode: 'first',
+      }),
+    );
     const race = await screen.findByRole('button', { name: /Train for a race/ });
     expect(race.getAttribute('aria-pressed')).toBe('true');
   });
@@ -446,6 +449,32 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
     expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
   });
+  it('undoing a days change from Plan history restores the plan without a days record', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change running days/ }));
+    const available = within(screen.getByRole('group', { name: 'Days you can run' }));
+    fireEvent.click(available.getByRole('button', { name: 'Wednesday' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Proposed change' })).getByRole('button', {
+        name: 'Apply',
+      }),
+    );
+    const saved = () =>
+      JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+        plan: Plan;
+        history: unknown[];
+      };
+    expect(saved().plan.adjustments).toEqual([expect.objectContaining({ kind: 'days' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(saved().plan).toEqual(fixturePlans.benchmark);
+    expect(saved().plan.adjustments).toBeUndefined();
+    expect(saved().history).toEqual([]);
+  });
+
   it('applies an updated race time from Plan and saves it with a History entry', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

@@ -72,6 +72,13 @@ type RecoveryRequest = Extract<PlanRequest, { kind: 'recovery' }>;
 type Roles = Record<Weekday, Role>;
 type PlanPhase = Plan['phases'][number];
 
+export interface GenerateOptions {
+  // Caps a loaded week's run budget, by week index; cutback and taper weeks follow the capped weeks
+  readonly ceilingS?: (weekIndex: number) => number | undefined;
+  // The role of the Sunday before a week, by week index, in place of the previous week's
+  readonly previousSunday?: (weekIndex: number) => Role | undefined;
+}
+
 export interface WeekFrame {
   index: number;
   startDate: IsoDate;
@@ -228,11 +235,14 @@ export function layoutFrame(
   const open = runner.availableDays.filter((d) => fixed[d] !== 'rest' && fixed[d] !== 'race');
   const hasRace = Object.values(fixed).includes('race');
   // The rest days before an early-week race spill into the week before it and may take the long-run
-  // day; the long run then moves to the first open day
+  // day; the long run then moves to the first open day. So does a Monday long run after a hard
+  // Sunday, which only a regeneration on new days can leave before a week.
+  const afterHardSunday = previousSunday !== undefined && isHardRole(previousSunday);
+  const blocked = (d: Weekday) => fixed[d] !== undefined || (afterHardSunday && d === 'mon');
   const longRunDay =
-    hasRace || fixed[runner.longRunDay] === undefined
+    hasRace || !blocked(runner.longRunDay)
       ? runner.longRunDay
-      : (open.find((d) => fixed[d] === undefined) ?? runner.longRunDay);
+      : (open.find((d) => !blocked(d)) ?? runner.longRunDay);
   const planned = Math.min(maxRuns(req), open.length + (hasRace ? 1 : 0));
   const runs = volume
     ? runsThatFit(volume, planned, fixed, MIN_EASY_RUN_S[runner.level], trialS)
@@ -719,7 +729,11 @@ function buildWeeks(
   frames: readonly WeekFrame[],
   timeTrials: ReadonlyMap<number, Reason>,
   leadIn: { start: IsoDate; end: IsoDate } | undefined,
-  { race, ceilingM = Infinity }: { race?: RaceSession; ceilingM?: number } = {},
+  {
+    race,
+    ceilingM = Infinity,
+    previousSunday,
+  }: { race?: RaceSession; ceilingM?: number } & Pick<GenerateOptions, 'previousSunday'> = {},
 ): { weeks: Week[]; runReasons: Reason[]; strengthReasons: Reason[] } {
   const history: History = { quality: [], long: [] };
   const runWeeks = frames.map((frame) => ({
@@ -737,7 +751,7 @@ function buildWeeks(
     const strength = placeStrength({
       roles,
       // Week 1 has no previous run week; the lead-in never holds a long run, so nothing precedes it
-      prevWeekLastRole: runWeeks[i - 1]?.roles.sun,
+      prevWeekLastRole: previousSunday?.(frame.index) ?? runWeeks[i - 1]?.roles.sun,
       nextWeekFirstHard: firstHard(runWeeks[i + 1]?.roles),
       prefs: {
         ...req.strength,
@@ -816,7 +830,7 @@ function trialFitter(
   };
 }
 
-function generateRacePlan(req: RaceRequest): Plan {
+function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const canRun = req.runner.canRunContinuouslyMinutes;
@@ -859,7 +873,7 @@ function generateRacePlan(req: RaceRequest): Plan {
       weekPhases[i] as PhaseName,
       runsVolume,
       i === last,
-      frames.at(-1)?.roles.sun,
+      options.previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun,
     );
     frames.push(laid.frame);
     layoutReasons.push(...laid.reasons);
@@ -890,6 +904,7 @@ function generateRacePlan(req: RaceRequest): Plan {
     ...(lastRunWalk ? {} : longestRunS(req, conversionPace)),
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, LEVEL_LIMITS[req.runner.level].maxQuality),
+    weekCeilingS: (i) => options.ceilingS?.(i + offset + 1),
   });
   if (curve.some((w) => w.limitedByRuns)) {
     layoutReasons.push({
@@ -916,7 +931,7 @@ function generateRacePlan(req: RaceRequest): Plan {
     frames,
     timeTrials,
     leadIn,
-    { race },
+    { race, ...options },
   );
   const plan: Plan = {
     engineVersion: ENGINE_VERSION,
@@ -952,6 +967,7 @@ function layoutWeeks(
   weekStarts: readonly IsoDate[],
   phase: PhaseName,
   volumes: readonly (WeekVolume | undefined)[],
+  { previousSunday }: Pick<GenerateOptions, 'previousSunday'>,
   layout: (
     laid: (
       options?: { quality?: number; trialS?: number },
@@ -964,10 +980,10 @@ function layoutWeeks(
   const reasons: Reason[] = [];
   weekStarts.forEach((start, i) => {
     const volume = volumes[i];
-    const previousSunday = frames.at(-1)?.roles.sun;
+    const sunday = previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun;
     const result = layout(
       (options, override) =>
-        layoutFrame(req, start, i + 1, phase, override ?? volume, false, previousSunday, options),
+        layoutFrame(req, start, i + 1, phase, override ?? volume, false, sunday, options),
       volume,
     );
     frames.push(result.frame);
@@ -976,12 +992,12 @@ function layoutWeeks(
   return { frames, reasons };
 }
 
-function generateRunWalkPlan(req: RunWalkRequest): Plan {
+function generateRunWalkPlan(req: RunWalkRequest, options: GenerateOptions): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const weeks = RUN_WALK_TABLE.length - runWalkStartIndex(req.runner.canRunContinuouslyMinutes);
   const { leadIn, weekStarts } = calendarOf(req.startDate, weeks);
-  const { frames, reasons } = layoutWeeks(req, weekStarts, 'runWalk', []);
-  const built = buildWeeks(req, profile, frames, new Map(), leadIn);
+  const { frames, reasons } = layoutWeeks(req, weekStarts, 'runWalk', [], options);
+  const built = buildWeeks(req, profile, frames, new Map(), leadIn, options);
   const lastStart = weekStarts.at(-1) as IsoDate;
   const plan: Plan = {
     engineVersion: ENGINE_VERSION,
@@ -1009,7 +1025,11 @@ function generateRunWalkPlan(req: RunWalkRequest): Plan {
   return plan;
 }
 
-function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): Plan {
+function generateBasePlan(
+  req: BaseRequest,
+  horizonWeeks: number | undefined,
+  options: GenerateOptions,
+): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const weeks = horizonWeeks ?? req.base.weeks ?? BASE_OPEN_ENDED_WEEKS;
@@ -1034,6 +1054,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
     ...longestRunS(req, conversionPace),
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, 0),
+    weekCeilingS: (i) => options.ceilingS?.(i + 1),
   });
   const reasons: Reason[] = [...stated.reasons];
   if (curve.some((w) => w.limitedByRuns)) {
@@ -1050,7 +1071,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
   const floorS = MIN_EASY_RUN_S[req.runner.level];
   const shareCap = LEVEL_LIMITS[req.runner.level].longRunShareCap;
   const timeTrials = new Map<number, Reason>();
-  const laid = layoutWeeks(req, weekStarts, 'base', curve, (layout, volume) => {
+  const laid = layoutWeeks(req, weekStarts, 'base', curve, options, (layout, volume) => {
     if (!volume?.isCutback) return layout();
     const longFloorS = Math.min(volume.longRunS, floorS);
     if (trialS + longFloorS <= volume.targetS) {
@@ -1073,6 +1094,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
   });
   const built = buildWeeks(req, profile, laid.frames, timeTrials, leadIn, {
     ceilingM: (ceilingS / conversionPace) * 1000,
+    ...options,
   });
   const plan: Plan = {
     engineVersion: ENGINE_VERSION,
@@ -1094,7 +1116,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
   return plan;
 }
 
-function generateRecoveryPlan(req: RecoveryRequest): Plan {
+function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const distance = nearestStandard(req.recoveringFrom.distance);
@@ -1123,8 +1145,8 @@ function generateRecoveryPlan(req: RecoveryRequest): Plan {
       targetS: (volume.targetS * (WEEKDAYS.length - restDays)) / WEEKDAYS.length,
     };
   });
-  const laid = layoutWeeks(req, weekStarts, 'recovery', volumes);
-  const built = buildWeeks(req, profile, laid.frames, new Map(), leadIn);
+  const laid = layoutWeeks(req, weekStarts, 'recovery', volumes, options);
+  const built = buildWeeks(req, profile, laid.frames, new Map(), leadIn, options);
   const plan: Plan = {
     engineVersion: ENGINE_VERSION,
     request: req,
@@ -1145,8 +1167,13 @@ function generateRecoveryPlan(req: RecoveryRequest): Plan {
   return plan;
 }
 
-// `horizonWeeks` sets the length of a base plan; extendPlan uses it to add weeks
-export function generateWithHorizon(request: unknown, horizonWeeks?: number): Plan {
+// `horizonWeeks` sets the length of a base plan; extendPlan uses it to add weeks. `options` let a
+// regeneration continue from the weeks it keeps.
+export function generateWithHorizon(
+  request: unknown,
+  horizonWeeks?: number,
+  options: GenerateOptions = {},
+): Plan {
   const req = validateRequest(request);
   if (
     horizonWeeks !== undefined &&
@@ -1159,13 +1186,13 @@ export function generateWithHorizon(request: unknown, horizonWeeks?: number): Pl
   }
   switch (req.kind) {
     case 'race':
-      return generateRacePlan(req);
+      return generateRacePlan(req, options);
     case 'runWalk':
-      return generateRunWalkPlan(req);
+      return generateRunWalkPlan(req, options);
     case 'base':
-      return generateBasePlan(req, horizonWeeks);
+      return generateBasePlan(req, horizonWeeks, options);
     case 'recovery':
-      return generateRecoveryPlan(req);
+      return generateRecoveryPlan(req, options);
   }
 }
 

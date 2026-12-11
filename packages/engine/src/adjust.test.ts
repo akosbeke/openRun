@@ -282,6 +282,24 @@ describe('goAway', () => {
   const away = (start: IsoDate, end: IsoDate, running: Trip['running'] = 'none') =>
     goAway(plan, { start, end, running }, today).proposed;
 
+  it('refuses a trip with an unknown field as an invalid request', () => {
+    const trip = { start: '2026-12-24', end: '2026-12-28', running: 'none', note: 'x' };
+    expect(() => goAway(plan, trip as never, today)).toThrow(
+      expect.objectContaining({ name: 'InvalidRequestError', field: 'trip.note' }),
+    );
+  });
+
+  it('records the trip, and a second trip appends', () => {
+    const first: Trip = { start: '2026-12-22', end: '2026-12-24', running: 'none' };
+    const second: Trip = { start: '2027-01-05', end: '2027-01-06', running: 'easy' };
+    const once = goAway(plan, first, today).proposed;
+    expect(once.adjustments).toEqual([{ kind: 'away', trip: first }]);
+    expect(goAway(once, second, today).proposed.adjustments).toEqual([
+      { kind: 'away', trip: first },
+      { kind: 'away', trip: second },
+    ]);
+  });
+
   it('refuses a trip that includes a tune-up race', () => {
     expect(() =>
       goAway(tunedPlan, { start: '2026-12-24', end: '2026-12-28', running: 'none' }, today),
@@ -617,6 +635,18 @@ describe('easeOff', () => {
         st === undefined || (st.target.pace === undefined && st.target.paceCeiling === undefined),
     );
   const week5: Reason = { code: 'EASING', params: { week: 5 } };
+
+  it('refuses a window with an unknown field as an invalid request', () => {
+    const window = { start: '2026-12-21', days: 3, note: 'x' };
+    expect(() => easeOff(plan, window as never, today)).toThrow(
+      expect.objectContaining({ name: 'InvalidRequestError', field: 'window.note' }),
+    );
+  });
+
+  it('records the window', () => {
+    const window: EaseWindow = { start: '2026-12-21', days: 3 };
+    expect(easeOff(plan, window, today).proposed.adjustments).toEqual([{ kind: 'easing', window }]);
+  });
 
   it('leaves a tune-up race inside the window untouched', () => {
     const { proposed } = easeOff(tunedPlan, { start: '2026-12-21', days: 7 }, today);

@@ -19,16 +19,22 @@ import {
 } from './tables.js';
 import type {
   Adjustment,
+  EaseWindow,
   IsoDate,
   Plan,
+  PlanRecord,
   Proposal,
   Reason,
   RunSession,
   Session,
   Step,
   StrengthSession,
+  Trip,
   Week,
 } from './types.js';
+import { object } from './validate.js';
+
+export type { EaseWindow, Trip } from './types.js';
 
 export const isHard = (s: RunSession): boolean => s.quality;
 export const isLongRun = (s: RunSession): boolean => getTemplate(s.templateId).role === 'long';
@@ -141,16 +147,8 @@ export function rebuiltWeek(
   };
 }
 
-export type Trip = {
-  readonly start: IsoDate;
-  readonly end: IsoDate;
-  readonly running: 'none' | 'easy';
-};
-
 function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
-  if (typeof trip !== 'object' || trip === null) {
-    throw new InvalidRequestError('trip', 'must be an object');
-  }
+  object(trip, 'trip', ['start', 'end', 'running']);
   const start = isoDate(trip.start, 'trip.start');
   const end = isoDate(trip.end, 'trip.end');
   isoDate(today, 'today');
@@ -175,17 +173,48 @@ function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   if (tuneUp) throw new InvalidRequestError('trip', 'must not include a tune-up race');
 }
 
-export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
-  checkedInput(plan);
-  checkedTrip(plan, trip, today);
-  const { start, running } = trip;
+// The trip's end clamped to the plan, and the return ramp that follows it
+function tripRamp(plan: Plan, trip: Trip) {
   const end = trip.end < lastDay(plan) ? trip.end : lastDay(plan);
-  const tripDays = daysBetween(start, end) + 1;
-  const daysOff = running === 'none' ? tripDays : Math.ceil(tripDays / 2);
+  const tripDays = daysBetween(trip.start, end) + 1;
+  const daysOff = trip.running === 'none' ? tripDays : Math.ceil(tripDays / 2);
   const band = RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
   if (!band) throw new EngineError(`No return ramp band for ${daysOff} days off`);
   const ramp = plan.request.kind === 'runWalk' ? undefined : band;
-  const rampDays = 7 * (ramp?.weeks?.length ?? 0);
+  return { end, ramp, rampDays: 7 * (ramp?.weeks?.length ?? 0) };
+}
+
+// The last day a trip changes: the end of its return ramp
+export function tripReach(plan: Plan, trip: Trip): IsoDate {
+  const { end, rampDays } = tripRamp(plan, trip);
+  return addDays(end, rampDays);
+}
+
+export const easingEnd = (window: EaseWindow): IsoDate => addDays(window.start, window.days - 1);
+
+const appended = (plan: Plan, record: PlanRecord): readonly PlanRecord[] => [
+  ...(plan.adjustments ?? []),
+  record,
+];
+
+export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
+  checkedInput(plan);
+  checkedTrip(plan, trip, today);
+  const proposed = applyTrip(plan, trip);
+  return checkedProposal(plan, {
+    ...proposed,
+    adjustments: appended(plan, { kind: 'away', trip }),
+  });
+}
+
+// Changes only the days `within` accepts; also replays a recorded trip
+export function applyTrip(
+  plan: Plan,
+  trip: Trip,
+  within: (date: IsoDate) => boolean = () => true,
+): Plan {
+  const { start, running } = trip;
+  const { end, ramp, rampDays } = tripRamp(plan, trip);
   const inTrip = (date: IsoDate): boolean => date >= start && date <= end;
   const dayBack = (date: IsoDate): number => daysBetween(end, date);
   const inRamp = (date: IsoDate): boolean => dayBack(date) >= 1 && dayBack(date) <= rampDays;
@@ -223,7 +252,7 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
     const awayEasy: Reason = { code: 'AWAY_EASY', params: { week: w.index } };
     const back: Reason = { code: 'RETURN', params: { week: w.index } };
     const runs = w.sessions.flatMap((s): Session[] => {
-      if (s.kind !== 'run') return [s];
+      if (s.kind !== 'run' || !within(s.date)) return [s];
       if (inTrip(s.date)) return running === 'none' ? [] : [awayRun(s, awayEasy)];
       const factor = rampable ? rampFactor(s) : undefined;
       return [
@@ -234,23 +263,18 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
       runs.filter((s) => !w.sessions.includes(s) && !inTrip(s.date)).map((s) => s.date),
     );
     const sessions = runs.flatMap((s): Session[] => {
-      if (s.kind !== 'strength') return [s];
+      if (s.kind !== 'strength' || !within(s.date)) return [s];
       if (inTrip(s.date)) return [];
       return [easedDays.has(s.date) ? easedStrength(s, back) : s];
     });
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, adjustment);
   };
 
-  const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
-  return checkedProposal(plan, proposed);
+  return { ...plan, weeks: plan.weeks.map(adjusted) };
 }
 
-export type EaseWindow = { readonly start: IsoDate; readonly days: number };
-
 function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
-  if (typeof window !== 'object' || window === null) {
-    throw new InvalidRequestError('window', 'must be an object');
-  }
+  object(window, 'window', ['start', 'days']);
   const start = isoDate(window.start, 'window.start');
   isoDate(today, 'today');
   if (
@@ -272,8 +296,21 @@ function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
 export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposal {
   checkedInput(plan);
   checkedWindow(plan, window, today);
+  const proposed = applyEasing(plan, window);
+  return checkedProposal(plan, {
+    ...proposed,
+    adjustments: appended(plan, { kind: 'easing', window }),
+  });
+}
+
+// Changes only the days `within` accepts; also replays a recorded easing
+export function applyEasing(
+  plan: Plan,
+  window: EaseWindow,
+  within: (date: IsoDate) => boolean = () => true,
+): Plan {
   const { start } = window;
-  const end = addDays(start, window.days - 1);
+  const end = easingEnd(window);
   const inWindow = (date: IsoDate): boolean => date >= start && date <= end;
 
   const easedRun = (s: RunSession, reason: Reason): RunSession => {
@@ -291,13 +328,12 @@ export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposa
     if (start > last || end < w.startDate) return w;
     const reason: Reason = { code: 'EASING', params: { week: w.index } };
     const sessions = w.sessions.map((s): Session => {
-      if (!inWindow(s.date)) return s;
+      if (!inWindow(s.date) || !within(s.date)) return s;
       if (s.kind === 'run') return easedRun(s, reason);
       return s.kind === 'strength' ? easedStrength(s, reason) : s;
     });
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'easing');
   };
 
-  const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
-  return checkedProposal(plan, proposed);
+  return { ...plan, weeks: plan.weeks.map(adjusted) };
 }

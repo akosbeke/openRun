@@ -1,9 +1,10 @@
 import { checkPlan } from './checks.js';
-import { addDays } from './dates.js';
+import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { rebuiltWeek } from './adjust.js';
+import { easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan } from './generate.js';
+import { getTemplate } from './library.js';
 import { weekOfReason } from './reasons.js';
 import {
   diffPlans,
@@ -13,6 +14,7 @@ import {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
+import { LEVEL_LIMITS, LOADED_PHASES } from './tables.js';
 import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
@@ -20,6 +22,7 @@ import type {
   Plan,
   PlanRequest,
   Reason,
+  RunDays,
   RunSession,
   Session,
   TuneUpSession,
@@ -158,6 +161,14 @@ describe('regenerateFrom', () => {
     expect(dates.every((d) => d >= '2026-12-07')).toBe(true);
   });
 
+  it('refuses a days change that starts before the plan', () => {
+    expect(() =>
+      regenerateFrom(benchPlan, '2026-11-16', {
+        days: { availableDays: ['tue', 'thu', 'sat'], longRunDay: 'sat', runsPerWeek: 3 },
+      }),
+    ).toThrow(expect.objectContaining({ field: 'fromDate', message: 'must fall within the plan' }));
+  });
+
   it('ignores a tampered profile conversion pace', () => {
     const tampered = { ...benchPlan, profile: { ...benchPlan.profile, conversionPace: 0.001 } };
     const plan = regenerateFrom(tampered, '2026-12-21', { fitness: bench.fitness });
@@ -169,12 +180,6 @@ describe('regenerateFrom', () => {
     const e = errorOf(() => regenerateFrom(benchPlan, '2026-12-21', undefined as never));
     expect(e).toBeInstanceOf(InvalidRequestError);
     expect((e as InvalidRequestError).field).toBe('changes');
-  });
-
-  it('refuses a run/walk plan, which has no paces to change', () => {
-    const plan = generatePlan(runWalkRequest());
-    const e = errorOf(() => regenerateFrom(plan, plan.weeks[2]?.startDate ?? '', {}));
-    expect((e as InvalidRequestError).field).toBe('kind');
   });
 
   it('rejects a date that is not a real date', () => {
@@ -523,7 +528,7 @@ describe('repeatWeek', () => {
 
   it('leaves a repeated plan out of regeneration with a typed error', () => {
     const e = errorOf(() => regenerateFrom(proposed, week(proposed, 4).startDate, {}));
-    expect((e as InvalidRequestError).field).toBe('kind');
+    expect((e as InvalidRequestError).field).toBe('plan.weeks');
   });
 
   it.each(['0x1', ' 1', '1e0', ''])('rejects a session id ending in %j', (suffix) => {
@@ -902,5 +907,270 @@ describe('operations over generated plans', () => {
     if (plan.openEnded) {
       assertOk(name, 'extendPlan', () => extendPlan(extendPlan(plan).proposed).proposed);
     }
+  });
+});
+
+describe('regenerating weeks after a trip or easing was recorded', () => {
+  const result = { distanceM: 5000, timeS: 1410, date: '2026-12-17' };
+  const today = '2026-12-01';
+  const runsOn = (p: Plan, from: IsoDate, to: IsoDate): RunSession[] =>
+    p.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && s.date >= from && s.date <= to);
+  const paceless = (s: RunSession): boolean =>
+    [s.warmup, s.cooldown, ...s.blocks.flatMap((b) => b.steps)].every(
+      (st) => st === undefined || st.target.pace === undefined,
+    );
+
+  it('recalibrate keeps a future trip', () => {
+    const trip = { start: '2026-12-28', end: '2027-01-01', running: 'none' } as const;
+    const tripped = goAway(benchPlan, trip, today).proposed;
+    const { proposed } = recalibrate(tripped, result, today);
+    expect(runsOn(proposed, trip.start, trip.end)).toEqual([]);
+    expect(week(proposed, 7).adjustment).toBe('return');
+    expect(proposed.adjustments).toEqual([{ kind: 'away', trip }]);
+  });
+
+  it('recalibrate keeps a future easing', () => {
+    const hard = runsOn(benchPlan, '2026-12-28', '2027-01-03').find((r) => r.quality);
+    if (!hard) throw new Error('no hard run in week 6');
+    expect(paceless(hard)).toBe(false);
+    const eased = easeOff(benchPlan, { start: hard.date, days: 3 }, today).proposed;
+    const { proposed } = recalibrate(eased, result, today);
+    expect(runsOn(proposed, hard.date, hard.date).every(paceless)).toBe(true);
+    expect(proposed.adjustments).toEqual(eased.adjustments);
+  });
+
+  it('a trip just before the regenerated weeks has its return ramp re-applied inside them', () => {
+    const tripped = goAway(
+      benchPlan,
+      { start: '2026-12-07', end: '2026-12-13', running: 'none' },
+      today,
+    ).proposed;
+    expect(week(tripped, 4).adjustment).toBe('return');
+    const plan = regenerateFrom(tripped, '2026-12-14', {});
+    expect(week(plan, 4).adjustment).toBe('return');
+    expect(week(plan, 3)).toBe(week(tripped, 3));
+  });
+});
+
+describe('regenerating weeks with the days in effect', () => {
+  const half: PlanRequest = {
+    ...bench,
+    race: { date: '2027-03-21', distance: 'half', elevation: 'flat' },
+  } as RaceRequest;
+  const days = (availableDays: Weekday[], longRunDay: Weekday): RunDays => ({
+    availableDays,
+    longRunDay,
+    runsPerWeek: availableDays.length,
+  });
+  const onDays = (request: PlanRequest, d: RunDays): PlanRequest => ({
+    ...request,
+    runner: { ...request.runner, ...d },
+  });
+  const runs = (w: Week): RunSession[] =>
+    w.sessions.filter((s): s is RunSession => s.kind === 'run');
+  const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
+  const isHard = (s: Session): boolean =>
+    s.kind === 'run' && (roleOf(s) === 'long' || roleOf(s) === 'quality');
+  const loaded = (w: Week): boolean =>
+    LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
+
+  const three = days(['tue', 'thu', 'sun'], 'sun');
+  const four = days(['mon', 'tue', 'thu', 'sat'], 'sat');
+  const five = days(['mon', 'tue', 'thu', 'fri', 'sun'], 'sun');
+  const threeRuns = generatePlan(onDays(half, three));
+  const from = week(threeRuns, 9).startDate;
+
+  it('regenerated weeks use the days in effect', () => {
+    const plan = regenerateFrom(threeRuns, from, { days: four });
+    for (const w of plan.weeks.filter((x) => x.startDate >= from)) {
+      for (const r of runs(w)) expect(four.availableDays).toContain(weekdayOf(r.date));
+    }
+    plan.weeks
+      .filter((w) => w.startDate < from)
+      .forEach((w, i) => expect(w).toBe(threeRuns.weeks[i]));
+    expect(plan.adjustments).toEqual([{ kind: 'days', from, days: four }]);
+  });
+
+  it('long runs land on the new long-run day', () => {
+    const plan = regenerateFrom(threeRuns, from, { days: four });
+    const longs = plan.weeks
+      .filter((w) => w.startDate >= from)
+      .flatMap(runs)
+      .filter((r) => roleOf(r) === 'long');
+    expect(longs.length).toBeGreaterThan(0);
+    for (const r of longs) expect(weekdayOf(r.date)).toBe('sat');
+  });
+
+  it('more runs never grow volume past maxGrowth over the last kept week', () => {
+    expect(threeRuns.warnings).toContainEqual(
+      expect.objectContaining({ code: 'VOLUME_LIMITED_BY_RUNS' }),
+    );
+    const plan = regenerateFrom(threeRuns, from, { days: five });
+    expect(() => checkPlan(plan)).not.toThrow();
+    const { maxGrowth } = LEVEL_LIMITS[half.runner.level];
+    const loadedWeeks = plan.weeks.filter(loaded);
+    loadedWeeks.forEach((w, i) => {
+      const previous = loadedWeeks[i - 1];
+      if (previous && w.startDate >= from) {
+        expect(w.plannedDurationS).toBeLessThanOrEqual(
+          previous.plannedDurationS * (1 + maxGrowth) + 60,
+        );
+      }
+    });
+    // The extra runs still lift the volume over the weeks
+    expect(week(plan, 15).plannedDurationS).toBeGreaterThan(week(threeRuns, 15).plannedDurationS);
+  });
+
+  it('a kept Sunday long run is not followed by a Monday quality session', () => {
+    const sunday = addDays(from, -1);
+    expect(week(threeRuns, 8).sessions.some((s) => s.date === sunday && isHard(s))).toBe(true);
+    const plan = regenerateFrom(threeRuns, from, { days: four });
+    expect(week(plan, 9).sessions.some((s) => s.date === from && isHard(s))).toBe(false);
+  });
+
+  it('a Monday long-run day after a kept Sunday long run moves that long run to the next open day', () => {
+    const mondayLong = days(['mon', 'wed', 'fri', 'sat'], 'mon');
+    const plan = regenerateFrom(threeRuns, from, { days: mondayLong });
+    expect(() => checkPlan(plan)).not.toThrow();
+    const longs = runs(week(plan, 9)).filter((r) => roleOf(r) === 'long');
+    expect(longs.map((r) => weekdayOf(r.date))).toEqual(['wed']);
+    expect(week(plan, 9).sessions.some((s) => s.date === from && isHard(s))).toBe(false);
+    expect(
+      runs(week(plan, 10))
+        .filter((r) => roleOf(r) === 'long')
+        .map((r) => weekdayOf(r.date)),
+    ).toEqual(['mon']);
+  });
+
+  it('fewer runs lowers volume and passes checkPlan', () => {
+    const fiveRuns = generatePlan(onDays(half, five));
+    const plan = regenerateFrom(fiveRuns, from, { days: three });
+    expect(() => checkPlan(plan)).not.toThrow();
+    expect(week(plan, 9).plannedDurationS).toBeLessThan(week(fiveRuns, 9).plannedDurationS);
+    for (const r of plan.weeks.filter((w) => w.startDate >= from).flatMap(runs)) {
+      expect(three.availableDays).toContain(weekdayOf(r.date));
+    }
+  });
+
+  it('chains groups of weeks with different days', () => {
+    const later = week(threeRuns, 11).startDate;
+    const first = regenerateFrom(threeRuns, from, { days: five });
+    const plan = regenerateFrom(first, later, { days: four });
+    for (const w of plan.weeks.filter((x) => x.startDate >= from)) {
+      const inEffect = w.startDate >= later ? four : five;
+      for (const r of runs(w)) expect(inEffect.availableDays).toContain(weekdayOf(r.date));
+    }
+  });
+
+  it('regenerates a run/walk plan on new days', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const start = week(runWalk, 3).startDate;
+    const plan = regenerateFrom(runWalk, start, { days: four });
+    for (const r of plan.weeks.filter((w) => w.startDate >= start).flatMap(runs)) {
+      expect(four.availableDays).toContain(weekdayOf(r.date));
+    }
+  });
+
+  it('without days records reproduces the plan', () => {
+    for (const plan of [benchPlan, threeRuns, generatePlan(baseRequest())]) {
+      const again = regenerateFrom(plan, week(plan, 5).startDate, {});
+      expect(again.weeks).toEqual(plan.weeks);
+      expect(again.warnings).toEqual(plan.warnings);
+    }
+  });
+
+  it('extendPlan generates new weeks on the latest days', () => {
+    const base = generatePlan(baseRequest());
+    const start = week(base, 9).startDate;
+    for (const d of [three, five]) {
+      const changed = regenerateFrom(base, start, { days: d });
+      const extended = extendPlan(changed).proposed;
+      for (const r of extended.weeks.filter((w) => w.index > 12).flatMap(runs)) {
+        expect(d.availableDays).toContain(weekdayOf(r.date));
+      }
+    }
+  });
+
+  it('extendPlan keeps growth in bounds after more runs lift a cap', () => {
+    const twoRuns = generatePlan(
+      onDays({ ...common, kind: 'base', base: { ceilingKm: 90 } }, days(['thu', 'sun'], 'sun')),
+    );
+    const start = week(twoRuns, 10).startDate;
+    const changed = regenerateFrom(twoRuns, start, { days: five });
+    const extended = extendPlan(changed).proposed;
+    const { maxGrowth } = LEVEL_LIMITS[bench.runner.level];
+    expect(week(extended, 13).plannedDurationS).toBeLessThanOrEqual(
+      week(extended, 11).plannedDurationS * (1 + maxGrowth) + 60,
+    );
+  });
+
+  it('recalibrates after the runner went back to the requested days', () => {
+    const fiveRuns = generatePlan(onDays(half, five));
+    const fewer = week(fiveRuns, 5).startDate;
+    const back = week(fiveRuns, 7).startDate;
+    const changed = regenerateFrom(fiveRuns, fewer, { days: three });
+    const reverted = regenerateFrom(changed, back, { days: five });
+    for (const k of [9, 10, 11, 12]) {
+      expect(() =>
+        checkPlan(regenerateFrom(reverted, week(reverted, k).startDate, {})),
+      ).not.toThrow();
+    }
+  });
+
+  it('extension weeks keep growing below the ceiling after a days change', () => {
+    const threeBase = generatePlan(
+      onDays({ ...common, kind: 'base', base: { ceilingKm: 90 } }, three),
+    );
+    const start = week(threeBase, 5).startDate;
+    const changed = regenerateFrom(threeBase, start, { days: five });
+    const extended = extendPlan(extendPlan(changed).proposed).proposed;
+    const added = extended.weeks.filter((w) => w.index > 12 && loaded(w));
+    expect(added.length).toBeGreaterThan(2);
+    added.slice(1).forEach((w, i) => {
+      expect(w.plannedDurationS).toBeGreaterThan((added[i] as Week).plannedDurationS);
+    });
+  });
+
+  it('rejects days that break the run-days rules, naming changes.days', () => {
+    const e = errorOf(() => regenerateFrom(threeRuns, from, { days: { ...four, runsPerWeek: 9 } }));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('changes.days.runsPerWeek');
+  });
+
+  it('rejects a malformed record as a bad plan before regenerating', () => {
+    const bad = {
+      ...threeRuns,
+      adjustments: [{ kind: 'days', from: from, days: { ...four, runsPerWeek: 0 } }],
+    } as Plan;
+    const e = errorOf(() => regenerateFrom(bad, from, {}));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('plan');
+  });
+
+  it('repeatWeek shifts later records by a week', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const { runner } = runWalk.request;
+    const same = days([...runner.availableDays], runner.longRunDay);
+    const trip = (start: IsoDate) =>
+      ({ kind: 'away', trip: { start, end: addDays(start, 2), running: 'none' } }) as const;
+    const records: Plan['adjustments'] = [
+      trip(week(runWalk, 1).startDate),
+      { kind: 'days', from: week(runWalk, 2).startDate, days: same },
+      { kind: 'days', from: week(runWalk, 4).startDate, days: same },
+      trip(week(runWalk, 5).startDate),
+      { kind: 'easing', window: { start: addDays(week(runWalk, 3).startDate, 1), days: 3 } },
+      { kind: 'easing', window: { start: week(runWalk, 6).startDate, days: 3 } },
+    ];
+    const { proposed } = repeatWeek({ ...runWalk, adjustments: records }, 3);
+    expect(proposed.adjustments).toEqual([
+      records[0],
+      records[1],
+      { kind: 'days', from: week(runWalk, 5).startDate, days: same },
+      trip(week(runWalk, 6).startDate),
+      records[4],
+      { kind: 'easing', window: { start: week(runWalk, 7).startDate, days: 3 } },
+    ]);
   });
 });

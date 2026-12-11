@@ -1,21 +1,28 @@
-import { checkPlan, planWarnings } from './checks.js';
+import { applyEasing, applyTrip, easingEnd, tripReach } from './adjust.js';
+import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
-import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon } from './generate.js';
+import type { GenerateOptions } from './generate.js';
+import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
+import { checkRecords, checkRunDays, runDaysOn } from './records.js';
+import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
-import { BASE_EXTEND_WEEKS, MAX_BASE_WEEKS } from './tables.js';
+import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
 import { placeTuneUp } from './tuneup.js';
 import type {
   Fitness,
   IsoDate,
   Plan,
+  PlanRecord,
   PlanDiff,
   PlanRequest,
   Proposal,
   RaceResult,
   Reason,
+  RunDays,
   RunSession,
   Session,
   StrengthSession,
@@ -127,52 +134,145 @@ function anchoredFitness(before: PlanRequest, changed: Fitness): Fitness {
   return { ...changed, ...(pinned !== undefined && { conversionPace: pinned }) };
 }
 
-export function regenerateFrom(
+const planWide = (plan: Plan): Reason[] =>
+  plan.warnings.filter((r) => weekOfReason(r) === undefined);
+
+// Consecutive weeks that run on the same days
+function byDays(plan: Plan, weeks: readonly Week[]): { days: RunDays; weeks: Week[] }[] {
+  const groups: { days: RunDays; weeks: Week[] }[] = [];
+  for (const w of weeks) {
+    const days = runDaysOn(plan, w.startDate);
+    const group = groups.at(-1);
+    if (group && deepEqual(group.days, days)) group.weeks.push(w);
+    else groups.push({ days, weeks: [w] });
+  }
+  return groups;
+}
+
+// What a week's Sunday held, as the layout of the next week sees it
+function sundayRole(w: Week): Role {
+  const sunday = addDays(mondayOf(w.startDate), 6);
+  const held = w.sessions.filter((s) => s.date === sunday);
+  if (held.some((s) => s.kind === 'race' || s.kind === 'tuneUp')) return 'race';
+  const run = held.find((s): s is RunSession => s.kind === 'run');
+  return run ? getTemplate(run.templateId).role : 'rest';
+}
+
+// A plan on `days` that continues from the weeks `before` it. It is told the Sunday before its
+// first week. Once any days record is in effect, it grows from the last loaded week by at most the
+// level's growth per loaded week, so more runs never jump the volume.
+function continued(
   plan: Plan,
-  fromDate: IsoDate,
-  changes: { readonly fitness?: Fitness },
+  before: readonly Week[],
+  request: PlanRequest,
+  days: RunDays,
+  horizon: number | undefined,
 ): Plan {
-  checkedInput(plan);
+  const last = before.at(-1);
+  const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
+  const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
+  const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
+  const onDays = { ...request, runner: { ...request.runner, ...days } };
+  const options: GenerateOptions = last
+    ? { previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined) }
+    : {};
+  // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
+  const uncapped = generateWithHorizon(onDays, horizon, options);
+  if (!reference) return uncapped;
+  const loadedSince = (index: number): number =>
+    uncapped.weeks.filter(
+      (w) =>
+        w.index > reference.index &&
+        w.index <= index &&
+        LOADED_PHASES.includes(w.phase) &&
+        !w.isCutback,
+    ).length;
+  const growth = 1 + LEVEL_LIMITS[request.runner.level].maxGrowth;
+  return generateWithHorizon(onDays, horizon, {
+    ...options,
+    ceilingS: (i) => reference.plannedDurationS * growth ** loadedSince(i),
+  });
+}
+
+// `changes.days` replaces the days records from the regeneration Monday on with one record
+export function regenerateFrom(
+  stored: Plan,
+  fromDate: IsoDate,
+  changes: { readonly fitness?: Fitness; readonly days?: RunDays },
+): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
   }
   isoDate(fromDate, 'fromDate');
   // Changes apply from a week boundary: a split week would join two different layouts
   const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
-  if (monday > lastDay(plan)) {
+  const fromMonday = (day: IsoDate): boolean => day >= monday;
+  if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
-  const before = validateRequest(plan.request);
-  // Run/walk plans have no paces to recalibrate
-  if (before.kind === 'runWalk') {
-    throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
+  if (changes.days !== undefined && monday < (stored.weeks[0] as Week).startDate) {
+    throw new InvalidRequestError('fromDate', 'must fall within the plan');
   }
+  try {
+    checkRecords(stored);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) {
+      throw new InvalidRequestError('plan', `${e.field} ${e.message}`);
+    }
+    throw e;
+  }
+  checkedInput(stored);
+  const days =
+    changes.days === undefined
+      ? undefined
+      : checkRunDays(changes.days, stored.request.kind, 'changes.days');
+  const plan: Plan = days
+    ? {
+        ...stored,
+        adjustments: [
+          ...(stored.adjustments ?? []).filter((a) => a.kind !== 'days' || a.from < monday),
+          { kind: 'days', from: monday, days },
+        ],
+      }
+    : stored;
+  const before = validateRequest(plan.request);
   const merged = validateRequest({
     ...before,
     ...(changes.fitness !== undefined && { fitness: changes.fitness }),
   });
   const request = { ...merged, fitness: anchoredFitness(before, merged.fitness) };
-  const fresh = generateWithHorizon(
-    request,
-    request.kind === 'base' ? trainingWeeks(plan) : undefined,
-  );
-  // A repeated week lengthens the stored plan beyond what its request regenerates
-  if (fresh.weeks.length !== plan.weeks.length) {
-    throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
-  }
-  const weeks = plan.weeks.map((w, i) => {
-    const next = fresh.weeks[i] as Week;
-    if (w.index !== next.index || w.startDate !== next.startDate) {
-      throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
-    }
-    return w.startDate >= monday ? next : w;
+  const horizon = request.kind === 'base' ? trainingWeeks(plan) : undefined;
+  const weeks = plan.weeks.filter((w) => w.startDate < monday);
+  const wide = weeks.length > 0 ? planWide(plan) : [];
+  const scoped = plan.warnings.filter((r) => {
+    const week = weekOfReason(r);
+    return week !== undefined && weeks.some((w) => w.index === week);
   });
-  const fromFresh = new Set(weeks.filter((w, i) => w !== plan.weeks[i]).map((w) => w.index));
-  const regenerated: Plan = {
-    ...fresh,
-    weeks,
-    warnings: mergeWarnings(plan, fresh, (week) => fromFresh.has(week)),
-  };
+  // Weeks in a row that share their days come from one plan generated on those days
+  let fresh: Plan | undefined;
+  for (const group of byDays(plan, plan.weeks.slice(weeks.length))) {
+    fresh = continued(plan, weeks, request, group.days, horizon);
+    // A repeated week lengthens the stored plan beyond what its request regenerates
+    if (fresh.weeks.length !== plan.weeks.length) {
+      throw new InvalidRequestError('plan.weeks', 'has a repeated week');
+    }
+    for (const old of group.weeks) {
+      const next = fresh.weeks.find((w) => w.index === old.index);
+      if (next?.startDate !== old.startDate) {
+        throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
+      }
+      weeks.push(next);
+    }
+    for (const r of planWide(fresh)) {
+      if (!wide.some((w) => deepEqual(w, r))) wide.push(r);
+    }
+    scoped.push(
+      ...fresh.warnings.filter((r) => group.weeks.some((w) => w.index === weekOfReason(r))),
+    );
+  }
+  if (!fresh) throw new EngineError('No week group to regenerate');
+  // The latest group's plan gives the rest; the stored request keeps its own days
+  const regenerated: Plan = { ...fresh, request, weeks, warnings: [...wide, ...scoped] };
   // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
   const spliced = plan.weeks
     .flatMap((w) => w.sessions)
@@ -182,12 +282,25 @@ export function regenerateFrom(
         placeTuneUp(
           p,
           { date, distanceM, name, ...(goal && { goalTimeS: targetTimeS }) },
-          (day) => day >= monday,
+          fromMonday,
         ),
       regenerated,
     );
-  checkPlan(spliced);
-  return spliced;
+  const replayed = (plan.adjustments ?? []).reduce((p, record) => {
+    if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
+      return applyTrip(p, record.trip, fromMonday);
+    }
+    if (record.kind === 'easing' && easingEnd(record.window) >= monday) {
+      return applyEasing(p, record.window, fromMonday);
+    }
+    return p;
+  }, spliced);
+  const result: Plan = {
+    ...replayed,
+    ...(plan.adjustments && { adjustments: plan.adjustments }),
+  };
+  checkPlan(result);
+  return result;
 }
 
 // Errors about the result name the caller's argument, not the request field it lands in
@@ -260,6 +373,19 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
   });
 }
 
+// A record dated after the repeated week moves on a week with that week's sessions
+function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
+  if (r.kind === 'days') return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
+  if (r.kind === 'away') {
+    const { start, end } = r.trip;
+    return start > weekEnd
+      ? { ...r, trip: { ...r.trip, start: addDays(start, 7), end: addDays(end, 7) } }
+      : r;
+  }
+  const { start } = r.window;
+  return start > weekEnd ? { ...r, window: { ...r.window, start: addDays(start, 7) } } : r;
+}
+
 export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   checkedInput(plan);
   if (plan.request.kind !== 'runWalk') {
@@ -270,6 +396,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       ? plan.weeks.findIndex((w) => w.index === weekIndex)
       : -1;
   if (at < 0) throw new InvalidRequestError('weekIndex', 'is not a week of the plan');
+  const weekEnd = addDays((plan.weeks[at] as Week).startDate, 6);
   const proposed: Plan = {
     ...plan,
     phases: plan.phases.map((p) => ({
@@ -279,6 +406,9 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
     })),
     weeks: [...plan.weeks.slice(0, at + 1), ...plan.weeks.slice(at).map(movedWeek)],
     warnings: repeatedWarnings(plan.warnings, weekIndex),
+    ...(plan.adjustments && {
+      adjustments: plan.adjustments.map((r) => movedRecord(r, weekEnd)),
+    }),
     ...(plan.nextPlan && {
       nextPlan: { ...plan.nextPlan, startDate: addDays(plan.nextPlan.startDate, 7) },
     }),
@@ -297,7 +427,8 @@ export function extendPlan(plan: Plan): Proposal {
   if (current + BASE_EXTEND_WEEKS > MAX_BASE_WEEKS) {
     throw new InvalidRequestError('plan', `a base plan cannot grow past ${MAX_BASE_WEEKS} weeks`);
   }
-  const longer = generateWithHorizon(request, current + BASE_EXTEND_WEEKS);
+  const days = runDaysOn(plan, (plan.weeks.at(-1) as Week).startDate);
+  const longer = continued(plan, plan.weeks, request, days, current + BASE_EXTEND_WEEKS);
   const extended: Plan = {
     ...plan,
     openEnded: longer.openEnded,

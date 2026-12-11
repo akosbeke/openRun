@@ -16,6 +16,8 @@ import type {
   TemplateId,
   TuneUpSession,
   HrZones,
+  PlanRecord,
+  RunDays,
   Step,
   StepTarget,
   Week,
@@ -244,6 +246,7 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
     swapSession(p, 2, '2026-12-08-run-0', run('2026-12-08', 'tempo-continuous', 1200)),
   strengthGap: (p) =>
     swapSession(p, 1, '2026-12-03-strength-0', strength('2026-12-02', 'lower', 'moderate')),
+  records: (p) => withAdjustments(p, 'x'),
   availableDays: (p) => swapSession(p, 2, '2026-12-12-run-0', run('2026-12-11', 'easy', 1000)),
   runsPerWeek: (p) =>
     withRequest(p, {
@@ -948,5 +951,136 @@ describe('moved sessions', () => {
 
   it('has no move warnings on a generated plan', () => {
     expect(planWarnings(generatePlan(benchmarkRequest()))).toEqual([]);
+  });
+});
+
+const withAdjustments = (plan: Plan, adjustments: unknown): Plan => ({
+  ...plan,
+  adjustments: adjustments as readonly PlanRecord[],
+});
+
+describe('records', () => {
+  const days: RunDays = {
+    availableDays: ['mon', 'tue', 'thu', 'sat'],
+    longRunDay: 'mon',
+    runsPerWeek: 4,
+  };
+  const trip = { start: '2026-12-01', end: '2026-12-05', running: 'none' };
+  const daysRecord = (from: string, over: Partial<RunDays> = {}) => ({
+    kind: 'days',
+    from,
+    days: { ...days, ...over },
+  });
+  const recordsFailure = (adjustments: unknown): PlanInvariantError =>
+    failure(withAdjustments(buildPlan(), adjustments));
+
+  it('passes a well-formed list and a plan without records', () => {
+    expect(() => checkPlan(buildPlan())).not.toThrow();
+    const records = [
+      { kind: 'away', trip },
+      { kind: 'easing', window: { start: '2026-12-08', days: 3 } },
+      daysRecord('2026-12-07'),
+      daysRecord('2026-12-14', { longRunDay: 'tue' }),
+    ];
+    expect(() => checkPlan(withAdjustments(buildPlan(), records))).not.toThrow();
+  });
+
+  it.each([
+    ['a non-array', 'trip'],
+    ['an unknown kind', [{ kind: 'rest' }]],
+    ['an unknown field', [{ kind: 'away', trip, note: 'x' }]],
+    ['a trip ending before its start', [{ kind: 'away', trip: { ...trip, end: '2026-11-30' } }]],
+    ['a trip that walks', [{ kind: 'away', trip: { ...trip, running: 'walk' } }]],
+    ['an easing of 2 days', [{ kind: 'easing', window: { start: '2026-12-08', days: 2 } }]],
+    ['an easing of 15 days', [{ kind: 'easing', window: { start: '2026-12-08', days: 15 } }]],
+    ['a days record not on a Monday', [daysRecord('2026-12-08')]],
+    ['a days record before the plan', [daysRecord('2026-11-23')]],
+    ['a days record after the plan', [daysRecord('2026-12-28')]],
+    ['unsorted days records', [daysRecord('2026-12-14'), daysRecord('2026-12-07')]],
+    ['two days records from one Monday', [daysRecord('2026-12-07'), daysRecord('2026-12-07')]],
+    ['more runs than days', [daysRecord('2026-12-07', { availableDays: ['mon', 'tue'] })]],
+    ['a long-run day outside the days', [daysRecord('2026-12-07', { longRunDay: 'fri' })]],
+    ['a race plan with one run', [daysRecord('2026-12-07', { runsPerWeek: 1 })]],
+  ])('fails the records rule for %s', (_name, records) => {
+    expect(recordsFailure(records).rule).toBe('records');
+  });
+});
+
+describe('run days per week', () => {
+  const benchmark = (adjustments: unknown): Plan =>
+    withAdjustments(generatePlan(benchmarkRequest()), adjustments);
+  const daysFrom = (from: string, over: Partial<RunDays>) => ({
+    kind: 'days',
+    from,
+    days: {
+      availableDays: ['mon', 'tue', 'thu', 'sat'],
+      longRunDay: 'mon',
+      runsPerWeek: 4,
+      ...over,
+    },
+  });
+  const noSaturday: Partial<RunDays> = { availableDays: ['mon', 'tue', 'thu', 'fri'] };
+
+  it('fails availableDays in the first week that runs on a day the days record dropped', () => {
+    expect(failure(benchmark([daysFrom('2026-12-14', noSaturday)]))).toMatchObject({
+      rule: 'availableDays',
+      weekIndex: 4,
+    });
+  });
+
+  it('passes a days record from after the last week that runs on the dropped day', () => {
+    const plan = benchmark([daysFrom('2027-01-18', noSaturday)]);
+    expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('fails runsPerWeek only from the week a days record lowers the limit', () => {
+    expect(failure(benchmark([daysFrom('2026-12-21', { runsPerWeek: 3 })]))).toMatchObject({
+      rule: 'runsPerWeek',
+      weekIndex: 5,
+    });
+    const restored = [daysFrom('2026-12-21', { runsPerWeek: 3 }), daysFrom('2026-12-28', {})];
+    expect(failure(benchmark(restored))).toMatchObject({ rule: 'runsPerWeek', weekIndex: 5 });
+    expect(failure(benchmark([daysFrom('2027-01-04', { runsPerWeek: 3 })]))).toMatchObject({
+      rule: 'runsPerWeek',
+      weekIndex: 7,
+    });
+  });
+
+  it('lets a taper week at 70% of its factor pass only when its days differ from the loaded week', () => {
+    const plan = buildPlan();
+    const race = { ...raceSession, id: sessionId('2026-12-22', 'race', 0), date: '2026-12-22' };
+    const early: Plan = {
+      ...withRequest(plan, { ...baseRequest, race: { ...baseRequest.race, date: '2026-12-22' } }),
+      phases: [
+        { name: 'build', startWeek: 1, endWeek: 2 },
+        { name: 'taper', startWeek: 3, endWeek: 4 },
+      ],
+      weeks: [
+        ...plan.weeks.slice(0, 3),
+        week(3, '2026-12-14', 'taper', [
+          run('2026-12-14', 'easy', 1500),
+          run('2026-12-17', 'easy', 705),
+        ]),
+        week(4, '2026-12-21', 'taper', [race]),
+      ],
+    };
+    expect(failure(early)).toMatchObject({ rule: 'taper', weekIndex: 3 });
+    const changed = withAdjustments(early, [
+      {
+        kind: 'days',
+        from: '2026-12-14',
+        days: { availableDays: ['mon', 'thu', 'fri'], longRunDay: 'mon', runsPerWeek: 3 },
+      },
+    ]);
+    expect(() => checkPlan(changed)).not.toThrow();
+    const { availableDays, longRunDay, runsPerWeek } = early.request.runner;
+    const reordered = withAdjustments(early, [
+      {
+        kind: 'days',
+        from: '2026-12-14',
+        days: { availableDays: [...availableDays].reverse(), longRunDay, runsPerWeek },
+      },
+    ]);
+    expect(failure(reordered)).toMatchObject({ rule: 'taper', weekIndex: 3 });
   });
 });

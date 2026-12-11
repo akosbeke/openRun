@@ -279,6 +279,21 @@ export interface Week {
   readonly sessions: readonly Session[]; // sorted by date, run before strength
 }
 export type Adjustment = NonNullable<Week['adjustment']>;
+export type RunDays = {
+  readonly availableDays: readonly Weekday[];
+  readonly longRunDay: Weekday;
+  readonly runsPerWeek: number;
+};
+export type Trip = {
+  readonly start: IsoDate;
+  readonly end: IsoDate;
+  readonly running: 'none' | 'easy';
+};
+export type EaseWindow = { readonly start: IsoDate; readonly days: number };
+export type PlanRecord =
+  | { readonly kind: 'away'; readonly trip: Trip }
+  | { readonly kind: 'easing'; readonly window: EaseWindow }
+  | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays };
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;
@@ -292,6 +307,7 @@ export interface Plan {
   readonly warnings: readonly Reason[];
   readonly openEnded: boolean;
   readonly nextPlan?: PlanRequest;
+  readonly adjustments?: readonly PlanRecord[];
 }
 export interface PlanDiff {
   readonly days: readonly {
