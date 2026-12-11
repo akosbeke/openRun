@@ -6,7 +6,7 @@ import { generateWithHorizon } from './generate.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { runDaysOn } from './records.js';
+import { checkRecords, runDaysOn } from './records.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
@@ -158,8 +158,8 @@ function sundayRole(w: Week): Role {
 }
 
 // A plan on `days` that continues from the weeks `before` it. It is told the Sunday before its
-// first week. Unless it and the last week both run on the request's days, it grows from the last
-// loaded week by at most the level's growth per loaded week, so more runs never jump the volume.
+// first week. Once any days record is in effect, it grows from the last loaded week by at most the
+// level's growth per loaded week, so more runs never jump the volume.
 function continued(
   plan: Plan,
   before: readonly Week[],
@@ -168,23 +168,28 @@ function continued(
   horizon: number | undefined,
 ): Plan {
   const last = before.at(-1);
-  const { availableDays, longRunDay, runsPerWeek, level } = request.runner;
-  const requested = { availableDays, longRunDay, runsPerWeek };
-  const unchanged =
-    deepEqual(days, requested) && (!last || deepEqual(runDaysOn(plan, last.startDate), requested));
-  const reference = unchanged ? undefined : before.filter(isLoaded).at(-1);
-  const loadedSince = (from: Week, index: number): number =>
-    plan.weeks.filter(
+  const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
+  const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
+  const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
+  const onDays = { ...request, runner: { ...request.runner, ...days } };
+  const previousSunday = last && {
+    previousSunday: (i: number) => (i === last.index + 1 ? sundayRole(last) : undefined),
+  };
+  if (!reference) return generateWithHorizon(onDays, horizon, { ...previousSunday });
+  // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
+  const rhythm = generateWithHorizon(onDays, horizon, { ...previousSunday }).weeks;
+  const loadedSince = (index: number): number =>
+    rhythm.filter(
       (w) =>
-        w.index > from.index && w.index <= index && LOADED_PHASES.includes(w.phase) && !w.isCutback,
+        w.index > reference.index &&
+        w.index <= index &&
+        LOADED_PHASES.includes(w.phase) &&
+        !w.isCutback,
     ).length;
-  return generateWithHorizon({ ...request, runner: { ...request.runner, ...days } }, horizon, {
-    ...(last && { previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined) }),
-    ...(reference && {
-      ceilingS: (i) =>
-        reference.plannedDurationS *
-        (1 + LEVEL_LIMITS[level].maxGrowth) ** loadedSince(reference, i),
-    }),
+  const growth = 1 + LEVEL_LIMITS[request.runner.level].maxGrowth;
+  return generateWithHorizon(onDays, horizon, {
+    ...previousSunday,
+    ceilingS: (i) => reference.plannedDurationS * growth ** loadedSince(i),
   });
 }
 
@@ -201,6 +206,14 @@ export function regenerateFrom(
   const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
   if (monday > lastDay(plan)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
+  }
+  try {
+    checkRecords(plan);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) {
+      throw new InvalidRequestError('plan', `${e.field} ${e.message}`);
+    }
+    throw e;
   }
   // Days records from the regenerated weeks on describe the weeks to come, not the stored ones
   checkedInput(

@@ -1101,6 +1101,43 @@ describe('regenerating weeks with the days in effect', () => {
     );
   });
 
+  it('recalibrates after the runner went back to the requested days', () => {
+    const fiveRuns = generatePlan(onDays(half, five));
+    const fewer = week(fiveRuns, 5).startDate;
+    const back = week(fiveRuns, 7).startDate;
+    const changed = regenerateFrom(withDays(fiveRuns, fewer, three), fewer, {});
+    const reverted = regenerateFrom(withDays(changed, back, five), back, {});
+    for (const k of [9, 10, 11, 12]) {
+      expect(() =>
+        checkPlan(regenerateFrom(reverted, week(reverted, k).startDate, {})),
+      ).not.toThrow();
+    }
+  });
+
+  it('extension weeks keep growing below the ceiling after a days change', () => {
+    const threeBase = generatePlan(
+      onDays({ ...common, kind: 'base', base: { ceilingKm: 90 } }, three),
+    );
+    const start = week(threeBase, 5).startDate;
+    const changed = regenerateFrom(withDays(threeBase, start, five), start, {});
+    const extended = extendPlan(extendPlan(changed).proposed).proposed;
+    const added = extended.weeks.filter((w) => w.index > 12 && loaded(w));
+    expect(added.length).toBeGreaterThan(2);
+    added.slice(1).forEach((w, i) => {
+      expect(w.plannedDurationS).toBeGreaterThan((added[i] as Week).plannedDurationS);
+    });
+  });
+
+  it('rejects a malformed record as a bad plan before regenerating', () => {
+    const bad = {
+      ...threeRuns,
+      adjustments: [{ kind: 'days', from: from, days: { ...four, runsPerWeek: 0 } }],
+    } as Plan;
+    const e = errorOf(() => regenerateFrom(bad, from, {}));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('plan');
+  });
+
   it('repeatWeek shifts later records by a week', () => {
     const runWalk = generatePlan(runWalkRequest());
     const { runner } = runWalk.request;
