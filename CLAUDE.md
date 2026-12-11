@@ -24,7 +24,7 @@ The plan engine is in packages/engine and the web app (plan viewer) in packages/
 packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
 packages/engine/cli/        Plan preview CLI and fixture writer
 packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
-packages/app/   Web app: React + Vite (`@openrun/app`), phone layout
+packages/app/      Web app: React + Vite (`@openrun/app`), phone layout
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -44,11 +44,11 @@ Run from the repo root (npm workspaces; the scripts run in every workspace):
 
 ```
 npm test              # vitest run
-npm run dev              # web app dev server (Vite)
+npm run dev           # web app dev server (Vite)
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm run format:check  # prettier --check .
-npm run build         # tsc -p tsconfig.build.json
+npm run build         # build every workspace
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 ```
 
