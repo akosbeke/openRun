@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { goAway } from '@openrun/engine';
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
-import { formatDateRange } from '../lib/format';
+import { formatDate, formatDateRange } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { Sheet } from './Sheet';
@@ -40,8 +40,13 @@ export const AwaySheet: FC<{
       );
       onClose();
     } catch (e) {
+      const first = plan.weeks[0]?.startDate;
       const startMessage =
-        start < today ? 'Pick a start date from today on.' : 'Your plan ends before that date.';
+        start < today
+          ? 'Pick a start date from today on.'
+          : first !== undefined && start < first
+            ? `Your plan starts on ${formatDate(first, 'short')}.`
+            : 'Your plan ends before that date.';
       setError(engineErrorMessage(e, { ...FIELD_MESSAGES, 'trip.start': startMessage }));
     }
   };

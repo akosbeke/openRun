@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { Proposal } from '@openrun/engine';
+import type { Plan, Proposal } from '@openrun/engine';
 import { PlanInvariantError, goAway } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -13,12 +13,10 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = () => {
+const show = (plan: Plan = fixturePlans.benchmark) => {
   const propose = vi.fn();
   const onClose = vi.fn();
-  render(
-    <AwaySheet plan={fixturePlans.benchmark} today={TODAY} propose={propose} onClose={onClose} />,
-  );
+  render(<AwaySheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
   return { propose, onClose };
 };
 
@@ -92,6 +90,23 @@ describe('AwaySheet', () => {
     type('To', '2027-03-05');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe('Your plan ends before that date.');
+  });
+
+  it('says a trip starting before today plainly', () => {
+    show();
+    type('From', '2026-12-10');
+    type('To', '2026-12-12');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Pick a start date from today on.');
+  });
+
+  it('says a trip starting before the plan when the plan starts', () => {
+    // The marathon plan starts on Monday 14 Dec
+    show(fixturePlans.marathon315);
+    type('From', '2026-12-12');
+    type('To', '2026-12-16');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Your plan starts on 14 Dec.');
   });
 
   it('clears an error when the running choice changes', () => {
