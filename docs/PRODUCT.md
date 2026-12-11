@@ -185,6 +185,7 @@ openRun's direction:
   full weeks before it.
 - The first week is never smaller than the planned runs at the easy minimum, with a reason when
   that raises the volume the runner gave.
+- The longest run the runner gave caps the first long run, but never below the easy minimum.
 - A result may be dated during the plan (for recalibration). For a race plan it must not be after
   the race.
 - A new result changes paces, never volume; changing volume inputs needs a new plan.
