@@ -70,15 +70,12 @@ export function headline(s: Session): string {
   }
 }
 
-export function mainPaceText(s: RunSession): string | undefined {
+export function mainPaceText(s: RunSession, mode: Mode = 'outdoor'): string | undefined {
   let main: Step | undefined;
   for (const step of s.blocks.flatMap((b) => b.steps)) {
     if (!main || step.target.effort > main.target.effort) main = step;
   }
-  if (main?.target.pace) return formatPaceRange(main.target.pace);
-  if (main?.target.paceCeiling !== undefined) {
-    return `no faster than ${formatPace(main.target.paceCeiling)} /km`;
-  }
+  if (main?.target.pace || main?.target.paceCeiling !== undefined) return stepTarget(main, mode);
   return undefined;
 }
 

@@ -1,7 +1,7 @@
 import { explain } from '@openrun/engine';
 import type { RunSession, Session, Step } from '@openrun/engine';
 import { fixturePlans } from '../test/plans';
-import { formatPaceRange } from './format';
+import { formatPaceRange, formatSpeedRange } from './format';
 import {
   headline,
   mainPaceText,
@@ -61,6 +61,17 @@ describe('mainPaceText', () => {
   it('shows a ceiling as no faster than', () => {
     expect(mainPaceText(findRun('benchmark', 'long-easy'))).toMatch(
       /^no faster than \d+:\d\d \/km$/,
+    );
+  });
+
+  it('shows speeds on a treadmill', () => {
+    const s = findRun('benchmark', 'cruise-1k');
+    const hardest = s.blocks.flatMap((b) => b.steps).find((st) => st.target.effort === s.effort);
+    const pace = hardest?.target.pace;
+    if (!pace) throw new Error('no paced threshold step');
+    expect(mainPaceText(s, 'treadmill')).toBe(formatSpeedRange(pace));
+    expect(mainPaceText(findRun('benchmark', 'long-easy'), 'treadmill')).toMatch(
+      /^up to \d+\.\d km\/h$/,
     );
   });
 

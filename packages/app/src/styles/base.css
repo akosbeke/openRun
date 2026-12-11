@@ -580,7 +580,7 @@ a.plan-row:hover {
 }
 
 .workout-back::before {
-  content: '‹';
+  content: '‹' / '';
   font-size: 22px;
 }
 

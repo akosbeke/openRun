@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { explain } from '@openrun/engine';
+import { explain, generatePlan } from '@openrun/engine';
 import type { IsoDate, RunSession, Session } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
@@ -35,8 +35,9 @@ describe('Workout', () => {
     const repeated = s.blocks.find((b) => b.repeat > 1);
     if (!repeated) throw new Error('expected a repeated block');
     expect(screen.getByText(`${repeated.repeat}×`)).toBeTruthy();
-    expect(screen.getAllByText(/\/km$/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/km\/h$/)).toBeNull();
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(within(steps).getAllByText(/\/km$/).length).toBeGreaterThan(0);
+    expect(within(steps).queryByText(/km\/h$/)).toBeNull();
   });
 
   it('switches paces to speeds on a treadmill', () => {
@@ -51,6 +52,14 @@ describe('Workout', () => {
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(within(steps).getAllByText(/km\/h$/).length).toBeGreaterThan(0);
     expect(within(steps).queryByText(/\/km$/)).toBeNull();
+  });
+
+  it('shows the pace stat as a speed on a treadmill', () => {
+    show(intervals().id);
+    const pace = () => screen.getByText('Pace').nextElementSibling?.textContent;
+    expect(pace()).toMatch(/\/km$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    expect(pace()).toMatch(/km\/h$/);
   });
 
   it('calls recoveries walks on a treadmill', () => {
@@ -115,5 +124,18 @@ describe('Workout', () => {
     expect(screen.getByText('10 km')).toBeTruthy();
     expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
     expect(whyItems()).toEqual(race.why.map(explain));
+  });
+
+  it('shows a race name that looks like HTML as literal text', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
+    const race = raceSession(plan);
+    if (!race) throw new Error('expected a race');
+    const { container } = render(
+      <Workout plan={plan} date={race.date} go={vi.fn()} id={race.id} />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
+    expect(container.querySelector('b')).toBeNull();
   });
 });

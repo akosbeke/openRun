@@ -60,7 +60,7 @@ function RunPage({ plan, run }: { plan: Plan; run: RunSession }) {
     <Page session={run}>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
       <h1 className="display">{headline(run)}</h1>
-      <RunStats run={run} />
+      <RunStats run={run} mode={mode} />
       <section className="workout-steps" aria-labelledby={stepsId}>
         <div className="workout-steps-head">
           <p id={stepsId} className="label">
