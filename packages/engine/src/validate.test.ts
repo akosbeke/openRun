@@ -21,6 +21,26 @@ function fieldOf(input: unknown): string {
   throw new Error('expected validateRequest to throw');
 }
 
+function errorOf(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a throw');
+}
+
+const zonesWith = (extra: Json): Json[] =>
+  [100, 120, 140, 160, 180].map((min, i) => ({ min, max: min + 20, ...(i === 0 && extra) }));
+
+// Turns the race request into a plan of another kind
+function asKind(r: Json, kind: string, fields: Json = {}): void {
+  delete r.race;
+  Object.assign(r, { kind, ...fields });
+}
+
+const toBase = (r: Json, base: Json): void => asKind(r, 'base', { base });
+
 function mutated(fn: (r: Json) => void): unknown {
   const r = bench();
   fn(r);
@@ -43,28 +63,48 @@ describe('validateRequest', () => {
     expect(fieldOf(mutated((r) => (r.kind = 'ultra')))).toBe('kind');
   });
 
-  it('returns a whitelisted copy without unknown properties', () => {
-    const input = mutated((r) => {
-      r.extra = 1;
-      r.runner.extra = 2;
-    });
-    const out = validateRequest(input) as unknown as Json;
+  it('returns a copy', () => {
+    const input = bench();
+    const out = validateRequest(input);
     expect(out).not.toBe(input);
-    expect(out.extra).toBeUndefined();
-    expect(out.runner.extra).toBeUndefined();
     expect(out).toEqual(benchmarkRequest());
   });
 
-  it('does not leak a JSON __proto__ payload', () => {
+  it.each([
+    ['extra', (r: Json) => (r.extra = 1)],
+    ['runner.extra', (r: Json) => (r.runner.extra = 1)],
+    ['runner.hrZones[0].extra', (r: Json) => (r.runner.hrZones = zonesWith({ extra: 1 }))],
+    ['fitness.extra', (r: Json) => (r.fitness.extra = 1)],
+    ['fitness.results[0].extra', (r: Json) => (r.fitness.results[0].extra = 1)],
+    ['style.extra', (r: Json) => (r.style.extra = 1)],
+    ['strength.extra', (r: Json) => (r.strength.extra = 1)],
+    ['race.extra', (r: Json) => (r.race.extra = 1)],
+    ['race.distance.extra', (r: Json) => (r.race.distance = { customM: 8000, extra: 1 })],
+    ['base', (r: Json) => (r.base = { ceilingKm: 30 })],
+  ])('rejects the unknown field %s', (field, change) => {
+    const e = errorOf(() => validateRequest(mutated(change)));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe(field);
+    expect((e as InvalidRequestError).message).toBe('is not a known field');
+  });
+
+  it('rejects unknown fields of base and recovery requests', () => {
+    const base = mutated((r) => toBase(r, { ceilingKm: 30, extra: 1 }));
+    expect(fieldOf(base)).toBe('base.extra');
+    const recovery = mutated((r) =>
+      asKind(r, 'recovery', { recoveringFrom: { distance: 'half', date: '2026-11-23', extra: 1 } }),
+    );
+    expect(fieldOf(recovery)).toBe('recoveringFrom.extra');
+  });
+
+  it('rejects a JSON __proto__ key without leaking it', () => {
     const input = JSON.parse(
       JSON.stringify(benchmarkRequest()).replace(
         '{"kind"',
         '{"__proto__":{"polluted":true},"kind"',
       ),
     ) as unknown;
-    const out = validateRequest(input) as unknown as Json;
-    expect(Object.hasOwn(out, '__proto__')).toBe(false);
-    expect(out.polluted).toBeUndefined();
+    expect(fieldOf(input)).toBe('__proto__');
     expect(({} as Json).polluted).toBeUndefined();
   });
 
@@ -237,21 +277,9 @@ describe('validateRequest', () => {
         ]),
       'runner.hrZones[1]',
     ],
-    [
-      'weeks 1e9',
-      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 30, weeks: 1e9 })),
-      'base.weeks',
-    ],
-    [
-      'weeks 53',
-      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 30, weeks: 53 })),
-      'base.weeks',
-    ],
-    [
-      'ceiling 251',
-      (r: Json) => ((r.kind = 'base'), (r.base = { ceilingKm: 251 })),
-      'base.ceilingKm',
-    ],
+    ['weeks 1e9', (r: Json) => toBase(r, { ceilingKm: 30, weeks: 1e9 }), 'base.weeks'],
+    ['weeks 53', (r: Json) => toBase(r, { ceilingKm: 30, weeks: 53 }), 'base.weeks'],
+    ['ceiling 251', (r: Json) => toBase(r, { ceilingKm: 251 }), 'base.ceilingKm'],
     ['weekly volume 301', (r: Json) => (r.fitness.weeklyVolumeKm = 301), 'fitness.weeklyVolumeKm'],
     ['longest run 101', (r: Json) => (r.fitness.longestRunKm = 101), 'fitness.longestRunKm'],
     [
@@ -387,24 +415,21 @@ describe('validateRequest', () => {
   describe('other kinds', () => {
     it.each(['runWalk', 'base', 'recovery'])('accepts one run a week on a %s plan', (kind) => {
       const req = mutated((r) => {
-        r.kind = kind;
+        asKind(r, kind, {
+          ...(kind === 'base' && { base: { ceilingKm: 30 } }),
+          ...(kind === 'recovery' && { recoveringFrom: { distance: 'half', date: '2026-11-23' } }),
+        });
         r.runner.runsPerWeek = 1;
-        r.base = { ceilingKm: 30 };
-        r.recoveringFrom = { distance: 'half', date: '2026-11-23' };
       });
       expect(validateRequest(req).runner.runsPerWeek).toBe(1);
     });
 
     it('accepts runWalk without extra fields', () => {
-      expect(() => validateRequest(mutated((r) => (r.kind = 'runWalk')))).not.toThrow();
+      expect(() => validateRequest(mutated((r) => asKind(r, 'runWalk')))).not.toThrow();
     });
 
     it('validates base requests', () => {
-      const base = (b: unknown) =>
-        mutated((r) => {
-          r.kind = 'base';
-          r.base = b;
-        });
+      const base = (b: unknown) => mutated((r) => asKind(r, 'base', { base: b }));
       expect(() => validateRequest(base({ ceilingKm: 30 }))).not.toThrow();
       expect(() => validateRequest(base({ ceilingKm: 30, weeks: 8 }))).not.toThrow();
       expect(fieldOf(base(undefined))).toBe('base');
@@ -414,11 +439,7 @@ describe('validateRequest', () => {
     });
 
     it('validates recovery requests', () => {
-      const rec = (b: unknown) =>
-        mutated((r) => {
-          r.kind = 'recovery';
-          r.recoveringFrom = b;
-        });
+      const rec = (b: unknown) => mutated((r) => asKind(r, 'recovery', { recoveringFrom: b }));
       expect(() => validateRequest(rec({ distance: 'half', date: '2026-11-23' }))).not.toThrow();
       expect(fieldOf(rec({ distance: 'half', date: '2026-11-24' }))).toBe('recoveringFrom.date');
       expect(fieldOf(rec({ distance: 'x', date: '2026-11-01' }))).toBe('recoveringFrom.distance');

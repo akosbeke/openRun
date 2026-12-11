@@ -412,7 +412,7 @@ describe('operations over generated plans', () => {
         {
           name: `${name} recovery`,
           req: {
-            ...baseRequest(),
+            ...common,
             kind: 'recovery',
             runner: r,
             recoveringFrom: { distance: 'half', date: '2026-11-22' },
