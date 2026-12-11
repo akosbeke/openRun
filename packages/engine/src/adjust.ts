@@ -1,13 +1,24 @@
+import { checkPlan, planWarnings } from './checks.js';
+import { addDays, daysBetween, mondayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate } from './library.js';
+import { checkedInput, deepEqual, diffPlans, isoDate, lastDay } from './operations.js';
 import { weekOfReason } from './reasons.js';
 import { buildRunSession } from './steps.js';
 import { strengthSession } from './strength.js';
-import { MIN_EASY_RUN_S } from './tables.js';
+import {
+  MIN_EASY_RUN_S,
+  RETURN_RAMP,
+  TRIP_EASY_CAP_S,
+  TRIP_LONG_FACTOR,
+  TRIP_MAX_DAYS,
+} from './tables.js';
 import type {
   Adjustment,
+  IsoDate,
   Plan,
+  Proposal,
   Reason,
   RunSession,
   Session,
@@ -98,4 +109,106 @@ export function rebuiltWeek(
     ...weekTotals(sorted),
     sessions: sorted,
   };
+}
+
+export type Trip = {
+  readonly start: IsoDate;
+  readonly end: IsoDate;
+  readonly running: 'none' | 'easy';
+};
+
+function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
+  if (typeof trip !== 'object' || trip === null) {
+    throw new InvalidRequestError('trip', 'must be an object');
+  }
+  const start = isoDate(trip.start, 'trip.start');
+  const end = isoDate(trip.end, 'trip.end');
+  isoDate(today, 'today');
+  if (trip.running !== 'none' && trip.running !== 'easy') {
+    throw new InvalidRequestError('trip.running', "must be 'none' or 'easy'");
+  }
+  if (start > end) throw new InvalidRequestError('trip', 'must end on or after its start');
+  if (start < today) throw new InvalidRequestError('trip.start', 'must be today or later');
+  if (daysBetween(start, end) + 1 > TRIP_MAX_DAYS) {
+    throw new InvalidRequestError('trip.end', `a trip lasts at most ${TRIP_MAX_DAYS} days`);
+  }
+  if (start < (plan.weeks[0]?.startDate ?? start) || start > lastDay(plan)) {
+    throw new InvalidRequestError('trip.start', 'must fall within the plan');
+  }
+  const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
+  if (race && start <= race.date && race.date <= end) {
+    throw new InvalidRequestError('trip', 'may not include race day');
+  }
+}
+
+export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
+  checkedInput(plan);
+  checkedTrip(plan, trip, today);
+  const { start, running } = trip;
+  const end = trip.end < lastDay(plan) ? trip.end : lastDay(plan);
+  const tripDays = daysBetween(start, end) + 1;
+  const daysOff = running === 'none' ? tripDays : Math.ceil(tripDays / 2);
+  const ramp =
+    plan.request.kind === 'runWalk' ? undefined : RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
+  const rampDays = 7 * (ramp?.weeks?.length ?? 0);
+  const inTrip = (date: IsoDate): boolean => date >= start && date <= end;
+  const dayBack = (date: IsoDate): number => daysBetween(end, date);
+  const inRamp = (date: IsoDate): boolean => dayBack(date) >= 1 && dayBack(date) <= rampDays;
+
+  // The share of its length a run keeps on a ramp day, or undefined when it stays as planned
+  const rampFactor = (s: RunSession): number | undefined => {
+    if (!ramp?.weeks || !inRamp(s.date) || isRunWalk(s)) return undefined;
+    const window = Math.ceil(dayBack(s.date) / 7) - 1;
+    const eased =
+      !isHard(s) ||
+      (window === 0 &&
+        (ramp.firstWeekAllEasy === true || dayBack(s.date) <= (ramp.hardEasyDays ?? 0)));
+    return eased ? ramp.weeks[window] : undefined;
+  };
+
+  const awayRun = (s: RunSession, reason: Reason): RunSession => {
+    if (isRunWalk(s)) return s;
+    const targetS = isLongRun(s)
+      ? Math.round(TRIP_LONG_FACTOR * s.estimatedDurationS)
+      : Math.min(s.estimatedDurationS, TRIP_EASY_CAP_S);
+    return toEasy(plan, s, targetS, reason);
+  };
+
+  const adjusted = (w: Week): Week => {
+    const last = addDays(mondayOf(w.startDate), 6);
+    const holds = (from: IsoDate, to: IsoDate): boolean => from <= last && to >= w.startDate;
+    // Taper and race weeks are already reduced: the ramp leaves them alone
+    const rampable = w.phase !== 'taper' && !w.sessions.some((s) => s.kind === 'race');
+    const adjustment: Adjustment | undefined = holds(start, end)
+      ? 'away'
+      : rampable && rampDays > 0 && holds(addDays(end, 1), addDays(end, rampDays))
+        ? 'return'
+        : undefined;
+    if (!adjustment) return w;
+    const awayEasy: Reason = { code: 'AWAY_EASY', params: { week: w.index } };
+    const back: Reason = { code: 'RETURN', params: { week: w.index } };
+    const runs = w.sessions.flatMap((s): Session[] => {
+      if (s.kind !== 'run') return [s];
+      if (inTrip(s.date)) return running === 'none' ? [] : [awayRun(s, awayEasy)];
+      const factor = rampable ? rampFactor(s) : undefined;
+      return [
+        factor === undefined ? s : toEasy(plan, s, Math.round(factor * s.estimatedDurationS), back),
+      ];
+    });
+    const easedDays = new Set(
+      runs.filter((s) => !w.sessions.includes(s) && !inTrip(s.date)).map((s) => s.date),
+    );
+    const sessions = runs.flatMap((s): Session[] => {
+      if (s.kind !== 'strength') return [s];
+      if (inTrip(s.date)) return [];
+      return [easedDays.has(s.date) ? easedStrength(s, back) : s];
+    });
+    return rebuiltWeek(w, sessions, adjustment);
+  };
+
+  const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
+  checkPlan(proposed);
+  const before = planWarnings(plan);
+  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
+  return { proposed, diff: diffPlans(plan, proposed), warnings };
 }

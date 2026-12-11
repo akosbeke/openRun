@@ -1,9 +1,21 @@
 import { InvalidRequestError } from './errors.js';
-import { easedStrength, rebuiltWeek, toEasy, withoutPaceTargets } from './adjust.js';
+import { easedStrength, goAway, rebuiltWeek, toEasy, withoutPaceTargets } from './adjust.js';
+import type { Trip } from './adjust.js';
+import { checkPlan } from './checks.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S } from './tables.js';
-import type { Reason, RunSession, Session, StrengthSession, Week } from './types.js';
+import type {
+  IsoDate,
+  Plan,
+  PlanRequest,
+  Reason,
+  RunSession,
+  Session,
+  StrengthSession,
+  Week,
+} from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const reason: Reason = { code: 'EASING', params: { week: 3 } };
@@ -186,5 +198,239 @@ describe('rebuiltWeek', () => {
     expect(rebuiltWeek(week('return'), [...w.sessions], 'away').adjustment).toBe('away');
     expect(rebuiltWeek(week('away'), [...w.sessions], 'easing').adjustment).toBe('away');
     expect(rebuiltWeek(w, [...w.sessions], undefined).adjustment).toBeUndefined();
+  });
+});
+
+describe('goAway', () => {
+  // Benchmark plan: weeks start on Monday 2026-11-23; week 4 (12-14) is a cutback, week 9
+  // (2027-01-18) is the taper and race week
+  const today = '2026-12-01';
+  const sessionsOn = (p: Plan, date: IsoDate): Session[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const runOn = (p: Plan, date: IsoDate): RunSession => {
+    const run = sessionsOn(p, date).find((s): s is RunSession => s.kind === 'run');
+    if (!run) throw new Error(`no run on ${date}`);
+    return run;
+  };
+  const weekAt = (p: Plan, index: number): Week => {
+    const w = p.weeks.find((x) => x.index === index);
+    if (!w) throw new Error(`no week ${index}`);
+    return w;
+  };
+  const near = (actual: number, want: number) => expect(Math.abs(actual - want)).toBeLessThan(150);
+  const away = (start: IsoDate, end: IsoDate, running: Trip['running'] = 'none') =>
+    goAway(plan, { start, end, running }, today).proposed;
+
+  it('a break removes every run and strength session in the trip and marks those weeks away', () => {
+    const { proposed, diff, warnings } = goAway(
+      plan,
+      { start: '2026-12-22', end: '2026-12-24', running: 'none' },
+      today,
+    );
+    for (const date of ['2026-12-22', '2026-12-23', '2026-12-24']) {
+      expect(sessionsOn(proposed, date)).toEqual([]);
+    }
+    expect(runOn(proposed, '2026-12-21')).toEqual(runOn(plan, '2026-12-21'));
+    expect(runOn(proposed, '2026-12-26')).toEqual(runOn(plan, '2026-12-26'));
+    expect(weekAt(proposed, 5).adjustment).toBe('away');
+    expect(weekAt(proposed, 6).adjustment).toBeUndefined();
+    expect(diff.days.map((d) => d.date)).toEqual(['2026-12-22', '2026-12-23', '2026-12-24']);
+    expect(warnings).toEqual([]);
+  });
+
+  it('easy running caps runs at 45 minutes, cuts the long run to two thirds, and removes strength', () => {
+    const proposed = away('2026-12-21', '2026-12-27', 'easy');
+    const why: Reason = { code: 'AWAY_EASY', params: { week: 5 } };
+    const long = runOn(proposed, '2026-12-21');
+    expect(long.templateId).toBe('long-easy');
+    near(long.estimatedDurationS, (2 / 3) * runOn(plan, '2026-12-21').estimatedDurationS);
+    for (const date of ['2026-12-22', '2026-12-24', '2026-12-26']) {
+      const run = runOn(proposed, date);
+      expect(run.templateId).toBe('easy');
+      expect(run.estimatedDurationS).toBeLessThanOrEqual(2700 + 150);
+      expect(run.why).toContainEqual(why);
+    }
+    expect(runOn(proposed, '2026-12-24').quality).toBe(false);
+    expect(weekAt(proposed, 5).sessions.filter((s) => s.kind === 'strength')).toEqual([]);
+    expect(weekAt(proposed, 5).adjustment).toBe('away');
+  });
+
+  it('a 4-day break changes nothing after the trip', () => {
+    const proposed = away('2026-12-21', '2026-12-24');
+    const after = (p: Plan) =>
+      p.weeks.flatMap((w) => w.sessions).filter((s) => s.date > '2026-12-24');
+    expect(after(proposed)).toEqual(after(plan));
+    expect(weekAt(proposed, 6).adjustment).toBeUndefined();
+  });
+
+  it('a 7-day break cuts the next 7 days to 80%, eases hard sessions on the first two days, and keeps later hard sessions', () => {
+    // Fri 12-18 to Thu 12-24; the ramp runs Fri 12-25 to Thu 12-31
+    const proposed = away('2026-12-18', '2026-12-24');
+    const back = (week: number): Reason => ({ code: 'RETURN', params: { week } });
+    const tempo = runOn(proposed, '2026-12-26');
+    expect(tempo.templateId).toBe('easy');
+    near(tempo.estimatedDurationS, 0.8 * runOn(plan, '2026-12-26').estimatedDurationS);
+    expect(tempo.why).toContainEqual(back(5));
+    const long = runOn(proposed, '2026-12-28');
+    expect(long.templateId).toBe('long-easy');
+    near(long.estimatedDurationS, 0.8 * runOn(plan, '2026-12-28').estimatedDurationS);
+    expect(long.why).toContainEqual(back(6));
+    near(
+      runOn(proposed, '2026-12-29').estimatedDurationS,
+      0.8 * runOn(plan, '2026-12-29').estimatedDurationS,
+    );
+    expect(sessionsOn(proposed, '2026-12-31')).toEqual(sessionsOn(plan, '2026-12-31'));
+    expect(sessionsOn(proposed, '2027-01-02')).toEqual(sessionsOn(plan, '2027-01-02'));
+    expect([4, 5, 6].map((i) => weekAt(proposed, i).adjustment)).toEqual([
+      'away',
+      'away',
+      'return',
+    ]);
+    expect(weekAt(proposed, 7).adjustment).toBeUndefined();
+  });
+
+  it('a 14-day break makes the next 7 days easy at 70% and the 7 after that 85%', () => {
+    const proposed = away('2026-12-14', '2026-12-27');
+    const intervals = runOn(proposed, '2026-12-31');
+    expect([intervals.templateId, intervals.quality]).toEqual(['easy', false]);
+    near(intervals.estimatedDurationS, 0.7 * runOn(plan, '2026-12-31').estimatedDurationS);
+    near(
+      runOn(proposed, '2026-12-28').estimatedDurationS,
+      0.7 * runOn(plan, '2026-12-28').estimatedDurationS,
+    );
+    const long = runOn(proposed, '2027-01-04');
+    expect(long.templateId).toBe('long-easy');
+    near(long.estimatedDurationS, 0.85 * runOn(plan, '2027-01-04').estimatedDurationS);
+    near(
+      runOn(proposed, '2027-01-05').estimatedDurationS,
+      0.85 * runOn(plan, '2027-01-05').estimatedDurationS,
+    );
+    expect(runOn(proposed, '2027-01-07')).toEqual(runOn(plan, '2027-01-07'));
+    expect(runOn(proposed, '2027-01-09')).toEqual(runOn(plan, '2027-01-09'));
+    expect([6, 7].map((i) => weekAt(proposed, i).adjustment)).toEqual(['return', 'return']);
+    expect(weekAt(proposed, 8)).toEqual(weekAt(plan, 8));
+  });
+
+  it('an easy-running trip of 12 days counts as 6 days off', () => {
+    // Mon 12-14 to Fri 12-25: 80% band, so the tempo on Sat 12-26 eases and Thu 12-31 stays
+    const proposed = away('2026-12-14', '2026-12-25', 'easy');
+    const tempo = runOn(proposed, '2026-12-26');
+    expect(tempo.templateId).toBe('easy');
+    near(tempo.estimatedDurationS, 0.8 * runOn(plan, '2026-12-26').estimatedDurationS);
+    near(
+      runOn(proposed, '2026-12-28').estimatedDurationS,
+      0.8 * runOn(plan, '2026-12-28').estimatedDurationS,
+    );
+    expect(runOn(proposed, '2026-12-31')).toEqual(runOn(plan, '2026-12-31'));
+    expect(weekAt(proposed, 7).adjustment).toBeUndefined();
+  });
+
+  it('a trip ending on Sunday ramps the following week', () => {
+    const proposed = away('2026-12-21', '2026-12-27');
+    expect(weekAt(proposed, 5).adjustment).toBe('away');
+    expect(weekAt(proposed, 6).adjustment).toBe('return');
+    near(
+      runOn(proposed, '2026-12-28').estimatedDurationS,
+      0.8 * runOn(plan, '2026-12-28').estimatedDurationS,
+    );
+    near(
+      runOn(proposed, '2027-01-02').estimatedDurationS,
+      0.8 * runOn(plan, '2027-01-02').estimatedDurationS,
+    );
+  });
+
+  it('ramp days skip taper weeks and race week', () => {
+    const proposed = away('2027-01-04', '2027-01-17');
+    expect(weekAt(proposed, 9)).toEqual(weekAt(plan, 9));
+  });
+
+  it('on ramp days where the run was eased, lower strength becomes light core', () => {
+    // Wed 12-16 to Tue 12-22: Thu 12-24 is the second day back, so its hard run eases
+    const proposed = away('2026-12-16', '2026-12-22');
+    const strength = sessionsOn(proposed, '2026-12-24').find(
+      (s): s is StrengthSession => s.kind === 'strength',
+    );
+    expect([strength?.type, strength?.intensity]).toEqual(['core', 'light']);
+    expect(strength?.why).toEqual([{ code: 'RETURN', params: { week: 5 } }]);
+    // Thu 12-31 keeps its hard run, so its strength stays too
+    expect(sessionsOn(proposed, '2026-12-23')).toEqual(sessionsOn(plan, '2026-12-23'));
+  });
+
+  it('a run/walk plan: a break removes sessions; easy running and the ramp leave run/walk sessions untouched', () => {
+    const runWalk = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
+    const trip = (running: Trip['running']): Trip => ({
+      start: '2026-12-21',
+      end: '2027-01-03',
+      running,
+    });
+    const tripWeeks = (p: Plan) => p.weeks.filter((w) => w.index === 2 || w.index === 3);
+    const broken = goAway(runWalk, trip('none'), today).proposed;
+    expect(tripWeeks(broken).flatMap((w) => w.sessions)).toEqual([]);
+    expect(weekAt(broken, 4)).toEqual(weekAt(runWalk, 4));
+    const easy = goAway(runWalk, trip('easy'), today).proposed;
+    expect(tripWeeks(easy).map((w) => w.sessions)).toEqual(
+      tripWeeks(runWalk).map((w) => w.sessions),
+    );
+    expect(tripWeeks(easy).map((w) => w.adjustment)).toEqual(['away', 'away']);
+  });
+
+  it("a trip past the plan's end is clipped", () => {
+    // The open-ended base plan's last day is Sunday 2027-03-07
+    const base = generatePlan(RUNNERS.baseOpenEnded as PlanRequest);
+    const { proposed } = goAway(
+      base,
+      { start: '2027-03-01', end: '2027-03-12', running: 'none' },
+      today,
+    );
+    expect(weekAt(proposed, 12).sessions).toEqual([]);
+    expect(weekAt(proposed, 12).adjustment).toBe('away');
+    expect(proposed.weeks).toHaveLength(base.weeks.length);
+  });
+
+  it('a 7-day break mid-build on the benchmark plan passes checkPlan', () => {
+    const proposed = away('2026-12-21', '2026-12-27');
+    expect(() => checkPlan(proposed)).not.toThrow();
+    // Week 7 compares against week 3, the last unadjusted loaded week
+    expect(weekAt(proposed, 7).adjustment).toBeUndefined();
+    expect(weekAt(proposed, 7)).toEqual(weekAt(plan, 7));
+  });
+
+  describe('rejects', () => {
+    const field = (trip: unknown, at: IsoDate = today): string => {
+      try {
+        goAway(plan, trip as Trip, at);
+      } catch (e) {
+        if (e instanceof InvalidRequestError) return e.field;
+        throw e;
+      }
+      throw new Error('did not throw');
+    };
+    const trip = (start: string, end: string): unknown => ({ start, end, running: 'none' });
+
+    it.each([
+      ['a malformed start', trip('2026-12-32', '2026-12-24'), 'trip.start'],
+      ['a malformed end', trip('2026-12-21', 'soon'), 'trip.end'],
+      ['a start after the end', trip('2026-12-24', '2026-12-21'), 'trip'],
+      ['a start before today', trip('2026-11-30', '2026-12-02'), 'trip.start'],
+      ['29 days', trip('2026-12-01', '2026-12-29'), 'trip.end'],
+      ['race day', trip('2027-01-20', '2027-01-25'), 'trip'],
+      ['a start after the plan', trip('2027-01-25', '2027-01-27'), 'trip.start'],
+      [
+        'an unknown running choice',
+        { ...(trip('2026-12-21', '2026-12-22') as Trip), running: 'some' },
+        'trip.running',
+      ],
+      ['a trip that is not an object', null, 'trip'],
+    ])('%s', (_, input, want) => {
+      expect(field(input)).toBe(want);
+    });
+
+    it('a start before the plan', () => {
+      expect(field(trip('2026-11-20', '2026-11-24'), '2026-11-01')).toBe('trip.start');
+    });
+
+    it('a malformed today', () => {
+      expect(field(trip('2026-12-21', '2026-12-22'), 'today' as IsoDate)).toBe('today');
+    });
   });
 });

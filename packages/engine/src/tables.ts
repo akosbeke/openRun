@@ -253,6 +253,24 @@ export const CHECK_TOLERANCE = {
 } as const;
 // Steps at or above this effort must carry a pace or heart-rate target.
 export const HARD_STEP_EFFORT = 3;
+// ≈ Longest trip one goAway covers, in days.
+export const TRIP_MAX_DAYS = 28;
+// ≈ Easy running while away: runs capped at this length, the long run cut to this share.
+export const TRIP_EASY_CAP_S = 2700;
+export const TRIP_LONG_FACTOR = 2 / 3;
+// ≈ Return to running after a trip, by days off (easy-running days count half). Each entry of
+// `weeks` scales the runs of the next 7 days; hard sessions in the first `hardEasyDays` days (or
+// the whole first week with `firstWeekAllEasy`) become easy, later ones stay as planned.
+export const RETURN_RAMP: readonly {
+  readonly maxDaysOff: number;
+  readonly weeks?: readonly number[];
+  readonly hardEasyDays?: number;
+  readonly firstWeekAllEasy?: boolean;
+}[] = [
+  { maxDaysOff: 4 },
+  { maxDaysOff: 9, weeks: [0.8], hardEasyDays: 2 },
+  { maxDaysOff: 28, weeks: [0.7, 0.85], firstWeekAllEasy: true },
+];
 // ≈ Recovery-plan volume relative to the pre-race weekly volume.
 export const RECOVERY_FACTOR = 0.45;
 // ≈

@@ -22,7 +22,7 @@ import type {
 } from './types.js';
 import { validateRequest } from './validate.js';
 
-function deepEqual(a: unknown, b: unknown): boolean {
+export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
@@ -61,7 +61,7 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
 }
 
 // A stored plan is input like any other: one that fails its own checks is rejected before use
-function checkedInput(plan: Plan): void {
+export function checkedInput(plan: Plan): void {
   try {
     checkPlan(plan);
   } catch (e) {
@@ -72,13 +72,13 @@ function checkedInput(plan: Plan): void {
 
 const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
 
-function lastDay(plan: Plan): IsoDate {
+export function lastDay(plan: Plan): IsoDate {
   const last = plan.weeks.at(-1);
   if (!last) throw new InvalidRequestError('plan', 'has no weeks');
   return addDays(mondayOf(last.startDate), 6);
 }
 
-function isoDate(v: unknown, field: string): IsoDate {
+export function isoDate(v: unknown, field: string): IsoDate {
   if (typeof v !== 'string') throw new InvalidRequestError(field, 'must be a string');
   try {
     parseIsoDate(v);
