@@ -68,6 +68,7 @@ export type PlanRequest =
         readonly distance: Distance;
         readonly elevation: 'flat' | 'rolling' | 'hilly';
         readonly name?: string;
+        readonly goalTimeS?: number;
       };
     })
   | (RequestBase & { readonly kind: 'runWalk' })
@@ -251,6 +252,7 @@ export interface RaceSession {
   readonly name: string;
   readonly distanceM: number;
   readonly targetTimeS: number;
+  readonly goalTimeS?: number;
   readonly effort: 5;
   readonly why: readonly Reason[];
 }

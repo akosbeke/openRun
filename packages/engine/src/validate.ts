@@ -23,6 +23,7 @@ import {
   RUNS_PER_WEEK_RANGE,
   STRENGTH_MINUTES,
   STRENGTH_SESSIONS_RANGE,
+  TUNE_UP_PACE_RANGE_S_PER_KM,
   VDOT_RANGE,
 } from './tables.js';
 import type {
@@ -40,7 +41,7 @@ import type {
   Weekday,
   ZoneRange,
 } from './types.js';
-import { paceAtFraction, vdotFromResult } from './vdot.js';
+import { distanceMetres, paceAtFraction, vdotFromResult } from './vdot.js';
 
 type Obj = Record<string, unknown>;
 
@@ -306,6 +307,18 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
   recovery: ['recoveringFrom'],
 };
 
+export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
+  if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
+    throw new InvalidRequestError(field, 'must be a positive whole number');
+  }
+  const pace = goalTimeS / (distanceM / 1000);
+  const { fast, slow } = TUNE_UP_PACE_RANGE_S_PER_KM;
+  if (pace < fast || pace > slow) {
+    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km');
+  }
+  return goalTimeS;
+}
+
 export function validateRequest(req: unknown): PlanRequest {
   const r = object(req, '');
   const kind = oneOf(r.kind, 'kind', ['race', 'runWalk', 'base', 'recovery']);
@@ -324,7 +337,7 @@ export function validateRequest(req: unknown): PlanRequest {
     if (common.runner.runsPerWeek < MIN_RACE_RUNS_PER_WEEK) {
       fail('runner.runsPerWeek', `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`);
     }
-    const race = object(r.race, 'race', ['date', 'distance', 'elevation', 'name']);
+    const race = object(r.race, 'race', ['date', 'distance', 'elevation', 'name', 'goalTimeS']);
     const raceDate = race.date as string;
     const raceDay = date(raceDate, 'race.date');
     if (raceDay <= startDay) fail('race.date', 'must be after startDate');
@@ -335,14 +348,19 @@ export function validateRequest(req: unknown): PlanRequest {
       }
     });
     const name = optional(race, 'name', 'race', text);
+    const distanceValue = distance(race.distance, 'race.distance');
+    const goalTimeS = optional(race, 'goalTimeS', 'race', (x, p) =>
+      checkedGoalTimeS(x, distanceMetres(distanceValue), p),
+    );
     return {
       ...common,
       kind,
       race: {
         date: raceDate,
-        distance: distance(race.distance, 'race.distance'),
+        distance: distanceValue,
         elevation: oneOf(race.elevation, 'race.elevation', ['flat', 'rolling', 'hilly']),
         ...(name !== undefined && { name }),
+        ...(goalTimeS !== undefined && { goalTimeS }),
       },
     };
   }

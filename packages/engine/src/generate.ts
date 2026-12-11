@@ -636,6 +636,7 @@ export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
     name: req.race.name ?? raceName(req.race.distance),
     distanceM,
     targetTimeS: Math.round(predictedRaceS(profile.vdot, distanceM)),
+    ...(req.race.goalTimeS !== undefined && { goalTimeS: req.race.goalTimeS }),
     effort: 5,
     why: [{ code: 'RACE_DAY' }],
   };

@@ -12,10 +12,10 @@ import {
   TUNE_UP_MIN_DISTANCE_M,
   TUNE_UP_MIN_GAP_DAYS,
   TUNE_UP_NAME_MAX_CHARS,
-  TUNE_UP_PACE_RANGE_S_PER_KM,
   TUNE_UP_RECOVERY_DAYS,
   TUNE_UP_SHAKEOUT_S,
 } from './tables.js';
+import { checkedGoalTimeS } from './validate.js';
 import type {
   IsoDate,
   Plan,
@@ -89,16 +89,7 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
     throw new InvalidRequestError('race.name', `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
   }
   const { goalTimeS } = race;
-  if (goalTimeS !== undefined) {
-    if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
-      throw new InvalidRequestError('race.goalTimeS', 'must be a positive whole number');
-    }
-    const pace = goalTimeS / (distanceM / 1000);
-    const { fast, slow } = TUNE_UP_PACE_RANGE_S_PER_KM;
-    if (pace < fast || pace > slow) {
-      throw new InvalidRequestError('race.goalTimeS', 'must give a pace from 2:30 to 15:00 per km');
-    }
-  }
+  if (goalTimeS !== undefined) checkedGoalTimeS(goalTimeS, distanceM, 'race.goalTimeS');
   return { date, distanceM, name, ...(goalTimeS !== undefined && { goalTimeS }) };
 }
 
