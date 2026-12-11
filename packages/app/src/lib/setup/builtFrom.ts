@@ -1,3 +1,4 @@
+import { distanceMetres } from '@openrun/engine';
 import type { Distance, IsoDate, PlanRequest, RaceResult, Weekday } from '@openrun/engine';
 import { formatDate, formatKm, formatRaceTime } from '../format';
 import { draftToRequest } from './draft';
@@ -22,12 +23,9 @@ const DISTANCES = {
   marathon: 'marathon',
 } as const;
 
-const RESULT_DISTANCES: Record<number, string> = {
-  5000: '5K',
-  10000: '10K',
-  21097.5: 'half marathon',
-  42195: 'marathon',
-};
+const RESULT_DISTANCES = new Map(
+  (['5k', '10k', 'half', 'marathon'] as const).map((d) => [distanceMetres(d), DISTANCES[d]]),
+);
 
 const days = (list: readonly Weekday[]) => list.map((d) => DAYS[d]).join(', ');
 const day = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
@@ -38,7 +36,7 @@ const sentence = (parts: readonly string[]) => {
 };
 
 function result(r: RaceResult): string {
-  const name = RESULT_DISTANCES[r.distanceM] ?? formatKm(r.distanceM);
+  const name = RESULT_DISTANCES.get(r.distanceM) ?? formatKm(r.distanceM);
   return `${name} in ${formatRaceTime(r.timeS)} on ${formatDate(r.date, 'short')}`;
 }
 

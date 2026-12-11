@@ -113,6 +113,15 @@ describe('builtFrom', () => {
     );
   });
 
+  it.each([
+    [5000, '5K'],
+    [42195, 'Marathon'],
+    [8000, '8 km'],
+  ])('names a %s m result as %s', (distanceM, name) => {
+    const fitness = { ...race.fitness, result: { distanceM, timeS: 3000, date: '2026-11-15' } };
+    expect(text({ ...race, fitness }, 'fitness')).toMatch(new RegExp(`^${name} in `));
+  });
+
   it('describes an injury, fewer runs than available days and one strength day apart', () => {
     const d: SetupDraft = {
       ...race,

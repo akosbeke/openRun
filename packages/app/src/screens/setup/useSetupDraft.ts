@@ -4,8 +4,10 @@ import type { SetupDraft } from '../../lib/setup/draft';
 import { clearDraft, saveDraft } from '../../lib/setup/storage';
 import { writeStorage } from '../../lib/storage';
 
-// A key set to undefined is removed from the draft
-export type DraftPatch = { readonly [K in keyof SetupDraft]?: SetupDraft[K] | undefined };
+type Answers = Omit<SetupDraft, 'v' | 'mode'>;
+
+// A key set to undefined is removed from the draft; the version and mode are never patched
+export type DraftPatch = { readonly [K in keyof Answers]?: Answers[K] | undefined };
 
 export function applyPatch(draft: SetupDraft, patch: DraftPatch): SetupDraft {
   const kept = Object.entries({ ...draft, ...patch }).filter(([, value]) => value !== undefined);

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { DRAFT_KEY } from '../../lib/setup/storage';
-import { useSetupDraft } from './useSetupDraft';
+import { applyPatch, useSetupDraft } from './useSetupDraft';
 
 beforeEach(() => localStorage.clear());
 
@@ -30,5 +30,16 @@ describe('useSetupDraft', () => {
     act(() => result.current[1]({ startDate: undefined }));
     expect('startDate' in result.current[0]).toBe(false);
     expect(result.current[0]).toEqual({ v: 1, mode: 'new', kind: 'base' });
+  });
+});
+
+describe('applyPatch', () => {
+  it('removes answers set to undefined and never lets a patch touch the version or mode', () => {
+    const d = { v: 1, mode: 'new', kind: 'base', startDate: '2026-12-14' } as const;
+    expect(applyPatch(d, { startDate: undefined })).toEqual({ v: 1, mode: 'new', kind: 'base' });
+    // @ts-expect-error the version is not an answer
+    applyPatch(d, { v: undefined });
+    // @ts-expect-error the mode is not an answer
+    applyPatch(d, { mode: undefined });
   });
 });
