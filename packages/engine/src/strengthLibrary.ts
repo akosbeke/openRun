@@ -61,7 +61,7 @@ const ROWS: readonly Row[] = [
   ['dumbbell-hip-thrust', 'Dumbbell hip thrust', 'hinge', 'dumbbells'],
   ['glute-bridge', 'Glute bridge', 'hinge', 'none'],
   ['single-leg-glute-bridge', 'Single-leg glute bridge', 'hinge', 'none', 'perSide'],
-  ['good-morning', 'Bodyweight good morning', 'hinge', 'none'],
+  ['bodyweight-good-morning', 'Bodyweight good morning', 'hinge', 'none'],
 
   ['barbell-reverse-lunge', 'Barbell reverse lunge', 'singleLeg', 'gym'],
   ['bulgarian-split-squat', 'Bulgarian split squat', 'singleLeg', 'dumbbells', 'perSide'],
@@ -85,7 +85,7 @@ const ROWS: readonly Row[] = [
   ['eccentric-calf-lower', 'Eccentric calf lower', 'calf', 'none', 'perSide'],
 
   ['pogo-hops', 'Pogo hops', 'plyo', 'none'],
-  ['box-jump', 'Box jump', 'plyo', 'none'],
+  ['box-jump', 'Box jump', 'plyo', 'gym'],
   ['skater-hops', 'Skater hops', 'plyo', 'none'],
   ['split-squat-jumps', 'Split-squat jumps', 'plyo', 'none'],
 
@@ -95,7 +95,7 @@ const ROWS: readonly Row[] = [
   ['side-lying-leg-raise', 'Side-lying leg raise', 'hipStability', 'none', 'perSide'],
   ['clamshell', 'Clamshell', 'hipStability', 'none', 'perSide'],
   ['fire-hydrant', 'Fire hydrant', 'hipStability', 'none', 'perSide'],
-  ['copenhagen-plank', 'Copenhagen plank', 'hipStability', 'none', 'timed', 'perSide'],
+  ['copenhagen-plank', 'Copenhagen plank', 'hipStability', 'dumbbells', 'timed', 'perSide'],
 
   ['tibialis-raise', 'Tibialis raise', 'foot', 'none'],
   ['toe-yoga', 'Toe yoga', 'foot', 'none'],
@@ -103,7 +103,7 @@ const ROWS: readonly Row[] = [
   ['heel-walk', 'Heel walk', 'foot', 'none', 'timed'],
   ['toe-walk', 'Toe walk', 'foot', 'none', 'timed'],
 
-  ['ab-wheel-rollout', 'Ab wheel rollout', 'antiExtension', 'dumbbells'],
+  ['ab-wheel-rollout', 'Ab wheel rollout', 'antiExtension', 'gym'],
   ['plank', 'Plank', 'antiExtension', 'none', 'timed'],
   ['dead-bug', 'Dead bug', 'antiExtension', 'none'],
   ['hollow-hold', 'Hollow hold', 'antiExtension', 'none', 'timed'],
@@ -151,7 +151,7 @@ const ROWS: readonly Row[] = [
   ['seated-cable-row', 'Seated cable row', 'pull', 'gym'],
   ['dumbbell-row', 'Dumbbell row', 'pull', 'dumbbells', 'perSide'],
   ['band-pull-apart', 'Band pull-apart', 'pull', 'dumbbells'],
-  ['inverted-row', 'Inverted row', 'pull', 'none'],
+  ['inverted-row', 'Inverted row', 'pull', 'gym'],
   ['prone-t-raise', 'Prone T raise', 'pull', 'none'],
   ['towel-door-row', 'Towel door row', 'pull', 'none'],
 
