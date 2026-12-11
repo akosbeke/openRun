@@ -593,7 +593,9 @@ describe('generatePlan', () => {
         runner: { ...bench.runner, availableDays: ['tue', 'thu', 'sat', 'sun'], longRunDay: 'sun' },
         race: { date: '2027-01-25', distance: '10k', elevation: 'flat' },
       };
-      const { frame } = layoutFrame(req, '2027-01-18', 9, 'peak', undefined, false);
+      const { frame } = layoutFrame(req, '2027-01-18', 9, 'peak', undefined, false, undefined, {
+        difficulty: req.style.difficulty,
+      });
       expect(frame.roles.sun).toBe('rest');
       expect(frame.roles.sat).toBe('rest');
       expect(Object.values(frame.roles)).toContain('long');
@@ -996,17 +998,13 @@ describe('generatePlan', () => {
         start: IsoDate,
         phase: PhaseName,
         volume: WeekVolume,
-      ) =>
-        Object.values(
-          layoutFrame(
-            shaped(level, days, days.at(-1) as Weekday, { results: [] }, race),
-            start,
-            5,
-            phase,
-            volume,
-            false,
-          ).frame.roles,
-        ).filter((r) => r !== 'rest');
+      ) => {
+        const req = shaped(level, days, days.at(-1) as Weekday, { results: [] }, race);
+        const { frame } = layoutFrame(req, start, 5, phase, volume, false, undefined, {
+          difficulty: req.style.difficulty,
+        });
+        return Object.values(frame.roles).filter((r) => r !== 'rest');
+      };
 
       it('drops a run when the floors would overshoot the week by more than half a rounding step', () => {
         // 3616 s with a 1351 s long run; three more 900 s runs would make 4051 s

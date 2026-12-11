@@ -223,12 +223,12 @@ export function layoutFrame(
   phase: PhaseName,
   volume: WeekVolume | undefined,
   isRaceWeek: boolean,
-  previousSunday?: Role,
+  previousSunday: Role | undefined,
   {
     quality: qualityOverride,
     trialS,
-    difficulty = req.style.difficulty,
-  }: { quality?: number; trialS?: number; difficulty?: Style['difficulty'] } = {},
+    difficulty,
+  }: { quality?: number; trialS?: number; difficulty: Style['difficulty'] },
 ): { frame: WeekFrame; reasons: Reason[] } {
   const { runner } = req;
   const quality =
@@ -1151,7 +1151,6 @@ function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): P
     startVolumeS: stated.startS,
     // With no long run, every run of the week is an easy run
     otherRunsCapS: req.runner.runsPerWeek * MAX_EASY_RUN_S[req.runner.level],
-    styleAt: (i) => styleFor(req, options.styleOn, i + 1),
   });
   const limited: Reason[] = curve.some((w) => w.limitedByRuns)
     ? [{ code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: req.runner.runsPerWeek } }]

@@ -254,6 +254,7 @@ export function regenerateFrom(
       : checkRunDays(changes.days, stored.request.kind, 'changes.days');
   const style =
     changes.style === undefined ? undefined : checkStyle(changes.style, 'changes.style');
+  // A lasting change replaces the records of its kind from its Monday on
   const superseded = (a: PlanRecord): boolean =>
     ((days !== undefined && a.kind === 'days') || (style !== undefined && a.kind === 'style')) &&
     a.from >= monday;
