@@ -28,6 +28,8 @@ function slotOf(id: string): number {
   return slot;
 }
 
+const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set(['AWAY_EASY', 'EASING', 'RETURN']);
+
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
 
@@ -41,6 +43,7 @@ export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reaso
     code: 'SESSION_PURPOSE',
     params: { templateId: template.id, purpose: template.purpose },
   };
+  const earlier = s.why.filter((r) => ADJUSTMENT_CODES.has(r.code));
   const eased = buildRunSession({
     template,
     date: s.date,
@@ -49,7 +52,7 @@ export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reaso
     progress: 0,
     isCutback: week.isCutback,
     profile: plan.profile,
-    why: [purpose, ...(sameReason(purpose, reason) ? [] : [reason])],
+    why: [purpose, ...earlier, ...(earlier.some((r) => sameReason(r, reason)) ? [] : [reason])],
   });
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }

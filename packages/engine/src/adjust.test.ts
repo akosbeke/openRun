@@ -45,10 +45,14 @@ describe('toEasy', () => {
     expect(easy.estimatedDistanceM).toBeGreaterThan(0);
   });
 
-  it('does not repeat a reason already on the session', () => {
-    const once = toEasy(plan, find('easy'), 2400, reason);
-    const again = toEasy(plan, once, 2400, once.why[0] as Reason);
-    expect(again.why).toHaveLength(1);
+  it('keeps earlier adjustment reasons and does not repeat one', () => {
+    const easing: Reason = { code: 'EASING', params: { week: 3 } };
+    const back: Reason = { code: 'RETURN', params: { week: 3 } };
+    const codes = (s: RunSession) => s.why.map((r) => r.code);
+    const once = toEasy(plan, find('easy'), 2400, easing);
+    const twice = toEasy(plan, once, 2400, back);
+    expect(codes(twice)).toEqual(['SESSION_PURPOSE', 'EASING', 'RETURN']);
+    expect(codes(toEasy(plan, twice, 2400, easing))).toEqual(codes(twice));
   });
 
   it('turns a recovery-plan run into a recovery run', () => {
