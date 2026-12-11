@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import type { StrengthMinutes, StrengthPrefs, Weekday } from '@openrun/engine';
+import { STRENGTH_MINUTES } from '@openrun/engine';
+import type { StrengthPrefs, Weekday } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DayPicker, toggleDay } from '../DayPicker';
 import { Stepper } from '../Stepper';
@@ -8,7 +9,6 @@ import type { StepProps } from '../StepProps';
 const START_SESSIONS = 2;
 const START_FOCUS = 'running';
 const START_MINUTES = 30;
-const LENGTHS: readonly StrengthMinutes[] = [20, 30, 45, 60, 75];
 
 export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
   const strength = draft.strength;
@@ -101,8 +101,8 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               onSelect={() => set({ equipment: 'none' })}
             />
           </ChoiceGroup>
-          <ChoiceGroup label="Session length" columns={LENGTHS.length}>
-            {LENGTHS.map((m) => (
+          <ChoiceGroup label="Session length" columns={STRENGTH_MINUTES.length}>
+            {STRENGTH_MINUTES.map((m) => (
               <ChoiceRow
                 key={m}
                 variant="chip"
