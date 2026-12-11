@@ -29,6 +29,7 @@ export interface VolumeInput {
   longestRunS?: number;
   conversionPace?: number; // seconds per km, converts km caps to time
   otherRunsCapS?: number; // most the runs besides the long run can hold in a week
+  weekCeilingS?: (week: number) => number | undefined; // caps a loaded week, by position
 }
 
 export interface WeekVolume {
@@ -120,6 +121,7 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
     const targetS = Math.min(
       lastLoaded ? lastLoaded.targetS * (1 + growth) : startVolumeS,
       volumeCap,
+      input.weekCeilingS?.(i) ?? Infinity,
     );
     const longRunShare =
       LONG_RUN_SHARE_START + (limits.longRunShareCap - LONG_RUN_SHARE_START) * share;

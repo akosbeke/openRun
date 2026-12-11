@@ -73,7 +73,7 @@ const isHard = (s: Session): boolean =>
   s.kind === 'tuneUp' ||
   (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
 // An adjusted week is neither a load to grow from nor part of a loaded streak
-const isLoaded = (w: Week): boolean =>
+export const isLoaded = (w: Week): boolean =>
   LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
 const isLowerStrength = (s: Session): s is StrengthSession =>
   s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
