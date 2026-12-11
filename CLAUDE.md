@@ -61,7 +61,7 @@ npm run preview -- <request.json>  # print a plan as a table (add --why for reas
 - **No Strava API.** Its terms ban AI use of the data. Activities come from HealthKit (later intervals.icu or FIT files).
 - **No gamification or marketing:** no points, badges, referrals or upsells.
 - **Privacy:** health and training data stay on the device or the user's own server. They go to an AI provider only when the user has configured one, and then only what the user allowed.
-- **Licence:** must be App Store compatible. MPL-2.0 is proposed but not decided; ask before adding a LICENSE file.
+- **Licence:** MPL-2.0 (decided; `LICENSE` in the repo root). It must stay App Store compatible; ask before changing it.
 - **Never commit `reference/`:** the openGym clone, the Runna screenshots and the plan PDF. Gitignore it together with `.DS_Store`.
 - **Strength:** a strength day is a simple checklist, with an optional link to openGym. The engine places lower-body work on hard-run days. Rules are in `docs/PRODUCT.md`.
 
