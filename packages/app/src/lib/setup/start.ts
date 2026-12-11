@@ -1,4 +1,10 @@
-import { EngineError, PlanTooLongError, PlanTooShortError, generatePlan } from '@openrun/engine';
+import {
+  EngineError,
+  InvalidRequestError,
+  PlanTooLongError,
+  PlanTooShortError,
+  generatePlan,
+} from '@openrun/engine';
 import type { IsoDate } from '@openrun/engine';
 import { addDays, nextMonday } from '../dates';
 import { formatDate } from '../format';
@@ -54,6 +60,13 @@ export function startOptions(d: SetupDraft, today: IsoDate): StartOption[] {
           date,
           ok: false,
           message: `Race is too far away: earliest sensible start is ${formatDate(suggested, 'weekday')} ${formatDate(suggested, 'short')}.`,
+        });
+      } else if (e instanceof InvalidRequestError && e.field === 'race.date') {
+        options.push({
+          label,
+          date,
+          ok: false,
+          message: 'The race is on or before this start date. Pick a later race date.',
         });
       } else if (e instanceof EngineError) {
         options.push({ label, date, ok: false, message: e.message });

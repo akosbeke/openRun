@@ -76,8 +76,8 @@ describe('startOptions', () => {
           /^Race is too far away: earliest sensible start is \w{3} \d+ \w{3}\.$/,
         );
     }
-    expect(extra?.date).toBeDefined();
-    expect(weeksFor(d, extra?.date ?? '')).toBe(extra?.ok ? extra.weeks : -1);
+    if (extra?.ok !== true) throw new Error('expected an ok extra row');
+    expect(extra.weeks).toBe(weeksFor(d, extra.date));
   });
 
   it('gives the engine week count for an open-ended base plan', () => {
@@ -89,6 +89,18 @@ describe('startOptions', () => {
     const options = startOptions(d, '2026-12-10');
     for (const o of options) {
       expect(o).toMatchObject({ ok: true, weeks: weeksFor(d, o.date) });
+    }
+  });
+});
+
+describe('startOptions with a race in the past', () => {
+  it('tells the user to pick a later race date on every row', () => {
+    const d = { ...base, race: { ...base.race, date: '2026-11-01' } } as SetupDraft;
+    const options = startOptions(d, '2026-12-10');
+    expect(options).toHaveLength(3);
+    for (const o of options) {
+      expect(o.ok).toBe(false);
+      if (!o.ok) expect(o.message).toMatch(/Pick a later race date/);
     }
   });
 });
