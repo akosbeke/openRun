@@ -31,6 +31,7 @@ import type {
   Level,
   PlanRequest,
   RaceResult,
+  RunDays,
   Runner,
   Style,
   StrengthPrefs,
@@ -52,7 +53,7 @@ function knownFields(o: Obj, path: string, keys: readonly string[]): void {
 }
 
 // `keys` lists the fields the object may have; any other field is rejected
-function object(v: unknown, path: string, keys?: readonly string[]): Obj {
+export function object(v: unknown, path: string, keys?: readonly string[]): Obj {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(path, 'must be an object');
   if (keys) knownFields(v as Obj, path, keys);
   return v as Obj;
@@ -67,7 +68,7 @@ function array(v: unknown, path: string, maxLength: number): unknown[] {
   return v;
 }
 
-function oneOf<T extends string>(v: unknown, path: string, allowed: readonly T[]): T {
+export function oneOf<T extends string>(v: unknown, path: string, allowed: readonly T[]): T {
   if (typeof v !== 'string' || !allowed.includes(v as T)) {
     fail(path, `must be one of ${allowed.join(', ')}`);
   }
@@ -94,12 +95,12 @@ function num(v: unknown, path: string, min: number, max: number, exclusiveMin = 
   return v;
 }
 
-function int(v: unknown, path: string, min: number, max: number): number {
+export function int(v: unknown, path: string, min: number, max: number): number {
   if (!Number.isInteger(v)) fail(path, 'must be an integer');
   return num(v, path, min, max);
 }
 
-function date(v: unknown, path: string): number {
+export function date(v: unknown, path: string): number {
   if (typeof v !== 'string') fail(path, 'must be a string');
   try {
     return parseIsoDate(v);
@@ -151,6 +152,25 @@ function hrZones(v: unknown, path: string): HrZones {
   return zones as unknown as HrZones;
 }
 
+// The fields of a runner that say when they run; `path` prefixes the field names in errors
+export function runDays(r: Obj, path: string): RunDays {
+  const runsPerWeek = int(
+    r.runsPerWeek,
+    `${path}.runsPerWeek`,
+    RUNS_PER_WEEK_RANGE.min,
+    RUNS_PER_WEEK_RANGE.max,
+  );
+  const availableDays = weekdays(r.availableDays, `${path}.availableDays`);
+  if (runsPerWeek > availableDays.length) {
+    fail(`${path}.runsPerWeek`, 'cannot exceed the number of available days');
+  }
+  const longRunDay = oneOf(r.longRunDay, `${path}.longRunDay`, WEEKDAYS);
+  if (!availableDays.includes(longRunDay)) {
+    fail(`${path}.longRunDay`, 'must be one of the available days');
+  }
+  return { availableDays, longRunDay, runsPerWeek };
+}
+
 function runner(v: unknown): Runner {
   const r = object(v, 'runner', [
     'level',
@@ -166,20 +186,7 @@ function runner(v: unknown): Runner {
     'canRunContinuouslyMinutes',
   ]);
   const level = int(r.level, 'runner.level', LEVEL_RANGE.min, LEVEL_RANGE.max) as Level;
-  const runsPerWeek = int(
-    r.runsPerWeek,
-    'runner.runsPerWeek',
-    RUNS_PER_WEEK_RANGE.min,
-    RUNS_PER_WEEK_RANGE.max,
-  );
-  const availableDays = weekdays(r.availableDays, 'runner.availableDays');
-  if (runsPerWeek > availableDays.length) {
-    fail('runner.runsPerWeek', 'cannot exceed the number of available days');
-  }
-  const longRunDay = oneOf(r.longRunDay, 'runner.longRunDay', WEEKDAYS);
-  if (!availableDays.includes(longRunDay)) {
-    fail('runner.longRunDay', 'must be one of the available days');
-  }
+  const { runsPerWeek, availableDays, longRunDay } = runDays(r, 'runner');
   const injuryHistory = bool(r.injuryHistory, 'runner.injuryHistory');
   const injuryNotes = optional(r, 'injuryNotes', 'runner', text);
   const age = optional(r, 'age', 'runner', (x, p) => int(x, p, AGE_RANGE.min, AGE_RANGE.max));

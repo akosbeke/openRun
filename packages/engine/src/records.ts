@@ -1,0 +1,92 @@
+import { mondayOf, weekdayOf } from './dates.js';
+import { InvalidRequestError } from './errors.js';
+import { EASE_MAX_DAYS, EASE_MIN_DAYS, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
+import type { IsoDate, Plan, PlanAdjustment, PlanKind, RunDays } from './types.js';
+import { date, int, object, oneOf, runDays } from './validate.js';
+
+type DaysRecord = Extract<PlanAdjustment, { kind: 'days' }>;
+
+const RECORD_FIELDS = {
+  away: ['kind', 'trip'],
+  easing: ['kind', 'window'],
+  days: ['kind', 'from', 'days'],
+} as const;
+
+// The days in effect for the week of `date`: the last days record from that Monday or earlier
+export function runDaysOn(plan: Plan, date: IsoDate): RunDays {
+  const monday = mondayOf(date);
+  const record = plan.adjustments
+    ?.filter((a): a is DaysRecord => a.kind === 'days' && a.from <= monday)
+    .at(-1);
+  if (record) return record.days;
+  const { availableDays, longRunDay, runsPerWeek } = plan.request.runner;
+  return { availableDays, longRunDay, runsPerWeek };
+}
+
+// The same rules the request validator applies to a runner's days
+export function checkRunDays(days: unknown, kind: PlanKind, field: string): RunDays {
+  const checked = runDays(
+    object(days, field, ['availableDays', 'longRunDay', 'runsPerWeek']),
+    field,
+  );
+  if (kind === 'race' && checked.runsPerWeek < MIN_RACE_RUNS_PER_WEEK) {
+    throw new InvalidRequestError(
+      `${field}.runsPerWeek`,
+      `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`,
+    );
+  }
+  return checked;
+}
+
+// Shape only: records are not compared with races, tune-ups or sessions
+export function checkRecords(plan: Plan): void {
+  const { adjustments } = plan;
+  if (adjustments === undefined) return;
+  if (!Array.isArray(adjustments)) {
+    throw new InvalidRequestError('adjustments', 'must be an array');
+  }
+  const planStart = plan.weeks[0]?.startDate;
+  const lastStart = plan.weeks.at(-1)?.startDate;
+  let previousFrom: IsoDate | undefined;
+  (adjustments as unknown[]).forEach((entry, i) => {
+    const path = `adjustments[${i}]`;
+    const kind = oneOf(
+      object(entry, path).kind,
+      `${path}.kind`,
+      Object.keys(RECORD_FIELDS) as PlanAdjustment['kind'][],
+    );
+    const record = object(entry, path, RECORD_FIELDS[kind]);
+    if (kind === 'away') {
+      const trip = object(record.trip, `${path}.trip`, ['start', 'end', 'running']);
+      const start = date(trip.start, `${path}.trip.start`);
+      const end = date(trip.end, `${path}.trip.end`);
+      oneOf(trip.running, `${path}.trip.running`, ['none', 'easy']);
+      if (start > end) {
+        throw new InvalidRequestError(`${path}.trip`, 'must end on or after its start');
+      }
+    } else if (kind === 'easing') {
+      const window = object(record.window, `${path}.window`, ['start', 'days']);
+      date(window.start, `${path}.window.start`);
+      int(window.days, `${path}.window.days`, EASE_MIN_DAYS, EASE_MAX_DAYS);
+    } else {
+      date(record.from, `${path}.from`);
+      const from = record.from as IsoDate;
+      if (weekdayOf(from) !== 'mon') {
+        throw new InvalidRequestError(`${path}.from`, 'must be a Monday');
+      }
+      if (
+        planStart === undefined ||
+        lastStart === undefined ||
+        from < planStart ||
+        from > lastStart
+      ) {
+        throw new InvalidRequestError(`${path}.from`, 'must fall within the plan');
+      }
+      if (previousFrom !== undefined && from <= previousFrom) {
+        throw new InvalidRequestError(`${path}.from`, 'must come after the previous days record');
+      }
+      previousFrom = from;
+      checkRunDays(record.days, plan.request.kind, `${path}.days`);
+    }
+  });
+}

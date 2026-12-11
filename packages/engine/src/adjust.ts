@@ -19,6 +19,7 @@ import {
 } from './tables.js';
 import type {
   Adjustment,
+  EaseWindow,
   IsoDate,
   Plan,
   Proposal,
@@ -27,8 +28,11 @@ import type {
   Session,
   Step,
   StrengthSession,
+  Trip,
   Week,
 } from './types.js';
+
+export type { EaseWindow, Trip } from './types.js';
 
 export const isHard = (s: RunSession): boolean => s.quality;
 export const isLongRun = (s: RunSession): boolean => getTemplate(s.templateId).role === 'long';
@@ -141,12 +145,6 @@ export function rebuiltWeek(
   };
 }
 
-export type Trip = {
-  readonly start: IsoDate;
-  readonly end: IsoDate;
-  readonly running: 'none' | 'easy';
-};
-
 function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   if (typeof trip !== 'object' || trip === null) {
     throw new InvalidRequestError('trip', 'must be an object');
@@ -244,8 +242,6 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
   return checkedProposal(plan, proposed);
 }
-
-export type EaseWindow = { readonly start: IsoDate; readonly days: number };
 
 function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
   if (typeof window !== 'object' || window === null) {
