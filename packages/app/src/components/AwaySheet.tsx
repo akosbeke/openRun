@@ -8,7 +8,6 @@ import { engineErrorMessage } from '../lib/setup/errors';
 import { Sheet } from './Sheet';
 
 const FIELD_MESSAGES = {
-  'trip.start': 'Pick a start date from today on.',
   'trip.end': 'A trip can be up to 28 days. For longer, start a new plan.',
   trip: "Your trip can't include race day.",
 };
@@ -41,17 +40,19 @@ export const AwaySheet: FC<{
       );
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, FIELD_MESSAGES));
+      const startMessage =
+        start < today ? 'Pick a start date from today on.' : 'Your plan ends before that date.';
+      setError(engineErrorMessage(e, { ...FIELD_MESSAGES, 'trip.start': startMessage }));
     }
   };
 
-  const dateField = (label: string, value: string, set: (date: string) => void) => (
+  const dateField = (label: string, value: string, min: string, set: (date: string) => void) => (
     <label className="setup-field">
       <span className="setup-label">{label}</span>
       <input
         className="setup-input setup-input-num"
         type="date"
-        min={today}
+        min={min}
         value={value}
         onChange={(e) => {
           set(e.target.value);
@@ -66,8 +67,8 @@ export const AwaySheet: FC<{
       <div className="race-time">
         <h2 className="adjust-title">Going away</h2>
         <div className="setup-fields">
-          {dateField('From', start, setStart)}
-          {dateField('To', end, setEnd)}
+          {dateField('From', start, today, setStart)}
+          {dateField('To', end, start || today, setEnd)}
           <fieldset className="setup-field">
             <legend className="setup-label">Will you run while you're away?</legend>
             <div className="choice-list">
@@ -77,7 +78,10 @@ export const AwaySheet: FC<{
                     type="radio"
                     name="running"
                     checked={running === value}
-                    onChange={() => setRunning(value)}
+                    onChange={() => {
+                      setRunning(value);
+                      setError(undefined);
+                    }}
                   />
                   {label}
                 </label>

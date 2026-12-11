@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { EngineError, InvalidRequestError, PlanInvariantError, recalibrate } from '@openrun/engine';
+import { recalibrate } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { formatKm, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
-import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
+import { engineErrorMessage } from '../lib/setup/errors';
 import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
 import { Sheet } from './Sheet';
 
@@ -29,13 +29,7 @@ export const RaceTimeSheet: FC<{
       propose(proposal, `Update race time: ${formatKm(distanceM)} in ${formatRaceTime(timeS)}`);
       onClose();
     } catch (e) {
-      if (e instanceof InvalidRequestError) {
-        setError(e.field === 'notBefore' ? NO_WEEK_LEFT : invalidMessage(e));
-      } else if (e instanceof PlanInvariantError) {
-        console.error(e);
-        setError(ENGINE_BUG_MESSAGE);
-      } else if (e instanceof EngineError) setError(e.message);
-      else throw e;
+      setError(engineErrorMessage(e, { notBefore: NO_WEEK_LEFT }));
     }
   };
 

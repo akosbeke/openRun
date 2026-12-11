@@ -86,6 +86,30 @@ describe('AwaySheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('says a trip starting after the plan ends plainly', () => {
+    show();
+    type('From', '2027-03-01');
+    type('To', '2027-03-05');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Your plan ends before that date.');
+  });
+
+  it('clears an error when the running choice changes', () => {
+    show();
+    type('From', '2027-03-01');
+    type('To', '2027-03-05');
+    fireEvent.click(submit());
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes, easy runs only' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not allow To before From', () => {
+    show();
+    expect((screen.getByLabelText('To') as HTMLInputElement).min).toBe(TODAY);
+    type('From', '2026-12-23');
+    expect((screen.getByLabelText('To') as HTMLInputElement).min).toBe('2026-12-23');
+  });
+
   it('says a trip over race day plainly', () => {
     show();
     type('From', '2027-01-20');
