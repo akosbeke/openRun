@@ -589,7 +589,7 @@ function runSessions(
 }
 
 // A distance far from any standard race may have no predicted time at the runner's VDOT
-function predictedRaceS(vdot: number, distanceM: number): number {
+export function predictedRaceS(vdot: number, distanceM: number): number {
   try {
     return predictRaceTimeS(vdot, distanceM);
   } catch (e) {

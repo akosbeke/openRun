@@ -13,6 +13,7 @@ import {
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
   TAPER_FACTORS,
+  TUNE_UP_MIN_GAP_DAYS,
 } from './tables.js';
 import type {
   Adjustment,
@@ -229,8 +230,6 @@ const checkRaceDay: Check = (plan) => {
     fail('raceDay', race.week.index, 'race has no target time');
   }
 };
-
-const TUNE_UP_MIN_GAP_DAYS = 7;
 
 const checkTuneUp: Check = (plan) => {
   const tuneUps = allSessions(plan).filter(

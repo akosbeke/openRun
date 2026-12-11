@@ -59,11 +59,22 @@ const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => 
   return earlier.some((r) => sameReason(r, reason)) ? earlier : [...earlier, reason];
 };
 
-export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reason): RunSession {
+// `plain` makes even a long run a plain easy run
+export function toEasy(
+  plan: Plan,
+  s: RunSession,
+  targetS: number,
+  reason: Reason,
+  opts: { readonly plain?: boolean } = {},
+): RunSession {
   const week = plan.weeks.find((w) => w.sessions.some((x) => x.id === s.id));
   if (!week) throw new InvalidRequestError('id', `No session ${s.id} in the plan`);
   const template = getTemplate(
-    isLongRun(s) ? 'long-easy' : plan.request.kind === 'recovery' ? 'recovery-run' : 'easy',
+    isLongRun(s) && opts.plain !== true
+      ? 'long-easy'
+      : plan.request.kind === 'recovery'
+        ? 'recovery-run'
+        : 'easy',
   );
   const purpose: Reason = {
     code: 'SESSION_PURPOSE',
@@ -107,7 +118,7 @@ export function easedStrength(s: StrengthSession, reason: Reason): StrengthSessi
 }
 
 // Same sessions in the same order: nothing to rebuild or mark
-const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
+export const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
   sessions.length === w.sessions.length && sessions.every((s, i) => s === w.sessions[i]);
 
 export function rebuiltWeek(

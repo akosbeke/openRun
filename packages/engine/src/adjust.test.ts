@@ -71,6 +71,12 @@ describe('toEasy', () => {
     expect(easy.id).toBe(hard.id);
   });
 
+  it('makes a long run a plain easy run when asked', () => {
+    const long = find('long-progressive');
+    expect(toEasy(plan, long, 2400, reason).templateId).toBe('long-easy');
+    expect(toEasy(plan, long, 2400, reason, { plain: true }).templateId).toBe('easy');
+  });
+
   it('keeps a tune-up reason on the run it rebuilds, but not the tune-up itself', () => {
     const after: Reason = { code: 'TUNE_UP_AFTER', params: { week: 3 } };
     const onTuneUp: Reason = { code: 'TUNE_UP', params: { week: 3 } };

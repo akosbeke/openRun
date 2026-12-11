@@ -1,0 +1,224 @@
+import { easedStrength, isHard, isLongRun, rebuiltWeek, toEasy, unchanged } from './adjust.js';
+import { addDays, daysBetween, mondayOf } from './dates.js';
+import { InvalidRequestError } from './errors.js';
+import { predictedRaceS } from './generate.js';
+import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
+import { sessionId } from './steps.js';
+import {
+  TUNE_UP_DAY_AFTER,
+  TUNE_UP_HARD_FACTOR,
+  TUNE_UP_LONG_FACTOR,
+  TUNE_UP_MIN_DAYS_BEFORE_RACE,
+  TUNE_UP_MIN_DISTANCE_M,
+  TUNE_UP_MIN_GAP_DAYS,
+  TUNE_UP_PACE_RANGE_S_PER_KM,
+  TUNE_UP_RECOVERY_DAYS,
+  TUNE_UP_SHAKEOUT_S,
+} from './tables.js';
+import type {
+  IsoDate,
+  Plan,
+  Proposal,
+  Reason,
+  RunSession,
+  Session,
+  StrengthSession,
+  TuneUpSession,
+  Week,
+} from './types.js';
+
+export type TuneUp = {
+  readonly date: IsoDate;
+  readonly distanceM: number;
+  readonly name: string;
+  readonly goalTimeS?: number;
+};
+
+const NAME_MAX = 60;
+
+const weekEnd = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
+const isLowerStrength = (s: StrengthSession): boolean => s.type === 'lower' || s.type === 'full';
+
+function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
+  if (plan.request.kind !== 'race') {
+    throw new InvalidRequestError('plan', 'only a plan with a goal race can hold a tune-up');
+  }
+  if (typeof race !== 'object' || race === null) {
+    throw new InvalidRequestError('race', 'must be an object');
+  }
+  const date = isoDate(race.date, 'race.date');
+  isoDate(today, 'today');
+  const sessions = plan.weeks.flatMap((w) => w.sessions);
+  const mainRace = sessions.find((s) => s.kind === 'race');
+  if (!mainRace) throw new InvalidRequestError('plan', 'has no race day');
+  if (date < today) throw new InvalidRequestError('race.date', 'must be today or later');
+  if (date < (plan.weeks[0]?.startDate ?? date) || date > lastDay(plan)) {
+    throw new InvalidRequestError('race.date', 'must fall within the plan');
+  }
+  if (daysBetween(date, mainRace.date) < TUNE_UP_MIN_DAYS_BEFORE_RACE) {
+    throw new InvalidRequestError(
+      'race.date',
+      `must be at least ${TUNE_UP_MIN_DAYS_BEFORE_RACE} days before the race`,
+    );
+  }
+  const week = plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
+  if (week?.phase === 'taper')
+    throw new InvalidRequestError('race.date', 'must not be in the taper');
+  if (
+    sessions.some(
+      (s) => s.kind === 'tuneUp' && Math.abs(daysBetween(s.date, date)) < TUNE_UP_MIN_GAP_DAYS,
+    )
+  ) {
+    throw new InvalidRequestError(
+      'race.date',
+      `must be at least ${TUNE_UP_MIN_GAP_DAYS} days from another tune-up`,
+    );
+  }
+  const { distanceM } = race;
+  if (typeof distanceM !== 'number' || !Number.isFinite(distanceM)) {
+    throw new InvalidRequestError('race.distanceM', 'must be a finite number');
+  }
+  if (distanceM < TUNE_UP_MIN_DISTANCE_M) {
+    throw new InvalidRequestError('race.distanceM', `must be at least ${TUNE_UP_MIN_DISTANCE_M} m`);
+  }
+  if (distanceM >= mainRace.distanceM) {
+    throw new InvalidRequestError('race.distanceM', 'must be shorter than the race');
+  }
+  if (typeof race.name !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
+  const name = race.name.trim();
+  if (name.length < 1 || name.length > NAME_MAX) {
+    throw new InvalidRequestError('race.name', `must be 1 to ${NAME_MAX} characters`);
+  }
+  const { goalTimeS } = race;
+  if (goalTimeS !== undefined) {
+    if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
+      throw new InvalidRequestError('race.goalTimeS', 'must be a positive whole number');
+    }
+    const pace = goalTimeS / (distanceM / 1000);
+    const { fast, slow } = TUNE_UP_PACE_RANGE_S_PER_KM;
+    if (pace < fast || pace > slow) {
+      throw new InvalidRequestError('race.goalTimeS', 'must give a pace from 2:30 to 15:00 per km');
+    }
+  }
+  return { date, distanceM, name, ...(goalTimeS !== undefined && { goalTimeS }) };
+}
+
+export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
+  checkedInput(plan);
+  return checkedProposal(plan, placeTuneUp(plan, checkedRace(plan, race, today)));
+}
+
+// Places a validated tune-up and eases the days around it; `within` limits the days that change
+export function placeTuneUp(
+  plan: Plan,
+  race: TuneUp,
+  within: (date: IsoDate) => boolean = () => true,
+): Plan {
+  const dayOf = (date: IsoDate): number => daysBetween(race.date, date);
+  const reasonFor = (w: Week, date: IsoDate): Reason => ({
+    code: dayOf(date) < 0 ? 'TUNE_UP_BEFORE' : 'TUNE_UP_AFTER',
+    params: { week: w.index },
+  });
+  const recoveryDays =
+    race.distanceM <= 10_000 ? TUNE_UP_RECOVERY_DAYS.upTo10k : TUNE_UP_RECOVERY_DAYS.longer;
+  // Taper and race weeks are already reduced: recovery and the long-run rule leave them alone
+  const protectedWeek = (w: Week): boolean =>
+    w.phase === 'taper' || w.sessions.some((s) => s.kind === 'race');
+  const raceWeek = plan.weeks.find((w) => race.date >= w.startDate && race.date <= weekEnd(w));
+  if (!raceWeek) throw new InvalidRequestError('race.date', 'must fall within the plan');
+  const longRun = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find(
+      (s): s is RunSession =>
+        s.kind === 'run' && isLongRun(s) && dayOf(s.date) >= 2 && dayOf(s.date) <= 7,
+    );
+
+  const placedRun = (w: Week, s: RunSession): RunSession => {
+    const day = dayOf(s.date);
+    const reason = reasonFor(w, s.date);
+    const length = s.estimatedDurationS;
+    if (day === -1) {
+      return toEasy(plan, s, Math.min(length, TUNE_UP_SHAKEOUT_S), reason, { plain: true });
+    }
+    if (day === 1) {
+      const targetS = Math.min(
+        Math.round(TUNE_UP_DAY_AFTER.factor * length),
+        TUNE_UP_DAY_AFTER.capS,
+      );
+      return toEasy(plan, s, targetS, reason, { plain: true });
+    }
+    if (day === -2) return isHard(s) ? toEasy(plan, s, length, reason) : s;
+    const eased = (factor: number): RunSession =>
+      toEasy(plan, s, Math.round(factor * length), reason);
+    if (!protectedWeek(w) && day >= 2 && day <= recoveryDays && isHard(s)) {
+      return eased(TUNE_UP_HARD_FACTOR);
+    }
+    if (!protectedWeek(w) && s === longRun) return eased(TUNE_UP_LONG_FACTOR);
+    if (w === raceWeek && s.templateId === 'time-trial-5k') return eased(TUNE_UP_HARD_FACTOR);
+    return s;
+  };
+
+  const placedStrength = (w: Week, s: StrengthSession): StrengthSession[] => {
+    const day = dayOf(s.date);
+    if (day === 0 || day === -1) return [];
+    if (!isLowerStrength(s)) return [s];
+    if (day === -2 || day === 1) return [];
+    const recovering = !protectedWeek(w) && day >= 2 && day <= recoveryDays;
+    return [recovering ? easedStrength(s, reasonFor(w, s.date)) : s];
+  };
+
+  const placed = (w: Week): Session[] =>
+    w.sessions.flatMap((s): Session[] => {
+      if (!within(s.date)) return [s];
+      if (s.kind === 'run') return dayOf(s.date) === 0 ? [] : [placedRun(w, s)];
+      if (s.kind === 'strength') return placedStrength(w, s);
+      return [s];
+    });
+
+  // The race week keeps one other hard session; the ones closest to the race go easy first
+  const capped = (w: Week, sessions: Session[]): Session[] => {
+    const hard = sessions
+      .filter((s): s is RunSession => s.kind === 'run' && isHard(s) && within(s.date))
+      .sort((a, b) => Math.abs(dayOf(a.date)) - Math.abs(dayOf(b.date)));
+    const others = sessions.filter((s) => s.kind === 'run' && isHard(s)).length;
+    const easy = new Set(hard.slice(0, Math.max(0, others - 1)));
+    return sessions.map((s) =>
+      s.kind === 'run' && easy.has(s)
+        ? toEasy(plan, s, s.estimatedDurationS, reasonFor(w, s.date))
+        : s,
+    );
+  };
+
+  const tuneUp = (w: Week): TuneUpSession => {
+    const { vdot } = plan.profile;
+    let targetTimeS = race.goalTimeS;
+    if (targetTimeS === undefined) {
+      if (vdot === undefined) {
+        throw new InvalidRequestError('plan', 'has no fitness to predict a race time from');
+      }
+      targetTimeS = Math.round(predictedRaceS(vdot, race.distanceM));
+    }
+    return {
+      kind: 'tuneUp',
+      id: sessionId(race.date, 'tuneUp', 1),
+      date: race.date,
+      name: race.name,
+      distanceM: race.distanceM,
+      targetTimeS,
+      goal: race.goalTimeS !== undefined,
+      effort: 5,
+      why: [{ code: 'TUNE_UP', params: { week: w.index } }],
+    };
+  };
+
+  const adjusted = (w: Week): Week => {
+    let sessions = placed(w);
+    if (w === raceWeek) {
+      sessions = capped(w, sessions);
+      if (within(race.date)) sessions = [...sessions, tuneUp(w)];
+    }
+    return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'tuneUp');
+  };
+
+  return { ...plan, weeks: plan.weeks.map(adjusted) };
+}
