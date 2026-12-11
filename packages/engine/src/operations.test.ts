@@ -161,6 +161,14 @@ describe('regenerateFrom', () => {
     expect(dates.every((d) => d >= '2026-12-07')).toBe(true);
   });
 
+  it('refuses a days change that starts before the plan', () => {
+    expect(() =>
+      regenerateFrom(benchPlan, '2026-11-16', {
+        days: { availableDays: ['tue', 'thu', 'sat'], longRunDay: 'sat', runsPerWeek: 3 },
+      }),
+    ).toThrow(expect.objectContaining({ field: 'fromDate', message: 'must fall within the plan' }));
+  });
+
   it('ignores a tampered profile conversion pace', () => {
     const tampered = { ...benchPlan, profile: { ...benchPlan.profile, conversionPace: 0.001 } };
     const plan = regenerateFrom(tampered, '2026-12-21', { fitness: bench.fitness });
@@ -520,7 +528,7 @@ describe('repeatWeek', () => {
 
   it('leaves a repeated plan out of regeneration with a typed error', () => {
     const e = errorOf(() => regenerateFrom(proposed, week(proposed, 4).startDate, {}));
-    expect((e as InvalidRequestError).field).toBe('plan');
+    expect((e as InvalidRequestError).field).toBe('plan.weeks');
   });
 
   it.each(['0x1', ' 1', '1e0', ''])('rejects a session id ending in %j', (suffix) => {

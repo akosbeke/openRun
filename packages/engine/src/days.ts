@@ -1,13 +1,6 @@
 import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
-import {
-  WEEKS_MISMATCH,
-  checkedInput,
-  checkedProposal,
-  isoDate,
-  lastDay,
-  regenerateFrom,
-} from './operations.js';
+import { checkedInput, checkedProposal, isoDate, lastDay, regenerateFrom } from './operations.js';
 import { checkRunDays, runDaysOn, sameRunDays } from './records.js';
 import type { IsoDate, Plan, Proposal, RunDays, Week } from './types.js';
 import { object } from './validate.js';
@@ -34,8 +27,11 @@ export function changeDays(plan: Plan, change: DaysChange, today: IsoDate): Prop
   try {
     proposed = regenerateFrom(plan, from, { days });
   } catch (e) {
-    if (e instanceof InvalidRequestError && e.field === 'plan' && e.message === WEEKS_MISMATCH) {
-      throw new InvalidRequestError('plan', 'a plan with a repeated week cannot change its days');
+    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
+      throw new InvalidRequestError(
+        'plan.weeks',
+        'a plan with a repeated week cannot change its days',
+      );
     }
     throw e;
   }

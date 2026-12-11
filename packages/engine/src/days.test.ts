@@ -96,7 +96,7 @@ describe('changeDays validation', () => {
         repeated,
       ),
     ).toMatchObject({
-      field: 'plan',
+      field: 'plan.weeks',
       message: 'a plan with a repeated week cannot change its days',
     });
   });

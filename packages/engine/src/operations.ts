@@ -1,7 +1,7 @@
 import { applyEasing, applyTrip, easingEnd, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
-import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
@@ -194,8 +194,6 @@ function continued(
   });
 }
 
-export const WEEKS_MISMATCH = 'its weeks do not match the regenerated plan';
-
 // `changes.days` replaces the days records from the regeneration Monday on with one record
 export function regenerateFrom(
   stored: Plan,
@@ -211,6 +209,9 @@ export function regenerateFrom(
   const fromMonday = (day: IsoDate): boolean => day >= monday;
   if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
+  }
+  if (changes.days !== undefined && monday < (stored.weeks[0] as Week).startDate) {
+    throw new InvalidRequestError('fromDate', 'must fall within the plan');
   }
   try {
     checkRecords(stored);
@@ -253,12 +254,12 @@ export function regenerateFrom(
     fresh = continued(plan, weeks, request, group.days, horizon);
     // A repeated week lengthens the stored plan beyond what its request regenerates
     if (fresh.weeks.length !== plan.weeks.length) {
-      throw new InvalidRequestError('plan', WEEKS_MISMATCH);
+      throw new InvalidRequestError('plan.weeks', 'has a repeated week');
     }
     for (const old of group.weeks) {
       const next = fresh.weeks.find((w) => w.index === old.index);
       if (next?.startDate !== old.startDate) {
-        throw new InvalidRequestError('plan', WEEKS_MISMATCH);
+        throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
       }
       weeks.push(next);
     }
@@ -269,7 +270,7 @@ export function regenerateFrom(
       ...fresh.warnings.filter((r) => group.weeks.some((w) => w.index === weekOfReason(r))),
     );
   }
-  if (!fresh) throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
+  if (!fresh) throw new EngineError('No week group to regenerate');
   // The latest group's plan gives the rest; the stored request keeps its own days
   const regenerated: Plan = { ...fresh, request, weeks, warnings: [...wide, ...scoped] };
   // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
