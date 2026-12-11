@@ -247,6 +247,28 @@ describe('changeStyle on the benchmark plan', () => {
     }
   });
 
+  it('keeps a later days record when the style changes earlier', () => {
+    const from7 = mondayOfWeek(bench, 7);
+    const moved = changeDays(bench, { from: from7, days: four }, today).proposed;
+    const style = progressive('comfortable');
+    const { proposed } = changeStyle(moved, { from: from5, style }, today);
+    expect(proposed.adjustments).toEqual([
+      { kind: 'days', from: from7, days: four },
+      { kind: 'style', from: from5, style },
+    ]);
+  });
+
+  it('keeps a later style record when the days change earlier', () => {
+    const from7 = mondayOfWeek(bench, 7);
+    const style = progressive('comfortable');
+    const styled = changeStyle(bench, { from: from7, style }, today).proposed;
+    const { proposed } = changeDays(styled, { from: from5, days: four }, today);
+    expect(proposed.adjustments).toEqual([
+      { kind: 'style', from: from7, style },
+      { kind: 'days', from: from5, days: four },
+    ]);
+  });
+
   it('keeps a trip, an easing and a tune-up', () => {
     const from4 = mondayOfWeek(bench, 4);
     const trip = { start: addDays(from4, 7), end: addDays(from4, 9), running: 'none' } as const;
