@@ -368,6 +368,16 @@ describe('resumeDraft', () => {
     });
   });
 
+  it('drops a stored goal time that was not a time, so the field is not left blocking', () => {
+    const d: SetupDraft = {
+      v: 1,
+      mode: 'new',
+      kind: 'race',
+      race: { distance: '10k', goalTimeS: null },
+    };
+    expect(resumeDraft(d, 'new', '2026-12-11').race).toEqual({ distance: '10k' });
+  });
+
   it('drops a start date before today and keeps today or later', () => {
     const d: SetupDraft = { v: 1, mode: 'new', kind: 'base', startDate: '2026-12-10' };
     expect(resumeDraft(d, 'new', '2026-12-11')).toEqual({ v: 1, mode: 'new', kind: 'base' });

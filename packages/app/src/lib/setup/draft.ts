@@ -90,8 +90,13 @@ export function resumeDraft(
   today: IsoDate,
 ): SetupDraft {
   if (stored === undefined) return emptyDraft(mode);
-  const { startDate, ...rest } = stored;
-  return startDate !== undefined && startDate < today ? { ...rest, mode } : { ...stored, mode };
+  const { goalTimeS, ...race } = stored.race ?? {};
+  // A goal time that was not a time is not kept, so the field remounts empty and does not block
+  const withoutBadGoal = goalTimeS === null ? { ...stored, race } : stored;
+  const { startDate, ...rest } = withoutBadGoal;
+  return startDate !== undefined && startDate < today
+    ? { ...rest, mode }
+    : { ...withoutBadGoal, mode };
 }
 
 function need<T>(value: T | undefined, step: SetupStep): T {

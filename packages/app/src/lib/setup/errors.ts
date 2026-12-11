@@ -6,6 +6,7 @@ export const ENGINE_BUG_MESSAGE = "This change can't be applied. Your plan is un
 
 const SUBJECTS: Record<string, string> = {
   'race.date': 'the race date',
+  'race.goalTimeS': 'goal time',
   'recoveringFrom.date': 'the race date',
   'fitness.results.date': 'the result date',
   'runner.longRunDay': 'the long run day',
