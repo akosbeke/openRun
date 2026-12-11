@@ -117,6 +117,12 @@
   gap: 6px;
 }
 
+fieldset.setup-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .setup-label {
   font-size: 13px;
   line-height: 16px;

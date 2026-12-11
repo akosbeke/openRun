@@ -151,6 +151,9 @@ export interface ReasonParams {
   readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
   readonly RUNS_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
   readonly TIME_TRIAL_SKIPPED: { readonly week: number };
+  readonly AWAY_EASY: { readonly week: number };
+  readonly EASING: { readonly week: number };
+  readonly RETURN: { readonly week: number };
   readonly MOVED_HARD_ADJACENT: {
     readonly week: number;
     readonly first: IsoDate;
@@ -256,10 +259,12 @@ export interface Week {
   readonly startDate: IsoDate;
   readonly phase: PhaseName;
   readonly isCutback: boolean;
+  readonly adjustment?: 'away' | 'easing' | 'return'; // set by time-off operations; relaxes week-to-week checks
   readonly plannedDurationS: number;
   readonly plannedDistanceM?: number;
   readonly sessions: readonly Session[]; // sorted by date, run before strength
 }
+export type Adjustment = NonNullable<Week['adjustment']>;
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;

@@ -15,6 +15,7 @@ import type { StrengthIntensity, StrengthType } from './tables.js';
 import type {
   IsoDate,
   PhaseName,
+  Reason,
   StrengthPlacement,
   StrengthPrefs,
   StrengthSession,
@@ -44,6 +45,23 @@ function sessionIntensity(phase: PhaseName, isCutback: boolean): StrengthIntensi
 function placementReason(type: StrengthType, role: Role): StrengthPlacement {
   if (role === 'quality') return isLower(type) ? 'withHardRun' : 'qualityDay';
   return role === 'rest' ? 'restDay' : 'easyDay';
+}
+
+export function strengthSession(
+  date: IsoDate,
+  type: StrengthType,
+  intensity: StrengthIntensity,
+  why: Reason[],
+): StrengthSession {
+  return {
+    kind: 'strength',
+    id: sessionId(date, 'strength', 1),
+    date,
+    type,
+    intensity,
+    checklist: STRENGTH_CHECKLISTS[type][intensity],
+    why,
+  };
 }
 
 export function placeStrength(input: StrengthInput): {
@@ -151,17 +169,9 @@ export function placeStrength(input: StrengthInput): {
     .sort((a, b) => index(a.day) - index(b.day))
     .map(({ day, type, intensity, role }): StrengthSession => {
       const date = addDays(input.weekStart, index(day));
-      return {
-        kind: 'strength',
-        id: sessionId(date, 'strength', 1),
-        date,
-        type,
-        intensity,
-        checklist: STRENGTH_CHECKLISTS[type][intensity],
-        why: [
-          { code: 'STRENGTH_PLACEMENT', params: { type, reason: placementReason(type, role) } },
-        ],
-      };
+      return strengthSession(date, type, intensity, [
+        { code: 'STRENGTH_PLACEMENT', params: { type, reason: placementReason(type, role) } },
+      ]);
     });
   return { sessions, reasons };
 }

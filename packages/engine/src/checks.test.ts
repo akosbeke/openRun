@@ -234,6 +234,8 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
       runner: { ...baseRequest.runner, runsPerWeek: 3 },
     }),
   taper: (p) => scaleWeek(p, 4, 1.3),
+  adjustment: (p) =>
+    mapWeek(p, 2, (w) => ({ ...w, adjustment: 'x' as NonNullable<Week['adjustment']> })),
   hardStepTargets: (p) => {
     const tempo = run('2026-12-10', 'intervals-1000', 1500);
     return swapSession(p, 2, tempo.id, {
@@ -512,6 +514,106 @@ describe('checkPlan', () => {
   it('lets a cutback week be shorter without growth being checked against it', () => {
     const cut = mapWeek(scaleWeek(buildPlan(), 2, 0.7), 2, (w) => ({ ...w, isCutback: true }));
     expect(() => checkPlan(cut)).not.toThrow();
+  });
+
+  describe('adjusted weeks', () => {
+    const adjusted = (plan: Plan, index: number, adjustment: NonNullable<Week['adjustment']>) =>
+      mapWeek(plan, index, (w) => ({ ...w, adjustment }));
+
+    it('a shrunken week marked away passes growth, and the next week compares against the last unmarked week', () => {
+      const shrunk = scaleWeek(buildPlan(), 2, 0.3);
+      expect(failure(shrunk).rule).toBe('growth');
+      expect(() => checkPlan(adjusted(shrunk, 2, 'away'))).not.toThrow();
+    });
+
+    it('an adjusted week does not hide growth from the last unmarked week', () => {
+      const grown = scaleWeek(scaleWeek(buildPlan(), 2, 0.3), 3, 1.3);
+      expect(failure(adjusted(grown, 2, 'away')).rule).toBe('growth');
+    });
+
+    it('growth after an adjusted week may compound over the weeks elapsed, but not beyond', () => {
+      // Week 1 is 6000 s; week 3 has 4 runs: 6000 × 1.11² plus 4 × 150 s
+      const limitS = 6000 * 1.11 ** 2 + 4 * 150;
+      const at = (s: number) =>
+        adjusted(
+          scaleWeek(buildPlan(), 3, s / (buildPlan().weeks[3] as Week).plannedDurationS),
+          2,
+          'away',
+        );
+      expect(() => checkPlan(at(limitS - 1))).not.toThrow();
+      expect(failure(at(limitS + 1)).rule).toBe('growth');
+    });
+
+    it('the same growth fails without an adjusted week between', () => {
+      const limitS = 6000 * 1.11 ** 2 + 4 * 150;
+      const plan = scaleWeek(
+        buildPlan(),
+        3,
+        (limitS - 1) / (buildPlan().weeks[3] as Week).plannedDurationS,
+      );
+      expect(failure(plan).rule).toBe('growth');
+    });
+
+    it('an adjusted week ends a loaded streak', () => {
+      const four = mutations.cutback(buildPlan());
+      expect(failure(four).rule).toBe('cutback');
+      expect(() => checkPlan(adjusted(four, 2, 'easing'))).not.toThrow();
+    });
+
+    it('an adjusted taper week is not checked against its factor, and the taper reference skips adjusted weeks', () => {
+      const heavy = mutations.taper(buildPlan());
+      expect(failure(heavy).rule).toBe('taper');
+      expect(() => checkPlan(adjusted(heavy, 4, 'return'))).not.toThrow();
+
+      // Against the shrunken week the race week may hold only short easy runs
+      const shrunk = swapSession(
+        scaleWeek(buildPlan(), 3, 0.3),
+        4,
+        '2026-12-24-run-0',
+        run('2026-12-24', 'long-easy', 1200),
+      );
+      expect(failure(shrunk).rule).toBe('taper');
+      expect(() => checkPlan(adjusted(shrunk, 3, 'away'))).not.toThrow();
+    });
+
+    it('an adjusted week between the last loaded week and the taper skips its factor check, an earlier one does not', () => {
+      const heavy = mutations.taper(buildPlan());
+      expect(() => checkPlan(adjusted(heavy, 3, 'away'))).not.toThrow();
+      expect(failure(adjusted(heavy, 1, 'away')).rule).toBe('taper');
+    });
+
+    it('a taper with every week before it adjusted skips its factor check; unmarked, it still fails', () => {
+      const unloaded = [1, 2, 3].reduce(
+        (p, i) => mapWeek(p, i, (w) => ({ ...w, isCutback: true })),
+        buildPlan(),
+      );
+      expect(failure(unloaded).rule).toBe('taper');
+      const away = [1, 2, 3].reduce((p, i) => adjusted(p, i, 'away'), buildPlan());
+      expect(() => checkPlan(away)).not.toThrow();
+    });
+
+    it('a taper with no factors still fails when every week before it is adjusted', () => {
+      const long = [1, 2, 3].reduce(
+        (p, i) => mapWeek(p, i, (w) => ({ ...w, phase: 'taper' })),
+        adjusted(buildPlan(), 0, 'away'),
+      );
+      const phases = [{ name: 'taper' as const, startWeek: 1, endWeek: 4 }];
+      expect(failure({ ...long, phases })).toMatchObject({ rule: 'taper', weekIndex: 1 });
+    });
+
+    it.each([null, 'x'])('an adjustment of %s fails', (value) => {
+      const odd = mapWeek(buildPlan(), 2, (w) => ({
+        ...w,
+        adjustment: value as unknown as NonNullable<Week['adjustment']>,
+      }));
+      expect(failure(odd)).toMatchObject({ rule: 'adjustment', weekIndex: 2 });
+    });
+
+    it('an adjusted week is exempt from long-run share', () => {
+      const long = mutations.longRunShare(buildPlan());
+      expect(failure(long).rule).toBe('longRunShare');
+      expect(() => checkPlan(adjusted(long, 1, 'easing'))).not.toThrow();
+    });
   });
 
   it('allows effort-only hill steps when the runner has no heart-rate zones', () => {

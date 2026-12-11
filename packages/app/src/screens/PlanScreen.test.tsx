@@ -80,6 +80,27 @@ describe('PlanScreen', () => {
     expect(headings[2]?.textContent).not.toContain('Cutback week');
   });
 
+  it('notes weeks adjusted for time off', () => {
+    const adjusted: Plan = {
+      ...benchmark,
+      weeks: benchmark.weeks.map((w, i) =>
+        i === 1
+          ? { ...w, adjustment: 'away' }
+          : i === 2
+            ? { ...w, adjustment: 'easing' }
+            : i === 4
+              ? { ...w, adjustment: 'return' }
+              : w,
+      ),
+    };
+    show(adjusted, '2026-11-23');
+    const headings = weekHeadings();
+    expect(headings[1]?.textContent).toContain('Away');
+    expect(headings[2]?.textContent).toContain('Easing off');
+    expect(headings[4]?.textContent).toContain('Building back');
+    expect(headings[0]?.textContent).not.toMatch(/Away|Easing off|Building back/);
+  });
+
   it('shows seven day rows per week, with rest days as a weekday only', () => {
     show(benchmark, '2026-11-23');
     const week1 = screen.getByRole('list', { name: 'Week 1 days' });

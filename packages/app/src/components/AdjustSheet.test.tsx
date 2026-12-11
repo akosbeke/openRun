@@ -16,16 +16,29 @@ const OPTIONS = [
 const option = (title: string) =>
   screen.getByRole('button', { name: new RegExp(`^${title.replace(/[%]/g, '\\$&')}`) });
 
+const ACTIVE = ['Going away', 'Not feeling 100%', 'Update race time'];
+
+const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn()) =>
+  render(
+    <AdjustSheet
+      plan={plan}
+      onClose={vi.fn()}
+      onRaceTime={onRaceTime}
+      onAway={vi.fn()}
+      onEase={vi.fn()}
+    />,
+  );
+
 describe('AdjustSheet', () => {
-  it('lists the seven options, with only Update race time active', () => {
+  it('lists the seven options, with Going away, Not feeling 100% and Update race time active', () => {
     const onRaceTime = vi.fn();
-    render(<AdjustSheet plan={fixturePlans.benchmark} onClose={vi.fn()} onRaceTime={onRaceTime} />);
+    sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
     expect(screen.getByText('Every change shows a preview before anything moves.')).toBeTruthy();
     for (const [title, desc] of OPTIONS) {
       const button = option(title) as HTMLButtonElement;
       expect(button.textContent).toContain(desc);
-      if (title === 'Update race time') {
+      if (ACTIVE.includes(title)) {
         expect(button.disabled).toBe(false);
         expect(button.textContent).not.toContain('Coming later');
       } else {
@@ -38,10 +51,26 @@ describe('AdjustSheet', () => {
   });
 
   it('leaves out Update race time for a run/walk plan', () => {
-    render(
-      <AdjustSheet plan={fixturePlans.runWalkFirstTimer} onClose={vi.fn()} onRaceTime={vi.fn()} />,
-    );
+    sheet(fixturePlans.runWalkFirstTimer);
     expect(screen.queryByRole('button', { name: /^Update race time/ })).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(6);
+  });
+
+  it('opens the matching sheet for Going away and Not feeling 100%', () => {
+    const onAway = vi.fn();
+    const onEase = vi.fn();
+    render(
+      <AdjustSheet
+        plan={fixturePlans.benchmark}
+        onClose={vi.fn()}
+        onRaceTime={vi.fn()}
+        onAway={onAway}
+        onEase={onEase}
+      />,
+    );
+    fireEvent.click(option('Going away'));
+    fireEvent.click(option('Not feeling 100%'));
+    expect(onAway).toHaveBeenCalledOnce();
+    expect(onEase).toHaveBeenCalledOnce();
   });
 });

@@ -80,7 +80,7 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 | 7   | Simplify        | `code-simplifier:code-simplifier` agent on the changed files                                                                                               | Behavior unchanged, tests still green             |
 | 8   | Review          | In parallel: `/pr-review-toolkit:review-pr` and `/security-review` (built-in). Handle findings with `superpowers:receiving-code-review`                     | No unresolved critical/high findings              |
 | 9   | Prove it        | Full test suite, linters, typecheck; for UI or HTTP changes also drive the real app (`run` skill). Then `superpowers:verification-before-completion`       | Evidence quoted, not asserted                     |
-| 10  | Ship            | `superpowers:finishing-a-development-branch`                                                                                                               | **User approves commit, push, and PR**            |
+| 10  | Ship            | `superpowers:finishing-a-development-branch`                                                                                                               | **User approves push and PR; user merges**        |
 | 11  | Learn           | Record corrections as feedback memories; propose a CLAUDE.md edit when a rule should change                                                                | —                                                 |
 
 ### Sizing
@@ -174,6 +174,8 @@ Code navigation: prefer the TypeScript and Swift (sourcekit-lsp) LSP tools (defi
 - Commits: Conventional Commits, `<type>(<scope>): description` (e.g. `feat(engine): add VDOT pace zones`), subject under 72 chars, body for context on non-trivial changes. Add `(#12)` when a GitHub issue exists.
 - Never add the agent as co-author on commits.
 - PR descriptions: short, human-readable prose. Reference the issue in the title when one exists.
+- Every change reaches `main` through a pull request: push the feature branch, open a PR, wait for CI (`.github/workflows/ci.yml`: lint, format, typecheck, tests, build, e2e) to pass. The user merges on GitHub with squash merge; the PR title becomes the commit, so it follows the commit format. Branch protection on `main` requires both CI jobs and applies to admins too.
+- Never merge into `main` locally or push to `main` directly.
 - Never push or open a PR without explicit approval. Picking the push/PR option in `finishing-a-development-branch` counts only when the user chooses it in that moment.
 
 ## Hard Never-Dos

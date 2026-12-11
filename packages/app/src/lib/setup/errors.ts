@@ -1,4 +1,4 @@
-import type { InvalidRequestError } from '@openrun/engine';
+import { EngineError, InvalidRequestError, PlanInvariantError } from '@openrun/engine';
 
 // Subjects for the request fields an answered draft can still get wrong; others fall back to the field's last name
 // A plan invariant broken by the engine's own output is a bug, not something the runner can fix
@@ -10,6 +10,8 @@ const SUBJECTS: Record<string, string> = {
   'fitness.results.date': 'the result date',
   'runner.longRunDay': 'the long run day',
   'strength.sessionsPerWeek': 'strength sessions per week',
+  'trip.start': 'the start date',
+  'window.start': 'the start date',
 };
 
 const words = (id: string) =>
@@ -32,4 +34,19 @@ export function invalidMessage(e: InvalidRequestError): string {
   const leaf = path.split('.').pop() ?? '';
   const subject = SUBJECTS[path] ?? words(leaf);
   return capitalize(`${subject === '' ? '' : `${subject} `}${plainFields(e.message)}.`);
+}
+
+// The line a sheet shows for an engine error; anything that is not an engine error is rethrown
+export function engineErrorMessage(e: unknown, fieldMessages: Record<string, string> = {}): string {
+  if (e instanceof InvalidRequestError) return fieldMessages[e.field] ?? invalidMessage(e);
+  if (e instanceof PlanInvariantError) {
+    console.error(e);
+    return ENGINE_BUG_MESSAGE;
+  }
+  if (e instanceof EngineError) {
+    // Any other engine error is an internal fault: keep a trace of it
+    console.error(e);
+    return e.message;
+  }
+  throw e;
 }

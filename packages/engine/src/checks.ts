@@ -15,6 +15,7 @@ import {
   TAPER_FACTORS,
 } from './tables.js';
 import type {
+  Adjustment,
   IsoDate,
   PhaseName,
   Plan,
@@ -44,9 +45,11 @@ export const RULES = [
   'uniqueIds',
   'qualityFlag',
   'recoveryEffort',
+  'adjustment',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
+const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'return'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
@@ -58,7 +61,9 @@ const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
 const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
 const isHard = (s: Session): boolean =>
   s.kind === 'race' || (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
-const isLoaded = (w: Week): boolean => LOADED_PHASES.includes(w.phase) && !w.isCutback;
+// An adjusted week is neither a load to grow from nor part of a loaded streak
+const isLoaded = (w: Week): boolean =>
+  LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
 const isLowerStrength = (s: Session): s is StrengthSession =>
   s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
 
@@ -111,6 +116,14 @@ const checkDates: Check = (plan) => {
       previous = s;
     }
   });
+};
+
+const checkAdjustment: Check = (plan) => {
+  for (const w of plan.weeks) {
+    if (w.adjustment !== undefined && !ADJUSTMENTS.includes(w.adjustment)) {
+      fail('adjustment', w.index, `unknown adjustment ${JSON.stringify(w.adjustment)}`);
+    }
+  }
 };
 
 const checkPhaseTiling: Check = (plan) => {
@@ -215,16 +228,22 @@ const checkGrowth: Check = (plan) => {
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
     const slackS = roundingSlackS(w);
-    if (
-      previous &&
-      w.plannedDurationS >
-        previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) + slackS
-    ) {
-      fail(
-        'growth',
-        w.index,
-        `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth`,
-      );
+    if (previous) {
+      // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
+      const from = previous.index;
+      const gap = plan.weeks.some(
+        (a) => a.adjustment !== undefined && a.index > from && a.index < w.index,
+      )
+        ? w.index - from
+        : 1;
+      const limitS = previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) ** gap;
+      if (w.plannedDurationS > limitS + slackS) {
+        fail(
+          'growth',
+          w.index,
+          `${w.plannedDurationS} s after ${previous.plannedDurationS} s exceeds ${maxGrowth} growth${gap > 1 ? ` over ${gap} weeks` : ''}`,
+        );
+      }
     }
     previous = w;
   }
@@ -243,7 +262,7 @@ const checkCutback: Check = (plan) => {
 const checkLongRunShare: Check = (plan) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
   for (const w of plan.weeks) {
-    if (SHARE_EXEMPT_PHASES.includes(w.phase)) continue;
+    if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     for (const s of runsOf(w).filter(isLong)) {
       // Least favourable rounding: the long run rounded up, every other run rounded down
@@ -392,13 +411,20 @@ const checkTaper: Check = (plan) => {
   const [first] = taper;
   if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
-  const reference = plan.weeks.slice(0, first.index).filter(isLoaded).pop();
-  if (!factors || !reference) {
+  const before = plan.weeks.slice(0, first.index);
+  const reference = before.filter(isLoaded).pop();
+  // Time off after the last loaded week leaves the taper nothing fair to compare against
+  const unreferenced = before.some(
+    (w) => w.adjustment !== undefined && (!reference || w.index > reference.index),
+  );
+  if (!factors || (!reference && !unreferenced)) {
     fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
   }
+  if (!reference || unreferenced) return;
   const ref = reference.plannedDurationS;
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
+    if (w.adjustment !== undefined) return;
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
@@ -464,6 +490,7 @@ const checkHardStepTargets: Check = (plan) => {
 };
 
 const CHECKS: Record<Rule, Check> = {
+  adjustment: checkAdjustment,
   dates: checkDates,
   phaseTiling: checkPhaseTiling,
   plannedDuration: checkPlannedDuration,

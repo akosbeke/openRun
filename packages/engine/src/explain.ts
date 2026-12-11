@@ -119,6 +119,12 @@ export function explain(reason: Reason): string {
       return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
     case 'TIME_TRIAL_SKIPPED':
       return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
+    case 'AWAY_EASY':
+      return "Easy running while you're away.";
+    case 'EASING':
+      return "Easier while you're not feeling 100%. Run by feel; no pace targets.";
+    case 'RETURN':
+      return 'Building back after time off.';
     case 'START_VOLUME_RAISED': {
       const { fromKm, toKm, stated } = reason.params;
       const from = stated

@@ -660,20 +660,19 @@ function leadInSessions(
   });
 }
 
-function toWeek(
-  index: number,
-  startDate: IsoDate,
-  phase: PhaseName,
-  isCutback: boolean,
-  sessions: Session[],
-): Week {
-  const sorted = [...sessions].sort(
+export const sortSessions = (sessions: readonly Session[]): Session[] =>
+  [...sessions].sort(
     (a, b) =>
       a.date.localeCompare(b.date) || Number(a.kind === 'strength') - Number(b.kind === 'strength'),
   );
+
+export function weekTotals(sessions: readonly Session[]): {
+  plannedDurationS: number;
+  plannedDistanceM?: number;
+} {
   let durationS = 0;
   let distanceM: number | undefined = 0;
-  for (const s of sorted) {
+  for (const s of sessions) {
     if (s.kind === 'run') {
       durationS += s.estimatedDurationS;
       distanceM =
@@ -686,12 +685,26 @@ function toWeek(
     }
   }
   return {
+    plannedDurationS: durationS,
+    ...(distanceM === undefined ? {} : { plannedDistanceM: distanceM }),
+  };
+}
+
+function toWeek(
+  index: number,
+  startDate: IsoDate,
+  phase: PhaseName,
+  isCutback: boolean,
+  sessions: Session[],
+): Week {
+  const sorted = sortSessions(sessions);
+  const totals = weekTotals(sorted);
+  return {
     index,
     startDate,
     phase,
     isCutback,
-    plannedDurationS: durationS,
-    ...(distanceM === undefined ? {} : { plannedDistanceM: distanceM }),
+    ...totals,
     sessions: sorted,
   };
 }

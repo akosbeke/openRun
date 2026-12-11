@@ -1,4 +1,4 @@
-import { diffPlans } from '@openrun/engine';
+import { diffPlans, easeOff, goAway } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -58,6 +58,21 @@ describe('loadPlan', () => {
 
   it('loads a saved plan and its history', () => {
     const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'x', NOW);
+    const storage = memoryStorage();
+    savePlan(storage, state);
+    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+  });
+
+  it('loads a plan with time off, both as the plan and as a history entry', () => {
+    const away = goAway(
+      benchmark,
+      { start: '2026-12-21', end: '2026-12-27', running: 'none' },
+      '2026-12-11',
+    ).proposed;
+    const eased = easeOff(away, { start: '2027-01-04', days: 5 }, '2026-12-11').proposed;
+    expect(away.weeks.some((w) => w.adjustment === 'away')).toBe(true);
+    expect(eased.weeks.some((w) => w.adjustment === 'easing')).toBe(true);
+    const state = applyProposal(newPlanState(away), proposalTo(away, eased), 'x', NOW);
     const storage = memoryStorage();
     savePlan(storage, state);
     expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });

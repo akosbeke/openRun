@@ -58,6 +58,9 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     params: { week: 2, date: '2026-12-11' },
   },
   MOVED_RUN_UNAVAILABLE: { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-09' } },
+  AWAY_EASY: { code: 'AWAY_EASY', params: { week: 3 } },
+  EASING: { code: 'EASING', params: { week: 3 } },
+  RETURN: { code: 'RETURN', params: { week: 4 } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
 };
 
@@ -110,6 +113,14 @@ describe('explain', () => {
     expect(explain(SAMPLES.MOVED_RUN_UNAVAILABLE)).toBe(
       "Wednesday is a day you said you can't run.",
     );
+  });
+
+  it('words the reasons for adjusted weeks', () => {
+    expect(explain(SAMPLES.AWAY_EASY)).toBe("Easy running while you're away.");
+    expect(explain(SAMPLES.EASING)).toBe(
+      "Easier while you're not feeling 100%. Run by feel; no pace targets.",
+    );
+    expect(explain(SAMPLES.RETURN)).toBe('Building back after time off.');
   });
 
   it('names both strength sessions of a downgrade in words', () => {
