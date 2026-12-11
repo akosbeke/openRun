@@ -1,7 +1,7 @@
 import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
 import { changeDays } from './days.js';
-import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { InvalidRequestError } from './errors.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { easeOff, goAway } from './adjust.js';
