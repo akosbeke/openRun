@@ -183,6 +183,8 @@ openRun's direction:
   runs before the race.
 - A Monday-to-Wednesday race leaves its week with only the race; the taper factors apply to the
   full weeks before it.
+- When the pre-race rest days take run days of the week before race week (a Monday or Tuesday
+  race), that week's taper factor is a ceiling only, as in race week; it may be empty.
 - The first week is never smaller than the planned runs at the easy minimum, with a reason when
   that raises the volume the runner gave.
 - The longest run the runner gave caps the first long run, but never below the easy minimum.

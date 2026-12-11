@@ -172,6 +172,15 @@ describe('regenerateFrom', () => {
     expect((e as InvalidRequestError).field).toBe('fromDate');
   });
 
+  it('rejects a mid-week date in the last week, which leaves no week to regenerate', () => {
+    const results = [{ distanceM: 5000, timeS: 1200, date: '2027-01-18' }];
+    const e = errorOf(() =>
+      regenerateFrom(benchPlan, '2027-01-20', { fitness: { ...bench.fitness, results } }),
+    );
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('fromDate');
+  });
+
   it('rejects a date after the plan ends', () => {
     const e = errorOf(() => regenerateFrom(benchPlan, '2027-03-01', {}));
     expect((e as InvalidRequestError).field).toBe('fromDate');

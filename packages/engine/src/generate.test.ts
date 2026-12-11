@@ -395,12 +395,93 @@ describe('generatePlan', () => {
       expect(plan(1e-9).weeks).toEqual(zero.weeks);
     });
 
+    it('ignores a short longest run stated before the run/walk weeks of a beginner', () => {
+      const beginner = (longestRunKm?: number): RaceRequest => ({
+        ...bench,
+        startDate: '2027-01-04',
+        runner: {
+          ...bench.runner,
+          level: 1,
+          runsPerWeek: 3,
+          availableDays: ['thu', 'sat', 'sun'],
+          longRunDay: 'sun',
+          canRunContinuouslyMinutes: 2,
+        },
+        fitness: { results: [], ...(longestRunKm === undefined ? {} : { longestRunKm }) },
+        race: { date: '2027-05-02', distance: '10k', elevation: 'flat' },
+      });
+      const stated = generatePlan(beginner(2));
+      expect(stated.weeks.some((w) => w.phase === 'runWalk')).toBe(true);
+      expect(stated.weeks).toEqual(generatePlan(beginner()).weeks);
+    });
+
     it('ignores a longest run stated before the run/walk weeks', () => {
       const unstated = { ...twoRunMarathon.fitness, longestRunKm: undefined };
       expect(generatePlan(twoRunMarathon).weeks).toEqual(
         generatePlan({ ...twoRunMarathon, fitness: unstated }).weeks,
       );
     });
+  });
+
+  it('leaves the week before a Monday race empty when its rest days take every run day', () => {
+    const plan = generatePlan({
+      kind: 'race',
+      startDate: '2027-01-07',
+      runner: {
+        level: 4,
+        runsPerWeek: 2,
+        availableDays: ['sat', 'sun'],
+        longRunDay: 'sat',
+        injuryHistory: false,
+      },
+      fitness: {
+        results: [{ distanceM: 10_000, timeS: 5158, date: '2026-12-28' }],
+        weeklyVolumeKm: 38,
+      },
+      style: { volume: 'steady', difficulty: 'balanced' },
+      strength: {
+        enabled: false,
+        sessionsPerWeek: 2,
+        availableDays: ['wed', 'thu'],
+        legDay: 'withHardRuns',
+      },
+      race: { date: '2027-03-15', distance: 'marathon', elevation: 'flat' },
+    });
+    const preRace = plan.weeks.at(-2) as Week;
+    expect(preRace.phase).toBe('taper');
+    expect(preRace.sessions).toEqual([]);
+    // The same week on Friday to Sunday keeps Friday and holds its taper volume
+    const withFriday = generatePlan({
+      ...plan.request,
+      runner: { ...plan.request.runner, availableDays: ['fri', 'sat', 'sun'] },
+    } as PlanRequest);
+    expect((withFriday.weeks.at(-2) as Week).plannedDurationS).toBeGreaterThan(0);
+  });
+
+  it('lets the week before a Monday race fall short when its rest days take some run days', () => {
+    // Friday alone cannot hold the taper volume: one easy run is capped at the level maximum
+    const plan = generatePlan({
+      kind: 'race',
+      startDate: '2027-01-07',
+      runner: {
+        level: 4,
+        runsPerWeek: 3,
+        availableDays: ['fri', 'sat', 'sun'],
+        longRunDay: 'sun',
+        injuryHistory: true,
+      },
+      fitness: {
+        results: [{ distanceM: 5000, timeS: 2070, date: '2026-12-28' }],
+        weeklyVolumeKm: 32,
+        longestRunKm: 12,
+      },
+      style: { volume: 'progressive', difficulty: 'challenging' },
+      strength: { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'separate' },
+      race: { date: '2027-05-10', distance: 'half', elevation: 'flat' },
+    });
+    const preRace = plan.weeks.at(-2) as Week;
+    expect(preRace.sessions.map((s) => weekdayOf(s.date))).toEqual(['fri']);
+    expect(preRace.plannedDurationS).toBe(MAX_EASY_RUN_S[4]);
   });
 
   it("lets a level-1 runner's easy runs go down to 15 minutes", () => {

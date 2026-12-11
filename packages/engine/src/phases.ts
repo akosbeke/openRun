@@ -15,6 +15,7 @@ import type {
   PlanRequest,
   Reason,
   StandardDistance,
+  Weekday,
 } from './types.js';
 import { distanceMetres } from './vdot.js';
 
@@ -25,6 +26,19 @@ export const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'ha
 // The race falls on or before the last pre-race rest day of its week, so no run fits before it
 export function isEarlyWeekRace(raceDate: IsoDate): boolean {
   return WEEKDAYS.indexOf(weekdayOf(raceDate)) <= PRE_RACE_REST_DAYS;
+}
+
+// The pre-race rest days take run days of the week starting weekStart, so the runs left may not
+// hold its volume
+export function restsBeforeRace(
+  raceDate: IsoDate,
+  availableDays: readonly Weekday[],
+  weekStart: IsoDate,
+): boolean {
+  return availableDays.some((day) => {
+    const daysOut = daysBetween(addDays(mondayOf(weekStart), WEEKDAYS.indexOf(day)), raceDate);
+    return daysOut >= 1 && daysOut <= PRE_RACE_REST_DAYS;
+  });
 }
 
 export function planCalendar(

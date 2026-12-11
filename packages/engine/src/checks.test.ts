@@ -375,6 +375,11 @@ describe('checkPlan', () => {
       week(3, w.startDate, 'taper', [...w.sessions, run('2026-12-15', 'easy', 2000)]),
     );
     expect(failure(tooBig).rule).toBe('taper');
+    // Week 3 keeps run days outside the pre-race rest days, so its factor is a lower bound too
+    const tooSmall = mapWeek(early, 3, (w) =>
+      week(3, w.startDate, 'taper', [run('2026-12-14', 'easy', 900)]),
+    );
+    expect(failure(tooSmall)).toMatchObject({ rule: 'taper', weekIndex: 3 });
     const withRun = mapWeek(early, 4, (w) =>
       week(4, w.startDate, 'taper', [run('2026-12-21', 'easy', 900), race]),
     );

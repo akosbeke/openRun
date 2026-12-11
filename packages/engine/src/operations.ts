@@ -126,7 +126,11 @@ export function regenerateFrom(
     throw new InvalidRequestError('changes', 'must be an object');
   }
   isoDate(fromDate, 'fromDate');
-  if (fromDate > lastDay(plan)) throw new InvalidRequestError('fromDate', 'is after the plan ends');
+  // Changes apply from a week boundary: a split week would join two different layouts
+  const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
+  if (monday > lastDay(plan)) {
+    throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
+  }
   const before = validateRequest(plan.request);
   // Run/walk plans have no paces to recalibrate
   if (before.kind === 'runWalk') {
@@ -145,8 +149,6 @@ export function regenerateFrom(
   if (fresh.weeks.length !== plan.weeks.length) {
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
   }
-  // Changes apply from a week boundary: a split week would join two different layouts
-  const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
   const weeks = plan.weeks.map((w, i) => {
     const next = fresh.weeks[i] as Week;
     if (w.index !== next.index || w.startDate !== next.startDate) {

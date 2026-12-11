@@ -134,6 +134,8 @@ const TWO_DAY_SETS: readonly (readonly Weekday[])[] = [
   ['wed', 'sat'],
   ['tue', 'sun'],
   ['mon', 'thu'],
+  // A Monday race's rest days take every run day of the week before it
+  ['sat', 'sun'],
 ];
 const twoDayCells: Cell[] = [];
 for (const level of LEVELS)
@@ -177,6 +179,24 @@ for (const level of LEVELS)
               },
             });
           }
+
+// A Monday or Tuesday race's rest days take some run days of the week before it
+for (const level of LEVELS)
+  for (const distance of DISTANCES)
+    for (const weekday of [0, 1])
+      for (const volumeKm of [undefined, 32])
+        twoDayCells.push(
+          request(
+            level,
+            ['fri', 'sat', 'sun'],
+            distance,
+            WEEKS_OUT[distance][1] as number,
+            weekday,
+            volumeKm,
+            level > 2,
+            'challenging',
+          ),
+        );
 
 // Plans without a race, on the same runner shapes
 const common = { strength: bench.strength, style: bench.style };

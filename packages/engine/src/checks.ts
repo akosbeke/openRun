@@ -1,7 +1,7 @@
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
-import { isEarlyWeekRace } from './phases.js';
+import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
@@ -352,7 +352,15 @@ const checkTaper: Check = (plan) => {
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
-      if (Math.abs(w.plannedDurationS - expected) > slack) {
+      // A week that loses run days to the pre-race rest days has the factor as a ceiling only
+      const request = plan.request;
+      const restsTaken =
+        request.kind === 'race' &&
+        restsBeforeRace(request.race.date, request.runner.availableDays, w.startDate);
+      const off = restsTaken
+        ? w.plannedDurationS - expected
+        : Math.abs(w.plannedDurationS - expected);
+      if (off > slack) {
         fail('taper', w.index, `${w.plannedDurationS} s, expected about ${Math.round(expected)} s`);
       }
       return;

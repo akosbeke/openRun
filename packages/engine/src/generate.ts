@@ -265,7 +265,8 @@ export function layoutFrame(
 }
 
 // The most runs, up to planned, whose runs besides the long run, at the easy floor, overshoot the
-// week by at most half a rounding step; never fewer than the fixed days and the long run
+// week by at most half a rounding step; never fewer than the fixed days and the long run, and
+// always one other run, even when that run alone overshoots
 function runsThatFit(
   volume: WeekVolume,
   planned: number,
