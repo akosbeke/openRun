@@ -15,8 +15,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
   const checklist = strength?.mode === 'checklist';
   const days = strength?.availableDays ?? [];
   const legDay = strength?.legDay ?? 'withHardRuns';
-  const focus = strength?.focus ?? START_FOCUS;
-  const minutes = strength?.minutes ?? START_MINUTES;
   const sessions = strength?.sessionsPerWeek ?? START_SESSIONS;
   const set = (patch: Partial<StrengthPrefs>) =>
     update({ strength: { ...strength, mode: 'checklist', ...patch } });
@@ -67,14 +65,14 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               label="Strength for running"
               detail="Legs, core, hips and feet. No upper body."
               tag="Recommended"
-              selected={focus === 'running'}
+              selected={strength?.focus === 'running'}
               onSelect={() => set({ focus: 'running' })}
             />
             <ChoiceRow
               variant="line"
               label="Overall strength"
               detail="Legs, upper body and core."
-              selected={focus === 'overall'}
+              selected={strength?.focus === 'overall'}
               onSelect={() => set({ focus: 'overall' })}
             />
           </ChoiceGroup>
@@ -107,7 +105,7 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
                 key={m}
                 variant="chip"
                 label={`${m} min`}
-                selected={minutes === m}
+                selected={strength?.minutes === m}
                 onSelect={() => set({ minutes: m })}
               />
             ))}

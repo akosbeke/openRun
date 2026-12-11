@@ -60,6 +60,20 @@ describe('StrengthStep', () => {
     ]);
   });
 
+  it('shows no focus or length as selected for a saved draft that lacks them', () => {
+    renderStep('strength', {
+      kind: 'race',
+      strength: { mode: 'checklist', sessionsPerWeek: 2, availableDays: ['tue', 'fri'] },
+    });
+    for (const name of ['Focus', 'Session length']) {
+      const group = within(screen.getByRole('group', { name }));
+      for (const button of group.getAllByRole('button')) {
+        expect(button.getAttribute('aria-pressed')).toBe('false');
+      }
+    }
+    expect(isDisabled(continueButton())).toBe(true);
+  });
+
   it('stores the chosen focus, equipment and length', () => {
     const { draft } = renderStep('strength', { kind: 'race' });
     press(/^Checklist/);
