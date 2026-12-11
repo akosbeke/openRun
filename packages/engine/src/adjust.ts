@@ -1,6 +1,7 @@
 import { InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate } from './library.js';
+import { weekOfReason } from './reasons.js';
 import { buildRunSession } from './steps.js';
 import { strengthSession } from './strength.js';
 import { MIN_EASY_RUN_S } from './tables.js';
@@ -27,6 +28,9 @@ function slotOf(id: string): number {
   return slot;
 }
 
+const sameReason = (a: Reason, b: Reason): boolean =>
+  a.code === b.code && weekOfReason(a) === weekOfReason(b);
+
 export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reason): RunSession {
   const week = plan.weeks.find((w) => w.sessions.some((x) => x.id === s.id));
   if (!week) throw new InvalidRequestError('id', `No session ${s.id} in the plan`);
@@ -45,7 +49,7 @@ export function toEasy(plan: Plan, s: RunSession, targetS: number, reason: Reaso
     progress: 0,
     isCutback: week.isCutback,
     profile: plan.profile,
-    why: [purpose, ...(JSON.stringify(purpose) === JSON.stringify(reason) ? [] : [reason])],
+    why: [purpose, ...(sameReason(purpose, reason) ? [] : [reason])],
   });
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }

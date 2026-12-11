@@ -1,8 +1,9 @@
+import { InvalidRequestError } from './errors.js';
 import { easedStrength, rebuiltWeek, toEasy, withoutPaceTargets } from './adjust.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
-import { MIN_EASY_RUN_S } from './tables.js';
-import type { Reason, RunSession, StrengthSession, Week } from './types.js';
+import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S } from './tables.js';
+import type { Reason, RunSession, Session, StrengthSession, Week } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const reason: Reason = { code: 'EASING', params: { week: 3 } };
@@ -46,8 +47,40 @@ describe('toEasy', () => {
 
   it('does not repeat a reason already on the session', () => {
     const once = toEasy(plan, find('easy'), 2400, reason);
-    const again = toEasy(plan, { ...once, why: once.why }, 2400, once.why[0] as Reason);
+    const again = toEasy(plan, once, 2400, once.why[0] as Reason);
     expect(again.why).toHaveLength(1);
+  });
+
+  it('turns a recovery-plan run into a recovery run', () => {
+    const { runner, fitness, style, strength } = benchmarkRequest();
+    const recovery = generatePlan({
+      runner,
+      fitness,
+      style,
+      strength,
+      kind: 'recovery',
+      startDate: '2027-01-25',
+      recoveringFrom: { distance: 'marathon', date: '2027-01-24' },
+    });
+    const run = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (run?.kind !== 'run') throw new Error('no recovery run');
+    expect(toEasy(recovery, run, 1800, reason).templateId).toBe('recovery-run');
+  });
+
+  it('throws for a session that is not in the plan', () => {
+    const ghost = { ...find('easy'), id: '2020-01-01-run-1' };
+    expect(() => toEasy(plan, ghost, 2400, reason)).toThrow(InvalidRequestError);
+  });
+
+  it('keeps the id of a second-slot run', () => {
+    const easy = find('easy');
+    const slot2 = { ...easy, id: easy.id.replace(/-1$/, '-2') };
+    const weeks = plan.weeks.map((w) =>
+      w.sessions.includes(easy)
+        ? { ...w, sessions: w.sessions.map((s) => (s === easy ? slot2 : s)) }
+        : w,
+    );
+    expect(toEasy({ ...plan, weeks }, slot2, 2400, reason).id).toBe(slot2.id);
   });
 
   it('keeps movedFrom', () => {
@@ -89,23 +122,63 @@ describe('easedStrength', () => {
     const upper = easedStrength(strength('upper', 'moderate'), reason);
     expect([upper.type, upper.intensity]).toEqual(['upper', 'light']);
   });
+
+  it.each([
+    ['lower', 'heavy', 'core'],
+    ['full', 'moderate', 'core'],
+    ['core', 'moderate', 'core'],
+    ['upper', 'heavy', 'upper'],
+  ] as const)('eases %s %s to light %s with the matching checklist', (type, intensity, want) => {
+    const out = easedStrength(strength(type, intensity), reason);
+    expect([out.type, out.intensity]).toEqual([want, 'light']);
+    expect(out.checklist).toEqual(STRENGTH_CHECKLISTS[want].light);
+  });
 });
 
 describe('rebuiltWeek', () => {
   const week = (adjustment?: Week['adjustment']): Week => {
     const w = plan.weeks[2] as Week;
-    return { ...w, ...(adjustment && { adjustment }) };
+    return adjustment ? { ...w, adjustment } : w;
   };
 
-  it('recomputes totals and keeps the stronger marker', () => {
-    const w = week();
-    const [last, ...rest] = [...w.sessions].reverse();
-    const out = rebuiltWeek(w, rest, undefined);
-    expect(out.sessions.map((s) => s.id)).toEqual(
-      w.sessions.filter((s) => s !== last).map((s) => s.id),
+  it('sorts sessions by date, run before strength', () => {
+    const w = plan.weeks.find((x) => x.sessions.some((s) => s.kind === 'strength')) as Week;
+    const out = rebuiltWeek(w, [...w.sessions].reverse(), undefined);
+    expect(out.sessions.map((s) => s.id)).toEqual(w.sessions.map((s) => s.id));
+  });
+
+  it('puts a run before strength on the same date', () => {
+    const w = plan.weeks.find((x) =>
+      x.sessions.some(
+        (s) =>
+          s.kind === 'strength' && x.sessions.some((r) => r.kind === 'run' && r.date === s.date),
+      ),
+    ) as Week;
+    const strength = w.sessions.find(
+      (s) => s.kind === 'strength' && w.sessions.some((r) => r.kind === 'run' && r.date === s.date),
+    ) as Session;
+    const run = w.sessions.find((r) => r.kind === 'run' && r.date === strength.date) as Session;
+    const out = rebuiltWeek(w, [strength, run], undefined);
+    expect(out.sessions.map((s) => s.kind)).toEqual(['run', 'strength']);
+  });
+
+  it('subtracts a removed run from the duration and distance totals', () => {
+    const w = plan.weeks[2] as Week;
+    const run = w.sessions.find((s): s is RunSession => s.kind === 'run') as RunSession;
+    const out = rebuiltWeek(
+      w,
+      w.sessions.filter((s) => s !== run),
+      undefined,
     );
-    const lost = last?.kind === 'run' ? last.estimatedDurationS : 0;
-    expect(out.plannedDurationS).toBe(w.plannedDurationS - lost);
+    expect(w.plannedDistanceM).toBeDefined();
+    expect(out.plannedDurationS).toBe(w.plannedDurationS - run.estimatedDurationS);
+    expect(out.plannedDistanceM).toBe(
+      (w.plannedDistanceM as number) - (run.estimatedDistanceM as number),
+    );
+  });
+
+  it('keeps the stronger marker', () => {
+    const w = week();
     expect(rebuiltWeek(week('return'), [...w.sessions], 'away').adjustment).toBe('away');
     expect(rebuiltWeek(week('away'), [...w.sessions], 'easing').adjustment).toBe('away');
     expect(rebuiltWeek(w, [...w.sessions], undefined).adjustment).toBeUndefined();
