@@ -1,8 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { PlanInvariantError, recalibrate } from '@openrun/engine';
 import type { Proposal } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { RaceTimeSheet } from './RaceTimeSheet';
+
+// An engine bug cannot be reached with a valid plan, so the operation is made to throw one
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@openrun/engine')>();
+  return { ...engine, recalibrate: vi.fn(engine.recalibrate) };
+});
 
 const TODAY = '2026-12-11';
 
@@ -90,5 +97,25 @@ describe('RaceTimeSheet', () => {
       'Your plan has no full week left to update.',
     );
     expect(propose).not.toHaveBeenCalled();
+  });
+
+  it('says an engine bug plainly and logs it', () => {
+    const error = new PlanInvariantError('growth', 5, 'too steep');
+    vi.mocked(recalibrate).mockImplementationOnce(() => {
+      throw error;
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { propose, onClose } = show();
+    press('10K');
+    type('Time', '48:30');
+    type('Date', '2026-12-06');
+    press('Preview change');
+    expect(screen.getByRole('alert').textContent).toBe(
+      "This change can't be applied. Your plan is unchanged.",
+    );
+    expect(logged).toHaveBeenCalledWith(error);
+    expect(propose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

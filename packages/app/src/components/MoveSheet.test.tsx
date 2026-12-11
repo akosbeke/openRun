@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
+import { PlanInvariantError, generatePlan, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { fixturePlans } from '../test/plans';
 import { MoveSheet } from './MoveSheet';
+
+// An engine bug cannot be reached with a valid plan, so the operation is made to throw one
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@openrun/engine')>();
+  return { ...engine, moveSession: vi.fn(engine.moveSession) };
+});
 
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
@@ -123,5 +129,22 @@ describe('MoveSheet', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/^Plan /);
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says an engine bug plainly and logs it', () => {
+    const error = new PlanInvariantError('dates', 3, 'out of order');
+    vi.mocked(moveSession).mockImplementationOnce(() => {
+      throw error;
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { propose, onClose } = show('2026-12-12-run-1');
+    fireEvent.click(screen.getByRole('button', { name: /^Sunday/ }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      "This change can't be applied. Your plan is unchanged.",
+    );
+    expect(logged).toHaveBeenCalledWith(error);
+    expect(propose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

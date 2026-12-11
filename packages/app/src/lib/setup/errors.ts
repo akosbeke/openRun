@@ -1,6 +1,9 @@
 import type { InvalidRequestError } from '@openrun/engine';
 
 // Subjects for the request fields an answered draft can still get wrong; others fall back to the field's last name
+// A plan invariant broken by the engine's own output is a bug, not something the runner can fix
+export const ENGINE_BUG_MESSAGE = "This change can't be applied. Your plan is unchanged.";
+
 const SUBJECTS: Record<string, string> = {
   'race.date': 'the race date',
   'recoveringFrom.date': 'the race date',

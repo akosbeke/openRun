@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { EngineError, InvalidRequestError, moveSession } from '@openrun/engine';
+import { EngineError, InvalidRequestError, PlanInvariantError, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { invalidMessage } from '../lib/setup/errors';
+import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
 import { sessionRowText } from '../lib/session';
 import { Sheet } from './Sheet';
 
@@ -44,7 +44,10 @@ export const MoveSheet: FC<{
       onClose();
     } catch (e) {
       if (e instanceof InvalidRequestError) setError(invalidMessage(e));
-      else if (e instanceof EngineError) setError(e.message);
+      else if (e instanceof PlanInvariantError) {
+        console.error(e);
+        setError(ENGINE_BUG_MESSAGE);
+      } else if (e instanceof EngineError) setError(e.message);
       else throw e;
     }
   };
