@@ -1,0 +1,281 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import {
+  cont,
+  createPlan,
+  expectStep,
+  expectToday,
+  fitness,
+  isoDaysFromToday,
+  pickDays,
+  start,
+  strengthOff,
+  style,
+  week,
+  you,
+} from './helpers';
+
+async function chooseKind(page: Page, label: string) {
+  await page.goto('/');
+  await expectStep(page, 'kind');
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await cont(page);
+}
+
+async function raceStep(page: Page) {
+  await expectStep(page, 'race');
+  await page.getByLabel('Name').fill('Spring 10K');
+  await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
+  await page.getByRole('group', { name: 'Distance' }).getByRole('button', { name: '10K' }).click();
+  await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
+  await cont(page);
+}
+
+async function createRacePlan(page: Page) {
+  await chooseKind(page, 'Train for a race');
+  await raceStep(page);
+  await you(page);
+  await week(page);
+  await fitness(page);
+  await start(page);
+  await strengthOff(page);
+  await style(page);
+  await expectStep(page, 'preview');
+  await createPlan(page);
+  await expectToday(page);
+}
+
+test.describe('plan setup from empty storage', () => {
+  test('race plan reaches Today', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await expectStep(page, 'strength');
+    // Checklist strength with a lifting day, to cover the optional branch
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    await pickDays(page, 'Days you can lift', ['Monday', 'Wednesday']);
+    await cont(page);
+    await style(page);
+    await expectStep(page, 'preview');
+    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await createPlan(page);
+    await expectToday(page);
+  });
+
+  test('start running plan reaches Today', async ({ page }) => {
+    await chooseKind(page, 'Start running');
+    await expectStep(page, 'you');
+    await you(page);
+    await week(page);
+    await expectStep(page, 'runWalk');
+    await page.getByRole('button', { name: /^Not yet/ }).click();
+    await cont(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await createPlan(page);
+    await expectToday(page);
+  });
+
+  test('base plan reaches Today', async ({ page }) => {
+    await chooseKind(page, 'Build a base');
+    await expectStep(page, 'base');
+    await page.getByRole('button', { name: /^12 weeks/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await createPlan(page);
+    await expectToday(page);
+  });
+
+  test('recovery plan reaches Today', async ({ page }) => {
+    await chooseKind(page, 'Recover');
+    await expectStep(page, 'recovery');
+    await page.getByRole('button', { name: /^Half marathon/ }).click();
+    await page.getByLabel('Race date').fill(isoDaysFromToday(-3));
+    await cont(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await createPlan(page);
+    await expectToday(page);
+  });
+});
+
+test.describe('navigation', () => {
+  test('reload on the week step keeps the step and the answers', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await you(page);
+    await expectStep(page, 'week');
+    await pickDays(page, 'Days you can run', ['Tuesday', 'Thursday', 'Saturday', 'Sunday']);
+    await pickDays(page, 'Long run day', ['Sunday']);
+
+    await page.reload();
+
+    await expectStep(page, 'week');
+    await expect(
+      page
+        .getByRole('group', { name: 'Days you can run' })
+        .getByRole('button', { name: 'Tuesday' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('group', { name: 'Long run day' }).getByRole('button', { name: 'Sunday' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  test('browser Back from fitness returns to week', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await you(page);
+    await week(page);
+    await expectStep(page, 'fitness');
+
+    await page.goBack();
+
+    await expectStep(page, 'week');
+  });
+
+  test('deep link to the preview with empty storage lands on the kind step', async ({ page }) => {
+    await page.goto('/#/setup/preview');
+    await expectStep(page, 'kind');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s next?');
+  });
+
+  test('deep link to a later step with a partial draft lands on the first incomplete step', async ({
+    page,
+  }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await expectStep(page, 'you');
+
+    await page.goto('/#/setup/style');
+    await page.reload();
+
+    await expectStep(page, 'you');
+  });
+
+  test('switching kind after answering race questions still reaches Today', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await expectStep(page, 'you');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectStep(page, 'kind');
+    await page.getByRole('button', { name: /^Start running/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await page.getByRole('button', { name: /^Not yet/ }).click();
+    await cont(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await createPlan(page);
+    await expectToday(page);
+  });
+});
+
+test.describe('start step', () => {
+  test('a race date too close leaves every start option disabled and Continue off', async ({
+    page,
+  }) => {
+    await chooseKind(page, 'Train for a race');
+    await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(2));
+    await page
+      .getByRole('group', { name: 'Distance' })
+      .getByRole('button', { name: 'Marathon' })
+      .click();
+    await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+
+    await expectStep(page, 'start');
+    const options = page.getByRole('group', { name: 'Start date' }).getByRole('button');
+    await expect(options).toHaveCount(3);
+    for (const option of await options.all()) {
+      await expect(option).toBeDisabled();
+      await expect(option).toContainText('Pick a later race date');
+    }
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Change the race date' })).toBeVisible();
+  });
+});
+
+test.describe('fitness step', () => {
+  test('a time typed with a colon is accepted', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await you(page);
+    await week(page);
+    await expectStep(page, 'fitness');
+    const time = page.getByLabel('Time', { exact: true });
+    await time.pressSequentially('52:00');
+    await expect(time).toHaveValue('52:00');
+    await expect(page.getByText('Write the time as 52:00 or 1:45:30.')).toBeHidden();
+  });
+});
+
+test.describe('New plan over an existing plan', () => {
+  test('Create asks to replace, and Today then shows the new plan', async ({ page }) => {
+    await createRacePlan(page);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    await page.goto('/#/plan');
+    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await page.getByRole('button', { name: 'New plan' }).click();
+    await expectStep(page, 'kind');
+
+    await page.getByRole('button', { name: /^Build a base/ }).click();
+    await cont(page);
+    await page.getByRole('button', { name: /^12 weeks/ }).click();
+    await cont(page);
+    // Answers from the old plan carry over, so only the dates are asked again
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await expectStep(page, 'preview');
+
+    await createPlan(page);
+    await expect(page.getByRole('alertdialog')).toContainText('Replace your current plan?');
+    await page.getByRole('button', { name: 'Replace' }).click();
+
+    await expectToday(page);
+    await page.goto('/#/plan');
+    await expect(page.getByRole('heading', { level: 1, name: 'Base plan' })).toBeVisible();
+  });
+
+  test('Close from the run/walk step returns to the plan with the old plan intact', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await page.goto('/#/plan');
+    await page.getByRole('button', { name: 'New plan' }).click();
+    await page.getByRole('button', { name: /^Start running/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await expectStep(page, 'runWalk');
+
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+  });
+});

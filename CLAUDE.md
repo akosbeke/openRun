@@ -44,6 +44,8 @@ Run from the repo root (npm workspaces; the scripts run in every workspace):
 
 ```
 npm test              # vitest run
+npm run e2e           # Playwright end-to-end tests of the web app (needs the browser below)
+npx playwright install chromium  # one-time browser download for npm run e2e
 npm run dev           # web app dev server (Vite)
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .

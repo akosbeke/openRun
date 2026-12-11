@@ -1,0 +1,83 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+// Local calendar date, n days from today, as the YYYY-MM-DD a date input takes
+export function isoDaysFromToday(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export async function cont(page: Page) {
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+export async function expectStep(page: Page, step: string) {
+  await expect(page).toHaveURL(new RegExp(`#/setup/${step}$`));
+}
+
+// Presses only the days that are not on yet, so a prefilled answer stays as it is
+export async function pickDays(page: Page, group: string, days: readonly string[]) {
+  const picker = page.getByRole('group', { name: group, exact: true });
+  for (const day of days) {
+    const button = picker.getByRole('button', { name: day });
+    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  }
+}
+
+export async function you(page: Page) {
+  await page.getByRole('button', { name: /^Regular/ }).click();
+  await page
+    .getByRole('group', { name: 'Injuries in the last year' })
+    .getByRole('button', { name: 'No' })
+    .click();
+  await cont(page);
+}
+
+export async function week(page: Page) {
+  await pickDays(page, 'Days you can run', ['Tuesday', 'Thursday', 'Saturday', 'Sunday']);
+  await pickDays(page, 'Long run day', ['Sunday']);
+  await cont(page);
+}
+
+// A recent 10K result and some weekly volume
+export async function fitness(page: Page) {
+  await page
+    .getByRole('group', { name: 'Result distance' })
+    .getByRole('button', { name: '10K' })
+    .click();
+  await page.getByLabel('Time', { exact: true }).fill('52:00');
+  await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(-30));
+  await page.getByLabel('Weekly km, last 4 wks').fill('30');
+  await page.getByLabel('Longest run, km').fill('12');
+  await cont(page);
+}
+
+export async function start(page: Page) {
+  const options = page.getByRole('group', { name: 'Start date' }).getByRole('button');
+  await expect(options.first()).toBeVisible();
+  await options.and(page.locator(':enabled')).first().click();
+  await cont(page);
+}
+
+export async function strengthOff(page: Page) {
+  await page.getByRole('button', { name: /^Off/ }).click();
+  await cont(page);
+}
+
+// The step defaults to the recommended style, so Continue is already enabled
+export async function style(page: Page) {
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  await cont(page);
+}
+
+export async function createPlan(page: Page) {
+  await page.getByRole('button', { name: 'Create plan' }).click();
+}
+
+export async function expectToday(page: Page) {
+  await expect(page).toHaveURL(/#\/today/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('');
+}
