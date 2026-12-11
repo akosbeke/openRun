@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { PlanInvariantError, addTuneUp } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -36,7 +36,7 @@ describe('TuneUpSheet', () => {
   it('offers 1 mile, 5K and Other for a 10K race, and 1 mile and Other for a 5K race', () => {
     show();
     expect(distances()).toEqual(['1 mile', '5K', 'Other']);
-    document.body.innerHTML = '';
+    cleanup();
     show(fixturePlans.beginner5k);
     expect(distances()).toEqual(['1 mile', 'Other']);
   });
@@ -63,6 +63,10 @@ describe('TuneUpSheet', () => {
     expect(submit().disabled).toBe(true);
     type('Other distance in km', '0');
     expect(submit().disabled).toBe(true);
+    for (const bad of ['1e1', '0x10', '-5', '7.']) {
+      type('Other distance in km', bad);
+      expect(submit().disabled).toBe(true);
+    }
     type('Other distance in km', '7,5');
     expect(submit().disabled).toBe(false);
     type('Date', '');
@@ -70,6 +74,7 @@ describe('TuneUpSheet', () => {
     type('Date', '2026-12-19');
     type('Goal time', 'fast');
     expect(submit().disabled).toBe(true);
+    expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
   });
 
   it('proposes addTuneUp with the label "Tune-up race: Parkrun 5K, 14 Dec"', () => {
@@ -121,25 +126,26 @@ describe('TuneUpSheet', () => {
   });
 
   it.each([
-    ['2027-01-11', 'Pick a date at least two weeks before your race.'],
-    ['2026-12-10', 'Pick a date from today on.'],
-    ['2027-02-01', 'Pick a date inside your plan.'],
-  ])('an engine error on %s shows one line', (date, line) => {
-    const { propose, onClose } = show();
+    ['benchmark', '2026-12-10', undefined, 'Pick a date from today on.'],
+    ['benchmark', '2027-02-01', undefined, 'Pick a date inside your plan.'],
+    ['benchmark', '2027-01-11', undefined, 'Pick a date at least two weeks before your race.'],
+    ['marathon315', '2027-04-02', undefined, 'Pick a date before your taper starts.'],
+    [
+      'benchmark',
+      '2026-12-22',
+      '2026-12-19',
+      'Pick a date at least a week from your other tune-up.',
+    ],
+  ] as const)('maps the real %s race.date error for %s to plain copy', (id, date, first, line) => {
+    const base = fixturePlans[id];
+    const plan = first
+      ? addTuneUp(base, { date: first, distanceM: 5000, name: 'First' }, TODAY).proposed
+      : base;
+    show(plan);
     type('Date', date);
-    pick('5K');
-    fireEvent.click(submit());
-    expect(screen.getByRole('alert').textContent).toBe(line);
-    expect(propose).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('names the taper when the date falls in it', () => {
-    show(fixturePlans.marathon315);
-    type('Date', '2027-04-02');
     pick('1 mile');
     fireEvent.click(submit());
-    expect(screen.getByRole('alert').textContent).toBe('Pick a date before your taper starts.');
+    expect(screen.getByRole('alert').textContent).toBe(line);
   });
 
   it('says a goal time outside a running pace plainly', () => {

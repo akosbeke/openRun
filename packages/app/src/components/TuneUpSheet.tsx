@@ -33,8 +33,10 @@ const DATE_MESSAGES: [string, string][] = [
 ];
 
 const kmToMetres = (text: string): number | undefined => {
-  const km = Number(text.trim().replace(',', '.'));
-  return text.trim() !== '' && Number.isFinite(km) && km > 0 ? Math.round(km * 1000) : undefined;
+  const trimmed = text.trim();
+  if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
+  const km = Number(trimmed.replace(',', '.'));
+  return km > 0 ? Math.round(km * 1000) : undefined;
 };
 
 export const TuneUpSheet: FC<{
@@ -105,6 +107,7 @@ export const TuneUpSheet: FC<{
             <input
               className="setup-input"
               type="text"
+              maxLength={60}
               value={name}
               onChange={(e) => changed(setTypedName)(e.target.value)}
             />
@@ -163,6 +166,9 @@ export const TuneUpSheet: FC<{
             <span id={hintId} className="setup-hint">
               Leave empty to use your predicted time.
             </span>
+            {goalTimeS === null && (
+              <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+            )}
           </div>
         </div>
         {error !== undefined && (

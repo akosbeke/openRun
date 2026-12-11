@@ -10,8 +10,8 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { MoveSheet } from '../components/MoveSheet';
-import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RaceSummary } from '../components/RaceSummary';
+import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RunStats } from '../components/RunStats';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
@@ -20,10 +20,10 @@ import { findSession } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { MAIN } from './setup/steps/FitnessStep';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
 import type { Go } from '../useHashRoute';
+import { MAIN } from './setup/steps/FitnessStep';
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'outdoor', label: 'Outdoor' },
