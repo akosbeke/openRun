@@ -45,6 +45,15 @@ describe('Today', () => {
     expect(screen.queryByText(/^Rest\./)).toBeNull();
   });
 
+  it('links each strength session to its detail page', () => {
+    show('2026-11-26');
+    const strength = sessionsOn(benchmark, '2026-11-26').find((s) => s.kind === 'strength');
+    if (!strength) throw new Error('expected strength on 2026-11-26');
+    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(
+      toHash({ name: 'workout', id: strength.id }, '2026-11-26'),
+    );
+  });
+
   it('names tomorrow’s run on a rest day before it', () => {
     show('2026-11-27');
     const next = nextRunAfter(benchmark, '2026-11-27');

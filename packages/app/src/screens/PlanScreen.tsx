@@ -93,9 +93,7 @@ function SessionRow({
       <span className="plan-size">{size}</span>
     </>
   );
-  return session.kind === 'strength' ? (
-    <div className="plan-row">{content}</div>
-  ) : (
+  return (
     <a className="plan-row" href={toHash({ name: 'workout', id: session.id }, date)}>
       {content}
     </a>

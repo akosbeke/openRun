@@ -79,6 +79,14 @@ describe('PlanScreen', () => {
     expect(hrefs).toContain(toHash({ name: 'workout', id: run.id }, '2026-12-01'));
   });
 
+  it('links a strength row to its detail page', () => {
+    const strength = benchmark.weeks[0]?.sessions.find((s) => s.kind === 'strength');
+    if (!strength) throw new Error('expected strength in week 1');
+    show(benchmark, '2026-12-01');
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain(toHash({ name: 'workout', id: strength.id }, '2026-12-01'));
+  });
+
   it('links the race row to the race', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');

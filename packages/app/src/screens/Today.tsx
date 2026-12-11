@@ -102,7 +102,12 @@ function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
       {!main && firstStrength && <h1 className="display">{headline(firstStrength)}</h1>}
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
       {strength.map((s) => (
-        <StrengthBlock key={s.id} session={s} />
+        <div key={s.id} className="today-strength">
+          <StrengthBlock session={s} />
+          <a className="today-link" href={toHash({ name: 'workout', id: s.id }, date)}>
+            Details
+          </a>
+        </div>
       ))}
     </>
   );
