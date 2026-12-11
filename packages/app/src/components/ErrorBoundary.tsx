@@ -1,12 +1,13 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
-import { STORAGE_KEY } from '../lib/planSource';
+import { LEGACY_KEY, PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { writeStorage } from '../lib/storage';
 
 // The draft goes too: a broken draft would otherwise crash setup again after the reload
 function resetSavedPlan() {
-  writeStorage.removeItem(STORAGE_KEY);
+  writeStorage.removeItem(PLAN_KEY);
+  writeStorage.removeItem(LEGACY_KEY);
   clearDraft(writeStorage);
   window.location.reload();
 }

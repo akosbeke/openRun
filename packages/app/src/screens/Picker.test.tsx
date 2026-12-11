@@ -42,6 +42,12 @@ describe('Picker', () => {
     ).toBeNull();
   });
 
+  it('marks the current fixture when the plan stores its request in another key order', () => {
+    render(<Picker current={engine.generatePlan(benchmark).request} onSelect={vi.fn()} />);
+    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
+    expect(row.getAttribute('aria-current')).toBe('true');
+  });
+
   it('shows an error and keeps the plan when the JSON is invalid', () => {
     const onSelect = setup();
     generate('{');

@@ -1,0 +1,148 @@
+import { diffPlans } from '@openrun/engine';
+import type { Plan, Proposal } from '@openrun/engine';
+import { afterEach, vi } from 'vitest';
+import { fixturePlans } from '../test/plans';
+import {
+  LEGACY_KEY,
+  MAX_HISTORY,
+  PLAN_KEY,
+  applyProposal,
+  loadPlan,
+  newPlanState,
+  savePlan,
+  undoTo,
+} from './planStore';
+import type { PlanState } from './planStore';
+import { FIXTURES } from './planSource';
+
+const memoryStorage = (entries: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+};
+
+const benchmark = fixturePlans.benchmark;
+const marathon = fixturePlans.marathon315;
+const NOW = new Date('2026-12-11T12:00:00Z');
+
+const proposalTo = (from: Plan, proposed: Plan): Proposal => ({
+  proposed,
+  diff: diffPlans(from, proposed),
+  warnings: [],
+});
+
+const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('loadPlan', () => {
+  it('reports none when nothing is stored', () => {
+    expect(loadPlan(memoryStorage())).toEqual({ status: 'none' });
+  });
+
+  it('loads a saved plan and its history', () => {
+    const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'x', NOW);
+    const storage = memoryStorage();
+    savePlan(storage, state);
+    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+  });
+
+  it('migrates a legacy request once: writes openrun.plan with empty history and removes openrun.request', () => {
+    const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
+    const storage = memoryStorage({ [LEGACY_KEY]: JSON.stringify(request) });
+    const loaded = loadPlan(storage);
+    expect(loaded).toEqual({ status: 'ok', plan: benchmark, history: [] });
+    expect(storage.data.has(LEGACY_KEY)).toBe(false);
+    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? 'null')).toEqual({
+      version: 1,
+      plan: benchmark,
+      history: [],
+    });
+  });
+
+  it('a legacy request that no longer generates is invalid and keeps nothing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [LEGACY_KEY]: '{"kind":"race"}' });
+    expect(loadPlan(storage).status).toBe('invalid');
+    expect(storage.data.size).toBe(0);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['bad JSON', null],
+    ['wrong version', { version: 2, plan: benchmark, history: [] }],
+    ['history not an array', { version: 1, plan: benchmark, history: {} }],
+    ['plan not an object', { version: 1, plan: null, history: [] }],
+    ['plan without weeks', { version: 1, plan: { ...benchmark, weeks: undefined }, history: [] }],
+    ['a malformed history entry', { version: 1, plan: benchmark, history: [{ id: 1 }] }],
+    ['not an object', 'x'],
+  ])('stored JSON that is not a plan state is invalid (%s)', (_case, value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = value === null ? memoryStorage({ [PLAN_KEY]: '{' }) : stored(value);
+    const loaded = loadPlan(storage);
+    expect(loaded.status).toBe('invalid');
+    expect(loaded.status === 'invalid' && loaded.request).toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('a stored plan that fails the engine checks is invalid and carries its request', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const [first, ...rest] = benchmark.weeks;
+    if (first === undefined) throw new Error('no weeks');
+    const broken: Plan = { ...benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
+    const loaded = loadPlan(stored({ version: 1, plan: broken, history: [] }));
+    expect(loaded.status).toBe('invalid');
+    expect(loaded.status === 'invalid' && loaded.request).toEqual(benchmark.request);
+  });
+});
+
+describe('applyProposal', () => {
+  it('applying records the plan before the change, newest first', () => {
+    const once = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, marathon),
+      'first',
+      NOW,
+    );
+    const twice = applyProposal(once, proposalTo(marathon, benchmark), 'second', NOW);
+    expect(twice.plan).toBe(benchmark);
+    expect(twice.history.map((e) => e.label)).toEqual(['second', 'first']);
+    expect(twice.history.map((e) => e.before)).toEqual([marathon, benchmark]);
+    expect(twice.history[0]?.appliedAt).toBe(NOW.toISOString());
+    expect(new Set(twice.history.map((e) => e.id)).size).toBe(2);
+  });
+
+  it('history keeps at most 20 entries, dropping the oldest', () => {
+    let state: PlanState = newPlanState(benchmark);
+    for (let i = 1; i <= MAX_HISTORY + 1; i++) {
+      state = applyProposal(state, proposalTo(state.plan, benchmark), `change ${i}`, NOW);
+    }
+    expect(MAX_HISTORY).toBe(20);
+    expect(state.history).toHaveLength(20);
+    expect(state.history[0]?.label).toBe('change 21');
+    expect(state.history.at(-1)?.label).toBe('change 2');
+  });
+});
+
+describe('undoTo', () => {
+  it('undo restores the entry plan and drops it and every newer entry', () => {
+    const half = fixturePlans.half205Hilly;
+    let state = newPlanState(benchmark);
+    state = applyProposal(state, proposalTo(benchmark, marathon), 'first', NOW);
+    state = applyProposal(state, proposalTo(marathon, half), 'second', NOW);
+    state = applyProposal(state, proposalTo(half, benchmark), 'third', NOW);
+    const second = state.history[1];
+    if (second === undefined) throw new Error('no entry');
+    const undone = undoTo(state, second.id);
+    expect(undone.plan).toBe(marathon);
+    expect(undone.history.map((e) => e.label)).toEqual(['first']);
+  });
+
+  it('throws for an unknown entry', () => {
+    expect(() => undoTo(newPlanState(benchmark), 'nope')).toThrow(Error);
+  });
+});

@@ -1,14 +1,7 @@
 import * as engine from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import {
-  FIXTURES,
-  describeRequest,
-  generateFromJson,
-  loadRequest,
-  saveRequest,
-  STORAGE_KEY,
-} from './planSource';
+import { FIXTURES, describeRequest, generateFromJson } from './planSource';
 
 const ids = [
   'benchmark',
@@ -105,49 +98,5 @@ describe('generateFromJson', () => {
   it('returns the request and plan on success', () => {
     const g = generateFromJson(JSON.stringify(fixture('benchmark').request));
     expect(g.ok && g.plan.weeks.length).toBeGreaterThan(0);
-  });
-});
-
-describe('loadRequest', () => {
-  it('reports none when nothing is stored', () => {
-    expect(loadRequest({ getItem: () => null })).toEqual({ status: 'none' });
-  });
-
-  it('reports invalid with the reason when the stored value is corrupt', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const r = loadRequest({ getItem: () => 'garbage' });
-    expect(r.status).toBe('invalid');
-    if (r.status === 'invalid') expect(r.message).toMatch(/^Not valid JSON/);
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
-  it('reports invalid with the engine message when the stored request is rejected', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const r = loadRequest({ getItem: () => '{"kind":"race"}' });
-    expect(r.status).toBe('invalid');
-    if (r.status === 'invalid') expect(r.message).not.toMatch(/^Not valid JSON/);
-  });
-
-  it.each(['null', '42', '"x"', '[]'])(
-    'reports invalid when the stored value %s is not an object',
-    (stored) => {
-      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const r = loadRequest({ getItem: () => stored });
-      expect(r.status).toBe('invalid');
-    },
-  );
-
-  it('restores a stored request', () => {
-    const stored = fixture('marathon315').request;
-    const r = loadRequest({ getItem: () => JSON.stringify(stored) });
-    expect(r.status === 'ok' && r.request).toEqual(stored);
-  });
-
-  it('reads the key that saveRequest writes', () => {
-    const data = new Map<string, string>();
-    saveRequest({ setItem: (k, v) => void data.set(k, v) }, fixture('beginner5k').request);
-    expect(data.has(STORAGE_KEY)).toBe(true);
-    const r = loadRequest({ getItem: (k) => data.get(k) ?? null });
-    expect(r.status === 'ok' && r.request).toEqual(fixture('beginner5k').request);
   });
 });

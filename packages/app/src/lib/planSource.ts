@@ -19,8 +19,6 @@ export type Loaded = { request: PlanRequest; plan: Plan };
 
 export type Generated = ({ ok: true } & Loaded) | { ok: false; message: string };
 
-export const STORAGE_KEY = 'openrun.request';
-
 const DISTANCE_LABELS = { '5k': '5K', '10k': '10K', half: 'Half', marathon: 'Marathon' } as const;
 
 function distanceLabel(d: Extract<PlanRequest, { kind: 'race' }>['race']['distance']): string {
@@ -76,20 +74,4 @@ export function generateFromJson(json: string): Generated {
     if (e instanceof EngineError) return { ok: false, message: e.message };
     throw e;
   }
-}
-
-export type LoadedRequest =
-  { status: 'none' } | { status: 'invalid'; message: string } | ({ status: 'ok' } & Loaded);
-
-export function loadRequest(storage: Pick<Storage, 'getItem'>): LoadedRequest {
-  const stored = storage.getItem(STORAGE_KEY);
-  if (stored === null) return { status: 'none' };
-  const g = generateFromJson(stored);
-  if (g.ok) return { status: 'ok', request: g.request, plan: g.plan };
-  console.warn(`Ignoring the saved request: ${g.message}`);
-  return { status: 'invalid', message: g.message };
-}
-
-export function saveRequest(storage: Pick<Storage, 'setItem'>, r: PlanRequest): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(r));
 }

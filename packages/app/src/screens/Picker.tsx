@@ -15,6 +15,14 @@ const NAMES: Record<FixtureId, string> = {
   recoveryAfterMarathon: 'Recovery after a marathon',
 };
 
+// Stored plans hold the engine's copy of the request, whose keys come in another order
+const sortedJson = (v: unknown) =>
+  JSON.stringify(v, (_key, x: unknown) =>
+    typeof x === 'object' && x !== null && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x,
+  );
+
 function generate(json: string): Generated {
   try {
     return generateFromJson(json);
@@ -41,7 +49,7 @@ export const Picker: FC<{
     }
   };
 
-  const currentJson = current === undefined ? undefined : JSON.stringify(current);
+  const currentJson = current === undefined ? undefined : sortedJson(current);
 
   return (
     <div className="picker">
@@ -49,7 +57,7 @@ export const Picker: FC<{
       <h1 className="title">Choose a plan</h1>
       <ul className="picker-list">
         {FIXTURES.map((f) => {
-          const isCurrent = JSON.stringify(f.request) === currentJson;
+          const isCurrent = sortedJson(f.request) === currentJson;
           return (
             <li key={f.id}>
               <button

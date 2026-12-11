@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
-import { STORAGE_KEY } from '../lib/planSource';
+import { LEGACY_KEY, PLAN_KEY } from '../lib/planStore';
 import { DRAFT_KEY } from '../lib/setup/storage';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -28,7 +28,8 @@ describe('ErrorBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reload = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
-    localStorage.setItem(STORAGE_KEY, '{}');
+    localStorage.setItem(PLAN_KEY, '{}');
+    localStorage.setItem(LEGACY_KEY, '{}');
     localStorage.setItem(DRAFT_KEY, '{}');
     render(
       <ErrorBoundary>
@@ -36,7 +37,8 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PLAN_KEY)).toBeNull();
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(reload).toHaveBeenCalledOnce();
   });

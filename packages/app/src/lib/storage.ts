@@ -29,3 +29,5 @@ export const writeStorage = {
     write(() => localStorage.removeItem(key));
   },
 };
+
+export const readWriteStorage = { ...readStorage, ...writeStorage };

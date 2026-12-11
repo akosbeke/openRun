@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
-import { FIXTURES, STORAGE_KEY } from './lib/planSource';
+import { FIXTURES } from './lib/planSource';
+import { LEGACY_KEY, PLAN_KEY, newPlanState, savePlan } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
+import { fixturePlans } from './test/plans';
+import type { FixtureId } from './lib/planSource';
 
 const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 
@@ -16,8 +20,18 @@ const fixture = (id: string) => {
 
 const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
-const storeFixture = (id: string) =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(fixture(id).request));
+const storeFixture = (id: FixtureId) => savePlan(localStorage, newPlanState(fixturePlans[id]));
+
+const storedRequest = () =>
+  (JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan } | null)?.plan.request;
+
+// Week numbering is one of the engine's plan checks
+const storeBrokenPlan = () => {
+  const [first, ...rest] = fixturePlans.benchmark.weeks;
+  if (first === undefined) throw new Error('no weeks');
+  const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
+  savePlan(localStorage, newPlanState(broken));
+};
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
   v: 1,
@@ -85,7 +99,7 @@ describe('App', () => {
     window.location.hash = '#/plans';
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(fixture('marathon315').request));
+    expect(storedRequest()).toEqual(fixture('marathon315').request);
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
     window.location.hash = '#/plans';
@@ -131,21 +145,66 @@ describe('App', () => {
   });
 
   it.each([
-    ['corrupt', 'garbage'],
-    ['rejected by the engine', '{"kind":"race"}'],
-  ])('says so on the kind step when the saved request is %s', async (_case, stored) => {
-    localStorage.setItem(STORAGE_KEY, stored);
+    ['corrupt', PLAN_KEY, 'garbage'],
+    ['not an object', PLAN_KEY, 'null'],
+    ['a legacy request rejected by the engine', LEGACY_KEY, '{"kind":"race"}'],
+  ])('says so on the kind step when the saved plan is %s', async (_case, key, stored) => {
+    localStorage.setItem(key, stored);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
     expect(window.location.hash).toBe('#/setup/kind');
+    expect(
+      screen.getByRole('button', { name: /Train for a race/ }).getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
-  it('shows the setup notice when the stored plan is not an object', async () => {
+  it('prefills setup from a stored plan that fails the engine checks', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    localStorage.setItem(STORAGE_KEY, 'null');
+    storeBrokenPlan();
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
+      ...requestToDraft(fixture('benchmark').request),
+      mode: 'first',
+    });
+    const race = await screen.findByRole('button', { name: /Train for a race/ });
+    expect(race.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps an in-progress draft when the stored plan fails the engine checks', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storeBrokenPlan();
+    const draft = { v: 1, mode: 'first', kind: 'base' } as const;
+    storeDraft(draft);
+    render(<App />);
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual(draft);
+  });
+
+  it('migrates a legacy saved request and shows its plan', async () => {
+    localStorage.setItem(LEGACY_KEY, JSON.stringify(fixture('benchmark').request));
+    window.location.hash = '#/plan?date=2026-12-01';
+    render(<App />);
+    expect(await screen.findByRole('group', { name: 'Weeks' })).toBeTruthy();
+    expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
+    expect(storedRequest()).toEqual(fixture('benchmark').request);
+  });
+
+  it('reload keeps an applied change', async () => {
+    const before = fixturePlans.benchmark;
+    const after = fixturePlans.marathon315;
+    localStorage.setItem(
+      PLAN_KEY,
+      JSON.stringify({
+        version: 1,
+        plan: after,
+        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+      }),
+    );
+    render(<App />);
+    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(storedRequest()).toEqual(after.request);
   });
 
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
@@ -182,7 +241,7 @@ describe('App', () => {
     render(<App />);
     await waitFor(() => expect(window.location.hash).toBe('#/setup/start'));
     expect(await screen.findByRole('group', { name: 'Start date' })).toBeTruthy();
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PLAN_KEY)).toBeNull();
   });
 
   it('offers Close on a stored first-plan draft when a plan exists', async () => {
@@ -212,7 +271,7 @@ describe('App', () => {
 
   it('discards a new plan draft on Close and keeps the stored plan', async () => {
     storeFixture('benchmark');
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(PLAN_KEY);
     window.location.hash = '#/setup/kind';
     const { unmount } = render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Build a base/ }));
@@ -221,7 +280,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
     expect(window.location.hash).toBe('#/plan');
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     unmount();
 
@@ -298,14 +357,14 @@ describe('App', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(draftToRequest(draft)));
+    expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
   });
 
   it('asks before replacing the stored plan and keeps it on Cancel', async () => {
     storeFixture('benchmark');
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(PLAN_KEY);
     const draft = completeDraft('new');
     storeDraft(draft);
     window.location.hash = '#/setup/preview';
@@ -315,19 +374,19 @@ describe('App', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(window.location.hash).toBe('#/setup/preview');
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
 
     fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(draftToRequest(draft)));
+    expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
   it('opens New plan prefilled without dates and keeps the plan on Close', async () => {
     storeFixture('benchmark');
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(PLAN_KEY);
     storeDraft({ v: 1, mode: 'first', kind: 'base' });
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
@@ -346,6 +405,6 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
   });
 });
