@@ -111,7 +111,9 @@ export function App() {
           />
         )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
-        {route.name === 'workout' && <Workout plan={plan} date={date} id={route.id} />}
+        {route.name === 'workout' && (
+          <Workout plan={plan} date={date} id={route.id} today={today} propose={propose} go={go} />
+        )}
         {route.name === 'setup' && (
           <SetupRoute step={route.step} hasPlan onCreate={selectRequest} />
         )}

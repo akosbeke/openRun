@@ -50,7 +50,16 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   it('renders every session in Workout', () => {
     for (const week of plan.weeks) {
       for (const session of week.sessions) {
-        expectCleanOutput(<Workout plan={plan} date={session.date} id={session.id} />);
+        expectCleanOutput(
+          <Workout
+            plan={plan}
+            date={session.date}
+            id={session.id}
+            today={session.date}
+            propose={vi.fn()}
+            go={go}
+          />,
+        );
       }
     }
   });

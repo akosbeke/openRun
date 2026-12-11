@@ -76,8 +76,12 @@ export function formatRaceTime(seconds: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export function formatDate(iso: IsoDate, style: 'day' | 'short' | 'long' | 'weekday'): string {
+export function formatDate(
+  iso: IsoDate,
+  style: 'day' | 'short' | 'long' | 'weekday' | 'dayName',
+): string {
   const d = new Date(`${iso}T00:00:00Z`);
   const day = d.getUTCDate();
   const month = MONTHS[d.getUTCMonth()];
@@ -91,6 +95,8 @@ export function formatDate(iso: IsoDate, style: 'day' | 'short' | 'long' | 'week
       return `${weekday} ${day} ${month} ${d.getUTCFullYear()}`;
     case 'weekday':
       return `${weekday}`;
+    case 'dayName':
+      return `${DAY_NAMES[d.getUTCDay()]}`;
   }
 }
 

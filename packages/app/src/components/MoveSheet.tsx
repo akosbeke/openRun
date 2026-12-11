@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import type { FC } from 'react';
+import { EngineError, InvalidRequestError, moveSession } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
+import { addDays, nextMonday } from '../lib/dates';
+import { formatDate } from '../lib/format';
+import type { Propose } from '../lib/planStore';
+import { invalidMessage } from '../lib/setup/errors';
+import { sessionRowText } from '../lib/session';
+import { Sheet } from './Sheet';
+
+export const MoveSheet: FC<{
+  plan: Plan;
+  session: RunSession | StrengthSession;
+  today: IsoDate;
+  propose: Propose;
+  onMoved: (newId: string) => void;
+  onClose: () => void;
+}> = ({ plan, session, today, propose, onMoved, onClose }) => {
+  const [error, setError] = useState<string>();
+  // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
+  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
+  if (!week) throw new Error(`No week holds session ${session.id}`);
+  const monday = addDays(nextMonday(week.startDate), -7);
+  const race = week.sessions.find((s) => s.kind === 'race');
+  // Same range as the engine (week start to Sunday, before the race), and never in the past
+  const movable = (date: IsoDate) =>
+    date !== session.date &&
+    date >= today &&
+    date >= week.startDate &&
+    (race === undefined || date < race.date);
+
+  const move = (toDate: IsoDate) => {
+    try {
+      const proposal = moveSession(plan, session.id, toDate);
+      const name = session.kind === 'run' ? session.name : 'strength';
+      propose(proposal, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
+        const moved = next.weeks
+          .flatMap((w) => w.sessions)
+          .find((s) => s.date === toDate && s.kind === session.kind);
+        if (!moved) throw new Error(`The moved ${session.kind} is not on ${toDate}`);
+        onMoved(moved.id);
+      });
+      onClose();
+    } catch (e) {
+      if (e instanceof InvalidRequestError) setError(invalidMessage(e));
+      else if (e instanceof EngineError) setError(e.message);
+      else throw e;
+    }
+  };
+
+  return (
+    <Sheet title="Move to another day" onClose={onClose}>
+      <header className="adjust-head">
+        <h2 className="adjust-title">Move to another day</h2>
+      </header>
+      <ul className="adjust-options">
+        {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
+          const names = week.sessions
+            .filter((s) => s.date === date)
+            .map((s) => sessionRowText(s).name);
+          return (
+            <li key={date}>
+              <button
+                type="button"
+                className="adjust-option"
+                disabled={!movable(date)}
+                onClick={() => move(date)}
+              >
+                <span className="adjust-option-title">
+                  {formatDate(date, 'dayName')} {formatDate(date, 'short')}
+                </span>
+                <span className="adjust-option-desc">
+                  {names.length > 0 ? names.join(', ') : 'Rest'}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {error !== undefined && (
+        <p role="alert" className="setup-hint">
+          {error}
+        </p>
+      )}
+    </Sheet>
+  );
+};

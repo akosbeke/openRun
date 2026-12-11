@@ -1,6 +1,14 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
-import type { IsoDate, Plan, RaceSession, RunSession, Session } from '@openrun/engine';
+import type {
+  IsoDate,
+  Plan,
+  RaceSession,
+  RunSession,
+  Session,
+  StrengthSession,
+} from '@openrun/engine';
+import { MoveSheet } from '../components/MoveSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { StepList } from '../components/StepList';
@@ -8,9 +16,11 @@ import { StrengthBlock } from '../components/StrengthBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
 import { formatDate } from '../lib/format';
+import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import type { Go } from '../useHashRoute';
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'outdoor', label: 'Outdoor' },
@@ -52,7 +62,39 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
   );
 }
 
-function RunPage({ plan, run }: { plan: Plan; run: RunSession }) {
+type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
+
+function Move({
+  session,
+  plan,
+  date,
+  today,
+  propose,
+  go,
+}: MoveProps & { session: RunSession | StrengthSession }) {
+  const [open, setOpen] = useState(false);
+  if (session.date < today) return null;
+  return (
+    <>
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        Move to…
+      </button>
+      {open && (
+        <MoveSheet
+          plan={plan}
+          session={session}
+          today={today}
+          propose={propose}
+          onMoved={(id) => go({ name: 'workout', id }, date)}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
+  const { plan } = move;
   const [mode, setMode] = useState<Mode>('outdoor');
   const stepsId = useId();
   return (
@@ -81,6 +123,7 @@ function RunPage({ plan, run }: { plan: Plan; run: RunSession }) {
         <StepList session={run} mode={mode} />
       </section>
       <Why texts={allWhy(run)} />
+      <Move session={run} {...move} />
     </Page>
   );
 }
@@ -94,11 +137,12 @@ function RacePage({ plan, race }: { plan: Plan; race: RaceSession }) {
   );
 }
 
-export const Workout: FC<{ plan: Plan; date: IsoDate; id: string }> = ({ plan, date, id }) => {
+export const Workout: FC<MoveProps & { id: string }> = ({ id, ...move }) => {
+  const { plan, date } = move;
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':
-      return <RunPage plan={plan} run={session} />;
+      return <RunPage run={session} {...move} />;
     case 'race':
       return <RacePage plan={plan} race={session} />;
     case 'strength': {
@@ -109,6 +153,7 @@ export const Workout: FC<{ plan: Plan; date: IsoDate; id: string }> = ({ plan, d
           <h1 className="display">{headline(session)}</h1>
           <StrengthBlock session={session} />
           <Why texts={purpose ? [purpose] : []} />
+          <Move session={session} {...move} />
         </Page>
       );
     }

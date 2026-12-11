@@ -472,4 +472,20 @@ describe('App', () => {
     expect(stored.history[0]?.before).toEqual(fixturePlans.benchmark);
     expect(stored.plan.profile.vdot).toBeGreaterThan(fixturePlans.benchmark.profile.vdot ?? 0);
   });
+
+  it('moves a session from Workout and shows it on its new day after Apply', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    expect(within(preview).getByText('Move Split tempo to Friday')).toBeTruthy();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
+    expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
+  });
 });

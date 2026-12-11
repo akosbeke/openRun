@@ -1,0 +1,127 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { generatePlan } from '@openrun/engine';
+import type { IsoDate, Plan, Proposal } from '@openrun/engine';
+import { vi } from 'vitest';
+import { findSession } from '../lib/dates';
+import { fixturePlans } from '../test/plans';
+import { MoveSheet } from './MoveSheet';
+
+const { benchmark } = fixturePlans;
+const TODAY = '2026-12-11';
+
+const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY) => {
+  const session = findSession(plan, id);
+  if (session?.kind !== 'run' && session?.kind !== 'strength') {
+    throw new Error(`expected a run or strength session ${id}`);
+  }
+  const propose = vi.fn();
+  const onMoved = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <MoveSheet
+      plan={plan}
+      session={session}
+      today={today}
+      propose={propose}
+      onMoved={onMoved}
+      onClose={onClose}
+    />,
+  );
+  return { propose, onMoved, onClose };
+};
+
+const days = () =>
+  within(screen.getByRole('dialog', { name: 'Move to another day' }))
+    .getAllByRole('button')
+    .filter((b) => b.className === 'adjust-option') as HTMLButtonElement[];
+const enabled = () =>
+  days()
+    .filter((b) => !b.disabled)
+    .map((b) => b.querySelector('.adjust-option-title')?.textContent);
+
+describe('MoveSheet', () => {
+  it('lists the seven days of the week and disables the session’s own day and past days', () => {
+    show('2026-12-12-run-1');
+    expect(days().map((b) => b.querySelector('.adjust-option-title')?.textContent)).toEqual([
+      'Monday 7 Dec',
+      'Tuesday 8 Dec',
+      'Wednesday 9 Dec',
+      'Thursday 10 Dec',
+      'Friday 11 Dec',
+      'Saturday 12 Dec',
+      'Sunday 13 Dec',
+    ]);
+    expect(enabled()).toEqual(['Friday 11 Dec', 'Sunday 13 Dec']);
+  });
+
+  it('shows what is on each day, or rest', () => {
+    show('2026-12-12-run-1');
+    const [, , wednesday, thursday, friday] = days();
+    expect(wednesday?.querySelector('.adjust-option-desc')?.textContent).toBe('Strength');
+    expect(thursday?.querySelector('.adjust-option-desc')?.textContent).toBe(
+      'Continuous tempo, Strength',
+    );
+    expect(friday?.querySelector('.adjust-option-desc')?.textContent).toBe('Rest');
+  });
+
+  it('disables the race day and the days after it in race week', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, race: { ...request.race, date: '2027-01-22' } });
+    const week = plan.weeks.at(-1);
+    const first = week?.sessions.find((s) => s.kind === 'run');
+    if (!week || !first) throw new Error('expected a run in race week');
+    show(first.id, plan);
+    const before = days().filter((b) => {
+      const title = b.querySelector('.adjust-option-title')?.textContent ?? '';
+      return /^(Fri|Sat|Sun)/.test(title);
+    });
+    expect(before.every((b) => b.disabled)).toBe(true);
+    expect(enabled().length).toBeGreaterThan(0);
+  });
+
+  it('proposes moving a run with a readable label and closes', () => {
+    const { propose, onClose } = show('2026-12-26-run-1');
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    expect(propose).toHaveBeenCalledOnce();
+    const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Move Split tempo to Friday');
+    expect(proposal.diff.days.map((d) => d.date)).toContain('2026-12-25');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('proposes moving strength alone with a readable label', () => {
+    const { propose } = show('2026-12-16-strength-1');
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    expect(propose.mock.calls[0]?.[1]).toBe('Move strength to Friday');
+  });
+
+  it.each([
+    ['run', '2026-12-26-run-1', 'run'],
+    ['strength', '2026-12-16-strength-1', 'strength'],
+  ] as const)('after Apply names the moved %s session’s new id', (_, id, kind) => {
+    const { propose, onMoved } = show(id);
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    const [proposal, , afterApply] = propose.mock.calls[0] as [
+      Proposal,
+      string,
+      (plan: Plan) => void,
+    ];
+    afterApply(proposal.proposed);
+    const [newId] = onMoved.mock.calls[0] as [string];
+    const moved = findSession(proposal.proposed, newId);
+    expect(moved?.kind).toBe(kind);
+    expect(moved?.date).toBe(kind === 'run' ? '2026-12-25' : '2026-12-18');
+  });
+
+  it('shows an engine error as one line in the sheet', () => {
+    const [first, ...rest] = benchmark.weeks;
+    if (first === undefined) throw new Error('no weeks');
+    const broken = { ...benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
+    const { propose, onClose } = show('2026-12-12-run-1', broken);
+    fireEvent.click(screen.getByRole('button', { name: /^Sunday/ }));
+    expect(screen.getByRole('alert').textContent).toMatch(/^Plan /);
+    expect(propose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan } from '@openrun/engine';
 import type { IsoDate, RunSession, Session } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -17,8 +17,14 @@ function intervals(): RunSession {
   return s;
 }
 
+const TODAY = '2026-12-11';
+
+const props = { today: TODAY, propose: vi.fn(), go: vi.fn() };
+
 const show = (id: string, date: IsoDate = '2026-12-01') =>
-  render(<Workout plan={benchmark} date={date} id={id} />);
+  render(<Workout plan={benchmark} date={date} id={id} {...props} />);
+
+const moveButton = () => screen.queryByRole('button', { name: 'Move to…' });
 
 const whyItems = () =>
   within(screen.getByRole('region', { name: 'Why this session' }))
@@ -113,9 +119,9 @@ describe('Workout', () => {
     if (!first || !session) throw new Error('expected a session in week 1');
     first.sessions = [{ ...session, kind: 'yoga' } as unknown as Session];
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(() => render(<Workout plan={odd} date={session.date} id={session.id} />)).toThrow(
-      'Unknown session kind: yoga',
-    );
+    expect(() =>
+      render(<Workout plan={odd} date={session.date} id={session.id} {...props} />),
+    ).toThrow('Unknown session kind: yoga');
     vi.restoreAllMocks();
   });
 
@@ -152,8 +158,28 @@ describe('Workout', () => {
     const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    const { container } = render(<Workout plan={plan} date={race.date} id={race.id} />);
+    const { container } = render(<Workout plan={plan} date={race.date} id={race.id} {...props} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
     expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('shows Move to… for a future run and strength session, not for the race or a past session', () => {
+    show('2026-12-12-run-1');
+    expect(moveButton()).toBeTruthy();
+    cleanup();
+    show('2026-12-16-strength-1');
+    expect(moveButton()).toBeTruthy();
+    cleanup();
+    show('2026-12-10-run-1');
+    expect(moveButton()).toBeNull();
+    cleanup();
+    show('2027-01-24-race-1');
+    expect(moveButton()).toBeNull();
+  });
+
+  it('opens the move sheet from Move to…', () => {
+    show('2026-12-12-run-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
+    expect(screen.getByRole('dialog', { name: 'Move to another day' })).toBeTruthy();
   });
 });
