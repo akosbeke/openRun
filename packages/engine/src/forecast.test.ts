@@ -106,18 +106,19 @@ describe('race forecast', () => {
 
   it('explains the forecast on the race session', () => {
     const race = raceOf(bench());
-    const reason = race.why.find(
-      (r): r is Extract<Reason, { code: 'RACE_FORECAST' }> => r.code === 'RACE_FORECAST',
-    );
-    expect(reason).toBeDefined();
-    const weeks = (reason as { params: { weeks: number } }).params.weeks;
-    expect(explain(reason as Reason)).toContain(`${weeks} weeks`);
+    const reason = forecastReason(race);
+    expect(explain(reason)).toContain(`${reason.params.weeks} weeks`);
   });
 });
 
-function weeksOf(race: RaceSession): number {
-  const reason = race.why.find((r) => r.code === 'RACE_FORECAST') as
-    { params: { weeks: number } } | undefined;
+function forecastReason(race: RaceSession): Extract<Reason, { code: 'RACE_FORECAST' }> {
+  const reason = race.why.find(
+    (r): r is Extract<Reason, { code: 'RACE_FORECAST' }> => r.code === 'RACE_FORECAST',
+  );
   if (!reason) throw new Error('no forecast reason');
-  return reason.params.weeks;
+  return reason;
+}
+
+function weeksOf(race: RaceSession): number {
+  return forecastReason(race).params.weeks;
 }

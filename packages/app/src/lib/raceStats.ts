@@ -3,8 +3,8 @@ import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { formatDate, formatKm } from './format';
 
 const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
-  [5000, '5K'],
-  [10_000, '10K'],
+  [distanceMetres('5k'), '5K'],
+  [distanceMetres('10k'), '10K'],
   [distanceMetres('half'), 'Half marathon'],
   [distanceMetres('marathon'), 'Marathon'],
 ];
