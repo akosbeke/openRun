@@ -651,6 +651,12 @@ describe('easeOff', () => {
     expect(paceless(runOn(proposed, '2027-01-21'))).toBe(true);
   });
 
+  it('race day in the middle of a window is left unchanged and the plan passes checkPlan', () => {
+    const proposed = ease('2027-01-23', 3);
+    expect(sessionsOn(proposed, '2027-01-24')).toEqual(sessionsOn(plan, '2027-01-24'));
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
   it('weeks holding window days are marked easing, but away weeks stay away', () => {
     const proposed = ease('2026-12-24', 7);
     expect([5, 6].map((i) => weekAt(proposed, i).adjustment)).toEqual(['easing', 'easing']);
