@@ -11,7 +11,7 @@ function pick(style: Style, basis: StyleBasis): { style: Style; reason: Reason }
   return { style, reason: { code: 'STYLE_RECOMMENDED', params: { basis } } };
 }
 
-// First matching rule wins: plan kind, then level, then injury history
+// First matching rule wins: plan kind, newer runner (level 1-2), injury history, then level 3 or 4-5
 export function recommendStyle(input: StyleInput): { style: Style; reason: Reason } {
   const { level, injuryHistory } = input.runner;
   if (input.kind === 'runWalk') return pick(COMFORTABLE, 'runWalk');
