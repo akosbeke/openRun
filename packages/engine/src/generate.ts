@@ -97,6 +97,10 @@ const UNROTATED: readonly TemplateId[] = ['time-trial-5k', 'sharpener'];
 const dateOf = (weekStart: IsoDate, day: Weekday): IsoDate =>
   addDays(weekStart, WEEKDAYS.indexOf(day));
 
+function styleFor(req: PlanRequest, styleOn: GenerateOptions['styleOn'], weekIndex: number): Style {
+  return styleOn?.(weekIndex) ?? req.style;
+}
+
 function raceName(distance: Distance): string {
   if (typeof distance !== 'string') return `${distance.customM / 1000} km race`;
   return { '5k': '5K race', '10k': '10K race', half: 'Half marathon', marathon: 'Marathon' }[
@@ -865,7 +869,6 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
   const race = raceSession(req, profile);
-  const styleAt = (index: number): Style => options.styleOn?.(index) ?? req.style;
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
     // Race week's volume includes the race. What is left for the runs may be less than one easy
@@ -882,7 +885,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       runsVolume,
       i === last,
       options.previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun,
-      { difficulty: styleAt(i + 1).difficulty },
+      { difficulty: styleFor(req, options.styleOn, i + 1).difficulty },
     );
     frames.push(laid.frame);
     layoutReasons.push(...laid.reasons);
@@ -914,7 +917,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, LEVEL_LIMITS[req.runner.level].maxQuality),
     weekCeilingS: (i) => options.ceilingS?.(i + offset + 1),
-    styleAt: (i) => styleAt(i + offset + 1),
+    styleAt: (i) => styleFor(req, options.styleOn, i + offset + 1),
   });
   if (curve.some((w) => w.limitedByRuns)) {
     layoutReasons.push({
@@ -991,7 +994,7 @@ function layoutWeeks(
   weekStarts.forEach((start, i) => {
     const volume = volumes[i];
     const sunday = previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun;
-    const difficulty = (styleOn?.(i + 1) ?? req.style).difficulty;
+    const difficulty = styleFor(req, styleOn, i + 1).difficulty;
     const result = layout(
       (options, override) =>
         layoutFrame(req, start, i + 1, phase, override ?? volume, false, sunday, {
@@ -1069,7 +1072,7 @@ function generateBasePlan(
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, 0),
     weekCeilingS: (i) => options.ceilingS?.(i + 1),
-    styleAt: (i) => options.styleOn?.(i + 1) ?? req.style,
+    styleAt: (i) => styleFor(req, options.styleOn, i + 1),
   });
   const reasons: Reason[] = [...stated.reasons];
   if (curve.some((w) => w.limitedByRuns)) {
@@ -1148,7 +1151,7 @@ function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): P
     startVolumeS: stated.startS,
     // With no long run, every run of the week is an easy run
     otherRunsCapS: req.runner.runsPerWeek * MAX_EASY_RUN_S[req.runner.level],
-    styleAt: (i) => options.styleOn?.(i + 1) ?? req.style,
+    styleAt: (i) => styleFor(req, options.styleOn, i + 1),
   });
   const limited: Reason[] = curve.some((w) => w.limitedByRuns)
     ? [{ code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: req.runner.runsPerWeek } }]
