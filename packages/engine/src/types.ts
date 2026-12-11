@@ -14,6 +14,8 @@ export interface RaceResult {
   readonly distanceM: number;
   readonly timeS: number;
   readonly date: IsoDate;
+  // absent: typed in by the runner
+  readonly source?: 'timeTrial' | 'tuneUp';
 }
 export interface Runner {
   readonly level: Level;
