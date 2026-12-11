@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import { setupHash } from '../../lib/route';
+import { parseHash, setupHash } from '../../lib/route';
 import { emptyDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '../../lib/setup/draft';
 import { loadDraft } from '../../lib/setup/storage';
@@ -20,8 +20,10 @@ export const SetupRoute: FC<{
   const open = canOpen(draft, step);
   const target = open ? undefined : firstIncomplete(draft);
 
+  // Leaving setup (Close) empties the draft before the route changes; that must not pull the user back
   useEffect(() => {
-    if (target !== undefined) window.location.replace(setupHash(target));
+    const inSetup = parseHash(window.location.hash).route.name === 'setup';
+    if (target !== undefined && inSetup) window.location.replace(setupHash(target));
   }, [target]);
 
   if (!open) return null;

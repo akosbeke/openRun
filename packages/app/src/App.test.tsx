@@ -149,6 +149,28 @@ describe('App', () => {
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toMatchObject({ kind: 'race' });
   });
 
+  it('discards a new plan draft on Close and keeps the stored plan', async () => {
+    storeFixture('benchmark');
+    const stored = localStorage.getItem(STORAGE_KEY);
+    window.location.hash = '#/setup/kind';
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Build a base/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/base'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
+    expect(window.location.hash).toBe('#/plan');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    unmount();
+
+    window.location.hash = '#/setup/base';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    const base = await screen.findByRole('button', { name: /Build a base/ });
+    expect(base.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('still advances from the kind step when the draft cannot be saved', async () => {
     vi.stubGlobal('localStorage', {
       getItem: () => null,
