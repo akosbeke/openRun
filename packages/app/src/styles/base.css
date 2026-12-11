@@ -76,13 +76,6 @@ a {
   font-weight: 500;
 }
 
-.num-m {
-  font-family: var(--font-num);
-  font-size: 20px;
-  line-height: 24px;
-  font-weight: 400;
-}
-
 .tabbar {
   position: fixed;
   bottom: 0;
@@ -126,6 +119,8 @@ a {
 }
 
 .stat-line {
+  font-size: 20px;
+  line-height: 24px;
   white-space: nowrap;
 }
 

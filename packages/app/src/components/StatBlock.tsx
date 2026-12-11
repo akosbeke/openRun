@@ -8,7 +8,7 @@ export function StatBlock({ label, value }: { label: string; value: string }) {
       <span className="label">{label}</span>
       <span className="stat-value">
         {prefix && <span className="stat-prefix">{prefix} </span>}
-        <span className="num-m stat-line">
+        <span className="stat-line">
           <Measure parts={parts} />
         </span>
       </span>
