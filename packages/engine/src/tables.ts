@@ -407,6 +407,7 @@ export const RUN_WALK_EXTENSION_S = 300;
 
 export type StrengthType = StrengthSession['type'];
 export type StrengthIntensity = StrengthSession['intensity'];
+export const STRENGTH_TYPES: readonly StrengthType[] = ['lower', 'upper', 'full', 'core'];
 
 export const STRENGTH_INTENSITY_ORDER: readonly StrengthIntensity[] = [
   'light',

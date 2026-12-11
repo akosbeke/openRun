@@ -234,6 +234,17 @@ describe('loadPlan', () => {
     expect(loaded.status === 'invalid' && loaded.request).toBeUndefined();
   });
 
+  it('a stored plan with a strength session of an unsupported length is invalid', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const weeks = benchmark.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) => (s.kind === 'strength' ? { ...s, minutes: 40 } : s)),
+    }));
+    const plan = { ...benchmark, weeks };
+    const loaded = loadPlan(stored({ version: 1, plan, history: [] }));
+    expect(loaded.status).toBe('invalid');
+  });
+
   it('a stored plan that fails the engine checks is invalid and carries its request', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const [first, ...rest] = benchmark.weeks;
