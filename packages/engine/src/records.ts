@@ -1,15 +1,17 @@
 import { mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { EASE_MAX_DAYS, EASE_MIN_DAYS, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
-import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays } from './types.js';
-import { date, int, object, oneOf, runDays } from './validate.js';
+import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
+import { date, int, object, oneOf, runDays, style } from './validate.js';
 
 type DaysRecord = Extract<PlanRecord, { kind: 'days' }>;
+type StyleRecord = Extract<PlanRecord, { kind: 'style' }>;
 
 const RECORD_FIELDS = {
   away: ['kind', 'trip'],
   easing: ['kind', 'window'],
   days: ['kind', 'from', 'days'],
+  style: ['kind', 'from', 'style'],
 } as const;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
@@ -22,6 +24,15 @@ export function runDaysOn(plan: Plan, date: IsoDate): RunDays {
   if (record) return record.days;
   const { availableDays, longRunDay, runsPerWeek } = plan.request.runner;
   return { availableDays, longRunDay, runsPerWeek };
+}
+
+// The style in effect for the week of `date`: the last style record from that Monday or earlier
+export function styleOn(plan: Plan, date: IsoDate): Style {
+  const monday = mondayOf(date);
+  const record = plan.adjustments
+    ?.filter((a): a is StyleRecord => a.kind === 'style' && a.from <= monday)
+    .at(-1);
+  return record?.style ?? plan.request.style;
 }
 
 export function sameRunDays(a: RunDays, b: RunDays): boolean {
@@ -57,7 +68,7 @@ export function checkRecords(plan: Plan): void {
   }
   const planStart = plan.weeks[0]?.startDate;
   const lastStart = plan.weeks.at(-1)?.startDate;
-  let previousFrom: IsoDate | undefined;
+  const previousFrom: Partial<Record<'days' | 'style', IsoDate>> = {};
   (adjustments as unknown[]).forEach((entry, i) => {
     const path = `adjustments[${i}]`;
     const kind = oneOf(
@@ -92,11 +103,16 @@ export function checkRecords(plan: Plan): void {
       ) {
         throw new InvalidRequestError(`${path}.from`, 'must fall within the plan');
       }
-      if (previousFrom !== undefined && from <= previousFrom) {
-        throw new InvalidRequestError(`${path}.from`, 'must come after the previous days record');
+      const previous = previousFrom[kind];
+      if (previous !== undefined && from <= previous) {
+        throw new InvalidRequestError(
+          `${path}.from`,
+          `must come after the previous ${kind} record`,
+        );
       }
-      previousFrom = from;
-      checkRunDays(record.days, plan.request.kind, `${path}.days`);
+      previousFrom[kind] = from;
+      if (kind === 'days') checkRunDays(record.days, plan.request.kind, `${path}.days`);
+      else style(record.style, `${path}.style`);
     }
   });
 }

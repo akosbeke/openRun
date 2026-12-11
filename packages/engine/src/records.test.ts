@@ -1,7 +1,10 @@
+import { checkPlan } from './checks.js';
+import { addDays } from './dates.js';
+import { PlanInvariantError } from './errors.js';
 import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { runDaysOn, sameRunDays } from './records.js';
-import type { Plan, PlanRecord, RunDays } from './types.js';
+import { runDaysOn, sameRunDays, styleOn } from './records.js';
+import type { IsoDate, Plan, PlanRecord, RunDays, Style } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const changed: RunDays = {
@@ -52,5 +55,87 @@ describe('sameRunDays', () => {
     expect(sameRunDays(changed, { ...changed, availableDays: ['tue', 'thu', 'sat'] })).toBe(false);
     expect(sameRunDays(changed, { ...changed, longRunDay: 'tue' })).toBe(false);
     expect(sameRunDays(changed, later)).toBe(false);
+  });
+});
+
+const mondayOfWeek = (index: number): IsoDate =>
+  plan.weeks.find((w) => w.index === index)?.startDate as IsoDate;
+const gentle: Style = { volume: 'steady', difficulty: 'comfortable' };
+const middle: Style = { volume: 'steady', difficulty: 'balanced' };
+
+describe('styleOn', () => {
+  it('returns the request style without records', () => {
+    expect(styleOn(plan, mondayOfWeek(3))).toEqual(plan.request.style);
+  });
+
+  it("returns the last style record from that week's Monday or earlier", () => {
+    const p = withRecords(
+      { kind: 'style', from: mondayOfWeek(3), style: gentle },
+      { kind: 'style', from: mondayOfWeek(6), style: middle },
+    );
+    expect(styleOn(p, mondayOfWeek(2))).toEqual(plan.request.style);
+    expect(styleOn(p, mondayOfWeek(4))).toEqual(gentle);
+    expect(styleOn(p, addDays(mondayOfWeek(6), 2))).toEqual(middle);
+  });
+});
+
+describe('checkPlan on style records', () => {
+  const refuse = (...adjustments: unknown[]): string => {
+    try {
+      checkPlan({ ...plan, adjustments } as Plan);
+    } catch (e) {
+      if (e instanceof PlanInvariantError) return e.detail;
+      throw e;
+    }
+    throw new Error('checkPlan did not throw');
+  };
+  const record = (from: IsoDate = mondayOfWeek(3)): PlanRecord => ({
+    kind: 'style',
+    from,
+    style: gentle,
+  });
+
+  it('accepts a style record', () => {
+    expect(() => checkPlan({ ...plan, adjustments: [record()] })).not.toThrow();
+  });
+
+  it('refuses a record that is not on a Monday', () => {
+    expect(refuse(record(addDays(mondayOfWeek(3), 1)))).toContain(
+      'adjustments[0].from must be a Monday',
+    );
+  });
+
+  it('refuses a record outside the plan', () => {
+    expect(refuse(record('2020-01-06'))).toContain('adjustments[0].from must fall within the plan');
+  });
+
+  it('refuses an unknown style value', () => {
+    const bad = { ...record(), style: { ...gentle, difficulty: 'brutal' } };
+    expect(refuse(bad)).toContain('adjustments[0].style.difficulty');
+  });
+
+  it('refuses unknown fields', () => {
+    expect(refuse({ ...record(), extra: 1 })).toContain('adjustments[0]');
+  });
+
+  it('refuses a record on or before the previous style record', () => {
+    expect(refuse(record(mondayOfWeek(4)), record(mondayOfWeek(4)))).toContain(
+      'adjustments[1].from must come after the previous style record',
+    );
+    expect(refuse(record(mondayOfWeek(4)), record(mondayOfWeek(3)))).toContain(
+      'must come after the previous style record',
+    );
+  });
+
+  it('orders days and style records independently', () => {
+    const { availableDays, longRunDay, runsPerWeek } = plan.request.runner;
+    const days = {
+      kind: 'days',
+      from: mondayOfWeek(5),
+      days: { availableDays, longRunDay, runsPerWeek },
+    };
+    expect(() =>
+      checkPlan({ ...plan, adjustments: [days, record(mondayOfWeek(3))] } as Plan),
+    ).not.toThrow();
   });
 });

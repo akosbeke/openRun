@@ -293,7 +293,8 @@ export type EaseWindow = { readonly start: IsoDate; readonly days: number };
 export type PlanRecord =
   | { readonly kind: 'away'; readonly trip: Trip }
   | { readonly kind: 'easing'; readonly window: EaseWindow }
-  | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays };
+  | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays }
+  | { readonly kind: 'style'; readonly from: IsoDate; readonly style: Style };
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;
