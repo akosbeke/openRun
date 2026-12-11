@@ -10,6 +10,7 @@ import {
 import type { EaseWindow, Trip } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
+import { strengthChecklist } from './checklist.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
@@ -642,6 +643,31 @@ describe('easeOff', () => {
         st === undefined || (st.target.pace === undefined && st.target.paceCeiling === undefined),
     );
   const week5: Reason = { code: 'EASING', params: { week: 5 } };
+
+  it('gives two cores of an eased week different slots and different exercise lists', () => {
+    const base = benchmarkRequest();
+    const three = generatePlan({
+      ...base,
+      strength: {
+        ...base.strength,
+        sessionsPerWeek: 3,
+        availableDays: ['mon', 'wed', 'thu', 'sat'],
+      },
+    });
+    const source = three.weeks.find((w) => {
+      if (w.startDate < today) return false;
+      const types = w.sessions.flatMap((s) => (s.kind === 'strength' ? [s.type] : []));
+      return types.includes('lower') && types.includes('core');
+    }) as Week;
+    const proposed = ease(source.startDate, 7, three);
+    const eased = weekAt(proposed, source.index);
+    const cores = eased.sessions.filter(
+      (s): s is StrengthSession => s.kind === 'strength' && s.type === 'core',
+    );
+    expect(cores.map((s) => s.slot)).toEqual(['A', 'B']);
+    const [first, second] = cores.map((s) => strengthChecklist(proposed, s.id)[0]?.exerciseId);
+    expect(first).not.toBe(second);
+  });
 
   it('refuses a window with an unknown field as an invalid request', () => {
     const window = { start: '2026-12-21', days: 3, note: 'x' };

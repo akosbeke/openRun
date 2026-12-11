@@ -128,6 +128,24 @@ export function easedStrength(s: StrengthSession, reason: Reason): StrengthSessi
 export const unchanged = (w: Week, sessions: readonly Session[]): boolean =>
   sessions.length === w.sessions.length && sessions.every((s, i) => s === w.sessions[i]);
 
+// Two sessions of one type never share a slot, or their exercise lists would match
+function withDistinctSlots(sessions: Session[]): Session[] {
+  const taken = new Set<string>();
+  return sessions.map((s) => {
+    if (s.kind !== 'strength') return s;
+    const key = `${s.type}-${s.slot}`;
+    if (!taken.has(key)) {
+      taken.add(key);
+      return s;
+    }
+    const other = s.slot === 'A' ? 'B' : 'A';
+    const otherKey = `${s.type}-${other}`;
+    if (taken.has(otherKey)) return s;
+    taken.add(otherKey);
+    return { ...s, slot: other };
+  });
+}
+
 export function rebuiltWeek(
   w: Week,
   sessions: Session[],
@@ -136,7 +154,7 @@ export function rebuiltWeek(
   const strongest = [w.adjustment, adjustment]
     .filter((a): a is Adjustment => a !== undefined)
     .sort((a, b) => STRENGTH_ORDER.indexOf(b) - STRENGTH_ORDER.indexOf(a))[0];
-  const sorted = sortSessions(sessions);
+  const sorted = withDistinctSlots(sortSessions(sessions));
   return {
     index: w.index,
     startDate: w.startDate,
