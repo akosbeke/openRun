@@ -662,9 +662,12 @@ describe('moveSession', () => {
       expect(field(() => move(benchPlan, '2026-12-01', 'run', '2026-12-01'))).toBe('toDate');
     });
 
-    it.each(['2026-13-01', 'tomorrow', ''])('a malformed date %j', (to) => {
-      expect(field(() => move(benchPlan, '2026-12-01', 'run', to))).toBe('toDate');
-    });
+    it.each(['2026-13-01', 'tomorrow', '', '2026-12-02T09:00', '2026-12-031'])(
+      'a malformed date %j',
+      (to) => {
+        expect(field(() => move(benchPlan, '2026-12-01', 'run', to))).toBe('toDate');
+      },
+    );
   });
 
   it("repeatWeek keeps a moved session's movedFrom in step with its date", () => {
