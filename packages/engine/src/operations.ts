@@ -60,6 +60,13 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
   };
 }
 
+export function checkedProposal(plan: Plan, proposed: Plan): Proposal {
+  checkPlan(proposed);
+  const before = planWarnings(plan);
+  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
+  return { proposed, diff: diffPlans(plan, proposed), warnings };
+}
+
 // A stored plan is input like any other: one that fails its own checks is rejected before use
 export function checkedInput(plan: Plan): void {
   try {
@@ -338,8 +345,5 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     ...plan,
     weeks: plan.weeks.map((w) => (w === week ? { ...w, sessions } : w)),
   };
-  checkPlan(proposed);
-  const before = planWarnings(plan);
-  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
-  return { proposed, diff: diffPlans(plan, proposed), warnings };
+  return checkedProposal(plan, proposed);
 }

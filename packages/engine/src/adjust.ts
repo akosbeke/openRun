@@ -1,9 +1,8 @@
-import { checkPlan, planWarnings } from './checks.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate } from './library.js';
-import { checkedInput, deepEqual, diffPlans, isoDate, lastDay } from './operations.js';
+import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
 import { weekOfReason } from './reasons.js';
 import { buildRunSession } from './steps.js';
 import { strengthSession } from './strength.js';
@@ -218,10 +217,7 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
   };
 
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
-  checkPlan(proposed);
-  const before = planWarnings(plan);
-  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
-  return { proposed, diff: diffPlans(plan, proposed), warnings };
+  return checkedProposal(plan, proposed);
 }
 
 export type EaseWindow = { readonly start: IsoDate; readonly days: number };
@@ -278,8 +274,5 @@ export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposa
   };
 
   const proposed: Plan = { ...plan, weeks: plan.weeks.map(adjusted) };
-  checkPlan(proposed);
-  const before = planWarnings(plan);
-  const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
-  return { proposed, diff: diffPlans(plan, proposed), warnings };
+  return checkedProposal(plan, proposed);
 }
