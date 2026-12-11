@@ -25,11 +25,10 @@ function generate(json: string): Generated {
 }
 
 export const Picker: FC<{
-  current: PlanRequest;
-  fallbackReason?: string | undefined;
+  current?: PlanRequest | undefined;
   onSelect: (loaded: Loaded) => void;
-}> = ({ current, fallbackReason, onSelect }) => {
-  const [text, setText] = useState(() => JSON.stringify(current, null, 2));
+}> = ({ current, onSelect }) => {
+  const [text, setText] = useState(() => JSON.stringify(current ?? {}, null, 2));
   const [error, setError] = useState<string | null>(null);
 
   const submit = (json: string) => {
@@ -42,20 +41,12 @@ export const Picker: FC<{
     }
   };
 
-  const currentJson = JSON.stringify(current);
+  const currentJson = current === undefined ? undefined : JSON.stringify(current);
 
   return (
     <div className="picker">
       <p className="label">Developer view</p>
       <h1 className="title">Choose a plan</h1>
-      {fallbackReason !== undefined && (
-        <div>
-          <p className="body picker-notice">
-            The saved request no longer works; showing the benchmark.
-          </p>
-          <p className="picker-summary">{fallbackReason}</p>
-        </div>
-      )}
       <ul className="picker-list">
         {FIXTURES.map((f) => {
           const isCurrent = JSON.stringify(f.request) === currentJson;

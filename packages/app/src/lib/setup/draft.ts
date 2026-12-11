@@ -11,19 +11,22 @@ import type {
   Weekday,
 } from '@openrun/engine';
 
-export type SetupStep =
-  | 'kind'
-  | 'race'
-  | 'base'
-  | 'recovery'
-  | 'you'
-  | 'week'
-  | 'fitness'
-  | 'runWalk'
-  | 'start'
-  | 'strength'
-  | 'style'
-  | 'preview';
+export const SETUP_STEPS = [
+  'kind',
+  'race',
+  'base',
+  'recovery',
+  'you',
+  'week',
+  'fitness',
+  'runWalk',
+  'start',
+  'strength',
+  'style',
+  'preview',
+] as const;
+
+export type SetupStep = (typeof SETUP_STEPS)[number];
 
 // A result before its date is known: requestToDraft drops dates so a new plan asks again
 export interface DraftResult {

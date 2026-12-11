@@ -78,21 +78,16 @@ export function generateFromJson(json: string): Generated {
   }
 }
 
-function benchmark(): Loaded {
-  const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
-  if (!request) throw new Error('No benchmark fixture');
-  return { request, plan: generatePlan(request) };
-}
-
-export type LoadedRequest = Loaded & { fallbackReason?: string };
+export type LoadedRequest =
+  { status: 'none' } | { status: 'invalid'; message: string } | ({ status: 'ok' } & Loaded);
 
 export function loadRequest(storage: Pick<Storage, 'getItem'>): LoadedRequest {
   const stored = storage.getItem(STORAGE_KEY);
-  if (stored === null) return benchmark();
+  if (stored === null) return { status: 'none' };
   const g = generateFromJson(stored);
-  if (g.ok) return { request: g.request, plan: g.plan };
+  if (g.ok) return { status: 'ok', request: g.request, plan: g.plan };
   console.warn(`Ignoring the saved request: ${g.message}`);
-  return { ...benchmark(), fallbackReason: g.message };
+  return { status: 'invalid', message: g.message };
 }
 
 export function saveRequest(storage: Pick<Storage, 'setItem'>, r: PlanRequest): void {

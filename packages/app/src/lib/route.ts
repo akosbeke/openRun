@@ -1,14 +1,27 @@
 import type { IsoDate } from '@openrun/engine';
 import { isValidIsoDate } from './dates';
+import { SETUP_STEPS } from './setup/draft';
+import type { SetupStep } from './setup/draft';
 
 export type Route =
-  { name: 'today' } | { name: 'plan' } | { name: 'plans' } | { name: 'workout'; id: string };
+  | { name: 'today' }
+  | { name: 'plan' }
+  | { name: 'plans' }
+  | { name: 'workout'; id: string }
+  | { name: 'setup'; step: SetupStep };
 
 const WORKOUT_PREFIX = '/workout/';
+const SETUP_PREFIX = '/setup';
+
+const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly string[]).includes(s);
 
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
   if (path === '/plans') return { name: 'plans' };
+  if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
+    const step = path.slice(SETUP_PREFIX.length + 1);
+    return { name: 'setup', step: isSetupStep(step) ? step : 'kind' };
+  }
   if (path.startsWith(WORKOUT_PREFIX)) {
     const raw = path.slice(WORKOUT_PREFIX.length);
     try {
@@ -30,6 +43,7 @@ export function parseHash(hash: string): { route: Route; date?: IsoDate } {
 }
 
 export function toHash(route: Route, date: IsoDate): string {
+  if (route.name === 'setup') return `#/setup/${route.step}`;
   const path =
     route.name === 'workout' ? `/workout/${encodeURIComponent(route.id)}` : `/${route.name}`;
   return `#${path}?date=${date}`;

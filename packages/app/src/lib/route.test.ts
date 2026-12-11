@@ -33,6 +33,19 @@ describe('parseHash', () => {
   });
 });
 
+describe('setup routes', () => {
+  it('parses a setup step and ignores a date', () => {
+    expect(parseHash('#/setup/week').route).toEqual({ name: 'setup', step: 'week' });
+  });
+  it('opens the kind step for an unknown or missing step', () => {
+    expect(parseHash('#/setup/nope').route).toEqual({ name: 'setup', step: 'kind' });
+    expect(parseHash('#/setup').route).toEqual({ name: 'setup', step: 'kind' });
+  });
+  it('writes a setup hash without a date', () => {
+    expect(toHash({ name: 'setup', step: 'race' }, '2026-12-11')).toBe('#/setup/race');
+  });
+});
+
 describe('toHash', () => {
   it('writes a workout route with the date', () => {
     expect(toHash({ name: 'workout', id: 'abc' }, '2026-12-11')).toBe(

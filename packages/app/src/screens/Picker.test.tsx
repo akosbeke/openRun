@@ -65,18 +65,6 @@ describe('Picker', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the fallback notice and its reason only after a fallback', () => {
-    const notice = 'The saved request no longer works; showing the benchmark.';
-    const { unmount } = render(
-      <Picker current={benchmark} fallbackReason="race: is required" onSelect={vi.fn()} />,
-    );
-    expect(screen.getByText(notice)).toBeTruthy();
-    expect(screen.getByText('race: is required')).toBeTruthy();
-    unmount();
-    setup();
-    expect(screen.queryByText(notice)).toBeNull();
-  });
-
   it('shows an unexpected engine failure instead of swallowing it', () => {
     vi.spyOn(engine, 'generatePlan').mockImplementation(() => {
       throw new TypeError('boom');

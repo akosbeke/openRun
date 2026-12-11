@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { FIXTURES, STORAGE_KEY } from './lib/planSource';
+import { DRAFT_KEY } from './lib/setup/storage';
 
-const NOTICE = 'The saved request no longer works; showing the benchmark.';
+const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 
 const fixture = (id: string) => {
   const f = FIXTURES.find((x) => x.id === id);
@@ -12,6 +13,9 @@ const fixture = (id: string) => {
 };
 
 const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
+
+const storeFixture = (id: string) =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(fixture(id).request));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -27,23 +31,27 @@ afterEach(() => {
 
 describe('App', () => {
   it('shows the plan screen for #/plan', () => {
+    storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
     expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy();
   });
 
   it('shows Today for an unknown route', () => {
+    storeFixture('benchmark');
     window.location.hash = '#/nope';
     render(<App />);
     expect(screen.getByRole('group', { name: 'Week' })).toBeTruthy();
   });
 
   it('opens on today when today is inside the plan', async () => {
+    storeFixture('benchmark');
     render(<App />);
     expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
   });
 
   it('keeps the date when switching tabs', async () => {
+    storeFixture('benchmark');
     window.location.hash = '#/today?date=2026-12-01';
     render(<App />);
     fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
@@ -53,11 +61,8 @@ describe('App', () => {
   });
 
   it('saves a picked fixture and opens Today on its default date', async () => {
-    localStorage.setItem(STORAGE_KEY, 'garbage');
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     window.location.hash = '#/plans';
     render(<App />);
-    expect(screen.getByText(NOTICE)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(fixture('marathon315').request));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
@@ -65,7 +70,6 @@ describe('App', () => {
     window.location.hash = '#/plans';
     const row = await screen.findByRole('button', { name: /Marathon, 3:15/ });
     expect(row.getAttribute('aria-current')).toBe('true');
-    expect(screen.queryByText(NOTICE)).toBeNull();
   });
 
   it('still switches the plan when the choice cannot be saved', async () => {
@@ -84,20 +88,82 @@ describe('App', () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
+  it('opens the kind step without a tab bar when no plan is stored', async () => {
+    render(<App />);
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('kind');
+    expect(window.location.hash).toBe('#/setup/kind');
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
+  });
+
+  it('redirects #/today to the kind step when no plan is stored', async () => {
+    window.location.hash = '#/today?date=2026-12-01';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+  });
+
+  it('keeps the developer picker reachable when no plan is stored', () => {
+    window.location.hash = '#/plans';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Choose a plan' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/plans');
+  });
+
   it.each([
     ['corrupt', 'garbage'],
     ['rejected by the engine', '{"kind":"race"}'],
-  ])('says so and shows the benchmark when the saved request is %s', (_case, stored) => {
+  ])('says so on the kind step when the saved request is %s', async (_case, stored) => {
     localStorage.setItem(STORAGE_KEY, stored);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    window.location.hash = '#/plans';
     render(<App />);
-    expect(screen.getByText(NOTICE)).toBeTruthy();
-    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
-    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    expect(window.location.hash).toBe('#/setup/kind');
   });
 
-  it('falls back to the benchmark when storage cannot be read', () => {
+  it('redirects a step the draft cannot open to the first incomplete step', async () => {
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+  });
+
+  it('resumes a stored draft', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, mode: 'first', kind: 'race' }));
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+  });
+
+  it('discards a stored draft of another version and starts at kind', async () => {
+    localStorage.setItem(DRAFT_KEY, '{ "v": 2, "kind": "race" }');
+    window.location.hash = '#/setup/race';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+  });
+
+  it('advances from the kind step and saves the draft', async () => {
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toMatchObject({ kind: 'race' });
+  });
+
+  it('still advances from the kind step when the draft cannot be saved', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('race'));
+  });
+
+  it('opens setup when storage cannot be read', async () => {
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new DOMException('blocked', 'SecurityError');
@@ -105,17 +171,18 @@ describe('App', () => {
     });
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
-    expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
   });
 
   it('uses the default date when the date is malformed', async () => {
+    storeFixture('benchmark');
     window.location.hash = '#/today?date=abc';
     render(<App />);
     expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
   });
 
   it('says a session is not in the plan, with an impossible date replaced by the default', () => {
+    storeFixture('benchmark');
     window.location.hash = '#/workout/nope?date=2027-02-30';
     render(<App />);
     expect(screen.getByText('This session is not in the current plan.')).toBeTruthy();

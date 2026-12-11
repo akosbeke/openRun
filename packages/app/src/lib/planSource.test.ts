@@ -109,33 +109,29 @@ describe('generateFromJson', () => {
 });
 
 describe('loadRequest', () => {
-  it('uses the benchmark when nothing is stored', () => {
-    const r = loadRequest({ getItem: () => null });
-    expect(r.request).toEqual(fixture('benchmark').request);
-    expect(r.fallbackReason).toBeUndefined();
+  it('reports none when nothing is stored', () => {
+    expect(loadRequest({ getItem: () => null })).toEqual({ status: 'none' });
   });
 
-  it('falls back to the benchmark with the reason when the stored value is corrupt', () => {
+  it('reports invalid with the reason when the stored value is corrupt', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const r = loadRequest({ getItem: () => 'garbage' });
-    expect(r.request).toEqual(fixture('benchmark').request);
-    expect(r.fallbackReason).toMatch(/^Not valid JSON/);
+    expect(r.status).toBe('invalid');
+    if (r.status === 'invalid') expect(r.message).toMatch(/^Not valid JSON/);
     expect(warn).toHaveBeenCalledOnce();
   });
 
-  it('falls back to the benchmark when the stored request is rejected by the engine', () => {
+  it('reports invalid with the engine message when the stored request is rejected', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const r = loadRequest({ getItem: () => '{"kind":"race"}' });
-    expect(r.request).toEqual(fixture('benchmark').request);
-    expect(r.fallbackReason).toBeDefined();
-    expect(r.fallbackReason).not.toMatch(/^Not valid JSON/);
+    expect(r.status).toBe('invalid');
+    if (r.status === 'invalid') expect(r.message).not.toMatch(/^Not valid JSON/);
   });
 
   it('restores a stored request', () => {
     const stored = fixture('marathon315').request;
     const r = loadRequest({ getItem: () => JSON.stringify(stored) });
-    expect(r.request).toEqual(stored);
-    expect(r.fallbackReason).toBeUndefined();
+    expect(r.status === 'ok' && r.request).toEqual(stored);
   });
 
   it('reads the key that saveRequest writes', () => {
@@ -143,6 +139,6 @@ describe('loadRequest', () => {
     saveRequest({ setItem: (k, v) => void data.set(k, v) }, fixture('beginner5k').request);
     expect(data.has(STORAGE_KEY)).toBe(true);
     const r = loadRequest({ getItem: (k) => data.get(k) ?? null });
-    expect(r.request).toEqual(fixture('beginner5k').request);
+    expect(r.status === 'ok' && r.request).toEqual(fixture('beginner5k').request);
   });
 });
