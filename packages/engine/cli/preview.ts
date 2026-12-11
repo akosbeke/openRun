@@ -2,9 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { weekdayOf } from '../src/dates.js';
+import { EngineError, InvalidRequestError } from '../src/errors.js';
 import { explain } from '../src/explain.js';
 import { generatePlan } from '../src/generate.js';
-import type { Plan, PlanRequest, Session, Week } from '../src/types.js';
+import type { Plan, Session, Week } from '../src/types.js';
 
 const km = (m: number): string => `${(m / 1000).toFixed(1)} km`;
 const minutes = (s: number): string => `${Math.round(s / 60)} min`;
@@ -51,21 +52,34 @@ export function formatPlan(plan: Plan, opts: { why: boolean }): string {
   return out.join('\n').trimStart();
 }
 
-function main(args: readonly string[]): void {
+export function errorText(e: unknown): string {
+  if (e instanceof InvalidRequestError) return `${e.name}: ${e.field} ${e.message}`;
+  if (e instanceof EngineError) return `${e.name}: ${e.message}`;
+  return e instanceof Error ? (e.stack ?? `${e.name}: ${e.message}`) : String(e);
+}
+
+// Returns the exit code
+export function main(
+  args: readonly string[],
+  print: (s: string) => void = console.log,
+  printError: (s: string) => void = console.error,
+): number {
   const why = args.includes('--why');
   const path = args.find((a) => !a.startsWith('--'));
-  if (path === undefined) throw new Error('usage: preview <request.json> [--why]');
-  // The file is a system boundary: generatePlan validates the parsed content
-  const request = JSON.parse(readFileSync(path, 'utf8')) as PlanRequest;
-  console.log(formatPlan(generatePlan(request), { why }));
+  if (path === undefined) {
+    printError('usage: preview <request.json> [--why]');
+    return 1;
+  }
+  try {
+    // The file is a system boundary: generatePlan validates the parsed content
+    print(formatPlan(generatePlan(JSON.parse(readFileSync(path, 'utf8'))), { why }));
+    return 0;
+  } catch (e) {
+    printError(errorText(e));
+    return 1;
+  }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    main(process.argv.slice(2));
-  } catch (e) {
-    const err = e instanceof Error ? e : new Error(String(e));
-    console.error(`${err.name}: ${err.message}`);
-    process.exit(1);
-  }
+  process.exitCode = main(process.argv.slice(2));
 }
