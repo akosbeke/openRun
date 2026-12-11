@@ -14,7 +14,7 @@ import {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
-import { LEVEL_LIMITS, LOADED_PHASES } from './tables.js';
+import { GROWTH, INJURY_GROWTH_REDUCTION, LEVEL_LIMITS, LOADED_PHASES } from './tables.js';
 import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
@@ -1021,6 +1021,47 @@ describe('regenerating weeks with the days in effect', () => {
     });
     // The extra runs still lift the volume over the weeks
     expect(week(plan, 15).plannedDurationS).toBeGreaterThan(week(threeRuns, 15).plannedDurationS);
+  });
+
+  // The three-run plan falls behind the five-run curve from week 11, so a change at week 13 has
+  // ground to catch up. From the last loaded week before `start`, each loaded week may grow by
+  // `rate`; 1 % covers sessions rounding to half kilometres.
+  const late = week(threeRuns, 13).startDate;
+  const expectCatchUpAt = (plan: Plan, start: IsoDate, rate: (w: Week) => number) => {
+    const loadedWeeks = plan.weeks.filter(loaded);
+    const reference = loadedWeeks.filter((w) => w.startDate < start).at(-1) as Week;
+    let boundS = reference.plannedDurationS;
+    const later = loadedWeeks.filter((w) => w.startDate >= start);
+    expect(later.length).toBeGreaterThan(1);
+    for (const w of later) {
+      boundS *= 1 + rate(w);
+      expect(w.plannedDurationS).toBeLessThanOrEqual(boundS * 1.01);
+    }
+  };
+  const steadyRequest = { ...half, style: { ...half.style, volume: 'steady' } } as PlanRequest;
+
+  it('more runs on a Steady plan catch up at the steady rate', () => {
+    const plan = regenerateFrom(generatePlan(onDays(steadyRequest, three)), late, { days: five });
+    expectCatchUpAt(plan, late, () => GROWTH.steady);
+  });
+
+  it('more runs with injury history catch up at the reduced progressive rate', () => {
+    const injured = { ...half, runner: { ...half.runner, injuryHistory: true } } as PlanRequest;
+    const plan = regenerateFrom(generatePlan(onDays(injured, three)), late, { days: five });
+    expectCatchUpAt(plan, late, () => GROWTH.progressive - INJURY_GROWTH_REDUCTION);
+  });
+
+  it('a style change inside a days change switches the catch-up rate', () => {
+    const changed = regenerateFrom(generatePlan(onDays(steadyRequest, three)), late, {
+      days: five,
+    });
+    const progressiveFrom = week(changed, 14).startDate;
+    const plan = regenerateFrom(changed, progressiveFrom, { style: half.style });
+    expectCatchUpAt(plan, late, (w) =>
+      w.startDate >= progressiveFrom ? GROWTH.progressive : GROWTH.steady,
+    );
+    // From the switch the catch-up grows faster than it did on Steady
+    expect(week(plan, 15).plannedDurationS).toBeGreaterThan(week(changed, 15).plannedDurationS);
   });
 
   it('a kept Sunday long run is not followed by a Monday quality session', () => {
