@@ -224,6 +224,27 @@ describe('App', () => {
     expect(storedRequest()).toEqual(after.request);
   });
 
+  it('undoing a change from Plan history saves the plan from before it', async () => {
+    const before = fixturePlans.benchmark;
+    const after = fixturePlans.marathon315;
+    localStorage.setItem(
+      PLAN_KEY,
+      JSON.stringify({
+        version: 1,
+        plan: after,
+        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+      }),
+    );
+    window.location.hash = '#/plan?date=2026-12-01';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(storedRequest()).toEqual(before.request);
+    expect(
+      (JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { history: unknown[] }).history,
+    ).toEqual([]);
+    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
+  });
+
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
     window.location.hash = '#/setup/preview';
     render(<App />);

@@ -21,6 +21,13 @@ export type HistoryEntry = {
 // History is newest first
 export type PlanState = { readonly plan: Plan; readonly history: readonly HistoryEntry[] };
 
+// Opens the change preview; afterApply runs once the change is saved
+export type Propose = (
+  proposal: Proposal,
+  label: string,
+  afterApply?: (plan: Plan) => void,
+) => void;
+
 export type LoadedPlan =
   | { status: 'none' }
   | { status: 'invalid'; message: string; request?: PlanRequest }

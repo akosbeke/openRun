@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { explain } from '@openrun/engine';
 import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
+import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
@@ -13,6 +14,7 @@ import {
   formatPaceCeiling,
   formatRaceTime,
 } from '../lib/format';
+import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
 
@@ -200,17 +202,22 @@ function scrollToWeek(index: number) {
   heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export const PlanScreen: FC<{ plan: Plan; date: IsoDate; onNewPlan: () => void }> = ({
-  plan,
-  date,
-  onNewPlan,
-}) => (
+export const PlanScreen: FC<{
+  plan: Plan;
+  date: IsoDate;
+  today: IsoDate;
+  history: readonly HistoryEntry[];
+  onNewPlan: () => void;
+  onUndo: (id: string) => void;
+  propose: Propose;
+}> = ({ plan, date, history, onNewPlan, onUndo }) => (
   <div className="plan">
     <Header plan={plan} date={date} onNewPlan={onNewPlan} />
     <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
     {plan.weeks.map((week) => (
       <WeekSection key={week.index} week={week} plan={plan} date={date} />
     ))}
+    <History history={history} onUndo={onUndo} />
     <Details plan={plan} />
   </div>
 );

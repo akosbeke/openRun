@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import type { Plan, Proposal } from '@openrun/engine';
+import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { defaultDate, localToday } from './lib/dates';
 import type { Loaded } from './lib/planSource';
-import { loadPlan, newPlanState, savePlan } from './lib/planStore';
-import type { LoadedPlan } from './lib/planStore';
+import { applyProposal, loadPlan, newPlanState, savePlan, undoTo } from './lib/planStore';
+import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
@@ -13,6 +15,12 @@ import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
 import { useHashRoute } from './useHashRoute';
+
+type Pending = {
+  proposal: Proposal;
+  label: string;
+  afterApply: ((plan: Plan) => void) | undefined;
+};
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 
@@ -27,6 +35,7 @@ function loadInitial(): LoadedPlan {
 
 export function App() {
   const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
+  const [pending, setPending] = useState<Pending>();
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
@@ -35,10 +44,13 @@ export function App() {
     if (needsSetup) window.location.replace('#/setup/kind');
   }, [needsSetup]);
 
-  const selectRequest = (next: Loaded) => {
-    const state = newPlanState(next.plan);
+  const store = (state: PlanState) => {
     savePlan(writeStorage, state);
     setLoaded({ status: 'ok', ...state });
+  };
+
+  const selectRequest = (next: Loaded) => {
+    store(newPlanState(next.plan));
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
   };
 
@@ -60,13 +72,26 @@ export function App() {
     );
   }
 
-  const { plan } = loadedPlan;
+  const { plan, history } = loadedPlan;
   const { request } = plan;
-  const date = routeDate ?? defaultDate(plan, localToday(new Date()));
+  const today = localToday(new Date());
+  const date = routeDate ?? defaultDate(plan, today);
   const newPlan = () => {
     saveDraft(writeStorage, requestToDraft(request));
     go({ name: 'setup', step: 'kind' }, date);
   };
+
+  const propose: Propose = (proposal, label, afterApply) =>
+    setPending({ proposal, label, afterApply });
+
+  const apply = ({ proposal, label, afterApply }: Pending) => {
+    const next = applyProposal(loadedPlan, proposal, label, new Date());
+    store(next);
+    setPending(undefined);
+    afterApply?.(next.plan);
+  };
+
+  const undo = (id: string) => store(undoTo(loadedPlan, id));
 
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
 
@@ -74,7 +99,17 @@ export function App() {
     <>
       <main className="shell">
         {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
-        {route.name === 'plan' && <PlanScreen plan={plan} date={date} onNewPlan={newPlan} />}
+        {route.name === 'plan' && (
+          <PlanScreen
+            plan={plan}
+            date={date}
+            today={today}
+            history={history}
+            onNewPlan={newPlan}
+            onUndo={undo}
+            propose={propose}
+          />
+        )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && <Workout plan={plan} date={date} id={route.id} />}
         {route.name === 'setup' && (
@@ -82,6 +117,14 @@ export function App() {
         )}
       </main>
       {route.name !== 'setup' && <TabBar active={active} date={date} />}
+      {pending && (
+        <ChangePreview
+          proposal={pending.proposal}
+          label={pending.label}
+          onApply={() => apply(pending)}
+          onCancel={() => setPending(undefined)}
+        />
+      )}
     </>
   );
 }

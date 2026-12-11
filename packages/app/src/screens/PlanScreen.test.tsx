@@ -4,14 +4,31 @@ import type { IsoDate, Plan } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
+import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { fixturePlans } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 
-const show = (plan: Plan, date: IsoDate, onNewPlan = vi.fn()) =>
-  render(<PlanScreen plan={plan} date={date} onNewPlan={onNewPlan} />);
+const show = (
+  plan: Plan,
+  date: IsoDate,
+  onNewPlan = vi.fn(),
+  history: readonly HistoryEntry[] = [],
+  onUndo = vi.fn(),
+) =>
+  render(
+    <PlanScreen
+      plan={plan}
+      date={date}
+      today={date}
+      history={history}
+      onNewPlan={onNewPlan}
+      onUndo={onUndo}
+      propose={vi.fn()}
+    />,
+  );
 
 const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
 
@@ -118,6 +135,30 @@ describe('PlanScreen', () => {
     show(benchmark, '2026-12-01', onNewPlan);
     fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
     expect(onNewPlan).toHaveBeenCalledOnce();
+  });
+
+  it('lists applied changes below the weeks and undoes one', () => {
+    const onUndo = vi.fn();
+    const entry: HistoryEntry = {
+      id: 'e1',
+      label: 'Move Long run to Sunday',
+      appliedAt: new Date(2026, 11, 10, 12).toISOString(),
+      before: benchmark,
+    };
+    show(benchmark, '2026-12-01', vi.fn(), [entry], onUndo);
+    const heading = screen.getByRole('heading', { name: 'History' });
+    const lastWeek = weekHeadings().at(-1);
+    if (!lastWeek) throw new Error('expected weeks');
+    expect(
+      lastWeek.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onUndo).toHaveBeenCalledExactlyOnceWith('e1');
+  });
+
+  it('shows no History section before any change', () => {
+    show(benchmark, '2026-12-01');
+    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
   });
 
   it('marks the viewed week in the timeline and scrolls to a tapped week', () => {
