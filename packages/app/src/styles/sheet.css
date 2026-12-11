@@ -1,0 +1,198 @@
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+  animation: sheet-fade 200ms ease-out;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 430px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-6) var(--margin) calc(var(--space-6) + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  animation: sheet-slide 200ms ease-out;
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-slide {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.preview-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.preview-eyebrow {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.preview-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.preview-empty {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-2);
+}
+
+.preview-week-heading {
+  padding: var(--space-3) 0 var(--space-2);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.preview-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 20px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  animation: sheet-fade 150ms ease-out;
+}
+
+.preview-date {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.preview-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.preview-before {
+  color: var(--ink-2);
+}
+
+.preview-before .preview-name {
+  text-decoration: line-through;
+}
+
+.preview-after .preview-name {
+  font-weight: 500;
+}
+
+.preview-size {
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.preview-arrow {
+  font-size: 14px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.preview-more {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.preview-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--paper);
+  border-left: 3px solid var(--effort-3);
+  border-radius: var(--radius-s);
+}
+
+.preview-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.preview-apply,
+.preview-cancel {
+  flex: 1;
+  height: 46px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.preview-apply {
+  flex: 1.4;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.preview-cancel {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+}
+
+.preview-note {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: sheet-fade 200ms ease-out;
+  }
+}

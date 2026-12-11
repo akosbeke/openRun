@@ -1,0 +1,152 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { explain, moveSession, recalibrate } from '@openrun/engine';
+import type { Proposal } from '@openrun/engine';
+import { vi } from 'vitest';
+import { sessionRowText } from '../lib/session';
+import { fixturePlans } from '../test/plans';
+import { ChangePreview } from './ChangePreview';
+import { Sheet } from './Sheet';
+
+const { benchmark } = fixturePlans;
+
+// Thursday 31 Dec (800 m intervals + leg day) swaps with Saturday 2 Jan (easy run)
+const swap = () => moveSession(benchmark, '2026-12-31-run-1', '2027-01-02');
+
+const show = (proposal: Proposal, onApply = vi.fn(), onCancel = vi.fn()) =>
+  render(
+    <ChangePreview
+      proposal={proposal}
+      label="Move 800 m intervals to Saturday"
+      onApply={onApply}
+      onCancel={onCancel}
+    />,
+  );
+
+const rows = () => screen.getAllByRole('listitem');
+
+describe('ChangePreview', () => {
+  it('shows the label and the week it changes', () => {
+    show(swap());
+    expect(screen.getByText('Proposed change · Week 6')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
+  });
+
+  it('lists only changed days, before and after', () => {
+    const proposal = swap();
+    show(proposal);
+    expect(rows()).toHaveLength(proposal.diff.days.length);
+    const [thu, sat] = proposal.diff.days;
+    if (!thu || !sat) throw new Error('expected two changed days');
+    const thuRow = rows()[0];
+    if (!thuRow) throw new Error('expected a row');
+    expect(within(thuRow).getByText('Thu 31')).toBeTruthy();
+    const [intervals, legs] = thu.before.map(sessionRowText);
+    if (!intervals || !legs) throw new Error('expected a run and a strength session');
+    expect(within(thuRow).getByText(`${intervals.name} + ${legs.name}`)).toBeTruthy();
+    expect(within(thuRow).getByText(`${intervals.size} · ${legs.size}`)).toBeTruthy();
+    const easy = thu.after.map(sessionRowText);
+    expect(within(thuRow).getByText(easy.map((t) => t.name).join(' + '))).toBeTruthy();
+    expect(within(rows()[1] as HTMLElement).getByText('Sat 2')).toBeTruthy();
+  });
+
+  it('says Rest for a day with no sessions', () => {
+    const proposal = moveSession(benchmark, '2027-01-02-run-1', '2027-01-01');
+    show(proposal);
+    expect(within(rows()[0] as HTMLElement).getByText('Rest')).toBeTruthy();
+  });
+
+  it('a change over several weeks shows two weeks and collapses the rest', () => {
+    const notBefore = benchmark.weeks[3]?.startDate;
+    if (!notBefore) throw new Error('expected a fourth week');
+    const proposal = recalibrate(
+      benchmark,
+      { distanceM: 10000, timeS: 2910, date: notBefore },
+      notBefore,
+    );
+    show(proposal);
+    expect(screen.getByText('Proposed change · Weeks 5–9')).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Week 5',
+      'Week 6',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '3 more weeks changed' }));
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5);
+    expect(rows()).toHaveLength(proposal.diff.days.length);
+    expect(screen.queryByRole('button', { name: /more weeks? changed/ })).toBeNull();
+  });
+
+  it('warnings show as sentences', () => {
+    const proposal = moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31');
+    const [warning] = proposal.warnings;
+    if (!warning) throw new Error('expected a warning');
+    show(proposal);
+    expect(screen.getByText(explain(warning))).toBeTruthy();
+  });
+
+  it('an empty change offers only Cancel', () => {
+    show({ proposed: benchmark, diff: { days: [] }, warnings: [] });
+    expect(screen.getByText('Nothing changes.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+
+  it('Apply and Cancel call their handlers', () => {
+    const onApply = vi.fn();
+    const onCancel = vi.fn();
+    show(swap(), onApply, onCancel);
+    expect(
+      screen.getByText('Applied changes go to Plan › History, where you can undo them.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onApply).toHaveBeenCalledOnce();
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('opens as a dialog that Escape cancels', () => {
+    const onCancel = vi.fn();
+    show(swap(), vi.fn(), onCancel);
+    expect(screen.getByRole('dialog', { name: 'Proposed change' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Sheet', () => {
+  const open = (onClose = vi.fn()) =>
+    render(
+      <Sheet title="Adjust" onClose={onClose}>
+        <button type="button">Inside</button>
+      </Sheet>,
+    );
+
+  it('is a modal dialog named by its title that takes focus', () => {
+    open();
+    const dialog = screen.getByRole('dialog', { name: 'Adjust' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('Escape and a backdrop click close it, a click inside does not', () => {
+    const onClose = vi.fn();
+    open(onClose);
+    fireEvent.click(screen.getByRole('button', { name: 'Inside' }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    const backdrop = screen.getByRole('dialog').parentElement;
+    if (!backdrop) throw new Error('expected a backdrop');
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives focus back when it closes', () => {
+    render(<button type="button">Opener</button>);
+    const opener = screen.getByRole('button', { name: 'Opener' });
+    opener.focus();
+    const { unmount } = open();
+    unmount();
+    expect(document.activeElement).toBe(opener);
+  });
+});

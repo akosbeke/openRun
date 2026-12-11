@@ -67,6 +67,17 @@ export function sessionSize(s: RunSession): string {
     : formatDuration(s.estimatedDurationS);
 }
 
+export function sessionRowText(s: Session): { name: string; size: string } {
+  switch (s.kind) {
+    case 'run':
+      return { name: s.name, size: sessionSize(s) };
+    case 'race':
+      return { name: s.name, size: formatKm(s.distanceM) };
+    case 'strength':
+      return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
+  }
+}
+
 export function headline(s: Session): string {
   switch (s.kind) {
     case 'run':

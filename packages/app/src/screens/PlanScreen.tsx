@@ -14,7 +14,7 @@ import {
   formatRaceTime,
 } from '../lib/format';
 import { toHash } from '../lib/route';
-import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionSize } from '../lib/session';
+import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
 
 function Header({ plan, date, onNewPlan }: { plan: Plan; date: IsoDate; onNewPlan: () => void }) {
   const { request } = plan;
@@ -58,17 +58,6 @@ function Header({ plan, date, onNewPlan }: { plan: Plan; date: IsoDate; onNewPla
   );
 }
 
-function rowText(s: Session): { name: string; size: string } {
-  switch (s.kind) {
-    case 'run':
-      return { name: s.name, size: sessionSize(s) };
-    case 'race':
-      return { name: s.name, size: formatKm(s.distanceM) };
-    case 'strength':
-      return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
-  }
-}
-
 function SessionRow({
   session,
   weekday,
@@ -80,7 +69,7 @@ function SessionRow({
   profile: Profile;
   date: IsoDate;
 }) {
-  const { name, size } = rowText(session);
+  const { name, size } = sessionRowText(session);
   const content = (
     <>
       <span className="plan-weekday">{weekday}</span>
