@@ -76,8 +76,21 @@ export async function createPlan(page: Page) {
   await page.getByRole('button', { name: 'Create plan' }).click();
 }
 
+const RUN_SEARCH_DAYS = 14;
+
+// Today must show a run session: from the opening day, step forward past rest and strength days to the first run
 export async function expectToday(page: Page) {
   await expect(page).toHaveURL(/#\/today/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('');
+  const heading = page.getByRole('heading', { level: 1 });
+  const fullWorkout = page.getByRole('link', { name: 'Full workout' });
+  await expect(heading).toBeVisible();
+  for (let i = 0; i < RUN_SEARCH_DAYS && !(await fullWorkout.isVisible()); i++) {
+    const url = page.url();
+    await page.getByRole('button', { name: 'Next day' }).click();
+    await expect(page).not.toHaveURL(url);
+    await expect(heading).toBeVisible();
+  }
+  await expect(fullWorkout).toBeVisible();
+  await expect(heading).not.toHaveText(/^Rest\./);
+  await expect(heading).not.toHaveText('');
 }
