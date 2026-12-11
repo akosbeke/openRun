@@ -73,8 +73,8 @@ both.
 - **Hard days hard, easy days easy.** Lower-body or heavy strength goes on the *same day* as a
   quality run (tempo, intervals, hills), ideally after the run or at least ~6 h apart. Recovery
   days stay truly easy. This is the user's own pattern: legs on tempo day.
-- **No heavy legs within 48 h before** the long run or the next quality session. None the day
-  after a long run.
+- **No heavy legs within 48 h before** the long run or the next quality session. No lower-body
+  strength the day after a long run.
 - **Upper body and core** can go on easy-run days or rest days.
 - **Volume follows the plan's phases.** Strength builds in base, holds in build, gets lighter in
   peak, is minimal in taper, and drops lower-body work in race week. In a cutback week, strength
@@ -167,19 +167,26 @@ openRun's direction:
   the engine trusts the sessions of a stored plan.
 - Plan and session text (race names, injury notes, checklists, explanations) is escaped
   wherever it is displayed.
+- A request with an unknown field is rejected. Every plan operation re-checks the plan it is
+  given, and extending a base plan returns a proposal to confirm, like the other operations.
 
 **Rule changes made while building the engine**
-- Quality sessions shrink to fit the week's time per run; the first 3 long runs are plain; after
-  run/walk weeks, volume starts from the last run/walk week; easy runs are at least 15 min at
-  levels 1–2 and 20 min otherwise.
+- Quality sessions shrink to fit the week's time per run; long runs in the first 3 weeks are
+  plain; after run/walk weeks, volume starts from the last run/walk week, and a longest run stated
+  before those weeks no longer caps the first long run; easy runs are at least 15 min at levels
+  1–2 and 20 min otherwise.
 - Easy runs have a maximum length by level, so weekly volume stops at what the run days can
   hold; a week too small for every run drops runs, and a time trial that does not fit moves to
   a later week or is left out. Each case carries a reason.
 - The race counts toward race-week volume, and the taper factor is a ceiling there. When the
-  race alone fills it, the week holds only short easy runs before the race.
+  race plus one easy run at the minimum length already exceeds it, the week holds only short easy
+  runs before the race.
+- A Monday-to-Wednesday race leaves its week with only the race; the taper factors apply to the
+  full weeks before it.
 - The first week is never smaller than the planned runs at the easy minimum, with a reason when
   that raises the volume the runner gave.
-- A result may be dated during the plan (for recalibration), but never after the race.
+- A result may be dated during the plan (for recalibration). For a race plan it must not be after
+  the race.
 - A new result changes paces, never volume; changing volume inputs needs a new plan.
 - A result must imply a VDOT between 15 and 90; anything else is treated as a typo.
 - A race plan needs at least 2 runs a week, and custom race distances stop at 50 km.
