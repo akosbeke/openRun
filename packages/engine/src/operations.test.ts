@@ -207,6 +207,50 @@ describe('regenerateFrom', () => {
   });
 });
 
+describe('regenerateFrom in mid-week', () => {
+  // Wednesday of race week 9; a slow result cuts that week's runs
+  const fromDate = '2027-01-20';
+  const fitness = {
+    ...bench.fitness,
+    results: [{ distanceM: 5000, timeS: 2100, date: '2026-11-20' }],
+  };
+  const plan = regenerateFrom(benchPlan, fromDate, { fitness });
+  const fresh = generatePlan(plan.request);
+  const sessions = (p: Plan) => p.weeks.flatMap((w) => w.sessions);
+
+  it('keeps every earlier session exactly and takes the regenerated ones from the date', () => {
+    expect(plan.weeks.slice(0, -1)).toEqual(benchPlan.weeks.slice(0, -1));
+    expect(sessions(plan).filter((s) => s.date < fromDate)).toEqual(
+      sessions(benchPlan).filter((s) => s.date < fromDate),
+    );
+    expect(sessions(plan).filter((s) => s.date >= fromDate)).toEqual(
+      sessions(fresh).filter((s) => s.date >= fromDate),
+    );
+  });
+
+  it('keeps session ids unique', () => {
+    const ids = sessions(plan).map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('changes no day before the date', () => {
+    const { days } = diffPlans(benchPlan, plan);
+    expect(days.length).toBeGreaterThan(0);
+    expect(days.every((d) => d.date >= fromDate)).toBe(true);
+  });
+
+  it("keeps the split week's old warnings and adds the regenerated ones once", () => {
+    const split = (p: Plan) => scopedWarnings(p, (w) => w === 9);
+    expect(split(fresh)).toContainEqual(expect.objectContaining({ code: 'RUNS_REDUCED' }));
+    expect(split(benchPlan)).not.toContainEqual(expect.objectContaining({ code: 'RUNS_REDUCED' }));
+    const old = split(benchPlan).map((r) => JSON.stringify(r));
+    expect(split(plan)).toEqual([
+      ...split(benchPlan),
+      ...split(fresh).filter((r) => !old.includes(JSON.stringify(r))),
+    ]);
+  });
+});
+
 describe('recalibrate', () => {
   const result = { distanceM: 5000, timeS: 1410, date: '2026-12-17' };
   const { proposed, diff } = recalibrate(benchPlan, result);

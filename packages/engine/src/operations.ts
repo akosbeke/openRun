@@ -87,17 +87,24 @@ function isoDate(v: unknown, field: string): IsoDate {
   return v;
 }
 
-// Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built the week
-function mergeWarnings(old: Plan, fresh: Plan, kept: (week: number) => boolean): Reason[] {
-  const scoped = (plan: Plan, keep: boolean): Reason[] =>
+// Plan-wide warnings come from `fresh`; a week's warnings come from the plans that built it,
+// both for a week split between them
+function mergeWarnings(
+  old: Plan,
+  fresh: Plan,
+  fromOld: (week: number) => boolean,
+  fromFresh: (week: number) => boolean,
+): Reason[] {
+  const scoped = (plan: Plan, take: (week: number) => boolean): Reason[] =>
     plan.warnings.filter((r) => {
       const week = weekOfReason(r);
-      return week !== undefined && kept(week) === keep;
+      return week !== undefined && take(week);
     });
+  const kept = scoped(old, fromOld);
   return [
     ...fresh.warnings.filter((r) => weekOfReason(r) === undefined),
-    ...scoped(old, true),
-    ...scoped(fresh, false),
+    ...kept,
+    ...scoped(fresh, fromFresh).filter((r) => !kept.some((k) => deepEqual(k, r))),
   ];
 }
 
@@ -156,11 +163,19 @@ export function regenerateFrom(
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
   }
   const weeks = plan.weeks.map((w, i) => spliceWeek(w, fresh.weeks[i] as Week, fromDate));
-  const keptWeeks = new Set(weeks.filter((w, i) => w === plan.weeks[i]).map((w) => w.index));
+  const indexes = (pick: (w: Week, i: number) => boolean) =>
+    new Set(weeks.filter(pick).map((w) => w.index));
+  const fromOld = indexes((w, i) => w !== fresh.weeks[i]);
+  const fromFresh = indexes((w, i) => w !== plan.weeks[i]);
   const spliced: Plan = {
     ...fresh,
     weeks,
-    warnings: mergeWarnings(plan, fresh, (week) => keptWeeks.has(week)),
+    warnings: mergeWarnings(
+      plan,
+      fresh,
+      (week) => fromOld.has(week),
+      (week) => fromFresh.has(week),
+    ),
   };
   checkPlan(spliced);
   return spliced;
@@ -266,7 +281,12 @@ export function extendPlan(plan: Plan): Proposal {
     openEnded: longer.openEnded,
     phases: longer.phases,
     weeks: [...plan.weeks, ...longer.weeks.filter((w) => w.index > current)],
-    warnings: mergeWarnings(plan, longer, (week) => week <= current),
+    warnings: mergeWarnings(
+      plan,
+      longer,
+      (week) => week <= current,
+      (week) => week > current,
+    ),
   };
   checkPlan(extended);
   return { proposed: extended, diff: diffPlans(plan, extended) };
