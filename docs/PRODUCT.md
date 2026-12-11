@@ -193,3 +193,5 @@ openRun's direction:
 - A new result changes paces, never volume; changing volume inputs needs a new plan.
 - A result must imply a VDOT between 15 and 90; anything else is treated as a typo.
 - A race plan needs at least 2 runs a week, and custom race distances stop at 50 km.
+- A style change applies from a Monday; later weeks grow from the last loaded week at the new rate,
+  so volume never jumps at the change.
