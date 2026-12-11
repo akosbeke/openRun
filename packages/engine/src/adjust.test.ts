@@ -464,6 +464,8 @@ describe('goAway', () => {
       }
       expect(faults).toEqual([]);
     },
+    // Several hundred full plan checks; slower CI runners exceed the 5 s default
+    30_000,
   );
 
   it('a break just before the taper passes checkPlan', () => {
