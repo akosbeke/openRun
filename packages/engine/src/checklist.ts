@@ -18,7 +18,7 @@ const ACCESSORY: readonly Movement[] = ['singleLeg', 'calf', 'arms'];
 interface Scheme {
   readonly sets: number;
   readonly reps: number;
-  readonly seconds: number;
+  readonly seconds?: number;
 }
 
 const MAIN_SCHEME: Record<StrengthIntensity, Scheme> = {
@@ -36,7 +36,7 @@ const CORE_SCHEME: Record<StrengthIntensity, Scheme> = {
   moderate: { sets: 3, reps: 12, seconds: 40 },
   heavy: { sets: 3, reps: 12, seconds: 45 },
 };
-const PLYO_SCHEME: Scheme = { sets: 3, reps: 5, seconds: 0 };
+const PLYO_SCHEME: Scheme = { sets: 3, reps: 5 };
 
 // A new block starts at a phase change and after a cutback week, so exercises hold steady within one.
 export function strengthBlocks(weeks: readonly Week[]): number[] {
@@ -65,7 +65,9 @@ function itemFor(exercise: Exercise, scheme: Scheme): StrengthItem {
     exerciseId: exercise.id,
     name: exercise.name,
     sets: scheme.sets,
-    ...(exercise.timed ? { seconds: scheme.seconds } : { reps: scheme.reps }),
+    ...(exercise.timed && scheme.seconds !== undefined
+      ? { seconds: scheme.seconds }
+      : { reps: scheme.reps }),
     ...(exercise.perSide ? { perSide: true as const } : {}),
   };
 }
@@ -76,10 +78,17 @@ export function strengthChecklist(plan: Plan, sessionId: string): readonly Stren
   if (session?.kind !== 'strength') {
     throw new InvalidRequestError('sessionId', 'is not a strength session of the plan');
   }
-  return checklistFor(plan, session, strengthBlocks(plan.weeks)[weekIndex] ?? 0);
+  // Blocks never decrease, so the maximum up to this week is this week's block
+  const block = Math.max(...strengthBlocks(plan.weeks).slice(0, weekIndex + 1));
+  return checklistFor(plan, session, weekIndex, block);
 }
 
-function checklistFor(plan: Plan, session: StrengthSession, block: number): StrengthItem[] {
+function checklistFor(
+  plan: Plan,
+  session: StrengthSession,
+  weekIndex: number,
+  block: number,
+): StrengthItem[] {
   const { equipment, focus } = plan.request.strength;
   const offset = block + (session.slot === 'B' ? 1 : 0);
   const recipe = RECIPES[focus][session.type].filter(
@@ -92,7 +101,8 @@ function checklistFor(plan: Plan, session: StrengthSession, block: number): Stre
     seen.set(movement, occurrence + 1);
     const options = exercisesFor(movement, equipment);
     const exercise = options[(offset + occurrence) % options.length];
-    if (!exercise) throw new PlanInvariantError('strengthExercise', -1, `no ${movement} exercise`);
+    if (!exercise)
+      throw new PlanInvariantError('strengthExercise', weekIndex, `no ${movement} exercise`);
     return itemFor(exercise, schemeFor(movement, session.intensity, equipment));
   });
 }

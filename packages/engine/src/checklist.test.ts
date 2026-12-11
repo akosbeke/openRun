@@ -161,6 +161,28 @@ describe('strengthChecklist', () => {
     expect(squat(list(next))).not.toBe(squat(list(prev)));
   });
 
+  it('gives a no-equipment moderate squat the accessory scheme of 3 x 10', () => {
+    const plan = planWith({ focus: 'running', equipment: 'none' });
+    const { session } = find(plan, (s) => s.type === 'lower' && s.intensity === 'moderate');
+    const squat = strengthChecklist(plan, session.id).find(
+      (i) => movementOf(i.exerciseId) === 'squat',
+    );
+    expect(squat).toMatchObject({ sets: 3 });
+    // a timed squat (wall sit) takes the accessory seconds instead of reps
+    expect(squat?.seconds === undefined ? squat?.reps : squat.seconds).toBe(
+      squat?.seconds === undefined ? 10 : 40,
+    );
+  });
+
+  it('gives a light taper squat 2 x 12', () => {
+    const plan = planWith({ focus: 'running' });
+    const { session } = find(plan, (s) => s.type === 'lower' && s.intensity === 'light');
+    const squat = strengthChecklist(plan, session.id).find(
+      (i) => movementOf(i.exerciseId) === 'squat',
+    );
+    expect(squat).toMatchObject({ sets: 2, reps: 12 });
+  });
+
   it('gives a 75-minute no-equipment upper session ten items without arms work', () => {
     const plan = planWith({ focus: 'overall', equipment: 'none', minutes: 75 });
     const { session } = find(plan, (s) => s.type === 'upper');
