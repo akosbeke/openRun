@@ -206,7 +206,7 @@ describe('easedStrength', () => {
     ['full', 'moderate', 'core'],
     ['core', 'moderate', 'core'],
     ['upper', 'heavy', 'upper'],
-  ] as const)('eases %s %s to light %s ', (type, intensity, want) => {
+  ] as const)('eases %s %s to light %s', (type, intensity, want) => {
     const out = easedStrength(strength(type, intensity), reason);
     expect([out.type, out.intensity]).toEqual([want, 'light']);
   });
