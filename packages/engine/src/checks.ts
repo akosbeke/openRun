@@ -58,7 +58,9 @@ const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
 const isLong = (s: Session): boolean => isRun(s) && roleOf(s) === 'long';
 const isHard = (s: Session): boolean =>
   s.kind === 'race' || (isRun(s) && (roleOf(s) === 'long' || roleOf(s) === 'quality'));
-const isLoaded = (w: Week): boolean => LOADED_PHASES.includes(w.phase) && !w.isCutback;
+// An adjusted week is neither a load to grow from nor part of a loaded streak
+const isLoaded = (w: Week): boolean =>
+  LOADED_PHASES.includes(w.phase) && !w.isCutback && w.adjustment === undefined;
 const isLowerStrength = (s: Session): s is StrengthSession =>
   s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
 
@@ -243,7 +245,7 @@ const checkCutback: Check = (plan) => {
 const checkLongRunShare: Check = (plan) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
   for (const w of plan.weeks) {
-    if (SHARE_EXEMPT_PHASES.includes(w.phase)) continue;
+    if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     for (const s of runsOf(w).filter(isLong)) {
       // Least favourable rounding: the long run rounded up, every other run rounded down
@@ -399,6 +401,7 @@ const checkTaper: Check = (plan) => {
   const ref = reference.plannedDurationS;
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
+    if (w.adjustment) return;
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {

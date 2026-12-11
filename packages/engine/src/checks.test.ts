@@ -514,6 +514,50 @@ describe('checkPlan', () => {
     expect(() => checkPlan(cut)).not.toThrow();
   });
 
+  describe('adjusted weeks', () => {
+    const adjusted = (plan: Plan, index: number, adjustment: NonNullable<Week['adjustment']>) =>
+      mapWeek(plan, index, (w) => ({ ...w, adjustment }));
+
+    it('a shrunken week marked away passes growth, and the next week compares against the last unmarked week', () => {
+      const shrunk = scaleWeek(buildPlan(), 2, 0.3);
+      expect(failure(shrunk).rule).toBe('growth');
+      expect(() => checkPlan(adjusted(shrunk, 2, 'away'))).not.toThrow();
+    });
+
+    it('an adjusted week does not hide growth from the last unmarked week', () => {
+      const grown = scaleWeek(scaleWeek(buildPlan(), 2, 0.3), 3, 1.3);
+      expect(failure(adjusted(grown, 2, 'away')).rule).toBe('growth');
+    });
+
+    it('an adjusted week ends a loaded streak', () => {
+      const four = mutations.cutback(buildPlan());
+      expect(failure(four).rule).toBe('cutback');
+      expect(() => checkPlan(adjusted(four, 2, 'easing'))).not.toThrow();
+    });
+
+    it('an adjusted taper week is not checked against its factor, and the taper reference skips adjusted weeks', () => {
+      const heavy = mutations.taper(buildPlan());
+      expect(failure(heavy).rule).toBe('taper');
+      expect(() => checkPlan(adjusted(heavy, 4, 'return'))).not.toThrow();
+
+      // Against the shrunken week the race week may hold only short easy runs
+      const shrunk = swapSession(
+        scaleWeek(buildPlan(), 3, 0.3),
+        4,
+        '2026-12-24-run-0',
+        run('2026-12-24', 'long-easy', 1200),
+      );
+      expect(failure(shrunk).rule).toBe('taper');
+      expect(() => checkPlan(adjusted(shrunk, 3, 'away'))).not.toThrow();
+    });
+
+    it('an adjusted week is exempt from long-run share', () => {
+      const long = mutations.longRunShare(buildPlan());
+      expect(failure(long).rule).toBe('longRunShare');
+      expect(() => checkPlan(adjusted(long, 1, 'easing'))).not.toThrow();
+    });
+  });
+
   it('allows effort-only hill steps when the runner has no heart-rate zones', () => {
     const hill = run('2026-12-10', 'hill-repeats', 1500);
     const plan = swapSession(buildPlan(), 2, '2026-12-10-run-0', {
