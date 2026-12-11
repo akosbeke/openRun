@@ -46,7 +46,7 @@ export function planRange(plan: Plan): { start: IsoDate; end: IsoDate } {
   const first = plan.weeks[0];
   const last = plan.weeks[plan.weeks.length - 1];
   if (!first || !last) throw new Error('Plan has no weeks');
-  return { start: first.startDate, end: addDays(last.startDate, 6) };
+  return { start: first.startDate, end: weekEnd(last) };
 }
 
 export function defaultDate(plan: Plan, today: IsoDate): IsoDate {
@@ -54,8 +54,13 @@ export function defaultDate(plan: Plan, today: IsoDate): IsoDate {
   return today >= start && today <= end ? today : start;
 }
 
+// A lead-in week that starts mid-week still ends on Sunday
+export function weekEnd(week: Week): IsoDate {
+  return addDays(nextMonday(week.startDate), -1);
+}
+
 export function weekOn(plan: Plan, date: IsoDate): Week | undefined {
-  return plan.weeks.find((w) => date >= w.startDate && date <= addDays(w.startDate, 6));
+  return plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
 }
 
 export function sessionsOn(plan: Plan, date: IsoDate): readonly Session[] {

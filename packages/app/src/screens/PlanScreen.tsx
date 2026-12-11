@@ -8,7 +8,7 @@ import { PlanTimeline } from '../components/PlanTimeline';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
-import { addDays, countdown, raceSession, weekOn } from '../lib/dates';
+import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
 import {
   formatDate,
   formatDuration,
@@ -111,7 +111,8 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
       ? formatKm(week.plannedDistanceM)
       : formatDuration(week.plannedDurationS);
   const start = formatDate(week.startDate, 'short');
-  const end = formatDate(addDays(week.startDate, 6), 'short');
+  const last = weekEnd(week);
+  const end = formatDate(last, 'short');
   return (
     <section className="plan-week">
       <h2 id={`week-${week.index}`} className="plan-week-heading">
@@ -124,28 +125,29 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
         )}
       </h2>
       <ul className="plan-days" aria-label={`Week ${week.index} days`}>
-        {Array.from({ length: 7 }, (_, i) => {
-          const day = addDays(week.startDate, i);
-          const weekday = formatDate(day, 'weekday');
-          const sessions = week.sessions.filter((s) => s.date === day);
-          if (sessions.length === 0) {
-            return (
-              <li key={day} className="plan-row plan-rest">
-                <span className="plan-weekday">{weekday}</span>
+        {Array.from({ length: 7 }, (_, i) => addDays(week.startDate, i))
+          .filter((day) => day <= last)
+          .map((day) => {
+            const weekday = formatDate(day, 'weekday');
+            const sessions = week.sessions.filter((s) => s.date === day);
+            if (sessions.length === 0) {
+              return (
+                <li key={day} className="plan-row plan-rest">
+                  <span className="plan-weekday">{weekday}</span>
+                </li>
+              );
+            }
+            return sessions.map((s, j) => (
+              <li key={s.id}>
+                <SessionRow
+                  session={s}
+                  weekday={j === 0 ? weekday : ''}
+                  profile={plan.profile}
+                  date={date}
+                />
               </li>
-            );
-          }
-          return sessions.map((s, j) => (
-            <li key={s.id}>
-              <SessionRow
-                session={s}
-                weekday={j === 0 ? weekday : ''}
-                profile={plan.profile}
-                date={date}
-              />
-            </li>
-          ));
-        })}
+            ));
+          })}
       </ul>
     </section>
   );

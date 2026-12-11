@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { explain, moveSession, recalibrate } from '@openrun/engine';
+import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
 import type { Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
+import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
 import { fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
@@ -47,6 +48,14 @@ describe('ChangePreview', () => {
     const easy = thu.after.map(sessionRowText);
     expect(within(thuRow).getByText(easy.map((t) => t.name).join(' + '))).toBeTruthy();
     expect(within(rows()[1] as HTMLElement).getByText('Sat 2')).toBeTruthy();
+  });
+
+  it('groups a change on week 1 Monday under week 1 when a lead-in week starts mid-week', () => {
+    const request = FIXTURES.find((f) => f.id === 'marathon315')?.request;
+    if (!request) throw new Error('no marathon fixture');
+    const plan = generatePlan({ ...request, startDate: '2026-12-09' });
+    show(moveSession(plan, '2026-12-14-run-1', '2026-12-19'));
+    expect(screen.getByText('Proposed change · Week 1')).toBeTruthy();
   });
 
   it('says Rest for a day with no sessions', () => {

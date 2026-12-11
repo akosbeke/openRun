@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { EngineError, InvalidRequestError, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
-import { addDays, nextMonday } from '../lib/dates';
+import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { invalidMessage } from '../lib/setup/errors';
@@ -21,7 +21,7 @@ export const MoveSheet: FC<{
   // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
   if (!week) throw new Error(`No week holds session ${session.id}`);
-  const monday = addDays(nextMonday(week.startDate), -7);
+  const monday = addDays(weekEnd(week), -6);
   const race = week.sessions.find((s) => s.kind === 'race');
   // Same range as the engine (week start to Sunday, before the race), and never in the past
   const movable = (date: IsoDate) =>

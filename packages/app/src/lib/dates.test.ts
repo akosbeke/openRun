@@ -1,4 +1,6 @@
+import { generatePlan } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
+import { FIXTURES } from './planSource';
 import { fixturePlans } from '../test/plans';
 import {
   addDays,
@@ -12,6 +14,7 @@ import {
   planRange,
   raceSession,
   sessionsOn,
+  weekEnd,
   weekOn,
 } from './dates';
 
@@ -103,6 +106,30 @@ describe('session lookups', () => {
     expect(s).toBeDefined();
     expect(findSession(benchmark, s?.id ?? '')).toBe(s);
     expect(findSession(benchmark, 'nope')).toBeUndefined();
+  });
+});
+
+// Starts on Wednesday 9 Dec, so a lead-in week 0 runs Wednesday to Sunday 13 Dec
+const midWeekStart = () => {
+  const request = FIXTURES.find((f) => f.id === 'marathon315')?.request;
+  if (!request) throw new Error('no marathon fixture');
+  return generatePlan({ ...request, startDate: '2026-12-09' });
+};
+
+describe('mid-week lead-in week', () => {
+  it('ends the lead-in week on its Sunday and a full week six days after its Monday', () => {
+    const [lead, first] = midWeekStart().weeks;
+    if (!lead || !first) throw new Error('expected two weeks');
+    expect(weekEnd(lead)).toBe('2026-12-13');
+    expect(weekEnd(first)).toBe('2026-12-20');
+  });
+
+  it('puts week 1 Monday and Tuesday in week 1 with their sessions', () => {
+    const plan = midWeekStart();
+    expect(weekOn(plan, '2026-12-13')?.index).toBe(0);
+    expect(weekOn(plan, '2026-12-14')?.index).toBe(1);
+    expect(weekOn(plan, '2026-12-15')?.index).toBe(1);
+    expect(sessionsOn(plan, '2026-12-14').map((s) => s.id)).toEqual(['2026-12-14-run-1']);
   });
 });
 

@@ -4,6 +4,7 @@ import type { IsoDate, Plan } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
+import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { fixturePlans } from '../test/plans';
@@ -88,6 +89,24 @@ describe('PlanScreen', () => {
     expect(weekdays).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     const friday = within(week1).getByText('Fri').closest('li');
     expect(friday?.textContent).toBe('Fri');
+  });
+
+  it('ends a mid-week lead-in week on its Sunday and marks week 1 from its Monday', () => {
+    const request = FIXTURES.find((f) => f.id === 'marathon315')?.request;
+    if (!request) throw new Error('no marathon fixture');
+    const plan = generatePlan({ ...request, startDate: '2026-12-09' });
+    show(plan, '2026-12-15');
+    expect(weekHeadings()[0]?.textContent).toMatch(/^Week 0 · 9 Dec–13 Dec · /);
+    const week0 = screen.getByRole('list', { name: 'Week 0 days' });
+    expect(
+      within(week0)
+        .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
+        .map((el) => el.textContent),
+    ).toEqual(['Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    const timeline = screen.getByRole('group', { name: 'Weeks' });
+    expect(
+      within(timeline).getByRole('button', { name: 'Week 1' }).getAttribute('aria-current'),
+    ).toBe('true');
   });
 
   it('shows strength rows with type and intensity', () => {
