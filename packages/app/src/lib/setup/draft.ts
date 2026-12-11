@@ -1,0 +1,238 @@
+import type {
+  Distance,
+  IsoDate,
+  Level,
+  PlanKind,
+  PlanRequest,
+  RaceResult,
+  StrengthPrefs,
+  Style,
+  Weekday,
+} from '@openrun/engine';
+
+export type SetupStep =
+  | 'kind'
+  | 'race'
+  | 'base'
+  | 'recovery'
+  | 'you'
+  | 'week'
+  | 'fitness'
+  | 'runWalk'
+  | 'start'
+  | 'strength'
+  | 'style'
+  | 'preview';
+
+// A result before its date is known: requestToDraft drops dates so a new plan asks again
+export interface DraftResult {
+  readonly distanceM: number;
+  readonly timeS: number;
+  readonly date?: IsoDate;
+}
+
+export interface SetupDraft {
+  readonly v: 1;
+  readonly mode: 'first' | 'new';
+  readonly kind?: PlanKind;
+  readonly race?: {
+    readonly name?: string;
+    readonly date?: IsoDate;
+    readonly distance?: Distance;
+    readonly elevation?: 'flat' | 'rolling' | 'hilly';
+  };
+  readonly base?: { readonly ceilingKm?: number; readonly weeks?: number | 'open' };
+  readonly recovery?: { readonly distance?: Distance; readonly date?: IsoDate };
+  readonly you?: {
+    readonly level?: Level;
+    readonly injuryHistory?: boolean;
+    readonly injuryNotes?: string;
+    readonly age?: number;
+  };
+  readonly week?: {
+    readonly runsPerWeek?: number;
+    readonly availableDays?: readonly Weekday[];
+    readonly longRunDay?: Weekday;
+  };
+  readonly fitness?: {
+    readonly result?: DraftResult | 'none';
+    readonly longer?: DraftResult;
+    readonly weeklyVolumeKm?: number;
+    readonly longestRunKm?: number;
+  };
+  readonly runWalk?: { readonly minutes?: number };
+  readonly startDate?: IsoDate;
+  readonly strength?: Partial<StrengthPrefs> & { readonly mode?: 'off' | 'checklist' };
+  readonly style?: Style;
+}
+
+export class IncompleteDraftError extends Error {
+  constructor(readonly step: SetupStep) {
+    super(`The setup draft is missing the ${step} step`);
+    this.name = 'IncompleteDraftError';
+  }
+}
+
+export function emptyDraft(mode: 'first' | 'new'): SetupDraft {
+  return { v: 1, mode };
+}
+
+function need<T>(value: T | undefined, step: SetupStep): T {
+  if (value === undefined) throw new IncompleteDraftError(step);
+  return value;
+}
+
+function trimmed(text: string | undefined): string | undefined {
+  const t = text?.trim();
+  return t === undefined || t === '' ? undefined : t;
+}
+
+function toResult(r: DraftResult): RaceResult {
+  return { distanceM: r.distanceM, timeS: r.timeS, date: need(r.date, 'fitness') };
+}
+
+type Common = Omit<Extract<PlanRequest, { kind: 'runWalk' }>, 'kind'>;
+
+// Reads only the kind's own answers, so answers left from another kind are ignored
+function kindFields(d: SetupDraft, kind: PlanKind): (common: Common) => PlanRequest {
+  switch (kind) {
+    case 'race': {
+      const date = need(d.race?.date, 'race');
+      const distance = need(d.race?.distance, 'race');
+      const elevation = need(d.race?.elevation, 'race');
+      const name = trimmed(d.race?.name);
+      return (c) => ({
+        ...c,
+        kind,
+        race: { date, distance, elevation, ...(name !== undefined && { name }) },
+      });
+    }
+    case 'runWalk':
+      return (c) => ({ ...c, kind });
+    case 'base': {
+      const ceilingKm = need(d.base?.ceilingKm, 'base');
+      const weeks = need(d.base?.weeks, 'base');
+      return (c) => ({ ...c, kind, base: { ceilingKm, ...(weeks !== 'open' && { weeks }) } });
+    }
+    case 'recovery': {
+      const distance = need(d.recovery?.distance, 'recovery');
+      const date = need(d.recovery?.date, 'recovery');
+      return (c) => ({ ...c, kind, recoveringFrom: { distance, date } });
+    }
+  }
+}
+
+export function draftToRequest(d: SetupDraft): PlanRequest {
+  const kind = need(d.kind, 'kind');
+  const withKind = kindFields(d, kind);
+
+  const level = need(d.you?.level, 'you');
+  const injuryHistory = need(d.you?.injuryHistory, 'you');
+  const injuryNotes = injuryHistory ? trimmed(d.you?.injuryNotes) : undefined;
+
+  const runsPerWeek = need(d.week?.runsPerWeek, 'week');
+  const availableDays = need(d.week?.availableDays, 'week');
+  const longRunDay = need(d.week?.longRunDay, 'week');
+
+  const results: RaceResult[] = [];
+  if (kind === 'runWalk') {
+    need(d.runWalk?.minutes, 'runWalk');
+  } else {
+    need(d.fitness?.result, 'fitness');
+  }
+  const main = d.fitness?.result;
+  if (main !== undefined && main !== 'none') {
+    results.push(toResult(main));
+    if (d.fitness?.longer) results.push(toResult(d.fitness.longer));
+  }
+
+  const startDate = need(d.startDate, 'start');
+
+  const s = d.strength;
+  const strength: StrengthPrefs =
+    need(s?.mode, 'strength') === 'off'
+      ? { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' }
+      : {
+          enabled: true,
+          sessionsPerWeek: need(s?.sessionsPerWeek, 'strength'),
+          availableDays: need(s?.availableDays, 'strength'),
+          legDay: need(s?.legDay, 'strength'),
+        };
+  const style = need(d.style, 'style');
+
+  return withKind({
+    startDate,
+    runner: {
+      level,
+      runsPerWeek,
+      availableDays,
+      longRunDay,
+      injuryHistory,
+      ...(injuryNotes !== undefined && { injuryNotes }),
+      ...(d.you?.age !== undefined && { age: d.you.age }),
+      ...(d.runWalk?.minutes !== undefined && { canRunContinuouslyMinutes: d.runWalk.minutes }),
+    },
+    fitness: {
+      results,
+      ...(d.fitness?.weeklyVolumeKm !== undefined && { weeklyVolumeKm: d.fitness.weeklyVolumeKm }),
+      ...(d.fitness?.longestRunKm !== undefined && { longestRunKm: d.fitness.longestRunKm }),
+    },
+    style,
+    strength,
+  });
+}
+
+function dropDate(r: RaceResult): DraftResult {
+  return { distanceM: r.distanceM, timeS: r.timeS };
+}
+
+export function requestToDraft(r: PlanRequest): SetupDraft {
+  const { runner, fitness, strength } = r;
+  const [main, longer] = fitness.results;
+  const kindAnswers = (): Partial<SetupDraft> => {
+    switch (r.kind) {
+      case 'race':
+        return {
+          race: {
+            distance: r.race.distance,
+            elevation: r.race.elevation,
+            ...(r.race.name !== undefined && { name: r.race.name }),
+          },
+        };
+      case 'runWalk':
+        return {};
+      case 'base':
+        return { base: { ceilingKm: r.base.ceilingKm, weeks: r.base.weeks ?? 'open' } };
+      case 'recovery':
+        return { recovery: { distance: r.recoveringFrom.distance } };
+    }
+  };
+  return {
+    v: 1,
+    mode: 'new',
+    kind: r.kind,
+    ...kindAnswers(),
+    you: {
+      level: runner.level,
+      injuryHistory: runner.injuryHistory,
+      ...(runner.injuryNotes !== undefined && { injuryNotes: runner.injuryNotes }),
+      ...(runner.age !== undefined && { age: runner.age }),
+    },
+    week: {
+      runsPerWeek: runner.runsPerWeek,
+      availableDays: runner.availableDays,
+      longRunDay: runner.longRunDay,
+    },
+    fitness: {
+      result: main ? dropDate(main) : 'none',
+      ...(longer && { longer: dropDate(longer) }),
+      ...(fitness.weeklyVolumeKm !== undefined && { weeklyVolumeKm: fitness.weeklyVolumeKm }),
+      ...(fitness.longestRunKm !== undefined && { longestRunKm: fitness.longestRunKm }),
+    },
+    ...(runner.canRunContinuouslyMinutes !== undefined && {
+      runWalk: { minutes: runner.canRunContinuouslyMinutes },
+    }),
+    strength: strength.enabled ? { mode: 'checklist', ...strength } : { mode: 'off' },
+    style: r.style,
+  };
+}

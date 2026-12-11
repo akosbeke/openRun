@@ -1,0 +1,246 @@
+import { generatePlan } from '@openrun/engine';
+import type { PlanRequest } from '@openrun/engine';
+import { FIXTURES } from '../planSource';
+import { IncompleteDraftError, draftToRequest, emptyDraft, requestToDraft } from './draft';
+import type { SetupDraft } from './draft';
+
+const fixture = (id: string): PlanRequest => {
+  const f = FIXTURES.find((x) => x.id === id);
+  if (!f) throw new Error(`no fixture ${id}`);
+  return f.request;
+};
+
+const STYLE = { volume: 'progressive', difficulty: 'challenging' } as const;
+const CALM = { volume: 'steady', difficulty: 'comfortable' } as const;
+const without = (d: SetupDraft, key: keyof SetupDraft): SetupDraft =>
+  Object.fromEntries(Object.entries(d).filter(([k]) => k !== key)) as unknown as SetupDraft;
+const OFF = { mode: 'off' } as const;
+
+const benchmarkDraft: SetupDraft = {
+  v: 1,
+  mode: 'new',
+  kind: 'race',
+  race: { date: '2027-01-24', distance: '10k', elevation: 'flat' },
+  you: { level: 4, injuryHistory: false, age: 35 },
+  week: { runsPerWeek: 4, availableDays: ['mon', 'tue', 'thu', 'sat'], longRunDay: 'mon' },
+  fitness: {
+    result: { distanceM: 10000, timeS: 3120, date: '2026-11-15' },
+    weeklyVolumeKm: 34,
+    longestRunKm: 11,
+  },
+  startDate: '2026-11-23',
+  strength: {
+    mode: 'checklist',
+    sessionsPerWeek: 2,
+    availableDays: ['wed', 'thu'],
+    legDay: 'withHardRuns',
+  },
+  style: STYLE,
+};
+
+const runWalkDraft: SetupDraft = {
+  v: 1,
+  mode: 'first',
+  kind: 'runWalk',
+  runWalk: { minutes: 2 },
+  you: { level: 1, injuryHistory: false },
+  week: { runsPerWeek: 3, availableDays: ['mon', 'wed', 'sat'], longRunDay: 'sat' },
+  startDate: '2026-12-14',
+  strength: OFF,
+  style: CALM,
+};
+
+const baseDraft: SetupDraft = {
+  v: 1,
+  mode: 'new',
+  kind: 'base',
+  base: { ceilingKm: 40, weeks: 'open' },
+  you: { level: 3, injuryHistory: false, age: 33 },
+  week: { runsPerWeek: 4, availableDays: ['mon', 'wed', 'fri', 'sun'], longRunDay: 'sun' },
+  fitness: {
+    result: { distanceM: 5000, timeS: 1560, date: '2026-11-15' },
+    weeklyVolumeKm: 25,
+    longestRunKm: 10,
+  },
+  startDate: '2026-12-14',
+  strength: OFF,
+  style: { volume: 'progressive', difficulty: 'balanced' },
+};
+
+const recoveryDraft: SetupDraft = {
+  v: 1,
+  mode: 'new',
+  kind: 'recovery',
+  recovery: { distance: 'marathon', date: '2027-04-18' },
+  you: { level: 5, injuryHistory: false, age: 38 },
+  week: {
+    runsPerWeek: 6,
+    availableDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sun'],
+    longRunDay: 'sun',
+  },
+  fitness: {
+    result: { distanceM: 42195, timeS: 11700, date: '2027-04-18' },
+    weeklyVolumeKm: 60,
+    longestRunKm: 32,
+  },
+  startDate: '2027-04-19',
+  strength: OFF,
+  style: CALM,
+};
+
+describe('draftToRequest', () => {
+  it.each([
+    ['benchmark', benchmarkDraft],
+    ['runWalkFirstTimer', runWalkDraft],
+    ['baseOpenEnded', baseDraft],
+    ['recoveryAfterMarathon', recoveryDraft],
+  ])('builds the %s fixture from a complete draft', (id, draft) => {
+    const request = draftToRequest(draft);
+    expect(request).toEqual(fixture(id));
+    expect(() => generatePlan(request)).not.toThrow();
+  });
+
+  it('ignores answers for steps off the chosen path', () => {
+    const request = draftToRequest({
+      ...benchmarkDraft,
+      base: { ceilingKm: 50, weeks: 8 },
+      recovery: { distance: 'half', date: '2026-10-01' },
+    });
+    expect(request.kind).toBe('race');
+    expect(request).not.toHaveProperty('base');
+    expect(request).not.toHaveProperty('recoveringFrom');
+  });
+
+  it('turns fitness result none into no results', () => {
+    const { fitness } = draftToRequest({
+      ...benchmarkDraft,
+      fitness: { result: 'none', weeklyVolumeKm: 20 },
+    });
+    expect(fitness).toEqual({ results: [], weeklyVolumeKm: 20 });
+  });
+
+  it('appends the longer result after the main one', () => {
+    const longer = { distanceM: 21097.5, timeS: 7200, date: '2026-10-01' };
+    const { fitness } = draftToRequest({
+      ...benchmarkDraft,
+      fitness: { ...benchmarkDraft.fitness, longer },
+    });
+    expect(fitness.results).toEqual([
+      { distanceM: 10000, timeS: 3120, date: '2026-11-15' },
+      longer,
+    ]);
+  });
+
+  it('turns strength off into a disabled preference', () => {
+    expect(draftToRequest({ ...benchmarkDraft, strength: OFF }).strength).toEqual({
+      enabled: false,
+      sessionsPerWeek: 0,
+      availableDays: [],
+      legDay: 'withHardRuns',
+    });
+  });
+
+  it('omits a blank race name and a blank injury note', () => {
+    const request = draftToRequest({
+      ...benchmarkDraft,
+      race: { ...benchmarkDraft.race, name: '   ' },
+      you: { level: 4, injuryHistory: true, injuryNotes: '  ' },
+    });
+    expect(request.kind === 'race' && request.race).not.toHaveProperty('name');
+    expect(request.runner).not.toHaveProperty('injuryNotes');
+  });
+
+  it('keeps a trimmed race name and injury note', () => {
+    const request = draftToRequest({
+      ...benchmarkDraft,
+      race: { ...benchmarkDraft.race, name: ' Park 10K ' },
+      you: { level: 4, injuryHistory: true, injuryNotes: ' sore knee ' },
+    });
+    expect(request.kind === 'race' && request.race.name).toBe('Park 10K');
+    expect(request.runner.injuryNotes).toBe('sore knee');
+  });
+
+  it('names the first missing step in path order', () => {
+    const step = (d: SetupDraft) => {
+      try {
+        draftToRequest(d);
+      } catch (e) {
+        if (e instanceof IncompleteDraftError) return e.step;
+        throw e;
+      }
+      return undefined;
+    };
+    expect(step(emptyDraft('first'))).toBe('kind');
+    expect(step(without(benchmarkDraft, 'kind'))).toBe('kind');
+    expect(step({ ...benchmarkDraft, race: { distance: '10k', elevation: 'flat' } })).toBe('race');
+    expect(step({ ...baseDraft, base: {} })).toBe('base');
+    expect(step({ ...recoveryDraft, recovery: { distance: 'half' } })).toBe('recovery');
+    expect(step({ ...benchmarkDraft, you: { injuryHistory: false } })).toBe('you');
+    expect(step({ ...benchmarkDraft, week: { runsPerWeek: 4 } })).toBe('week');
+    expect(step(without(benchmarkDraft, 'fitness'))).toBe('fitness');
+    expect(step({ ...benchmarkDraft, fitness: { result: { distanceM: 1, timeS: 1 } } })).toBe(
+      'fitness',
+    );
+    expect(step({ ...runWalkDraft, runWalk: {} })).toBe('runWalk');
+    expect(step(without(benchmarkDraft, 'startDate'))).toBe('start');
+    expect(step(without(benchmarkDraft, 'strength'))).toBe('strength');
+    expect(step(without(benchmarkDraft, 'style'))).toBe('style');
+  });
+
+  it('reports the you step when the level is missing', () => {
+    expect(() => draftToRequest({ ...benchmarkDraft, you: { injuryHistory: false } })).toThrow(
+      expect.objectContaining({ step: 'you' }),
+    );
+  });
+});
+
+describe('requestToDraft', () => {
+  const ids = FIXTURES.map((f) => f.id);
+
+  it('drops the start, race, recovery and result dates', () => {
+    for (const id of ids) {
+      const d = requestToDraft(fixture(id));
+      expect(d.mode).toBe('new');
+      expect(d.startDate).toBeUndefined();
+      expect(d.race?.date).toBeUndefined();
+      expect(d.recovery?.date).toBeUndefined();
+      expect(d.fitness?.result).not.toHaveProperty('date');
+      expect(d.fitness?.longer).toBeUndefined();
+    }
+  });
+
+  it.each(ids)('round-trips the %s fixture once the dates are filled in', (id) => {
+    const original = fixture(id);
+    const d = requestToDraft(original);
+    const result = d.fitness?.result;
+    const filled: SetupDraft = {
+      ...d,
+      startDate: original.startDate,
+      ...(original.kind === 'race' && { race: { ...d.race, date: original.race.date } }),
+      ...(original.kind === 'recovery' && {
+        recovery: { ...d.recovery, date: original.recoveringFrom.date },
+      }),
+      fitness: {
+        ...d.fitness,
+        ...(typeof result === 'object' && {
+          result: { ...result, date: original.fitness.results[0]?.date ?? '' },
+        }),
+      },
+    };
+    expect(draftToRequest(filled)).toEqual(original);
+  });
+
+  it('keeps a second result as the longer one', () => {
+    const base = fixture('benchmark');
+    const d = requestToDraft({
+      ...base,
+      fitness: {
+        results: [
+          { distanceM: 10000, timeS: 3120, date: '2026-11-15' },
+          { distanceM: 21097.5, timeS: 7200, date: '2026-10-01' },
+        ],
+      },
+    });
+    expect(d.fitness?.longer).toEqual({ distanceM: 21097.5, timeS: 7200 });
+  });
+});
