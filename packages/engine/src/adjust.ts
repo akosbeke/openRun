@@ -1,6 +1,6 @@
 import { checkPlan, planWarnings } from './checks.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate } from './library.js';
 import { checkedInput, deepEqual, diffPlans, isoDate, lastDay } from './operations.js';
@@ -148,8 +148,9 @@ export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
   const end = trip.end < lastDay(plan) ? trip.end : lastDay(plan);
   const tripDays = daysBetween(start, end) + 1;
   const daysOff = running === 'none' ? tripDays : Math.ceil(tripDays / 2);
-  const ramp =
-    plan.request.kind === 'runWalk' ? undefined : RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
+  const band = RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
+  if (!band) throw new EngineError(`No return ramp band for ${daysOff} days off`);
+  const ramp = plan.request.kind === 'runWalk' ? undefined : band;
   const rampDays = 7 * (ramp?.weeks?.length ?? 0);
   const inTrip = (date: IsoDate): boolean => date >= start && date <= end;
   const dayBack = (date: IsoDate): number => daysBetween(end, date);

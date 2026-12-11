@@ -5,7 +5,7 @@ import { checkPlan } from './checks.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S } from './tables.js';
+import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -352,7 +352,7 @@ describe('goAway', () => {
     );
     expect([strength?.type, strength?.intensity]).toEqual(['core', 'light']);
     expect(strength?.why).toEqual([{ code: 'RETURN', params: { week: 5 } }]);
-    // Thu 12-31 keeps its hard run, so its strength stays too
+    // Wed 12-23, the first day back, has strength but no run, so its strength stays
     expect(sessionsOn(proposed, '2026-12-23')).toEqual(sessionsOn(plan, '2026-12-23'));
   });
 
@@ -407,6 +407,10 @@ describe('goAway', () => {
     );
     expect(() => checkPlan(proposed)).not.toThrow();
     expect(weekAt(proposed, 4)).toEqual(weekAt(short, 4));
+  });
+
+  it('has a return ramp band for every trip length', () => {
+    expect(RETURN_RAMP.at(-1)?.maxDaysOff).toBeGreaterThanOrEqual(TRIP_MAX_DAYS);
   });
 
   describe('rejects', () => {

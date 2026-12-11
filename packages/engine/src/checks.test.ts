@@ -561,6 +561,15 @@ describe('checkPlan', () => {
       expect(() => checkPlan(away)).not.toThrow();
     });
 
+    it('a taper with no factors still fails when every week before it is adjusted', () => {
+      const long = [1, 2, 3].reduce(
+        (p, i) => mapWeek(p, i, (w) => ({ ...w, phase: 'taper' })),
+        adjusted(buildPlan(), 0, 'away'),
+      );
+      const phases = [{ name: 'taper' as const, startWeek: 1, endWeek: 4 }];
+      expect(failure({ ...long, phases })).toMatchObject({ rule: 'taper', weekIndex: 1 });
+    });
+
     it('an adjusted week is exempt from long-run share', () => {
       const long = mutations.longRunShare(buildPlan());
       expect(failure(long).rule).toBe('longRunShare');
