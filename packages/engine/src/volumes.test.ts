@@ -209,6 +209,13 @@ describe('volumeCurve caps and special weeks', () => {
     expect(() => volumeCurve(benchmark({ phases }))).toThrow(InvalidRequestError);
   });
 
+  it.each([[['taper']], [['recovery', 'taper']]] as PhaseName[][][])(
+    'rejects a taper with no loaded week before it: %j',
+    (phases) => {
+      expect(() => volumeCurve(benchmark({ phases }))).toThrow(InvalidRequestError);
+    },
+  );
+
   it.each([0, -1])('rejects a start volume of %s', (startVolumeS) => {
     expect(() => volumeCurve(benchmark({ startVolumeS }))).toThrow(InvalidRequestError);
   });

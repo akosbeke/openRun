@@ -395,6 +395,24 @@ describe('repeatWeek', () => {
     expect((e as InvalidRequestError).field).toBe('kind');
   });
 
+  it.each(['0x1', ' 1', '1e0', ''])('rejects a session id ending in %j', (suffix) => {
+    const [first, ...rest] = plan.weeks as [Week, ...Week[]];
+    const [session, ...others] = first.sessions as [Session, ...Session[]];
+    const tampered: Plan = {
+      ...plan,
+      weeks: [
+        {
+          ...first,
+          sessions: [{ ...session, id: `${session.date}-${session.kind}-${suffix}` }, ...others],
+        },
+        ...rest,
+      ],
+    };
+    const e = errorOf(() => repeatWeek(tampered, first.index));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('plan');
+  });
+
   it('refuses a race plan', () => {
     const e = errorOf(() => repeatWeek(benchPlan, 2));
     expect((e as InvalidRequestError).field).toBe('kind');

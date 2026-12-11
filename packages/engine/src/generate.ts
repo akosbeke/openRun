@@ -389,23 +389,20 @@ function runWalkSessions(req: PlanRequest, profile: Profile, frame: WeekFrame): 
 function easyDayTemplates(
   req: PlanRequest,
   frame: WeekFrame,
-  count: number,
+  days: readonly Weekday[],
   isLastWeek: boolean,
-): TemplateId[] {
-  const { level } = req.runner;
-  const open = (id: TemplateId) => getTemplate(id).minLevel <= level;
-  const ids: TemplateId[] = Array.from({ length: count }, () => 'easy');
-  if (frame.phase === 'base') {
-    const variants = BASE_EASY_VARIANTS.filter(open);
-    const variant = variants[(frame.index - 1) % variants.length];
-    if (variant && count > 0) ids[0] = variant;
-  } else if (req.kind === 'recovery') {
-    for (let i = 0; i < count; i += 2) ids[i] = 'recovery-run';
-    if (isLastWeek && count > 1 && open(RECOVERY_LAST_WEEK_STRIDES)) {
-      ids[count - 1] = RECOVERY_LAST_WEEK_STRIDES;
-    }
-  }
-  return ids;
+): { day: Weekday; template: Template }[] {
+  const open = (id: TemplateId) => getTemplate(id).minLevel <= req.runner.level;
+  const variants = BASE_EASY_VARIANTS.filter(open);
+  const variant = variants[(frame.index - 1) % variants.length];
+  const strides = isLastWeek && days.length > 1 && open(RECOVERY_LAST_WEEK_STRIDES);
+  const idOf = (i: number): TemplateId => {
+    if (frame.phase === 'base') return i === 0 && variant ? variant : 'easy';
+    if (req.kind !== 'recovery') return 'easy';
+    if (strides && i === days.length - 1) return RECOVERY_LAST_WEEK_STRIDES;
+    return i % 2 === 0 ? 'recovery-run' : 'easy';
+  };
+  return days.map((day, i) => ({ day, template: getTemplate(idOf(i)) }));
 }
 
 function runSessions(
@@ -548,32 +545,34 @@ function runSessions(
     Math.max(easyDays.length * minSteps, Math.round((volume.targetS - usedS) / stepS)),
   );
   const baseSteps = Math.floor(totalSteps / Math.max(1, easyDays.length));
-  const templates = easyDayTemplates(req, frame, easyDays.length, frame === frames.at(-1));
-  const steps = easyDays.map(
-    (_, i) => baseSteps + (i < totalSteps - baseSteps * easyDays.length ? 1 : 0),
+  const extraSteps = totalSteps - baseSteps * easyDays.length;
+  const slots = easyDayTemplates(req, frame, easyDays, frame === frames.at(-1)).map(
+    ({ day, template }, i) => {
+      const steps = baseSteps + (i < extraSteps ? 1 : 0);
+      return { day, template, steps, session: build(template, day, steps * stepS) };
+    },
   );
-  const buildEasy = (i: number): RunSession =>
-    build(getTemplate(templates[i] ?? 'easy'), easyDays[i] as Weekday, (steps[i] ?? 0) * stepS);
-  const easy = easyDays.map((_, i) => buildEasy(i));
   // A base plan's ceiling caps the week: the longest easy run gives up a step until the week
   // fits, as long as the long run keeps within its share
   const total = (measure: (s: RunSession) => number) =>
-    [...sessions, ...easy].reduce((sum, s) => sum + measure(s), 0);
+    [...sessions, ...slots.map((e) => e.session)].reduce((sum, s) => sum + measure(s), 0);
   const shareCap = LEVEL_LIMITS[req.runner.level].longRunShareCap;
   while (total((s) => s.estimatedDistanceM ?? 0) > ceilingM) {
-    const most = Math.max(...steps);
-    const i = steps.indexOf(most);
-    if (most <= minSteps) break;
-    const before = easy[i] as RunSession;
-    steps[i] = most - 1;
-    easy[i] = buildEasy(i);
+    const most = slots.reduce<(typeof slots)[number] | undefined>(
+      (a, b) => (a && a.steps >= b.steps ? a : b),
+      undefined,
+    );
+    if (!most || most.steps <= minSteps) break;
+    const before = most.session;
+    most.steps -= 1;
+    most.session = build(most.template, most.day, most.steps * stepS);
     if (longRunS / total((s) => s.estimatedDurationS) > shareCap) {
-      steps[i] = most;
-      easy[i] = before;
+      most.steps += 1;
+      most.session = before;
       break;
     }
   }
-  sessions.push(...easy);
+  sessions.push(...slots.map((e) => e.session));
   const finalRoles = { ...roles };
   for (const day of easyDays) finalRoles[day] = 'easy';
   return { sessions, easyS, reasons, roles: finalRoles };

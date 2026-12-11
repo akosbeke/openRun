@@ -212,10 +212,11 @@ export function recalibrate(plan: Plan, result: RaceResult): Proposal {
 
 function movedSession(s: Session, days: number): Session {
   const prefix = `${s.date}-${s.kind}-`;
-  const slot = Number(s.id.slice(prefix.length));
-  if (!s.id.startsWith(prefix) || !Number.isInteger(slot)) {
+  const suffix = s.id.slice(prefix.length);
+  if (!s.id.startsWith(prefix) || !/^\d+$/.test(suffix)) {
     throw new InvalidRequestError('plan', 'holds a session id the engine did not make');
   }
+  const slot = Number(suffix);
   const date = addDays(s.date, days);
   return { ...s, date, id: sessionId(date, s.kind, slot) };
 }

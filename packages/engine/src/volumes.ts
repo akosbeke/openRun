@@ -90,12 +90,14 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
       if (factor === undefined) {
         throw new InvalidRequestError('phases', `unsupported taper length ${taperLength}`);
       }
-      const base = lastLoaded ?? { targetS: startVolumeS, longRunS: 0 };
+      if (!lastLoaded) {
+        throw new InvalidRequestError('phases', 'a taper needs a loaded week before it');
+      }
       const isFinal = taperIndex === taperLength - 1;
       taperIndex++;
       return {
-        targetS: factor * base.targetS,
-        longRunS: isFinal ? 0 : factor * base.longRunS,
+        targetS: factor * lastLoaded.targetS,
+        longRunS: isFinal ? 0 : factor * lastLoaded.longRunS,
         isCutback: false,
       };
     }
