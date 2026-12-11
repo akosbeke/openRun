@@ -3,7 +3,7 @@ import { PlanInvariantError, generatePlan, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withTuneUp } from '../test/plans';
 import { MoveSheet } from './MoveSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
@@ -84,6 +84,12 @@ describe('MoveSheet', () => {
     });
     expect(before.every((b) => b.disabled)).toBe(true);
     expect(enabled().length).toBeGreaterThan(0);
+  });
+
+  it('disables the tune-up day', () => {
+    const plan = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    show('2026-12-15-run-1', plan);
+    expect(days().find((b) => b.textContent?.startsWith('Saturday 19 Dec'))?.disabled).toBe(true);
   });
 
   it('proposes moving a run with a readable label and closes', () => {

@@ -8,7 +8,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { writeStorage } from './lib/storage';
-import { fixturePlans } from './test/plans';
+import { fixturePlans, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
 const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
@@ -520,6 +520,32 @@ describe('App', () => {
       history: { label: string }[];
     };
     expect(stored.history.map((e) => e.label)).toEqual([label]);
+  });
+
+  it('adds a result to a past tune-up from Workout and keeps one tune-up', async () => {
+    const tuned = withTuneUp(fixturePlans.benchmark, {
+      date: '2026-12-19',
+      distanceM: 5000,
+      name: 'Parkrun',
+    });
+    savePlan(writeStorage, newPlanState(tuned));
+    vi.setSystemTime(new Date('2026-12-20T12:00:00'));
+    window.location.hash = '#/workout/2026-12-19-tuneUp-1?date=2026-12-19';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your result' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '22:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+      plan: Plan;
+      history: { label: string }[];
+    };
+    const tuneUps = stored.plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'tuneUp');
+    expect(tuneUps).toHaveLength(1);
+    expect(stored.history).toHaveLength(1);
+    expect(stored.history[0]?.label).toMatch(/^Update race time: /);
   });
 
   it('moves a session from Workout and shows it on its new day after Apply', async () => {
