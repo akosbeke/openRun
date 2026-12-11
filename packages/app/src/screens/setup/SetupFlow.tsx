@@ -10,6 +10,9 @@ import { RaceStep } from './steps/RaceStep';
 import { FitnessStep } from './steps/FitnessStep';
 import { RecoveryStep } from './steps/RecoveryStep';
 import { RunWalkStep } from './steps/RunWalkStep';
+import { StartStep } from './steps/StartStep';
+import { StrengthStep } from './steps/StrengthStep';
+import { StyleStep } from './steps/StyleStep';
 import { WeekStep } from './steps/WeekStep';
 import { YouStep } from './steps/YouStep';
 
@@ -66,9 +69,24 @@ const SCREENS: Record<SetupStep, StepScreen> = {
     why: 'Your first run/walk intervals start from here. Walking breaks are part of the plan.',
     Body: RunWalkStep,
   },
-  start: { eyebrow: 'Start date', title: COMING_NEXT },
-  strength: { eyebrow: 'Strength', title: COMING_NEXT },
-  style: { eyebrow: 'Training style', title: COMING_NEXT },
+  start: {
+    eyebrow: 'Start date',
+    title: 'When do you start?',
+    why: 'A short first week is fine. The plan counts the weeks from your start date.',
+    Body: StartStep,
+  },
+  strength: {
+    eyebrow: 'Strength',
+    title: 'Lift alongside running?',
+    why: 'Strength days are a simple checklist. Leg work goes where your running allows.',
+    Body: StrengthStep,
+  },
+  style: {
+    eyebrow: 'Training style',
+    title: 'How should it feel?',
+    why: 'We recommend a style from your level and injury history. Change it if it does not fit.',
+    Body: StyleStep,
+  },
   preview: { eyebrow: 'Your plan', title: COMING_NEXT },
 };
 

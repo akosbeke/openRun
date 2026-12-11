@@ -6,14 +6,17 @@ export type ChoiceVariant = 'card' | 'line' | 'chip';
 export const ChoiceRow: FC<{
   label: string;
   detail?: string | undefined;
+  tag?: string | undefined;
   selected: boolean;
+  disabled?: boolean;
   onSelect: () => void;
   variant?: ChoiceVariant;
-}> = ({ label, detail, selected, onSelect, variant = 'card' }) => (
+}> = ({ label, detail, tag, selected, disabled = false, onSelect, variant = 'card' }) => (
   <button
     type="button"
     className={`choice choice-${variant}`}
     aria-pressed={selected}
+    disabled={disabled}
     onClick={onSelect}
   >
     {variant === 'chip' ? (
@@ -22,7 +25,10 @@ export const ChoiceRow: FC<{
       <>
         <span className="choice-dot" aria-hidden="true" />
         <span className="choice-text">
-          <span className="choice-label">{label}</span>
+          <span className="choice-label">
+            {label}
+            {tag !== undefined && <span className="choice-tag">{tag}</span>}
+          </span>
           {detail !== undefined && <span className="choice-detail">{detail}</span>}
         </span>
       </>

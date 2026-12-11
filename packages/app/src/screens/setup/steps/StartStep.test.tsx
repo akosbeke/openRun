@@ -1,0 +1,79 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, vi } from 'vitest';
+import type { SetupDraft } from '../../../lib/setup/draft';
+import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const answers: Partial<SetupDraft> = {
+  kind: 'race',
+  race: { date: '2027-03-04', distance: '10k', elevation: 'flat' },
+  you: { level: 4, injuryHistory: false },
+  week: { runsPerWeek: 4, availableDays: ['mon', 'tue', 'thu', 'sat'], longRunDay: 'mon' },
+  fitness: { result: 'none' },
+};
+
+const row = (label: RegExp) => screen.getByRole('button', { name: label }) as HTMLButtonElement;
+
+describe('StartStep', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 10, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('shows one row per start option with its plan length', () => {
+    renderStep('start', answers);
+    expect(row(/^Today/).textContent).toMatch(/\d+ weeks/);
+    expect(row(/^Tomorrow/)).toBeTruthy();
+    expect(row(/^Next Monday/)).toBeTruthy();
+  });
+
+  it('sets the start date from an ok row and enables Continue', () => {
+    const { draft } = renderStep('start', answers);
+    expect(isDisabled(continueButton())).toBe(true);
+    fireEvent.click(row(/^Next Monday/));
+    expect(draft().startDate).toBe('2026-12-14');
+    expect(row(/^Next Monday/).getAttribute('aria-pressed')).toBe('true');
+    expect(isDisabled(continueButton())).toBe(false);
+  });
+
+  it('disables failed rows with the engine message and points back to the race step', () => {
+    const { draft } = renderStep('start', {
+      ...answers,
+      race: { date: '2026-12-20', distance: '10k', elevation: 'flat' },
+    });
+    for (const label of [/^Today/, /^Tomorrow/, /^Next Monday/]) {
+      expect(row(label).disabled).toBe(true);
+      expect(row(label).textContent).toMatch(/needs at least \d+ weeks/);
+    }
+    fireEvent.click(row(/^Today/));
+    expect(draft().startDate).toBeUndefined();
+    expect(isDisabled(continueButton())).toBe(true);
+    expect(screen.getByRole('link', { name: /race date/i }).getAttribute('href')).toBe(
+      '#/setup/race',
+    );
+  });
+
+  it('offers the earliest sensible start when the race is too far away', () => {
+    const { draft } = renderStep('start', {
+      ...answers,
+      race: { date: '2027-12-05', distance: '10k', elevation: 'flat' },
+    });
+    expect(row(/^Today/).disabled).toBe(true);
+    expect(row(/^Today/).textContent).toMatch(/too far away/);
+    fireEvent.click(row(/^Earliest sensible start/));
+    expect(draft().startDate).toBeDefined();
+    expect(screen.queryByRole('link', { name: /race date/i })).toBeNull();
+  });
+
+  it('clears a stored start date that is no longer an option', () => {
+    const { draft } = renderStep('start', { ...answers, startDate: '2026-12-01' });
+    expect(draft().startDate).toBeUndefined();
+    expect(isDisabled(continueButton())).toBe(true);
+  });
+
+  it('keeps a stored start date that is still an option', () => {
+    const { draft } = renderStep('start', { ...answers, startDate: '2026-12-11' });
+    expect(draft().startDate).toBe('2026-12-11');
+    expect(row(/^Tomorrow/).getAttribute('aria-pressed')).toBe('true');
+  });
+});
