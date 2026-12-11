@@ -10,6 +10,6 @@
     "format:check": "npm run format:check --workspaces",
     "build": "npm run build --workspaces",
     "dev": "npm run dev -w @openrun/app",
-    "preview": "npm run build && node packages/engine/dist/cli/preview.js"
+    "preview": "npm run build -w @openrun/engine && node packages/engine/dist/cli/preview.js"
   }
 }
