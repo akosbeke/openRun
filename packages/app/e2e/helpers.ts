@@ -94,3 +94,33 @@ export async function expectToday(page: Page) {
   await expect(heading).not.toHaveText(/^Rest\./);
   await expect(heading).not.toHaveText('');
 }
+
+export async function chooseKind(page: Page, label: string) {
+  await page.goto('/');
+  await expectStep(page, 'kind');
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await cont(page);
+}
+
+export async function raceStep(page: Page) {
+  await expectStep(page, 'race');
+  await page.getByLabel('Name').fill('Spring 10K');
+  await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
+  await page.getByRole('group', { name: 'Distance' }).getByRole('button', { name: '10K' }).click();
+  await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
+  await cont(page);
+}
+
+export async function createRacePlan(page: Page) {
+  await chooseKind(page, 'Train for a race');
+  await raceStep(page);
+  await you(page);
+  await week(page);
+  await fitness(page);
+  await start(page);
+  await strengthOff(page);
+  await style(page);
+  await expectStep(page, 'preview');
+  await createPlan(page);
+  await expectToday(page);
+}

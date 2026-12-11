@@ -1,49 +1,21 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
 import {
+  chooseKind,
   cont,
   createPlan,
+  createRacePlan,
   expectStep,
   expectToday,
   fitness,
   isoDaysFromToday,
   pickDays,
+  raceStep,
   start,
   strengthOff,
   style,
   week,
   you,
 } from './helpers';
-
-async function chooseKind(page: Page, label: string) {
-  await page.goto('/');
-  await expectStep(page, 'kind');
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
-  await cont(page);
-}
-
-async function raceStep(page: Page) {
-  await expectStep(page, 'race');
-  await page.getByLabel('Name').fill('Spring 10K');
-  await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
-  await page.getByRole('group', { name: 'Distance' }).getByRole('button', { name: '10K' }).click();
-  await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
-  await cont(page);
-}
-
-async function createRacePlan(page: Page) {
-  await chooseKind(page, 'Train for a race');
-  await raceStep(page);
-  await you(page);
-  await week(page);
-  await fitness(page);
-  await start(page);
-  await strengthOff(page);
-  await style(page);
-  await expectStep(page, 'preview');
-  await createPlan(page);
-  await expectToday(page);
-}
 
 test.describe('plan setup from empty storage', () => {
   test('race plan reaches Today', async ({ page }) => {
