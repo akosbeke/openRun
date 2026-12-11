@@ -12,21 +12,24 @@ export const readStorage = {
   },
 };
 
-function write(change: () => void): void {
+// False when storage is denied or full, so callers can say the change was not kept
+function write(change: () => void): boolean {
   try {
     change();
+    return true;
   } catch (e) {
     if (!isStorageDenied(e)) throw e;
     console.warn('Storage is unavailable; your changes will not persist.', e);
+    return false;
   }
 }
 
 export const writeStorage = {
-  setItem(key: string, value: string): void {
-    write(() => localStorage.setItem(key, value));
+  setItem(key: string, value: string): boolean {
+    return write(() => localStorage.setItem(key, value));
   },
-  removeItem(key: string): void {
-    write(() => localStorage.removeItem(key));
+  removeItem(key: string): boolean {
+    return write(() => localStorage.removeItem(key));
   },
 };
 

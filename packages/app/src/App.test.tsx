@@ -7,6 +7,7 @@ import { LEGACY_KEY, PLAN_KEY, newPlanState, savePlan } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
+import { writeStorage } from './lib/storage';
 import { fixturePlans } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -20,7 +21,7 @@ const fixture = (id: string) => {
 
 const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
-const storeFixture = (id: FixtureId) => savePlan(localStorage, newPlanState(fixturePlans[id]));
+const storeFixture = (id: FixtureId) => savePlan(writeStorage, newPlanState(fixturePlans[id]));
 
 const storedRequest = () =>
   (JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan } | null)?.plan.request;
@@ -30,7 +31,7 @@ const storeBrokenPlan = () => {
   const [first, ...rest] = fixturePlans.benchmark.weeks;
   if (first === undefined) throw new Error('no weeks');
   const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
-  savePlan(localStorage, newPlanState(broken));
+  savePlan(writeStorage, newPlanState(broken));
 };
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
@@ -487,5 +488,31 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
     expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
+  });
+
+  it('says when an applied change could not be saved, until the next save succeeds', async () => {
+    storeFixture('benchmark');
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    const moveTo = async (day: RegExp) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+      fireEvent.click(screen.getByRole('button', { name: day }));
+      const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+      fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    };
+    await moveTo(/^Friday/);
+    expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
+    expect(screen.getByRole('status').textContent).toBe(
+      "Couldn't save on this device. This change will be lost when you close the app.",
+    );
+
+    setItem.mockRestore();
+    await moveTo(/^Sunday/);
+    expect(window.location.hash).toBe('#/workout/2026-12-27-run-1?date=2026-12-11');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

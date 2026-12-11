@@ -23,6 +23,8 @@ type Pending = {
 };
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
+const UNSAVED_NOTICE =
+  "Couldn't save on this device. This change will be lost when you close the app.";
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in progress
 function loadInitial(): LoadedPlan {
@@ -36,6 +38,7 @@ function loadInitial(): LoadedPlan {
 export function App() {
   const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
   const [pending, setPending] = useState<Pending>();
+  const [unsaved, setUnsaved] = useState(false);
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
@@ -45,7 +48,7 @@ export function App() {
   }, [needsSetup]);
 
   const store = (state: PlanState) => {
-    savePlan(writeStorage, state);
+    setUnsaved(!savePlan(writeStorage, state));
     setLoaded({ status: 'ok', ...state });
   };
 
@@ -98,6 +101,11 @@ export function App() {
   return (
     <>
       <main className="shell">
+        {unsaved && (
+          <p role="status" className="setup-notice">
+            {UNSAVED_NOTICE}
+          </p>
+        )}
         {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
         {route.name === 'plan' && (
           <PlanScreen

@@ -6,6 +6,7 @@ import {
   LEGACY_KEY,
   MAX_HISTORY,
   PLAN_KEY,
+  REJECTED_KEY,
   applyProposal,
   loadPlan,
   newPlanState,
@@ -20,7 +21,10 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
   return {
     data,
     getItem: (k: string) => data.get(k) ?? null,
-    setItem: (k: string, v: string) => void data.set(k, v),
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return true;
+    },
     removeItem: (k: string) => void data.delete(k),
   };
 };
@@ -70,6 +74,24 @@ describe('loadPlan', () => {
       plan: benchmark,
       history: [],
     });
+  });
+
+  it('keeps the legacy request when the migrated plan cannot be saved', () => {
+    const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
+    const storage = {
+      ...memoryStorage({ [LEGACY_KEY]: JSON.stringify(request) }),
+      setItem: () => false,
+    };
+    expect(loadPlan(storage)).toEqual({ status: 'ok', plan: benchmark, history: [] });
+    expect(storage.data.has(LEGACY_KEY)).toBe(true);
+  });
+
+  it('keeps a copy of a stored plan it cannot read, replacing an older copy', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [PLAN_KEY]: '{', [REJECTED_KEY]: 'older' });
+    expect(loadPlan(storage).status).toBe('invalid');
+    expect(storage.data.get(REJECTED_KEY)).toBe('{');
+    expect(storage.data.get(PLAN_KEY)).toBe('{');
   });
 
   it('a legacy request that no longer generates is invalid and keeps nothing', () => {
@@ -125,6 +147,14 @@ describe('loadPlan', () => {
     const loaded = loadPlan(stored({ version: 1, plan: broken, history: [] }));
     expect(loaded.status).toBe('invalid');
     expect(loaded.status === 'invalid' && loaded.request).toEqual(benchmark.request);
+  });
+});
+
+describe('savePlan', () => {
+  it('reports whether the plan was saved', () => {
+    const state = newPlanState(benchmark);
+    expect(savePlan(memoryStorage(), state)).toBe(true);
+    expect(savePlan({ setItem: () => false }, state)).toBe(false);
   });
 });
 

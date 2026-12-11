@@ -9,6 +9,7 @@ import { generateFromJson } from './planSource';
 
 export const PLAN_KEY = 'openrun.plan';
 export const LEGACY_KEY = 'openrun.request';
+export const REJECTED_KEY = 'openrun.plan.rejected';
 export const MAX_HISTORY = 20;
 
 export type HistoryEntry = {
@@ -27,6 +28,13 @@ export type Propose = (
   label: string,
   afterApply?: (plan: Plan) => void,
 ) => void;
+
+// setItem reports whether the value was stored
+export type PlanStorage = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): boolean;
+  removeItem(key: string): void;
+};
 
 export type LoadedPlan =
   | { status: 'none' }
@@ -102,9 +110,14 @@ function parseState(json: string): LoadedPlan {
   return { status: 'ok', plan, history: parsed.history };
 }
 
-export function loadPlan(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): LoadedPlan {
+export function loadPlan(storage: PlanStorage): LoadedPlan {
   const stored = storage.getItem(PLAN_KEY);
-  if (stored !== null) return parseState(stored);
+  if (stored !== null) {
+    const loaded = parseState(stored);
+    // Kept before setup can replace it, so an unreadable plan is never lost outright
+    if (loaded.status === 'invalid') storage.setItem(REJECTED_KEY, stored);
+    return loaded;
+  }
   const legacy = storage.getItem(LEGACY_KEY);
   if (legacy === null) return { status: 'none' };
   const g = generateFromJson(legacy);
@@ -113,13 +126,12 @@ export function loadPlan(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeI
     return invalid(g.message);
   }
   const state = newPlanState(g.plan);
-  savePlan(storage, state);
-  storage.removeItem(LEGACY_KEY);
+  if (savePlan(storage, state)) storage.removeItem(LEGACY_KEY);
   return { status: 'ok', ...state };
 }
 
-export function savePlan(storage: Pick<Storage, 'setItem'>, state: PlanState): void {
-  storage.setItem(PLAN_KEY, JSON.stringify({ version: 1, ...state }));
+export function savePlan(storage: Pick<PlanStorage, 'setItem'>, state: PlanState): boolean {
+  return storage.setItem(PLAN_KEY, JSON.stringify({ version: 1, ...state }));
 }
 
 export function newPlanState(plan: Plan): PlanState {
