@@ -1,29 +1,10 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
 import { explain, recommendStyle } from '@openrun/engine';
-import type { Style } from '@openrun/engine';
 import { draftToRequest } from '../../../lib/setup/draft';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
-
-const VOLUMES: readonly { value: Style['volume']; label: string; detail: string }[] = [
-  { value: 'steady', label: 'Steady', detail: 'Stays close to what you run now.' },
-  {
-    value: 'progressive',
-    label: 'Progressive',
-    detail: 'Grows towards race day, with easier weeks between.',
-  },
-];
-
-const DIFFICULTIES: readonly { value: Style['difficulty']; label: string; detail: string }[] = [
-  { value: 'comfortable', label: 'Comfortable', detail: 'Gentler sessions, more easy running.' },
-  { value: 'balanced', label: 'Balanced', detail: 'About one hard session a week.' },
-  {
-    value: 'challenging',
-    label: 'Challenging',
-    detail: 'Two hard sessions every other week.',
-  },
-];
+import { DIFFICULTIES, VOLUMES } from '../styleOptions';
 
 export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   // Style is the only thing the recommendation ignores, so any placeholder will do
