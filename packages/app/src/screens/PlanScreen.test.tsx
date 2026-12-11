@@ -1,0 +1,159 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { generatePlan } from '@openrun/engine';
+import type { IsoDate, Plan } from '@openrun/engine';
+import { afterEach, vi } from 'vitest';
+import { raceSession } from '../lib/dates';
+import { formatRaceTime } from '../lib/format';
+import { toHash } from '../lib/route';
+import { fixturePlans } from '../test/plans';
+import { PlanScreen } from './PlanScreen';
+
+const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
+
+const show = (plan: Plan, date: IsoDate) =>
+  render(<PlanScreen plan={plan} date={date} go={vi.fn()} />);
+
+const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
+
+describe('PlanScreen', () => {
+  const originalScroll = Element.prototype.scrollIntoView;
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalScroll;
+  });
+
+  it('shows the race date, the countdown and the estimated finish', () => {
+    const race = raceSession(benchmark);
+    if (!race) throw new Error('expected a race');
+    show(benchmark, '2027-01-10');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
+    expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
+    expect(screen.getByText('2 weeks')).toBeTruthy();
+    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+  });
+
+  it('says race day when viewing the race date', () => {
+    show(benchmark, '2027-01-24');
+    expect(screen.getByText('Race day')).toBeTruthy();
+  });
+
+  it('shows the race name as literal text', () => {
+    const request = benchmark.request;
+    if (request.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Frost</b>' } });
+    const { container } = show(plan, '2026-11-23');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Frost</b>');
+    expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('lists one heading per week with dates, total and phase, and marks the cutback', () => {
+    show(benchmark, '2026-11-23');
+    const headings = weekHeadings();
+    expect(headings).toHaveLength(9);
+    expect(headings[0]?.textContent).toMatch(/^Week 1 · 23 Nov–29 Nov · \d+(\.\d)? km · Build$/);
+    expect(headings[3]?.textContent).toContain('Cutback week');
+    expect(headings[2]?.textContent).not.toContain('Cutback week');
+  });
+
+  it('shows seven day rows per week, with rest days as a weekday only', () => {
+    show(benchmark, '2026-11-23');
+    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
+    const weekdays = within(week1)
+      .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
+      .map((el) => el.textContent);
+    expect(weekdays).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    const friday = within(week1).getByText('Fri').closest('li');
+    expect(friday?.textContent).toBe('Fri');
+  });
+
+  it('shows strength rows with type and intensity', () => {
+    show(benchmark, '2026-11-23');
+    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
+    expect(within(week1).getByText('upper, moderate')).toBeTruthy();
+  });
+
+  it('links a run row to its workout with the viewed date', () => {
+    const run = benchmark.weeks[0]?.sessions.find((s) => s.kind === 'run');
+    if (!run) throw new Error('expected a run in week 1');
+    show(benchmark, '2026-12-01');
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain(toHash({ name: 'workout', id: run.id }, '2026-12-01'));
+  });
+
+  it('links the race row to the race', () => {
+    const race = raceSession(benchmark);
+    if (!race) throw new Error('expected a race');
+    show(benchmark, '2026-12-01');
+    const link = screen
+      .getAllByRole('link')
+      .find(
+        (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2026-12-01'),
+      );
+    expect(link?.textContent).toContain('10 km');
+  });
+
+  it('links the Plans button to the picker', () => {
+    show(benchmark, '2026-12-01');
+    expect(screen.getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe(
+      toHash({ name: 'plans' }, '2026-12-01'),
+    );
+  });
+
+  it('marks the viewed week in the timeline and scrolls to a tapped week', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    show(benchmark, '2026-12-01');
+    const timeline = screen.getByRole('group', { name: 'Weeks' });
+    expect(
+      within(timeline).getByRole('button', { name: 'Week 2' }).getAttribute('aria-current'),
+    ).toBe('true');
+    fireEvent.click(within(timeline).getByRole('button', { name: 'Week 3' }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect((scroll.mock.contexts[0] as Element).id).toBe('week-3');
+  });
+
+  it('draws the race flag only for race plans', () => {
+    show(benchmark, '2026-12-01');
+    expect(screen.getByLabelText(/^Weekly volume.*Race at the end\.$/)).toBeTruthy();
+  });
+
+  it('shows the VDOT, the pace zones and the HR zones for a paced plan', () => {
+    show(benchmark, '2026-12-01');
+    expect(screen.getByText(/^VDOT \d+\.\d$/)).toBeTruthy();
+    const paces = screen.getByRole('table', { name: 'Pace zones' });
+    expect(within(paces).getByText(/^no faster than \d+:\d\d \/km$/)).toBeTruthy();
+    expect(within(paces).getAllByRole('row')).toHaveLength(5);
+    const hr = screen.getByRole('table', { name: 'Heart rate zones' });
+    expect(within(hr).getAllByText(/^\d+–\d+ bpm$/)).toHaveLength(5);
+  });
+
+  it('lists the plan warnings', () => {
+    show(benchmark, '2026-12-01');
+    expect(screen.getByText(/^Weekly volume stops growing/)).toBeTruthy();
+  });
+
+  it('shows a run/walk plan by kind and length, paced by effort', () => {
+    show(runWalkFirstTimer, '2026-12-14');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Run/walk plan');
+    expect(screen.getByText('7 weeks')).toBeTruthy();
+    expect(screen.getByText('Paces by effort')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Pace zones' })).toBeNull();
+    expect(screen.queryByText(/weeks? \d+ days?$|^Race day$|^Race was/)).toBeNull();
+    expect(screen.getByLabelText(/^Weekly volume/).getAttribute('aria-label')).not.toContain(
+      'Race',
+    );
+  });
+
+  it('says open-ended for an open-ended base plan', () => {
+    show(baseOpenEnded, '2026-12-14');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Base plan');
+    expect(screen.getByText('open-ended')).toBeTruthy();
+  });
+
+  it('renders every fixture without throwing', () => {
+    for (const plan of Object.values(fixturePlans)) {
+      const { unmount } = show(plan, plan.weeks[0]?.startDate ?? '2026-12-14');
+      expect(weekHeadings()).toHaveLength(plan.weeks.length);
+      unmount();
+    }
+  });
+});

@@ -1,7 +1,220 @@
 import type { FC } from 'react';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { explain } from '@openrun/engine';
+import type { IsoDate, Plan, PlanKind, Profile, Session, Week } from '@openrun/engine';
+import { PlanTimeline } from '../components/PlanTimeline';
+import { StatBlock } from '../components/StatBlock';
+import { WorkoutShape } from '../components/WorkoutShape';
+import { addDays, countdown, raceSession, weekOn } from '../lib/dates';
+import { formatDate, formatDuration, formatKm, formatPace, formatRaceTime } from '../lib/format';
+import { toHash } from '../lib/route';
+import { PHASE_NAMES, sessionBars, sessionSize } from '../lib/session';
 import type { Go } from '../useHashRoute';
 
-export const PlanScreen: FC<{ plan: Plan; date: IsoDate; go: Go }> = () => (
-  <h1 className="title">Plan</h1>
+const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
+  runWalk: 'Run/walk plan',
+  base: 'Base plan',
+  recovery: 'Recovery plan',
+};
+
+function Header({ plan, date }: { plan: Plan; date: IsoDate }) {
+  const { request } = plan;
+  const plans = (
+    <a className="plan-plans" href={toHash({ name: 'plans' }, date)}>
+      Plans
+    </a>
+  );
+  if (request.kind !== 'race') {
+    return (
+      <header className="plan-header">
+        <div className="plan-title">
+          <p className="label">{plan.openEnded ? 'open-ended' : `${plan.weeks.length} weeks`}</p>
+          <h1 className="title">{KIND_NAMES[request.kind]}</h1>
+        </div>
+        {plans}
+      </header>
+    );
+  }
+  const race = raceSession(plan);
+  if (!race) throw new Error('Race plan has no race session');
+  return (
+    <>
+      <header className="plan-header">
+        <div className="plan-title">
+          <p className="label">{formatDate(race.date, 'long')}</p>
+          <h1 className="title">{request.race.name ?? `${formatKm(race.distanceM)} race`}</h1>
+          <p className="plan-countdown">{countdown(date, race.date)}</p>
+        </div>
+        {plans}
+      </header>
+      <div className="stats">
+        <StatBlock label="Estimated finish" value={formatRaceTime(race.targetTimeS)} />
+      </div>
+    </>
+  );
+}
+
+function rowText(s: Session): { name: string; size: string } {
+  switch (s.kind) {
+    case 'run':
+      return { name: s.name, size: sessionSize(s) };
+    case 'race':
+      return { name: s.name, size: formatKm(s.distanceM) };
+    case 'strength':
+      return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
+  }
+}
+
+function SessionRow({
+  session,
+  weekday,
+  profile,
+  date,
+}: {
+  session: Session;
+  weekday: string;
+  profile: Profile;
+  date: IsoDate;
+}) {
+  const { name, size } = rowText(session);
+  const content = (
+    <>
+      <span className="plan-weekday">{weekday}</span>
+      <span className="plan-shape">
+        <WorkoutShape bars={sessionBars(session, profile)} size="row" />
+      </span>
+      <span className="plan-name">{name}</span>
+      <span className="plan-size">{size}</span>
+    </>
+  );
+  return session.kind === 'strength' ? (
+    <div className="plan-row">{content}</div>
+  ) : (
+    <a className="plan-row" href={toHash({ name: 'workout', id: session.id }, date)}>
+      {content}
+    </a>
+  );
+}
+
+function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDate }) {
+  const total =
+    week.plannedDistanceM !== undefined
+      ? formatKm(week.plannedDistanceM)
+      : formatDuration(week.plannedDurationS);
+  const start = formatDate(week.startDate, 'short');
+  const end = formatDate(addDays(week.startDate, 6), 'short');
+  return (
+    <section className="plan-week">
+      <h2 id={`week-${week.index}`} className="plan-week-heading">
+        Week {week.index} · {start}–{end} · {total} · {PHASE_NAMES[week.phase]}
+        {week.isCutback && (
+          <>
+            {' '}
+            <span className="plan-week-note">Cutback week</span>
+          </>
+        )}
+      </h2>
+      <ul className="plan-days" aria-label={`Week ${week.index} days`}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const day = addDays(week.startDate, i);
+          const weekday = formatDate(day, 'weekday');
+          const sessions = week.sessions.filter((s) => s.date === day);
+          if (sessions.length === 0) {
+            return (
+              <li key={day} className="plan-row plan-rest">
+                <span className="plan-weekday">{weekday}</span>
+              </li>
+            );
+          }
+          return sessions.map((s, j) => (
+            <li key={s.id}>
+              <SessionRow
+                session={s}
+                weekday={j === 0 ? weekday : ''}
+                profile={plan.profile}
+                date={date}
+              />
+            </li>
+          ));
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Details({ plan }: { plan: Plan }) {
+  const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
+  const paceRows = paces && [
+    ['Easy', `no faster than ${formatPace(paces.easyCeiling)} /km`],
+    ['Marathon', `${formatPace(paces.marathon)} /km`],
+    ['Threshold', `${formatPace(paces.threshold)} /km`],
+    ['Interval', `${formatPace(paces.interval)} /km`],
+    ['Repetition', `${formatPace(paces.repetition)} /km`],
+  ];
+  return (
+    <section className="plan-details">
+      <h2 className="label">Plan details</h2>
+      <p className="body">
+        {vdot === undefined
+          ? 'Paces by effort'
+          : `VDOT ${vdot.toFixed(1)}${vdotEstimated ? ' (estimated)' : ''}`}
+      </p>
+      {paceRows && (
+        <table className="plan-table">
+          <caption className="label">Pace zones</caption>
+          <tbody>
+            {paceRows.map(([name, value]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {hrZones && (
+        <table className="plan-table">
+          <caption className="label">Heart rate zones</caption>
+          <tbody>
+            {hrZones.map((zone, i) => (
+              <tr key={i}>
+                <th scope="row">Zone {i + 1}</th>
+                <td>
+                  {zone.min}–{zone.max} bpm
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {plan.warnings.length > 0 && (
+        <div className="plan-warnings">
+          <p className="label">Warnings</p>
+          <ul>
+            {plan.warnings.map((w, i) => (
+              <li key={i} className="body">
+                {explain(w)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function scrollToWeek(index: number) {
+  const heading = document.getElementById(`week-${index}`);
+  if (!heading) throw new Error(`No heading for week ${index}`);
+  heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+export const PlanScreen: FC<{ plan: Plan; date: IsoDate; go: Go }> = ({ plan, date }) => (
+  <div className="plan">
+    <Header plan={plan} date={date} />
+    <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
+    {plan.weeks.map((week) => (
+      <WeekSection key={week.index} week={week} plan={plan} date={date} />
+    ))}
+    <Details plan={plan} />
+  </div>
 );

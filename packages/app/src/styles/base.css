@@ -220,7 +220,8 @@ a {
   align-items: center;
 }
 
-.today-plans {
+.today-plans,
+.plan-plans {
   font-size: 13px;
   line-height: 16px;
   font-weight: 500;
@@ -354,4 +355,192 @@ a {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.plan-title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-title .title {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+
+.plan-countdown {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timeline-phase {
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  fill: var(--ink-2);
+}
+
+.timeline-week {
+  cursor: pointer;
+}
+
+.timeline-weeks {
+  display: grid;
+}
+
+.timeline-weeks button {
+  padding: var(--space-1) 0;
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.timeline-weeks button[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plan-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.plan-week-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.plan-week-note {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.plan-days {
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 40px 56px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+
+/* a second session on the same day continues the day's row */
+.plan-row:has(> .plan-weekday:empty) {
+  border-top: 0;
+}
+
+a.plan-row:hover {
+  background: var(--surface);
+}
+
+.plan-weekday {
+  font-family: var(--font-num);
+  font-size: 13px;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.plan-rest .plan-weekday {
+  color: var(--ink-3);
+}
+
+.plan-name {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-size {
+  font-family: var(--font-num);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.plan-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.plan-table caption {
+  padding-bottom: var(--space-2);
+  text-align: left;
+}
+
+.plan-table th,
+.plan-table td {
+  padding: var(--space-2) 0;
+  font-size: 15px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-table th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.plan-table td {
+  font-family: var(--font-num);
+  font-size: 14px;
+  text-align: right;
+}
+
+.plan-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.plan-warnings ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--ink-2);
 }

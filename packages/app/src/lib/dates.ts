@@ -19,6 +19,19 @@ export function addDays(d: IsoDate, n: number): IsoDate {
   return fromUtc(toUtc(d) + n * DAY_MS);
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function countdown(from: IsoDate, to: IsoDate): string {
+  const days = Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
+  if (days === 0) return 'Race day';
+  if (days < 0) return `Race was ${plural(-days, 'day')} ago`;
+  const weeks = Math.floor(days / 7);
+  const rest = days % 7;
+  return [weeks > 0 && plural(weeks, 'week'), rest > 0 && plural(rest, 'day')]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function localToday(now: Date): IsoDate {
   const pad = (n: number, w: number) => String(n).padStart(w, '0');
   return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`;

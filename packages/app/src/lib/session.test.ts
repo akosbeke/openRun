@@ -6,6 +6,7 @@ import {
   headline,
   mainPaceText,
   purposeText,
+  sessionBars,
   shapeBars,
   stepName,
   stepSections,
@@ -93,6 +94,18 @@ describe('shapeBars', () => {
     expect(bars.filter((b) => b.rest).length).toBeGreaterThan(0);
     expect(bars.every((b) => b.weight > 0)).toBe(true);
     expect(bars[0]?.rest).toBe(false);
+  });
+});
+
+describe('sessionBars', () => {
+  it('draws a race as one hard bar and strength as the hatched block', () => {
+    const sessions = sessionsOf('benchmark');
+    const race = sessions.find((s) => s.kind === 'race');
+    const strength = sessions.find((s) => s.kind === 'strength');
+    if (!race || !strength) throw new Error('expected a race and a strength session');
+    const profile = profileOf('benchmark');
+    expect(sessionBars(race, profile)).toEqual([{ weight: 1, effort: 5, rest: false }]);
+    expect(sessionBars(strength, profile)).toBe('strength');
   });
 });
 

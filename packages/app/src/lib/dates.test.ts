@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import {
   addDays,
+  countdown,
   defaultDate,
   findSession,
   isValidIsoDate,
@@ -82,5 +83,22 @@ describe('session lookups', () => {
     expect(s).toBeDefined();
     expect(findSession(benchmark, s?.id ?? '')).toBe(s);
     expect(findSession(benchmark, 'nope')).toBeUndefined();
+  });
+});
+
+describe('countdown', () => {
+  it('counts whole weeks and leftover days before the race', () => {
+    expect(countdown('2026-12-11', '2027-01-24')).toBe('6 weeks 2 days');
+    expect(countdown('2027-01-10', '2027-01-24')).toBe('2 weeks');
+    expect(countdown('2027-01-16', '2027-01-24')).toBe('1 week 1 day');
+    expect(countdown('2027-01-19', '2027-01-24')).toBe('5 days');
+    expect(countdown('2027-01-23', '2027-01-24')).toBe('1 day');
+  });
+  it('says race day on the race date', () => {
+    expect(countdown('2027-01-24', '2027-01-24')).toBe('Race day');
+  });
+  it('counts days since a past race', () => {
+    expect(countdown('2027-01-25', '2027-01-24')).toBe('Race was 1 day ago');
+    expect(countdown('2027-02-03', '2027-01-24')).toBe('Race was 10 days ago');
   });
 });

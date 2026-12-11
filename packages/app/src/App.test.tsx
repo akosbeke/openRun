@@ -12,7 +12,7 @@ describe('App', () => {
   it('shows the plan screen for #/plan', () => {
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Plan' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy();
   });
 
   it('shows Today for an unknown route', () => {
@@ -26,7 +26,7 @@ describe('App', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
     await waitFor(() => expect(window.location.hash).toBe('#/plan?date=2026-12-01'));
-    expect(screen.getByRole('heading', { name: 'Plan' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Plan' }).getAttribute('aria-current')).toBe('page');
   });
 

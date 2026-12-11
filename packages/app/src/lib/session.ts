@@ -1,5 +1,14 @@
 import { explain } from '@openrun/engine';
-import type { Block, Effort, Profile, Reason, RunSession, Session, Step } from '@openrun/engine';
+import type {
+  Block,
+  Effort,
+  PhaseName,
+  Profile,
+  Reason,
+  RunSession,
+  Session,
+  Step,
+} from '@openrun/engine';
 import {
   formatDuration,
   formatKm,
@@ -22,6 +31,16 @@ export const EFFORT_NAMES: Record<Effort, string> = {
   3: 'Steady',
   4: 'Threshold',
   5: 'Hard',
+};
+
+export const PHASE_NAMES: Record<PhaseName, string> = {
+  leadIn: 'Lead-in',
+  runWalk: 'Run/walk',
+  base: 'Base',
+  build: 'Build',
+  peak: 'Peak',
+  taper: 'Taper',
+  recovery: 'Recovery',
 };
 
 const STRENGTH_WORDS = {
@@ -95,6 +114,19 @@ export function shapeBars(s: RunSession, profile: Profile): ShapeBar[] {
     Array.from({ length: b.repeat }, () => b.steps.map(bar)).flat(),
   );
   return [...(s.warmup ? [bar(s.warmup)] : []), ...main, ...(s.cooldown ? [bar(s.cooldown)] : [])];
+}
+
+const RACE_BARS: ShapeBar[] = [{ weight: 1, effort: 5, rest: false }];
+
+export function sessionBars(s: Session, profile: Profile): ShapeBar[] | 'strength' {
+  switch (s.kind) {
+    case 'run':
+      return shapeBars(s, profile);
+    case 'race':
+      return RACE_BARS;
+    case 'strength':
+      return 'strength';
+  }
 }
 
 export function stepSections(s: RunSession): StepSection[] {
