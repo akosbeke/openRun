@@ -151,6 +151,14 @@ export interface ReasonParams {
   readonly VOLUME_LIMITED_BY_RUNS: { readonly runsPerWeek: number };
   readonly RUNS_REDUCED: { readonly from: number; readonly to: number; readonly week: number };
   readonly TIME_TRIAL_SKIPPED: { readonly week: number };
+  readonly MOVED_HARD_ADJACENT: {
+    readonly week: number;
+    readonly first: IsoDate;
+    readonly second: IsoDate;
+  };
+  readonly MOVED_STRENGTH_AFTER_LONG: { readonly week: number; readonly date: IsoDate };
+  readonly MOVED_STRENGTH_BEFORE_HARD: { readonly week: number; readonly date: IsoDate };
+  readonly MOVED_RUN_UNAVAILABLE: { readonly week: number; readonly date: IsoDate };
   // fromKm is the volume or ceiling the runner gave (stated), or the level default
   readonly START_VOLUME_RAISED: {
     readonly fromKm: number;
@@ -220,6 +228,7 @@ export interface RunSession {
   readonly warmup?: Step;
   readonly blocks: readonly Block[];
   readonly cooldown?: Step;
+  readonly movedFrom?: IsoDate; // set when the runner moved the session off its planned date
 }
 export interface RaceSession {
   readonly kind: 'race';
@@ -239,6 +248,7 @@ export interface StrengthSession {
   readonly intensity: 'light' | 'moderate' | 'heavy';
   readonly checklist: readonly string[];
   readonly why: readonly Reason[];
+  readonly movedFrom?: IsoDate;
 }
 export type Session = RunSession | RaceSession | StrengthSession;
 export interface Week {

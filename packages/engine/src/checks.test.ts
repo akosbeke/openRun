@@ -1,6 +1,7 @@
 import { PlanInvariantError } from './errors.js';
-import { RULES, checkPlan } from './checks.js';
+import { RULES, checkPlan, planWarnings } from './checks.js';
 import type { Rule } from './checks.js';
+import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { getTemplate } from './library.js';
 import { sessionId } from './steps.js';
@@ -663,5 +664,70 @@ describe('checkPlan', () => {
   it('rejects a session dated outside its week', () => {
     const plan = swapSession(buildPlan(), 2, '2026-12-12-run-0', run('2026-12-14', 'easy', 1000));
     expect(failure(plan).rule).toBe('dates');
+  });
+});
+
+describe('moved sessions', () => {
+  const moved = (s: RunSession | StrengthSession, from: IsoDate) => ({ ...s, movedFrom: from });
+
+  it('lets two hard sessions on consecutive days pass when one was moved, and fails when neither was', () => {
+    const tempo = run('2026-12-08', 'tempo-continuous', 1200);
+    const unmoved = swapSession(buildPlan(), 2, '2026-12-08-run-0', tempo);
+    expect(failure(unmoved).rule).toBe('qualityAdjacent');
+
+    const plan = swapSession(buildPlan(), 2, '2026-12-08-run-0', moved(tempo, '2026-12-09'));
+    expect(() => checkPlan(plan)).not.toThrow();
+    expect(planWarnings(plan)).toEqual([
+      {
+        code: 'MOVED_HARD_ADJACENT',
+        params: { week: 2, first: '2026-12-07', second: '2026-12-08' },
+      },
+    ]);
+  });
+
+  it('passes a moved run on an unavailable day and reports it as a warning', () => {
+    const friday = moved(run('2026-12-11', 'easy', 1000), '2026-12-12');
+    const plan = swapSession(buildPlan(), 2, '2026-12-12-run-0', friday);
+    expect(() => checkPlan(plan)).not.toThrow();
+    expect(planWarnings(plan)).toEqual([
+      { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-11' } },
+    ]);
+  });
+
+  it('warns when heavy lower strength is moved to the day before a hard session', () => {
+    const wednesday = moved(strength('2026-12-02', 'lower', 'moderate'), '2026-12-03');
+    const plan = swapSession(buildPlan(), 1, '2026-12-03-strength-0', wednesday);
+    expect(() => checkPlan(plan)).not.toThrow();
+    expect(planWarnings(plan)).toEqual([
+      { code: 'MOVED_STRENGTH_BEFORE_HARD', params: { week: 1, date: '2026-12-02' } },
+    ]);
+  });
+
+  it('warns when lower strength is moved to the day after a long run', () => {
+    const tuesday = moved(strength('2026-12-01', 'lower', 'light'), '2026-12-03');
+    const plan = swapSession(buildPlan(), 1, '2026-12-03-strength-0', tuesday);
+    expect(() => checkPlan(plan)).not.toThrow();
+    expect(planWarnings(plan)).toEqual([
+      { code: 'MOVED_STRENGTH_AFTER_LONG', params: { week: 1, date: '2026-12-01' } },
+    ]);
+  });
+
+  it('lists warnings in plan order', () => {
+    const friday = moved(run('2026-12-11', 'easy', 1000), '2026-12-12');
+    const tuesday = moved(strength('2026-12-01', 'lower', 'light'), '2026-12-03');
+    const plan = swapSession(
+      swapSession(buildPlan(), 2, '2026-12-12-run-0', friday),
+      1,
+      '2026-12-03-strength-0',
+      tuesday,
+    );
+    expect(planWarnings(plan).map((w) => w.code)).toEqual([
+      'MOVED_STRENGTH_AFTER_LONG',
+      'MOVED_RUN_UNAVAILABLE',
+    ]);
+  });
+
+  it('has no move warnings on a generated plan', () => {
+    expect(planWarnings(generatePlan(benchmarkRequest()))).toEqual([]);
   });
 });

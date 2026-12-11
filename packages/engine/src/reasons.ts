@@ -14,6 +14,10 @@ const WEEK_SCOPED: Record<WeekScopedCode, true> = {
   RUNS_REDUCED: true,
   TIME_TRIAL_SKIPPED: true,
   QUALITY_FIT_TO_WEEK: true,
+  MOVED_HARD_ADJACENT: true,
+  MOVED_STRENGTH_AFTER_LONG: true,
+  MOVED_STRENGTH_BEFORE_HARD: true,
+  MOVED_RUN_UNAVAILABLE: true,
 };
 
 export const isWeekScoped = (reason: Reason): reason is WeekScopedReason =>

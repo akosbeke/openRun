@@ -18,6 +18,7 @@ import type {
   IsoDate,
   PhaseName,
   Plan,
+  Reason,
   RunSession,
   Session,
   StrengthSession,
@@ -269,50 +270,99 @@ const checkLongRunCap: Check = (plan) => {
   }
 };
 
-const checkQualityAdjacent: Check = (plan) => {
-  let previous: { date: IsoDate } | undefined;
+// A rule broken by `involved` sessions; one that touches a moved session is a warning, not a failure
+interface Violation {
+  readonly week: Week;
+  readonly detail: string;
+  readonly involved: readonly Session[];
+  readonly warning: Reason;
+}
+type Finder = (plan: Plan) => Violation[];
+
+const isMoved = (s: Session): boolean => s.kind !== 'race' && s.movedFrom !== undefined;
+
+const strictCheck =
+  (rule: Rule, find: Finder): Check =>
+  (plan) => {
+    const violation = find(plan).find((v) => !v.involved.some(isMoved));
+    if (violation) fail(rule, violation.week.index, violation.detail);
+  };
+
+const findQualityAdjacent: Finder = (plan) => {
+  const violations: Violation[] = [];
+  let previous: Session | undefined;
   for (const { week, session } of allSessions(plan).filter((x) => isHard(x.session))) {
     if (previous && daysBetween(previous.date, session.date) === 1) {
-      fail('qualityAdjacent', week.index, `hard sessions on ${previous.date} and ${session.date}`);
+      violations.push({
+        week,
+        detail: `hard sessions on ${previous.date} and ${session.date}`,
+        involved: [previous, session],
+        warning: {
+          code: 'MOVED_HARD_ADJACENT',
+          params: { week: week.index, first: previous.date, second: session.date },
+        },
+      });
     }
     previous = session;
   }
+  return violations;
 };
 
-const checkStrengthGap: Check = (plan) => {
+const findStrengthGap: Finder = (plan) => {
+  const violations: Violation[] = [];
   const sessions = allSessions(plan);
   for (const { week, session } of sessions.filter((x) => isLowerStrength(x.session))) {
     const strength = session as StrengthSession;
     const dayBefore = addDays(strength.date, -1);
     const dayNext = addDays(strength.date, 1);
-    if (sessions.some((x) => x.session.date === dayBefore && isLong(x.session))) {
-      fail(
-        'strengthGap',
-        week.index,
-        `${strength.type} strength on ${strength.date} follows a long run`,
-      );
+    const long = sessions.find((x) => x.session.date === dayBefore && isLong(x.session));
+    if (long) {
+      violations.push({
+        week,
+        detail: `${strength.type} strength on ${strength.date} follows a long run`,
+        involved: [strength, long.session],
+        warning: {
+          code: 'MOVED_STRENGTH_AFTER_LONG',
+          params: { week: week.index, date: strength.date },
+        },
+      });
     }
-    if (
+    const hard =
       strength.intensity !== 'light' &&
-      sessions.some((x) => x.session.date === dayNext && isHard(x.session))
-    ) {
-      fail(
-        'strengthGap',
-        week.index,
-        `${strength.intensity} ${strength.type} strength on ${strength.date} precedes a hard day`,
-      );
+      sessions.find((x) => x.session.date === dayNext && isHard(x.session));
+    if (hard) {
+      violations.push({
+        week,
+        detail: `${strength.intensity} ${strength.type} strength on ${strength.date} precedes a hard day`,
+        involved: [strength, hard.session],
+        warning: {
+          code: 'MOVED_STRENGTH_BEFORE_HARD',
+          params: { week: week.index, date: strength.date },
+        },
+      });
     }
   }
+  return violations;
 };
 
-const checkAvailableDays: Check = (plan) => {
+const findUnavailableRuns: Finder = (plan) => {
   const { availableDays } = plan.request.runner;
-  for (const { week, session } of allSessions(plan)) {
-    if (isRun(session) && !availableDays.includes(weekdayOf(session.date))) {
-      fail('availableDays', week.index, `run ${session.id} is on ${weekdayOf(session.date)}`);
-    }
-  }
+  return allSessions(plan)
+    .filter(({ session }) => isRun(session) && !availableDays.includes(weekdayOf(session.date)))
+    .map(({ week, session }) => ({
+      week,
+      detail: `run ${session.id} is on ${weekdayOf(session.date)}`,
+      involved: [session],
+      warning: {
+        code: 'MOVED_RUN_UNAVAILABLE',
+        params: { week: week.index, date: session.date },
+      },
+    }));
 };
+
+const checkQualityAdjacent = strictCheck('qualityAdjacent', findQualityAdjacent);
+const checkStrengthGap = strictCheck('strengthGap', findStrengthGap);
+const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
 
 const checkRunsPerWeek: Check = (plan) => {
   const { runsPerWeek } = plan.request.runner;
@@ -435,4 +485,13 @@ const CHECKS: Record<Rule, Check> = {
 
 export function checkPlan(plan: Plan): void {
   for (const check of Object.values(CHECKS)) check(plan);
+}
+
+// Rules broken only because a session was moved, in plan order
+export function planWarnings(plan: Plan): Reason[] {
+  return [findQualityAdjacent, findStrengthGap, findUnavailableRuns]
+    .flatMap((find) => find(plan))
+    .filter((v) => v.involved.some(isMoved))
+    .sort((a, b) => a.week.index - b.week.index)
+    .map((v) => v.warning);
 }

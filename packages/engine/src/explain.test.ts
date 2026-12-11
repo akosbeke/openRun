@@ -45,6 +45,19 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     params: { fromKm: 4.5, toKm: 7.5, stated: true },
   },
   QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week: 7 } },
+  MOVED_HARD_ADJACENT: {
+    code: 'MOVED_HARD_ADJACENT',
+    params: { week: 2, first: '2026-12-10', second: '2026-12-11' },
+  },
+  MOVED_STRENGTH_AFTER_LONG: {
+    code: 'MOVED_STRENGTH_AFTER_LONG',
+    params: { week: 2, date: '2026-12-07' },
+  },
+  MOVED_STRENGTH_BEFORE_HARD: {
+    code: 'MOVED_STRENGTH_BEFORE_HARD',
+    params: { week: 2, date: '2026-12-11' },
+  },
+  MOVED_RUN_UNAVAILABLE: { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-09' } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
 };
 
@@ -82,6 +95,21 @@ describe('explain', () => {
     expect(fallback).not.toContain('you gave');
     expect(fallback).toContain('8 km');
     expect(fallback).toMatch(/level/);
+  });
+
+  it('words the warnings for moved sessions with weekday names', () => {
+    expect(explain(SAMPLES.MOVED_HARD_ADJACENT)).toBe(
+      'Hard sessions on Thursday and Friday are now back to back.',
+    );
+    expect(explain(SAMPLES.MOVED_STRENGTH_AFTER_LONG)).toBe(
+      'Leg day on Monday is now the day after your long run.',
+    );
+    expect(explain(SAMPLES.MOVED_STRENGTH_BEFORE_HARD)).toBe(
+      'Leg day on Friday is now the day before a hard session.',
+    );
+    expect(explain(SAMPLES.MOVED_RUN_UNAVAILABLE)).toBe(
+      "Wednesday is a day you said you can't run.",
+    );
   });
 
   it('names both strength sessions of a downgrade in words', () => {

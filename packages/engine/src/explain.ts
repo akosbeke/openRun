@@ -1,7 +1,9 @@
+import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
 import type {
+  IsoDate,
   PhaseName,
   Purpose,
   Reason,
@@ -56,6 +58,18 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   regular: 'You run most weeks, so volume grows steadily with a balanced mix of hard sessions.',
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
+
+const WEEKDAY_NAME = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+} as const;
+
+const dayName = (date: IsoDate): string => WEEKDAY_NAME[weekdayOf(date)];
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 function strengthLabel({ type, intensity }: StrengthKind): string {
@@ -118,6 +132,14 @@ export function explain(reason: Reason): string {
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
     case 'STYLE_RECOMMENDED':
       return STYLE_TEXT[reason.params.basis];
+    case 'MOVED_HARD_ADJACENT':
+      return `Hard sessions on ${dayName(reason.params.first)} and ${dayName(reason.params.second)} are now back to back.`;
+    case 'MOVED_STRENGTH_AFTER_LONG':
+      return `Leg day on ${dayName(reason.params.date)} is now the day after your long run.`;
+    case 'MOVED_STRENGTH_BEFORE_HARD':
+      return `Leg day on ${dayName(reason.params.date)} is now the day before a hard session.`;
+    case 'MOVED_RUN_UNAVAILABLE':
+      return `${dayName(reason.params.date)} is a day you said you can't run.`;
     default:
       // A reason read back from a stored plan may carry a code this engine does not know
       throw new InvalidRequestError('reason.code', 'is not a known reason code');
