@@ -6,6 +6,8 @@ export type { StyleInput } from './style.js';
 export { hrZones } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { runDaysOn } from './records.js';
+export { changeDays } from './days.js';
+export type { DaysChange } from './days.js';
 export { addTuneUp } from './tuneup.js';
 export type { TuneUp } from './tuneup.js';
 export {

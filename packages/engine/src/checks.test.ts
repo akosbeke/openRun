@@ -1073,5 +1073,14 @@ describe('run days per week', () => {
       },
     ]);
     expect(() => checkPlan(changed)).not.toThrow();
+    const { availableDays, longRunDay, runsPerWeek } = early.request.runner;
+    const reordered = withAdjustments(early, [
+      {
+        kind: 'days',
+        from: '2026-12-14',
+        days: { availableDays: [...availableDays].reverse(), longRunDay, runsPerWeek },
+      },
+    ]);
+    expect(failure(reordered)).toMatchObject({ rule: 'taper', weekIndex: 3 });
   });
 });

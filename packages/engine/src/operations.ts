@@ -193,10 +193,13 @@ function continued(
   });
 }
 
+export const WEEKS_MISMATCH = 'its weeks do not match the regenerated plan';
+
+// `changes.days` replaces the days records from the regeneration Monday on with one record
 export function regenerateFrom(
-  plan: Plan,
+  stored: Plan,
   fromDate: IsoDate,
-  changes: { readonly fitness?: Fitness },
+  changes: { readonly fitness?: Fitness; readonly days?: RunDays },
 ): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
@@ -204,26 +207,35 @@ export function regenerateFrom(
   isoDate(fromDate, 'fromDate');
   // Changes apply from a week boundary: a split week would join two different layouts
   const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
-  if (monday > lastDay(plan)) {
+  if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
   try {
-    checkRecords(plan);
+    checkRecords(stored);
   } catch (e) {
     if (e instanceof InvalidRequestError) {
       throw new InvalidRequestError('plan', `${e.field} ${e.message}`);
     }
     throw e;
   }
-  // Days records from the regenerated weeks on describe the weeks to come, not the stored ones
+  // Without `changes.days`, days records from the regenerated weeks on describe the weeks to come
   checkedInput(
-    Array.isArray(plan.adjustments)
+    changes.days === undefined && Array.isArray(stored.adjustments)
       ? {
-          ...plan,
-          adjustments: plan.adjustments.filter((a) => a?.kind !== 'days' || a.from < monday),
+          ...stored,
+          adjustments: stored.adjustments.filter((a) => a?.kind !== 'days' || a.from < monday),
         }
-      : plan,
+      : stored,
   );
+  const plan: Plan = changes.days
+    ? {
+        ...stored,
+        adjustments: [
+          ...(stored.adjustments ?? []).filter((a) => a.kind !== 'days' || a.from < monday),
+          { kind: 'days', from: monday, days: changes.days },
+        ],
+      }
+    : stored;
   const before = validateRequest(plan.request);
   const merged = validateRequest({
     ...before,
@@ -243,12 +255,12 @@ export function regenerateFrom(
     fresh = continued(plan, weeks, request, group.days, horizon);
     // A repeated week lengthens the stored plan beyond what its request regenerates
     if (fresh.weeks.length !== plan.weeks.length) {
-      throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
+      throw new InvalidRequestError('plan', WEEKS_MISMATCH);
     }
     for (const old of group.weeks) {
       const next = fresh.weeks.find((w) => w.index === old.index);
       if (next?.startDate !== old.startDate) {
-        throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
+        throw new InvalidRequestError('plan', WEEKS_MISMATCH);
       }
       weeks.push(next);
     }

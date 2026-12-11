@@ -1,9 +1,8 @@
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
-import { deepEqual } from './operations.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
-import { checkRecords, runDaysOn } from './records.js';
+import { checkRecords, runDaysOn, sameRunDays } from './records.js';
 import { sessionId } from './steps.js';
 import {
   CHECK_TOLERANCE,
@@ -508,7 +507,7 @@ const checkTaper: Check = (plan) => {
       const restsTaken =
         (request.kind === 'race' &&
           restsBeforeRace(request.race.date, days.availableDays, w.startDate)) ||
-        !deepEqual(days, referenceDays);
+        !sameRunDays(days, referenceDays);
       const off = restsTaken
         ? w.plannedDurationS - expected
         : Math.abs(w.plannedDurationS - expected);

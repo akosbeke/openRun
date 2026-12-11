@@ -1,6 +1,6 @@
 import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { runDaysOn } from './records.js';
+import { runDaysOn, sameRunDays } from './records.js';
 import type { Plan, PlanAdjustment, RunDays } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -40,5 +40,17 @@ describe('runDaysOn', () => {
       trip: { start: '2026-12-01', end: '2026-12-05', running: 'none' },
     });
     expect(runDaysOn(p, '2026-12-14').runsPerWeek).toBe(4);
+  });
+});
+
+describe('sameRunDays', () => {
+  it('ignores the order of the available days', () => {
+    expect(sameRunDays(changed, { ...changed, availableDays: ['sun', 'tue', 'thu'] })).toBe(true);
+  });
+
+  it('tells apart days, long-run day and runs per week', () => {
+    expect(sameRunDays(changed, { ...changed, availableDays: ['tue', 'thu', 'sat'] })).toBe(false);
+    expect(sameRunDays(changed, { ...changed, longRunDay: 'tue' })).toBe(false);
+    expect(sameRunDays(changed, later)).toBe(false);
   });
 });

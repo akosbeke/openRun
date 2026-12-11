@@ -23,6 +23,15 @@ export function runDaysOn(plan: Plan, date: IsoDate): RunDays {
   return { availableDays, longRunDay, runsPerWeek };
 }
 
+export function sameRunDays(a: RunDays, b: RunDays): boolean {
+  return (
+    a.longRunDay === b.longRunDay &&
+    a.runsPerWeek === b.runsPerWeek &&
+    a.availableDays.length === b.availableDays.length &&
+    a.availableDays.every((d) => b.availableDays.includes(d))
+  );
+}
+
 // The same rules the request validator applies to a runner's days
 export function checkRunDays(days: unknown, kind: PlanKind, field: string): RunDays {
   const checked = runDays(
