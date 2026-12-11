@@ -81,6 +81,49 @@ describe('strengthChecklist', () => {
     }
   });
 
+  it('fits the equipment for every session type at every level and focus', () => {
+    const FOUR_A_WEEK: StrengthPrefs['availableDays'] = ['mon', 'tue', 'wed', 'thu', 'sat'];
+    for (const equipment of ['none', 'dumbbells', 'gym'] as const) {
+      for (const focus of ['overall', 'running'] as const) {
+        const types = new Set<StrengthSession['type']>();
+        for (const sessionsPerWeek of [1, 4] as const) {
+          const plan = planWith(
+            { equipment, focus, sessionsPerWeek, minutes: 75 },
+            FOUR_A_WEEK,
+            true,
+          );
+          for (const { session } of strengthSessions(plan)) {
+            types.add(session.type);
+            for (const item of strengthChecklist(plan, session.id)) {
+              const exercise = EXERCISES.find((e) => e.id === item.exerciseId);
+              expect(exercise?.equipment, `${item.exerciseId} at ${equipment}`).toContain(
+                equipment,
+              );
+            }
+          }
+        }
+        const want = focus === 'overall' ? ['core', 'full', 'lower', 'upper'] : ['core', 'lower'];
+        expect([...types].sort()).toEqual(want);
+      }
+    }
+  });
+
+  it('gives the two upper sessions of an overall four-session week different first exercises', () => {
+    const plan = planWith({ focus: 'overall', sessionsPerWeek: 4 }, [
+      'mon',
+      'tue',
+      'wed',
+      'thu',
+      'sat',
+    ]);
+    const sessions = strengthSessions(plan);
+    const week = must(sessions.find(({ session }) => session.type === 'upper')).week;
+    const uppers = sessions.filter((o) => o.week === week && o.session.type === 'upper');
+    expect(uppers.map((o) => o.session.slot)).toEqual(['A', 'B']);
+    const [a, b] = uppers.map((o) => must(strengthChecklist(plan, o.session.id)[0]).exerciseId);
+    expect(a).not.toBe(b);
+  });
+
   it('gives a heavy 75-minute gym lower session ten items led by squat and hinge at 4x5', () => {
     const plan = planWith({ focus: 'running', minutes: 75, equipment: 'gym' }, undefined, true);
     const { session } = find(plan, (s) => s.type === 'lower' && s.intensity === 'heavy');

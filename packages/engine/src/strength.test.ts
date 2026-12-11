@@ -336,4 +336,44 @@ describe('placeStrength', () => {
       ['upper', 75],
     ]);
   });
+
+  it('caps every downgraded core session at 20 minutes in core-only phases', () => {
+    for (const phase of ['recovery', 'runWalk'] as const) {
+      const { sessions } = run({ phase, prefs: { minutes: 75 } });
+      expect(sessions.map((s) => [s.type, s.minutes]).sort()).toEqual([
+        ['core', 20],
+        ['upper', 75],
+      ]);
+    }
+  });
+
+  it('caps lower work turned into core for lack of a legal day at 20 minutes', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'], legDay: 'separate', minutes: 75 },
+    });
+    expect(sessions.map((s) => [s.type, s.minutes])).toEqual([['core', 20]]);
+  });
+
+  it('caps a full session turned into core for lack of a quality day at 20 minutes', () => {
+    const { sessions } = run({
+      prefs: { sessionsPerWeek: 1, availableDays: ['tue'], minutes: 75 },
+    });
+    expect(sessions.map((s) => [s.type, s.minutes])).toEqual([['core', 20]]);
+  });
+
+  it('gives running focus one lower session at one session a week', () => {
+    const { sessions } = run({
+      prefs: { focus: 'running', sessionsPerWeek: 1, availableDays: ['thu'] },
+    });
+    expect(sessions.map((s) => s.type)).toEqual(['lower']);
+  });
+
+  it('gives running focus two lower and two core sessions at four a week, lowers A and B', () => {
+    const { sessions } = run({
+      phase: 'base',
+      prefs: { focus: 'running', sessionsPerWeek: 4, availableDays: ['tue', 'wed', 'thu', 'sat'] },
+    });
+    expect(sessions.map((s) => s.type).sort()).toEqual(['core', 'core', 'lower', 'lower']);
+    expect(sessions.filter((s) => s.type === 'lower').map((s) => s.slot)).toEqual(['A', 'B']);
+  });
 });
