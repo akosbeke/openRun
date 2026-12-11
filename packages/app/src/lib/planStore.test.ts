@@ -42,7 +42,10 @@ const withFirstSessions = (sessions: unknown[]) => {
 
 const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('loadPlan', () => {
   it('reports none when nothing is stored', () => {
@@ -139,6 +142,15 @@ describe('applyProposal', () => {
     expect(twice.history.map((e) => e.before)).toEqual([marathon, benchmark]);
     expect(twice.history[0]?.appliedAt).toBe(NOW.toISOString());
     expect(new Set(twice.history.map((e) => e.id)).size).toBe(2);
+  });
+
+  it('works without crypto.randomUUID, as on a plain-HTTP address, and gives each apply its own id', () => {
+    vi.stubGlobal('crypto', {});
+    const once = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'a', NOW);
+    const twice = applyProposal(once, proposalTo(marathon, benchmark), 'b', NOW);
+    const [b, a] = twice.history;
+    expect(a?.id).toEqual(expect.any(String));
+    expect(b?.id).not.toBe(a?.id);
   });
 
   it('history keeps at most 20 entries, dropping the oldest', () => {

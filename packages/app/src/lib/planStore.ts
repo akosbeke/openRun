@@ -133,7 +133,8 @@ export function applyProposal(
   now: Date,
 ): PlanState {
   const entry: HistoryEntry = {
-    id: crypto.randomUUID(),
+    // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
+    id: `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     label,
     appliedAt: now.toISOString(),
     before: state.plan,
