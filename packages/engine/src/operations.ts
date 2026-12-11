@@ -3,6 +3,7 @@ import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon } from './generate.js';
+import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
@@ -172,14 +173,14 @@ function continued(
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
   const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
-  const previousSunday = last && {
-    previousSunday: (i: number) => (i === last.index + 1 ? sundayRole(last) : undefined),
-  };
-  if (!reference) return generateWithHorizon(onDays, horizon, { ...previousSunday });
+  const options: GenerateOptions = last
+    ? { previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined) }
+    : {};
   // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
-  const rhythm = generateWithHorizon(onDays, horizon, { ...previousSunday }).weeks;
+  const uncapped = generateWithHorizon(onDays, horizon, options);
+  if (!reference) return uncapped;
   const loadedSince = (index: number): number =>
-    rhythm.filter(
+    uncapped.weeks.filter(
       (w) =>
         w.index > reference.index &&
         w.index <= index &&
@@ -188,7 +189,7 @@ function continued(
     ).length;
   const growth = 1 + LEVEL_LIMITS[request.runner.level].maxGrowth;
   return generateWithHorizon(onDays, horizon, {
-    ...previousSunday,
+    ...options,
     ceilingS: (i) => reference.plannedDurationS * growth ** loadedSince(i),
   });
 }
@@ -207,6 +208,7 @@ export function regenerateFrom(
   isoDate(fromDate, 'fromDate');
   // Changes apply from a week boundary: a split week would join two different layouts
   const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
+  const fromMonday = (day: IsoDate): boolean => day >= monday;
   if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
@@ -260,7 +262,9 @@ export function regenerateFrom(
       }
       weeks.push(next);
     }
-    for (const r of planWide(fresh)) if (!wide.some((w) => deepEqual(w, r))) wide.push(r);
+    for (const r of planWide(fresh)) {
+      if (!wide.some((w) => deepEqual(w, r))) wide.push(r);
+    }
     scoped.push(
       ...fresh.warnings.filter((r) => group.weeks.some((w) => w.index === weekOfReason(r))),
     );
@@ -277,19 +281,18 @@ export function regenerateFrom(
         placeTuneUp(
           p,
           { date, distanceM, name, ...(goal && { goalTimeS: targetTimeS }) },
-          (day) => day >= monday,
+          fromMonday,
         ),
       regenerated,
     );
   const replayed = (plan.adjustments ?? []).reduce((p, record) => {
-    if (record.kind === 'away') {
-      return tripReach(plan, record.trip) >= monday
-        ? applyTrip(p, record.trip, (day) => day >= monday)
-        : p;
+    if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
+      return applyTrip(p, record.trip, fromMonday);
     }
-    return record.kind === 'easing' && easingEnd(record.window) >= monday
-      ? applyEasing(p, record.window, (day) => day >= monday)
-      : p;
+    if (record.kind === 'easing' && easingEnd(record.window) >= monday) {
+      return applyEasing(p, record.window, fromMonday);
+    }
+    return p;
   }, spliced);
   const result: Plan = {
     ...replayed,

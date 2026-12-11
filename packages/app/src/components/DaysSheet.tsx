@@ -18,10 +18,11 @@ const FIELD_MESSAGES = {
 // The long run day stays unset until picked, as in setup
 type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
 
-const startLabel = (date: IsoDate, today: IsoDate, first: boolean) =>
-  `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}${
-    first ? (date === today ? ' (today)' : ' (next week)') : ''
-  }`;
+const startLabel = (date: IsoDate, today: IsoDate, first: boolean) => {
+  const label = `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
+  if (!first) return label;
+  return date === today ? `${label} (today)` : `${label} (next week)`;
+};
 
 export const DaysSheet: FC<{
   plan: Plan;
