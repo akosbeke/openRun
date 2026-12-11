@@ -395,6 +395,20 @@ describe('goAway', () => {
     expect(weekAt(proposed, 7)).toEqual(weekAt(plan, 7));
   });
 
+  it('a break over every week before the taper of a short plan passes checkPlan', () => {
+    const short = generatePlan({
+      ...benchmarkRequest(),
+      race: { date: '2026-12-20', distance: '5k', elevation: 'flat' },
+    } as PlanRequest);
+    const { proposed } = goAway(
+      short,
+      { start: '2026-11-23', end: '2026-12-13', running: 'none' },
+      '2026-11-23',
+    );
+    expect(() => checkPlan(proposed)).not.toThrow();
+    expect(weekAt(proposed, 4)).toEqual(weekAt(short, 4));
+  });
+
   describe('rejects', () => {
     const field = (trip: unknown, at: IsoDate = today): string => {
       try {
