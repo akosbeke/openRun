@@ -41,6 +41,9 @@ const draft: SetupDraft = {
     sessionsPerWeek: 2,
     availableDays: ['wed', 'thu'],
     legDay: 'withHardRuns',
+    focus: 'running',
+    minutes: 30,
+    equipment: 'gym',
   },
   style: { volume: 'progressive', difficulty: 'challenging' },
 };

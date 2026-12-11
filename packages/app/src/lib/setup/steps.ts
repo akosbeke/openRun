@@ -36,7 +36,10 @@ function strengthValid(s: SetupDraft['strength']): boolean {
     s?.mode === 'checklist' &&
     sessions >= 1 &&
     (s.availableDays?.length ?? 0) >= sessions &&
-    s.legDay !== undefined
+    s.legDay !== undefined &&
+    s.focus !== undefined &&
+    s.minutes !== undefined &&
+    s.equipment !== undefined
   );
 }
 

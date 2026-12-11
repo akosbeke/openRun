@@ -210,6 +210,9 @@ describe('stepValid', () => {
       sessionsPerWeek: 2,
       availableDays: ['wed', 'sat'],
       legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
+      equipment: 'gym',
     } as const;
     expect(stepValid({ ...race, strength: checklist }, 'strength')).toBe(true);
     expect(stepValid({ ...race, strength: { ...checklist, sessionsPerWeek: 0 } }, 'strength')).toBe(
@@ -219,6 +222,7 @@ describe('stepValid', () => {
       false,
     );
     expect(stepValid({ ...race, strength: omit(checklist, 'legDay') }, 'strength')).toBe(false);
+    expect(stepValid({ ...race, strength: omit(checklist, 'equipment') }, 'strength')).toBe(false);
   });
 
   it('needs at least as many strength days as sessions per week', () => {
@@ -227,6 +231,9 @@ describe('stepValid', () => {
       sessionsPerWeek: 2,
       availableDays: ['wed'],
       legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
+      equipment: 'gym',
     } as const;
     expect(stepValid({ ...race, strength: checklist }, 'strength')).toBe(false);
     expect(stepValid({ ...race, strength: { ...checklist, sessionsPerWeek: 1 } }, 'strength')).toBe(
@@ -287,6 +294,9 @@ describe('firstIncomplete', () => {
           sessionsPerWeek: 2,
           availableDays: ['wed', 'sat'],
           legDay: 'withHardRuns',
+          focus: 'running',
+          minutes: 30,
+          equipment: 'gym',
         },
       };
       for (const d of [complete[kind], checklist]) {

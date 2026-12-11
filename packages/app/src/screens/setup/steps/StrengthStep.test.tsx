@@ -27,8 +27,57 @@ describe('StrengthStep', () => {
       sessionsPerWeek: 2,
       availableDays: [],
       legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
     });
     expect(isDisabled(continueButton())).toBe(true);
+  });
+
+  it('asks focus, equipment and length after Checklist, with the defaults selected', () => {
+    renderStep('strength', { kind: 'race' });
+    press(/^Checklist/);
+    const focus = within(screen.getByRole('group', { name: 'Focus' }));
+    const recommended = focus.getByRole('button', { name: /^Strength for running/ });
+    expect(recommended.textContent).toContain('Recommended');
+    expect(recommended.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      focus.getByRole('button', { name: /^Overall strength/ }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    const equipment = within(screen.getByRole('group', { name: 'Equipment' }));
+    for (const name of [/^Gym/, /^Dumbbells at home/, /^No equipment/]) {
+      expect(equipment.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false');
+    }
+    const length = within(screen.getByRole('group', { name: 'Session length' }));
+    expect(length.getByRole('button', { name: '30 min' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(length.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '20 min',
+      '30 min',
+      '45 min',
+      '60 min',
+      '75 min',
+    ]);
+  });
+
+  it('stores the chosen focus, equipment and length', () => {
+    const { draft } = renderStep('strength', { kind: 'race' });
+    press(/^Checklist/);
+    press(/^Overall strength/);
+    press(/^No equipment/);
+    press('60 min');
+    expect(draft().strength).toMatchObject({ focus: 'overall', equipment: 'none', minutes: 60 });
+  });
+
+  it('keeps Continue disabled until equipment is chosen', () => {
+    renderStep('strength', { kind: 'race' });
+    press(/^Checklist/);
+    const days = within(screen.getByRole('group', { name: 'Days you can lift' }));
+    fireEvent.click(days.getByRole('button', { name: 'Tuesday' }));
+    fireEvent.click(days.getByRole('button', { name: 'Friday' }));
+    expect(isDisabled(continueButton())).toBe(true);
+    press(/^Gym/);
+    expect(isDisabled(continueButton())).toBe(false);
   });
 
   it('marks leg day with my hard runs as recommended and selected', () => {
@@ -44,6 +93,7 @@ describe('StrengthStep', () => {
     const days = within(screen.getByRole('group', { name: 'Days you can lift' }));
     fireEvent.click(days.getByRole('button', { name: 'Tuesday' }));
     fireEvent.click(days.getByRole('button', { name: 'Friday' }));
+    press(/^Gym/);
     expect(draft().strength?.availableDays).toEqual(['tue', 'fri']);
     expect(isDisabled(continueButton())).toBe(false);
   });
@@ -61,6 +111,7 @@ describe('StrengthStep', () => {
     ).toBeTruthy();
     expect(isDisabled(continueButton())).toBe(true);
     press('Fewer sessions');
+    press(/^Gym/);
     expect(screen.queryByText(/sessions need/)).toBeNull();
     expect(isDisabled(continueButton())).toBe(false);
   });

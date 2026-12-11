@@ -27,6 +27,14 @@ const RESULT_DISTANCES = new Map(
   (['5k', '10k', 'half', 'marathon'] as const).map((d) => [distanceMetres(d), DISTANCES[d]]),
 );
 
+const FOCUS = { running: 'strength for running', overall: 'overall strength' } as const;
+
+const EQUIPMENT = {
+  gym: 'gym',
+  dumbbells: 'dumbbells at home',
+  none: 'no equipment',
+} as const;
+
 const days = (list: readonly Weekday[]) => list.map((d) => DAYS[d]).join(', ');
 const day = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
 const distance = (d: Distance) => (typeof d === 'string' ? DISTANCES[d] : formatKm(d.customM));
@@ -102,6 +110,9 @@ function describe(r: PlanRequest, step: AnswerStep): string {
       const n = strength.sessionsPerWeek;
       return sentence([
         `${n} strength ${n === 1 ? 'session' : 'sessions'} a week on ${days(strength.availableDays)}`,
+        `${strength.minutes} min`,
+        FOCUS[strength.focus],
+        EQUIPMENT[strength.equipment],
         strength.legDay === 'withHardRuns' ? 'legs with hard runs' : 'legs on separate days',
       ]);
     }

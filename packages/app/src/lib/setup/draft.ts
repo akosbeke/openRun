@@ -148,19 +148,19 @@ function fitnessFrom(f: SetupDraft['fitness']): Fitness {
   };
 }
 
-// Task 5 replaces these with the draft's own choices
-const placeholder = { focus: 'running', minutes: 30, equipment: 'gym' } as const;
+// The engine validates every field, so a plan without strength still carries valid choices
+const STRENGTH_OFF: StrengthPrefs = {
+  enabled: false,
+  sessionsPerWeek: 0,
+  availableDays: [],
+  legDay: 'withHardRuns',
+  focus: 'overall',
+  minutes: 45,
+  equipment: 'gym',
+};
 
 function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
-  if (need(s?.mode, 'strength') === 'off') {
-    return {
-      enabled: false,
-      sessionsPerWeek: 0,
-      availableDays: [],
-      legDay: 'withHardRuns',
-      ...placeholder,
-    };
-  }
+  if (need(s?.mode, 'strength') === 'off') return STRENGTH_OFF;
   const sessionsPerWeek = need(s?.sessionsPerWeek, 'strength');
   const availableDays = need(s?.availableDays, 'strength');
   if (availableDays.length < sessionsPerWeek) throw new IncompleteDraftError('strength');
@@ -169,7 +169,9 @@ function strengthFrom(s: SetupDraft['strength']): StrengthPrefs {
     sessionsPerWeek,
     availableDays,
     legDay: need(s?.legDay, 'strength'),
-    ...placeholder,
+    focus: need(s?.focus, 'strength'),
+    minutes: need(s?.minutes, 'strength'),
+    equipment: need(s?.equipment, 'strength'),
   };
 }
 

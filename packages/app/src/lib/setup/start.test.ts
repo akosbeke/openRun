@@ -124,6 +124,9 @@ describe('startOptions with later answers already given', () => {
         sessionsPerWeek: 2,
         availableDays: [],
         legDay: 'withHardRuns',
+        focus: 'running',
+        minutes: 30,
+        equipment: 'gym',
       },
     };
     const options = startOptions(d, '2026-12-10');

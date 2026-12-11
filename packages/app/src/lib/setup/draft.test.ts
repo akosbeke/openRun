@@ -10,13 +10,10 @@ import {
 } from './draft';
 import type { SetupDraft } from './draft';
 
-const PLACEHOLDER = { focus: 'running', minutes: 30, equipment: 'gym' } as const;
-
 const fixture = (id: string): PlanRequest => {
   const f = FIXTURES.find((x) => x.id === id);
   if (!f) throw new Error(`no fixture ${id}`);
-  // The draft has no focus, length or equipment yet; draftToRequest fills a placeholder
-  return { ...f.request, strength: { ...f.request.strength, ...PLACEHOLDER } };
+  return f.request;
 };
 
 const STYLE = { volume: 'progressive', difficulty: 'challenging' } as const;
@@ -49,6 +46,9 @@ const benchmarkDraft: SetupDraft = {
     sessionsPerWeek: 2,
     availableDays: ['wed', 'thu'],
     legDay: 'withHardRuns',
+    focus: 'overall',
+    minutes: 45,
+    equipment: 'gym',
   },
   style: STYLE,
 };
@@ -171,8 +171,38 @@ describe('draftToRequest', () => {
       sessionsPerWeek: 0,
       availableDays: [],
       legDay: 'withHardRuns',
-      ...PLACEHOLDER,
+      focus: 'overall',
+      minutes: 45,
+      equipment: 'gym',
     });
+  });
+
+  it('carries the chosen strength focus, length and equipment', () => {
+    const strength = {
+      ...benchmarkDraft.strength,
+      focus: 'running',
+      minutes: 20,
+      equipment: 'none',
+    } as const;
+    expect(draftToRequest({ ...benchmarkDraft, strength }).strength).toMatchObject({
+      focus: 'running',
+      minutes: 20,
+      equipment: 'none',
+    });
+  });
+
+  it('reports the strength step when a checklist has no equipment', () => {
+    const strength = {
+      mode: 'checklist',
+      sessionsPerWeek: 2,
+      availableDays: ['wed', 'thu'],
+      legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 30,
+    } as const;
+    expect(() => draftToRequest({ ...benchmarkDraft, strength })).toThrow(
+      expect.objectContaining({ step: 'strength' }),
+    );
   });
 
   it('omits a blank race name and a blank injury note', () => {
@@ -280,6 +310,17 @@ describe('requestToDraft', () => {
       },
     };
     expect(draftToRequest(filled)).toEqual(expected);
+  });
+
+  it('restores the strength focus, length and equipment', () => {
+    const base = fixture('benchmark');
+    const strength = { ...base.strength, focus: 'running', minutes: 60, equipment: 'dumbbells' };
+    expect(requestToDraft({ ...base, strength } as PlanRequest).strength).toMatchObject({
+      mode: 'checklist',
+      focus: 'running',
+      minutes: 60,
+      equipment: 'dumbbells',
+    });
   });
 
   it('keeps a second result as the longer one', () => {
