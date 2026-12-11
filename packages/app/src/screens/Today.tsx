@@ -7,6 +7,7 @@ import type {
   Session,
   StrengthSession,
 } from '@openrun/engine';
+import { RunStats } from '../components/RunStats';
 import { StatBlock } from '../components/StatBlock';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WeekStrip } from '../components/WeekStrip';
@@ -19,9 +20,9 @@ import {
   raceSession,
   sessionsOn,
 } from '../lib/dates';
-import { formatAbout, formatDate, formatKm, formatRaceTime } from '../lib/format';
+import { formatDate, formatKm, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
-import { headline, mainPaceText, purposeText, shapeBars, whyTexts } from '../lib/session';
+import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Go } from '../useHashRoute';
 
 const isStrength = (s: Session): s is StrengthSession => s.kind === 'strength';
@@ -30,7 +31,6 @@ const withoutPeriod = (text: string) => text.replace(/\.$/, '');
 
 function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDate }) {
   const purpose = purposeText(run);
-  const pace = mainPaceText(run);
   return (
     <section className="today-day">
       <div className="today-headline">
@@ -38,13 +38,7 @@ function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDat
         {purpose && <p className="today-purpose">{purpose}</p>}
       </div>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
-      <div className="stats">
-        {run.estimatedDistanceM !== undefined && (
-          <StatBlock label="Distance" value={formatKm(run.estimatedDistanceM)} />
-        )}
-        <StatBlock label="Time" value={formatAbout(run.estimatedDurationS)} />
-        {pace && <StatBlock label="Pace" value={pace} />}
-      </div>
+      <RunStats run={run} />
       <div className="today-why">
         <p className="label">Why this session</p>
         {whyTexts(run)

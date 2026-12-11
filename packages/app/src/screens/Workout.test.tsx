@@ -1,0 +1,119 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { explain } from '@openrun/engine';
+import type { IsoDate, RunSession, Session } from '@openrun/engine';
+import { vi } from 'vitest';
+import { raceSession } from '../lib/dates';
+import { formatRaceTime } from '../lib/format';
+import { toHash } from '../lib/route';
+import { fixturePlans } from '../test/plans';
+import { Workout } from './Workout';
+
+const { benchmark } = fixturePlans;
+const sessions: Session[] = benchmark.weeks.flatMap((w) => [...w.sessions]);
+
+function intervals(): RunSession {
+  const s = sessions.find((x) => x.kind === 'run' && x.templateId === 'intervals-1000');
+  if (!s || s.kind !== 'run') throw new Error('expected an intervals-1000 session');
+  return s;
+}
+
+const show = (id: string, date: IsoDate = '2026-12-01') =>
+  render(<Workout plan={benchmark} date={date} go={vi.fn()} id={id} />);
+
+const whyItems = () =>
+  within(screen.getByRole('region', { name: 'Why this session' }))
+    .getAllByRole('listitem')
+    .map((li) => li.textContent);
+
+describe('Workout', () => {
+  it('lists the warm-up, a repeated main set and the cool-down with paces', () => {
+    const s = intervals();
+    show(s.id);
+    for (const title of ['Warm-up', 'Main', 'Cool-down']) {
+      expect(screen.getByRole('heading', { level: 2, name: title })).toBeTruthy();
+    }
+    const repeated = s.blocks.find((b) => b.repeat > 1);
+    if (!repeated) throw new Error('expected a repeated block');
+    expect(screen.getByText(`${repeated.repeat}×`)).toBeTruthy();
+    expect(screen.getAllByText(/\/km$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/km\/h$/)).toBeNull();
+  });
+
+  it('switches paces to speeds on a treadmill', () => {
+    show(intervals().id);
+    const outdoor = screen.getByRole('button', { name: 'Outdoor' });
+    const treadmill = screen.getByRole('button', { name: 'Treadmill' });
+    expect(outdoor.getAttribute('aria-pressed')).toBe('true');
+    expect(treadmill.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(treadmill);
+    expect(treadmill.getAttribute('aria-pressed')).toBe('true');
+    expect(outdoor.getAttribute('aria-pressed')).toBe('false');
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(within(steps).getAllByText(/km\/h$/).length).toBeGreaterThan(0);
+    expect(within(steps).queryByText(/\/km$/)).toBeNull();
+  });
+
+  it('calls recoveries walks on a treadmill', () => {
+    const s = sessions.find(
+      (x) => x.kind === 'run' && x.blocks.some((b) => b.steps.some((st) => st.kind === 'recover')),
+    );
+    if (!s) throw new Error('expected a run with a recover step');
+    show(s.id);
+    const recovers = screen.getAllByText('Recover').length;
+    expect(recovers).toBeGreaterThan(0);
+    const walks = screen.queryAllByText('Walk').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    expect(screen.queryByText('Recover')).toBeNull();
+    expect(screen.getAllByText('Walk')).toHaveLength(walks + recovers);
+  });
+
+  it('names each step’s effort for screen readers', () => {
+    show(intervals().id);
+    expect(screen.getAllByText('Hard').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Easy').length).toBeGreaterThan(0);
+  });
+
+  it('explains the session with every reason exactly once, purpose first', () => {
+    const s = intervals();
+    show(s.id);
+    const purpose = s.why.filter((r) => r.code === 'SESSION_PURPOSE').map(explain);
+    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map(explain);
+    expect(purpose).toHaveLength(1);
+    expect(whyItems()).toEqual([...purpose, ...rest]);
+  });
+
+  it('links back to Today on the session’s date', () => {
+    const s = intervals();
+    show(s.id, '2026-11-23');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(
+      toHash({ name: 'today' }, s.date),
+    );
+  });
+
+  it('says an unknown session is not in the plan and links to Today', () => {
+    show('does-not-exist', '2026-12-03');
+    expect(screen.getByText('This session is not in the current plan.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
+      toHash({ name: 'today' }, '2026-12-03'),
+    );
+  });
+
+  it('shows a strength session’s checklist and each reason once', () => {
+    const s = sessions.find((x) => x.kind === 'strength');
+    if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
+    show(s.id);
+    for (const item of s.checklist) expect(screen.getByText(item)).toBeTruthy();
+    for (const text of s.why.map(explain)) expect(screen.getAllByText(text)).toHaveLength(1);
+  });
+
+  it('shows the race name, date, distance, target time and why', () => {
+    const race = raceSession(benchmark);
+    if (!race) throw new Error('expected a race');
+    show(race.id);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(race.name);
+    expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
+    expect(screen.getByText('10 km')).toBeTruthy();
+    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+    expect(whyItems()).toEqual(race.why.map(explain));
+  });
+});
