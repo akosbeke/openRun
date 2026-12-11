@@ -96,6 +96,14 @@ describe('addTuneUp', () => {
     expect(strengthOn(m, '2027-02-09')).toMatchObject([{ type: 'upper' }]);
   });
 
+  it('two days before, a long run becomes long-easy at 75%', () => {
+    const p = add(marathon, race('2027-02-16', 21097.5));
+    const long = runOn(p, '2027-02-14');
+    expect(long.templateId).toBe('long-easy');
+    near(long.estimatedDurationS, 0.75 * runOn(marathon, '2027-02-14').estimatedDurationS);
+    expect(long.why).toContainEqual(expect.objectContaining({ code: 'TUNE_UP_BEFORE' }));
+  });
+
   it('the day after becomes a plain easy run at 60%, at most 40 minutes, even for a long run', () => {
     const p = add(bench, race('2026-12-11', 5000));
     const after = runOn(p, '2026-12-12');

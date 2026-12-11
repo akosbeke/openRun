@@ -837,6 +837,19 @@ describe('tune-up races', () => {
     expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
   });
 
+  it.each([
+    ['an empty name', { name: '   ' }],
+    ['a name over 60 characters', { name: 'x'.repeat(61) }],
+    ['a non-string name', { name: 5 as unknown as string }],
+    ['a non-finite distance', { distanceM: Number.NaN }],
+    ['a non-finite target time', { targetTimeS: Number.POSITIVE_INFINITY }],
+    ['a non-boolean goal', { goal: 'yes' as unknown as boolean }],
+    ['an id that does not match the date', { id: '2026-12-18-tuneUp-1' }],
+  ])('fails the tuneUp rule for %s', (_, over) => {
+    const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', over));
+    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+  });
+
   it.each([10000, 21097])('fails the tuneUp rule for a distance of %s m', (distanceM) => {
     const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { distanceM }));
     expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });

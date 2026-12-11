@@ -270,6 +270,7 @@ export const EASE_LONG_FACTOR = 0.75;
 export const TUNE_UP_MIN_DAYS_BEFORE_RACE = 14;
 export const TUNE_UP_MIN_GAP_DAYS = 7;
 export const TUNE_UP_MIN_DISTANCE_M = 1000;
+export const TUNE_UP_NAME_MAX_CHARS = 60;
 export const TUNE_UP_SHAKEOUT_S = 1200;
 export const TUNE_UP_DAY_AFTER = { factor: 0.6, capS: 2400 } as const;
 export const TUNE_UP_RECOVERY_DAYS = { upTo10k: 2, longer: 5 } as const;

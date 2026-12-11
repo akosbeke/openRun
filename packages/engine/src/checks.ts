@@ -2,6 +2,7 @@ import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
+import { sessionId } from './steps.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
@@ -14,6 +15,7 @@ import {
   RECOVERY_MAX_EFFORT,
   TAPER_FACTORS,
   TUNE_UP_MIN_GAP_DAYS,
+  TUNE_UP_NAME_MAX_CHARS,
 } from './tables.js';
 import type {
   Adjustment,
@@ -247,6 +249,19 @@ const checkTuneUp: Check = (plan) => {
   for (const { week, session } of tuneUps) {
     if (session.date >= mainRace.session.date) {
       fail('tuneUp', week.index, `tune-up ${session.id} is not before the race`);
+    }
+    const name = typeof session.name === 'string' ? session.name.trim() : '';
+    if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has an invalid name`);
+    }
+    if (typeof session.goal !== 'boolean') {
+      fail('tuneUp', week.index, `tune-up ${session.id} has no goal flag`);
+    }
+    if (session.id !== sessionId(session.date, 'tuneUp', 1)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} does not match its date`);
+    }
+    if (!Number.isFinite(session.distanceM) || !Number.isFinite(session.targetTimeS)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has a non-finite distance or time`);
     }
     if (!(session.targetTimeS > 0)) {
       fail('tuneUp', week.index, `tune-up ${session.id} has no positive target time`);

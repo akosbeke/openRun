@@ -11,6 +11,7 @@ import {
   TUNE_UP_MIN_DAYS_BEFORE_RACE,
   TUNE_UP_MIN_DISTANCE_M,
   TUNE_UP_MIN_GAP_DAYS,
+  TUNE_UP_NAME_MAX_CHARS,
   TUNE_UP_PACE_RANGE_S_PER_KM,
   TUNE_UP_RECOVERY_DAYS,
   TUNE_UP_SHAKEOUT_S,
@@ -33,8 +34,6 @@ export type TuneUp = {
   readonly name: string;
   readonly goalTimeS?: number;
 };
-
-const NAME_MAX = 60;
 
 const weekEnd = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
 const isLowerStrength = (s: StrengthSession): boolean => s.type === 'lower' || s.type === 'full';
@@ -86,8 +85,8 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
   }
   if (typeof race.name !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
   const name = race.name.trim();
-  if (name.length < 1 || name.length > NAME_MAX) {
-    throw new InvalidRequestError('race.name', `must be 1 to ${NAME_MAX} characters`);
+  if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+    throw new InvalidRequestError('race.name', `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
   }
   const { goalTimeS } = race;
   if (goalTimeS !== undefined) {
@@ -147,9 +146,9 @@ export function placeTuneUp(
       );
       return toEasy(plan, s, targetS, reason, { plain: true });
     }
-    if (day === -2) return isHard(s) ? toEasy(plan, s, length, reason) : s;
     const eased = (factor: number): RunSession =>
       toEasy(plan, s, Math.round(factor * length), reason);
+    if (day === -2) return isLongRun(s) ? eased(TUNE_UP_LONG_FACTOR) : isHard(s) ? eased(1) : s;
     if (!protectedWeek(w) && day >= 2 && day <= recoveryDays && isHard(s)) {
       return eased(TUNE_UP_HARD_FACTOR);
     }
