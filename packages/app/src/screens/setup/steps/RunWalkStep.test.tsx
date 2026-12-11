@@ -1,0 +1,32 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('RunWalkStep', () => {
+  it('"Not yet" sets 0 minutes and enables Continue', () => {
+    const { draft } = renderStep('runWalk', { kind: 'runWalk' });
+    expect(isDisabled(continueButton())).toBe(true);
+    press('Not yet We start with short jogs between walks.');
+    expect(draft().runWalk?.minutes).toBe(0);
+    expect(isDisabled(continueButton())).toBe(false);
+  });
+
+  it('sets a common value from its row', () => {
+    const { draft } = renderStep('runWalk', { kind: 'runWalk' });
+    press('10 minutes');
+    expect(draft().runWalk?.minutes).toBe(10);
+    expect(screen.getByRole('button', { name: '10 minutes' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('steps minutes between 0 and 30', () => {
+    const { draft } = renderStep('runWalk', { kind: 'runWalk', runWalk: { minutes: 30 } });
+    expect(
+      (screen.getByRole('button', { name: 'More minutes' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    press('Fewer minutes');
+    expect(draft().runWalk?.minutes).toBe(29);
+  });
+});

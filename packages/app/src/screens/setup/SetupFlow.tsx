@@ -7,7 +7,11 @@ import type { StepProps } from './StepProps';
 import { BaseStep } from './steps/BaseStep';
 import { KindStep } from './steps/KindStep';
 import { RaceStep } from './steps/RaceStep';
+import { FitnessStep } from './steps/FitnessStep';
 import { RecoveryStep } from './steps/RecoveryStep';
+import { RunWalkStep } from './steps/RunWalkStep';
+import { WeekStep } from './steps/WeekStep';
+import { YouStep } from './steps/YouStep';
 
 type StepScreen = { eyebrow: string; title: string; why?: string; Body?: FC<StepProps> };
 
@@ -38,10 +42,30 @@ const SCREENS: Record<SetupStep, StepScreen> = {
     why: 'Longer races need more easy days before hard running comes back.',
     Body: RecoveryStep,
   },
-  you: { eyebrow: 'About you', title: COMING_NEXT },
-  week: { eyebrow: 'Your week', title: COMING_NEXT },
-  fitness: { eyebrow: 'Your fitness', title: COMING_NEXT },
-  runWalk: { eyebrow: 'Start running', title: COMING_NEXT },
+  you: {
+    eyebrow: 'About you',
+    title: 'How do you run now?',
+    why: 'Ability sets how fast the plan builds.',
+    Body: YouStep,
+  },
+  week: {
+    eyebrow: 'Your week',
+    title: 'When can you run?',
+    why: 'We fit runs to the days you have and keep hard days apart.',
+    Body: WeekStep,
+  },
+  fitness: {
+    eyebrow: 'Current fitness',
+    title: 'A recent result?',
+    why: 'Your training paces come from this. A race or a hard solo effort in the last few months.',
+    Body: FitnessStep,
+  },
+  runWalk: {
+    eyebrow: 'Current fitness',
+    title: 'How long can you run without stopping?',
+    why: 'Your first run/walk intervals start from here. Walking breaks are part of the plan.',
+    Body: RunWalkStep,
+  },
   start: { eyebrow: 'Start date', title: COMING_NEXT },
   strength: { eyebrow: 'Strength', title: COMING_NEXT },
   style: { eyebrow: 'Training style', title: COMING_NEXT },

@@ -52,7 +52,7 @@ describe('SetupFlow', () => {
   });
 
   it('shows a placeholder for steps still to come and keeps Continue disabled', () => {
-    renderStep('you', race);
+    renderStep('start', race);
     expect(screen.getByText('Coming next')).toBeTruthy();
     expect(isDisabled(continueButton())).toBe(true);
   });
