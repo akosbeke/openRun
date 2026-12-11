@@ -8,6 +8,7 @@ import type {
   StrengthKind,
   StrengthPlacement,
   StrengthSession,
+  StyleBasis,
 } from './types.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -43,6 +44,17 @@ const PLACEMENT_TEXT: Record<StrengthPlacement, string> = {
   qualityDay: 'shares a hard-run day, the only free day for it',
   restDay: 'sits on a rest day, away from the hard runs',
   easyDay: 'sits on an easy day, away from the hard runs',
+};
+
+const STYLE_TEXT: Record<StyleBasis, string> = {
+  runWalk:
+    'Run/walk plans grow slowly with mostly easy effort, so this style keeps it comfortable.',
+  recovery:
+    'Coming back from a race, steady volume at a comfortable effort lets your body rebuild.',
+  newer: 'You are newer to running, so volume stays steady and the effort comfortable.',
+  injury: 'With an injury history, volume stays steady and the effort comfortable to protect you.',
+  regular: 'You run most weeks, so volume grows steadily with a balanced mix of hard sessions.',
+  experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
@@ -104,6 +116,8 @@ export function explain(reason: Reason): string {
       return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
     case 'RUN_WALK_WEEK':
       return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
+    case 'STYLE_RECOMMENDED':
+      return STYLE_TEXT[reason.params.basis];
     default:
       // A reason read back from a stored plan may carry a code this engine does not know
       throw new InvalidRequestError('reason.code', 'is not a known reason code');

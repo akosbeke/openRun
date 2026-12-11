@@ -162,7 +162,9 @@ export interface ReasonParams {
     readonly to: number;
     readonly week: number;
   };
+  readonly STYLE_RECOMMENDED: { readonly basis: StyleBasis };
 }
+export type StyleBasis = 'runWalk' | 'recovery' | 'newer' | 'injury' | 'regular' | 'experienced';
 export type ReasonCode = keyof ReasonParams;
 // Codes whose params name the week they describe
 export type WeekScopedCode = {

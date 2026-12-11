@@ -45,6 +45,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     params: { fromKm: 4.5, toKm: 7.5, stated: true },
   },
   QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week: 7 } },
+  STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
 };
 
 describe('explain', () => {
@@ -96,6 +97,15 @@ describe('explain', () => {
     } as unknown as Reason;
     expect(() => explain(odd)).toThrow(InvalidRequestError);
   });
+
+  it.each(['runWalk', 'recovery', 'newer', 'injury', 'regular', 'experienced'] as const)(
+    'gives a sentence for the %s style basis',
+    (basis) => {
+      const text = explain({ code: 'STYLE_RECOMMENDED', params: { basis } });
+      expect(text.trim().length).toBeGreaterThan(0);
+      expect(text).not.toContain('undefined');
+    },
+  );
 
   it('counts the loaded weeks before a cutback from the table', () => {
     expect(explain(SAMPLES.CUTBACK_WEEK)).toContain(`${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks`);
