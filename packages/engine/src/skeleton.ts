@@ -14,8 +14,9 @@ import type { UnscopedReason } from './reasons.js';
 import type { Level, PhaseName, Style, Weekday } from './types.js';
 
 export type DayRole = 'long' | 'quality' | 'easy' | 'rest';
-type Role = DayRole | 'race';
-const HARD_ROLES: readonly Role[] = ['long', 'quality', 'race'];
+export type Role = DayRole | 'race';
+export const isHardRole = (role: Role): boolean =>
+  role === 'long' || role === 'quality' || role === 'race';
 
 export interface WeekLayoutInput {
   readonly availableDays: readonly Weekday[];
@@ -117,10 +118,9 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       for (const d of picked) roles[d] = qualityPick.includes(d) ? 'quality' : 'easy';
       for (const [d, role] of forced) roles[d] = role;
 
-      const isHard = (d: Weekday) => HARD_ROLES.includes(roles[d]);
+      const isHard = (d: Weekday) => isHardRole(roles[d]);
       // Across the week edge: no hard Monday after a hard Sunday, unless Monday is fixed
-      const afterHard =
-        input.previousSunday !== undefined && HARD_ROLES.includes(input.previousSunday);
+      const afterHard = input.previousSunday !== undefined && isHardRole(input.previousSunday);
       if (afterHard && isHard('mon') && !forced.has('mon')) continue;
       const hard = WEEKDAYS.filter(isHard).map(index);
       const legal = WEEKDAYS.every((d, i) => {

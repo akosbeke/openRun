@@ -199,6 +199,8 @@ export const ESTIMATED_TIME_TRIAL_WEEKS: readonly number[] = [2, 3];
 // ≈ Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
 export const GROWTH = { steady: 0.05, progressive: 0.08 } as const;
 export const INJURY_GROWTH_REDUCTION = 0.03;
+// Phases whose weeks count as loaded: they grow volume and lead to a cutback.
+export const LOADED_PHASES: readonly PhaseName[] = ['base', 'build', 'peak'];
 // A cutback comes after this many consecutive loaded weeks.
 export const LOADED_WEEKS_BEFORE_CUTBACK = 3;
 // ≈ Cutback week volume relative to the last loaded week; the one before a taper cuts less, and

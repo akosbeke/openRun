@@ -1,14 +1,15 @@
-import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
+import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
+import { isEarlyWeekRace } from './phases.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
   HARD_STEP_EFFORT,
   LEVEL_LIMITS,
+  LOADED_PHASES,
   LOADED_WEEKS_BEFORE_CUTBACK,
   MIN_EASY_RUN_S,
-  PRE_RACE_REST_DAYS,
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
   TAPER_FACTORS,
@@ -45,7 +46,6 @@ export const RULES = [
 ] as const;
 export type Rule = (typeof RULES)[number];
 
-const LOADED_PHASES: readonly PhaseName[] = ['base', 'build', 'peak'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 const PLAN_WIDE = -1;
 
@@ -323,8 +323,7 @@ const checkRunsPerWeek: Check = (plan) => {
 // A race on Monday to Wednesday leaves its week only the race, so that week has no taper factor
 function earlyRaceWeek(plan: Plan): Week | undefined {
   const race = allSessions(plan).find((x) => x.session.kind === 'race');
-  const day = race && WEEKDAYS.indexOf(weekdayOf(race.session.date));
-  return day !== undefined && day <= PRE_RACE_REST_DAYS ? race?.week : undefined;
+  return race && isEarlyWeekRace(race.session.date) ? race.week : undefined;
 }
 
 const checkTaper: Check = (plan) => {

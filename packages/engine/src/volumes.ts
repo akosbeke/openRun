@@ -5,6 +5,7 @@ import {
   GROWTH,
   INJURY_GROWTH_REDUCTION,
   LEVEL_LIMITS,
+  LOADED_PHASES,
   LOADED_WEEKS_BEFORE_CUTBACK,
   LONG_RUN_PEAK_FACTOR,
   LONG_RUN_SHARE_START,
@@ -37,8 +38,6 @@ export interface WeekVolume {
   limitedByRuns?: true; // the run count, not growth or the peak cap, set this week's volume
 }
 
-const LOADED: readonly PhaseName[] = ['base', 'build', 'peak'];
-
 export function volumeCurve(input: VolumeInput): WeekVolume[] {
   const { phases, distance, level, style, injuryHistory, startVolumeS, conversionPace } = input;
   if (phases.some((p) => p === 'leadIn' || p === 'runWalk')) {
@@ -67,7 +66,7 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
   const volumeCap = Math.min(...volumeCaps.filter((c) => c !== undefined));
   const longRunCap = Math.min(...longRunCaps);
 
-  const loadedCount = phases.filter((p) => LOADED.includes(p)).length;
+  const loadedCount = phases.filter((p) => LOADED_PHASES.includes(p)).length;
   const taperLength = phases.filter((p) => p === 'taper').length;
 
   let lastLoaded: WeekVolume | undefined;

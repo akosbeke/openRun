@@ -1,5 +1,6 @@
 import { parseIsoDate, WEEKDAYS } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import { STANDARD_DISTANCES } from './phases.js';
 import {
   AGE_RANGE,
   CONVERSION_PACE_FRACTION,
@@ -31,7 +32,6 @@ import type {
   PlanRequest,
   RaceResult,
   Runner,
-  StandardDistance,
   Style,
   StrengthPrefs,
   Weekday,
@@ -40,8 +40,6 @@ import type {
 import { paceAtFraction, vdotFromResult } from './vdot.js';
 
 type Obj = Record<string, unknown>;
-
-const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
 
 function fail(field: string, message: string): never {
   throw new InvalidRequestError(field, message);

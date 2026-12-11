@@ -5,6 +5,7 @@ import {
   MIN_BUILD_PEAK,
   PEAK_WEEKS,
   PLAN_WEEKS,
+  PRE_RACE_REST_DAYS,
   TAPER_WEEKS,
 } from './tables.js';
 import type {
@@ -19,7 +20,12 @@ import { distanceMetres } from './vdot.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 
-const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
+export const STANDARD_DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
+
+// The race falls on or before the last pre-race rest day of its week, so no run fits before it
+export function isEarlyWeekRace(raceDate: IsoDate): boolean {
+  return WEEKDAYS.indexOf(weekdayOf(raceDate)) <= PRE_RACE_REST_DAYS;
+}
 
 export function planCalendar(
   startDate: IsoDate,

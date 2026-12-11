@@ -3,7 +3,7 @@ import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js'
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
-import { nearestStandard, planCalendar, racePhases } from './phases.js';
+import { isEarlyWeekRace, nearestStandard, planCalendar, racePhases } from './phases.js';
 import { buildProfile } from './profile.js';
 import { inWeek } from './reasons.js';
 import {
@@ -12,8 +12,8 @@ import {
   runWalkStartIndex,
   runWalkWeeksNeeded,
 } from './runwalk.js';
-import { layoutWeek, qualityCount } from './skeleton.js';
-import type { DayRole } from './skeleton.js';
+import { isHardRole, layoutWeek, qualityCount } from './skeleton.js';
+import type { Role } from './skeleton.js';
 import { buildRunSession, easyStepS, sessionId } from './steps.js';
 import type { SessionInput } from './steps.js';
 import { placeStrength } from './strength.js';
@@ -23,6 +23,7 @@ import {
   ESTIMATED_TIME_TRIAL_WEEKS,
   GOAL_ROUNDING,
   LEVEL_LIMITS,
+  LOADED_PHASES,
   LOW_FREQUENCY_MAX_QUALITY,
   LOW_FREQUENCY_RUNS,
   MAX_EASY_RUN_S,
@@ -53,7 +54,6 @@ import type {
   Runner,
   RunSession,
   Session,
-  StandardDistance,
   TemplateId,
   Week,
   Weekday,
@@ -69,7 +69,6 @@ type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
 type BaseRequest = Extract<PlanRequest, { kind: 'base' }>;
 type RecoveryRequest = Extract<PlanRequest, { kind: 'recovery' }>;
-type Role = DayRole | 'race';
 type Roles = Record<Weekday, Role>;
 type PlanPhase = Plan['phases'][number];
 
@@ -85,8 +84,6 @@ export interface WeekFrame {
 const BUILD_PEAK: readonly PhaseName[] = ['build', 'peak'];
 // Quality sessions placed by rule rather than picked by rotation
 const UNROTATED: readonly TemplateId[] = ['time-trial-5k', 'sharpener'];
-const LOADED: readonly PhaseName[] = ['base', 'build', 'peak'];
-const isHard = (role: Role): boolean => role === 'long' || role === 'quality' || role === 'race';
 const dateOf = (weekStart: IsoDate, day: Weekday): IsoDate =>
   addDays(weekStart, WEEKDAYS.indexOf(day));
 
@@ -188,11 +185,6 @@ const maxRuns = (req: PlanRequest): number =>
   req.kind === 'runWalk'
     ? Math.min(req.runner.runsPerWeek, RUN_WALK_MAX_RUNS)
     : req.runner.runsPerWeek;
-
-// The race falls on or before the last pre-race rest day of its week, so no run fits before it
-function isEarlyWeekRace(raceDate: IsoDate): boolean {
-  return WEEKDAYS.indexOf(weekdayOf(raceDate)) <= PRE_RACE_REST_DAYS;
-}
 
 function taperOneWeekEarlier(phases: readonly PlanPhase[]): PlanPhase[] {
   const moved = phases.map((p, i) => {
@@ -330,7 +322,7 @@ export function timeTrialWeek(
     ) {
       candidates.push({ frame, reason: { code: 'TIME_TRIAL_RECALIBRATE' } });
     }
-    if (LOADED.includes(frame.phase) && !cutback) loaded++;
+    if (LOADED_PHASES.includes(frame.phase) && !cutback) loaded++;
   }
   if (candidates.length === 0) return undefined;
   const placed = candidates.find((c) => fits(c.frame));
@@ -408,7 +400,7 @@ function easyDayTemplates(
     const variant = variants[(frame.index - 1) % variants.length];
     if (variant && count > 0) ids[0] = variant;
   } else if (req.kind === 'recovery') {
-    ids.forEach((_, i) => (ids[i] = i % 2 === 0 ? 'recovery-run' : 'easy'));
+    for (let i = 0; i < count; i += 2) ids[i] = 'recovery-run';
     if (isLastWeek && count > 1 && open(RECOVERY_LAST_WEEK_STRIDES)) {
       ids[count - 1] = RECOVERY_LAST_WEEK_STRIDES;
     }
@@ -695,7 +687,7 @@ export function toWeek(
 }
 
 function firstHard(roles: Roles | undefined): Weekday | undefined {
-  return roles && WEEKDAYS.find((d) => isHard(roles[d]));
+  return roles && WEEKDAYS.find((d) => isHardRole(roles[d]));
 }
 
 // The run sessions, strength and lead-in of laid-out weeks
@@ -708,18 +700,16 @@ function buildWeeks(
   { race, ceilingM = Infinity }: { race?: RaceSession; ceilingM?: number } = {},
 ): { weeks: Week[]; runReasons: Reason[]; strengthReasons: Reason[] } {
   const history: History = { quality: [], long: [] };
-  const runReasons: Reason[] = [];
-  const strengthReasons: Reason[] = [];
-
-  const runWeeks = frames.map((frame) => {
-    const result = runSessions(req, profile, frames, frame, timeTrials, history, ceilingM);
-    runReasons.push(...result.reasons);
-    return result;
-  });
+  const runWeeks = frames.map((frame) => ({
+    frame,
+    ...runSessions(req, profile, frames, frame, timeTrials, history, ceilingM),
+  }));
+  const runReasons = runWeeks.flatMap((w) => w.reasons);
   const firstEasyS = runWeeks[0]?.easyS ?? MIN_EASY_RUN_S[req.runner.level];
 
-  const weeks = frames.map((frame, i): Week => {
-    const { sessions: runs, roles } = runWeeks[i] as (typeof runWeeks)[number];
+  const weeks: Week[] = [];
+  const strengthReasons: Reason[] = [];
+  for (const [i, { frame, sessions: runs, roles }] of runWeeks.entries()) {
     // No session at all on the rest days after a race
     const rest = req.kind === 'recovery' ? recoveryRestRoles(req, frame.startDate) : {};
     const strength = placeStrength({
@@ -737,12 +727,14 @@ function buildWeeks(
       weekStart: frame.startDate,
     });
     strengthReasons.push(...strength.reasons.map((r) => inWeek(r, frame.index)));
-    return toWeek(frame.index, frame.startDate, frame.phase, frame.volume?.isCutback ?? false, [
-      ...runs,
-      ...strength.sessions,
-      ...(frame.isRaceWeek && race ? [race] : []),
-    ]);
-  });
+    weeks.push(
+      toWeek(frame.index, frame.startDate, frame.phase, frame.volume?.isCutback ?? false, [
+        ...runs,
+        ...strength.sessions,
+        ...(frame.isRaceWeek && race ? [race] : []),
+      ]),
+    );
+  }
 
   const [firstFrame] = frames;
   if (leadIn && firstFrame) {
@@ -804,10 +796,7 @@ function trialFitter(
 
 function generateRacePlan(req: RaceRequest): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
-  const conversionPace = profile.conversionPace;
-  if (conversionPace === undefined) {
-    throw new InvalidRequestError('profile', 'a race plan needs a conversion pace');
-  }
+  const conversionPace = requireConversionPace(profile);
   const canRun = req.runner.canRunContinuouslyMinutes;
   const runWalkWeeks =
     canRun !== undefined && canRun < RACE_PLAN_CONTINUOUS_MIN
@@ -856,16 +845,17 @@ function generateRacePlan(req: RaceRequest): Plan {
 
   // After run/walk weeks, volume picks up where the last run/walk week left off
   const lastRunWalk = frames[offset - 1];
-  const stated = lastRunWalk
-    ? undefined
-    : statedStartVolume(req.runner, startKm(req), conversionPace, givenKm(req));
-  if (stated) layoutReasons.push(...stated.reasons);
-  const startVolumeS =
-    stated?.startS ??
-    runWalkSessions(req, profile, frames[offset - 1] as WeekFrame).reduce(
+  let startVolumeS: number;
+  if (lastRunWalk) {
+    startVolumeS = runWalkSessions(req, profile, lastRunWalk).reduce(
       (sum, s) => sum + s.estimatedDurationS,
       0,
     );
+  } else {
+    const stated = statedStartVolume(req.runner, startKm(req), conversionPace, givenKm(req));
+    layoutReasons.push(...stated.reasons);
+    startVolumeS = stated.startS;
+  }
   const curve = volumeCurve({
     phases: runningPhases,
     distance: nearestStandard(req.race.distance),
@@ -1086,7 +1076,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
 function generateRecoveryPlan(req: RecoveryRequest): Plan {
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
-  const distance: StandardDistance = nearestStandard(req.recoveringFrom.distance);
+  const distance = nearestStandard(req.recoveringFrom.distance);
   const weeks = RECOVERY_WEEKS[distance];
   const { leadIn, weekStarts } = calendarOf(req.startDate, weeks);
   // Recovery volume is a share of the weekly volume before the race

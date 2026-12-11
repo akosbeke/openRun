@@ -1,6 +1,7 @@
 import { WEEKDAYS, addDays } from './dates.js';
 import type { UnscopedReason } from './reasons.js';
-import type { DayRole } from './skeleton.js';
+import { isHardRole } from './skeleton.js';
+import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import {
   STRENGTH_CHECKLISTS,
@@ -20,8 +21,6 @@ import type {
   Weekday,
 } from './types.js';
 
-type Role = DayRole | 'race';
-
 export interface StrengthInput {
   readonly roles: Record<Weekday, Role>;
   readonly nextWeekFirstHard: Weekday | undefined;
@@ -34,7 +33,6 @@ export interface StrengthInput {
 }
 
 const index = (d: Weekday): number => WEEKDAYS.indexOf(d);
-const isHard = (role: Role): boolean => role === 'long' || role === 'quality' || role === 'race';
 const isLower = (type: StrengthType): boolean => type === 'lower' || type === 'full';
 
 function sessionIntensity(phase: PhaseName, isCutback: boolean): StrengthIntensity {
@@ -62,7 +60,7 @@ export function placeStrength(input: StrengthInput): {
   const reasons: UnscopedReason[] = [];
 
   const daysToNextHard = (day: Weekday): number => {
-    const next = WEEKDAYS.findIndex((d, i) => i > index(day) && isHard(roles[d]));
+    const next = WEEKDAYS.findIndex((d, i) => i > index(day) && isHardRole(roles[d]));
     if (next >= 0) return next - index(day);
     if (input.nextWeekFirstHard) return 7 - index(day) + index(input.nextWeekFirstHard);
     return Infinity;
