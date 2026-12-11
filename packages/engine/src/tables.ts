@@ -241,7 +241,7 @@ export const CHECK_TOLERANCE = {
   taper: 0.05,
   durationS: 1,
 } as const;
-// Run steps at or above this effort must carry a pace or heart-rate target.
+// Steps at or above this effort must carry a pace or heart-rate target.
 export const HARD_STEP_EFFORT = 3;
 // ≈ Recovery-plan volume relative to the pre-race weekly volume.
 export const RECOVERY_FACTOR = 0.45;

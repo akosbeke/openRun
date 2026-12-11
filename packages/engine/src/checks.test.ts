@@ -14,6 +14,7 @@ import type {
   StrengthSession,
   TemplateId,
   HrZones,
+  Step,
   StepTarget,
   Week,
 } from './types.js';
@@ -510,11 +511,16 @@ describe('checkPlan', () => {
       { min: 150, max: 160 },
       { min: 160, max: 180 },
     ];
-    const withStep = (plan: Plan, templateId: TemplateId, target: StepTarget): Plan => {
+    const withStep = (
+      plan: Plan,
+      templateId: TemplateId,
+      target: StepTarget,
+      kind: Step['kind'] = 'run',
+    ): Plan => {
       const session = run('2026-12-10', templateId, 1500);
       return swapSession(plan, 2, '2026-12-10-run-0', {
         ...session,
-        blocks: [{ repeat: 1, steps: [{ kind: 'run', goal: { type: 'open' }, target }] }],
+        blocks: [{ repeat: 1, steps: [{ kind, goal: { type: 'open' }, target }] }],
       });
     };
     const withProfile = (plan: Plan, profile: Plan['profile']): Plan => ({ ...plan, profile });
@@ -542,6 +548,19 @@ describe('checkPlan', () => {
         planBy: 'distance',
       });
       expect(() => checkPlan(plan)).not.toThrow();
+    });
+
+    it.each(['walk', 'recover'] as const)('requires a target on a hard %s step too', (kind) => {
+      const plan = withStep(buildPlan(), 'intervals-1000', { effort: 4 }, kind);
+      expect(failure(plan).rule).toBe('hardStepTargets');
+    });
+
+    it.each([
+      ['inverted', { fast: 270, slow: 250 }],
+      ['empty', { fast: 260, slow: 260 }],
+    ])('rejects an %s pace window', (_name, pace) => {
+      const plan = withStep(buildPlan(), 'intervals-1000', { effort: 5, pace });
+      expect(failure(plan).rule).toBe('hardStepTargets');
     });
 
     it('rejects an effort-only step when the profile has heart-rate zones but no paces', () => {

@@ -384,9 +384,11 @@ const checkHardStepTargets: Check = (plan) => {
     if (!isRun(session)) continue;
     const template = getTemplate(session.templateId);
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
-    for (const step of stepsOf(session)) {
-      const { target } = step;
-      if (step.kind !== 'run' || target.effort < HARD_STEP_EFFORT) continue;
+    for (const { target } of stepsOf(session)) {
+      if (target.pace && !(target.pace.fast < target.pace.slow)) {
+        fail('hardStepTargets', week.index, `step in ${session.id} has an empty pace window`);
+      }
+      if (target.effort < HARD_STEP_EFFORT) continue;
       const hasTarget = target.pace !== undefined || target.hrZone !== undefined;
       const targetRequired = (paces ?? hrZones) !== undefined && !(effortOnly && !hrZones);
       if (!hasTarget && targetRequired) {
