@@ -15,6 +15,7 @@ import {
   TAPER_FACTORS,
 } from './tables.js';
 import type {
+  Adjustment,
   IsoDate,
   PhaseName,
   Plan,
@@ -44,9 +45,11 @@ export const RULES = [
   'uniqueIds',
   'qualityFlag',
   'recoveryEffort',
+  'adjustment',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
+const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'return'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
@@ -113,6 +116,14 @@ const checkDates: Check = (plan) => {
       previous = s;
     }
   });
+};
+
+const checkAdjustment: Check = (plan) => {
+  for (const w of plan.weeks) {
+    if (w.adjustment !== undefined && !ADJUSTMENTS.includes(w.adjustment)) {
+      fail('adjustment', w.index, `unknown adjustment ${JSON.stringify(w.adjustment)}`);
+    }
+  }
 };
 
 const checkPhaseTiling: Check = (plan) => {
@@ -220,7 +231,9 @@ const checkGrowth: Check = (plan) => {
     if (previous) {
       // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
       const from = previous.index;
-      const gap = plan.weeks.some((a) => a.adjustment && a.index > from && a.index < w.index)
+      const gap = plan.weeks.some(
+        (a) => a.adjustment !== undefined && a.index > from && a.index < w.index,
+      )
         ? w.index - from
         : 1;
       const limitS = previous.plannedDurationS * (1 + maxGrowth + CHECK_TOLERANCE.growth) ** gap;
@@ -249,7 +262,7 @@ const checkCutback: Check = (plan) => {
 const checkLongRunShare: Check = (plan) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
   for (const w of plan.weeks) {
-    if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment) continue;
+    if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     for (const s of runsOf(w).filter(isLong)) {
       // Least favourable rounding: the long run rounded up, every other run rounded down
@@ -411,7 +424,7 @@ const checkTaper: Check = (plan) => {
   const ref = reference.plannedDurationS;
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
-    if (w.adjustment) return;
+    if (w.adjustment !== undefined) return;
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
@@ -477,6 +490,7 @@ const checkHardStepTargets: Check = (plan) => {
 };
 
 const CHECKS: Record<Rule, Check> = {
+  adjustment: checkAdjustment,
   dates: checkDates,
   phaseTiling: checkPhaseTiling,
   plannedDuration: checkPlannedDuration,

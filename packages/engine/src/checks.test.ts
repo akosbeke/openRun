@@ -234,6 +234,8 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
       runner: { ...baseRequest.runner, runsPerWeek: 3 },
     }),
   taper: (p) => scaleWeek(p, 4, 1.3),
+  adjustment: (p) =>
+    mapWeek(p, 2, (w) => ({ ...w, adjustment: 'x' as NonNullable<Week['adjustment']> })),
   hardStepTargets: (p) => {
     const tempo = run('2026-12-10', 'intervals-1000', 1500);
     return swapSession(p, 2, tempo.id, {
@@ -597,6 +599,14 @@ describe('checkPlan', () => {
       );
       const phases = [{ name: 'taper' as const, startWeek: 1, endWeek: 4 }];
       expect(failure({ ...long, phases })).toMatchObject({ rule: 'taper', weekIndex: 1 });
+    });
+
+    it.each([null, 'x'])('an adjustment of %s fails', (value) => {
+      const odd = mapWeek(buildPlan(), 2, (w) => ({
+        ...w,
+        adjustment: value as unknown as NonNullable<Week['adjustment']>,
+      }));
+      expect(failure(odd)).toMatchObject({ rule: 'adjustment', weekIndex: 2 });
     });
 
     it('an adjusted week is exempt from long-run share', () => {
