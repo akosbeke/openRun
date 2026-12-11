@@ -82,6 +82,35 @@ function errorOf(fn: () => unknown): unknown {
   throw new Error('expected a throw');
 }
 
+// A plan whose week `index` no longer adds up, as a corrupted stored plan might
+function broken(plan: Plan, index: number): Plan {
+  return {
+    ...plan,
+    weeks: plan.weeks.map((w) =>
+      w.index === index ? { ...w, plannedDurationS: w.plannedDurationS + 600 } : w,
+    ),
+  };
+}
+
+describe('an operation on a plan that fails its checks', () => {
+  const runWalk = generatePlan(runWalkRequest());
+  const base = generatePlan(baseRequest());
+  it.each([
+    ['regenerateFrom', () => regenerateFrom(broken(benchPlan, 2), '2026-12-21', {})],
+    [
+      'recalibrate',
+      () => recalibrate(broken(benchPlan, 2), { distanceM: 5000, timeS: 1410, date: '2026-12-17' }),
+    ],
+    ['repeatWeek', () => repeatWeek(broken(runWalk, 3), 2)],
+    ['extendPlan', () => extendPlan(broken(base, 3))],
+  ])('%s rejects the plan before using it', (_name, op) => {
+    const e = errorOf(op);
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('plan');
+    expect((e as Error).message).toMatch(/plannedDuration/);
+  });
+});
+
 describe('diffPlans', () => {
   it('finds no change between a plan and itself', () => {
     expect(diffPlans(benchPlan, benchPlan).days).toEqual([]);
@@ -212,7 +241,7 @@ describe('recalibrate', () => {
   it('extends a recalibrated open-ended base plan', () => {
     const base = generatePlan(baseRequest());
     const { proposed: recal } = recalibrate(base, { ...result, timeS: 1900 });
-    const extended = extendPlan(recal);
+    const extended = extendPlan(recal).proposed;
     expect(extended.weeks.slice(0, recal.weeks.length)).toEqual(recal.weeks);
     expect(() => checkPlan(extended)).not.toThrow();
   });
@@ -336,23 +365,34 @@ describe('repeatWeek', () => {
 describe('extendPlan', () => {
   it('adds four weeks to an open-ended base plan and keeps the first twelve', () => {
     const plan = generatePlan(baseRequest());
-    const extended = extendPlan(plan);
+    const extended = extendPlan(plan).proposed;
     expect(extended.weeks.filter((w) => w.index >= 1)).toHaveLength(16);
     expect(extended.weeks.slice(0, plan.weeks.length)).toEqual(plan.weeks);
     expect(extended.phases).toEqual([{ name: 'base', startWeek: 1, endWeek: 16 }]);
-    expect(extendPlan(extended).weeks.filter((w) => w.index >= 1)).toHaveLength(20);
+    expect(extendPlan(extended).proposed.weeks.filter((w) => w.index >= 1)).toHaveLength(20);
+  });
+
+  it('proposes the added weeks as a diff for the runner to confirm', () => {
+    const plan = generatePlan(baseRequest());
+    const { proposed, diff } = extendPlan(plan);
+    const firstAdded = week(proposed, 13).startDate;
+    expect(diff).toEqual(diffPlans(plan, proposed));
+    expect(diff.days.length).toBeGreaterThan(0);
+    expect(diff.days.every((d) => d.date >= firstAdded && d.before.length === 0)).toBe(true);
   });
 
   it('keeps the warnings of the kept weeks', () => {
     const plan = generatePlan(baseRequest());
-    const extended = extendPlan(plan);
+    const extended = extendPlan(plan).proposed;
     const kept = (w: number) => w <= 12;
     expect(scopedWarnings(extended, kept)).toEqual(scopedWarnings(plan, kept));
   });
 
   it('goes by the request, not the openEnded flag', () => {
     const open = generatePlan(baseRequest());
-    expect(extendPlan({ ...open, openEnded: false }).weeks.length).toBe(open.weeks.length + 4);
+    expect(extendPlan({ ...open, openEnded: false }).proposed.weeks.length).toBe(
+      open.weeks.length + 4,
+    );
     const fixed = generatePlan(baseRequest(8));
     const e = errorOf(() => extendPlan({ ...fixed, openEnded: true }));
     expect((e as InvalidRequestError).field).toBe('kind');
@@ -360,7 +400,7 @@ describe('extendPlan', () => {
 
   it('stops at the longest base plan', () => {
     let plan = generatePlan(baseRequest());
-    for (let i = 0; i < 10; i++) plan = extendPlan(plan);
+    for (let i = 0; i < 10; i++) plan = extendPlan(plan).proposed;
     expect(plan.weeks.filter((w) => w.index >= 1)).toHaveLength(52);
     const e = errorOf(() => extendPlan(plan));
     expect(e).toBeInstanceOf(InvalidRequestError);
@@ -464,7 +504,7 @@ describe('operations over generated plans', () => {
     expect(refused, name).toBeInstanceOf(InvalidRequestError);
     expect((refused as InvalidRequestError).field, name).toBe('fitness');
     if (plan.openEnded) {
-      assertOk(name, 'extendPlan', () => extendPlan(extendPlan(plan)));
+      assertOk(name, 'extendPlan', () => extendPlan(extendPlan(plan).proposed).proposed);
     }
   });
 });

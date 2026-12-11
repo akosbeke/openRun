@@ -1,6 +1,6 @@
 import { checkPlan } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon, toWeek } from './generate.js';
 import { buildProfile } from './profile.js';
 import { weekOfReason } from './reasons.js';
@@ -56,6 +56,16 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
       .map((date) => ({ date, before: was.get(date) ?? [], after: now.get(date) ?? [] }))
       .filter((d) => !deepEqual(withoutWhy(d.before), withoutWhy(d.after))),
   };
+}
+
+// A stored plan is input like any other: one that fails its own checks is rejected before use
+function checkedInput(plan: Plan): void {
+  try {
+    checkPlan(plan);
+  } catch (e) {
+    if (e instanceof PlanInvariantError) throw new InvalidRequestError('plan', e.message);
+    throw e;
+  }
 }
 
 const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
@@ -122,6 +132,7 @@ export function regenerateFrom(
   fromDate: IsoDate,
   changes: { readonly fitness?: Fitness },
 ): Plan {
+  checkedInput(plan);
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
   }
@@ -170,6 +181,7 @@ function validatedFitness(request: PlanRequest, result: RaceResult): Fitness {
 }
 
 export function recalibrate(plan: Plan, result: RaceResult): Proposal {
+  checkedInput(plan);
   if (plan.request.kind === 'runWalk') {
     throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
   }
@@ -213,6 +225,7 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 }
 
 export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
+  checkedInput(plan);
   if (plan.request.kind !== 'runWalk') {
     throw new InvalidRequestError('kind', 'only a run/walk plan can repeat a week');
   }
@@ -238,7 +251,8 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   return { proposed, diff: diffPlans(plan, proposed) };
 }
 
-export function extendPlan(plan: Plan): Plan {
+export function extendPlan(plan: Plan): Proposal {
+  checkedInput(plan);
   const request = validateRequest(plan.request);
   if (request.kind !== 'base' || request.base.weeks !== undefined) {
     throw new InvalidRequestError('kind', 'only an open-ended base plan can be extended');
@@ -256,5 +270,5 @@ export function extendPlan(plan: Plan): Plan {
     warnings: mergeWarnings(plan, longer, (week) => week <= current),
   };
   checkPlan(extended);
-  return extended;
+  return { proposed: extended, diff: diffPlans(plan, extended) };
 }
