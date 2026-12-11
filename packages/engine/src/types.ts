@@ -271,7 +271,6 @@ export interface StrengthSession {
   readonly intensity: 'light' | 'moderate' | 'heavy';
   readonly minutes: StrengthMinutes;
   readonly slot: 'A' | 'B';
-  readonly checklist: readonly string[];
   readonly why: readonly Reason[];
   readonly movedFrom?: IsoDate;
 }

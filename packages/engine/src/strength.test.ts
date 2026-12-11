@@ -1,6 +1,5 @@
 import type { DayRole } from './skeleton.js';
 import { placeStrength } from './strength.js';
-import { STRENGTH_CHECKLISTS } from './tables.js';
 import type { PhaseName, StrengthPrefs, Weekday } from './types.js';
 
 type Roles = Record<Weekday, DayRole | 'race'>;
@@ -76,12 +75,16 @@ describe('placeStrength', () => {
     expect(reasons).toEqual([]);
   });
 
-  it('builds ids, checklist and placement reason from the tables', () => {
+  it('builds ids, length, slot and placement reason from the tables', () => {
     const { sessions } = run({});
     const lower = sessions[1];
     expect(lower?.id).toBe('2026-12-10-strength-1');
-    expect(lower?.checklist).toEqual(STRENGTH_CHECKLISTS.lower.moderate);
-    expect(lower?.checklist).toContain('Squat 3×8');
+    expect([lower?.type, lower?.intensity, lower?.minutes, lower?.slot]).toEqual([
+      'lower',
+      'moderate',
+      45,
+      'A',
+    ]);
     expect(lower?.why).toEqual([
       { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'withHardRun' } },
     ]);

@@ -1,11 +1,17 @@
-import type { StrengthSession } from '@openrun/engine';
-import { whyTexts } from '../lib/session';
+import type { StrengthItem, StrengthSession } from '@openrun/engine';
+import { strengthItemText, whyTexts } from '../lib/session';
 
-export function StrengthBlock({ session }: { session: StrengthSession }) {
+export function StrengthBlock({
+  session,
+  items,
+}: {
+  session: StrengthSession;
+  items: readonly StrengthItem[];
+}) {
   return (
     <section>
       <p className="label">
-        Strength · {session.type} · {session.intensity}
+        Strength · {session.type} · {session.intensity} · {session.minutes} min
       </p>
       {whyTexts(session).map((text) => (
         <p key={text} className="body">
@@ -13,9 +19,10 @@ export function StrengthBlock({ session }: { session: StrengthSession }) {
         </p>
       ))}
       <ul className="checklist">
-        {session.checklist.map((item, i) => (
-          <li key={i} className="body">
-            {item}
+        <li className="body">Warm up: 5 min easy cardio and leg swings.</li>
+        {items.map((item) => (
+          <li key={item.exerciseId} className="body">
+            {strengthItemText(item)}
           </li>
         ))}
       </ul>

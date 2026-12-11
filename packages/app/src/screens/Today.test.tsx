@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
+import { generatePlan, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import {
@@ -11,7 +11,7 @@ import {
   sessionsOn,
 } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
-import { headline } from '../lib/session';
+import { headline, strengthItemText } from '../lib/session';
 import { toHash } from '../lib/route';
 import { fixturePlans } from '../test/plans';
 import { Today } from './Today';
@@ -85,6 +85,16 @@ describe('Today', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength, upper body.');
     expect(screen.getByText(/^Strength · upper/)).toBeTruthy();
     expect(screen.queryByText(/^Rest\./)).toBeNull();
+  });
+
+  it('lists the derived strength items and the session length', () => {
+    show('2026-11-25');
+    const s = sessionsOn(benchmark, '2026-11-25').find((x) => x.kind === 'strength');
+    if (!s || s.kind !== 'strength') throw new Error('expected strength on 2026-11-25');
+    for (const item of strengthChecklist(benchmark, s.id)) {
+      expect(screen.getByText(strengthItemText(item))).toBeTruthy();
+    }
+    expect(screen.getByText(new RegExp(`${s.minutes} min$`))).toBeTruthy();
   });
 
   it('links each strength session to its detail page', () => {

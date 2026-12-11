@@ -4,7 +4,6 @@ import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import {
-  STRENGTH_CHECKLISTS,
   STRENGTH_CORE_ONLY_PHASES,
   STRENGTH_DOWNGRADED_MINUTES,
   STRENGTH_INTENSITY_BY_PHASE,
@@ -65,7 +64,6 @@ export function strengthSession(
     intensity,
     minutes,
     slot,
-    checklist: STRENGTH_CHECKLISTS[type][intensity],
     why,
   };
 }

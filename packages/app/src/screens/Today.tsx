@@ -8,6 +8,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import { strengthChecklist } from '@openrun/engine';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { StrengthBlock } from '../components/StrengthBlock';
@@ -114,7 +115,7 @@ function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
       {strength.map((s) => (
         <div key={s.id} className="today-strength">
-          <StrengthBlock session={s} />
+          <StrengthBlock session={s} items={strengthChecklist(plan, s.id)} />
           <a className="today-link" href={toHash({ name: 'workout', id: s.id }, date)}>
             Details
           </a>

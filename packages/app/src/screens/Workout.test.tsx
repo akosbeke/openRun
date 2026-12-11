@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { easeOff, explain, generatePlan } from '@openrun/engine';
+import { easeOff, explain, generatePlan, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
+import { strengthItemText } from '../lib/session';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
 
@@ -147,11 +148,15 @@ describe('Workout', () => {
     );
   });
 
-  it('shows a strength session’s checklist and each reason once', () => {
+  it('shows a strength session’s derived list, warm-up, length and each reason once', () => {
     const s = sessions.find((x) => x.kind === 'strength');
     if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
     show(s.id);
-    for (const item of s.checklist) expect(screen.getByText(item)).toBeTruthy();
+    for (const item of strengthChecklist(benchmark, s.id)) {
+      expect(screen.getByText(strengthItemText(item))).toBeTruthy();
+    }
+    expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${s.minutes} min$`))).toBeTruthy();
     for (const text of s.why.map(explain)) expect(screen.getAllByText(text)).toHaveLength(1);
   });
 

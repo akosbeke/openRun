@@ -16,7 +16,7 @@ import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { recalibrate } from './operations.js';
 import { buildRunSession } from './steps.js';
-import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
+import { MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -174,7 +174,6 @@ describe('easedStrength', () => {
       intensity,
       minutes: 60,
       slot: 'B',
-      checklist: [],
       why: [],
       movedFrom: '2026-12-08',
     }) satisfies StrengthSession;
@@ -207,10 +206,9 @@ describe('easedStrength', () => {
     ['full', 'moderate', 'core'],
     ['core', 'moderate', 'core'],
     ['upper', 'heavy', 'upper'],
-  ] as const)('eases %s %s to light %s with the matching checklist', (type, intensity, want) => {
+  ] as const)('eases %s %s to light %s ', (type, intensity, want) => {
     const out = easedStrength(strength(type, intensity), reason);
     expect([out.type, out.intensity]).toEqual([want, 'light']);
-    expect(out.checklist).toEqual(STRENGTH_CHECKLISTS[want].light);
   });
 });
 
