@@ -24,6 +24,10 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
   const you = draft.you ?? {};
   const set = <K extends keyof typeof you>(key: K, value: (typeof you)[K] | undefined) =>
     update({ you: setAnswer(you, key, value) });
+  // The style recommendation depends on these two answers, so a change asks for the style again
+  const setBasis = <K extends 'level' | 'injuryHistory'>(key: K, value: (typeof you)[K]) => {
+    if (you[key] !== value) update({ you: setAnswer(you, key, value), style: undefined });
+  };
 
   return (
     <div className="setup-fields">
@@ -35,7 +39,7 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
             label={label}
             detail={detail}
             selected={you.level === level}
-            onSelect={() => set('level', level)}
+            onSelect={() => setBasis('level', level)}
           />
         ))}
       </ChoiceGroup>
@@ -46,13 +50,13 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
           variant="chip"
           label="No"
           selected={you.injuryHistory === false}
-          onSelect={() => set('injuryHistory', false)}
+          onSelect={() => setBasis('injuryHistory', false)}
         />
         <ChoiceRow
           variant="chip"
           label="Yes"
           selected={you.injuryHistory === true}
-          onSelect={() => set('injuryHistory', true)}
+          onSelect={() => setBasis('injuryHistory', true)}
         />
       </ChoiceGroup>
       {you.injuryHistory === true && (

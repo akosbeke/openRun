@@ -43,4 +43,26 @@ describe('YouStep', () => {
     press('No');
     expect(draft().you?.injuryNotes).toBe('shin');
   });
+
+  it('keeps the stored style for the same answers and clears it when the level changes', () => {
+    const style = { volume: 'progressive', difficulty: 'challenging' } as const;
+    const you = { level: 3, injuryHistory: false } as const;
+    const { draft } = renderStep('you', { kind: 'race', you, style });
+    press('Regular You run most weeks and can do 5 km comfortably.');
+    press('No');
+    expect(draft().style).toEqual(style);
+    press('Advanced You regularly run 10 km+ and do some structured sessions.');
+    expect(draft().style).toBeUndefined();
+  });
+
+  it('clears the stored style when the injury answer changes', () => {
+    const style = { volume: 'progressive', difficulty: 'challenging' } as const;
+    const { draft } = renderStep('you', {
+      kind: 'race',
+      you: { level: 3, injuryHistory: false },
+      style,
+    });
+    press('Yes');
+    expect(draft().style).toBeUndefined();
+  });
 });

@@ -32,4 +32,13 @@ describe('KindStep', () => {
     fireEvent.click(kindRow(/Recover/));
     expect(draft()).toMatchObject({ kind: 'recovery', race });
   });
+
+  it('clears the stored style when the kind changes, so the style step recommends again', () => {
+    const style = { volume: 'progressive', difficulty: 'challenging' } as const;
+    const { draft } = renderStep('kind', { kind: 'race', style });
+    fireEvent.click(kindRow(/Train for a race/));
+    expect(draft().style).toEqual(style);
+    fireEvent.click(kindRow(/Build a base/));
+    expect(draft().style).toBeUndefined();
+  });
 });

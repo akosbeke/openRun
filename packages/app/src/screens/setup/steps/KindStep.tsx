@@ -18,7 +18,8 @@ const KINDS: readonly { kind: PlanKind; label: string; detail: string }[] = [
   { kind: 'recovery', label: 'Recover', detail: 'Calm, easy weeks after a race.' },
 ];
 
-// Other kinds' answers stay in the draft; the setup lib ignores answers off the chosen path
+// Other kinds' answers stay in the draft; the setup lib ignores answers off the chosen path.
+// The style is cleared because its recommendation depends on the kind.
 export const KindStep: FC<StepProps> = ({ draft, update }) => (
   <div className="choice-list">
     {KINDS.map(({ kind, label, detail }) => (
@@ -27,7 +28,9 @@ export const KindStep: FC<StepProps> = ({ draft, update }) => (
         label={label}
         detail={detail}
         selected={draft.kind === kind}
-        onSelect={() => update({ kind })}
+        onSelect={() => {
+          if (kind !== draft.kind) update({ kind, style: undefined });
+        }}
       />
     ))}
   </div>
