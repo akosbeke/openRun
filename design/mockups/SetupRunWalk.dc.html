@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Setup, run/walk fitness</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
+    <a href="SetupWeek.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div role="progressbar" aria-label="Step 5 of 9" aria-valuemin="1" aria-valuemax="9" aria-valuenow="5" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 55.5%; height: 2px; background: #1C1B18"></div></div>
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">CURRENT FITNESS</div>
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">How long can you run without stopping?</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">Your first run/walk intervals start from here. Walking breaks are part of the plan.</p>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Minutes, at an easy pace</span>
+    <div style="display: flex; align-items: center; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF">
+      <button aria-label="Fewer minutes" onClick="{{ fewer }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">−</button>
+      <span style="width: 40px; text-align: center; font: 500 20px 'IBM Plex Mono', monospace">{{ minutes }}</span>
+      <button aria-label="More minutes" onClick="{{ more }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">+</button>
+    </div>
+  </div>
+
+  <div role="radiogroup" aria-label="Common answers" style="padding: 20px 20px 0; display: flex; flex-direction: column">
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+      <button role="radio" aria-checked="{{ r.checked }}" onClick="{{ r.pick }}" style="{{ r.style }}">
+        <span style="{{ r.dot }}"></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 500">{{ r.title }}</span>
+          <sc-if value="{{ r.hasDesc }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; line-height: 18px; color: #5F5B53">{{ r.desc }}</span></sc-if>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
+    <a href="SetupStart.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const minutes = (this.state && this.state.minutes) ?? 0;
+const dot = (on) => 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid #1C1B18' : 'border: 1.5px solid #9A958B');
+const rows = [
+{ value: 0, title: 'Not yet', desc: 'We start with short jogs between walks.' },
+{ value: 1, title: '1 minute' },
+{ value: 5, title: '5 minutes' },
+{ value: 10, title: '10 minutes' },
+{ value: 20, title: '20 minutes' }
+];
+return {
+minutes: minutes,
+fewer: () => this.setState({ minutes: Math.max(0, minutes - 1) }),
+more: () => this.setState({ minutes: Math.min(30, minutes + 1) }),
+rows: rows.map((r, i) => ({
+...r,
+hasDesc: !!r.desc,
+desc: r.desc || '',
+checked: r.value === minutes ? 'true' : 'false',
+dot: dot(r.value === minutes),
+pick: () => this.setState({ minutes: r.value }),
+style: 'display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid #E3DED4; ' + (i === rows.length - 1 ? 'border-bottom: 1px solid #E3DED4; ' : '') + 'background: transparent; font-family: Inter, sans-serif; color: #1C1B18; cursor: pointer; text-align: left'
+}))
+};
+}
+}
+</script>
+</body>
+</html>

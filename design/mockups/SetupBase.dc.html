@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Setup 2, base</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
+    <a href="Onboard1.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div role="progressbar" aria-label="Step 2 of 9" aria-valuemin="1" aria-valuemax="9" aria-valuenow="2" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 22.2%; height: 2px; background: #1C1B18"></div></div>
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">BUILD A BASE</div>
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">How much, for how long?</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">Weekly distance builds up to your ceiling, then holds there.</p>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Weekly ceiling, km</span>
+    <div style="display: flex; align-items: center; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF">
+      <button aria-label="Lower ceiling" onClick="{{ fewer }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">−</button>
+      <span style="width: 48px; text-align: center; font: 500 20px 'IBM Plex Mono', monospace">{{ ceiling }}</span>
+      <button aria-label="Higher ceiling" onClick="{{ more }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">+</button>
+    </div>
+  </div>
+
+  <div role="radiogroup" aria-label="Length" style="padding: 24px 20px 0; display: flex; flex-direction: column">
+    <div style="font-size: 13px; font-weight: 500; color: #5F5B53; padding-bottom: 6px">Length</div>
+    <sc-for list="{{ lengths }}" as="r" hint-placeholder-count="4">
+      <button role="radio" aria-checked="{{ r.checked }}" onClick="{{ r.pick }}" style="{{ r.style }}">
+        <span style="{{ r.dot }}"></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 500">{{ r.title }}</span>
+          <sc-if value="{{ r.hasDesc }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; line-height: 18px; color: #5F5B53">{{ r.desc }}</span></sc-if>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
+    <a href="SetupYou.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const ceiling = st.ceiling ?? 40;
+const length = st.length || '12';
+const dot = (on) => 'flex: none; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; ' + (on ? 'border: 6px solid #1C1B18' : 'border: 1.5px solid #9A958B');
+const lengths = [
+{ id: '8', title: '8 weeks' },
+{ id: '12', title: '12 weeks' },
+{ id: '16', title: '16 weeks' },
+{ id: 'open', title: 'Open-ended', desc: 'Keeps going until you start another plan.' }
+];
+return {
+ceiling: ceiling,
+fewer: () => this.setState({ ceiling: Math.max(10, ceiling - 5) }),
+more: () => this.setState({ ceiling: Math.min(150, ceiling + 5) }),
+lengths: lengths.map((r, i) => ({
+...r,
+hasDesc: !!r.desc,
+desc: r.desc || '',
+checked: r.id === length ? 'true' : 'false',
+dot: dot(r.id === length),
+pick: () => this.setState({ length: r.id }),
+style: 'display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid #E3DED4; ' + (i === lengths.length - 1 ? 'border-bottom: 1px solid #E3DED4; ' : '') + 'background: transparent; font-family: Inter, sans-serif; color: #1C1B18; cursor: pointer; text-align: left'
+}))
+};
+}
+}
+</script>
+</body>
+</html>

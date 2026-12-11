@@ -19,7 +19,7 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
 
   <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
     <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent; opacity: 0.3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div role="progressbar" aria-label="Step 1 of 6" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 16.6%; height: 2px; background: #1C1B18"></div></div>
+    <div role="progressbar" aria-label="Step 1 of 9" aria-valuemin="1" aria-valuemax="9" aria-valuenow="1" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 11.1%; height: 2px; background: #1C1B18"></div></div>
     <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
@@ -30,7 +30,7 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
   </div>
 
   <div style="padding: 28px 20px 0; display: flex; flex-direction: column; gap: 10px">
-    <sc-for list="{{ options }}" as="o" hint-placeholder-count="3">
+    <sc-for list="{{ options }}" as="o" hint-placeholder-count="4">
       <button onClick="{{ o.pick }}" aria-pressed="{{ o.pressed }}" style="{{ o.style }}">
         <span style="display: flex; flex-direction: column; gap: 4px; flex: 1; text-align: left">
           <span style="font-size: 18px; font-weight: 600">{{ o.title }}</span>
@@ -41,10 +41,8 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
     </sc-for>
   </div>
 
-  <p style="margin: 20px 20px 0; font-size: 14px; line-height: 20px; color: #5F5B53">You’re mid-plan for the Powerade Frost 10K (24 Jan). A new plan will queue after it.</p>
-
   <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
-    <a href="Onboard2.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
+    <a href="{{ next }}" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
   </div>
 </div>
 </x-dc>
@@ -53,11 +51,13 @@ class Component extends DCLogic {
 renderVals() {
 const sel = (this.state && this.state.sel) || 'race';
 const list = [
-{ id: 'race', title: 'Train for a race', desc: 'A date and a distance to aim for.' },
-{ id: 'base', title: 'Build a base', desc: 'Mostly easy running, no race. Good between goals.' },
-{ id: 'recover', title: 'Recover', desc: 'Two to four calm weeks after a race or a break.' }
+{ id: 'race', title: 'Train for a race', desc: 'A date and a distance to aim for.', href: 'Onboard2.dc.html' },
+{ id: 'runWalk', title: 'Start running', desc: 'Run/walk intervals until you can run 30 minutes.', href: 'SetupYou.dc.html' },
+{ id: 'base', title: 'Build a base', desc: 'Mostly easy running, no race. Good between goals.', href: 'SetupBase.dc.html' },
+{ id: 'recovery', title: 'Recover', desc: 'Calm, easy weeks after a race.', href: 'SetupRecovery.dc.html' }
 ];
 return {
+next: list.find((o) => o.id === sel).href,
 options: list.map((o) => {
 const on = o.id === sel;
 return {

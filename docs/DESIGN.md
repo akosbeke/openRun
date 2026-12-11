@@ -234,7 +234,7 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
   (server mode only).
 
 ### Plan setup (onboarding)
-- **One question per screen,** with large type and a thin progress line at the top.
+- **One topic per screen,** with large type and a thin progress line at the top.
 - **Answers are big, tappable rows,** not a form.
 - **Each screen has one sentence of why it's asked** (e.g. injury history: "We'll ramp more
   gently and keep more easy days").

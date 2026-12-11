@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>openRun · Setup 4, current fitness</title>
+<title>openRun · Setup 5, current fitness</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -18,51 +18,103 @@ a{color:#1C1B18}a:hover{color:#5F5B53}
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
 
   <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
-    <a href="Onboard3.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
-    <div role="progressbar" aria-label="Step 4 of 6" aria-valuemin="1" aria-valuemax="6" aria-valuenow="4" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 66.6%; height: 2px; background: #1C1B18"></div></div>
+    <a href="SetupWeek.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div role="progressbar" aria-label="Step 5 of 9" aria-valuemin="1" aria-valuemax="9" aria-valuenow="5" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 55.5%; height: 2px; background: #1C1B18"></div></div>
     <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
   <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
     <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">CURRENT FITNESS</div>
-    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">Your runs suggest about</h1>
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">A recent result?</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">Your training paces come from this. A race or a hard solo effort in the last few months.</p>
   </div>
 
-  <div style="padding: 12px 20px 0; display: flex; align-items: baseline; gap: 12px">
-    <label for="est" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Estimated 10K time</label>
-    <input id="est" type="text" value="51:30" style="width: 184px; height: 64px; padding: 0 12px; border: 0; border-bottom: 2px solid #1C1B18; background: transparent; font: 500 48px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
-    <span style="font-size: 20px; font-weight: 600">for 10K</span>
-  </div>
-  <p style="margin: 10px 20px 0; font-size: 15px; line-height: 22px; color: #5F5B53">Tap the time to change it. We’ll check it again after the Frost 10K on 24 Jan.</p>
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <sc-if value="{{ hasTime }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div role="group" aria-label="Distance" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{ dists }}" as="d" hint-placeholder-count="4">
+            <button onClick="{{ d.pick }}" aria-pressed="{{ d.pressed }}" style="{{ d.style }}">{{ d.label }}</button>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="time" style="font-size: 13px; font-weight: 500; color: #5F5B53">Time</label>
+            <input id="time" type="text" value="52:51" style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="date" style="font-size: 13px; font-weight: 500; color: #5F5B53">Date</label>
+            <input id="date" type="text" value="14 Nov 2026" style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 17px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
+          </div>
+        </div>
+      </div>
+    </sc-if>
 
-  <div style="padding: 24px 20px 0; display: flex; flex-direction: column">
-    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53; padding-bottom: 6px">BASED ON · APPLE HEALTH</div>
-    <div style="display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid #E3DED4"><span style="font-size: 15px">10K, race effort</span><span style="font: 500 15px 'IBM Plex Mono', monospace">52:51</span><span style="font-size: 13px; color: #5F5B53">14 Nov</span><span></span></div>
-    <div style="display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid #E3DED4"><span style="font-size: 15px">Tempo 2-1-1, reps on target</span><span style="font: 500 15px 'IBM Plex Mono', monospace">4:59</span><span style="font-size: 13px; color: #5F5B53">10 Dec · fastest rep pace</span><span></span></div>
-    <div style="display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4"><span style="font-size: 15px">5K, best effort</span><span style="font: 500 15px 'IBM Plex Mono', monospace">26:11</span><span style="font-size: 13px; color: #5F5B53">14 Nov</span><span></span></div>
-    <a href="#" style="font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; padding: 12px 0">Add a half or full marathon time</a>
+    <button role="checkbox" aria-checked="{{ noTimeChecked }}" onClick="{{ toggleNoTime }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: 0; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4; background: transparent; font-family: Inter, sans-serif; color: #1C1B18; cursor: pointer; text-align: left">
+      <span style="{{ box }}"></span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 500">No recent time</span>
+        <sc-if value="{{ noTime }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; line-height: 18px; color: #5F5B53">We estimate from your ability and check it with a time trial early on.</span></sc-if>
+      </span>
+    </button>
+
+    <sc-if value="{{ showAddLonger }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ addLonger }}" style="align-self: flex-start; padding: 4px 0; border: 0; background: transparent; font: 500 15px Inter, sans-serif; color: #1C1B18; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Add a longer result (optional)</button>
+    </sc-if>
+    <sc-if value="{{ showLonger }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 500; color: #5F5B53">Longer result <span style="font-weight: 400">(optional)</span></span><button onClick="{{ removeLonger }}" style="padding: 0; border: 0; background: transparent; font: 500 13px Inter, sans-serif; color: #5F5B53; text-decoration: underline; cursor: pointer">Remove</button></div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px">
+          <sc-for list="{{ longDists }}" as="d" hint-placeholder-count="2">
+            <button onClick="{{ d.pick }}" aria-pressed="{{ d.pressed }}" style="{{ d.style }}">{{ d.label }}</button>
+          </sc-for>
+          <label for="time2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Longer result time</label>
+          <input id="time2" type="text" value="1:58:40" style="height: 44px; padding: 0 10px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 16px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box; min-width: 0">
+        </div>
+        <label for="date2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Longer result date</label>
+        <input id="date2" type="text" value="3 Oct 2026" style="height: 44px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 16px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
+      </div>
+    </sc-if>
   </div>
 
-  <div style="padding: 8px 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+  <div style="padding: 20px 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
     <div style="display: flex; flex-direction: column; gap: 6px">
       <label for="vol" style="font-size: 13px; font-weight: 500; color: #5F5B53">Weekly km, last 4 wks</label>
-      <input id="vol" type="text" value="38" style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
+      <input id="vol" type="text" value="38" required style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
     </div>
     <div style="display: flex; flex-direction: column; gap: 6px">
       <label for="long" style="font-size: 13px; font-weight: 500; color: #5F5B53">Longest run, km</label>
-      <input id="long" type="text" value="17" style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
+      <input id="long" type="text" value="17" required style="height: 48px; padding: 0 14px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; color: #1C1B18; box-sizing: border-box">
     </div>
   </div>
 
   <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
-    <a href="Onboard5.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
+    <a href="SetupStart.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500">Continue</a>
   </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
 renderVals() {
-return {};
+const st = this.state || {};
+const noTime = st.noTime ?? false;
+const longer = st.longer ?? false;
+const dist = st.dist || '10K';
+const longDist = st.longDist || 'Half';
+const chip = (on) => 'height: 44px; border-radius: 6px; cursor: pointer; font: 500 15px Inter, sans-serif; ' + (on ? 'background: #1C1B18; color: #F5F2EC; border: 1.5px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4');
+return {
+hasTime: !noTime,
+noTime: noTime,
+noTimeChecked: noTime ? 'true' : 'false',
+toggleNoTime: () => this.setState({ noTime: !noTime }),
+box: 'flex: none; width: 18px; height: 18px; border-radius: 4px; box-sizing: border-box; ' + (noTime ? 'background: #1C1B18; border: 0; box-shadow: inset 0 0 0 4px #1C1B18, inset 0 0 0 6px #F5F2EC' : 'border: 1.5px solid #9A958B'),
+showAddLonger: !noTime && !longer,
+showLonger: !noTime && longer,
+addLonger: () => this.setState({ longer: true }),
+removeLonger: () => this.setState({ longer: false }),
+dists: ['5K', '10K', 'Half', 'Full'].map((l) => ({ label: l, pressed: l === dist ? 'true' : 'false', style: chip(l === dist), pick: () => this.setState({ dist: l }) })),
+longDists: ['Half', 'Full'].map((l) => ({ label: l, pressed: l === longDist ? 'true' : 'false', style: chip(l === longDist), pick: () => this.setState({ longDist: l }) }))
+};
 }
 }
 </script>

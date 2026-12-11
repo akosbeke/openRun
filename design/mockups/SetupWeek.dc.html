@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Setup 4, your week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; position: relative">
+
+  <div style="padding: 20px 8px 0; display: flex; align-items: center; gap: 8px">
+    <a href="SetupYou.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div role="progressbar" aria-label="Step 4 of 9" aria-valuemin="1" aria-valuemax="9" aria-valuenow="4" style="flex: 1; height: 2px; background: #E3DED4"><div style="width: 44.4%; height: 2px; background: #1C1B18"></div></div>
+    <button aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">YOUR WEEK</div>
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em">When can you run?</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">We fit runs to the days you have and keep hard days apart.</p>
+  </div>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Runs per week</span>
+      <div style="display: flex; align-items: center; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF">
+        <button aria-label="Fewer runs" onClick="{{ fewer }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">−</button>
+        <span style="width: 32px; text-align: center; font: 500 20px 'IBM Plex Mono', monospace">{{ runs }}</span>
+        <button aria-label="More runs" onClick="{{ more }}" style="width: 44px; height: 44px; border: 0; background: transparent; font: 500 20px Inter, sans-serif; color: #1C1B18">+</button>
+      </div>
+    </div>
+
+    <div role="group" aria-label="Days you can run" style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Days you can run</span>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ days }}" as="d" hint-placeholder-count="7">
+          <button aria-pressed="{{ d.pressed }}" aria-label="{{ d.full }}" onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.short }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div role="radiogroup" aria-label="Long run day" style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 500; color: #5F5B53">Long run day</span>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ longDays }}" as="d" hint-placeholder-count="7">
+          <button role="radio" aria-checked="{{ d.checked }}" aria-label="{{ d.full }}" disabled="{{ d.disabled }}" onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.short }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{ tooFew }}" hint-placeholder-val="{{ true }}">
+      <p role="status" style="margin: 0; font-size: 14px; line-height: 20px; color: #1C1B18">{{ tooFewText }}</p>
+    </sc-if>
+    <sc-if value="{{ noLong }}" hint-placeholder-val="{{ false }}">
+      <p role="status" style="margin: 0; font-size: 14px; line-height: 20px; color: #1C1B18">Pick a long run day from the days you can run.</p>
+    </sc-if>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 36px">
+    <a href="{{ next }}" aria-disabled="{{ blocked }}" style="{{ cta }}">Continue</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const runs = st.runs ?? 4;
+const avail = st.avail || [false, true, false, true, false, true, true];
+const longDay = st.longDay ?? 6;
+const short = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const box = 'height: 44px; border-radius: 6px; font: 500 15px Inter, sans-serif; cursor: pointer; ';
+const picked = avail.filter(Boolean).length;
+const tooFew = runs > picked;
+const noLong = !avail[longDay];
+const blocked = tooFew || noLong;
+return {
+runs: runs,
+fewer: () => this.setState({ runs: Math.max(2, runs - 1) }),
+more: () => this.setState({ runs: Math.min(7, runs + 1) }),
+tooFew: tooFew,
+tooFewText: runs + ' runs need ' + runs + ' days, and you picked ' + picked + '. Add a day or run less often.',
+noLong: noLong,
+blocked: blocked ? 'true' : 'false',
+next: blocked ? '#' : 'Onboard4.dc.html',
+cta: 'display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 6px; background: #1C1B18; color: #F5F2EC; text-decoration: none; font-size: 16px; font-weight: 500' + (blocked ? '; opacity: 0.3; pointer-events: none' : ''),
+days: short.map((s, i) => ({
+short: s, full: full[i], pressed: avail[i] ? 'true' : 'false',
+pick: () => { const a = avail.slice(); a[i] = !a[i]; this.setState({ avail: a }); },
+style: box + (avail[i] ? 'background: #1C1B18; color: #F5F2EC; border: 1.5px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4')
+})),
+longDays: short.map((s, i) => ({
+short: s, full: full[i], checked: i === longDay && avail[i] ? 'true' : 'false', disabled: !avail[i],
+pick: () => this.setState({ longDay: i }),
+style: box + (!avail[i] ? 'background: transparent; color: #C9C3B7; border: 1px dashed #E3DED4' : (i === longDay ? 'background: #FFFFFF; color: #1C1B18; border: 2px solid #1C1B18' : 'background: transparent; color: #1C1B18; border: 1px solid #E3DED4'))
+}))
+};
+}
+}
+</script>
+</body>
+</html>
