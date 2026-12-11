@@ -87,12 +87,12 @@ describe('benchmark 10K plan', () => {
     }
   });
 
-  it('puts core strength on Wednesday before race week', () => {
-    const core = plan.weeks
-      .filter((w) => w.index < 9)
-      .flatMap((w) => w.sessions.filter((s) => s.kind === 'strength' && s.type === 'core'));
-    expect(core.length).toBe(8);
-    for (const s of core) expect(weekdayOf(s.date)).toBe('wed');
+  it('puts upper-body strength on Wednesday', () => {
+    const upper = plan.weeks.flatMap((w) =>
+      w.sessions.filter((s) => s.kind === 'strength' && s.type === 'upper'),
+    );
+    expect(upper.length).toBe(9);
+    for (const s of upper) expect(weekdayOf(s.date)).toBe('wed');
   });
 
   it('has no lower-body strength in race week', () => {

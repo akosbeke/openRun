@@ -82,8 +82,8 @@ describe('Today', () => {
 
   it('makes the strength block the main content on a strength-only day', () => {
     show('2026-11-25');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength, core.');
-    expect(screen.getByText(/^Strength · core/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength, upper body.');
+    expect(screen.getByText(/^Strength · upper/)).toBeTruthy();
     expect(screen.queryByText(/^Rest\./)).toBeNull();
   });
 

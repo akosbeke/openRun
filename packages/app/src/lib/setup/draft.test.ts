@@ -46,7 +46,7 @@ const benchmarkDraft: SetupDraft = {
     sessionsPerWeek: 2,
     availableDays: ['wed', 'thu'],
     legDay: 'withHardRuns',
-    focus: 'running',
+    focus: 'overall',
     minutes: 75,
     equipment: 'gym',
   },

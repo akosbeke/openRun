@@ -142,7 +142,7 @@ describe('PlanScreen', () => {
   it('shows strength rows with length, type and intensity', () => {
     show(benchmark, '2026-11-23');
     const week1 = screen.getByRole('list', { name: 'Week 1 days' });
-    expect(within(week1).getByText('core, moderate')).toBeTruthy();
+    expect(within(week1).getByText('upper body, moderate')).toBeTruthy();
     expect(within(week1).getAllByText('75 min').length).toBeGreaterThan(0);
   });
 
