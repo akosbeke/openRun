@@ -360,6 +360,41 @@ describe('generatePlan', () => {
       expect(() => generatePlan(twoRunMarathon)).not.toThrow();
     });
 
+    it('plans a 2-run marathon for a runner who gave a longest run of 0 km and runs now', () => {
+      const runs = {
+        ...twoRunMarathon,
+        startDate: '2026-12-14',
+        runner: { ...twoRunMarathon.runner, level: 4, canRunContinuouslyMinutes: 600 },
+        fitness: {
+          results: [{ distanceM: 42_195, timeS: 11_700, date: '2026-10-11' }],
+          weeklyVolumeKm: 60,
+          longestRunKm: 0,
+        },
+        race: { ...twoRunMarathon.race, date: '2027-04-18' },
+      } satisfies RaceRequest;
+      expect(() => generatePlan(runs)).not.toThrow();
+    });
+
+    it('caps the first long run at the stated longest run, never below an easy run', () => {
+      const plan = (longestRunKm: number) =>
+        generatePlan({ ...bench, fitness: { ...bench.fitness, longestRunKm } });
+      const firstLong = (p: ReturnType<typeof generatePlan>) =>
+        weekOf(p, 1).sessions.find(
+          (s): s is RunSession => s.kind === 'run' && getTemplate(s.templateId).role === 'long',
+        )?.estimatedDurationS;
+      const shortestEasy = (p: ReturnType<typeof generatePlan>) =>
+        Math.min(
+          ...p.weeks
+            .flatMap((w) => w.sessions)
+            .filter((s): s is RunSession => s.kind === 'run' && s.templateId === 'easy')
+            .map((s) => s.estimatedDurationS),
+        );
+      const zero = plan(0);
+      expect(firstLong(zero)).toBeGreaterThanOrEqual(shortestEasy(zero));
+      expect(firstLong(zero)).toBeLessThan(MIN_EASY_RUN_S[bench.runner.level] + 150);
+      expect(plan(1e-9).weeks).toEqual(zero.weeks);
+    });
+
     it('ignores a longest run stated before the run/walk weeks', () => {
       const unstated = { ...twoRunMarathon.fitness, longestRunKm: undefined };
       expect(generatePlan(twoRunMarathon).weeks).toEqual(

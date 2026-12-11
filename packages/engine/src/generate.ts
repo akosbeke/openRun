@@ -104,6 +104,13 @@ function otherRunsCapS(runner: Runner, maxQuality: number): number {
   return quality * QUALITY_CAPACITY_S + (others - quality) * MAX_EASY_RUN_S[level];
 }
 
+// The stated longest run caps the first long run, but never below one easy run of the plan
+function longestRunS(req: PlanRequest, conversionPace: number): { longestRunS?: number } {
+  const km = req.fitness.longestRunKm;
+  if (km === undefined) return {};
+  return { longestRunS: Math.max(km * conversionPace, MIN_EASY_RUN_S[req.runner.level]) };
+}
+
 function givenKm(req: PlanRequest): { km: number; stated: boolean } {
   const current = req.fitness.weeklyVolumeKm;
   return current === undefined
@@ -866,9 +873,7 @@ function generateRacePlan(req: RaceRequest): Plan {
     injuryHistory: req.runner.injuryHistory,
     startVolumeS,
     // A longest run stated before the run/walk weeks no longer describes the runner after them
-    ...(lastRunWalk || req.fitness.longestRunKm === undefined
-      ? {}
-      : { longestRunS: req.fitness.longestRunKm * conversionPace }),
+    ...(lastRunWalk ? {} : longestRunS(req, conversionPace)),
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, LEVEL_LIMITS[req.runner.level].maxQuality),
   });
@@ -1012,9 +1017,7 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
     injuryHistory: req.runner.injuryHistory,
     startVolumeS: stated.startS,
     ceilingS,
-    ...(req.fitness.longestRunKm === undefined
-      ? {}
-      : { longestRunS: req.fitness.longestRunKm * conversionPace }),
+    ...longestRunS(req, conversionPace),
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, 0),
   });
