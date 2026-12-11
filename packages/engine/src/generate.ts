@@ -863,7 +863,8 @@ function generateRacePlan(req: RaceRequest): Plan {
     style: req.style,
     injuryHistory: req.runner.injuryHistory,
     startVolumeS,
-    ...(req.fitness.longestRunKm === undefined
+    // A longest run stated before the run/walk weeks no longer describes the runner after them
+    ...(lastRunWalk || req.fitness.longestRunKm === undefined
       ? {}
       : { longestRunS: req.fitness.longestRunKm * conversionPace }),
     conversionPace,

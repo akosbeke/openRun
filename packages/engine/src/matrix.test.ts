@@ -146,6 +146,37 @@ for (const level of LEVELS)
             request(level, days, distance, weeksOut, weekday, volumeKm, level > 2, 'balanced'),
           );
         }
+// Two run days after run/walk weeks, with a stated longest run of 0 km or none
+for (const level of LEVELS)
+  for (const days of TWO_DAY_SETS)
+    for (const distance of DISTANCES)
+      for (let weekday = 0; weekday < 7; weekday++)
+        for (const canRun of [0, 2, 10])
+          for (const longestRunKm of [undefined, 0]) {
+            const cell = request(
+              level,
+              days,
+              distance,
+              WEEKS_OUT[distance][2] as number,
+              weekday,
+              25,
+              true,
+              'comfortable',
+              canRun,
+            );
+            twoDayCells.push({
+              name: `${cell.name} from ${canRun} min, longest ${longestRunKm ?? 'no'} km`,
+              req: {
+                ...cell.req,
+                runner: { ...cell.req.runner, injuryHistory: true },
+                style: { volume: 'steady', difficulty: 'comfortable' },
+                fitness: {
+                  ...cell.req.fitness,
+                  ...(longestRunKm === undefined ? {} : { longestRunKm }),
+                },
+              },
+            });
+          }
 
 // Plans without a race, on the same runner shapes
 const common = { strength: bench.strength, style: bench.style };

@@ -271,6 +271,40 @@ describe('generatePlan', () => {
       expect(ratio).toBeGreaterThan(0.9);
       expect(ratio).toBeLessThan(1.1);
     });
+
+    // Fuzz repro: a stated longest run of 0 km capped the first long run at nothing, and the
+    // collapsed volume left the taper weeks below one long run and one easy run
+    const twoRunMarathon: RaceRequest = {
+      ...bench,
+      startDate: '2026-12-14',
+      runner: {
+        ...bench.runner,
+        level: 3,
+        runsPerWeek: 2,
+        availableDays: ['mon', 'tue', 'fri', 'sun'],
+        longRunDay: 'sun',
+        injuryHistory: true,
+        canRunContinuouslyMinutes: 0,
+      },
+      fitness: {
+        results: [{ distanceM: 10_000, timeS: 3300, date: '2026-11-29' }],
+        weeklyVolumeKm: 30,
+        longestRunKm: 0,
+      },
+      style: { volume: 'steady', difficulty: 'comfortable' },
+      race: { date: '2027-04-04', distance: 'marathon', elevation: 'flat' },
+    };
+
+    it('plans a 2-run marathon whose runner gave a longest run of 0 km', () => {
+      expect(() => generatePlan(twoRunMarathon)).not.toThrow();
+    });
+
+    it('ignores a longest run stated before the run/walk weeks', () => {
+      const unstated = { ...twoRunMarathon.fitness, longestRunKm: undefined };
+      expect(generatePlan(twoRunMarathon).weeks).toEqual(
+        generatePlan({ ...twoRunMarathon, fitness: unstated }).weeks,
+      );
+    });
   });
 
   it("lets a level-1 runner's easy runs go down to 15 minutes", () => {
