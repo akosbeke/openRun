@@ -182,6 +182,38 @@ describe('changeDays on the benchmark plan', () => {
     ]);
   });
 
+  it('places lower-body strength on the new hard-run days with legDay withHardRuns', () => {
+    const request = benchmarkRequest();
+    const strong = generatePlan({
+      ...request,
+      strength: { ...request.strength, availableDays: ['tue', 'wed', 'thu'] },
+    });
+    expect(strong.request.strength.legDay).toBe('withHardRuns');
+    const { proposed } = changeDays(strong, { from: from4, days: four }, today);
+    const lower = (p: Plan, from: IsoDate) =>
+      p.weeks
+        .filter((w) => w.startDate >= from)
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.kind === 'strength' && (s.type === 'lower' || s.type === 'full'));
+    const placed = lower(proposed, from4);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const w of proposed.weeks.filter((x) => x.startDate >= from4)) {
+      const hardDates = w.sessions
+        .filter((s): s is RunSession => s.kind === 'run' && s.quality)
+        .map((s) => s.date);
+      if (hardDates.length === 0) continue;
+      for (const s of w.sessions) {
+        if (s.kind === 'strength' && (s.type === 'lower' || s.type === 'full')) {
+          expect(hardDates).toContain(s.date);
+        }
+      }
+    }
+    expect(placed.map((s) => s.date)).not.toEqual(lower(strong, from4).map((s) => s.date));
+    proposed.weeks
+      .filter((w) => w.startDate < from4)
+      .forEach((w, i) => expect(w).toBe(strong.weeks[i]));
+  });
+
   it('gives the next plan the new days', () => {
     const { proposed } = changeDays(bench, { from: from4, days: four }, today);
     expect(proposed.nextPlan?.runner).toMatchObject(four);
@@ -242,4 +274,66 @@ describe('changeDays sweep', () => {
     }
     expect(proposals).toBeGreaterThan(0);
   });
+
+  // Every second start week, to keep the sweep fast
+  it.each(Object.keys(RUNNERS))(
+    'keeps a trip, an easing and a tune-up when changing days for %s',
+    (name) => {
+      const base = generatePlan(RUNNERS[name] as PlanRequest);
+      const first = base.weeks[0]?.startDate as IsoDate;
+      const mid = Math.floor(base.weeks.length / 2);
+      const monday = (offset: number): IsoDate =>
+        base.weeks[Math.min(mid + offset, base.weeks.length - 1)]?.startDate as IsoDate;
+      const trip = {
+        start: addDays(monday(0), 1),
+        end: addDays(monday(0), 3),
+        running: 'none',
+      } as const;
+      let tuneUp = { date: addDays(monday(3), 5), distanceM: 5000, name: 'Parkrun' };
+      let plan = base;
+      let tuned = false;
+      const attempt = (apply: (p: Plan) => Plan): boolean => {
+        try {
+          plan = apply(plan);
+          return true;
+        } catch (e) {
+          if (e instanceof InvalidRequestError) return false;
+          throw e;
+        }
+      };
+      const tripped = attempt((p) => goAway(p, trip, first).proposed);
+      attempt((p) => easeOff(p, { start: monday(2), days: 3 }, first).proposed);
+      if (base.request.kind === 'race') {
+        // The first Saturday from the middle of the plan that the engine accepts
+        for (let k = 0; k < 6 && !tuned; k++) {
+          tuneUp = { ...tuneUp, date: addDays(monday(k), 5) };
+          tuned = attempt((p) => addTuneUp(p, tuneUp, first).proposed);
+        }
+      }
+      if (plan === base) return;
+      let proposals = 0;
+      for (const w of plan.weeks.filter((x, i) => x.startDate > first && i % 2 === 0)) {
+        for (const change of sets(runDaysOn(plan, w.startDate))) {
+          try {
+            const { proposed } = changeDays(plan, { from: w.startDate, days: change }, first);
+            expect(() => checkPlan(proposed)).not.toThrow();
+            if (tripped) expect(runs(proposed, trip.start, trip.end)).toEqual([]);
+            if (tuned) {
+              const dates = proposed.weeks.flatMap((x) => x.sessions);
+              expect(dates.some((s) => s.kind === 'tuneUp' && s.date === tuneUp.date)).toBe(true);
+            }
+            proposals++;
+          } catch (e) {
+            const refused =
+              e instanceof InvalidRequestError &&
+              (e.field === 'change' || e.field.startsWith('change.days'));
+            if (!refused) {
+              throw new Error(`${name} ${w.startDate} ${JSON.stringify(change)}`, { cause: e });
+            }
+          }
+        }
+      }
+      expect(proposals).toBeGreaterThan(0);
+    },
+  );
 });
