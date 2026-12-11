@@ -182,10 +182,13 @@ describe('App', () => {
     storeBrokenPlan();
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
-      ...requestToDraft(fixture('benchmark').request),
-      mode: 'first',
-    });
+    // Setup saves its mode in an effect that can run after the notice appears
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
+        ...requestToDraft(fixture('benchmark').request),
+        mode: 'first',
+      }),
+    );
     const race = await screen.findByRole('button', { name: /Train for a race/ });
     expect(race.getAttribute('aria-pressed')).toBe('true');
   });
