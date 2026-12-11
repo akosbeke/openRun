@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
+import type { DraftPatch } from './useSetupDraft';
 import { SetupFrame } from './SetupFrame';
 import type { StepProps } from './StepProps';
 import { BaseStep } from './steps/BaseStep';
@@ -96,7 +97,7 @@ const go = (hash: string) => {
 
 export const SetupFlow: FC<{
   draft: SetupDraft;
-  update: (patch: Partial<SetupDraft>) => void;
+  update: (patch: DraftPatch) => void;
   clear: () => void;
   step: SetupStep;
   notice?: string | undefined;

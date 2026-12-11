@@ -1,8 +1,9 @@
 import type { SetupDraft } from '../../lib/setup/draft';
+import type { DraftPatch } from './useSetupDraft';
 
 export type StepProps = {
   draft: SetupDraft;
-  update: (patch: Partial<SetupDraft>) => void;
+  update: (patch: DraftPatch) => void;
 };
 
 // Sets one answer, or removes it when the value is undefined, so an unset answer has no key

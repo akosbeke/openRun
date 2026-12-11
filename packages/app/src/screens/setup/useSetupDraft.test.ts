@@ -23,4 +23,12 @@ describe('useSetupDraft', () => {
     expect(result.current[0]).toEqual({ v: 1, mode: 'new' });
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
+
+  it('removes a key set to undefined instead of keeping it', () => {
+    const { result } = renderHook(() => useSetupDraft(() => ({ v: 1, mode: 'new' })));
+    act(() => result.current[1]({ kind: 'base', startDate: '2026-12-14' }));
+    act(() => result.current[1]({ startDate: undefined }));
+    expect('startDate' in result.current[0]).toBe(false);
+    expect(result.current[0]).toEqual({ v: 1, mode: 'new', kind: 'base' });
+  });
 });

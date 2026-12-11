@@ -5,7 +5,6 @@ import { formatDate } from '../../../lib/format';
 import { startOptions } from '../../../lib/setup/start';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
-import type { SetupDraft } from '../../../lib/setup/draft';
 
 export const StartStep: FC<StepProps> = ({ draft, update }) => {
   const options = startOptions(draft, localToday(new Date()));
@@ -13,8 +12,7 @@ export const StartStep: FC<StepProps> = ({ draft, update }) => {
   const stale = draft.startDate !== undefined && !okDates.includes(draft.startDate);
 
   useEffect(() => {
-    // An unset answer has no key in storage; the type has no way to say it
-    if (stale) update({ startDate: undefined } as unknown as Partial<SetupDraft>);
+    if (stale) update({ startDate: undefined });
   });
 
   return (
