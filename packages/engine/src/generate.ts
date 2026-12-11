@@ -235,11 +235,14 @@ export function layoutFrame(
   const open = runner.availableDays.filter((d) => fixed[d] !== 'rest' && fixed[d] !== 'race');
   const hasRace = Object.values(fixed).includes('race');
   // The rest days before an early-week race spill into the week before it and may take the long-run
-  // day; the long run then moves to the first open day
+  // day; the long run then moves to the first open day. So does a Monday long run after a hard
+  // Sunday, which only a regeneration on new days can leave before a week.
+  const afterHardSunday = previousSunday !== undefined && isHardRole(previousSunday);
+  const blocked = (d: Weekday) => fixed[d] !== undefined || (afterHardSunday && d === 'mon');
   const longRunDay =
-    hasRace || fixed[runner.longRunDay] === undefined
+    hasRace || !blocked(runner.longRunDay)
       ? runner.longRunDay
-      : (open.find((d) => fixed[d] === undefined) ?? runner.longRunDay);
+      : (open.find((d) => !blocked(d)) ?? runner.longRunDay);
   const planned = Math.min(maxRuns(req), open.length + (hasRace ? 1 : 0));
   const runs = volume
     ? runsThatFit(volume, planned, fixed, MIN_EASY_RUN_S[runner.level], trialS)

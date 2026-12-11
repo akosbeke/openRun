@@ -1026,6 +1026,20 @@ describe('regenerating weeks with the days in effect', () => {
     expect(week(plan, 9).sessions.some((s) => s.date === from && isHard(s))).toBe(false);
   });
 
+  it('a Monday long-run day after a kept Sunday long run moves that long run to the next open day', () => {
+    const mondayLong = days(['mon', 'wed', 'fri', 'sat'], 'mon');
+    const plan = regenerateFrom(withDays(threeRuns, from, mondayLong), from, {});
+    expect(() => checkPlan(plan)).not.toThrow();
+    const longs = runs(week(plan, 9)).filter((r) => roleOf(r) === 'long');
+    expect(longs.map((r) => weekdayOf(r.date))).toEqual(['wed']);
+    expect(week(plan, 9).sessions.some((s) => s.date === from && isHard(s))).toBe(false);
+    expect(
+      runs(week(plan, 10))
+        .filter((r) => roleOf(r) === 'long')
+        .map((r) => weekdayOf(r.date)),
+    ).toEqual(['mon']);
+  });
+
   it('fewer runs lowers volume and passes checkPlan', () => {
     const fiveRuns = generatePlan(onDays(half, five));
     const plan = regenerateFrom(withDays(fiveRuns, from, three), from, {});
