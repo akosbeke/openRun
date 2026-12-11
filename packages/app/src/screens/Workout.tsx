@@ -121,5 +121,9 @@ export const Workout: FC<{ plan: Plan; date: IsoDate; id: string }> = ({ plan, d
           </a>
         </div>
       );
+    default: {
+      const unknown: never = session;
+      throw new Error(`Unknown session kind: ${(unknown as Session).kind}`);
+    }
   }
 };

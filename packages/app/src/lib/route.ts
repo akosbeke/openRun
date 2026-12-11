@@ -14,8 +14,9 @@ function parseRoute(path: string): Route {
     try {
       const id = decodeURIComponent(raw);
       if (id) return { name: 'workout', id };
-    } catch {
-      // malformed escape: treat as an unknown path
+    } catch (e) {
+      // a malformed escape is treated as an unknown path
+      if (!(e instanceof URIError)) throw e;
     }
   }
   return { name: 'today' };

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TabBar } from './components/TabBar';
 import { defaultDate, localToday } from './lib/dates';
 import { loadRequest, saveRequest } from './lib/planSource';
-import type { Loaded } from './lib/planSource';
+import type { Loaded, LoadedRequest } from './lib/planSource';
 import { Picker } from './screens/Picker';
 import { PlanScreen } from './screens/PlanScreen';
 import { Today } from './screens/Today';
@@ -29,19 +29,20 @@ const writeStorage = {
       localStorage.setItem(key, value);
     } catch (e) {
       if (!isStorageDenied(e)) throw e;
+      console.warn('Storage is unavailable; the plan choice will not persist.', e);
     }
   },
 };
 
 export function App() {
-  const [loaded, setLoaded] = useState(() => loadRequest(readStorage));
+  const [loaded, setLoaded] = useState<LoadedRequest>(() => loadRequest(readStorage));
   const { route, date: routeDate, go } = useHashRoute();
-  const { plan, request, fellBack } = loaded;
+  const { plan, request, fallbackReason } = loaded;
   const date = routeDate ?? defaultDate(plan, localToday(new Date()));
 
   const selectRequest = (next: Loaded) => {
     saveRequest(writeStorage, next.request);
-    setLoaded({ ...next, fellBack: false });
+    setLoaded(next);
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
   };
 
@@ -53,7 +54,7 @@ export function App() {
         {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
         {route.name === 'plan' && <PlanScreen plan={plan} date={date} />}
         {route.name === 'plans' && (
-          <Picker current={request} fellBack={fellBack} onSelect={selectRequest} />
+          <Picker current={request} fallbackReason={fallbackReason} onSelect={selectRequest} />
         )}
         {route.name === 'workout' && <Workout plan={plan} date={date} id={route.id} />}
       </main>

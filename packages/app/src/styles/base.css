@@ -225,6 +225,13 @@ a {
   cursor: pointer;
 }
 
+.error-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
 .picker-error {
   color: var(--effort-5);
 }

@@ -60,11 +60,16 @@ export const FIXTURES: readonly { id: FixtureId; request: PlanRequest; summary: 
   });
 
 export function generateFromJson(json: string): Generated {
+  let request: PlanRequest;
   try {
-    const request = JSON.parse(json) as PlanRequest;
-    return { ok: true, request, plan: generatePlan(request) };
+    request = JSON.parse(json) as PlanRequest;
   } catch (e) {
     if (e instanceof SyntaxError) return { ok: false, message: `Not valid JSON: ${e.message}` };
+    throw e;
+  }
+  try {
+    return { ok: true, request, plan: generatePlan(request) };
+  } catch (e) {
     if (e instanceof InvalidRequestError) {
       return { ok: false, message: e.field === '' ? e.message : `${e.field}: ${e.message}` };
     }
@@ -79,14 +84,15 @@ function benchmark(): Loaded {
   return { request, plan: generatePlan(request) };
 }
 
-export function loadRequest(storage: Pick<Storage, 'getItem'>): Loaded & { fellBack: boolean } {
+export type LoadedRequest = Loaded & { fallbackReason?: string };
+
+export function loadRequest(storage: Pick<Storage, 'getItem'>): LoadedRequest {
   const stored = storage.getItem(STORAGE_KEY);
-  if (stored !== null) {
-    const g = generateFromJson(stored);
-    if (g.ok) return { request: g.request, plan: g.plan, fellBack: false };
-  }
-  const { request, plan } = benchmark();
-  return { request, plan, fellBack: stored !== null };
+  if (stored === null) return benchmark();
+  const g = generateFromJson(stored);
+  if (g.ok) return { request: g.request, plan: g.plan };
+  console.warn(`Ignoring the saved request: ${g.message}`);
+  return { ...benchmark(), fallbackReason: g.message };
 }
 
 export function saveRequest(storage: Pick<Storage, 'setItem'>, r: PlanRequest): void {

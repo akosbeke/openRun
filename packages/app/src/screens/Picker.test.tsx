@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import * as engine from '@openrun/engine';
+import { afterEach, vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
 import { Picker } from './Picker';
 
@@ -10,11 +11,13 @@ const fixture = (id: string) => {
 };
 const benchmark = fixture('benchmark').request;
 
-const setup = (fellBack = false) => {
+const setup = () => {
   const onSelect = vi.fn();
-  render(<Picker current={benchmark} fellBack={fellBack} onSelect={onSelect} />);
+  render(<Picker current={benchmark} onSelect={onSelect} />);
   return onSelect;
 };
+
+afterEach(() => vi.restoreAllMocks());
 
 const generate = (text: string) => {
   fireEvent.change(screen.getByLabelText('Custom request'), { target: { value: text } });
@@ -62,12 +65,27 @@ describe('Picker', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the fallback notice only after a fallback', () => {
+  it('shows the fallback notice and its reason only after a fallback', () => {
     const notice = 'The saved request no longer works; showing the benchmark.';
-    const { unmount } = render(<Picker current={benchmark} fellBack onSelect={vi.fn()} />);
+    const { unmount } = render(
+      <Picker current={benchmark} fallbackReason="race: is required" onSelect={vi.fn()} />,
+    );
     expect(screen.getByText(notice)).toBeTruthy();
+    expect(screen.getByText('race: is required')).toBeTruthy();
     unmount();
     setup();
     expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('shows an unexpected engine failure instead of swallowing it', () => {
+    vi.spyOn(engine, 'generatePlan').mockImplementation(() => {
+      throw new TypeError('boom');
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onSelect = setup();
+    generate(JSON.stringify(benchmark));
+    expect(screen.getByRole('alert').textContent).toBe('Engine error: boom');
+    expect(logged).toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

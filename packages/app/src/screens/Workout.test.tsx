@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan } from '@openrun/engine';
 import type { IsoDate, RunSession, Session } from '@openrun/engine';
+import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -103,6 +104,19 @@ describe('Workout', () => {
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(
       toHash({ name: 'today' }, s.date),
     );
+  });
+
+  it('fails loudly on a session kind it does not know', () => {
+    const odd = { ...benchmark, weeks: benchmark.weeks.map((w) => ({ ...w })) };
+    const [first] = odd.weeks;
+    const session = first?.sessions[0];
+    if (!first || !session) throw new Error('expected a session in week 1');
+    first.sessions = [{ ...session, kind: 'yoga' } as unknown as Session];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Workout plan={odd} date={session.date} id={session.id} />)).toThrow(
+      'Unknown session kind: yoga',
+    );
+    vi.restoreAllMocks();
   });
 
   it('says an unknown session is not in the plan and links to Today', () => {

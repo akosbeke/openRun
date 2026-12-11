@@ -1,4 +1,6 @@
+import * as engine from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
+import { afterEach, vi } from 'vitest';
 import {
   FIXTURES,
   describeRequest,
@@ -24,6 +26,8 @@ const fixture = (id: string) => {
   if (!f) throw new Error(`no fixture ${id}`);
   return f;
 };
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('FIXTURES', () => {
   it('lists the eight example requests in order', () => {
@@ -89,6 +93,15 @@ describe('generateFromJson', () => {
     expect(g).toEqual({ ok: false, message: 'must be an object' });
   });
 
+  it('does not report an engine SyntaxError as invalid JSON', () => {
+    vi.spyOn(engine, 'generatePlan').mockImplementation(() => {
+      throw new SyntaxError('engine bug');
+    });
+    expect(() => generateFromJson(JSON.stringify(fixture('benchmark').request))).toThrow(
+      'engine bug',
+    );
+  });
+
   it('returns the request and plan on success', () => {
     const g = generateFromJson(JSON.stringify(fixture('benchmark').request));
     expect(g.ok && g.plan.weeks.length).toBeGreaterThan(0);
@@ -99,20 +112,30 @@ describe('loadRequest', () => {
   it('uses the benchmark when nothing is stored', () => {
     const r = loadRequest({ getItem: () => null });
     expect(r.request).toEqual(fixture('benchmark').request);
-    expect(r.fellBack).toBe(false);
+    expect(r.fallbackReason).toBeUndefined();
   });
 
-  it('falls back to the benchmark when the stored value is corrupt', () => {
+  it('falls back to the benchmark with the reason when the stored value is corrupt', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const r = loadRequest({ getItem: () => 'garbage' });
     expect(r.request).toEqual(fixture('benchmark').request);
-    expect(r.fellBack).toBe(true);
+    expect(r.fallbackReason).toMatch(/^Not valid JSON/);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('falls back to the benchmark when the stored request is rejected by the engine', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = loadRequest({ getItem: () => '{"kind":"race"}' });
+    expect(r.request).toEqual(fixture('benchmark').request);
+    expect(r.fallbackReason).toBeDefined();
+    expect(r.fallbackReason).not.toMatch(/^Not valid JSON/);
   });
 
   it('restores a stored request', () => {
     const stored = fixture('marathon315').request;
     const r = loadRequest({ getItem: () => JSON.stringify(stored) });
     expect(r.request).toEqual(stored);
-    expect(r.fellBack).toBe(false);
+    expect(r.fallbackReason).toBeUndefined();
   });
 
   it('reads the key that saveRequest writes', () => {

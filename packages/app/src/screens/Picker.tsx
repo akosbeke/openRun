@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import type { PlanRequest } from '@openrun/engine';
 import { FIXTURES, generateFromJson } from '../lib/planSource';
-import type { FixtureId, Loaded } from '../lib/planSource';
+import type { FixtureId, Generated, Loaded } from '../lib/planSource';
 
 const NAMES: Record<FixtureId, string> = {
   benchmark: 'Benchmark 10K',
@@ -15,16 +15,25 @@ const NAMES: Record<FixtureId, string> = {
   recoveryAfterMarathon: 'Recovery after a marathon',
 };
 
+function generate(json: string): Generated {
+  try {
+    return generateFromJson(json);
+  } catch (e) {
+    console.error(e);
+    return { ok: false, message: `Engine error: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
 export const Picker: FC<{
   current: PlanRequest;
-  fellBack: boolean;
+  fallbackReason?: string | undefined;
   onSelect: (loaded: Loaded) => void;
-}> = ({ current, fellBack, onSelect }) => {
+}> = ({ current, fallbackReason, onSelect }) => {
   const [text, setText] = useState(() => JSON.stringify(current, null, 2));
   const [error, setError] = useState<string | null>(null);
 
   const submit = (json: string) => {
-    const g = generateFromJson(json);
+    const g = generate(json);
     if (g.ok) {
       setError(null);
       onSelect({ request: g.request, plan: g.plan });
@@ -39,10 +48,13 @@ export const Picker: FC<{
     <div className="picker">
       <p className="label">Developer view</p>
       <h1 className="title">Choose a plan</h1>
-      {fellBack && (
-        <p className="body picker-notice">
-          The saved request no longer works; showing the benchmark.
-        </p>
+      {fallbackReason !== undefined && (
+        <div>
+          <p className="body picker-notice">
+            The saved request no longer works; showing the benchmark.
+          </p>
+          <p className="picker-summary">{fallbackReason}</p>
+        </div>
       )}
       <ul className="picker-list">
         {FIXTURES.map((f) => {

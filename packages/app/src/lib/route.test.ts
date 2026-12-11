@@ -20,6 +20,9 @@ describe('parseHash', () => {
     expect(parseHash('#/nope').route).toEqual({ name: 'today' });
     expect(parseHash('').route).toEqual({ name: 'today' });
   });
+  it('treats a workout id with a malformed escape as today', () => {
+    expect(parseHash('#/workout/%E0%A4%A').route).toEqual({ name: 'today' });
+  });
   it('treats a workout route without an id as today', () => {
     expect(parseHash('#/workout/').route).toEqual({ name: 'today' });
   });
