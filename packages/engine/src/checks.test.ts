@@ -332,6 +332,25 @@ describe('checkPlan', () => {
     expect(failure(over).rule).toBe('growth');
   });
 
+  // The level's growth limits are pinned as literals, so a table change shows up here
+  it.each([
+    [1, 0.06],
+    [2, 0.08],
+    [3, 0.1],
+    [4, 0.1],
+    [5, 0.1],
+  ] as const)('lets a level-%i week grow by %f plus the tolerance', (level, growth) => {
+    const plan = withRequest(buildPlan(), {
+      ...baseRequest,
+      runner: { ...baseRequest.runner, level },
+    });
+    const [w1, w2] = [plan.weeks[1] as Week, plan.weeks[2] as Week];
+    const limitS = w1.plannedDurationS * (1 + growth + 0.01) + 4 * 150;
+    const grown = (s: number) => scaleWeek(plan, 2, s / w2.plannedDurationS);
+    expect(() => checkPlan(grown(limitS - 1))).not.toThrow();
+    expect(failure(grown(limitS + 1)).rule).toBe('growth');
+  });
+
   it('exempts the race week of a Monday-to-Wednesday race from the taper factor', () => {
     // Race moves to Tuesday 2026-12-22: week 4 holds only the race, week 3 carries the taper
     const plan = buildPlan();
@@ -594,6 +613,33 @@ describe('checkPlan', () => {
         s.kind === 'race' ? ({ ...s, targetTimeS: undefined } as unknown as Session) : s,
       ),
     }));
+    expect(failure(plan).rule).toBe('raceDay');
+  });
+
+  it('counts the race as a hard day for the run before it', () => {
+    const plan = swapSession(
+      buildPlan(),
+      4,
+      '2026-12-26-run-0',
+      run('2026-12-26', 'sharpener', 900),
+    );
+    expect(failure(plan)).toMatchObject({ rule: 'qualityAdjacent', weekIndex: 4 });
+  });
+
+  it('counts the race as a hard day for the strength before it', () => {
+    const plan = addSession(buildPlan(), 4, strength('2026-12-26', 'lower', 'moderate'));
+    expect(failure(plan)).toMatchObject({ rule: 'strengthGap', weekIndex: 4 });
+  });
+
+  it('rejects a plan with two race sessions', () => {
+    const second: RaceSession = {
+      ...raceSession,
+      id: sessionId('2026-12-24', 'race', 0),
+      date: '2026-12-24',
+    };
+    const plan = mapWeek(buildPlan(), 4, (w) =>
+      week(4, w.startDate, w.phase, [...w.sessions.filter((s) => s.date !== '2026-12-24'), second]),
+    );
     expect(failure(plan).rule).toBe('raceDay');
   });
 

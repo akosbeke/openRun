@@ -1,8 +1,8 @@
 import { addDays, mondayOf } from './dates.js';
 import { PlanTooLongError, PlanTooShortError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { planCalendar, racePhases } from './phases.js';
-import type { PlanRequest } from './types.js';
+import { nearestStandard, planCalendar, racePhases } from './phases.js';
+import type { PhaseName, PlanRequest, StandardDistance } from './types.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 
@@ -106,5 +106,116 @@ describe('racePhases', () => {
       startWeek: 9,
       endWeek: 9,
     });
+  });
+});
+
+// Plan lengths and phase layouts are pinned as literals on purpose, so a table change shows up here
+describe('racePhases by distance', () => {
+  const START = '2026-11-23';
+  // The race on the Sunday of week n
+  const inWeek = (n: number, distance: StandardDistance) =>
+    raceRequest(START, addDays(START, 7 * (n - 1) + 6), distance);
+  const layout = (lengths: [PhaseName, number][]) => {
+    let week = 1;
+    return lengths.map(([name, length]) => {
+      const phase = { name, startWeek: week, endWeek: week + length - 1 };
+      week += length;
+      return phase;
+    });
+  };
+
+  it.each([
+    [
+      '5k',
+      10,
+      0,
+      [
+        ['base', 3],
+        ['build', 5],
+        ['peak', 1],
+        ['taper', 1],
+      ],
+    ],
+    [
+      'half',
+      14,
+      0,
+      [
+        ['base', 2],
+        ['build', 8],
+        ['peak', 2],
+        ['taper', 2],
+      ],
+    ],
+    [
+      'marathon',
+      18,
+      0,
+      [
+        ['base', 3],
+        ['build', 9],
+        ['peak', 3],
+        ['taper', 3],
+      ],
+    ],
+    [
+      'half',
+      14,
+      8,
+      [
+        ['runWalk', 7],
+        ['build', 3],
+        ['peak', 2],
+        ['taper', 2],
+      ],
+    ],
+  ] as [StandardDistance, number, number, [PhaseName, number][]][])(
+    'lays out a %s in %i weeks after %i run/walk weeks',
+    (distance, weeks, runWalk, lengths) => {
+      expect(racePhases(inWeek(weeks, distance), runWalk).phases).toEqual(layout(lengths));
+    },
+  );
+
+  it('keeps five build and peak weeks of a half when run/walk weeks do not fit', () => {
+    expect(racePhases(inWeek(14, 'half'), 8).warnings).toContainEqual({
+      code: 'RUN_WALK_PLAN_SUGGESTED',
+      params: { weeksNeeded: 8, weeksAvailable: 7 },
+    });
+  });
+
+  it.each([
+    ['5k', 4, 6, 16],
+    ['10k', 4, 6, 18],
+    ['half', 6, 8, 20],
+    ['marathon', 8, 12, 24],
+  ] as const)(
+    'accepts a %s from %i weeks, without a warning from %i, up to %i',
+    (d, floor, min, max) => {
+      expect(() => racePhases(inWeek(floor - 1, d), 0)).toThrow(PlanTooShortError);
+      expect(racePhases(inWeek(floor, d), 0).warnings).toContainEqual({
+        code: 'PLAN_SHORT',
+        params: { weeks: floor, recommended: min },
+      });
+      expect(racePhases(inWeek(min - 1, d), 0).warnings).toContainEqual({
+        code: 'PLAN_SHORT',
+        params: { weeks: min - 1, recommended: min },
+      });
+      expect(racePhases(inWeek(min, d), 0).warnings).toEqual([]);
+      expect(racePhases(inWeek(max, d), 0).warnings).toEqual([]);
+      const tooLong = inWeek(max + 1, d);
+      try {
+        racePhases(tooLong, 0);
+        expect.unreachable();
+      } catch (e) {
+        expect(e).toBeInstanceOf(PlanTooLongError);
+        expect((e as PlanTooLongError).suggestedStartDate).toBe(
+          addDays(mondayOf(tooLong.race.date), -(max - 1) * 7),
+        );
+      }
+    },
+  );
+
+  it('rounds a custom distance halfway between two standards up to the longer one', () => {
+    expect(nearestStandard({ customM: 7500 })).toBe('10k');
   });
 });

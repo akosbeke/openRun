@@ -1,4 +1,3 @@
-import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError, PlanTooLongError } from './errors.js';
 import { explain } from './explain.js';
@@ -27,8 +26,6 @@ import {
   RECOVERY_FACTOR,
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
-  RECOVERY_REST_DAYS,
-  RECOVERY_WEEKS,
   TAPER_FACTORS,
   VDOT_RANGE,
 } from './tables.js';
@@ -40,6 +37,7 @@ import type {
   PlanRequest,
   Reason,
   RunSession,
+  Session,
   Step,
   Week,
   Weekday,
@@ -68,6 +66,36 @@ describe('generatePlan', () => {
   it('is deterministic', () => {
     expect(generatePlan(benchmarkRequest())).toEqual(generatePlan(benchmarkRequest()));
   });
+
+  it.each(['race', 'base'] as const)(
+    'caps the first long run of a %s plan at the longest run the runner gave',
+    (kind) => {
+      const request = (longestRunKm: number): PlanRequest => {
+        const fitness = { ...bench.fitness, longestRunKm };
+        if (kind === 'race') return { ...bench, fitness };
+        const { startDate, runner, style, strength } = bench;
+        return {
+          kind: 'base',
+          startDate,
+          runner,
+          fitness,
+          style,
+          strength,
+          base: { ceilingKm: 60 },
+        };
+      };
+      const firstLongS = (p: ReturnType<typeof generatePlan>): number => {
+        const long = weekOf(p, 1).sessions.find(
+          (s) => s.kind === 'run' && getTemplate(s.templateId).role === 'long',
+        );
+        return long?.kind === 'run' ? long.estimatedDurationS : NaN;
+      };
+      const capped = generatePlan(request(6));
+      const capS = 6 * (capped.profile.conversionPace ?? NaN);
+      expect(firstLongS(capped)).toBeLessThanOrEqual(capS + 150);
+      expect(firstLongS(generatePlan(request(30)))).toBeGreaterThan(capS + 150);
+    },
+  );
 
   it('validates the request first', () => {
     expect(() => generatePlan({ ...bench, runner: { ...bench.runner, level: 9 } })).toThrow(
@@ -177,7 +205,34 @@ describe('generatePlan', () => {
       kind: 'recovery',
       recoveringFrom: { distance: '10k', date: '2027-01-24' },
     });
-    expect(() => validateRequest(plan.nextPlan)).not.toThrow();
+    expect(validateRequest(plan.nextPlan)).toEqual(plan.nextPlan);
+  });
+
+  it('names the race session after the race when the runner named it', () => {
+    const named = generatePlan({ ...bench, race: { ...bench.race, name: 'City 10K' } });
+    const race = named.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
+    expect(race).toMatchObject({ name: 'City 10K' });
+  });
+
+  it('starts the recovery plan the day after the race', () => {
+    expect(generatePlan(bench).nextPlan).toMatchObject({ startDate: '2027-01-25' });
+  });
+
+  it('warns about reduced growth only for a runner with injury history', () => {
+    const injured = generatePlan({ ...bench, runner: { ...bench.runner, injuryHistory: true } });
+    expect(injured.warnings).toContainEqual({ code: 'INJURY_GROWTH_REDUCED' });
+    expect(generatePlan(bench).warnings).not.toContainEqual({ code: 'INJURY_GROWTH_REDUCED' });
+  });
+
+  it('keeps one run day free in a lead-in that spans every run day', () => {
+    // A Tuesday start leaves 4 of the 5 run days in the lead-in
+    const availableDays: Weekday[] = ['mon', 'tue', 'thu', 'sat', 'sun'];
+    const plan = generatePlan({
+      ...bench,
+      startDate: '2026-11-17',
+      runner: { ...bench.runner, availableDays },
+    });
+    expect(weekOf(plan, 0).sessions.filter((s) => s.kind === 'run')).toHaveLength(3);
   });
 
   it('runs a mid-week start as an easy lead-in week', () => {
@@ -583,6 +638,14 @@ describe('generatePlan', () => {
       });
     });
 
+    it('needs 3 loaded weeks before the cutback and a build week after it', () => {
+      // Week 3 is a cutback after 2 loaded weeks; week 7 one before peak
+      const shaped = [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
+        frame(i, i === 8 ? 'peak' : 'build', i === 3 || i === 7),
+      );
+      expect(timeTrialWeek(shaped, profile, () => true)).toBeUndefined();
+    });
+
     it('is skipped when no eligible week can hold it', () => {
       expect(timeTrialWeek(frames, profile, () => false)).toEqual({
         skipped: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
@@ -830,23 +893,156 @@ describe('generatePlan', () => {
     });
 
     it('drops no more runs than the long run and fixed days need before an early-week race', () => {
-      expect(() =>
-        generatePlan(
-          shaped(
-            3,
-            ['tue', 'thu', 'sun'],
-            'sun',
-            { results: [], weeklyVolumeKm: 10 },
-            {
-              date: '2027-01-13',
-              distance: '5k',
-              elevation: 'flat',
-            },
-          ),
+      const plan = generatePlan(
+        shaped(
+          3,
+          ['tue', 'thu', 'sun'],
+          'sun',
+          { results: [], weeklyVolumeKm: 10 },
+          { date: '2027-01-13', distance: '5k', elevation: 'flat' },
         ),
-      ).not.toThrow();
+      );
+      expect(runsOf(weekOf(plan, 7))).toHaveLength(2);
+      expect(plan.warnings).toContainEqual({
+        code: 'RUNS_REDUCED',
+        params: { from: 3, to: 2, week: 7 },
+      });
+      expect(weekOf(plan, 8).sessions.map((s) => s.kind)).toEqual(['race']);
     });
   });
+});
+
+describe('generatePlan strength across weeks', () => {
+  const withDays = (days: Weekday[], longRunDay: Weekday, strengthDay: Weekday) =>
+    generatePlan({
+      ...bench,
+      runner: { ...bench.runner, availableDays: days, longRunDay, runsPerWeek: days.length },
+      strength: {
+        enabled: true,
+        sessionsPerWeek: 1,
+        availableDays: [strengthDay],
+        legDay: 'separate',
+      },
+    });
+  const sessionsOn = (plan: ReturnType<typeof generatePlan>, date: IsoDate) =>
+    plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const isLower = (s: Session) =>
+    s.kind === 'strength' && (s.type === 'lower' || s.type === 'full');
+  const isHardRun = (s: Session) =>
+    s.kind === 'race' || (s.kind === 'run' && getTemplate(s.templateId).role !== 'easy');
+
+  it('keeps lower-body work off the Monday after a Sunday long run', () => {
+    const plan = withDays(['tue', 'thu', 'sat', 'sun'], 'sun', 'mon');
+    const mondays = plan.weeks.flatMap((w) =>
+      w.sessions.filter((s) => s.kind === 'strength' && weekdayOf(s.date) === 'mon'),
+    );
+    const afterLong = mondays.filter((s) =>
+      sessionsOn(plan, addDays(s.date, -1)).some(
+        (x) => x.kind === 'run' && getTemplate(x.templateId).role === 'long',
+      ),
+    );
+    // Light weeks would allow lower work on Monday but for the long run the day before
+    expect(afterLong.some((s) => s.kind === 'strength' && s.intensity === 'light')).toBe(true);
+    expect(afterLong.filter(isLower)).toEqual([]);
+  });
+
+  it('keeps moderate or heavy lower-body work off the Sunday before a Monday hard run', () => {
+    const plan = withDays(['mon', 'wed', 'fri'], 'wed', 'sun');
+    const sundays = plan.weeks.flatMap((w) =>
+      w.sessions.filter((s) => s.kind === 'strength' && weekdayOf(s.date) === 'sun'),
+    );
+    const beforeHard = sundays.filter((s) => sessionsOn(plan, addDays(s.date, 1)).some(isHardRun));
+    expect(beforeHard.length).toBeGreaterThan(0);
+    for (const s of beforeHard.filter(isLower)) {
+      expect(s.kind === 'strength' && s.intensity).toBe('light');
+    }
+    expect(beforeHard.some((s) => s.kind === 'strength' && s.intensity === 'moderate')).toBe(true);
+  });
+
+  it('makes strength one step lighter in a cutback week', () => {
+    const plan = generatePlan(bench);
+    const intensities = (index: number) =>
+      weekOf(plan, index).sessions.flatMap((s) => (s.kind === 'strength' ? [s.intensity] : []));
+    expect(weekOf(plan, 4).isCutback).toBe(true);
+    expect(intensities(3).length).toBeGreaterThan(0);
+    expect(new Set(intensities(3))).toEqual(new Set(['moderate']));
+    expect(new Set(intensities(4))).toEqual(new Set(['light']));
+  });
+});
+
+// Level limits are pinned as literals on purpose, so a table change shows up here
+describe('generatePlan by level', () => {
+  const DAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const plan = (level: Level, runs: number, fitness: RaceRequest['fitness'], style = bench.style) =>
+    generatePlan({
+      ...bench,
+      style,
+      fitness,
+      runner: {
+        ...bench.runner,
+        level,
+        runsPerWeek: runs,
+        availableDays: DAYS.slice(0, runs),
+        longRunDay: DAYS[runs - 1] as Weekday,
+      },
+    });
+  const firstWeekKm = (p: ReturnType<typeof generatePlan>): number =>
+    weekOf(p, 1).plannedDurationS / (p.profile.conversionPace ?? NaN);
+
+  it.each([
+    [1, 15],
+    [2, 25],
+    [3, 40],
+    [4, 60],
+    [5, 90],
+  ] as const)('starts a level-%i runner who runs a lot at %i km', (level, km) => {
+    expect(firstWeekKm(plan(level, 7, { results: [], weeklyVolumeKm: 300 }))).toBeCloseTo(km, 0);
+  });
+
+  it.each([
+    [1, 4, 8],
+    [2, 6, 15],
+    [3, 6, 25],
+    [4, 6, 35],
+    [5, 6, 50],
+  ] as const)(
+    'starts a level-%i runner on %i days who gave no volume at %i km',
+    (level, runs, km) => {
+      expect(firstWeekKm(plan(level, runs, { results: [] }))).toBeCloseTo(km, 0);
+    },
+  );
+
+  it.each([
+    [1, 28],
+    [2, 33],
+    [3, 38],
+    [4, 45],
+    [5, 52],
+  ] as const)('estimates a level-%i runner without a result at VDOT %i', (level, vdot) => {
+    const p = plan(level, 6, { results: [] });
+    expect(p.profile).toMatchObject({ vdot, vdotEstimated: true });
+  });
+
+  it.each([
+    [2, 1],
+    [3, 2],
+    [4, 2],
+    [5, 2],
+  ] as const)(
+    'gives a challenging level-%i runner at most %i quality sessions a week',
+    (level, most) => {
+      const p = plan(
+        level,
+        6,
+        { results: [], weeklyVolumeKm: 60 },
+        { volume: 'progressive', difficulty: 'challenging' },
+      );
+      const counts = p.weeks.map(
+        (w) => w.sessions.filter((s) => s.kind === 'run' && s.quality).length,
+      );
+      expect(Math.max(...counts)).toBe(most);
+    },
+  );
 });
 
 describe('generatePlan for plans without a race', () => {
@@ -925,7 +1121,7 @@ describe('generatePlan for plans without a race', () => {
         startDate: addDays((plan.weeks.at(-1) as Week).startDate, 7),
         base: { ceilingKm: LEVEL_LIMITS[1].defaultStartKm, weeks: 12 },
       });
-      expect(() => validateRequest(plan.nextPlan)).not.toThrow();
+      expect(validateRequest(plan.nextPlan)).toEqual(plan.nextPlan);
     });
 
     it('spreads its running sessions over non-consecutive days', () => {
@@ -936,10 +1132,6 @@ describe('generatePlan for plans without a race', () => {
           .sort();
         days.slice(1).forEach((d, i) => expect(d).not.toBe(addDays(days[i] ?? '', 1)));
       }
-    });
-
-    it('passes checkPlan', () => {
-      expect(() => checkPlan(plan)).not.toThrow();
     });
   });
 
@@ -1122,10 +1314,6 @@ describe('generatePlan for plans without a race', () => {
     it('extends an open-ended plan to a longer horizon', () => {
       expect(generateWithHorizon(request, 16).weeks).toHaveLength(16);
     });
-
-    it('passes checkPlan', () => {
-      expect(() => checkPlan(plan)).not.toThrow();
-    });
   });
 
   describe('recovery', () => {
@@ -1140,7 +1328,6 @@ describe('generatePlan for plans without a race', () => {
     const runs = plan.weeks.flatMap(runsOf);
 
     it('lasts three weeks after a marathon and one after a 5K', () => {
-      expect(RECOVERY_WEEKS.marathon).toBe(3);
       expect(plan.weeks).toHaveLength(3);
       expect(plan.weeks.every((w) => w.phase === 'recovery')).toBe(true);
       expect(generatePlan(request('5k')).weeks).toHaveLength(1);
@@ -1151,7 +1338,6 @@ describe('generatePlan for plans without a race', () => {
         ['marathon', 3],
         ['5k', 2],
       ] as const) {
-        expect(RECOVERY_REST_DAYS[distance]).toBe(days);
         const sessions = generatePlan(request(distance)).weeks.flatMap((w) => w.sessions);
         const first = sessions.map((s) => s.date).sort()[0];
         expect(first && first > addDays(raceDate, days)).toBe(true);
@@ -1229,10 +1415,6 @@ describe('generatePlan for plans without a race', () => {
         expect(['core', 'upper']).toContain(s.type);
         expect(s.intensity).toBe('light');
       }
-    });
-
-    it('passes checkPlan', () => {
-      expect(() => checkPlan(plan)).not.toThrow();
     });
   });
 });

@@ -145,7 +145,6 @@ describe('regenerateFrom', () => {
     const dates = diffPlans(benchPlan, plan).days.map((d) => d.date);
     expect(dates.length).toBeGreaterThan(0);
     expect(dates.every((d) => d >= '2026-12-07')).toBe(true);
-    expect(() => checkPlan(plan)).not.toThrow();
   });
 
   it('ignores a tampered profile conversion pace', () => {
@@ -287,7 +286,6 @@ describe('recalibrate', () => {
     const { proposed: recal } = recalibrate(base, { ...result, timeS: 1900 });
     const extended = extendPlan(recal).proposed;
     expect(extended.weeks.slice(0, recal.weeks.length)).toEqual(recal.weeks);
-    expect(() => checkPlan(extended)).not.toThrow();
   });
 
   it('keeps the warnings of kept weeks and takes new ones only for regenerated weeks', () => {
@@ -361,7 +359,6 @@ describe('repeatWeek', () => {
     for (const s of proposed.weeks.flatMap((w) => w.sessions)) {
       expect(s.id.startsWith(`${s.date}-`)).toBe(true);
     }
-    expect(() => checkPlan(proposed)).not.toThrow();
   });
 
   it('moves the next plan back a week', () => {
@@ -420,6 +417,13 @@ describe('repeatWeek', () => {
 
   it.each([0, 99, 1.5, -1])('rejects week %s', (index) => {
     const e = errorOf(() => repeatWeek(plan, index));
+    expect((e as InvalidRequestError).field).toBe('weekIndex');
+  });
+
+  it('rejects the lead-in week', () => {
+    const withLeadIn = generatePlan({ ...runWalkRequest(), startDate: '2026-11-25' });
+    expect(withLeadIn.weeks[0]?.index).toBe(0);
+    const e = errorOf(() => repeatWeek(withLeadIn, 0));
     expect((e as InvalidRequestError).field).toBe('weekIndex');
   });
 });

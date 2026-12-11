@@ -242,6 +242,9 @@ describe('validateRequest', () => {
     ['age 9', (r: Json) => (r.runner.age = 9), 'runner.age'],
     ['age fractional', (r: Json) => (r.runner.age = 35.5), 'runner.age'],
     ['maxHr 99', (r: Json) => (r.runner.maxHr = 99), 'runner.maxHr'],
+    ['age 101', (r: Json) => (r.runner.age = 101), 'runner.age'],
+    ['maxHr 231', (r: Json) => (r.runner.maxHr = 231), 'runner.maxHr'],
+    ['lthr 79', (r: Json) => (r.runner.lthr = 79), 'runner.lthr'],
     ['lthr 221', (r: Json) => (r.runner.lthr = 221), 'runner.lthr'],
     [
       'negative continuous minutes',
@@ -257,13 +260,13 @@ describe('validateRequest', () => {
       'hrZones min >= max',
       (r: Json) =>
         (r.runner.hrZones = [
-          { min: 100, max: 120 },
+          { min: 120, max: 120 },
           { min: 120, max: 140 },
-          { min: 150, max: 140 },
+          { min: 140, max: 150 },
           { min: 150, max: 160 },
           { min: 160, max: 180 },
         ]),
-      'runner.hrZones[2]',
+      'runner.hrZones[0]',
     ],
     [
       'hrZones not ascending',
@@ -332,7 +335,10 @@ describe('validateRequest', () => {
     ['strength enabled not boolean', (r: Json) => (r.strength.enabled = 1), 'strength.enabled'],
     [
       'strength sessions 5',
-      (r: Json) => (r.strength.sessionsPerWeek = 5),
+      (r: Json) => {
+        r.strength.availableDays = ['mon', 'tue', 'wed', 'thu', 'fri'];
+        r.strength.sessionsPerWeek = 5;
+      },
       'strength.sessionsPerWeek',
     ],
     [

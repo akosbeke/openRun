@@ -24,6 +24,7 @@ describe('hrZones', () => {
   it('derives zones from lactate threshold heart rate', () => {
     const zones = hrZones({ ...base, lthr: 170 });
     expect(zones?.[3]).toEqual({ min: 162, max: 170 });
+    expect(zones?.[4]).toEqual({ min: 170, max: 187 });
   });
 
   it('returns explicit zones unchanged', () => {

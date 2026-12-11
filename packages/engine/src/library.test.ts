@@ -1,7 +1,7 @@
 import { InvalidRequestError } from './errors.js';
-import { getTemplate, LIBRARY, selectTemplate } from './library.js';
+import { candidatesFor, getTemplate, LIBRARY, selectTemplate } from './library.js';
 import type { SelectInput } from './library.js';
-import type { PhaseName, StandardDistance, TemplateId } from './types.js';
+import type { Level, PhaseName, StandardDistance, TemplateId } from './types.js';
 
 const base: SelectInput = {
   role: 'quality',
@@ -103,9 +103,11 @@ describe('selectTemplate', () => {
   });
 
   it('keeps the rotation on flat and rolling courses', () => {
-    const history: TemplateId[] = ['cruise-1k', 'reps-400', 'hill-repeats'];
-    expect(pick({ elevation: 'flat', history })).not.toBe('hill-repeats');
-    expect(pick({ elevation: 'rolling', history })).not.toBe('hill-repeats');
+    // The 3rd pick, a speed session in rotation, is a hill turn only on a hilly course
+    const history: TemplateId[] = ['cruise-1k', 'intervals-800'];
+    expect(pick({ elevation: 'hilly', history })).toBe('hill-repeats');
+    expect(getTemplate(pick({ elevation: 'flat', history })).purpose).toBe('speed');
+    expect(getTemplate(pick({ elevation: 'rolling', history })).purpose).toBe('speed');
   });
 
   it('never gives a time planner a distance-only rep session', () => {
@@ -217,5 +219,69 @@ describe('selection coverage', () => {
       history.push(pick({ phase: 'peak', planBy: 'time', level: 5, history: [...history] }));
     }
     expect(history).not.toContain('pyramid');
+  });
+});
+
+describe('level gating', () => {
+  const LEVELS: readonly Level[] = [1, 2, 3, 4, 5];
+  const DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
+  const ALL: readonly PhaseName[] = [
+    'leadIn',
+    'runWalk',
+    'base',
+    'build',
+    'peak',
+    'taper',
+    'recovery',
+  ];
+  const inputs = (level: Level): SelectInput[] =>
+    DISTANCES.flatMap((distance) =>
+      (['time', 'distance'] as const).flatMap((planBy) => [
+        ...(['build', 'peak', 'taper'] as const).map((phase): SelectInput => ({
+          ...base,
+          role: 'quality',
+          phase,
+          level,
+          distance,
+          planBy,
+        })),
+        ...ALL.map((phase): SelectInput => ({
+          ...base,
+          role: 'long',
+          phase,
+          level,
+          distance,
+          planBy,
+        })),
+      ]),
+    );
+  const offered = (level: Level): Set<TemplateId> =>
+    new Set(inputs(level).flatMap((input) => candidatesFor(input).map((t) => t.id)));
+
+  it.each(LEVELS)('offers a level-%i runner no session above that level', (level) => {
+    for (const input of inputs(level)) {
+      const history: TemplateId[] = [];
+      for (let i = 0; i < 12; i++) history.push(selectTemplate({ ...input, history }).id);
+      for (const id of [...history, ...candidatesFor(input).map((t) => t.id)]) {
+        expect(getTemplate(id).minLevel, `${id} for ${JSON.stringify(input)}`).toBeLessThanOrEqual(
+          level,
+        );
+      }
+    }
+  });
+
+  it('keeps every session above level 1 from a level-1 runner', () => {
+    const aboveOne = LIBRARY.filter((t) => t.minLevel > 1 && offered(5).has(t.id));
+    expect(aboveOne.length).toBeGreaterThan(0);
+    for (const t of aboveOne) expect(offered(1).has(t.id), t.id).toBe(false);
+  });
+
+  it('opens the level-4 sessions at level 4 and not below', () => {
+    const levelFour = LIBRARY.filter((t) => t.minLevel === 4 && offered(5).has(t.id));
+    expect(levelFour.length).toBeGreaterThan(0);
+    for (const t of levelFour) {
+      expect(offered(4).has(t.id), t.id).toBe(true);
+      expect(offered(3).has(t.id), t.id).toBe(false);
+    }
   });
 });

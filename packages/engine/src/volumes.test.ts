@@ -143,6 +143,70 @@ describe('volumeCurve growth', () => {
   });
 });
 
+// Tunable values are pinned as literals on purpose, so a table change shows up here
+describe('volumeCurve tunings', () => {
+  const plain = (overrides: Partial<VolumeInput>): WeekVolume[] =>
+    volumeCurve({
+      phases: repeat(6, 'build'),
+      level: 3,
+      style: { volume: 'steady', difficulty: 'balanced' },
+      injuryHistory: false,
+      startVolumeS: 3600,
+      ...overrides,
+    });
+
+  it.each([
+    [false, 1.05],
+    [true, 1.02],
+  ])('grows a steady plan by the steady rate, less with injury history %s', (injury, rate) => {
+    const weeks = plain({ injuryHistory: injury });
+    expect(at(weeks, 1).targetS / at(weeks, 0).targetS).toBeCloseTo(rate, 9);
+    expect(at(weeks, 2).targetS / at(weeks, 1).targetS).toBeCloseTo(rate, 9);
+  });
+
+  it.each([
+    [1, 0.45],
+    [2, 0.45],
+    [3, 0.42],
+    [4, 0.42],
+    [5, 0.38],
+  ] as const)('ramps the level-%i long run up to %f of the last loaded week', (level, share) => {
+    const last = at(plain({ level }), 5);
+    expect(last.longRunS / last.targetS).toBeCloseTo(share, 9);
+  });
+
+  it.each([
+    [1, 90],
+    [2, 150],
+    [3, 180],
+    [4, 180],
+    [5, 195],
+  ] as const)('caps a level-%i long run at %i minutes', (level, minutes) => {
+    const weeks = plain({ level, startVolumeS: 40 * 3600 });
+    expect(Math.max(...weeks.map((w) => w.longRunS))).toBe(minutes * 60);
+  });
+
+  it('caps the weekly volume at the peak cap of the race distance and level', () => {
+    // 10K, level 3: 50 km at 300 s/km
+    const weeks = plain({
+      phases: repeat(8, 'build'),
+      distance: '10k',
+      conversionPace: 300,
+      startVolumeS: 45 * 300,
+      style: { volume: 'progressive', difficulty: 'balanced' },
+    });
+    expect(Math.max(...weeks.map((w) => w.targetS))).toBe(50 * 300);
+  });
+
+  it('scales a two-week taper to 75% and then 50% of the last loaded week', () => {
+    const weeks = plain({ phases: [...repeat(3, 'build'), 'taper', 'taper'] });
+    const last = at(weeks, 2);
+    expect(at(weeks, 3).targetS).toBeCloseTo(0.75 * last.targetS, 9);
+    expect(at(weeks, 3).longRunS).toBeCloseTo(0.75 * last.longRunS, 9);
+    expect(at(weeks, 4).targetS).toBeCloseTo(0.5 * last.targetS, 9);
+  });
+});
+
 describe('volumeCurve caps and special weeks', () => {
   it('never exceeds 150 minutes for a level 2 marathon runner at VDOT 25', () => {
     const pace = paceAtFraction(25, 0.7);
