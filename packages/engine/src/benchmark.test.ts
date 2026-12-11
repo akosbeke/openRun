@@ -4,7 +4,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { EXERCISES } from './strengthLibrary.js';
-import type { RunSession, Session, Step, Week } from './types.js';
+import type { RaceSession, RunSession, Session, Step, Week } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 
@@ -128,5 +128,13 @@ describe('benchmark 10K plan', () => {
         expect(EXERCISES.find((e) => e.id === item.exerciseId)?.equipment).toContain('gym');
       }
     }
+  });
+
+  it("forecast range has Runna's shape for the benchmark", () => {
+    const race = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RaceSession => s.kind === 'race');
+    expect(Math.abs((race?.forecast?.fastS ?? NaN) - 2900)).toBeLessThanOrEqual(60);
+    expect(Math.abs((race?.forecast?.slowS ?? NaN) - 3050)).toBeLessThanOrEqual(60);
   });
 });

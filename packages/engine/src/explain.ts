@@ -95,6 +95,8 @@ export function explain(reason: Reason): string {
       return 'Volume drops before the race so you arrive rested.';
     case 'RACE_DAY':
       return 'Race day. Everything in the plan leads to this.';
+    case 'RACE_FORECAST':
+      return `Expected gain over ${reason.params.weeks} weeks of training at your level. Paces stay on your current fitness.`;
     case 'LEAD_IN_WEEK':
       return 'Easy runs until the first full week of the plan starts on Monday.';
     case 'PLAN_SHORT':

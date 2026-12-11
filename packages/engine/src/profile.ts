@@ -23,6 +23,13 @@ function closestResult(results: readonly RaceResult[], goalM: number): RaceResul
   }, undefined);
 }
 
+// The result the plan's fitness comes from: the one closest to the goal distance
+export function fitnessBasis(req: PlanRequest): RaceResult | undefined {
+  return req.kind === 'runWalk'
+    ? undefined
+    : closestResult(req.fitness.results, goalDistanceM(req));
+}
+
 export function buildProfile(req: PlanRequest): { profile: Profile; warnings: Reason[] } {
   const zones = hrZones(req.runner);
   const hr = zones ? { hrZones: zones } : {};
@@ -32,7 +39,7 @@ export function buildProfile(req: PlanRequest): { profile: Profile; warnings: Re
   }
 
   const warnings: Reason[] = [];
-  const result = closestResult(req.fitness.results, goalDistanceM(req));
+  const result = fitnessBasis(req);
   let vdot: number;
   if (result) {
     vdot = vdotFromResult(result.distanceM, result.timeS);

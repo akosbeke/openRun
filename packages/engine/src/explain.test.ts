@@ -14,6 +14,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TIME_TRIAL_ESTIMATED_FITNESS: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' },
   TAPER_WEEK: { code: 'TAPER_WEEK' },
   RACE_DAY: { code: 'RACE_DAY' },
+  RACE_FORECAST: { code: 'RACE_FORECAST', params: { weeks: 12 } },
   LEAD_IN_WEEK: { code: 'LEAD_IN_WEEK' },
   PLAN_SHORT: { code: 'PLAN_SHORT', params: { weeks: 5, recommended: 6 } },
   RESULT_OLD: { code: 'RESULT_OLD', params: { days: 100 } },

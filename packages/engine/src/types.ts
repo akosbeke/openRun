@@ -137,6 +137,7 @@ export interface ReasonParams {
   readonly TIME_TRIAL_ESTIMATED_FITNESS: undefined;
   readonly TAPER_WEEK: undefined;
   readonly RACE_DAY: undefined;
+  readonly RACE_FORECAST: { readonly weeks: number };
   readonly LEAD_IN_WEEK: undefined;
   readonly PLAN_SHORT: { readonly weeks: number; readonly recommended: number };
   readonly RESULT_OLD: { readonly days: number };
@@ -253,6 +254,7 @@ export interface RaceSession {
   readonly distanceM: number;
   readonly targetTimeS: number;
   readonly goalTimeS?: number;
+  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // absent in plans stored before forecasts
   readonly effort: 5;
   readonly why: readonly Reason[];
 }
