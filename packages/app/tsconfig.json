@@ -9,7 +9,7 @@
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
     "resolveJsonModule": true,
-    "types": ["vitest/globals"],
+    "types": ["vitest/globals", "vite/client"],
     "paths": { "@openrun/engine": ["../engine/src/index.ts"] },
     "skipLibCheck": true
   },

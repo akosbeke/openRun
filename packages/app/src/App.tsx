@@ -1,8 +1,6 @@
-import { generatePlan } from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
-import benchmark from '../../engine/fixtures/benchmark.json';
+import { loadRequest } from './lib/planSource';
 
-const plan = generatePlan(benchmark as PlanRequest);
+const { plan } = loadRequest(localStorage);
 
 export function App() {
   const week = plan.weeks[0];
