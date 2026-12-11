@@ -338,6 +338,28 @@ describe('recalibrate', () => {
     );
   });
 
+  it('drops a move in a regenerated week and keeps one in an earlier week', () => {
+    const runOn = (plan: Plan, date: IsoDate) => {
+      const run = plan.weeks
+        .flatMap((w) => w.sessions)
+        .find((s) => s.date === date && s.kind === 'run');
+      if (!run) throw new Error(`no run on ${date}`);
+      return run;
+    };
+    // Week 3 keeps its Saturday run on Sunday; week 5, regenerated, gets its Saturday run back
+    const kept = moveSession(benchPlan, runOn(benchPlan, '2026-12-12').id, '2026-12-13').proposed;
+    const moved = moveSession(kept, runOn(kept, '2026-12-26').id, '2026-12-25').proposed;
+    const recalibrated = recalibrate(moved, result);
+    expect(runOn(recalibrated.proposed, '2026-12-13')).toMatchObject({ movedFrom: '2026-12-12' });
+    expect(runOn(recalibrated.proposed, '2026-12-26')).not.toHaveProperty('movedFrom');
+    expect(
+      recalibrated.proposed.weeks.flatMap((w) => w.sessions).filter((s) => s.date === '2026-12-25'),
+    ).toEqual([]);
+    const changed = recalibrated.diff.days.map((d) => d.date);
+    expect(changed).toContain('2026-12-25');
+    expect(changed).not.toContain('2026-12-13');
+  });
+
   it('a result from weeks ago with notBefore today changes no week before next Monday', () => {
     const old = recalibrate(benchPlan, { ...result, date: '2026-11-05' }, '2026-12-17');
     expect(old.diff.days.length).toBeGreaterThan(0);
