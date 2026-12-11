@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan } from '@openrun/engine';
 import type { IsoDate, RunSession, Session } from '@openrun/engine';
-import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -18,7 +17,7 @@ function intervals(): RunSession {
 }
 
 const show = (id: string, date: IsoDate = '2026-12-01') =>
-  render(<Workout plan={benchmark} date={date} go={vi.fn()} id={id} />);
+  render(<Workout plan={benchmark} date={date} id={id} />);
 
 const whyItems = () =>
   within(screen.getByRole('region', { name: 'Why this session' }))
@@ -139,9 +138,7 @@ describe('Workout', () => {
     const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    const { container } = render(
-      <Workout plan={plan} date={race.date} go={vi.fn()} id={race.id} />,
-    );
+    const { container } = render(<Workout plan={plan} date={race.date} id={race.id} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
     expect(container.querySelector('b')).toBeNull();
   });

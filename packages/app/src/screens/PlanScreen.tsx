@@ -15,7 +15,6 @@ import {
 } from '../lib/format';
 import { toHash } from '../lib/route';
 import { PHASE_NAMES, sessionBars, sessionSize } from '../lib/session';
-import type { Go } from '../useHashRoute';
 
 const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'Run/walk plan',
@@ -213,7 +212,7 @@ function scrollToWeek(index: number) {
   heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export const PlanScreen: FC<{ plan: Plan; date: IsoDate; go: Go }> = ({ plan, date }) => (
+export const PlanScreen: FC<{ plan: Plan; date: IsoDate }> = ({ plan, date }) => (
   <div className="plan">
     <Header plan={plan} date={date} />
     <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />

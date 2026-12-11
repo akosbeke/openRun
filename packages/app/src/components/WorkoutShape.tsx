@@ -6,7 +6,7 @@ const HEIGHTS = { micro: 12, row: 20, hero: 64 } as const;
 const WIDTH = 300;
 const STRENGTH_WIDTH = 120;
 
-function label(bars: ShapeBar[]): string {
+function label(bars: readonly ShapeBar[]): string {
   const names = [...new Set(bars.map((b) => EFFORT_NAMES[b.effort].toLowerCase()))];
   return `Effort shape: ${names.join(', ')}`;
 }
@@ -15,7 +15,7 @@ export function WorkoutShape({
   bars,
   size,
 }: {
-  bars: ShapeBar[] | 'strength';
+  bars: readonly ShapeBar[] | 'strength';
   size: keyof typeof HEIGHTS;
 }) {
   const patternId = useId();

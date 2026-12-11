@@ -2,18 +2,22 @@ import { EngineError, InvalidRequestError, generatePlan } from '@openrun/engine'
 import type { Plan, PlanRequest } from '@openrun/engine';
 import { formatDate, formatKm } from './format';
 
-export type FixtureId =
-  | 'benchmark'
-  | 'runWalkFirstTimer'
-  | 'beginner5k'
-  | 'half205Hilly'
-  | 'marathon315'
-  | 'firstMarathonInjury'
-  | 'baseOpenEnded'
-  | 'recoveryAfterMarathon';
+const IDS = [
+  'benchmark',
+  'runWalkFirstTimer',
+  'beginner5k',
+  'half205Hilly',
+  'marathon315',
+  'firstMarathonInjury',
+  'baseOpenEnded',
+  'recoveryAfterMarathon',
+] as const;
 
-export type Generated =
-  { ok: true; request: PlanRequest; plan: Plan } | { ok: false; message: string };
+export type FixtureId = (typeof IDS)[number];
+
+export type Loaded = { request: PlanRequest; plan: Plan };
+
+export type Generated = ({ ok: true } & Loaded) | { ok: false; message: string };
 
 export const STORAGE_KEY = 'openrun.request';
 
@@ -42,17 +46,6 @@ export function describeRequest(r: PlanRequest): string {
   }
 }
 
-const IDS: readonly FixtureId[] = [
-  'benchmark',
-  'runWalkFirstTimer',
-  'beginner5k',
-  'half205Hilly',
-  'marathon315',
-  'firstMarathonInjury',
-  'baseOpenEnded',
-  'recoveryAfterMarathon',
-];
-
 const files = import.meta.glob<unknown>('../../../engine/fixtures/*.json', {
   eager: true,
   import: 'default',
@@ -80,19 +73,13 @@ export function generateFromJson(json: string): Generated {
   }
 }
 
-const benchmark = () => {
-  const request = FIXTURES[0]?.request;
+function benchmark(): Loaded {
+  const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
   if (!request) throw new Error('No benchmark fixture');
-  const g = generateFromJson(JSON.stringify(request));
-  if (!g.ok) throw new Error(`Benchmark fixture is invalid: ${g.message}`);
-  return g;
-};
+  return { request, plan: generatePlan(request) };
+}
 
-export function loadRequest(storage: Pick<Storage, 'getItem'>): {
-  request: PlanRequest;
-  plan: Plan;
-  fellBack: boolean;
-} {
+export function loadRequest(storage: Pick<Storage, 'getItem'>): Loaded & { fellBack: boolean } {
   const stored = storage.getItem(STORAGE_KEY);
   if (stored !== null) {
     const g = generateFromJson(stored);

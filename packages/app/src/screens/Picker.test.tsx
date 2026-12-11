@@ -26,7 +26,7 @@ describe('Picker', () => {
     const onSelect = setup();
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     expect(onSelect).toHaveBeenCalledOnce();
-    expect(onSelect.mock.calls[0]?.[0]).toEqual(fixture('marathon315').request);
+    expect(onSelect.mock.calls[0]?.[0].request).toEqual(fixture('marathon315').request);
   });
 
   it('marks the current fixture', () => {

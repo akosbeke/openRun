@@ -10,8 +10,7 @@ import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 
-const show = (plan: Plan, date: IsoDate) =>
-  render(<PlanScreen plan={plan} date={date} go={vi.fn()} />);
+const show = (plan: Plan, date: IsoDate) => render(<PlanScreen plan={plan} date={date} />);
 
 const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
 

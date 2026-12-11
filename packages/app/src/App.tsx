@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Plan, PlanRequest } from '@openrun/engine';
 import { TabBar } from './components/TabBar';
 import { defaultDate, localToday } from './lib/dates';
 import { loadRequest, saveRequest } from './lib/planSource';
+import type { Loaded } from './lib/planSource';
 import { Picker } from './screens/Picker';
 import { PlanScreen } from './screens/PlanScreen';
 import { Today } from './screens/Today';
@@ -39,10 +39,10 @@ export function App() {
   const { plan, request, fellBack } = loaded;
   const date = routeDate ?? defaultDate(plan, localToday(new Date()));
 
-  const selectRequest = (next: PlanRequest, nextPlan: Plan) => {
-    saveRequest(writeStorage, next);
-    setLoaded({ request: next, plan: nextPlan, fellBack: false });
-    go({ name: 'today' }, defaultDate(nextPlan, localToday(new Date())));
+  const selectRequest = (next: Loaded) => {
+    saveRequest(writeStorage, next.request);
+    setLoaded({ ...next, fellBack: false });
+    go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
   };
 
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
@@ -51,13 +51,13 @@ export function App() {
     <>
       <main className="shell">
         {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
-        {route.name === 'plan' && <PlanScreen plan={plan} date={date} go={go} />}
+        {route.name === 'plan' && <PlanScreen plan={plan} date={date} />}
         {route.name === 'plans' && (
           <Picker current={request} fellBack={fellBack} onSelect={selectRequest} />
         )}
-        {route.name === 'workout' && <Workout plan={plan} date={date} go={go} id={route.id} />}
+        {route.name === 'workout' && <Workout plan={plan} date={date} id={route.id} />}
       </main>
-      <TabBar active={active} date={date} go={go} />
+      <TabBar active={active} date={date} />
     </>
   );
 }

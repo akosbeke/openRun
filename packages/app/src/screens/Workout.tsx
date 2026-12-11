@@ -11,7 +11,6 @@ import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
-import type { Go } from '../useHashRoute';
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'outdoor', label: 'Outdoor' },
@@ -95,11 +94,7 @@ function RacePage({ plan, race }: { plan: Plan; race: RaceSession }) {
   );
 }
 
-export const Workout: FC<{ plan: Plan; date: IsoDate; go: Go; id: string }> = ({
-  plan,
-  date,
-  id,
-}) => {
+export const Workout: FC<{ plan: Plan; date: IsoDate; id: string }> = ({ plan, date, id }) => {
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':

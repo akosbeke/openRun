@@ -28,7 +28,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   const { start } = planRange(plan);
 
   it('renders the Plan screen', () => {
-    expectCleanOutput(<PlanScreen plan={plan} date={start} go={go} />);
+    expectCleanOutput(<PlanScreen plan={plan} date={start} />);
   });
 
   it('renders Today on every date in the plan', () => {
@@ -40,7 +40,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   it('renders every session in Workout', () => {
     for (const week of plan.weeks) {
       for (const session of week.sessions) {
-        expectCleanOutput(<Workout plan={plan} date={session.date} id={session.id} go={go} />);
+        expectCleanOutput(<Workout plan={plan} date={session.date} id={session.id} />);
       }
     }
   });

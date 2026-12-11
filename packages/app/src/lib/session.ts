@@ -101,7 +101,7 @@ export function stepDurationS(step: Step, profile: Profile): number {
   return (goal.metres / 1000) * pace;
 }
 
-export function shapeBars(s: RunSession, profile: Profile): ShapeBar[] {
+export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] {
   const bar = (step: Step): ShapeBar => ({
     weight: stepDurationS(step, profile),
     effort: step.target.effort,
@@ -113,9 +113,9 @@ export function shapeBars(s: RunSession, profile: Profile): ShapeBar[] {
   return [...(s.warmup ? [bar(s.warmup)] : []), ...main, ...(s.cooldown ? [bar(s.cooldown)] : [])];
 }
 
-const RACE_BARS: ShapeBar[] = [{ weight: 1, effort: 5, rest: false }];
+const RACE_BARS: readonly ShapeBar[] = [{ weight: 1, effort: 5, rest: false }];
 
-export function sessionBars(s: Session, profile: Profile): ShapeBar[] | 'strength' {
+export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] | 'strength' {
   switch (s.kind) {
     case 'run':
       return shapeBars(s, profile);

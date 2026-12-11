@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { Plan, PlanRequest } from '@openrun/engine';
+import type { PlanRequest } from '@openrun/engine';
 import { FIXTURES, generateFromJson } from '../lib/planSource';
-import type { FixtureId } from '../lib/planSource';
+import type { FixtureId, Loaded } from '../lib/planSource';
 
 const NAMES: Record<FixtureId, string> = {
   benchmark: 'Benchmark 10K',
@@ -18,7 +18,7 @@ const NAMES: Record<FixtureId, string> = {
 export const Picker: FC<{
   current: PlanRequest;
   fellBack: boolean;
-  onSelect: (request: PlanRequest, plan: Plan) => void;
+  onSelect: (loaded: Loaded) => void;
 }> = ({ current, fellBack, onSelect }) => {
   const [text, setText] = useState(() => JSON.stringify(current, null, 2));
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export const Picker: FC<{
     const g = generateFromJson(json);
     if (g.ok) {
       setError(null);
-      onSelect(g.request, g.plan);
+      onSelect({ request: g.request, plan: g.plan });
     } else {
       setError(g.message);
     }
