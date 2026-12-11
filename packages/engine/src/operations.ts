@@ -306,13 +306,13 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
   const session = week?.sessions.find((s) => s.id === sessionId);
   if (!week || !session) throw new InvalidRequestError('sessionId', 'is not a session of the plan');
   if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
-  const race = week.sessions.find((s) => s.kind === 'race');
   if (toDate === session.date) {
     throw new InvalidRequestError('toDate', 'is where the session already is');
   }
   if (toDate < week.startDate || toDate > addDays(mondayOf(week.startDate), 6)) {
     throw new InvalidRequestError('toDate', 'must be in the same week as the session');
   }
+  const race = week.sessions.find((s) => s.kind === 'race');
   if (race && toDate >= race.date) {
     throw new InvalidRequestError('toDate', 'must be before the race');
   }
@@ -322,8 +322,13 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     isMovable(s) && s.date === from && (session.kind === 'run' || s.id === session.id);
   const swapsBack = (s: Session): s is Movable =>
     isMovable(s) && s.date === toDate && (session.kind === 'run' || s.kind === 'strength');
+  const placed = (s: Session): Session => {
+    if (travels(s)) return movedTo(s, toDate);
+    if (swapsBack(s)) return movedTo(s, from);
+    return s;
+  };
   const sessions = week.sessions
-    .map((s) => (travels(s) ? movedTo(s, toDate) : swapsBack(s) ? movedTo(s, from) : s))
+    .map(placed)
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
