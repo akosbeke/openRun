@@ -1,12 +1,12 @@
-import { fitnessBasis } from '@openrun/engine';
+import { distanceMetres, fitnessBasis } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { formatDate, formatKm } from './format';
 
 const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
   [5000, '5K'],
   [10_000, '10K'],
-  [21_097.5, 'Half marathon'],
-  [42_195, 'Marathon'],
+  [distanceMetres('half'), 'Half marathon'],
+  [distanceMetres('marathon'), 'Marathon'],
 ];
 
 const distanceName = (metres: number): string =>

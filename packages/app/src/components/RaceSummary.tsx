@@ -48,7 +48,7 @@ export function RaceSummary({
     <>
       {race.kind === 'tuneUp' && <p className="label">Tune-up</p>}
       <h1 className="display">{title}</h1>
-      <div className="stats stats-stacked">
+      <div className={race.kind === 'race' ? 'stats stats-stacked' : 'stats'}>
         <StatBlock label="Distance" value={formatKm(race.distanceM)} />
         {race.kind === 'tuneUp' ? (
           <StatBlock label="Target" value={tuneUpTarget(race)} />
