@@ -18,7 +18,7 @@ describe('App', () => {
   it('shows Today for an unknown route', () => {
     window.location.hash = '#/nope';
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Week' })).toBeTruthy();
   });
 
   it('keeps the date when switching tabs', async () => {
@@ -35,6 +35,6 @@ describe('App', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Week' })).toBeTruthy();
   });
 });

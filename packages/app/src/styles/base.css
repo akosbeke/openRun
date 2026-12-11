@@ -207,3 +207,151 @@ a {
 .picker-error {
   color: var(--effort-5);
 }
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.today-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.today-plans {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.datecontrol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.datecontrol button,
+.datecontrol input {
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.weekstrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.weekstrip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-1) 0;
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.weekstrip-day[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.weekstrip-weekday {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.weekstrip-number {
+  padding: 0 2px;
+  font-family: var(--font-num);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+
+.weekstrip-day[aria-current='date'] .weekstrip-number {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.weekstrip-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0 2px;
+}
+
+.weekstrip-empty {
+  height: 12px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.today-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-2);
+}
+
+.today-day .display {
+  letter-spacing: -0.02em;
+}
+
+.today-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.today-purpose {
+  font-size: 17px;
+  line-height: 25px;
+  color: var(--ink-2);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.today-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.today-link {
+  align-self: flex-start;
+  padding: var(--space-2) 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
