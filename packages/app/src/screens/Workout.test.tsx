@@ -40,6 +40,13 @@ describe('Workout', () => {
     expect(within(steps).queryByText(/km\/h$/)).toBeNull();
   });
 
+  it('sets step goal numbers in mono and their units in text', () => {
+    const { container } = show(intervals().id);
+    const goal = container.querySelector('.step-goal');
+    expect(goal?.querySelector('.measure-num')?.textContent).toMatch(/^[\d.:]+$/);
+    expect(goal?.querySelector('.measure-unit')?.textContent).toMatch(/^(m|km|s|min)$/);
+  });
+
   it('switches paces to speeds on a treadmill', () => {
     show(intervals().id);
     const outdoor = screen.getByRole('button', { name: 'Outdoor' });
@@ -121,7 +128,7 @@ describe('Workout', () => {
     show(race.id);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(race.name);
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
-    expect(screen.getByText('10 km')).toBeTruthy();
+    expect(screen.getByText('Distance').nextElementSibling?.textContent).toBe('10 km');
     expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
     expect(whyItems()).toEqual(race.why.map(explain));
   });

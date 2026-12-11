@@ -72,7 +72,7 @@ describe('Today', () => {
     if (!race) throw new Error('expected a race');
     show(race.date);
     expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
-    expect(screen.getByText('10 km')).toBeTruthy();
+    expect(screen.getByText('Distance').nextElementSibling?.textContent).toBe('10 km');
     expect(screen.getByRole('link', { name: 'Full details' }).getAttribute('href')).toBe(
       toHash({ name: 'workout', id: race.id }, race.date),
     );

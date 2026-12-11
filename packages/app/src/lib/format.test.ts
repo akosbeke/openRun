@@ -10,6 +10,7 @@ import {
   formatSpeed,
   formatSpeedRange,
   formatStepGoal,
+  splitMeasure,
 } from './format';
 
 describe('pace', () => {
@@ -127,5 +128,38 @@ describe('date', () => {
 
   it('does not shift a date near midnight UTC by the machine time zone', () => {
     expect(formatDate('2026-12-31', 'short')).toBe('31 Dec');
+  });
+});
+
+describe('splitMeasure', () => {
+  it('separates numbers from units', () => {
+    expect(splitMeasure('4:42–5:02 /km')).toEqual({
+      prefix: '',
+      parts: [
+        { text: '4:42–5:02', num: true },
+        { text: '/km', num: false },
+      ],
+    });
+    expect(splitMeasure('11.9–12.8 km/h').parts).toEqual([
+      { text: '11.9–12.8', num: true },
+      { text: 'km/h', num: false },
+    ]);
+  });
+
+  it('keeps the words before the first number as a prefix', () => {
+    expect(splitMeasure('about 1 h 05 min')).toEqual({
+      prefix: 'about',
+      parts: [
+        { text: '1', num: true },
+        { text: 'h', num: false },
+        { text: '05', num: true },
+        { text: 'min', num: false },
+      ],
+    });
+    expect(splitMeasure('no faster than 5:27 /km').prefix).toBe('no faster than');
+  });
+
+  it('treats text without a number as a single word part', () => {
+    expect(splitMeasure('open')).toEqual({ prefix: '', parts: [{ text: 'open', num: false }] });
   });
 });

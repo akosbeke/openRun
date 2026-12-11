@@ -93,3 +93,18 @@ export function formatDate(iso: IsoDate, style: 'day' | 'short' | 'long' | 'week
       return `${weekday}`;
   }
 }
+
+export type MeasurePart = { text: string; num: boolean };
+
+const NUMBER = /^[\d:.–]+$/;
+
+// Splits a formatted value so numbers can be set in mono and units or qualifiers in text.
+export function splitMeasure(text: string): { prefix: string; parts: MeasurePart[] } {
+  const words = text.split(' ');
+  const first = words.findIndex((w) => NUMBER.test(w));
+  if (first === -1) return { prefix: '', parts: [{ text, num: false }] };
+  return {
+    prefix: words.slice(0, first).join(' '),
+    parts: words.slice(first).map((w) => ({ text: w, num: NUMBER.test(w) })),
+  };
+}

@@ -118,6 +118,27 @@ a {
   gap: var(--space-1);
 }
 
+.stat-prefix {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+
+.stat-line {
+  white-space: nowrap;
+}
+
+.measure-num {
+  font-family: var(--font-num);
+}
+
+.measure-unit {
+  font-family: var(--font-text);
+  font-size: 0.75em;
+  color: var(--ink-2);
+}
+
 .checklist {
   display: flex;
   flex-direction: column;
@@ -333,7 +354,8 @@ a {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
@@ -664,7 +686,6 @@ a.plan-row:hover {
   font-size: 16px;
 }
 
-.step-goal,
 .step-target {
   font-family: var(--font-num);
 }
