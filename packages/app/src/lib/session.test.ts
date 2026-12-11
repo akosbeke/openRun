@@ -1,0 +1,152 @@
+import { explain } from '@openrun/engine';
+import type { RunSession, Session, Step } from '@openrun/engine';
+import { fixturePlans } from '../test/plans';
+import { formatPaceRange } from './format';
+import {
+  headline,
+  mainPaceText,
+  purposeText,
+  shapeBars,
+  stepName,
+  stepSections,
+  stepTarget,
+  whyTexts,
+} from './session';
+
+const sessionsOf = (id: keyof typeof fixturePlans): Session[] =>
+  fixturePlans[id].weeks.flatMap((w) => [...w.sessions]);
+
+function findRun(id: keyof typeof fixturePlans, templateId: string): RunSession {
+  const s = sessionsOf(id).find((x) => x.kind === 'run' && x.templateId === templateId);
+  if (!s || s.kind !== 'run') throw new Error(`no ${templateId} session in ${id}`);
+  return s;
+}
+
+const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
+
+describe('headline', () => {
+  it('names a run with its distance', () => {
+    expect(headline(findRun('benchmark', 'long-easy'))).toMatch(/^Long run, \d+(\.\d)? km\.$/);
+  });
+
+  it('names a strength session by body area', () => {
+    const lower = sessionsOf('benchmark').find((s) => s.kind === 'strength' && s.type === 'lower');
+    if (!lower) throw new Error('no lower strength session');
+    expect(headline(lower)).toBe('Strength, lower body.');
+  });
+
+  it('names a race with its distance', () => {
+    const race = sessionsOf('benchmark').find((s) => s.kind === 'race');
+    if (!race) throw new Error('no race session');
+    expect(headline(race)).toMatch(/, \d+(\.\d)? km\.$/);
+  });
+
+  it('gives a run/walk session a size in minutes', () => {
+    const s = findRun('runWalkFirstTimer', 'run-walk');
+    expect(s.estimatedDistanceM).toBeUndefined();
+    expect(headline(s)).toMatch(/, \d+ min\.$/);
+  });
+});
+
+describe('mainPaceText', () => {
+  it('shows the pace range of the hardest steps', () => {
+    const s = findRun('benchmark', 'cruise-1k');
+    const hardest = s.blocks.flatMap((b) => b.steps).find((st) => st.target.effort === s.effort);
+    const pace = hardest?.target.pace;
+    if (!pace) throw new Error('no paced threshold step');
+    expect(mainPaceText(s)).toBe(formatPaceRange(pace));
+  });
+
+  it('shows a ceiling as no faster than', () => {
+    expect(mainPaceText(findRun('benchmark', 'long-easy'))).toMatch(
+      /^no faster than \d+:\d\d \/km$/,
+    );
+  });
+
+  it('is undefined for a run/walk session', () => {
+    expect(mainPaceText(findRun('runWalkFirstTimer', 'run-walk'))).toBeUndefined();
+  });
+});
+
+describe('purpose and why', () => {
+  it('keeps the purpose out of the why list', () => {
+    const s = findRun('benchmark', 'intervals-1000');
+    const purpose = purposeText(s);
+    expect(purpose).toBeTruthy();
+    expect(whyTexts(s).length).toBeGreaterThan(0);
+    expect(whyTexts(s)).not.toContain(purpose);
+  });
+
+  it('explains every non-purpose reason', () => {
+    const s = findRun('benchmark', 'intervals-1000');
+    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map(explain);
+    expect(whyTexts(s)).toEqual(rest);
+  });
+});
+
+describe('shapeBars', () => {
+  it('draws warm-up, each repeat and cool-down with rests flagged', () => {
+    const s = findRun('benchmark', 'intervals-1000');
+    const reps = s.blocks.reduce((n, b) => n + b.repeat * b.steps.length, 0);
+    const bars = shapeBars(s, profileOf('benchmark'));
+    expect(bars).toHaveLength(reps + (s.warmup ? 1 : 0) + (s.cooldown ? 1 : 0));
+    expect(bars.filter((b) => b.rest).length).toBeGreaterThan(0);
+    expect(bars.every((b) => b.weight > 0)).toBe(true);
+    expect(bars[0]?.rest).toBe(false);
+  });
+});
+
+describe('stepSections', () => {
+  it('splits a session into warm-up, main and cool-down', () => {
+    const s = findRun('benchmark', 'intervals-1000');
+    const sections = stepSections(s);
+    expect(sections.map((x) => x.title)).toEqual(['Warm-up', 'Main', 'Cool-down']);
+    expect(sections[0]?.blocks).toEqual([{ repeat: 1, steps: [s.warmup] }]);
+    expect(sections[1]?.blocks).toBe(s.blocks);
+  });
+
+  it('leaves out empty sections', () => {
+    const s = findRun('runWalkFirstTimer', 'run-walk');
+    const bare: RunSession = { ...s, blocks: s.blocks };
+    delete (bare as { warmup?: Step }).warmup;
+    delete (bare as { cooldown?: Step }).cooldown;
+    const titles = stepSections(bare).map((x) => x.title);
+    expect(titles).toEqual(['Main']);
+  });
+});
+
+const step = (target: Step['target'], kind: Step['kind'] = 'run'): Step => ({
+  kind,
+  goal: { type: 'open' },
+  target,
+});
+
+describe('stepTarget', () => {
+  it('shows pace outdoors and speed on a treadmill', () => {
+    const s = step({ pace: { fast: 300, slow: 310 }, effort: 4 });
+    expect(stepTarget(s, 'outdoor')).toBe('5:00–5:10 /km');
+    expect(stepTarget(s, 'treadmill')).toBe('11.6–12.0 km/h');
+  });
+
+  it('shows a ceiling as no faster than outdoors and up to on a treadmill', () => {
+    const s = step({ paceCeiling: 370, effort: 2 });
+    expect(stepTarget(s, 'outdoor')).toBe('no faster than 6:10 /km');
+    expect(stepTarget(s, 'treadmill')).toBe('up to 9.7 km/h');
+  });
+
+  it('falls back to heart rate zone, then effort name', () => {
+    expect(stepTarget(step({ hrZone: 2, effort: 2 }), 'outdoor')).toBe('HR zone 2');
+    expect(stepTarget(step({ effort: 2 }), 'outdoor')).toBe('Easy');
+    expect(stepTarget(step({ effort: 5 }), 'treadmill')).toBe('Hard');
+  });
+});
+
+describe('stepName', () => {
+  it('turns a recovery into a walk on a treadmill', () => {
+    const r = step({ effort: 1 }, 'recover');
+    expect(stepName(r, 'treadmill')).toBe('Walk');
+    expect(stepName(r, 'outdoor')).toBe('Recover');
+    expect(stepName(step({ effort: 2 }), 'outdoor')).toBe('Run');
+    expect(stepName(step({ effort: 2 }, 'walk'), 'outdoor')).toBe('Walk');
+  });
+});

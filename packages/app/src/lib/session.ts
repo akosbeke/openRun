@@ -1,0 +1,125 @@
+import { explain } from '@openrun/engine';
+import type { Block, Effort, Profile, Reason, RunSession, Session, Step } from '@openrun/engine';
+import {
+  formatDuration,
+  formatKm,
+  formatPaceRange,
+  formatSpeed,
+  formatSpeedRange,
+  formatPace,
+} from './format';
+
+export type Mode = 'outdoor' | 'treadmill';
+export type ShapeBar = { weight: number; effort: Effort; rest: boolean };
+export type StepSection = {
+  title: 'Warm-up' | 'Main' | 'Cool-down';
+  blocks: readonly Block[];
+};
+
+export const EFFORT_NAMES: Record<Effort, string> = {
+  1: 'Recovery',
+  2: 'Easy',
+  3: 'Steady',
+  4: 'Threshold',
+  5: 'Hard',
+};
+
+const STRENGTH_WORDS = {
+  lower: 'lower body',
+  upper: 'upper body',
+  full: 'full body',
+  core: 'core',
+} as const;
+
+const FALLBACK_PACE = 420;
+const OPEN_STEP_S = 300;
+
+export function sessionSize(s: RunSession): string {
+  return s.estimatedDistanceM !== undefined
+    ? formatKm(s.estimatedDistanceM)
+    : formatDuration(s.estimatedDurationS);
+}
+
+export function headline(s: Session): string {
+  switch (s.kind) {
+    case 'run':
+      return `${s.name}, ${sessionSize(s)}.`;
+    case 'race':
+      return `${s.name}, ${formatKm(s.distanceM)}.`;
+    case 'strength':
+      return `Strength, ${STRENGTH_WORDS[s.type]}.`;
+  }
+}
+
+export function mainPaceText(s: RunSession): string | undefined {
+  let main: Step | undefined;
+  for (const step of s.blocks.flatMap((b) => b.steps)) {
+    if (!main || step.target.effort > main.target.effort) main = step;
+  }
+  if (main?.target.pace) return formatPaceRange(main.target.pace);
+  if (main?.target.paceCeiling !== undefined) {
+    return `no faster than ${formatPace(main.target.paceCeiling)} /km`;
+  }
+  return undefined;
+}
+
+const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
+
+export function purposeText(s: Session): string | undefined {
+  const purpose = s.why.find(isPurpose);
+  return purpose && explain(purpose);
+}
+
+export function whyTexts(s: Session): string[] {
+  const purpose = s.why.find(isPurpose);
+  return s.why.filter((r) => r !== purpose).map(explain);
+}
+
+export function stepDurationS(step: Step, profile: Profile): number {
+  const { goal, target } = step;
+  if (goal.type === 'time') return goal.seconds;
+  if (goal.type === 'open') return OPEN_STEP_S;
+  const pace = target.pace
+    ? (target.pace.fast + target.pace.slow) / 2
+    : (target.paceCeiling ?? profile.conversionPace ?? profile.paces?.easyCeiling ?? FALLBACK_PACE);
+  return (goal.metres / 1000) * pace;
+}
+
+export function shapeBars(s: RunSession, profile: Profile): ShapeBar[] {
+  const bar = (step: Step): ShapeBar => ({
+    weight: stepDurationS(step, profile),
+    effort: step.target.effort,
+    rest: step.kind === 'recover' || step.kind === 'walk',
+  });
+  const main = s.blocks.flatMap((b) =>
+    Array.from({ length: b.repeat }, () => b.steps.map(bar)).flat(),
+  );
+  return [...(s.warmup ? [bar(s.warmup)] : []), ...main, ...(s.cooldown ? [bar(s.cooldown)] : [])];
+}
+
+export function stepSections(s: RunSession): StepSection[] {
+  const single = (step: Step): Block => ({ repeat: 1, steps: [step] });
+  const sections: StepSection[] = [];
+  if (s.warmup) sections.push({ title: 'Warm-up', blocks: [single(s.warmup)] });
+  if (s.blocks.length > 0) sections.push({ title: 'Main', blocks: s.blocks });
+  if (s.cooldown) sections.push({ title: 'Cool-down', blocks: [single(s.cooldown)] });
+  return sections;
+}
+
+export function stepTarget(step: Step, mode: Mode): string {
+  const { pace, paceCeiling, hrZone, effort } = step.target;
+  if (pace) return mode === 'outdoor' ? formatPaceRange(pace) : formatSpeedRange(pace);
+  if (paceCeiling !== undefined) {
+    return mode === 'outdoor'
+      ? `no faster than ${formatPace(paceCeiling)} /km`
+      : `up to ${formatSpeed(paceCeiling)}`;
+  }
+  if (hrZone !== undefined) return `HR zone ${hrZone}`;
+  return EFFORT_NAMES[effort];
+}
+
+export function stepName(step: Step, mode: Mode): string {
+  if (step.kind === 'run') return 'Run';
+  if (step.kind === 'walk') return 'Walk';
+  return mode === 'treadmill' ? 'Walk' : 'Recover';
+}
