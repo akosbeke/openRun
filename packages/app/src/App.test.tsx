@@ -500,6 +500,28 @@ describe('App', () => {
     expect(stored.history.map((e) => e.label)).toEqual([label]);
   });
 
+  it('applies a tune-up race from Plan, shows it in its week and adds a History entry', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add a tune-up race/ }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-19' } });
+    fireEvent.click(screen.getByRole('radio', { name: '5K' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+
+    const label = 'Tune-up race: Tune-up 5K, 19 Dec';
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getAllByText(/^Tune-up · Predicted /)).toHaveLength(1);
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+      history: { label: string }[];
+    };
+    expect(stored.history.map((e) => e.label)).toEqual([label]);
+  });
+
   it('moves a session from Workout and shows it on its new day after Apply', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';

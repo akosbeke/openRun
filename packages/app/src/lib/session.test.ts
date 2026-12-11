@@ -1,16 +1,18 @@
 import { explain } from '@openrun/engine';
 import type { RunSession, Session, Step } from '@openrun/engine';
-import { fixturePlans } from '../test/plans';
-import { formatPaceRange, formatSpeedRange } from './format';
+import { fixturePlans, withTuneUp } from '../test/plans';
+import { formatPaceRange, formatRaceTime, formatSpeedRange } from './format';
 import {
   headline,
   mainPaceText,
   purposeText,
   sessionBars,
+  sessionRowText,
   shapeBars,
   stepName,
   stepSections,
   stepTarget,
+  tuneUpTarget,
   whyTexts,
 } from './session';
 
@@ -172,5 +174,28 @@ describe('stepName', () => {
     expect(stepName(r, 'outdoor')).toBe('Recover');
     expect(stepName(step({ effort: 2 }), 'outdoor')).toBe('Run');
     expect(stepName(step({ effort: 2 }, 'walk'), 'outdoor')).toBe('Walk');
+  });
+});
+
+describe('tune-up text', () => {
+  const tuneUp = withTuneUp(fixturePlans.benchmark, {
+    date: '2026-12-19',
+    distanceM: 5000,
+    name: 'Parkrun',
+  })
+    .weeks.flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'tuneUp');
+  if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
+
+  it('a row names the tune-up with its distance and predicted time', () => {
+    expect(sessionRowText(tuneUp)).toEqual({
+      name: 'Parkrun',
+      size: '5 km',
+      note: `Tune-up · Predicted ${formatRaceTime(tuneUp.targetTimeS)}`,
+    });
+  });
+
+  it('a goal time reads Goal, not Predicted', () => {
+    expect(tuneUpTarget({ ...tuneUp, goal: true, targetTimeS: 1350 })).toBe('Goal 22:30');
   });
 });

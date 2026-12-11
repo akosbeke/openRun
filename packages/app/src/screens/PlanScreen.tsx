@@ -8,6 +8,7 @@ import { PlanTimeline } from '../components/PlanTimeline';
 import { AwaySheet } from '../components/AwaySheet';
 import { EaseSheet } from '../components/EaseSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
+import { TuneUpSheet } from '../components/TuneUpSheet';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
@@ -96,14 +97,17 @@ function SessionRow({
   profile: Profile;
   date: IsoDate;
 }) {
-  const { name, size } = sessionRowText(session);
+  const { name, size, note } = sessionRowText(session);
   const content = (
     <>
       <span className="plan-weekday">{weekday}</span>
       <span className="plan-shape">
         <WorkoutShape bars={sessionBars(session, profile)} size="row" />
       </span>
-      <span className="plan-name">{name}</span>
+      <span className="plan-name">
+        {name}
+        {note && <span className="plan-note">{note}</span>}
+      </span>
       <span className="plan-size">{size}</span>
     </>
   );
@@ -244,7 +248,7 @@ export const PlanScreen: FC<{
   onUndo: (id: string) => void;
   propose: Propose;
 }> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
-  const [sheet, setSheet] = useState<'adjust' | 'raceTime' | 'away' | 'ease'>();
+  const [sheet, setSheet] = useState<'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp'>();
   const close = () => setSheet(undefined);
   return (
     <div className="plan">
@@ -262,6 +266,7 @@ export const PlanScreen: FC<{
           onRaceTime={() => setSheet('raceTime')}
           onAway={() => setSheet('away')}
           onEase={() => setSheet('ease')}
+          onTuneUp={() => setSheet('tuneUp')}
         />
       )}
       {sheet === 'away' && (
@@ -269,6 +274,9 @@ export const PlanScreen: FC<{
       )}
       {sheet === 'ease' && (
         <EaseSheet plan={plan} today={today} propose={propose} onClose={close} />
+      )}
+      {sheet === 'tuneUp' && (
+        <TuneUpSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}
       {sheet === 'raceTime' && (
         <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />

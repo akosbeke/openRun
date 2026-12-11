@@ -1,7 +1,7 @@
 import { diffPlans, easeOff, goAway } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withTuneUp } from '../test/plans';
 import {
   LEGACY_KEY,
   MAX_HISTORY,
@@ -180,6 +180,15 @@ describe('loadPlan', () => {
     expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(['a', 'd']);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toMatch(/3 /);
+  });
+
+  it('a stored plan with a tune-up loads, as plan and as a History before', () => {
+    const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: tuned };
+    const loaded = loadPlan(stored({ version: 1, plan: tuned, history: [entry] }));
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.plan).toEqual(tuned);
+    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(['a']);
   });
 
   it('keeps at most 20 history entries on load, newest first', () => {

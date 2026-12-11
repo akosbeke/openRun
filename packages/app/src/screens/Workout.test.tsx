@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { easeOff, explain, generatePlan } from '@openrun/engine';
-import type { IsoDate, RunSession, Session } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
 
 const { benchmark } = fixturePlans;
@@ -195,5 +195,52 @@ describe('Workout', () => {
     show('2026-12-12-run-1');
     fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
     expect(screen.getByRole('dialog', { name: 'Move to another day' })).toBeTruthy();
+  });
+});
+
+describe('Workout for a tune-up', () => {
+  const tuned = (distanceM: number, goalTimeS?: number) =>
+    withTuneUp(benchmark, {
+      date: '2026-12-19',
+      distanceM,
+      name: 'Parkrun',
+      ...(goalTimeS !== undefined && { goalTimeS }),
+    });
+  const showTuneUp = (plan: Plan, today: IsoDate) =>
+    render(
+      <Workout plan={plan} date="2026-12-19" id="2026-12-19-tuneUp-1" {...props} today={today} />,
+    );
+
+  it('shows its name, distance and predicted time under a Tune-up label', () => {
+    showTuneUp(tuned(5000), '2026-12-11');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun');
+    expect(screen.getByText('Tune-up')).toBeTruthy();
+    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance5 km');
+    expect(screen.getByText('Predicted').parentElement?.textContent).toMatch(
+      /^Predicted \d+:\d{2}$/,
+    );
+  });
+
+  it('shows a goal time as Goal', () => {
+    showTuneUp(tuned(5000, 1350), '2026-12-11');
+    expect(screen.getByText('Goal').parentElement?.textContent).toBe('Goal 22:30');
+  });
+
+  it('offers Add your result from its date on, opening Update race time with distance and date', () => {
+    showTuneUp(tuned(5000), '2026-12-19');
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    expect(screen.getByRole('dialog', { name: 'Update race time' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '5K' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-19');
+  });
+
+  it('offers no Add your result before its date', () => {
+    showTuneUp(tuned(5000), '2026-12-18');
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('offers no Add your result for a 1 mile tune-up', () => {
+    showTuneUp(tuned(1609.344), '2026-12-20');
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = (today = TODAY) => {
+const show = (today = TODAY, initial?: { distanceM: number; date: string }) => {
   const propose = vi.fn();
   const onClose = vi.fn();
   render(
@@ -22,6 +22,7 @@ const show = (today = TODAY) => {
       today={today}
       propose={propose}
       onClose={onClose}
+      {...(initial && { initial })}
     />,
   );
   return { propose, onClose };
@@ -45,6 +46,17 @@ describe('RaceTimeSheet', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Update race time' })).toBeTruthy();
     expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(TODAY);
+  });
+
+  it('starts with the distance and date of an initial result, leaving only the time to type', () => {
+    const { propose } = show(TODAY, { distanceM: 5000, date: '2026-12-06' });
+    expect(screen.getByRole('button', { name: '5K' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-06');
+    expect(submit().disabled).toBe(true);
+    type('Time', '23:40');
+    expect(submit().disabled).toBe(false);
+    press('Preview change');
+    expect((propose.mock.calls[0] as [unknown, string])[1]).toBe('Update race time: 5 km in 23:40');
   });
 
   it('keeps Preview change disabled until distance, time and date are valid', () => {

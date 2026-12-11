@@ -17,7 +17,8 @@ export const RaceTimeSheet: FC<{
   today: IsoDate;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
+  initial?: { distanceM: number; date: IsoDate };
+}> = ({ plan, today, propose, onClose, initial }) => {
   const [result, setResult] = useState<DraftResult>();
   const [error, setError] = useState<string>();
 
@@ -41,7 +42,7 @@ export const RaceTimeSheet: FC<{
           <ResultFields
             name="Result"
             options={MAIN}
-            value={{ date: today }}
+            value={initial ?? { date: today }}
             onChange={(r) => {
               setResult(r);
               setError(undefined);

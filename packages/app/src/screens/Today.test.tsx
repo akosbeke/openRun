@@ -47,7 +47,11 @@ describe('Today on a tune-up day', () => {
   it('shows the tune-up like a race, with a link to its details', () => {
     show('2026-11-28', tuned);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun');
-    expect(screen.getByText(formatRaceTime(1500))).toBeTruthy();
+    expect(screen.getByText('Tune-up')).toBeTruthy();
+    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance5 km');
+    expect(screen.getByText('Predicted').parentElement?.textContent).toBe(
+      `Predicted ${formatRaceTime(1500)}`,
+    );
     const link = screen.getByRole('link', { name: 'Full details' });
     expect(link.getAttribute('href')).toBe(
       toHash({ name: 'workout', id: tuneUp.id }, '2026-11-28'),

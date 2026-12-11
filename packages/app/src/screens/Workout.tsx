@@ -10,6 +10,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { MoveSheet } from '../components/MoveSheet';
+import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { StepList } from '../components/StepList';
@@ -19,6 +20,7 @@ import { findSession } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { MAIN } from './setup/steps/FitnessStep';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
 import type { Go } from '../useHashRoute';
@@ -129,11 +131,44 @@ function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
   );
 }
 
-function RacePage({ plan, race }: { plan: Plan; race: RaceSession | TuneUpSession }) {
+// The distances Update race time offers
+const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
+
+function AddResult({
+  race,
+  plan,
+  today,
+  propose,
+}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: TuneUpSession }) {
+  const [open, setOpen] = useState(false);
+  if (today < race.date || !RESULT_DISTANCES_M.includes(race.distanceM)) return null;
+  return (
+    <>
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        Add your result
+      </button>
+      {open && (
+        <RaceTimeSheet
+          plan={plan}
+          today={today}
+          propose={propose}
+          initial={{ distanceM: race.distanceM, date: race.date }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function RacePage({
+  race,
+  ...move
+}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: RaceSession | TuneUpSession }) {
   return (
     <Page session={race}>
-      <RaceSummary plan={plan} race={race} />
+      <RaceSummary plan={move.plan} race={race} />
       <Why texts={allWhy(race)} />
+      {race.kind === 'tuneUp' && <AddResult race={race} {...move} />}
     </Page>
   );
 }
@@ -146,7 +181,7 @@ export const Workout: FC<MoveProps & { id: string }> = ({ id, ...move }) => {
       return <RunPage run={session} {...move} />;
     case 'race':
     case 'tuneUp':
-      return <RacePage plan={plan} race={session} />;
+      return <RacePage race={session} plan={plan} today={move.today} propose={move.propose} />;
     case 'strength': {
       // StrengthBlock already lists the non-purpose reasons
       const purpose = purposeText(session);

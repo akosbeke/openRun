@@ -1,0 +1,181 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { Plan, Proposal } from '@openrun/engine';
+import { PlanInvariantError, addTuneUp } from '@openrun/engine';
+import { vi } from 'vitest';
+import { fixturePlans } from '../test/plans';
+import { TuneUpSheet } from './TuneUpSheet';
+
+// An engine bug cannot be reached with a valid plan, so the operation is made to throw one
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@openrun/engine')>();
+  return { ...engine, addTuneUp: vi.fn(engine.addTuneUp) };
+});
+
+const TODAY = '2026-12-11';
+
+const show = (plan: Plan = fixturePlans.benchmark) => {
+  const propose = vi.fn();
+  const onClose = vi.fn();
+  render(<TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  return { propose, onClose };
+};
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+const submit = () => screen.getByRole('button', { name: 'Preview change' }) as HTMLButtonElement;
+const distances = () =>
+  screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).closest('label')?.textContent);
+
+describe('TuneUpSheet', () => {
+  it('offers only distances shorter than the main race', () => {
+    show(fixturePlans.half205Hilly);
+    expect(distances()).toEqual(['1 mile', '5K', '10K', 'Other']);
+  });
+
+  it('offers 1 mile, 5K and Other for a 10K race, and 1 mile and Other for a 5K race', () => {
+    show();
+    expect(distances()).toEqual(['1 mile', '5K', 'Other']);
+    document.body.innerHTML = '';
+    show(fixturePlans.beginner5k);
+    expect(distances()).toEqual(['1 mile', 'Other']);
+  });
+
+  it('name prefills from the distance until edited', () => {
+    show();
+    expect(screen.getByRole('heading', { name: 'Add a tune-up race' })).toBeTruthy();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+    pick('5K');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 5K');
+    pick('1 mile');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 1 mile');
+    type('Name', 'Parkrun');
+    pick('5K');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Parkrun');
+  });
+
+  it('Preview change stays disabled until date and distance are valid', () => {
+    show();
+    expect(submit().disabled).toBe(true);
+    type('Date', '2026-12-19');
+    expect(submit().disabled).toBe(true);
+    pick('Other');
+    expect(submit().disabled).toBe(true);
+    type('Other distance in km', '0');
+    expect(submit().disabled).toBe(true);
+    type('Other distance in km', '7,5');
+    expect(submit().disabled).toBe(false);
+    type('Date', '');
+    expect(submit().disabled).toBe(true);
+    type('Date', '2026-12-19');
+    type('Goal time', 'fast');
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('proposes addTuneUp with the label "Tune-up race: Parkrun 5K, 14 Dec"', () => {
+    const { propose, onClose } = show(fixturePlans.half205Hilly);
+    type('Date', '2026-12-14');
+    pick('5K');
+    type('Name', ' Parkrun 5K ');
+    fireEvent.click(submit());
+    expect(addTuneUp).toHaveBeenLastCalledWith(
+      fixturePlans.half205Hilly,
+      { date: '2026-12-14', distanceM: 5000, name: 'Parkrun 5K' },
+      TODAY,
+    );
+    const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Tune-up race: Parkrun 5K, 14 Dec');
+    expect(proposal.diff.days.length).toBeGreaterThan(0);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('an empty goal time uses the predicted time; h:mm:ss or mm:ss parses to seconds', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    fireEvent.click(submit());
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).not.toHaveProperty('goalTimeS');
+    type('Goal time', '22:30');
+    fireEvent.click(submit());
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({ goalTimeS: 1350 });
+    type('Goal time', '0:22:30');
+    fireEvent.click(submit());
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({ goalTimeS: 1350 });
+  });
+
+  it('Other takes km, as metres', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('Other');
+    type('Other distance in km', '7.5');
+    fireEvent.click(submit());
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({
+      distanceM: 7500,
+      name: 'Tune-up 7.5 km',
+    });
+  });
+
+  it('shows the hint under Goal time', () => {
+    show();
+    expect(screen.getByText('Leave empty to use your predicted time.')).toBeTruthy();
+  });
+
+  it.each([
+    ['2027-01-11', 'Pick a date at least two weeks before your race.'],
+    ['2026-12-10', 'Pick a date from today on.'],
+    ['2027-02-01', 'Pick a date inside your plan.'],
+  ])('an engine error on %s shows one line', (date, line) => {
+    const { propose, onClose } = show();
+    type('Date', date);
+    pick('5K');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(line);
+    expect(propose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('names the taper when the date falls in it', () => {
+    show(fixturePlans.marathon315);
+    type('Date', '2027-04-02');
+    pick('1 mile');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Pick a date before your taper starts.');
+  });
+
+  it('says a goal time outside a running pace plainly', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    type('Goal time', '5:00');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Goal time must give a pace from 2:30 to 15:00 per km.',
+    );
+  });
+
+  it('says an engine bug plainly and logs it', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(addTuneUp).mockImplementationOnce(() => {
+      throw new PlanInvariantError('raceDay', 1, 'broken');
+    });
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      "This change can't be applied. Your plan is unchanged.",
+    );
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+  });
+
+  it('clears the error when a field changes', () => {
+    show();
+    type('Date', '2027-01-11');
+    pick('5K');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    type('Date', '2026-12-19');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

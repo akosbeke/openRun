@@ -534,6 +534,13 @@ a.plan-row:hover {
   white-space: nowrap;
 }
 
+.plan-note {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+
 .plan-size {
   font-family: var(--font-num);
   font-size: 14px;

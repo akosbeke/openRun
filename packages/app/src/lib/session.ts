@@ -10,12 +10,14 @@ import type {
   RunSession,
   Session,
   Step,
+  TuneUpSession,
 } from '@openrun/engine';
 import {
   formatDuration,
   formatKm,
   formatPaceCeiling,
   formatPaceRange,
+  formatRaceTime,
   formatSpeed,
   formatSpeedRange,
 } from './format';
@@ -67,13 +69,17 @@ export function sessionSize(s: RunSession): string {
     : formatDuration(s.estimatedDurationS);
 }
 
-export function sessionRowText(s: Session): { name: string; size: string } {
+export const tuneUpTarget = (s: TuneUpSession): string =>
+  `${s.goal ? 'Goal' : 'Predicted'} ${formatRaceTime(s.targetTimeS)}`;
+
+export function sessionRowText(s: Session): { name: string; size: string; note?: string } {
   switch (s.kind) {
     case 'run':
       return { name: s.name, size: sessionSize(s) };
     case 'race':
-    case 'tuneUp':
       return { name: s.name, size: formatKm(s.distanceM) };
+    case 'tuneUp':
+      return { name: s.name, size: formatKm(s.distanceM), note: `Tune-up · ${tuneUpTarget(s)}` };
     case 'strength':
       return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
   }
