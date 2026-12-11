@@ -223,17 +223,23 @@ describe('changeDays sweep', () => {
   it.each(Object.keys(RUNNERS))('never fails unexpectedly for %s', (name) => {
     const plan = generatePlan(RUNNERS[name] as PlanRequest);
     const first = plan.weeks[0]?.startDate as IsoDate;
+    let proposals = 0;
     for (const w of plan.weeks.filter((x) => x.startDate > first)) {
       for (const change of sets(runDaysOn(plan, w.startDate))) {
         try {
           const { proposed } = changeDays(plan, { from: w.startDate, days: change }, first);
           expect(() => checkPlan(proposed)).not.toThrow();
+          proposals++;
         } catch (e) {
-          if (e instanceof PlanInvariantError || !(e instanceof InvalidRequestError)) {
+          const refused =
+            e instanceof InvalidRequestError &&
+            (e.field === 'change' || e.field.startsWith('change.days'));
+          if (!refused) {
             throw new Error(`${name} ${w.startDate} ${JSON.stringify(change)}`, { cause: e });
           }
         }
       }
     }
+    expect(proposals).toBeGreaterThan(0);
   });
 });

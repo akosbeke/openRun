@@ -6,7 +6,7 @@ import { generateWithHorizon } from './generate.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { checkRecords, runDaysOn } from './records.js';
+import { checkRecords, checkRunDays, runDaysOn } from './records.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
@@ -218,21 +218,17 @@ export function regenerateFrom(
     }
     throw e;
   }
-  // Without `changes.days`, days records from the regenerated weeks on describe the weeks to come
-  checkedInput(
-    changes.days === undefined && Array.isArray(stored.adjustments)
-      ? {
-          ...stored,
-          adjustments: stored.adjustments.filter((a) => a?.kind !== 'days' || a.from < monday),
-        }
-      : stored,
-  );
-  const plan: Plan = changes.days
+  checkedInput(stored);
+  const days =
+    changes.days === undefined
+      ? undefined
+      : checkRunDays(changes.days, stored.request.kind, 'changes.days');
+  const plan: Plan = days
     ? {
         ...stored,
         adjustments: [
           ...(stored.adjustments ?? []).filter((a) => a.kind !== 'days' || a.from < monday),
-          { kind: 'days', from: monday, days: changes.days },
+          { kind: 'days', from: monday, days },
         ],
       }
     : stored;

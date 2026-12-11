@@ -960,10 +960,6 @@ describe('regenerating weeks with the days in effect', () => {
     ...request,
     runner: { ...request.runner, ...d },
   });
-  const withDays = (plan: Plan, from: IsoDate, d: RunDays): Plan => ({
-    ...plan,
-    adjustments: [...(plan.adjustments ?? []), { kind: 'days', from, days: d }],
-  });
   const runs = (w: Week): RunSession[] =>
     w.sessions.filter((s): s is RunSession => s.kind === 'run');
   const roleOf = (s: RunSession) => getTemplate(s.templateId).role;
@@ -979,7 +975,7 @@ describe('regenerating weeks with the days in effect', () => {
   const from = week(threeRuns, 9).startDate;
 
   it('regenerated weeks use the days in effect', () => {
-    const plan = regenerateFrom(withDays(threeRuns, from, four), from, {});
+    const plan = regenerateFrom(threeRuns, from, { days: four });
     for (const w of plan.weeks.filter((x) => x.startDate >= from)) {
       for (const r of runs(w)) expect(four.availableDays).toContain(weekdayOf(r.date));
     }
@@ -990,7 +986,7 @@ describe('regenerating weeks with the days in effect', () => {
   });
 
   it('long runs land on the new long-run day', () => {
-    const plan = regenerateFrom(withDays(threeRuns, from, four), from, {});
+    const plan = regenerateFrom(threeRuns, from, { days: four });
     const longs = plan.weeks
       .filter((w) => w.startDate >= from)
       .flatMap(runs)
@@ -1003,7 +999,7 @@ describe('regenerating weeks with the days in effect', () => {
     expect(threeRuns.warnings).toContainEqual(
       expect.objectContaining({ code: 'VOLUME_LIMITED_BY_RUNS' }),
     );
-    const plan = regenerateFrom(withDays(threeRuns, from, five), from, {});
+    const plan = regenerateFrom(threeRuns, from, { days: five });
     expect(() => checkPlan(plan)).not.toThrow();
     const { maxGrowth } = LEVEL_LIMITS[half.runner.level];
     const loadedWeeks = plan.weeks.filter(loaded);
@@ -1022,13 +1018,13 @@ describe('regenerating weeks with the days in effect', () => {
   it('a kept Sunday long run is not followed by a Monday quality session', () => {
     const sunday = addDays(from, -1);
     expect(week(threeRuns, 8).sessions.some((s) => s.date === sunday && isHard(s))).toBe(true);
-    const plan = regenerateFrom(withDays(threeRuns, from, four), from, {});
+    const plan = regenerateFrom(threeRuns, from, { days: four });
     expect(week(plan, 9).sessions.some((s) => s.date === from && isHard(s))).toBe(false);
   });
 
   it('a Monday long-run day after a kept Sunday long run moves that long run to the next open day', () => {
     const mondayLong = days(['mon', 'wed', 'fri', 'sat'], 'mon');
-    const plan = regenerateFrom(withDays(threeRuns, from, mondayLong), from, {});
+    const plan = regenerateFrom(threeRuns, from, { days: mondayLong });
     expect(() => checkPlan(plan)).not.toThrow();
     const longs = runs(week(plan, 9)).filter((r) => roleOf(r) === 'long');
     expect(longs.map((r) => weekdayOf(r.date))).toEqual(['wed']);
@@ -1042,7 +1038,7 @@ describe('regenerating weeks with the days in effect', () => {
 
   it('fewer runs lowers volume and passes checkPlan', () => {
     const fiveRuns = generatePlan(onDays(half, five));
-    const plan = regenerateFrom(withDays(fiveRuns, from, three), from, {});
+    const plan = regenerateFrom(fiveRuns, from, { days: three });
     expect(() => checkPlan(plan)).not.toThrow();
     expect(week(plan, 9).plannedDurationS).toBeLessThan(week(fiveRuns, 9).plannedDurationS);
     for (const r of plan.weeks.filter((w) => w.startDate >= from).flatMap(runs)) {
@@ -1052,7 +1048,8 @@ describe('regenerating weeks with the days in effect', () => {
 
   it('chains groups of weeks with different days', () => {
     const later = week(threeRuns, 11).startDate;
-    const plan = regenerateFrom(withDays(withDays(threeRuns, from, five), later, four), from, {});
+    const first = regenerateFrom(threeRuns, from, { days: five });
+    const plan = regenerateFrom(first, later, { days: four });
     for (const w of plan.weeks.filter((x) => x.startDate >= from)) {
       const inEffect = w.startDate >= later ? four : five;
       for (const r of runs(w)) expect(inEffect.availableDays).toContain(weekdayOf(r.date));
@@ -1062,7 +1059,7 @@ describe('regenerating weeks with the days in effect', () => {
   it('regenerates a run/walk plan on new days', () => {
     const runWalk = generatePlan(runWalkRequest());
     const start = week(runWalk, 3).startDate;
-    const plan = regenerateFrom(withDays(runWalk, start, four), start, {});
+    const plan = regenerateFrom(runWalk, start, { days: four });
     for (const r of plan.weeks.filter((w) => w.startDate >= start).flatMap(runs)) {
       expect(four.availableDays).toContain(weekdayOf(r.date));
     }
@@ -1080,7 +1077,7 @@ describe('regenerating weeks with the days in effect', () => {
     const base = generatePlan(baseRequest());
     const start = week(base, 9).startDate;
     for (const d of [three, five]) {
-      const changed = regenerateFrom(withDays(base, start, d), start, {});
+      const changed = regenerateFrom(base, start, { days: d });
       const extended = extendPlan(changed).proposed;
       for (const r of extended.weeks.filter((w) => w.index > 12).flatMap(runs)) {
         expect(d.availableDays).toContain(weekdayOf(r.date));
@@ -1093,7 +1090,7 @@ describe('regenerating weeks with the days in effect', () => {
       onDays({ ...common, kind: 'base', base: { ceilingKm: 90 } }, days(['thu', 'sun'], 'sun')),
     );
     const start = week(twoRuns, 10).startDate;
-    const changed = regenerateFrom(withDays(twoRuns, start, five), start, {});
+    const changed = regenerateFrom(twoRuns, start, { days: five });
     const extended = extendPlan(changed).proposed;
     const { maxGrowth } = LEVEL_LIMITS[bench.runner.level];
     expect(week(extended, 13).plannedDurationS).toBeLessThanOrEqual(
@@ -1105,8 +1102,8 @@ describe('regenerating weeks with the days in effect', () => {
     const fiveRuns = generatePlan(onDays(half, five));
     const fewer = week(fiveRuns, 5).startDate;
     const back = week(fiveRuns, 7).startDate;
-    const changed = regenerateFrom(withDays(fiveRuns, fewer, three), fewer, {});
-    const reverted = regenerateFrom(withDays(changed, back, five), back, {});
+    const changed = regenerateFrom(fiveRuns, fewer, { days: three });
+    const reverted = regenerateFrom(changed, back, { days: five });
     for (const k of [9, 10, 11, 12]) {
       expect(() =>
         checkPlan(regenerateFrom(reverted, week(reverted, k).startDate, {})),
@@ -1119,13 +1116,19 @@ describe('regenerating weeks with the days in effect', () => {
       onDays({ ...common, kind: 'base', base: { ceilingKm: 90 } }, three),
     );
     const start = week(threeBase, 5).startDate;
-    const changed = regenerateFrom(withDays(threeBase, start, five), start, {});
+    const changed = regenerateFrom(threeBase, start, { days: five });
     const extended = extendPlan(extendPlan(changed).proposed).proposed;
     const added = extended.weeks.filter((w) => w.index > 12 && loaded(w));
     expect(added.length).toBeGreaterThan(2);
     added.slice(1).forEach((w, i) => {
       expect(w.plannedDurationS).toBeGreaterThan((added[i] as Week).plannedDurationS);
     });
+  });
+
+  it('rejects days that break the run-days rules, naming changes.days', () => {
+    const e = errorOf(() => regenerateFrom(threeRuns, from, { days: { ...four, runsPerWeek: 9 } }));
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('changes.days.runsPerWeek');
   });
 
   it('rejects a malformed record as a bad plan before regenerating', () => {

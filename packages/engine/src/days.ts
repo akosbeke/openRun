@@ -10,7 +10,7 @@ import {
 } from './operations.js';
 import { checkRunDays, runDaysOn, sameRunDays } from './records.js';
 import type { IsoDate, Plan, Proposal, RunDays, Week } from './types.js';
-import { object, validateRequest } from './validate.js';
+import { object } from './validate.js';
 
 export type DaysChange = { readonly from: IsoDate; readonly days: RunDays };
 
@@ -38,16 +38,6 @@ export function changeDays(plan: Plan, change: DaysChange, today: IsoDate): Prop
       throw new InvalidRequestError('plan', 'a plan with a repeated week cannot change its days');
     }
     throw e;
-  }
-  if (proposed.nextPlan) {
-    try {
-      validateRequest(proposed.nextPlan);
-    } catch (e) {
-      if (e instanceof InvalidRequestError) {
-        throw new InvalidRequestError('change.days', `leaves the next plan invalid: ${e.message}`);
-      }
-      throw e;
-    }
   }
   return checkedProposal(plan, proposed);
 }
