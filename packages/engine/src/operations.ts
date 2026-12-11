@@ -1,3 +1,4 @@
+import { applyEasing, applyTrip, easingEnd, tripReach } from './adjust.js';
 import { checkPlan, planWarnings } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -186,8 +187,22 @@ export function regenerateFrom(
         ),
       regenerated,
     );
-  checkPlan(spliced);
-  return spliced;
+  const replayed = (plan.adjustments ?? []).reduce((p, record) => {
+    if (record.kind === 'away') {
+      return tripReach(plan, record.trip) >= monday
+        ? applyTrip(p, record.trip, (day) => day >= monday)
+        : p;
+    }
+    return record.kind === 'easing' && easingEnd(record.window) >= monday
+      ? applyEasing(p, record.window, (day) => day >= monday)
+      : p;
+  }, spliced);
+  const result: Plan = {
+    ...replayed,
+    ...(plan.adjustments && { adjustments: plan.adjustments }),
+  };
+  checkPlan(result);
+  return result;
 }
 
 // Errors about the result name the caller's argument, not the request field it lands in

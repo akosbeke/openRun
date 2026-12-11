@@ -2,7 +2,7 @@ import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { rebuiltWeek } from './adjust.js';
+import { easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { weekOfReason } from './reasons.js';
 import {
@@ -902,5 +902,49 @@ describe('operations over generated plans', () => {
     if (plan.openEnded) {
       assertOk(name, 'extendPlan', () => extendPlan(extendPlan(plan).proposed).proposed);
     }
+  });
+});
+
+describe('regenerating weeks after a trip or easing was recorded', () => {
+  const result = { distanceM: 5000, timeS: 1410, date: '2026-12-17' };
+  const today = '2026-12-01';
+  const runsOn = (p: Plan, from: IsoDate, to: IsoDate): RunSession[] =>
+    p.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && s.date >= from && s.date <= to);
+  const paceless = (s: RunSession): boolean =>
+    [s.warmup, s.cooldown, ...s.blocks.flatMap((b) => b.steps)].every(
+      (st) => st === undefined || st.target.pace === undefined,
+    );
+
+  it('recalibrate keeps a future trip', () => {
+    const trip = { start: '2026-12-28', end: '2027-01-01', running: 'none' } as const;
+    const tripped = goAway(benchPlan, trip, today).proposed;
+    const { proposed } = recalibrate(tripped, result, today);
+    expect(runsOn(proposed, trip.start, trip.end)).toEqual([]);
+    expect(week(proposed, 7).adjustment).toBe('return');
+    expect(proposed.adjustments).toEqual([{ kind: 'away', trip }]);
+  });
+
+  it('recalibrate keeps a future easing', () => {
+    const hard = runsOn(benchPlan, '2026-12-28', '2027-01-03').find((r) => r.quality);
+    if (!hard) throw new Error('no hard run in week 6');
+    expect(paceless(hard)).toBe(false);
+    const eased = easeOff(benchPlan, { start: hard.date, days: 3 }, today).proposed;
+    const { proposed } = recalibrate(eased, result, today);
+    expect(runsOn(proposed, hard.date, hard.date).every(paceless)).toBe(true);
+    expect(proposed.adjustments).toEqual(eased.adjustments);
+  });
+
+  it('a trip just before the regenerated weeks has its return ramp re-applied inside them', () => {
+    const tripped = goAway(
+      benchPlan,
+      { start: '2026-12-07', end: '2026-12-13', running: 'none' },
+      today,
+    ).proposed;
+    expect(week(tripped, 4).adjustment).toBe('return');
+    const plan = regenerateFrom(tripped, '2026-12-14', {});
+    expect(week(plan, 4).adjustment).toBe('return');
+    expect(week(plan, 3)).toBe(week(tripped, 3));
   });
 });
