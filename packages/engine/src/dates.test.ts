@@ -29,6 +29,24 @@ describe('dates', () => {
     expect(toIsoDate(parseIsoDate('2028-02-29'))).toBe('2028-02-29');
   });
 
+  it('rejects a year past 9000 as a date field error', () => {
+    expect(parseIsoDate('9000-12-31')).toBeGreaterThan(0);
+    const e = (() => {
+      try {
+        parseIsoDate('9001-01-01');
+      } catch (err) {
+        return err;
+      }
+    })();
+    expect(e).toBeInstanceOf(InvalidRequestError);
+    expect((e as InvalidRequestError).field).toBe('date');
+  });
+
+  it('still counts past 9000 from a date within it', () => {
+    expect(addDays('9000-12-31', 400)).toBe('9002-02-04');
+    expect(weekdayOf('9002-02-04')).toBe(weekdayOf(addDays('9000-12-31', 1)));
+  });
+
   it('rejects impossible and malformed dates', () => {
     expect(() => parseIsoDate('2027-02-30')).toThrow(InvalidRequestError);
     expect(() => parseIsoDate('27-1-1')).toThrow(InvalidRequestError);

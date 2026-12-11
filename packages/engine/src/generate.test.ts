@@ -146,7 +146,7 @@ describe('generatePlan', () => {
 
   it('rejects a race centuries away without building its calendar', () => {
     const t = performance.now();
-    expect(() => generatePlan({ ...bench, race: { ...bench.race, date: '9999-06-01' } })).toThrow(
+    expect(() => generatePlan({ ...bench, race: { ...bench.race, date: '9000-12-31' } })).toThrow(
       PlanTooLongError,
     );
     expect(performance.now() - t).toBeLessThan(100);
@@ -1000,6 +1000,15 @@ describe('generatePlan for plans without a race', () => {
         expect(w.sessions.some((s) => s.kind === 'strength' && s.type === 'lower')).toBe(true);
       }
       expect(plan.warnings.some((r) => r.code === 'STRENGTH_DOWNGRADED')).toBe(false);
+    });
+
+    it('plans a year of base weeks from the last start year it accepts', () => {
+      const plan = generatePlan({
+        ...request,
+        startDate: '9000-12-25',
+        base: { ceilingKm: 30, weeks: 52 },
+      });
+      expect(plan.weeks.at(-1)?.startDate.startsWith('9001-')).toBe(true);
     });
 
     it('runs the stated number of weeks when given', () => {

@@ -325,6 +325,7 @@ describe('validateRequest', () => {
     ],
     ['bad startDate', (r: Json) => (r.startDate = '2026-13-01'), 'startDate'],
     ['startDate not string', (r: Json) => (r.startDate = 20261123), 'startDate'],
+    ['startDate past 9000', (r: Json) => (r.startDate = '9001-01-01'), 'startDate'],
     ['missing runner', (r: Json) => delete r.runner, 'runner'],
     ['style volume', (r: Json) => (r.style.volume = 'wild'), 'style.volume'],
     ['style difficulty', (r: Json) => (r.style.difficulty = 'x'), 'style.difficulty'],
@@ -352,6 +353,7 @@ describe('validateRequest', () => {
     ],
     ['race on start date', (r: Json) => (r.race.date = '2026-11-23'), 'race.date'],
     ['bad race date', (r: Json) => (r.race.date = '2027-02-30'), 'race.date'],
+    ['race past 9000', (r: Json) => (r.race.date = '9001-01-07'), 'race.date'],
     ['unknown distance', (r: Json) => (r.race.distance = '15k'), 'race.distance'],
     ['customM zero', (r: Json) => (r.race.distance = { customM: 0 }), 'race.distance.customM'],
     [
