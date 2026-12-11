@@ -3,6 +3,7 @@ import type {
   Block,
   Effort,
   PhaseName,
+  PlanKind,
   Plan,
   Profile,
   Reason,
@@ -32,6 +33,12 @@ export const EFFORT_NAMES: Record<Effort, string> = {
   3: 'Steady',
   4: 'Threshold',
   5: 'Hard',
+};
+
+export const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
+  runWalk: 'Run/walk plan',
+  base: 'Base plan',
+  recovery: 'Recovery plan',
 };
 
 export const PHASE_NAMES: Record<PhaseName, string> = {

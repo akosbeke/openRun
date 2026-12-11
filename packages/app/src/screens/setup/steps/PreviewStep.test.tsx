@@ -1,9 +1,27 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
+import { PlanInvariantError, generatePlan } from '@openrun/engine';
+import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
+
+const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openrun/engine')>();
+  return {
+    ...actual,
+    generatePlan: (...args: Parameters<typeof actual.generatePlan>) => {
+      if (engine.fail) throw engine.fail;
+      return actual.generatePlan(...args);
+    },
+  };
+});
+
+afterEach(() => {
+  engine.fail = undefined;
+  vi.restoreAllMocks();
+});
 
 const draft: SetupDraft = {
   v: 1,
@@ -61,8 +79,18 @@ describe('PreviewStep', () => {
   });
 
   it.each([
-    ['race date', { race: { ...draft.race, date: '2026-11-20' } }, '#/setup/race'],
-    ['runs per week', { week: { ...draft.week, runsPerWeek: 5 } }, '#/setup/week'],
+    [
+      'race date',
+      { race: { ...draft.race, date: '2026-11-20' } },
+      '#/setup/race',
+      /^The race date must be after the start date\.$/,
+    ],
+    [
+      'runs per week',
+      { week: { ...draft.week, runsPerWeek: 5 } },
+      '#/setup/week',
+      /^Runs per week cannot exceed the number of available days\.$/,
+    ],
     [
       'result date',
       {
@@ -72,18 +100,38 @@ describe('PreviewStep', () => {
         },
       },
       '#/setup/fitness',
+      /^The result date must not be after the race date\.$/,
     ],
-    ['plan length', { race: { ...draft.race, date: '2026-12-06' } }, '#/setup/start'],
+    [
+      'too short plan',
+      { race: { ...draft.race, date: '2026-12-06' } },
+      '#/setup/start',
+      /^This race needs at least \d+ weeks of training, and only \d+ fit before it\.$/,
+    ],
+    [
+      'too long plan',
+      { race: { ...draft.race, date: '2028-01-02' } },
+      '#/setup/start',
+      /^The race is too far away: the earliest sensible start is \w{3} \d+ \w{3} \d{4}\.$/,
+    ],
   ] as const)(
-    'explains an engine error about the %s and links to the step that fixes it',
-    (_case, patch, href) => {
+    'explains an engine error about the %s in a plain sentence and links to the step that fixes it',
+    (_case, patch, href, message) => {
       renderStep('preview', { ...draft, ...patch } as SetupDraft);
-      expect(screen.getByRole('alert').textContent).not.toBe('');
+      const alert = screen.getByRole('alert');
+      expect(within(alert).getByText(message)).toBeTruthy();
+      expect(alert.textContent).not.toMatch(/[a-z]\.[a-z]|[a-z][A-Z]|\d{4}-\d\d/);
       expect(fixLink().getAttribute('href')).toBe(href);
       expect(screen.queryByRole('img', { name: /^Weekly volume/ })).toBeNull();
       expect(isDisabled(createButton())).toBe(true);
     },
   );
+
+  it('lets an engine bug reach the error boundary', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    engine.fail = new PlanInvariantError('volume', 3, 'grew too fast');
+    expect(() => renderStep('preview', draft)).toThrow(PlanInvariantError);
+  });
 
   it('creates the plan right away when none is stored', () => {
     const { onCreate, clear } = renderStep('preview', draft);

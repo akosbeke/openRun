@@ -1,6 +1,12 @@
 import { useId, useMemo, useState } from 'react';
 import type { FC } from 'react';
-import { EngineError, InvalidRequestError, explain, generatePlan } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  PlanTooLongError,
+  PlanTooShortError,
+  explain,
+  generatePlan,
+} from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
 import { planRange, raceSession } from '../../../lib/dates';
@@ -12,8 +18,7 @@ import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
-import { raceTitle } from '../../../lib/session';
-import { KIND_NAMES } from '../../PlanScreen';
+import { KIND_NAMES, raceTitle } from '../../../lib/session';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
@@ -32,16 +37,53 @@ const FIX_NAMES: Record<AnswerStep, string> = {
   style: 'the training style',
 };
 
+// Subjects for the request fields an answered draft can still get wrong; others fall back to the field's last name
+const SUBJECTS: Record<string, string> = {
+  'race.date': 'the race date',
+  'recoveringFrom.date': 'the race date',
+  'fitness.results.date': 'the result date',
+  'runner.longRunDay': 'the long run day',
+  'strength.sessionsPerWeek': 'strength sessions per week',
+};
+
+const words = (id: string) =>
+  id
+    .split('.')
+    .flatMap((part) => part.split(/(?=[A-Z])/))
+    .join(' ')
+    .toLowerCase();
+
+const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+// Engine messages name other fields as identifiers ('startDate', 'race.date'); say them in words
+function plainFields(message: string): string {
+  return message.replace(/\b[a-z]+(?:\.[a-z]+|[A-Z][a-z]+)+\b/g, (id) => `the ${words(id)}`);
+}
+
+function invalidMessage(e: InvalidRequestError): string {
+  const path = e.field.replace(/\[\d+\]/g, '');
+  const leaf = path.split('.').pop() ?? '';
+  const subject = SUBJECTS[path] ?? words(leaf);
+  return capitalize(`${subject === '' ? '' : `${subject} `}${plainFields(e.message)}.`);
+}
+
 function generate(draft: SetupDraft): Preview {
   const request = draftToRequest(draft);
   try {
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {
-      const message = e.field === '' ? e.message : `${e.field} ${e.message}`;
-      return { ok: false, message, step: stepForField(e.field, request.kind) };
+      return { ok: false, message: invalidMessage(e), step: stepForField(e.field, request.kind) };
     }
-    if (e instanceof EngineError) return { ok: false, message: e.message, step: 'start' };
+    if (e instanceof PlanTooShortError) {
+      const message = `This race needs at least ${e.minimumWeeks} weeks of training, and only ${e.weeksAvailable} fit before it.`;
+      return { ok: false, message, step: 'start' };
+    }
+    if (e instanceof PlanTooLongError) {
+      const start = formatDate(e.suggestedStartDate, 'long');
+      const message = `The race is too far away: the earliest sensible start is ${start}.`;
+      return { ok: false, message, step: 'start' };
+    }
     throw e;
   }
 }

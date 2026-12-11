@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { explain } from '@openrun/engine';
-import type { IsoDate, Plan, PlanKind, Profile, Session, Week } from '@openrun/engine';
+import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
 import { PlanTimeline } from '../components/PlanTimeline';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
@@ -14,13 +14,7 @@ import {
   formatRaceTime,
 } from '../lib/format';
 import { toHash } from '../lib/route';
-import { PHASE_NAMES, raceTitle, sessionBars, sessionSize } from '../lib/session';
-
-export const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
-  runWalk: 'Run/walk plan',
-  base: 'Base plan',
-  recovery: 'Recovery plan',
-};
+import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionSize } from '../lib/session';
 
 function Header({ plan, date, onNewPlan }: { plan: Plan; date: IsoDate; onNewPlan: () => void }) {
   const { request } = plan;
