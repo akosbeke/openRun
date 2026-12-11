@@ -7,7 +7,13 @@ const HEIGHT = 176;
 const LABEL_H = 20;
 const FLAG_H = 28;
 const BAR_MAX = HEIGHT - LABEL_H - FLAG_H;
-const LABEL_CHAR_W = 7;
+const LABEL_CHAR_W = 6.6;
+
+// The full name when it fits the band, else its initial, else nothing.
+function phaseLabel(name: string, width: number): string | undefined {
+  const full = name.toUpperCase();
+  return [full, full.charAt(0)].find((l) => l.length * LABEL_CHAR_W + 8 <= width);
+}
 
 function volumeOf(plan: Plan): (w: Week) => number {
   // A plan can switch from time to distance (run/walk lead-in), so distance is used only when every week has it.
@@ -64,7 +70,7 @@ export function PlanTimeline({
         {plan.phases.map(({ name, startWeek, endWeek }, i) => {
           const x = (startWeek - 1) * slot + 1;
           const width = (endWeek - startWeek + 1) * slot - 2;
-          const label = PHASE_NAMES[name].toUpperCase();
+          const label = phaseLabel(PHASE_NAMES[name], width);
           return (
             <g key={name + startWeek}>
               <rect
@@ -76,9 +82,10 @@ export function PlanTimeline({
                 fill="var(--line)"
                 fillOpacity={i % 2 === 0 ? 0.5 : 1}
               />
-              {label.length * LABEL_CHAR_W + 8 <= width && (
+              {label && (
                 <text x={x + 6} y={14} className="timeline-phase">
                   {label}
+                  {label.length === 1 && <title>{PHASE_NAMES[name]}</title>}
                 </text>
               )}
             </g>
