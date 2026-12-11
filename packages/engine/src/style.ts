@@ -17,7 +17,7 @@ export function recommendStyle(input: StyleInput): { style: Style; reason: Reaso
   if (input.kind === 'runWalk') return pick(COMFORTABLE, 'runWalk');
   if (input.kind === 'recovery') return pick(COMFORTABLE, 'recovery');
   if (level <= 2) return pick(COMFORTABLE, 'newer');
-  if (level === 3) return pick(BALANCED, 'regular');
   if (injuryHistory) return pick(COMFORTABLE, 'injury');
+  if (level === 3) return pick(BALANCED, 'regular');
   return pick(CHALLENGING, 'experienced');
 }

@@ -8,22 +8,26 @@ const BALANCED: Style = { volume: 'progressive', difficulty: 'balanced' };
 const CHALLENGING: Style = { volume: 'progressive', difficulty: 'challenging' };
 
 function input(kind: StyleInput['kind'], level: Level, injuryHistory = false): StyleInput {
-  const rest = RUNNERS.beginner5k as PlanRequest;
-  const runner = { ...rest.runner, level, injuryHistory };
+  const { startDate, fitness, strength, runner } = RUNNERS.beginner5k as PlanRequest;
+  const common = {
+    startDate,
+    fitness,
+    strength,
+    runner: { ...runner, level, injuryHistory },
+  };
   switch (kind) {
     case 'race':
-      return { ...rest, kind, runner } as StyleInput;
-    case 'runWalk':
-      return { ...rest, kind, runner } as StyleInput;
-    case 'base':
-      return { ...rest, kind, runner, base: { ceilingKm: 30 } } as StyleInput;
-    case 'recovery':
       return {
-        ...rest,
+        ...common,
         kind,
-        runner,
-        recoveringFrom: { distance: 'half', date: '2026-10-01' },
-      } as StyleInput;
+        race: { date: '2027-02-21', distance: '5k', elevation: 'flat' },
+      };
+    case 'runWalk':
+      return { ...common, kind };
+    case 'base':
+      return { ...common, kind, base: { ceilingKm: 30 } };
+    case 'recovery':
+      return { ...common, kind, recoveringFrom: { distance: 'half', date: '2026-10-01' } };
   }
 }
 
@@ -87,6 +91,18 @@ describe('recommendStyle', () => {
       code: 'STYLE_RECOMMENDED',
       params: { basis: 'recovery' },
     });
+  });
+
+  it('recommends steady and comfortable for a regular runner with an injury history', () => {
+    const result = recommendStyle(input('race', 3, true));
+    expect(result.style).toEqual(COMFORTABLE);
+    expect(result.reason).toEqual({ code: 'STYLE_RECOMMENDED', params: { basis: 'injury' } });
+  });
+
+  it('recommends steady and comfortable for a level 2 base runner', () => {
+    const result = recommendStyle(input('base', 2));
+    expect(result.style).toEqual(COMFORTABLE);
+    expect(result.reason).toEqual({ code: 'STYLE_RECOMMENDED', params: { basis: 'newer' } });
   });
 
   it('lets a low level outrank injury history', () => {
