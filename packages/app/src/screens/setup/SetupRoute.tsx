@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
+import type { Loaded } from '../../lib/planSource';
 import { parseHash, setupHash } from '../../lib/route';
 import { emptyDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '../../lib/setup/draft';
@@ -12,8 +13,9 @@ import { useSetupDraft } from './useSetupDraft';
 export const SetupRoute: FC<{
   step: SetupStep;
   hasPlan: boolean;
+  onCreate: (loaded: Loaded) => void;
   notice?: string | undefined;
-}> = ({ step, hasPlan, notice }) => {
+}> = ({ step, hasPlan, onCreate, notice }) => {
   const [draft, update, clear] = useSetupDraft(
     () => loadDraft(readStorage) ?? emptyDraft(hasPlan ? 'new' : 'first'),
   );
@@ -27,5 +29,15 @@ export const SetupRoute: FC<{
   }, [target]);
 
   if (!open) return null;
-  return <SetupFlow draft={draft} update={update} clear={clear} step={step} notice={notice} />;
+  return (
+    <SetupFlow
+      draft={draft}
+      update={update}
+      clear={clear}
+      step={step}
+      hasPlan={hasPlan}
+      onCreate={onCreate}
+      notice={notice}
+    />
+  );
 };

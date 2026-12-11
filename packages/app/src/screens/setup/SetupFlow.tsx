@@ -2,11 +2,14 @@ import type { FC } from 'react';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
+import type { Loaded } from '../../lib/planSource';
 import type { DraftPatch } from './useSetupDraft';
 import { SetupFrame } from './SetupFrame';
+import type { FrameProps } from './SetupFrame';
 import type { StepProps } from './StepProps';
 import { BaseStep } from './steps/BaseStep';
 import { KindStep } from './steps/KindStep';
+import { PreviewStep } from './steps/PreviewStep';
 import { RaceStep } from './steps/RaceStep';
 import { FitnessStep } from './steps/FitnessStep';
 import { RecoveryStep } from './steps/RecoveryStep';
@@ -18,8 +21,6 @@ import { WeekStep } from './steps/WeekStep';
 import { YouStep } from './steps/YouStep';
 
 type StepScreen = { eyebrow: string; title: string; why?: string; Body?: FC<StepProps> };
-
-const COMING_NEXT = 'Coming next';
 
 const SCREENS: Record<SetupStep, StepScreen> = {
   kind: {
@@ -88,7 +89,7 @@ const SCREENS: Record<SetupStep, StepScreen> = {
     why: 'We recommend a style from your level and injury history. Change it if it does not fit.',
     Body: StyleStep,
   },
-  preview: { eyebrow: 'Your plan', title: COMING_NEXT },
+  preview: { eyebrow: 'Your next plan', title: 'Your plan' },
 };
 
 const go = (hash: string) => {
@@ -100,8 +101,10 @@ export const SetupFlow: FC<{
   update: (patch: DraftPatch) => void;
   clear: () => void;
   step: SetupStep;
+  hasPlan: boolean;
+  onCreate: (loaded: Loaded) => void;
   notice?: string | undefined;
-}> = ({ draft, update, clear, step, notice }) => {
+}> = ({ draft, update, clear, step, hasPlan, onCreate, notice }) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -119,20 +122,46 @@ export const SetupFlow: FC<{
       }
     : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];
+  const frame: FrameProps = {
+    eyebrow,
+    title,
+    why,
+    position: at + 1,
+    total: path.length,
+    onBack: back,
+    onClose: close,
+  };
 
+  if (step === 'preview') {
+    return (
+      <PreviewStep
+        frame={frame}
+        draft={draft}
+        hasPlan={hasPlan}
+        onCreate={(loaded) => {
+          clear();
+          onCreate(loaded);
+        }}
+      />
+    );
+  }
+
+  const canContinue = next !== undefined && stepValid(draft, step);
   return (
     <SetupFrame
-      eyebrow={eyebrow}
-      title={title}
-      why={why}
-      position={at + 1}
-      total={path.length}
-      onBack={back}
-      onClose={close}
-      canContinue={next !== undefined && stepValid(draft, step)}
-      onContinue={() => {
-        if (next !== undefined) go(setupHash(next));
-      }}
+      {...frame}
+      footer={
+        <button
+          type="button"
+          className="setup-continue"
+          disabled={!canContinue}
+          onClick={() => {
+            if (next !== undefined) go(setupHash(next));
+          }}
+        >
+          Continue
+        </button>
+      }
     >
       {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
       {Body && <Body draft={draft} update={update} />}

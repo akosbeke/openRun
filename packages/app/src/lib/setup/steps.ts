@@ -109,3 +109,31 @@ export function canOpen(d: SetupDraft, step: SetupStep): boolean {
   const at = path.indexOf(step);
   return at !== -1 && path.slice(0, at).every((s) => stepValid(d, s));
 }
+
+const WEEK_FIELDS = ['availableDays', 'runsPerWeek', 'longRunDay'];
+
+export type AnswerStep = Exclude<SetupStep, 'kind' | 'preview'>;
+
+// The step whose answer an engine error about a request field (e.g. 'runner.runsPerWeek') points at
+export function stepForField(field: string, kind: PlanKind): AnswerStep {
+  const [head, sub = ''] = field.split(/[.[]/);
+  switch (head) {
+    case 'race':
+      return 'race';
+    case 'base':
+      return 'base';
+    case 'recoveringFrom':
+      return 'recovery';
+    case 'runner':
+      if (WEEK_FIELDS.includes(sub)) return 'week';
+      return sub === 'canRunContinuouslyMinutes' ? 'runWalk' : 'you';
+    case 'fitness':
+      return kind === 'runWalk' ? 'runWalk' : 'fitness';
+    case 'strength':
+      return 'strength';
+    case 'style':
+      return 'style';
+    default:
+      return 'start';
+  }
+}

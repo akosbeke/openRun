@@ -10,7 +10,8 @@ import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 
-const show = (plan: Plan, date: IsoDate) => render(<PlanScreen plan={plan} date={date} />);
+const show = (plan: Plan, date: IsoDate, onNewPlan = vi.fn()) =>
+  render(<PlanScreen plan={plan} date={date} onNewPlan={onNewPlan} />);
 
 const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
 
@@ -110,6 +111,13 @@ describe('PlanScreen', () => {
     expect(screen.getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe(
       toHash({ name: 'plans' }, '2026-12-01'),
     );
+  });
+
+  it('starts a new plan from the New plan button', () => {
+    const onNewPlan = vi.fn();
+    show(benchmark, '2026-12-01', onNewPlan);
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    expect(onNewPlan).toHaveBeenCalledOnce();
   });
 
   it('marks the viewed week in the timeline and scrolls to a tapped week', () => {

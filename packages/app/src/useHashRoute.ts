@@ -12,8 +12,10 @@ export function useHashRoute(): { route: Route; date: IsoDate | undefined; go: G
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
+  // The route follows at once, not on the async hashchange, so a screen never renders under the old route
   const go = useCallback<Go>((route, date) => {
     window.location.hash = toHash(route, date);
+    setHash(window.location.hash);
   }, []);
   const { route, date } = parseHash(hash);
   return { route, date, go };

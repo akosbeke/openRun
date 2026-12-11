@@ -1,7 +1,15 @@
 import type { PlanKind } from '@openrun/engine';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
-import { canOpen, firstIncomplete, nextStep, prevStep, stepValid, stepsFor } from './steps';
+import {
+  canOpen,
+  firstIncomplete,
+  nextStep,
+  prevStep,
+  stepForField,
+  stepValid,
+  stepsFor,
+} from './steps';
 
 const common = {
   v: 1,
@@ -315,5 +323,27 @@ describe('canOpen', () => {
 
   it('refuses a step that is not on the path', () => {
     expect(canOpen(complete.race, 'base')).toBe(false);
+  });
+});
+
+describe('stepForField', () => {
+  it.each([
+    ['race.date', 'race', 'race'],
+    ['base.ceilingKm', 'base', 'base'],
+    ['recoveringFrom.date', 'recovery', 'recovery'],
+    ['runner.availableDays', 'race', 'week'],
+    ['runner.runsPerWeek', 'race', 'week'],
+    ['runner.longRunDay', 'base', 'week'],
+    ['runner.age', 'race', 'you'],
+    ['runner.injuryNotes', 'race', 'you'],
+    ['runner.canRunContinuouslyMinutes', 'runWalk', 'runWalk'],
+    ['fitness.results[0].date', 'race', 'fitness'],
+    ['fitness.weeklyVolumeKm', 'runWalk', 'runWalk'],
+    ['strength.sessionsPerWeek', 'race', 'strength'],
+    ['style.volume', 'race', 'style'],
+    ['startDate', 'race', 'start'],
+    ['profile', 'race', 'start'],
+  ] as const)('sends %s on a %s plan to the %s step', (field, kind, step) => {
+    expect(stepForField(field, kind)).toBe(step);
   });
 });

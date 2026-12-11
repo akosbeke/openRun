@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { vi } from 'vitest';
+import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft, SetupStep } from '../lib/setup/draft';
 import { SetupFlow } from '../screens/setup/SetupFlow';
@@ -8,17 +9,31 @@ import { applyPatch } from '../screens/setup/useSetupDraft';
 import type { DraftPatch } from '../screens/setup/useSetupDraft';
 
 // Renders one setup step with a live draft so answers enable Continue as in the app
-export function renderStep(step: SetupStep, initial: Partial<SetupDraft> = {}) {
+export function renderStep(
+  step: SetupStep,
+  initial: Partial<SetupDraft> = {},
+  { hasPlan = false }: { hasPlan?: boolean } = {},
+) {
   const clear = vi.fn();
+  const onCreate = vi.fn<(loaded: Loaded) => void>();
   let current: SetupDraft = { ...emptyDraft('first'), ...initial };
   const Harness = () => {
     const [draft, setDraft] = useState(current);
     current = draft;
     const update = (patch: DraftPatch) => setDraft((d) => applyPatch(d, patch));
-    return <SetupFlow draft={draft} update={update} clear={clear} step={step} />;
+    return (
+      <SetupFlow
+        draft={draft}
+        update={update}
+        clear={clear}
+        step={step}
+        hasPlan={hasPlan}
+        onCreate={onCreate}
+      />
+    );
   };
   render(<Harness />);
-  return { clear, draft: () => current };
+  return { clear, onCreate, draft: () => current };
 }
 
 export const continueButton = () => screen.getByRole('button', { name: 'Continue' });

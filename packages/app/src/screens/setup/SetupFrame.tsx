@@ -6,7 +6,7 @@ const Icon: FC<{ path: string }> = ({ path }) => (
   </svg>
 );
 
-export const SetupFrame: FC<{
+export type FrameProps = {
   eyebrow: string;
   title: string;
   why?: string | undefined;
@@ -14,11 +14,9 @@ export const SetupFrame: FC<{
   total: number;
   onBack?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
-  canContinue: boolean;
-  onContinue: () => void;
-  continueLabel?: string;
-  children?: ReactNode;
-}> = ({
+};
+
+export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNode }> = ({
   eyebrow,
   title,
   why,
@@ -26,9 +24,7 @@ export const SetupFrame: FC<{
   total,
   onBack,
   onClose,
-  canContinue,
-  onContinue,
-  continueLabel = 'Continue',
+  footer,
   children,
 }) => (
   <div className="setup">
@@ -64,10 +60,6 @@ export const SetupFrame: FC<{
       {why !== undefined && <p className="setup-why">{why}</p>}
     </div>
     <div className="setup-body">{children}</div>
-    <div className="setup-footer">
-      <button type="button" className="setup-continue" disabled={!canContinue} onClick={onContinue}>
-        {continueLabel}
-      </button>
-    </div>
+    <div className="setup-footer">{footer}</div>
   </div>
 );

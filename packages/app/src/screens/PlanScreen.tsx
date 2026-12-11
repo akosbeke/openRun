@@ -16,18 +16,23 @@ import {
 import { toHash } from '../lib/route';
 import { PHASE_NAMES, raceTitle, sessionBars, sessionSize } from '../lib/session';
 
-const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
+export const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'Run/walk plan',
   base: 'Base plan',
   recovery: 'Recovery plan',
 };
 
-function Header({ plan, date }: { plan: Plan; date: IsoDate }) {
+function Header({ plan, date, onNewPlan }: { plan: Plan; date: IsoDate; onNewPlan: () => void }) {
   const { request } = plan;
   const plans = (
-    <a className="plan-plans" href={toHash({ name: 'plans' }, date)}>
-      Plans
-    </a>
+    <div className="plan-actions">
+      <button type="button" className="plan-plans" onClick={onNewPlan}>
+        New plan
+      </button>
+      <a className="plan-plans" href={toHash({ name: 'plans' }, date)}>
+        Plans
+      </a>
+    </div>
   );
   if (request.kind !== 'race') {
     return (
@@ -212,9 +217,13 @@ function scrollToWeek(index: number) {
   heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export const PlanScreen: FC<{ plan: Plan; date: IsoDate }> = ({ plan, date }) => (
+export const PlanScreen: FC<{ plan: Plan; date: IsoDate; onNewPlan: () => void }> = ({
+  plan,
+  date,
+  onNewPlan,
+}) => (
   <div className="plan">
-    <Header plan={plan} date={date} />
+    <Header plan={plan} date={date} onNewPlan={onNewPlan} />
     <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
     {plan.weeks.map((week) => (
       <WeekSection key={week.index} week={week} plan={plan} date={date} />

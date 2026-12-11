@@ -3,6 +3,8 @@ import { TabBar } from './components/TabBar';
 import { defaultDate, localToday } from './lib/dates';
 import { loadRequest, saveRequest } from './lib/planSource';
 import type { Loaded, LoadedRequest } from './lib/planSource';
+import { requestToDraft } from './lib/setup/draft';
+import { saveDraft } from './lib/setup/storage';
 import { readStorage, writeStorage } from './lib/storage';
 import { Picker } from './screens/Picker';
 import { PlanScreen } from './screens/PlanScreen';
@@ -39,6 +41,7 @@ export function App() {
           <SetupRoute
             step={route.step}
             hasPlan={false}
+            onCreate={selectRequest}
             notice={loaded.status === 'invalid' ? INVALID_NOTICE : undefined}
           />
         )}
@@ -48,16 +51,23 @@ export function App() {
 
   const { plan, request } = loadedPlan;
   const date = routeDate ?? defaultDate(plan, localToday(new Date()));
+  const newPlan = () => {
+    saveDraft(writeStorage, requestToDraft(request));
+    go({ name: 'setup', step: 'kind' }, date);
+  };
+
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
 
   return (
     <>
       <main className="shell">
         {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
-        {route.name === 'plan' && <PlanScreen plan={plan} date={date} />}
+        {route.name === 'plan' && <PlanScreen plan={plan} date={date} onNewPlan={newPlan} />}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && <Workout plan={plan} date={date} id={route.id} />}
-        {route.name === 'setup' && <SetupRoute step={route.step} hasPlan />}
+        {route.name === 'setup' && (
+          <SetupRoute step={route.step} hasPlan onCreate={selectRequest} />
+        )}
       </main>
       {route.name !== 'setup' && <TabBar active={active} date={date} />}
     </>

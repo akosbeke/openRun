@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { stepsFor } from '../../lib/setup/steps';
-import { continueButton, isDisabled, renderStep } from '../../test/setupFlow';
+import { continueButton, renderStep } from '../../test/setupFlow';
 
 beforeEach(() => {
   window.location.hash = '';
@@ -49,11 +49,5 @@ describe('SetupFlow', () => {
     renderStep('race', race);
     fireEvent.click(continueButton());
     expect(window.location.hash).toBe('#/setup/you');
-  });
-
-  it('shows a placeholder for steps still to come and keeps Continue disabled', () => {
-    renderStep('preview', race);
-    expect(screen.getByText('Coming next')).toBeTruthy();
-    expect(isDisabled(continueButton())).toBe(true);
   });
 });

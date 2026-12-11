@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { FIXTURES, STORAGE_KEY } from './lib/planSource';
+import { draftToRequest, requestToDraft } from './lib/setup/draft';
+import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 
 const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
@@ -16,6 +18,25 @@ const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
 const storeFixture = (id: string) =>
   localStorage.setItem(STORAGE_KEY, JSON.stringify(fixture(id).request));
+
+const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
+  v: 1,
+  mode,
+  kind: 'race',
+  race: { name: 'Spring 10K', date: '2027-02-14', distance: '10k', elevation: 'flat' },
+  you: { level: 4, injuryHistory: false },
+  week: { runsPerWeek: 4, availableDays: ['mon', 'tue', 'thu', 'sat'], longRunDay: 'mon' },
+  fitness: {
+    result: { distanceM: 10000, timeS: 3120, date: '2026-11-15' },
+    weeklyVolumeKm: 34,
+    longestRunKm: 11,
+  },
+  startDate: '2026-12-14',
+  strength: { mode: 'off' },
+  style: { volume: 'progressive', difficulty: 'balanced' },
+});
+
+const storeDraft = (d: SetupDraft) => localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -218,5 +239,73 @@ describe('App', () => {
     );
     const tabs = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a');
     expect([...tabs].filter((a) => a.hasAttribute('aria-current'))).toHaveLength(0);
+  });
+
+  it('walks a complete draft from kind to Create and lands on Today', async () => {
+    const draft = completeDraft('first');
+    storeDraft(draft);
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    const steps = ['race', 'you', 'week', 'fitness', 'start', 'strength', 'style', 'preview'];
+    for (const [i, step] of steps.entries()) {
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(window.location.hash).toBe(`#/setup/${step}`));
+      await waitFor(() =>
+        expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(String(i + 2)),
+      );
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
+    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(draftToRequest(draft)));
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it('asks before replacing the stored plan and keeps it on Cancel', async () => {
+    storeFixture('benchmark');
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const draft = completeDraft('new');
+    storeDraft(draft);
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Replace your current plan?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(window.location.hash).toBe('#/setup/preview');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
+    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(draftToRequest(draft)));
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it('opens New plan prefilled without dates and keeps the plan on Close', async () => {
+    storeFixture('benchmark');
+    const stored = localStorage.getItem(STORAGE_KEY);
+    storeDraft({ v: 1, mode: 'first', kind: 'base' });
+    window.location.hash = '#/plan?date=2026-12-01';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual(
+      requestToDraft(fixture('benchmark').request),
+    );
+    const race = await screen.findByRole('button', { name: /Train for a race/ });
+    expect(race.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+    expect(((await screen.findByLabelText('Date')) as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: '10K' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
   });
 });

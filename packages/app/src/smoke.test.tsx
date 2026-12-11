@@ -28,7 +28,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   const { start } = planRange(plan);
 
   it('renders the Plan screen', () => {
-    expectCleanOutput(<PlanScreen plan={plan} date={start} />);
+    expectCleanOutput(<PlanScreen plan={plan} date={start} onNewPlan={() => undefined} />);
   });
 
   it('renders Today on every date in the plan', () => {
