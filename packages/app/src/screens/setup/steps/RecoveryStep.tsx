@@ -17,6 +17,8 @@ const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
 
 export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
   const recovery: Recovery = draft.recovery ?? {};
+  const set = <K extends keyof Recovery>(key: K, value: Recovery[K] | undefined) =>
+    update({ recovery: setAnswer(recovery, key, value) });
 
   return (
     <div className="setup-fields">
@@ -27,7 +29,7 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
             variant="line"
             label={label}
             selected={recovery.distance === id}
-            onSelect={() => update({ recovery: { ...recovery, distance: id } })}
+            onSelect={() => set('distance', id)}
           />
         ))}
       </ChoiceGroup>
@@ -37,15 +39,7 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
           className="setup-input setup-input-num"
           type="date"
           value={recovery.date ?? ''}
-          onChange={(e) =>
-            update({
-              recovery: setAnswer(
-                recovery,
-                'date',
-                isValidIsoDate(e.target.value) ? e.target.value : undefined,
-              ),
-            })
-          }
+          onChange={(e) => set('date', isValidIsoDate(e.target.value) ? e.target.value : undefined)}
         />
       </label>
     </div>

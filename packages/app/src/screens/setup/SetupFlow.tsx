@@ -8,10 +8,10 @@ import { SetupFrame } from './SetupFrame';
 import type { FrameProps } from './SetupFrame';
 import type { StepProps } from './StepProps';
 import { BaseStep } from './steps/BaseStep';
+import { FitnessStep } from './steps/FitnessStep';
 import { KindStep } from './steps/KindStep';
 import { PreviewStep } from './steps/PreviewStep';
 import { RaceStep } from './steps/RaceStep';
-import { FitnessStep } from './steps/FitnessStep';
 import { RecoveryStep } from './steps/RecoveryStep';
 import { RunWalkStep } from './steps/RunWalkStep';
 import { StartStep } from './steps/StartStep';
@@ -113,8 +113,9 @@ export const SetupFlow: FC<{
   const prev = prevStep(draft, step);
   const next = nextStep(draft, step);
   const isNew = draft.mode === 'new';
-  const back =
-    prev !== undefined ? () => go(setupHash(prev)) : isNew ? () => go('#/plan') : undefined;
+  let back: (() => void) | undefined;
+  if (prev !== undefined) back = () => go(setupHash(prev));
+  else if (isNew) back = () => go('#/plan');
   const close = isNew
     ? () => {
         clear();

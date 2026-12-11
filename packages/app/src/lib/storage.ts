@@ -12,21 +12,20 @@ export const readStorage = {
   },
 };
 
+function write(change: () => void): void {
+  try {
+    change();
+  } catch (e) {
+    if (!isStorageDenied(e)) throw e;
+    console.warn('Storage is unavailable; your changes will not persist.', e);
+  }
+}
+
 export const writeStorage = {
   setItem(key: string, value: string): void {
-    try {
-      localStorage.setItem(key, value);
-    } catch (e) {
-      if (!isStorageDenied(e)) throw e;
-      console.warn('Storage is unavailable; your changes will not persist.', e);
-    }
+    write(() => localStorage.setItem(key, value));
   },
   removeItem(key: string): void {
-    try {
-      localStorage.removeItem(key);
-    } catch (e) {
-      if (!isStorageDenied(e)) throw e;
-      console.warn('Storage is unavailable; your changes will not persist.', e);
-    }
+    write(() => localStorage.removeItem(key));
   },
 };

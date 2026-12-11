@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
+import { distanceMetres } from '@openrun/engine';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
@@ -10,10 +11,10 @@ import type { StepProps } from '../StepProps';
 type Option = { label: string; distanceM: number };
 
 const MAIN: readonly Option[] = [
-  { label: '5K', distanceM: 5000 },
-  { label: '10K', distanceM: 10000 },
-  { label: 'Half', distanceM: 21097.5 },
-  { label: 'Marathon', distanceM: 42195 },
+  { label: '5K', distanceM: distanceMetres('5k') },
+  { label: '10K', distanceM: distanceMetres('10k') },
+  { label: 'Half', distanceM: distanceMetres('half') },
+  { label: 'Marathon', distanceM: distanceMetres('marathon') },
 ];
 const LONGER: readonly Option[] = MAIN.slice(2);
 
@@ -125,7 +126,7 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
   const [showLonger, setShowLonger] = useState(fitness.longer !== undefined);
   const set = <K extends keyof typeof fitness>(key: K, value: (typeof fitness)[K] | undefined) =>
     update({ fitness: setAnswer(fitness, key, value) });
-  const main = fitness.result === 'none' ? undefined : fitness.result;
+  const main = none ? undefined : fitness.result;
 
   return (
     <div className="setup-fields">
