@@ -9,6 +9,9 @@ import { invalidMessage } from '../lib/setup/errors';
 import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
 import { Sheet } from './Sheet';
 
+// The engine names notBefore (today) when no week after this one is left to change
+const NO_WEEK_LEFT = 'Your plan has no full week left to update.';
+
 export const RaceTimeSheet: FC<{
   plan: Plan;
   today: IsoDate;
@@ -26,8 +29,9 @@ export const RaceTimeSheet: FC<{
       propose(proposal, `Update race time: ${formatKm(distanceM)} in ${formatRaceTime(timeS)}`);
       onClose();
     } catch (e) {
-      if (e instanceof InvalidRequestError) setError(invalidMessage(e));
-      else if (e instanceof EngineError) setError(e.message);
+      if (e instanceof InvalidRequestError) {
+        setError(e.field === 'notBefore' ? NO_WEEK_LEFT : invalidMessage(e));
+      } else if (e instanceof EngineError) setError(e.message);
       else throw e;
     }
   };

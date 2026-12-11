@@ -6,13 +6,13 @@ import { RaceTimeSheet } from './RaceTimeSheet';
 
 const TODAY = '2026-12-11';
 
-const show = () => {
+const show = (today = TODAY) => {
   const propose = vi.fn();
   const onClose = vi.fn();
   render(
     <RaceTimeSheet
       plan={fixturePlans.benchmark}
-      today={TODAY}
+      today={today}
       propose={propose}
       onClose={onClose}
     />,
@@ -77,5 +77,18 @@ describe('RaceTimeSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe('Result is not a realistic running result.');
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says plainly when today is in the last week of the plan', () => {
+    vi.setSystemTime(new Date('2027-01-20T12:00:00'));
+    const { propose } = show('2027-01-20');
+    press('10K');
+    type('Time', '48:30');
+    type('Date', '2027-01-10');
+    press('Preview change');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Your plan has no full week left to update.',
+    );
+    expect(propose).not.toHaveBeenCalled();
   });
 });
