@@ -123,6 +123,7 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       const afterHard = input.previousSunday !== undefined && isHardRole(input.previousSunday);
       if (afterHard && isHard('mon') && !forced.has('mon')) continue;
       const hard = WEEKDAYS.filter(isHard).map(index);
+      // Sunday and Monday count as adjacent, as the week repeats
       const legal = WEEKDAYS.every((d, i) => {
         if (!isHard(d)) return true;
         const next = WEEKDAYS[(i + 1) % 7] as Weekday;
@@ -130,7 +131,7 @@ function bestLayout(input: WeekLayoutInput, quality: number): Record<Weekday, Ro
       });
       if (!legal) continue;
 
-      // Secondary score (easy or rest day after the long run) is implied: adjacency already rejects a hard day there.
+      // No extra score for the day after the long run: adjacency already rejects a hard day there
       const candidate: Candidate = {
         roles,
         gap: minCircularGap(hard),

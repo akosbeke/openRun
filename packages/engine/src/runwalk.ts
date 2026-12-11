@@ -13,6 +13,7 @@ import type { Block, Effort, IsoDate, Profile, RunSession, Step } from './types.
 const RUN_EFFORT: Effort = 2;
 const WALK_EFFORT: Effort = 1;
 
+// The first row whose run is longer than the runner can run now, else the last row
 export function runWalkStartIndex(canRunContinuouslyMinutes: number | undefined): number {
   if (canRunContinuouslyMinutes === undefined) return 0;
   const index = RUN_WALK_TABLE.findIndex((row) => row.runS > canRunContinuouslyMinutes * 60);

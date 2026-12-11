@@ -91,7 +91,7 @@ export interface Profile {
   readonly paces?: PaceZones; // present exactly when vdot is
   readonly hrZones?: HrZones;
   readonly planBy: 'time' | 'distance';
-  readonly conversionPace?: number; // s/km used to turn time volume into km
+  readonly conversionPace?: number;
 }
 
 export type StepGoal =

@@ -33,7 +33,6 @@ export const HR_ZONES_FROM_MAX = [
   [0.9, 1.0],
 ] as const;
 
-// Estimated max HR = this base minus age.
 export const MAX_HR_AGE_BASE = 220;
 
 // Plausible input ranges, enforced when validating requests.
@@ -48,7 +47,7 @@ export const MAX_BASE_WEEKS = 52;
 export const MAX_WEEKLY_VOLUME_KM = 300;
 export const MAX_LONGEST_RUN_KM = 100;
 // VDOT a result may imply. 90 sits above every road world record (marathon 2:00:35 is about 86);
-// 15 admits a 5K of about 55 minutes. Outside it a result is a typo, not a run to plan from.
+// 15 admits a 5K of about 53 minutes. Outside it a result is a typo, not a run to plan from.
 export const VDOT_RANGE = { min: 15, max: 90 } as const;
 export const MAX_CEILING_KM = 250;
 export const MAX_CONTINUOUS_MINUTES = 600;
@@ -72,6 +71,7 @@ export interface LevelLimits {
   defaultVdot: number;
 }
 
+// ≈
 export const LEVEL_LIMITS: Record<Level, LevelLimits> = {
   1: {
     defaultStartKm: 8,
@@ -130,31 +130,37 @@ export const CONVERSION_PACE_FRACTION = 0.7;
 // Goal distance for plans without a race.
 export const DEFAULT_GOAL_DISTANCE_M = 5000;
 
+// ≈
 export const TAPER_WEEKS: Record<StandardDistance, number> = {
   '5k': 1,
   '10k': 1,
   half: 2,
   marathon: 3,
 };
-// ≈ floor: hard minimum; min: recommended minimum; max: longest plan before suggesting a later start.
+// ≈ Plan length in weeks: floor is the shortest accepted (below it throws), min the shortest without
+// a PLAN_SHORT warning, max the longest accepted (above it throws PlanTooLongError with a later
+// start date)
 export const PLAN_WEEKS: Record<StandardDistance, { floor: number; min: number; max: number }> = {
   '5k': { floor: 4, min: 6, max: 16 },
   '10k': { floor: 4, min: 6, max: 18 },
   half: { floor: 6, min: 8, max: 20 },
   marathon: { floor: 8, min: 12, max: 24 },
 };
+// ≈ Most build and peak weeks together; a longer plan starts with base weeks
 export const BUILD_PEAK_TARGET: Record<StandardDistance, number> = {
   '5k': 6,
   '10k': 8,
   half: 10,
   marathon: 12,
 };
+// ≈
 export const PEAK_WEEKS: Record<StandardDistance, number> = {
   '5k': 1,
   '10k': 2,
   half: 2,
   marathon: 3,
 };
+// ≈ Fewest build and peak weeks left when run/walk weeks take room from them
 export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
   '5k': 4,
   '10k': 4,
@@ -164,7 +170,7 @@ export const MIN_BUILD_PEAK: Record<StandardDistance, number> = {
 
 // ≈ Starting weekly volume as a fraction of the runner's current volume, capped by startCapKm.
 export const START_VOLUME_FACTOR = 0.9;
-// Race-plan runners who can't yet run this long continuously start with run/walk weeks.
+// ≈ Race-plan runners who can't yet run this long continuously start with run/walk weeks.
 export const RACE_PLAN_CONTINUOUS_MIN = 20;
 // ≈ Shortest easy run by level; easy runs split what is left after the long run and quality sessions.
 export const MIN_EASY_RUN_S: Record<Level, number> = {
@@ -183,20 +189,22 @@ export const MAX_EASY_RUN_S: Record<Level, number> = {
   4: 90 * 60,
   5: 90 * 60,
 };
-// ≈ The quality share of that weekly cap: a short quality session, so easy runs stay under the
-// maximum even when the week's quality sessions come in short.
+// ≈ What a quality slot counts for when working out what the runs besides the long run can hold: a
+// short quality session. The other runs count at MAX_EASY_RUN_S.
 export const QUALITY_CAPACITY_S = 30 * 60;
-// Quality sessions that overrun the week's per-run time budget step their progress down by this.
+// ≈ Quality sessions that overrun the week's per-run time budget step their progress down by this.
 export const QUALITY_FIT_STEP = 0.1;
 // Race week: no runs on these days before the race; an easy run this many days out.
 export const PRE_RACE_REST_DAYS = 2;
 export const PRE_RACE_EASY_DAYS_OUT = 3;
-// A cutback-week time trial needs this many loaded weeks before it.
+// Race plans: a cutback-week time trial before build needs this many loaded weeks before it.
 export const TIME_TRIAL_MIN_LOADED_WEEKS = 3;
-// Weeks that can hold the time trial of a runner whose fitness is estimated, in order of preference.
+// Weeks (1-based) that can hold the time trial of a runner whose fitness is estimated, in order of
+// preference.
 export const ESTIMATED_TIME_TRIAL_WEEKS: readonly number[] = [2, 3];
 
 // ≈ Weekly volume growth per loaded week, before the injury-history reduction and the level cap.
+// Progressive stays at 0.08: 1.09^5 ≈ 1.54 breaks the benchmark's peak of at most 1.5× the start.
 export const GROWTH = { steady: 0.05, progressive: 0.08 } as const;
 export const INJURY_GROWTH_REDUCTION = 0.03;
 // Phases whose weeks count as loaded: they grow volume and lead to a cutback.
@@ -210,6 +218,7 @@ export const PRE_TAPER_CUTBACK_FACTOR = 0.86;
 export const CUTBACK_LONG_FACTOR = 0.6;
 // ≈ Long-run share of weekly volume: starts here and rises linearly to the level's longRunShareCap.
 export const LONG_RUN_SHARE_START = 0.33;
+// ≈ Most a long run may grow from the previous loaded week.
 export const LONG_RUN_STEP_MAX_S = 15 * 60;
 // ≈ Longest long run as a multiple of the race distance.
 export const LONG_RUN_PEAK_FACTOR: Record<StandardDistance, number> = {
@@ -218,14 +227,15 @@ export const LONG_RUN_PEAK_FACTOR: Record<StandardDistance, number> = {
   half: 1.0,
   marathon: 0.76,
 };
-// ≈ Weekly volume ceiling in km by level 1-5.
+// ≈ Weekly volume ceiling in km, by race distance, then level 1-5.
 export const PEAK_CAP_KM: Record<StandardDistance, Record<Level, number>> = {
   '5k': { 1: 25, 2: 35, 3: 45, 4: 60, 5: 80 },
   '10k': { 1: 30, 2: 40, 3: 50, 4: 65, 5: 90 },
   half: { 1: 35, 2: 45, 3: 60, 4: 75, 5: 100 },
   marathon: { 1: 45, 2: 55, 3: 70, 4: 90, 5: 120 },
 };
-// ≈ Taper week volumes relative to the last loaded week, by taper length.
+// ≈ Taper week volumes relative to the last loaded week, by taper length. The race week's factor
+// is a ceiling with the race included; the weeks before it are held to ±CHECK_TOLERANCE.taper.
 export const TAPER_FACTORS: Record<number, readonly number[]> = {
   1: [0.5],
   2: [0.75, 0.5],
@@ -245,7 +255,7 @@ export const CHECK_TOLERANCE = {
 export const HARD_STEP_EFFORT = 3;
 // ≈ Recovery-plan volume relative to the pre-race weekly volume.
 export const RECOVERY_FACTOR = 0.45;
-// Recovery-plan length in weeks, by the distance raced.
+// ≈
 export const RECOVERY_WEEKS: Record<StandardDistance, number> = {
   '5k': 1,
   '10k': 1,
@@ -255,7 +265,7 @@ export const RECOVERY_WEEKS: Record<StandardDistance, number> = {
 // Recovery runs stay at or under this effort; the last week's strides session is the one exemption.
 export const RECOVERY_MAX_EFFORT = 2;
 export const RECOVERY_LAST_WEEK_STRIDES: TemplateId = 'easy-strides';
-// Days after the race that hold no session at all, by the distance raced.
+// ≈ Days after the race that hold no session at all, by the distance raced.
 export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
   '5k': 2,
   '10k': 2,
@@ -278,9 +288,12 @@ export const RUN_WALK_EASY_WALK_S = 30 * 60;
 // After a run/walk plan, the suggested base plan runs this many weeks.
 export const RUN_WALK_NEXT_BASE_WEEKS = 12;
 
-// Weekly quality (hard) session counts.
-// Phases whose strides and fartlek are easy-day variants carry no quality day.
+// Phases with no quality sessions; base and recovery carry strides and fartlek as easy-day variants
+// instead.
 export const ZERO_QUALITY_PHASES: readonly PhaseName[] = ['base', 'runWalk', 'leadIn', 'recovery'];
+// ≈ Quality sessions a week. Loaded build and peak weeks alternate: odd weeks get QUALITY_ODD_WEEK
+// for challenging runners (balanced ones from BALANCED_FULL_QUALITY_LEVEL), other weeks
+// QUALITY_EVEN_WEEK.
 export const QUALITY_ODD_WEEK = 2;
 export const QUALITY_EVEN_WEEK = 1;
 export const QUALITY_CUTBACK = 1;
@@ -330,7 +343,7 @@ export const WARMUP = {
   time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
 } as const;
 
-// Beginner run/walk progression, one row per week.
+// ≈ Beginner run/walk progression, one row per week. tailRunS is one more run after the repeats.
 export const RUN_WALK_TABLE: readonly {
   readonly runS: number;
   readonly walkS: number;
@@ -377,7 +390,8 @@ export const STRENGTH_TYPES_BY_SESSIONS: Record<1 | 2 | 3 | 4, readonly Strength
   3: ['lower', 'upper', 'core'],
   4: ['lower', 'upper', 'core', 'upper'],
 };
-// calendar days between a moderate or heavy lower session and the next hard day
+// Minimum date difference (2 = one clear day between) from a moderate or heavy lower session to the
+// next hard day.
 export const STRENGTH_MIN_HARD_GAP_DAYS = 2;
 
 export const STRENGTH_CHECKLISTS: Record<

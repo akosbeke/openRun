@@ -85,7 +85,7 @@ function text(v: unknown, path: string): string {
   return v;
 }
 
-// exclusiveMin makes the lower bound strict (value must be greater than min).
+// exclusiveMin rejects min itself
 function num(v: unknown, path: string, min: number, max: number, exclusiveMin = false): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'must be a finite number');
   if (v < min || v > max || (exclusiveMin && v === min)) {

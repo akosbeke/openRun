@@ -73,6 +73,7 @@ export function placeStrength(input: StrengthInput): {
     index(day) > 0 && roles[WEEKDAYS[index(day) - 1] as Weekday] === 'race';
   const free = (day: Weekday): boolean => !used.has(day) && !afterRace(day);
 
+  // Light lower is exempt from the hard-day gap but never follows the long run
   const lowerLegal = (day: Weekday, intensity: StrengthIntensity): boolean =>
     free(day) &&
     !afterLongRun(day) &&

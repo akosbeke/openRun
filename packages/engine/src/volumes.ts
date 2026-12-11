@@ -93,6 +93,7 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
       if (!lastLoaded) {
         throw new InvalidRequestError('phases', 'a taper needs a loaded week before it');
       }
+      // The final taper week has no long run
       const isFinal = taperIndex === taperLength - 1;
       taperIndex++;
       return {

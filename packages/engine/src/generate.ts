@@ -104,7 +104,6 @@ function otherRunsCapS(runner: Runner, maxQuality: number): number {
   return quality * QUALITY_CAPACITY_S + (others - quality) * MAX_EASY_RUN_S[level];
 }
 
-// The weekly volume the runner gave, or the level default
 function givenKm(req: PlanRequest): { km: number; stated: boolean } {
   const current = req.fitness.weeklyVolumeKm;
   return current === undefined
@@ -120,8 +119,8 @@ function startKm(req: PlanRequest): number {
     : given.km;
 }
 
-// A weekly volume in km, raised to what the week's runs need at the easy floor. A raise past the
-// volume the runner gave (`from`) is reported.
+// A weekly volume in km, raised to what the week's runs need at the easy floor; returns seconds.
+// A raise past the volume the runner gave (`from`) is reported.
 function statedStartVolume(
   runner: Runner,
   km: number,
@@ -221,7 +220,8 @@ export function layoutFrame(
   const fixed = fixedRoles(req, startDate);
   const open = runner.availableDays.filter((d) => fixed[d] !== 'rest' && fixed[d] !== 'race');
   const hasRace = Object.values(fixed).includes('race');
-  // Before an early-week race the long-run day may be taken; the long run moves to the first open day
+  // The rest days before an early-week race spill into the week before it and may take the long-run
+  // day; the long run then moves to the first open day
   const longRunDay =
     hasRace || fixed[runner.longRunDay] === undefined
       ? runner.longRunDay
@@ -234,7 +234,8 @@ export function layoutFrame(
     availableDays: runner.availableDays,
     runs,
     longRunDay,
-    // Outside race week an easy run stays beside the long run, to take up the week's remaining time
+    // Outside race week keep at least one easy run besides the long run and the quality sessions,
+    // to take up the week's remaining time
     quality: hasRace || trialS !== undefined ? quality : Math.min(quality, Math.max(0, runs - 2)),
     fixed,
     ...(previousSunday ? { previousSunday } : {}),
@@ -256,8 +257,8 @@ export function layoutFrame(
   return { frame, reasons: [...reasons, ...layout.reasons.map((r) => inWeek(r, index))] };
 }
 
-// Fewest runs down from `planned` whose runs besides the long run, at the easy floor, overshoot
-// the week by at most half a rounding step
+// The most runs, up to planned, whose runs besides the long run, at the easy floor, overshoot the
+// week by at most half a rounding step; never fewer than the fixed days and the long run
 function runsThatFit(
   volume: WeekVolume,
   planned: number,
@@ -279,7 +280,8 @@ function runsThatFit(
   return runs;
 }
 
-// The largest progress, in 0.1 steps down to 0, whose session fits the time budget
+// The largest progress, in QUALITY_FIT_STEP steps down to 0, whose session fits the time budget
+// (progress 0 if none fits)
 export function fitToBudget(input: SessionInput, budgetS: number): RunSession {
   let session = buildRunSession(input);
   for (let progress = input.progress; session.estimatedDurationS > budgetS && progress > 0;) {
@@ -690,7 +692,6 @@ function firstHard(roles: Roles | undefined): Weekday | undefined {
   return roles && WEEKDAYS.find((d) => isHardRole(roles[d]));
 }
 
-// The run sessions, strength and lead-in of laid-out weeks
 function buildWeeks(
   req: PlanRequest,
   profile: Profile,
@@ -714,7 +715,7 @@ function buildWeeks(
     const rest = req.kind === 'recovery' ? recoveryRestRoles(req, frame.startDate) : {};
     const strength = placeStrength({
       roles,
-      // The lead-in before week 1 holds easy runs only, never a long run
+      // Week 1 has no previous run week; the lead-in never holds a long run, so nothing precedes it
       prevWeekLastRole: runWeeks[i - 1]?.roles.sun,
       nextWeekFirstHard: firstHard(runWeeks[i + 1]?.roles),
       prefs: {
@@ -927,7 +928,6 @@ function generateRacePlan(req: RaceRequest): Plan {
   return plan;
 }
 
-// Lays out weeks of a single phase one after another, each after the previous week's Sunday
 function layoutWeeks(
   req: PlanRequest,
   weekStarts: readonly IsoDate[],
@@ -995,7 +995,8 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
   const conversionPace = requireConversionPace(profile);
   const weeks = horizonWeeks ?? req.base.weeks ?? BASE_OPEN_ENDED_WEEKS;
   const { leadIn, weekStarts } = calendarOf(req.startDate, weeks);
-  // The ceiling bounds the start; the easy floor of the week's runs bounds both
+  // The ceiling caps the start; when the ceiling is below what the week's runs need at the easy
+  // floor, the floor raises both the start and the ceiling
   const ceilingBinds = req.base.ceilingKm < startKm(req);
   const stated = statedStartVolume(
     req.runner,
@@ -1025,8 +1026,9 @@ function generateBasePlan(req: BaseRequest, horizonWeeks: number | undefined): P
     });
   }
 
-  // Every cutback week holds a 5K time trial. Easy runs drop to make room for it, then the long run
-  // shrinks toward the easy floor; only a week too small for the trial and that floor runs easy.
+  // Every cutback week holds a 5K time trial. The long run shrinks toward the easy floor to make
+  // room, which drops easy runs; only a week too small for the trial plus that floor skips it and
+  // stays all easy.
   const trialS = trialDurationS(profile, req.startDate);
   const floorS = MIN_EASY_RUN_S[req.runner.level];
   const shareCap = LEVEL_LIMITS[req.runner.level].longRunShareCap;

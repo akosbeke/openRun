@@ -146,7 +146,7 @@ export function regenerateFrom(
   isoDate(fromDate, 'fromDate');
   if (fromDate > lastDay(plan)) throw new InvalidRequestError('fromDate', 'is after the plan ends');
   const before = validateRequest(plan.request);
-  // Run/walk weeks have no paces, and a repeated week leaves the request unable to rebuild them
+  // Run/walk plans have no paces to recalibrate
   if (before.kind === 'runWalk') {
     throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
   }
@@ -159,6 +159,7 @@ export function regenerateFrom(
     request,
     request.kind === 'base' ? trainingWeeks(plan) : undefined,
   );
+  // A repeated week lengthens the stored plan beyond what its request regenerates
   if (fresh.weeks.length !== plan.weeks.length) {
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
   }
@@ -230,7 +231,7 @@ function movedWeek(w: Week): Week {
   };
 }
 
-// Warnings of later weeks move back a week; the repeated week's warnings apply to its copy too
+// Warnings of later weeks move on one week; the repeated week's warnings apply to its copy too
 function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reason[] {
   return warnings.flatMap((r) => {
     if (!isWeekScoped(r) || r.params.week < weekIndex) return [r];
