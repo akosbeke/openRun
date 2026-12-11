@@ -12,10 +12,10 @@ import type {
 import {
   formatDuration,
   formatKm,
+  formatPaceCeiling,
   formatPaceRange,
   formatSpeed,
   formatSpeedRange,
-  formatPace,
 } from './format';
 
 export type Mode = 'outdoor' | 'treadmill';
@@ -140,7 +140,7 @@ export function stepTarget(step: Step, mode: Mode): string {
   if (pace) return mode === 'outdoor' ? formatPaceRange(pace) : formatSpeedRange(pace);
   if (paceCeiling !== undefined) {
     return mode === 'outdoor'
-      ? `no faster than ${formatPace(paceCeiling)} /km`
+      ? formatPaceCeiling(paceCeiling)
       : `up to ${formatSpeed(paceCeiling)}`;
   }
   if (hrZone !== undefined) return `HR zone ${hrZone}`;

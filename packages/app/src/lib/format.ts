@@ -18,6 +18,10 @@ function km(metres: number): string {
 
 export const formatPace = minSec;
 
+export function formatPaceCeiling(sPerKm: number): string {
+  return `no faster than ${formatPace(sPerKm)} /km`;
+}
+
 export function formatPaceRange(p: PaceRange): string {
   return `${formatPace(p.fast)}–${formatPace(p.slow)} /km`;
 }

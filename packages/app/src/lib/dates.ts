@@ -57,26 +57,20 @@ export function sessionsOn(plan: Plan, date: IsoDate): readonly Session[] {
   return weekOn(plan, date)?.sessions.filter((s) => s.date === date) ?? [];
 }
 
+function allSessions(plan: Plan): Session[] {
+  return plan.weeks.flatMap((w) => w.sessions);
+}
+
 export function nextRunAfter(plan: Plan, date: IsoDate): RunSession | RaceSession | undefined {
-  for (const week of plan.weeks) {
-    for (const s of week.sessions) {
-      if (s.date > date && (s.kind === 'run' || s.kind === 'race')) return s;
-    }
-  }
-  return undefined;
+  return allSessions(plan).find(
+    (s): s is RunSession | RaceSession => s.date > date && (s.kind === 'run' || s.kind === 'race'),
+  );
 }
 
 export function raceSession(plan: Plan): RaceSession | undefined {
-  for (const week of plan.weeks) {
-    for (const s of week.sessions) if (s.kind === 'race') return s;
-  }
-  return undefined;
+  return allSessions(plan).find((s): s is RaceSession => s.kind === 'race');
 }
 
 export function findSession(plan: Plan, id: string): Session | undefined {
-  for (const week of plan.weeks) {
-    const found = week.sessions.find((s) => s.id === id);
-    if (found) return found;
-  }
-  return undefined;
+  return allSessions(plan).find((s) => s.id === id);
 }

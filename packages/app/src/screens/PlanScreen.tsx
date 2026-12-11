@@ -5,7 +5,14 @@ import { PlanTimeline } from '../components/PlanTimeline';
 import { StatBlock } from '../components/StatBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { addDays, countdown, raceSession, weekOn } from '../lib/dates';
-import { formatDate, formatDuration, formatKm, formatPace, formatRaceTime } from '../lib/format';
+import {
+  formatDate,
+  formatDuration,
+  formatKm,
+  formatPace,
+  formatPaceCeiling,
+  formatRaceTime,
+} from '../lib/format';
 import { toHash } from '../lib/route';
 import { PHASE_NAMES, sessionBars, sessionSize } from '../lib/session';
 import type { Go } from '../useHashRoute';
@@ -144,7 +151,7 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
 function Details({ plan }: { plan: Plan }) {
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
   const paceRows = paces && [
-    ['Easy', `no faster than ${formatPace(paces.easyCeiling)} /km`],
+    ['Easy', formatPaceCeiling(paces.easyCeiling)],
     ['Marathon', `${formatPace(paces.marathon)} /km`],
     ['Threshold', `${formatPace(paces.threshold)} /km`],
     ['Interval', `${formatPace(paces.interval)} /km`],

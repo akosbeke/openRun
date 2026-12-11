@@ -1,13 +1,13 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import type { IsoDate, Plan, RaceSession, RunSession, Session } from '@openrun/engine';
+import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
-import { StatBlock } from '../components/StatBlock';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
-import { formatDate, formatKm, formatRaceTime } from '../lib/format';
+import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
@@ -87,14 +87,9 @@ function RunPage({ plan, run }: { plan: Plan; run: RunSession }) {
 }
 
 function RacePage({ plan, race }: { plan: Plan; race: RaceSession }) {
-  const name = plan.request.kind === 'race' ? plan.request.race.name : undefined;
   return (
     <Page session={race}>
-      <h1 className="display">{name ?? race.name}</h1>
-      <div className="stats">
-        <StatBlock label="Distance" value={formatKm(race.distanceM)} />
-        <StatBlock label="Target" value={formatRaceTime(race.targetTimeS)} />
-      </div>
+      <RaceSummary plan={plan} race={race} />
       <Why texts={allWhy(race)} />
     </Page>
   );

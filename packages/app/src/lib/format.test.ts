@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatKm,
   formatPace,
+  formatPaceCeiling,
   formatPaceRange,
   formatRaceTime,
   formatSpeed,
@@ -23,6 +24,10 @@ describe('pace', () => {
 
   it('shows a range with an en dash', () => {
     expect(formatPaceRange({ fast: 299, slow: 309 })).toBe('4:59–5:09 /km');
+  });
+
+  it('shows a ceiling as no faster than', () => {
+    expect(formatPaceCeiling(370)).toBe('no faster than 6:10 /km');
   });
 });
 

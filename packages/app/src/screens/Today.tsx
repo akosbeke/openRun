@@ -7,8 +7,8 @@ import type {
   Session,
   StrengthSession,
 } from '@openrun/engine';
+import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
-import { StatBlock } from '../components/StatBlock';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WeekStrip } from '../components/WeekStrip';
 import { WorkoutShape } from '../components/WorkoutShape';
@@ -20,7 +20,7 @@ import {
   raceSession,
   sessionsOn,
 } from '../lib/dates';
-import { formatDate, formatKm, formatRaceTime } from '../lib/format';
+import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Go } from '../useHashRoute';
@@ -57,14 +57,9 @@ function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDat
 }
 
 function RaceDay({ plan, race, date }: { plan: Plan; race: RaceSession; date: IsoDate }) {
-  const name = plan.request.kind === 'race' ? plan.request.race.name : undefined;
   return (
     <section className="today-day">
-      <h1 className="display">{name ?? race.name}</h1>
-      <div className="stats">
-        <StatBlock label="Distance" value={formatKm(race.distanceM)} />
-        <StatBlock label="Target" value={formatRaceTime(race.targetTimeS)} />
-      </div>
+      <RaceSummary plan={plan} race={race} />
       <a className="today-link" href={toHash({ name: 'workout', id: race.id }, date)}>
         Full details
       </a>
