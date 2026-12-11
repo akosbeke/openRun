@@ -4,12 +4,19 @@ import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow'
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('RunWalkStep', () => {
-  it('"Not yet" sets 0 minutes and enables Continue', () => {
+  it('stores the shown 0 on first render, so Continue is enabled and "Not yet" is selected', () => {
     const { draft } = renderStep('runWalk', { kind: 'runWalk' });
-    expect(isDisabled(continueButton())).toBe(true);
-    press('Not yet We start with short jogs between walks.');
     expect(draft().runWalk?.minutes).toBe(0);
     expect(isDisabled(continueButton())).toBe(false);
+    expect(screen.getByRole('button', { name: /^Not yet/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('"Not yet" sets 0 minutes again after another value', () => {
+    const { draft } = renderStep('runWalk', { kind: 'runWalk', runWalk: { minutes: 5 } });
+    press('Not yet We start with short jogs between walks.');
+    expect(draft().runWalk?.minutes).toBe(0);
   });
 
   it('sets a common value from its row', () => {

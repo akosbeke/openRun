@@ -65,7 +65,6 @@ const ResultFields: FC<{
           <input
             className="setup-input setup-input-num"
             type="text"
-            inputMode="numeric"
             placeholder="52:00"
             value={time}
             onChange={(e) => {

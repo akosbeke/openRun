@@ -86,6 +86,11 @@ describe('FitnessStep', () => {
     expect(draft().fitness?.longer).toBeUndefined();
   });
 
+  it('keeps the time field on the full keyboard so a colon can be typed', () => {
+    renderStep('fitness', { kind: 'race' });
+    expect(input('Time').getAttribute('inputmode')).toBeNull();
+  });
+
   it('says nothing about Apple Health', () => {
     renderStep('fitness', { kind: 'race' });
     expect(document.body.textContent).not.toMatch(/apple health/i);

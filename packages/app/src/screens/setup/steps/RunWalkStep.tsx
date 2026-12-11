@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { FC } from 'react';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { Stepper } from '../Stepper';
@@ -14,6 +15,11 @@ const COMMON: readonly { minutes: number; label: string; detail?: string }[] = [
 export const RunWalkStep: FC<StepProps> = ({ draft, update }) => {
   const minutes = draft.runWalk?.minutes;
   const set = (value: number) => update({ runWalk: { ...draft.runWalk, minutes: value } });
+
+  // The stepper shows 0 and "Not yet" is selected, so 0 is the stored answer too
+  useEffect(() => {
+    if (minutes === undefined) set(0);
+  });
 
   return (
     <div className="setup-fields">
