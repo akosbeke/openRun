@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { LONG_RUN_STEP_MAX_S } from './tables.js';
+import { GROWTH, INJURY_GROWTH_REDUCTION, LONG_RUN_STEP_MAX_S } from './tables.js';
 import type { PhaseName } from './types.js';
 import { paceAtFraction, vdotFromResult } from './vdot.js';
 import { volumeCurve, type VolumeInput, type WeekVolume } from './volumes.js';
@@ -204,6 +204,39 @@ describe('volumeCurve tunings', () => {
     expect(at(weeks, 3).targetS).toBeCloseTo(0.75 * last.targetS, 9);
     expect(at(weeks, 3).longRunS).toBeCloseTo(0.75 * last.longRunS, 9);
     expect(at(weeks, 4).targetS).toBeCloseTo(0.5 * last.targetS, 9);
+  });
+});
+
+describe('volumeCurve with a style change', () => {
+  const changed = (injuryHistory: boolean): WeekVolume[] =>
+    volumeCurve({
+      phases: repeat(6, 'base'),
+      level: 3,
+      style: { volume: 'progressive', difficulty: 'balanced' },
+      styleAt: (i) =>
+        i >= 3
+          ? { volume: 'steady', difficulty: 'balanced' }
+          : { volume: 'progressive', difficulty: 'balanced' },
+      injuryHistory,
+      startVolumeS: 3600,
+    });
+
+  it('growth follows the style in effect for each loaded week', () => {
+    const weeks = changed(false);
+    expect(at(weeks, 1).targetS).toBeCloseTo(at(weeks, 0).targetS * (1 + GROWTH.progressive), 0);
+    expect(at(weeks, 2).targetS).toBeCloseTo(at(weeks, 1).targetS * (1 + GROWTH.progressive), 0);
+    expect(at(weeks, 3).isCutback).toBe(true);
+    expect(at(weeks, 4).targetS).toBeCloseTo(at(weeks, 2).targetS * (1 + GROWTH.steady), 0);
+  });
+
+  it('the injury reduction still applies after a style change', () => {
+    const weeks = changed(true);
+    const progressive = GROWTH.progressive - INJURY_GROWTH_REDUCTION;
+    expect(at(weeks, 1).targetS).toBeCloseTo(at(weeks, 0).targetS * (1 + progressive), 0);
+    expect(at(weeks, 4).targetS).toBeCloseTo(
+      at(weeks, 2).targetS * (1 + GROWTH.steady - INJURY_GROWTH_REDUCTION),
+      0,
+    );
   });
 });
 

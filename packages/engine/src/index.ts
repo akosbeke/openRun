@@ -5,9 +5,11 @@ export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { hrZones } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
-export { runDaysOn, sameRunDays } from './records.js';
+export { runDaysOn, sameRunDays, styleOn } from './records.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
+export { changeStyle } from './restyle.js';
+export type { StyleChange } from './restyle.js';
 export { addTuneUp } from './tuneup.js';
 export type { TuneUp } from './tuneup.js';
 export {

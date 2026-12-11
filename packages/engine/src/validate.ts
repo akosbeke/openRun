@@ -250,11 +250,15 @@ function fitness(v: unknown): Fitness {
   };
 }
 
-function style(v: unknown): Style {
-  const s = object(v, 'style', ['volume', 'difficulty']);
+export function style(v: unknown, path = 'style'): Style {
+  const s = object(v, path, ['volume', 'difficulty']);
   return {
-    volume: oneOf(s.volume, 'style.volume', ['steady', 'progressive']),
-    difficulty: oneOf(s.difficulty, 'style.difficulty', ['comfortable', 'balanced', 'challenging']),
+    volume: oneOf(s.volume, `${path}.volume`, ['steady', 'progressive']),
+    difficulty: oneOf(s.difficulty, `${path}.difficulty`, [
+      'comfortable',
+      'balanced',
+      'challenging',
+    ]),
   };
 }
 

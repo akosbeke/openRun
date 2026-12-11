@@ -54,6 +54,7 @@ import type {
   Runner,
   RunSession,
   Session,
+  Style,
   TemplateId,
   Week,
   Weekday,
@@ -77,6 +78,8 @@ export interface GenerateOptions {
   readonly ceilingS?: (weekIndex: number) => number | undefined;
   // The role of the Sunday before a week, by week index, in place of the previous week's
   readonly previousSunday?: (weekIndex: number) => Role | undefined;
+  // The style in effect for a week, by week index; undefined means the request's style
+  readonly styleOn?: (weekIndex: number) => Style | undefined;
 }
 
 export interface WeekFrame {
@@ -93,6 +96,10 @@ const BUILD_PEAK: readonly PhaseName[] = ['build', 'peak'];
 const UNROTATED: readonly TemplateId[] = ['time-trial-5k', 'sharpener'];
 const dateOf = (weekStart: IsoDate, day: Weekday): IsoDate =>
   addDays(weekStart, WEEKDAYS.indexOf(day));
+
+function styleFor(req: PlanRequest, styleOn: GenerateOptions['styleOn'], weekIndex: number): Style {
+  return styleOn?.(weekIndex) ?? req.style;
+}
 
 function raceName(distance: Distance): string {
   if (typeof distance !== 'string') return `${distance.customM / 1000} km race`;
@@ -216,14 +223,18 @@ export function layoutFrame(
   phase: PhaseName,
   volume: WeekVolume | undefined,
   isRaceWeek: boolean,
-  previousSunday?: Role,
-  { quality: qualityOverride, trialS }: { quality?: number; trialS?: number } = {},
+  previousSunday: Role | undefined,
+  {
+    quality: qualityOverride,
+    trialS,
+    difficulty,
+  }: { quality?: number; trialS?: number; difficulty: Style['difficulty'] },
 ): { frame: WeekFrame; reasons: Reason[] } {
-  const { runner, style } = req;
+  const { runner } = req;
   const quality =
     qualityOverride ??
     qualityCount({
-      difficulty: style.difficulty,
+      difficulty,
       level: runner.level,
       runsPerWeek: runner.runsPerWeek,
       phase,
@@ -874,6 +885,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       runsVolume,
       i === last,
       options.previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun,
+      { difficulty: styleFor(req, options.styleOn, i + 1).difficulty },
     );
     frames.push(laid.frame);
     layoutReasons.push(...laid.reasons);
@@ -905,6 +917,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, LEVEL_LIMITS[req.runner.level].maxQuality),
     weekCeilingS: (i) => options.ceilingS?.(i + offset + 1),
+    styleAt: (i) => styleFor(req, options.styleOn, i + offset + 1),
   });
   if (curve.some((w) => w.limitedByRuns)) {
     layoutReasons.push({
@@ -967,7 +980,7 @@ function layoutWeeks(
   weekStarts: readonly IsoDate[],
   phase: PhaseName,
   volumes: readonly (WeekVolume | undefined)[],
-  { previousSunday }: Pick<GenerateOptions, 'previousSunday'>,
+  { previousSunday, styleOn }: Pick<GenerateOptions, 'previousSunday' | 'styleOn'>,
   layout: (
     laid: (
       options?: { quality?: number; trialS?: number },
@@ -981,9 +994,13 @@ function layoutWeeks(
   weekStarts.forEach((start, i) => {
     const volume = volumes[i];
     const sunday = previousSunday?.(i + 1) ?? frames.at(-1)?.roles.sun;
+    const difficulty = styleFor(req, styleOn, i + 1).difficulty;
     const result = layout(
       (options, override) =>
-        layoutFrame(req, start, i + 1, phase, override ?? volume, false, sunday, options),
+        layoutFrame(req, start, i + 1, phase, override ?? volume, false, sunday, {
+          difficulty,
+          ...options,
+        }),
       volume,
     );
     frames.push(result.frame);
@@ -1055,6 +1072,7 @@ function generateBasePlan(
     conversionPace,
     otherRunsCapS: otherRunsCapS(req.runner, 0),
     weekCeilingS: (i) => options.ceilingS?.(i + 1),
+    styleAt: (i) => styleFor(req, options.styleOn, i + 1),
   });
   const reasons: Reason[] = [...stated.reasons];
   if (curve.some((w) => w.limitedByRuns)) {

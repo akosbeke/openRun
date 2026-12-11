@@ -22,9 +22,15 @@ const ACTIVE = [
   'Add a tune-up race',
   'Update race time',
   'Change running days',
+  'Volume and difficulty',
 ];
 
-const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn(), onDays = vi.fn()) =>
+const sheet = (
+  plan = fixturePlans.benchmark,
+  onRaceTime = vi.fn(),
+  onDays = vi.fn(),
+  onStyle = vi.fn(),
+) =>
   render(
     <AdjustSheet
       plan={plan}
@@ -34,11 +40,12 @@ const sheet = (plan = fixturePlans.benchmark, onRaceTime = vi.fn(), onDays = vi.
       onEase={vi.fn()}
       onTuneUp={vi.fn()}
       onDays={onDays}
+      onStyle={onStyle}
     />,
   );
 
 describe('AdjustSheet', () => {
-  it('lists the seven options, with the first five active for a race plan', () => {
+  it('lists the seven options, with the first six active for a race plan', () => {
     const onRaceTime = vi.fn();
     sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
@@ -77,6 +84,7 @@ describe('AdjustSheet', () => {
         onEase={onEase}
         onTuneUp={onTuneUp}
         onDays={vi.fn()}
+        onStyle={vi.fn()}
       />,
     );
     fireEvent.click(option('Going away'));
@@ -96,6 +104,13 @@ describe('AdjustSheet', () => {
       expect(onDays).toHaveBeenCalledOnce();
     },
   );
+
+  it('opens Volume and difficulty', () => {
+    const onStyle = vi.fn();
+    sheet(fixturePlans.benchmark, vi.fn(), vi.fn(), onStyle);
+    fireEvent.click(option('Volume and difficulty'));
+    expect(onStyle).toHaveBeenCalledOnce();
+  });
 
   it('disables Add a tune-up race for a plan without a goal race', () => {
     sheet(fixturePlans.runWalkFirstTimer);

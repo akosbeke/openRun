@@ -4,11 +4,11 @@ import { changeDays, runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
-import { nextMonday } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { Sheet } from './Sheet';
+import { StartMonday, mondaysFrom } from './StartMonday';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
@@ -19,21 +19,13 @@ const FIELD_MESSAGES = {
 // The long run day stays unset until picked, as in setup
 type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
 
-const startLabel = (date: IsoDate, today: IsoDate) => {
-  const label = `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
-  if (date === today) return `${label} (today)`;
-  return date === nextMonday(today) ? `${label} (next week)` : label;
-};
-
 export const DaysSheet: FC<{
   plan: Plan;
   today: IsoDate;
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
-  const mondays = plan.weeks
-    .map((w) => w.startDate)
-    .filter((date) => date >= today && formatDate(date, 'weekday') === 'Mon');
+  const mondays = mondaysFrom(plan, today);
   const [from, setFrom] = useState(mondays[0]);
   const [draft, setDraft] = useState<Draft | undefined>(
     mondays[0] === undefined ? undefined : runDaysOn(plan, mondays[0]),
@@ -95,23 +87,15 @@ export const DaysSheet: FC<{
       <div className="race-time">
         <h2 className="adjust-title">Change running days</h2>
         <div className="setup-fields">
-          <label className="setup-field">
-            <span className="setup-label">Starting</span>
-            <select
-              className="setup-input"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                edit(runDaysOn(plan, e.target.value));
-              }}
-            >
-              {mondays.map((date) => (
-                <option key={date} value={date}>
-                  {startLabel(date, today)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <StartMonday
+            mondays={mondays}
+            today={today}
+            value={from}
+            onChange={(date) => {
+              setFrom(date);
+              edit(runDaysOn(plan, date));
+            }}
+          />
           <Stepper
             label="Runs per week"
             value={runsPerWeek}

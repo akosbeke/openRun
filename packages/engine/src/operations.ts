@@ -1,13 +1,13 @@
 import { applyEasing, applyTrip, easingEnd, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
-import { addDays, mondayOf, parseIsoDate } from './dates.js';
+import { addDays, mondayOf, parseIsoDate, weekdayOf } from './dates.js';
 import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { checkRecords, checkRunDays, runDaysOn } from './records.js';
+import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
@@ -26,10 +26,11 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  Style,
   TuneUpSession,
   Week,
 } from './types.js';
-import { validateRequest } from './validate.js';
+import { style as checkStyle, validateRequest } from './validate.js';
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -105,6 +106,19 @@ export function isoDate(v: unknown, field: string): IsoDate {
   return v;
 }
 
+// The Monday a lasting change starts on: today or later, within the plan
+export function changeStart(plan: Plan, value: unknown, today: IsoDate): IsoDate {
+  const from = isoDate(value, 'change.from');
+  if (weekdayOf(from) !== 'mon') throw new InvalidRequestError('change.from', 'must be a Monday');
+  if (from < isoDate(today, 'today')) {
+    throw new InvalidRequestError('change.from', 'must be today or later');
+  }
+  if (from < (plan.weeks[0] as Week).startDate || from > lastDay(plan)) {
+    throw new InvalidRequestError('change.from', 'must fall within the plan');
+  }
+  return from;
+}
+
 // Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built it
 function mergeWarnings(old: Plan, fresh: Plan, fromFresh: (week: number) => boolean): Reason[] {
   return [
@@ -173,9 +187,17 @@ function continued(
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
   const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
-  const options: GenerateOptions = last
-    ? { previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined) }
-    : {};
+  // Weeks past the stored plan keep the style of its last week
+  const options: GenerateOptions = {
+    styleOn: (i) =>
+      styleOn(
+        plan,
+        (plan.weeks.find((w) => w.index === i) ?? (plan.weeks.at(-1) as Week)).startDate,
+      ),
+    ...(last && {
+      previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined),
+    }),
+  };
   // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
   const uncapped = generateWithHorizon(onDays, horizon, options);
   if (!reference) return uncapped;
@@ -194,11 +216,12 @@ function continued(
   });
 }
 
-// `changes.days` replaces the days records from the regeneration Monday on with one record
+// `changes.days` and `changes.style` replace the records of their kind from the regeneration
+// Monday on with one record
 export function regenerateFrom(
   stored: Plan,
   fromDate: IsoDate,
-  changes: { readonly fitness?: Fitness; readonly days?: RunDays },
+  changes: { readonly fitness?: Fitness; readonly days?: RunDays; readonly style?: Style },
 ): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
@@ -210,7 +233,10 @@ export function regenerateFrom(
   if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
-  if (changes.days !== undefined && monday < (stored.weeks[0] as Week).startDate) {
+  if (
+    (changes.days !== undefined || changes.style !== undefined) &&
+    monday < (stored.weeks[0] as Week).startDate
+  ) {
     throw new InvalidRequestError('fromDate', 'must fall within the plan');
   }
   try {
@@ -226,15 +252,23 @@ export function regenerateFrom(
     changes.days === undefined
       ? undefined
       : checkRunDays(changes.days, stored.request.kind, 'changes.days');
-  const plan: Plan = days
-    ? {
-        ...stored,
-        adjustments: [
-          ...(stored.adjustments ?? []).filter((a) => a.kind !== 'days' || a.from < monday),
-          { kind: 'days', from: monday, days },
-        ],
-      }
-    : stored;
+  const style =
+    changes.style === undefined ? undefined : checkStyle(changes.style, 'changes.style');
+  // A lasting change replaces the records of its kind from its Monday on
+  const superseded = (a: PlanRecord): boolean =>
+    ((days !== undefined && a.kind === 'days') || (style !== undefined && a.kind === 'style')) &&
+    a.from >= monday;
+  const plan: Plan =
+    days || style
+      ? {
+          ...stored,
+          adjustments: [
+            ...(stored.adjustments ?? []).filter((a) => !superseded(a)),
+            ...(days ? [{ kind: 'days', from: monday, days } as const] : []),
+            ...(style ? [{ kind: 'style', from: monday, style } as const] : []),
+          ],
+        }
+      : stored;
   const before = validateRequest(plan.request);
   const merged = validateRequest({
     ...before,
@@ -298,6 +332,9 @@ export function regenerateFrom(
   const result: Plan = {
     ...replayed,
     ...(plan.adjustments && { adjustments: plan.adjustments }),
+    ...(replayed.nextPlan && {
+      nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
+    }),
   };
   checkPlan(result);
   return result;
@@ -375,7 +412,8 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
-  if (r.kind === 'days') return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
+  if (r.kind === 'days' || r.kind === 'style')
+    return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;
     return start > weekEnd

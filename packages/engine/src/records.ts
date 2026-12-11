@@ -1,16 +1,19 @@
 import { mondayOf, weekdayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { EngineError, InvalidRequestError } from './errors.js';
 import { EASE_MAX_DAYS, EASE_MIN_DAYS, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
-import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays } from './types.js';
-import { date, int, object, oneOf, runDays } from './validate.js';
+import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
+import { date, int, object, oneOf, runDays, style } from './validate.js';
 
 type DaysRecord = Extract<PlanRecord, { kind: 'days' }>;
+type StyleRecord = Extract<PlanRecord, { kind: 'style' }>;
+type DatedRecord = Extract<PlanRecord, { from: IsoDate }>;
 
 const RECORD_FIELDS = {
   away: ['kind', 'trip'],
   easing: ['kind', 'window'],
   days: ['kind', 'from', 'days'],
-} as const;
+  style: ['kind', 'from', 'style'],
+} as const satisfies Record<PlanRecord['kind'], readonly string[]>;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
 // Relies on records checked by checkPlan: sorted by `from`
@@ -22,6 +25,16 @@ export function runDaysOn(plan: Plan, date: IsoDate): RunDays {
   if (record) return record.days;
   const { availableDays, longRunDay, runsPerWeek } = plan.request.runner;
   return { availableDays, longRunDay, runsPerWeek };
+}
+
+// The style in effect for the week of `date`: the last style record from that Monday or earlier
+// Relies on records checked by checkPlan: sorted by `from` per kind
+export function styleOn(plan: Plan, date: IsoDate): Style {
+  const monday = mondayOf(date);
+  const record = plan.adjustments
+    ?.filter((a): a is StyleRecord => a.kind === 'style' && a.from <= monday)
+    .at(-1);
+  return record?.style ?? plan.request.style;
 }
 
 export function sameRunDays(a: RunDays, b: RunDays): boolean {
@@ -57,7 +70,7 @@ export function checkRecords(plan: Plan): void {
   }
   const planStart = plan.weeks[0]?.startDate;
   const lastStart = plan.weeks.at(-1)?.startDate;
-  let previousFrom: IsoDate | undefined;
+  const previousFrom: Partial<Record<DatedRecord['kind'], IsoDate>> = {};
   (adjustments as unknown[]).forEach((entry, i) => {
     const path = `adjustments[${i}]`;
     const kind = oneOf(
@@ -78,7 +91,7 @@ export function checkRecords(plan: Plan): void {
       const window = object(record.window, `${path}.window`, ['start', 'days']);
       date(window.start, `${path}.window.start`);
       int(window.days, `${path}.window.days`, EASE_MIN_DAYS, EASE_MAX_DAYS);
-    } else {
+    } else if (kind === 'days' || kind === 'style') {
       date(record.from, `${path}.from`);
       const from = record.from as IsoDate;
       if (weekdayOf(from) !== 'mon') {
@@ -92,11 +105,19 @@ export function checkRecords(plan: Plan): void {
       ) {
         throw new InvalidRequestError(`${path}.from`, 'must fall within the plan');
       }
-      if (previousFrom !== undefined && from <= previousFrom) {
-        throw new InvalidRequestError(`${path}.from`, 'must come after the previous days record');
+      const previous = previousFrom[kind];
+      if (previous !== undefined && from <= previous) {
+        throw new InvalidRequestError(
+          `${path}.from`,
+          `must come after the previous ${kind} record`,
+        );
       }
-      previousFrom = from;
-      checkRunDays(record.days, plan.request.kind, `${path}.days`);
+      previousFrom[kind] = from;
+      if (kind === 'days') checkRunDays(record.days, plan.request.kind, `${path}.days`);
+      else style(record.style, `${path}.style`);
+    } else {
+      const unknown: never = kind;
+      throw new EngineError(`Unchecked record kind ${String(unknown)}`);
     }
   });
 }
