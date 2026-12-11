@@ -1,7 +1,7 @@
 import { checkPlan } from './checks.js';
 import { addDays, mondayOf, parseIsoDate } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
-import { generateWithHorizon, toWeek } from './generate.js';
+import { generateWithHorizon } from './generate.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { sessionId } from './steps.js';
@@ -87,37 +87,19 @@ function isoDate(v: unknown, field: string): IsoDate {
   return v;
 }
 
-// Plan-wide warnings come from `fresh`; a week's warnings come from the plans that built it,
-// both for a week split between them
-function mergeWarnings(
-  old: Plan,
-  fresh: Plan,
-  fromOld: (week: number) => boolean,
-  fromFresh: (week: number) => boolean,
-): Reason[] {
-  const scoped = (plan: Plan, take: (week: number) => boolean): Reason[] =>
-    plan.warnings.filter((r) => {
-      const week = weekOfReason(r);
-      return week !== undefined && take(week);
-    });
-  const kept = scoped(old, fromOld);
+// Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built it
+function mergeWarnings(old: Plan, fresh: Plan, fromFresh: (week: number) => boolean): Reason[] {
   return [
     ...fresh.warnings.filter((r) => weekOfReason(r) === undefined),
-    ...kept,
-    ...scoped(fresh, fromFresh).filter((r) => !kept.some((k) => deepEqual(k, r))),
+    ...old.warnings.filter((r) => {
+      const week = weekOfReason(r);
+      return week !== undefined && !fromFresh(week);
+    }),
+    ...fresh.warnings.filter((r) => {
+      const week = weekOfReason(r);
+      return week !== undefined && fromFresh(week);
+    }),
   ];
-}
-
-function spliceWeek(old: Week, fresh: Week, fromDate: IsoDate): Week {
-  if (old.index !== fresh.index || old.startDate !== fresh.startDate) {
-    throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
-  }
-  if (addDays(mondayOf(old.startDate), 6) < fromDate) return old;
-  if (old.startDate >= fromDate) return fresh;
-  return toWeek(fresh.index, fresh.startDate, fresh.phase, fresh.isCutback, [
-    ...old.sessions.filter((s) => s.date < fromDate),
-    ...fresh.sessions.filter((s) => s.date >= fromDate),
-  ]);
 }
 
 // A new result changes paces, never the volume plan: the old plan's volume anchors stay pinned.
@@ -163,20 +145,20 @@ export function regenerateFrom(
   if (fresh.weeks.length !== plan.weeks.length) {
     throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
   }
-  const weeks = plan.weeks.map((w, i) => spliceWeek(w, fresh.weeks[i] as Week, fromDate));
-  const indexes = (pick: (w: Week, i: number) => boolean) =>
-    new Set(weeks.filter(pick).map((w) => w.index));
-  const fromOld = indexes((w, i) => w !== fresh.weeks[i]);
-  const fromFresh = indexes((w, i) => w !== plan.weeks[i]);
+  // Changes apply from a week boundary: a split week would join two different layouts
+  const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
+  const weeks = plan.weeks.map((w, i) => {
+    const next = fresh.weeks[i] as Week;
+    if (w.index !== next.index || w.startDate !== next.startDate) {
+      throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
+    }
+    return w.startDate >= monday ? next : w;
+  });
+  const fromFresh = new Set(weeks.filter((w, i) => w !== plan.weeks[i]).map((w) => w.index));
   const spliced: Plan = {
     ...fresh,
     weeks,
-    warnings: mergeWarnings(
-      plan,
-      fresh,
-      (week) => fromOld.has(week),
-      (week) => fromFresh.has(week),
-    ),
+    warnings: mergeWarnings(plan, fresh, (week) => fromFresh.has(week)),
   };
   checkPlan(spliced);
   return spliced;
@@ -283,12 +265,7 @@ export function extendPlan(plan: Plan): Proposal {
     openEnded: longer.openEnded,
     phases: longer.phases,
     weeks: [...plan.weeks, ...longer.weeks.filter((w) => w.index > current)],
-    warnings: mergeWarnings(
-      plan,
-      longer,
-      (week) => week <= current,
-      (week) => week > current,
-    ),
+    warnings: mergeWarnings(plan, longer, (week) => week > current),
   };
   checkPlan(extended);
   return { proposed: extended, diff: diffPlans(plan, extended) };

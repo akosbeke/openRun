@@ -659,7 +659,7 @@ function leadInSessions(
   });
 }
 
-export function toWeek(
+function toWeek(
   index: number,
   startDate: IsoDate,
   phase: PhaseName,

@@ -207,8 +207,9 @@ describe('regenerateFrom', () => {
 });
 
 describe('regenerateFrom in mid-week', () => {
-  // Wednesday of race week 9; a slow result cuts that week's runs
-  const fromDate = '2027-01-20';
+  // Wednesday of week 5; the changes apply from Monday of week 6
+  const fromDate = '2026-12-23';
+  const monday = '2026-12-28';
   const fitness = {
     ...bench.fitness,
     results: [{ distanceM: 5000, timeS: 2100, date: '2026-11-20' }],
@@ -216,15 +217,11 @@ describe('regenerateFrom in mid-week', () => {
   const plan = regenerateFrom(benchPlan, fromDate, { fitness });
   const fresh = generatePlan(plan.request);
   const sessions = (p: Plan) => p.weeks.flatMap((w) => w.sessions);
+  const before = (w: Week) => w.startDate < monday;
 
-  it('keeps every earlier session exactly and takes the regenerated ones from the date', () => {
-    expect(plan.weeks.slice(0, -1)).toEqual(benchPlan.weeks.slice(0, -1));
-    expect(sessions(plan).filter((s) => s.date < fromDate)).toEqual(
-      sessions(benchPlan).filter((s) => s.date < fromDate),
-    );
-    expect(sessions(plan).filter((s) => s.date >= fromDate)).toEqual(
-      sessions(fresh).filter((s) => s.date >= fromDate),
-    );
+  it('keeps every week before the next Monday and takes the regenerated weeks from it', () => {
+    expect(plan.weeks.filter(before)).toEqual(benchPlan.weeks.filter(before));
+    expect(plan.weeks.filter((w) => !before(w))).toEqual(fresh.weeks.filter((w) => !before(w)));
   });
 
   it('keeps session ids unique', () => {
@@ -232,21 +229,41 @@ describe('regenerateFrom in mid-week', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('changes no day before the date', () => {
+  it('changes no day before the next Monday', () => {
     const { days } = diffPlans(benchPlan, plan);
     expect(days.length).toBeGreaterThan(0);
-    expect(days.every((d) => d.date >= fromDate)).toBe(true);
+    expect(days.every((d) => d.date >= monday)).toBe(true);
   });
 
-  it("keeps the split week's old warnings and adds the regenerated ones once", () => {
-    const split = (p: Plan) => scopedWarnings(p, (w) => w === 9);
-    expect(split(fresh)).toContainEqual(expect.objectContaining({ code: 'RUNS_REDUCED' }));
-    expect(split(benchPlan)).not.toContainEqual(expect.objectContaining({ code: 'RUNS_REDUCED' }));
-    const old = split(benchPlan).map((r) => JSON.stringify(r));
-    expect(split(plan)).toEqual([
-      ...split(benchPlan),
-      ...split(fresh).filter((r) => !old.includes(JSON.stringify(r))),
-    ]);
+  it('takes week warnings from the plan that built each week', () => {
+    const early = (w: number) => w <= 5;
+    expect(scopedWarnings(plan, early)).toEqual(scopedWarnings(benchPlan, early));
+    expect(scopedWarnings(plan, (w) => !early(w))).toEqual(scopedWarnings(fresh, (w) => !early(w)));
+  });
+
+  it('regenerates a plan whose old week held a time trial the new result makes unneeded', () => {
+    const request: PlanRequest = {
+      kind: 'race',
+      startDate: '2026-12-14',
+      race: { date: '2027-02-21', distance: { customM: 28_581 }, elevation: 'flat' },
+      runner: {
+        level: 1,
+        runsPerWeek: 3,
+        availableDays: ['mon', 'tue', 'wed', 'thu', 'sat', 'sun'],
+        longRunDay: 'sun',
+        injuryHistory: true,
+        canRunContinuouslyMinutes: 10,
+      },
+      fitness: { results: [] },
+      style: { volume: 'steady', difficulty: 'comfortable' },
+      strength: { enabled: false, sessionsPerWeek: 0, availableDays: [], legDay: 'withHardRuns' },
+    };
+    const estimated = generatePlan(request);
+    const result = { distanceM: 21_097.5, timeS: 8563, date: '2026-12-28' };
+    const regenerated = regenerateFrom(estimated, '2026-12-30', {
+      fitness: { results: [result] },
+    });
+    expect(diffPlans(estimated, regenerated).days.every((d) => d.date >= '2027-01-04')).toBe(true);
   });
 });
 
@@ -447,11 +464,22 @@ describe('extendPlan', () => {
     expect(diff.days.every((d) => d.date >= firstAdded && d.before.length === 0)).toBe(true);
   });
 
-  it('keeps the warnings of the kept weeks', () => {
-    const plan = generatePlan(baseRequest());
+  it('keeps the warnings of the kept weeks and takes those of the added weeks', () => {
+    // Strength the day after the long run is downgraded in every week
+    const request: PlanRequest = {
+      ...baseRequest(),
+      runner: { ...bench.runner, runsPerWeek: 2, availableDays: ['tue', 'thu'], longRunDay: 'thu' },
+      strength: { enabled: true, sessionsPerWeek: 1, availableDays: ['fri'], legDay: 'separate' },
+    };
+    const plan = generatePlan(request);
     const extended = extendPlan(plan).proposed;
+    const longer = generatePlan({ ...request, base: { ceilingKm: 40, weeks: 16 } });
     const kept = (w: number) => w <= 12;
+    const added = (w: number) => w > 12;
+    expect(scopedWarnings(plan, kept).length).toBeGreaterThan(0);
+    expect(scopedWarnings(longer, added).length).toBeGreaterThan(0);
     expect(scopedWarnings(extended, kept)).toEqual(scopedWarnings(plan, kept));
+    expect(scopedWarnings(extended, added)).toEqual(scopedWarnings(longer, added));
   });
 
   it('goes by the request, not the openEnded flag', () => {
