@@ -61,6 +61,9 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   AWAY_EASY: { code: 'AWAY_EASY', params: { week: 3 } },
   EASING: { code: 'EASING', params: { week: 3 } },
   RETURN: { code: 'RETURN', params: { week: 4 } },
+  TUNE_UP: { code: 'TUNE_UP', params: { week: 5 } },
+  TUNE_UP_BEFORE: { code: 'TUNE_UP_BEFORE', params: { week: 5 } },
+  TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week: 6 } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
 };
 
@@ -70,6 +73,12 @@ describe('explain', () => {
     expect(text.trim().length).toBeGreaterThan(0);
     expect(text).not.toMatch(/[{}]/);
     expect(text).not.toContain('undefined');
+  });
+
+  it('words the tune-up reasons', () => {
+    expect(explain(SAMPLES.TUNE_UP)).toBe('A tune-up race: a rehearsal and a fitness check.');
+    expect(explain(SAMPLES.TUNE_UP_BEFORE)).toBe('Easy before your tune-up race.');
+    expect(explain(SAMPLES.TUNE_UP_AFTER)).toBe('Recovering from your tune-up race.');
   });
 
   it('fills parameters into the text', () => {

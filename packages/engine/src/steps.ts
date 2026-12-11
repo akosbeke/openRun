@@ -47,7 +47,11 @@ interface Draft {
   pieces: Piece[];
 }
 
-export function sessionId(date: IsoDate, kind: 'run' | 'race' | 'strength', slot: number): string {
+export function sessionId(
+  date: IsoDate,
+  kind: 'run' | 'race' | 'tuneUp' | 'strength',
+  slot: number,
+): string {
   return `${date}-${kind}-${slot}`;
 }
 

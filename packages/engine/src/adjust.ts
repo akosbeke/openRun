@@ -34,7 +34,7 @@ export const isHard = (s: RunSession): boolean => s.quality;
 export const isLongRun = (s: RunSession): boolean => getTemplate(s.templateId).role === 'long';
 export const isRunWalk = (s: RunSession): boolean => s.templateId === 'run-walk';
 
-const STRENGTH_ORDER: readonly Adjustment[] = ['return', 'easing', 'away'];
+const STRENGTH_ORDER: readonly Adjustment[] = ['return', 'tuneUp', 'easing', 'away'];
 
 function slotOf(id: string): number {
   const slot = Number(id.slice(id.lastIndexOf('-') + 1));

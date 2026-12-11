@@ -72,6 +72,7 @@ export function sessionRowText(s: Session): { name: string; size: string } {
     case 'run':
       return { name: s.name, size: sessionSize(s) };
     case 'race':
+    case 'tuneUp':
       return { name: s.name, size: formatKm(s.distanceM) };
     case 'strength':
       return { name: 'Strength', size: `${s.type}, ${s.intensity}` };
@@ -83,6 +84,7 @@ export function headline(s: Session): string {
     case 'run':
       return `${s.name}, ${sessionSize(s)}.`;
     case 'race':
+    case 'tuneUp':
       return `${s.name}, ${formatKm(s.distanceM)}.`;
     case 'strength':
       return `Strength, ${STRENGTH_WORDS[s.type]}.`;
@@ -144,6 +146,7 @@ export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] |
     case 'run':
       return shapeBars(s, profile);
     case 'race':
+    case 'tuneUp':
       return RACE_BARS;
     case 'strength':
       return 'strength';

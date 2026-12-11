@@ -679,7 +679,7 @@ export function weekTotals(sessions: readonly Session[]): {
         distanceM === undefined || s.estimatedDistanceM === undefined
           ? undefined
           : distanceM + s.estimatedDistanceM;
-    } else if (s.kind === 'race') {
+    } else if (s.kind === 'race' || s.kind === 'tuneUp') {
       durationS += s.targetTimeS;
       distanceM = distanceM === undefined ? undefined : distanceM + s.distanceM;
     }

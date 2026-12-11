@@ -1,10 +1,11 @@
-import type { Plan, RaceSession } from '@openrun/engine';
+import type { Plan, RaceSession, TuneUpSession } from '@openrun/engine';
 import { formatKm, formatRaceTime } from '../lib/format';
 import { raceTitle } from '../lib/session';
 import { StatBlock } from './StatBlock';
 
-export function RaceSummary({ plan, race }: { plan: Plan; race: RaceSession }) {
-  const title = raceTitle(plan, race.name || `${formatKm(race.distanceM)} race`);
+export function RaceSummary({ plan, race }: { plan: Plan; race: RaceSession | TuneUpSession }) {
+  const fallback = race.name || `${formatKm(race.distanceM)} race`;
+  const title = race.kind === 'race' ? raceTitle(plan, fallback) : fallback;
   return (
     <>
       <h1 className="display">{title}</h1>

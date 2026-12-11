@@ -125,6 +125,12 @@ export function explain(reason: Reason): string {
       return "Easier while you're not feeling 100%. Run by feel; no pace targets.";
     case 'RETURN':
       return 'Building back after time off.';
+    case 'TUNE_UP':
+      return 'A tune-up race: a rehearsal and a fitness check.';
+    case 'TUNE_UP_BEFORE':
+      return 'Easy before your tune-up race.';
+    case 'TUNE_UP_AFTER':
+      return 'Recovering from your tune-up race.';
     case 'START_VOLUME_RAISED': {
       const { fromKm, toKm, stated } = reason.params;
       const from = stated

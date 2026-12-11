@@ -2,6 +2,7 @@ import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { rebuiltWeek } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { weekOfReason } from './reasons.js';
 import {
@@ -20,6 +21,7 @@ import type {
   Reason,
   RunSession,
   Session,
+  TuneUpSession,
   Week,
   Weekday,
 } from './types.js';
@@ -626,6 +628,37 @@ describe('moveSession', () => {
     const joined = move(benchPlan, '2026-12-02', 'strength', '2026-12-05').proposed;
     expect(onDate(joined, '2026-12-05').map((s) => s.kind)).toEqual(['run', 'strength']);
     expect(onDate(joined, '2026-12-02')).toEqual([]);
+  });
+
+  describe('with a tune-up race', () => {
+    const tuneUp: TuneUpSession = {
+      kind: 'tuneUp',
+      id: '2026-12-05-tuneUp-1',
+      date: '2026-12-05',
+      name: 'Parkrun',
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    const tuned: Plan = {
+      ...benchPlan,
+      weeks: benchPlan.weeks.map((w) =>
+        w.sessions.some((s) => s.date === tuneUp.date)
+          ? rebuiltWeek(w, [...w.sessions.filter((s) => s.date !== tuneUp.date), tuneUp], 'tuneUp')
+          : w,
+      ),
+    };
+
+    it('refuses to move the tune-up', () => {
+      const e = errorOf(() => moveSession(tuned, tuneUp.id, '2026-12-04')) as InvalidRequestError;
+      expect([e.field, e.message]).toEqual(['sessionId', 'a tune-up race cannot move']);
+    });
+
+    it('refuses to move a run onto the tune-up date', () => {
+      expect(field(() => move(tuned, '2026-12-01', 'run', '2026-12-05'))).toBe('toDate');
+    });
   });
 
   it('moving a session back to its original date clears movedFrom', () => {

@@ -11,7 +11,7 @@ const km = (m: number): string => `${(m / 1000).toFixed(1)} km`;
 const minutes = (s: number): string => `${Math.round(s / 60)} min`;
 
 function volume(s: Session): string {
-  if (s.kind === 'race') return km(s.distanceM);
+  if (s.kind === 'race' || s.kind === 'tuneUp') return km(s.distanceM);
   if (s.kind === 'strength') return '';
   return s.estimatedDistanceM === undefined
     ? minutes(s.estimatedDurationS)

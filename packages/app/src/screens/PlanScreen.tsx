@@ -23,7 +23,12 @@ import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
 
-const ADJUSTMENT_NOTES = { away: 'Away', easing: 'Easing off', return: 'Building back' };
+const ADJUSTMENT_NOTES = {
+  away: 'Away',
+  easing: 'Easing off',
+  tuneUp: 'Tune-up race',
+  return: 'Building back',
+};
 
 function Header({
   plan,

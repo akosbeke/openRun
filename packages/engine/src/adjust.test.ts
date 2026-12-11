@@ -217,6 +217,13 @@ describe('rebuiltWeek', () => {
     expect(rebuiltWeek(week('away'), [...w.sessions], 'easing').adjustment).toBe('away');
     expect(rebuiltWeek(w, [...w.sessions], undefined).adjustment).toBeUndefined();
   });
+
+  it('ranks a tune-up above return and below easing', () => {
+    const w = week();
+    expect(rebuiltWeek(week('return'), [...w.sessions], 'tuneUp').adjustment).toBe('tuneUp');
+    expect(rebuiltWeek(week('tuneUp'), [...w.sessions], 'easing').adjustment).toBe('easing');
+    expect(rebuiltWeek(week('tuneUp'), [...w.sessions], 'return').adjustment).toBe('tuneUp');
+  });
 });
 
 describe('goAway', () => {

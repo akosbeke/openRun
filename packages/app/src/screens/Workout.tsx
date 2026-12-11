@@ -7,6 +7,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  TuneUpSession,
 } from '@openrun/engine';
 import { MoveSheet } from '../components/MoveSheet';
 import { RaceSummary } from '../components/RaceSummary';
@@ -128,7 +129,7 @@ function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
   );
 }
 
-function RacePage({ plan, race }: { plan: Plan; race: RaceSession }) {
+function RacePage({ plan, race }: { plan: Plan; race: RaceSession | TuneUpSession }) {
   return (
     <Page session={race}>
       <RaceSummary plan={plan} race={race} />
@@ -144,6 +145,7 @@ export const Workout: FC<MoveProps & { id: string }> = ({ id, ...move }) => {
     case 'run':
       return <RunPage run={session} {...move} />;
     case 'race':
+    case 'tuneUp':
       return <RacePage plan={plan} race={session} />;
     case 'strength': {
       // StrengthBlock already lists the non-purpose reasons
