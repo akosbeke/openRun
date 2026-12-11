@@ -5,8 +5,11 @@ import {
   formatKm,
   formatPace,
   formatPaceRange,
+  formatRaceTime,
+  formatSpeed,
+  formatSpeedRange,
+  formatStepGoal,
 } from './format';
-import { formatRaceTime, formatSpeed, formatSpeedRange, formatStepGoal } from './format';
 
 describe('pace', () => {
   it('shows minutes and seconds per km', () => {
@@ -77,6 +80,11 @@ describe('step goal', () => {
     expect(formatStepGoal({ type: 'distance', metres: 400 })).toBe('400 m');
   });
 
+  it('rounds fractional metres and seconds', () => {
+    expect(formatStepGoal({ type: 'distance', metres: 399.6 })).toBe('400 m');
+    expect(formatStepGoal({ type: 'time', seconds: 89.6 })).toBe('90 s');
+  });
+
   it('shows times under two minutes in seconds', () => {
     expect(formatStepGoal({ type: 'time', seconds: 90 })).toBe('90 s');
   });
@@ -105,6 +113,11 @@ describe('date', () => {
     expect(formatDate('2026-12-11', 'long')).toBe('Fri 11 Dec 2026');
     expect(formatDate('2026-12-11', 'weekday')).toBe('Fri');
     expect(formatDate('2027-01-24', 'long')).toBe('Sun 24 Jan 2027');
+  });
+
+  it('uses three-letter months for September', () => {
+    expect(formatDate('2026-09-05', 'short')).toBe('5 Sep');
+    expect(formatDate('2026-09-09', 'long')).toBe('Wed 9 Sep 2026');
   });
 
   it('does not shift a date near midnight UTC by the machine time zone', () => {

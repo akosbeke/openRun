@@ -49,11 +49,15 @@ export function formatAbout(seconds: number): string {
 
 export function formatStepGoal(goal: StepGoal): string {
   switch (goal.type) {
-    case 'distance':
-      return goal.metres < 1000 ? `${goal.metres} m` : formatKm(goal.metres);
-    case 'time':
-      if (goal.seconds < 120) return `${goal.seconds} s`;
-      return goal.seconds % 60 === 0 ? `${goal.seconds / 60} min` : `${minSec(goal.seconds)} min`;
+    case 'distance': {
+      const metres = Math.round(goal.metres);
+      return metres < 1000 ? `${metres} m` : formatKm(metres);
+    }
+    case 'time': {
+      const seconds = Math.round(goal.seconds);
+      if (seconds < 120) return `${seconds} s`;
+      return seconds % 60 === 0 ? `${seconds / 60} min` : `${minSec(seconds)} min`;
+    }
     case 'open':
       return 'open';
   }
@@ -66,15 +70,22 @@ export function formatRaceTime(seconds: number): string {
   return hours > 0 ? `${hours}:${pad2(Math.floor(rest / 60))}:${pad2(rest % 60)}` : minSec(rest);
 }
 
-const dateFormats = {
-  day: { day: 'numeric' },
-  short: { day: 'numeric', month: 'short' },
-  long: { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
-  weekday: { weekday: 'short' },
-} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function formatDate(iso: IsoDate, style: keyof typeof dateFormats): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...dateFormats[style] })
-    .format(new Date(`${iso}T00:00:00Z`))
-    .replace(',', '');
+export function formatDate(iso: IsoDate, style: 'day' | 'short' | 'long' | 'weekday'): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  const day = d.getUTCDate();
+  const month = MONTHS[d.getUTCMonth()];
+  const weekday = WEEKDAYS[d.getUTCDay()];
+  switch (style) {
+    case 'day':
+      return String(day);
+    case 'short':
+      return `${day} ${month}`;
+    case 'long':
+      return `${weekday} ${day} ${month} ${d.getUTCFullYear()}`;
+    case 'weekday':
+      return `${weekday}`;
+  }
 }
