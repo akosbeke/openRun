@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import type { FC } from 'react';
 import type { Loaded } from '../../lib/planSource';
 import { parseHash, setupHash } from '../../lib/route';
-import { emptyDraft } from '../../lib/setup/draft';
+import { localToday } from '../../lib/dates';
+import { resumeDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '../../lib/setup/draft';
 import { loadDraft } from '../../lib/setup/storage';
 import { canOpen, firstIncomplete } from '../../lib/setup/steps';
@@ -16,8 +17,8 @@ export const SetupRoute: FC<{
   onCreate: (loaded: Loaded) => void;
   notice?: string | undefined;
 }> = ({ step, hasPlan, onCreate, notice }) => {
-  const [draft, update, clear] = useSetupDraft(
-    () => loadDraft(readStorage) ?? emptyDraft(hasPlan ? 'new' : 'first'),
+  const [draft, update, clear] = useSetupDraft(() =>
+    resumeDraft(loadDraft(readStorage), hasPlan ? 'new' : 'first', localToday(new Date())),
   );
   const open = canOpen(draft, step);
   const target = open ? undefined : firstIncomplete(draft);

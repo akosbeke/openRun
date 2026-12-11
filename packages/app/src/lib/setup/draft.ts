@@ -81,6 +81,17 @@ export function emptyDraft(mode: 'first' | 'new'): SetupDraft {
   return { v: 1, mode };
 }
 
+// A resumed draft takes its mode from whether a plan is stored, and drops a start date that has passed
+export function resumeDraft(
+  stored: SetupDraft | undefined,
+  mode: SetupDraft['mode'],
+  today: IsoDate,
+): SetupDraft {
+  if (stored === undefined) return emptyDraft(mode);
+  const { startDate, ...rest } = stored;
+  return startDate !== undefined && startDate < today ? { ...rest, mode } : { ...stored, mode };
+}
+
 function need<T>(value: T | undefined, step: SetupStep): T {
   if (value === undefined) throw new IncompleteDraftError(step);
   return value;

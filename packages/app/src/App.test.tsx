@@ -161,6 +161,39 @@ describe('App', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
   });
 
+  it('discards a stored draft of the right version but the wrong shape', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, mode: 'first', kind: 'bogus' }));
+    window.location.hash = '#/setup/race';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    expect(await screen.findByRole('button', { name: /Train for a race/ })).toBeTruthy();
+  });
+
+  it('asks for the start date again when a resumed draft starts in the past', async () => {
+    storeDraft({ ...completeDraft('first'), startDate: '2026-12-07' });
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/start'));
+    expect(await screen.findByRole('group', { name: 'Start date' })).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('offers Close on a stored first-plan draft when a plan exists', async () => {
+    storeFixture('benchmark');
+    storeDraft({ v: 1, mode: 'first', kind: 'base' });
+    window.location.hash = '#/setup/base';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  it('offers no Close on a stored new-plan draft when no plan exists', async () => {
+    storeDraft({ v: 1, mode: 'new', kind: 'base' });
+    window.location.hash = '#/setup/base';
+    render(<App />);
+    expect(await screen.findByRole('group', { name: 'Length' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
   it('advances from the kind step and saves the draft', async () => {
     window.location.hash = '#/setup/kind';
     render(<App />);

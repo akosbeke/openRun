@@ -18,6 +18,18 @@ describe('loadDraft', () => {
     expect(loadDraft(storeOf('null'))).toBeUndefined();
     expect(loadDraft(storeOf('3'))).toBeUndefined();
   });
+  it.each([
+    ['an unknown kind', { kind: 'bogus' }],
+    ['an answer section that is not an object', { race: 'x' }],
+    ['an answer section that is null', { week: null }],
+    ['an answer section that is a list', { fitness: [] }],
+    ['a start date that is not a date', { startDate: '2026-13-01' }],
+    ['a start date that is not a string', { startDate: 20261201 }],
+    ['an unknown mode', { mode: 'other' }],
+  ])('discards a draft with %s', (_case, fields) => {
+    const stored = JSON.stringify({ v: 1, mode: 'first', ...fields });
+    expect(loadDraft(storeOf(stored))).toBeUndefined();
+  });
   it('reads back what saveDraft wrote', () => {
     const data = new Map<string, string>();
     const d = { ...emptyDraft('new'), kind: 'base' as const };

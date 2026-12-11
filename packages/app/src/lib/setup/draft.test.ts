@@ -1,7 +1,13 @@
 import { generatePlan } from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 import { FIXTURES } from '../planSource';
-import { IncompleteDraftError, draftToRequest, emptyDraft, requestToDraft } from './draft';
+import {
+  IncompleteDraftError,
+  draftToRequest,
+  emptyDraft,
+  requestToDraft,
+  resumeDraft,
+} from './draft';
 import type { SetupDraft } from './draft';
 
 const fixture = (id: string): PlanRequest => {
@@ -284,5 +290,25 @@ describe('requestToDraft', () => {
       },
     });
     expect(d.fitness?.longer).toEqual({ distanceM: 21097.5, timeS: 7200 });
+  });
+});
+
+describe('resumeDraft', () => {
+  it('starts an empty draft in the given mode when nothing is stored', () => {
+    expect(resumeDraft(undefined, 'new', '2026-12-11')).toEqual(emptyDraft('new'));
+  });
+
+  it('takes the mode from the caller, not from storage', () => {
+    expect(resumeDraft({ v: 1, mode: 'first', kind: 'base' }, 'new', '2026-12-11')).toEqual({
+      v: 1,
+      mode: 'new',
+      kind: 'base',
+    });
+  });
+
+  it('drops a start date before today and keeps today or later', () => {
+    const d: SetupDraft = { v: 1, mode: 'new', kind: 'base', startDate: '2026-12-10' };
+    expect(resumeDraft(d, 'new', '2026-12-11')).toEqual({ v: 1, mode: 'new', kind: 'base' });
+    expect(resumeDraft(d, 'new', '2026-12-10')).toEqual(d);
   });
 });
