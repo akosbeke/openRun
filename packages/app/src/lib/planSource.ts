@@ -72,7 +72,9 @@ export function generateFromJson(json: string): Generated {
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof SyntaxError) return { ok: false, message: `Not valid JSON: ${e.message}` };
-    if (e instanceof InvalidRequestError) return { ok: false, message: `${e.field}: ${e.message}` };
+    if (e instanceof InvalidRequestError) {
+      return { ok: false, message: e.field === '' ? e.message : `${e.field}: ${e.message}` };
+    }
     if (e instanceof EngineError) return { ok: false, message: e.message };
     throw e;
   }

@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import { FIXTURES } from '../lib/planSource';
+import { Picker } from './Picker';
+
+const fixture = (id: string) => {
+  const f = FIXTURES.find((x) => x.id === id);
+  if (!f) throw new Error(`no fixture ${id}`);
+  return f;
+};
+const benchmark = fixture('benchmark').request;
+
+const setup = (fellBack = false) => {
+  const onSelect = vi.fn();
+  render(<Picker current={benchmark} fellBack={fellBack} onSelect={onSelect} />);
+  return onSelect;
+};
+
+const generate = (text: string) => {
+  fireEvent.change(screen.getByLabelText('Custom request'), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+};
+
+describe('Picker', () => {
+  it('selects a fixture when its row is clicked', () => {
+    const onSelect = setup();
+    fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(onSelect.mock.calls[0]?.[0]).toEqual(fixture('marathon315').request);
+  });
+
+  it('marks the current fixture', () => {
+    setup();
+    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
+    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(row.textContent).toContain('Current');
+    expect(
+      screen.getByRole('button', { name: /Beginner 5K/ }).getAttribute('aria-current'),
+    ).toBeNull();
+  });
+
+  it('shows an error and keeps the plan when the JSON is invalid', () => {
+    const onSelect = setup();
+    generate('{');
+    expect(screen.getByText(/^Not valid JSON/)).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('shows a top-level error without a leading colon', () => {
+    const onSelect = setup();
+    generate('null');
+    expect(screen.getByText('must be an object')).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('accepts a request whose race name looks like HTML', () => {
+    const onSelect = setup();
+    if (benchmark.kind !== 'race') throw new Error('benchmark is a race');
+    const named = { ...benchmark, race: { ...benchmark.race, name: '<b>Fut</b>' } };
+    generate(JSON.stringify(named));
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the fallback notice only after a fallback', () => {
+    const notice = 'The saved request no longer works; showing the benchmark.';
+    const { unmount } = render(<Picker current={benchmark} fellBack onSelect={vi.fn()} />);
+    expect(screen.getByText(notice)).toBeTruthy();
+    unmount();
+    setup();
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+});

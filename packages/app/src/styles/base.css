@@ -138,3 +138,72 @@ a {
   border: 1px solid var(--ink);
   border-radius: 3px;
 }
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.picker-notice {
+  color: var(--effort-4);
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.picker-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  cursor: pointer;
+}
+
+.picker-row[aria-current='true'] {
+  border-color: var(--ink);
+}
+
+.picker-summary {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+
+.picker-json {
+  width: 100%;
+  padding: var(--space-3);
+  font-family: var(--font-num);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.picker-generate {
+  align-self: flex-start;
+  padding: var(--space-3) var(--space-6);
+  font: inherit;
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.picker-error {
+  color: var(--effort-5);
+}

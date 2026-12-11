@@ -84,6 +84,11 @@ describe('generateFromJson', () => {
     if (!g.ok) expect(g.message).toContain('extra');
   });
 
+  it('gives just the message for a top-level error', () => {
+    const g = generateFromJson('null');
+    expect(g).toEqual({ ok: false, message: 'must be an object' });
+  });
+
   it('returns the request and plan on success', () => {
     const g = generateFromJson(JSON.stringify(fixture('benchmark').request));
     expect(g.ok && g.plan.weeks.length).toBeGreaterThan(0);
