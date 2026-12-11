@@ -47,7 +47,7 @@ export const RULES = [
 export type Rule = (typeof RULES)[number];
 
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
-const PLAN_WIDE = -1;
+export const PLAN_WIDE = -1;
 
 type Check = (plan: Plan) => void;
 
@@ -143,7 +143,7 @@ const checkPlannedDuration: Check = (plan) => {
   for (const w of plan.weeks) {
     const sum = w.sessions.reduce(
       (total, s) =>
-        total + (isRun(s) ? s.estimatedDurationS : s.kind === 'race' ? (s.targetTimeS ?? 0) : 0),
+        total + (isRun(s) ? s.estimatedDurationS : s.kind === 'race' ? s.targetTimeS : 0),
       0,
     );
     if (Math.abs(sum - w.plannedDurationS) > CHECK_TOLERANCE.durationS) {
@@ -200,6 +200,9 @@ const checkRaceDay: Check = (plan) => {
   const [race] = races;
   if (race && race.session.date !== request.race.date) {
     fail('raceDay', race.week.index, `race is on ${race.session.date}, not ${request.race.date}`);
+  }
+  if (race?.session.kind === 'race' && typeof race.session.targetTimeS !== 'number') {
+    fail('raceDay', race.week.index, 'race has no target time');
   }
 };
 
@@ -357,7 +360,7 @@ const checkTaper: Check = (plan) => {
     // Race week: the factor is a ceiling, race included. When the race and one shakeout at the
     // easy floor already outweigh it, the week holds only short easy runs before the race.
     const floorS = MIN_EASY_RUN_S[plan.request.runner.level];
-    if ((race.targetTimeS ?? 0) + floorS > expected) {
+    if (race.targetTimeS + floorS > expected) {
       const longest = floorS + CHECK_TOLERANCE.roundingPerRunS;
       const heavy = runsOf(w).find(
         (s) => s.templateId !== 'easy' || s.estimatedDurationS > longest,

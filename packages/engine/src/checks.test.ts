@@ -73,6 +73,7 @@ const raceSession: RaceSession = {
   date: '2026-12-27',
   name: '10K',
   distanceM: 10000,
+  targetTimeS: 0,
   effort: 5,
   why: [],
 };
@@ -565,6 +566,16 @@ describe('checkPlan', () => {
       run('2026-11-30', 'long-easy', 4000),
     );
     expect(() => checkPlan(plan)).not.toThrow();
+  });
+
+  it('rejects a race session without a target time', () => {
+    const plan = mapWeek(buildPlan(), 4, (w) => ({
+      ...w,
+      sessions: w.sessions.map((s) =>
+        s.kind === 'race' ? ({ ...s, targetTimeS: undefined } as unknown as Session) : s,
+      ),
+    }));
+    expect(failure(plan).rule).toBe('raceDay');
   });
 
   it('rejects a race session in a plan without a race', () => {

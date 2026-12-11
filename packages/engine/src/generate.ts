@@ -1,4 +1,4 @@
-import { checkPlan } from './checks.js';
+import { checkPlan, PLAN_WIDE } from './checks.js';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { candidatesFor, getTemplate, selectTemplate } from './library.js';
@@ -594,17 +594,18 @@ function predictedRaceS(vdot: number, distanceM: number): number {
   }
 }
 
-function raceSession(req: RaceRequest, profile: Profile): RaceSession {
+export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
   const distanceM = distanceMetres(req.race.distance);
+  if (profile.vdot === undefined) {
+    throw new PlanInvariantError('raceDay', PLAN_WIDE, 'a race plan needs a predicted race time');
+  }
   return {
     kind: 'race',
     id: sessionId(req.race.date, 'race', 1),
     date: req.race.date,
     name: req.race.name ?? raceName(req.race.distance),
     distanceM,
-    ...(profile.vdot === undefined
-      ? {}
-      : { targetTimeS: Math.round(predictedRaceS(profile.vdot, distanceM)) }),
+    targetTimeS: Math.round(predictedRaceS(profile.vdot, distanceM)),
     effort: 5,
     why: [{ code: 'RACE_DAY' }],
   };
@@ -671,7 +672,7 @@ export function toWeek(
           ? undefined
           : distanceM + s.estimatedDistanceM;
     } else if (s.kind === 'race') {
-      durationS += s.targetTimeS ?? 0;
+      durationS += s.targetTimeS;
       distanceM = distanceM === undefined ? undefined : distanceM + s.distanceM;
     }
   }
@@ -822,13 +823,14 @@ function generateRacePlan(req: RaceRequest): Plan {
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
   const race = raceSession(req, profile);
-  const raceS = race.targetTimeS ?? 0;
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
     // Race week's volume includes the race. What is left for the runs may be less than one easy
     // run at the floor, or nothing; either way the runs shrink to short easy runs.
     const runsVolume =
-      volume && i === last ? { ...volume, targetS: Math.max(0, volume.targetS - raceS) } : volume;
+      volume && i === last
+        ? { ...volume, targetS: Math.max(0, volume.targetS - race.targetTimeS) }
+        : volume;
     const laid = layoutFrame(
       req,
       start,

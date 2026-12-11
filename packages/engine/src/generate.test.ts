@@ -1,6 +1,6 @@
 import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
-import { InvalidRequestError, PlanTooLongError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError, PlanTooLongError } from './errors.js';
 import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import {
@@ -10,6 +10,7 @@ import {
   generateWithHorizon,
   layoutFrame,
   raceDayRoles,
+  raceSession,
   timeTrialWeek,
 } from './generate.js';
 import type { WeekFrame } from './generate.js';
@@ -97,9 +98,14 @@ describe('generatePlan', () => {
     );
     expect(race?.kind === 'race' && race.targetTimeS).toBeGreaterThan(0);
     expect(raceWeek.plannedDurationS).toBeCloseTo(
-      runs + (race?.kind === 'race' ? (race.targetTimeS ?? 0) : 0),
+      runs + (race?.kind === 'race' ? race.targetTimeS : NaN),
       0,
     );
+  });
+
+  it('refuses to build a race session without a predicted race time', () => {
+    const untimed = { vdotEstimated: false, planBy: 'time', conversionPace: 400 } as const;
+    expect(errorOf(() => raceSession(bench, untimed))).toBeInstanceOf(PlanInvariantError);
   });
 
   it('gives a runner with estimated fitness a 5K time trial in week 2 or 3 instead', () => {
@@ -338,7 +344,7 @@ describe('generatePlan', () => {
     const reference = plan.weeks.filter((w) => w.phase === 'peak' && !w.isCutback).at(-1) as Week;
     const ceilingS = (TAPER_FACTORS[1]?.[0] ?? NaN) * reference.plannedDurationS;
     const race = raceWeek.sessions.find((s) => s.kind === 'race');
-    const raceS = race?.kind === 'race' ? (race.targetTimeS ?? NaN) : NaN;
+    const raceS = race?.kind === 'race' ? race.targetTimeS : NaN;
     expect(raceS).toBeLessThan(ceilingS);
     expect(ceilingS).toBeLessThan(raceS + MIN_EASY_RUN_S[1]);
     const runs = raceWeek.sessions.filter((s) => s.kind === 'run');

@@ -217,7 +217,7 @@ export interface RaceSession {
   readonly date: IsoDate;
   readonly name: string;
   readonly distanceM: number;
-  readonly targetTimeS?: number;
+  readonly targetTimeS: number;
   readonly effort: 5;
   readonly why: readonly Reason[];
 }
