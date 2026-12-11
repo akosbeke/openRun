@@ -574,6 +574,12 @@ describe('checkPlan', () => {
       expect(() => checkPlan(adjusted(shrunk, 3, 'away'))).not.toThrow();
     });
 
+    it('an adjusted week between the last loaded week and the taper skips its factor check, an earlier one does not', () => {
+      const heavy = mutations.taper(buildPlan());
+      expect(() => checkPlan(adjusted(heavy, 3, 'away'))).not.toThrow();
+      expect(failure(adjusted(heavy, 1, 'away')).rule).toBe('taper');
+    });
+
     it('a taper with every week before it adjusted skips its factor check; unmarked, it still fails', () => {
       const unloaded = [1, 2, 3].reduce(
         (p, i) => mapWeek(p, i, (w) => ({ ...w, isCutback: true })),

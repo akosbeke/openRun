@@ -400,12 +400,14 @@ const checkTaper: Check = (plan) => {
   const factors = TAPER_FACTORS[taper.length];
   const before = plan.weeks.slice(0, first.index);
   const reference = before.filter(isLoaded).pop();
-  // Time off over every loaded week leaves the taper nothing to compare against
-  const unreferenced = !reference && before.some((w) => w.adjustment);
+  // Time off after the last loaded week leaves the taper nothing fair to compare against
+  const unreferenced = before.some(
+    (w) => w.adjustment !== undefined && (!reference || w.index > reference.index),
+  );
   if (!factors || (!reference && !unreferenced)) {
     fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
   }
-  if (!reference) return;
+  if (!reference || unreferenced) return;
   const ref = reference.plannedDurationS;
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;

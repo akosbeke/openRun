@@ -9,10 +9,12 @@ import {
 } from './adjust.js';
 import type { EaseWindow, Trip } from './adjust.js';
 import { checkPlan } from './checks.js';
+import { addDays } from './dates.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
+import { recalibrate } from './operations.js';
 import { buildRunSession } from './steps.js';
 import { STRENGTH_CHECKLISTS, MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
@@ -423,6 +425,69 @@ describe('goAway', () => {
     );
     expect(() => checkPlan(proposed)).not.toThrow();
     expect(weekAt(proposed, 4)).toEqual(weekAt(short, 4));
+  });
+
+  // Every trip either gives a proposal or is refused as a bad request, never an engine fault
+  const outcome = (run: () => unknown): string => {
+    try {
+      run();
+      return 'ok';
+    } catch (e) {
+      if (e instanceof InvalidRequestError) return 'invalid';
+      return e instanceof Error ? e.message : String(e);
+    }
+  };
+
+  it.each(['benchmark', 'marathon315'])(
+    'every trip start and length on the %s plan gives a proposal or a request error',
+    (name) => {
+      const p = generatePlan(RUNNERS[name] as PlanRequest);
+      const first = (p.weeks[0] as Week).startDate;
+      const last = addDays((p.weeks.at(-1) as Week).startDate, 6);
+      const faults: string[] = [];
+      for (let start = first; start <= last; start = addDays(start, 1)) {
+        for (const days of [1, 4, 5, 9, 10, 14, 20, 28]) {
+          for (const running of ['none', 'easy'] as const) {
+            const trip = { start, end: addDays(start, days - 1), running };
+            const result = outcome(() => goAway(p, trip, first));
+            if (result !== 'ok' && result !== 'invalid') {
+              faults.push(`${start} ${days} ${running}: ${result}`);
+            }
+          }
+        }
+      }
+      expect(faults).toEqual([]);
+    },
+  );
+
+  it('a break just before the taper passes checkPlan', () => {
+    const proposed = away('2026-12-12', '2026-12-21');
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('a second trip on a plan with a trip passes checkPlan', () => {
+    const once = away('2026-12-12', '2026-12-21');
+    const { proposed } = goAway(
+      once,
+      { start: '2026-12-28', end: '2027-01-03', running: 'easy' },
+      today,
+    );
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('recalibrating after a trip passes checkPlan', () => {
+    const beginner = generatePlan(RUNNERS.beginner5k as PlanRequest);
+    const { proposed: tripped } = goAway(
+      beginner,
+      { start: '2027-01-31', end: '2027-02-04', running: 'none' },
+      '2026-12-14',
+    );
+    const { proposed } = recalibrate(
+      tripped,
+      { distanceM: 5000, timeS: 1500, date: '2026-12-14' },
+      '2027-02-08',
+    );
+    expect(() => checkPlan(proposed)).not.toThrow();
   });
 
   it('has a return ramp band for every trip length', () => {
