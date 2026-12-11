@@ -5,7 +5,8 @@ import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { StyleSheet } from './StyleSheet';
 
-// An engine refusal cannot be reached from the form, so the operation is made to throw one
+// A repeated week and an engine bug cannot be reached from the form, so the operation is made to
+// throw them
 vi.mock('@openrun/engine', async (importOriginal) => {
   const engine = await importOriginal<typeof import('@openrun/engine')>();
   return { ...engine, changeStyle: vi.fn(engine.changeStyle) };
@@ -75,18 +76,22 @@ describe('StyleSheet', () => {
   });
 
   it('shows plain copy when the change leaves the remaining weeks as they are', () => {
-    const { propose, onClose } = show();
-    vi.mocked(changeStyle).mockImplementationOnce(() => {
-      throw new InvalidRequestError('change', 'changes nothing to the plan');
-    });
-    fireEvent.click(row('Difficulty', 'Balanced'));
+    // Run/walk weeks neither grow nor carry quality
+    const walk = fixturePlans.runWalkFirstTimer;
+    const { propose, onClose } = show(walk, walk.weeks[0]?.startDate);
+    expect(selected('Weekly distance')).toEqual(['Steady']);
+    fireEvent.click(row('Weekly distance', 'Progressive'));
     fireEvent.click(submit());
+    expect(vi.mocked(changeStyle).mock.results.at(-1)).toMatchObject({
+      type: 'throw',
+      value: { field: 'change', message: 'changes nothing to the plan' },
+    });
     expect(screen.getByRole('alert').textContent).toBe(
       'This change does not affect the weeks left in your plan.',
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(row('Difficulty', 'Comfortable'));
+    fireEvent.click(row('Weekly distance', 'Steady'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

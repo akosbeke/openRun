@@ -6,6 +6,7 @@ import { RUNNERS } from './fixtures/runners.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { easeOff, goAway } from './adjust.js';
 import { generatePlan } from './generate.js';
+import { getTemplate } from './library.js';
 import { extendPlan, recalibrate, repeatWeek } from './operations.js';
 import { styleOn } from './records.js';
 import { changeStyle } from './restyle.js';
@@ -214,6 +215,14 @@ describe('changeStyle on the benchmark plan', () => {
     );
   });
 
+  it('a second change from the same Monday replaces the first', () => {
+    const calmer = steady('comfortable');
+    const first = changeStyle(bench, { from: from5, style: progressive('comfortable') }, today);
+    expect(
+      changeStyle(first.proposed, { from: from5, style: calmer }, today).proposed.adjustments,
+    ).toEqual([{ kind: 'style', from: from5, style: calmer }]);
+  });
+
   it('stores one record and replaces later ones', () => {
     const from7 = mondayOfWeek(bench, 7);
     const easier = progressive('comfortable');
@@ -244,6 +253,30 @@ describe('changeStyle on the benchmark plan', () => {
       expect(plan.weeks.filter((w) => w.startDate >= from6).every((w) => quality(w) <= 1)).toBe(
         true,
       );
+    }
+  });
+
+  it('keeps growing at the new rate after Update race time and Change running days', () => {
+    const request = benchmarkRequest() as Extract<PlanRequest, { kind: 'race' }>;
+    const long = generatePlan({
+      ...request,
+      race: { ...request.race, date: '2027-03-28' },
+      fitness: { ...request.fitness, weeklyVolumeKm: 22, longestRunKm: 8 },
+    });
+    const styled = changeStyle(
+      long,
+      { from: mondayOfWeek(long, 5), style: steady('challenging') },
+      today,
+    ).proposed;
+    const result = { distanceM: 5000, timeS: 1410, date: addDays(mondayOfWeek(long, 6), 2) };
+    const recalibrated = recalibrate(styled, result).proposed;
+    const moved = changeDays(styled, { from: mondayOfWeek(long, 7), days: four }, today).proposed;
+    const from13 = mondayOfWeek(long, 13);
+    for (const plan of [recalibrated, moved]) {
+      expect(plan.weeks.find((w) => w.startDate === from13)).not.toEqual(
+        styled.weeks.find((w) => w.startDate === from13),
+      );
+      expectGrowthAt(plan, from13, GROWTH.steady);
     }
   });
 
@@ -299,6 +332,101 @@ describe('changeStyle on the benchmark plan', () => {
     const { proposed } = changeStyle(bench, { from: from5, style }, today);
     expect(proposed.nextPlan?.style).toEqual(style);
   });
+});
+
+describe('changeStyle keeps the benchmark shape', () => {
+  const longRun = (w: Week) =>
+    w.sessions.some((s) => s.kind === 'run' && getTemplate(s.templateId).role === 'long');
+  const raceOf = (p: Plan) => p.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'race');
+  const shape = (p: Plan) => ({
+    phases: p.phases,
+    weekPhases: p.weeks.map((w) => w.phase),
+    cutbacks: p.weeks.filter((w) => w.isCutback).map((w) => [w.index, w.startDate]),
+  });
+  const calm = generatePlan({ ...benchmarkRequest(), style: steady('challenging') });
+
+  it.each([
+    ['progressive to steady', bench, steady('challenging')],
+    ['steady to progressive', calm, progressive('challenging')],
+  ])('%s', (_, plan, style) => {
+    const { proposed } = changeStyle(plan, { from: from5, style }, today);
+    expect(shape(proposed)).toEqual(shape(plan));
+    expect(proposed.weeks.filter((w) => w.phase === 'taper').map((w) => w.index)).toEqual([9]);
+    const raceWeek = proposed.weeks.at(-1) as Week;
+    expect(raceOf(proposed)).toEqual(raceOf(plan));
+    expect(raceWeek.sessions.some((s) => s.kind === 'race')).toBe(true);
+    expect(longRun(raceWeek)).toBe(false);
+    proposed.weeks.forEach((w, i) => {
+      if (!w.isCutback) return;
+      for (const neighbour of [proposed.weeks[i - 1], proposed.weeks[i + 1]]) {
+        if (neighbour && isLoaded(neighbour)) {
+          expect(w.plannedDurationS).toBeLessThan(neighbour.plannedDurationS);
+        }
+      }
+    });
+    // Challenging alternates two and one quality sessions, as in the benchmark
+    expect(proposed.weeks.map(quality)).toEqual([2, 1, 2, 1, 2, 1, 2, 1, 1]);
+    for (const w of proposed.weeks.filter((w) => w.startDate >= from5 && isLoaded(w))) {
+      expect(w.plannedDurationS).toBeLessThanOrEqual(capS(proposed));
+    }
+  });
+});
+
+describe('changeStyle near the race and on other plan kinds', () => {
+  const raceMonday = mondayOfWeek(bench, 9);
+
+  it('refuses a volume-only change from the taper Monday', () => {
+    expect(bench.weeks.find((w) => w.startDate === raceMonday)?.phase).toBe('taper');
+    expect(
+      failure(() => changeStyle(bench, { from: raceMonday, style: steady('challenging') }, today)),
+    ).toMatchObject({ field: 'change', message: 'changes nothing to the plan' });
+  });
+
+  it('leaves the race week as it was: a change from its Monday is refused', () => {
+    expect(
+      failure(() =>
+        changeStyle(bench, { from: raceMonday, style: progressive('comfortable') }, today),
+      ),
+    ).toMatchObject({ field: 'change', message: 'changes nothing to the plan' });
+    const from7 = mondayOfWeek(bench, 7);
+    const { proposed, diff } = changeStyle(
+      bench,
+      { from: from7, style: progressive('comfortable') },
+      today,
+    );
+    expect(diff.days.length).toBeGreaterThan(0);
+    expect(proposed.weeks.at(-1)).toEqual(bench.weeks.at(-1));
+  });
+
+  it('a base plan grows at the new rate from the change week', () => {
+    const request = RUNNERS.baseOpenEnded as Extract<PlanRequest, { kind: 'base' }>;
+    const base = generatePlan({ ...request, base: { ceilingKm: 80 } });
+    expect(base.request.style.volume).toBe('progressive');
+    const from = mondayOfWeek(base, 5);
+    const { proposed } = changeStyle(
+      base,
+      { from, style: steady(base.request.style.difficulty) },
+      base.weeks[0]?.startDate as IsoDate,
+    );
+    expectGrowthAt(proposed, from, GROWTH.steady);
+  });
+
+  it.each([progressive('comfortable'), steady('challenging'), progressive('challenging')])(
+    'refuses any change to a recovery plan: $volume, $difficulty',
+    (style) => {
+      const recovery = generatePlan(RUNNERS.recoveryAfterMarathon as PlanRequest);
+      expect(recovery.request.style).toEqual(steady('comfortable'));
+      expect(
+        failure(() =>
+          changeStyle(
+            recovery,
+            { from: mondayOfWeek(recovery, 2), style },
+            recovery.weeks[0]?.startDate as IsoDate,
+          ),
+        ),
+      ).toMatchObject({ field: 'change', message: 'changes nothing to the plan' });
+    },
+  );
 });
 
 describe('style records elsewhere', () => {
