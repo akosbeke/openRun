@@ -18,12 +18,13 @@ Source-of-truth documents (read before designing or building):
 
 ### Layout
 
-No app or server code yet; the plan engine is in packages/engine. Update this section when code lands.
+The plan engine is in packages/engine and the web app (plan viewer) in packages/app.
 
 ```
 packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
 packages/engine/cli/        Plan preview CLI and fixture writer
 packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
+packages/app/   Web app: React + Vite (`@openrun/app`), phone layout
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -39,10 +40,11 @@ reference/         openGym clone, Runna screenshots, plan PDF (local only, gitig
 
 ### Commands
 
-Run from the repo root (npm workspaces; each calls the `@openrun/engine` script):
+Run from the repo root (npm workspaces; the scripts run in every workspace):
 
 ```
 npm test              # vitest run
+npm run dev              # web app dev server (Vite)
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm run format:check  # prettier --check .
