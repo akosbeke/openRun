@@ -1,0 +1,169 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { countsForPaceCheck, logSession, paceCheck, pacedReps } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import { formatDate } from '../lib/format';
+import { toHash } from '../lib/route';
+import { fixturePlans, withTreadmillLogs } from '../test/plans';
+import { PaceInsights } from './PaceInsights';
+
+const { benchmark, runWalkFirstTimer } = fixturePlans;
+
+const show = (plan: Plan, today: IsoDate) =>
+  render(<PaceInsights plan={plan} date={today} today={today} />);
+
+const logTreadmill = (plan: Plan, run: RunSession, repKph: readonly number[], effort = 6) =>
+  logSession(
+    plan,
+    { sessionId: run.id, date: run.date, status: 'done', where: 'treadmill', effort, repKph },
+    run.date,
+  );
+
+const atPlanned = (run: RunSession) => pacedReps(run).map((r) => r.plannedKph);
+
+// The engine decides whether a counted run is speed or long work
+function kindOf(plan: Plan, run: RunSession) {
+  const kind = paceCheck(logTreadmill(plan, run, atPlanned(run)), run.date)?.sessions[0]?.kind;
+  if (!kind) throw new Error('expected a counted session');
+  return kind;
+}
+
+const countedRuns = (plan: Plan, kind: 'speed' | 'long') =>
+  plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s))
+    .filter((s) => kindOf(plan, s) === kind);
+
+const firstRun = (plan: Plan, kind: 'speed' | 'long') => {
+  const run = countedRuns(plan, kind)[0];
+  if (!run) throw new Error(`no counted ${kind} run`);
+  return run;
+};
+
+const columns = () => screen.queryAllByTestId('pace-column');
+
+describe('PaceInsights', () => {
+  it.each([
+    [[6, 6, 6], 'On target'],
+    [[4, 4, 6], 'Running fast'],
+    [[10, 6, 10], 'Struggling'],
+  ])('status line for efforts %j reads %s', (efforts, text) => {
+    const { plan, today } = withTreadmillLogs(benchmark, efforts);
+    show(plan, today);
+    expect(screen.getByRole('status').textContent).toBe(text);
+  });
+
+  it('status line says since when no paced treadmill run is logged', () => {
+    const check = paceCheck(benchmark, '2026-12-11');
+    if (!check) throw new Error('expected a pace check');
+    show(benchmark, '2026-12-11');
+    expect(screen.getByRole('status').textContent).toBe(
+      `No paced treadmill runs since ${formatDate(check.sinceDate, 'short')}`,
+    );
+    expect(screen.queryByText(/^Since /)).toBeNull();
+  });
+
+  it('the page says when the window started', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [6, 6, 6]);
+    const check = paceCheck(plan, today);
+    if (!check) throw new Error('expected a pace check');
+    show(plan, today);
+    expect(screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`)).toBeTruthy();
+  });
+
+  it('Speed and Long tabs list their sessions', () => {
+    const speed = firstRun(benchmark, 'speed');
+    const long = firstRun(benchmark, 'long');
+    const plan = logTreadmill(
+      logTreadmill(benchmark, speed, atPlanned(speed), 7),
+      long,
+      atPlanned(long),
+      4,
+    );
+    const today = speed.date > long.date ? speed.date : long.date;
+    show(plan, today);
+
+    const speedTab = screen.getByRole('button', { name: 'Speed' });
+    const longTab = screen.getByRole('button', { name: 'Long' });
+    expect(speedTab.getAttribute('aria-pressed')).toBe('true');
+    expect(longTab.getAttribute('aria-pressed')).toBe('false');
+    expect(columns()).toHaveLength(1);
+    const speedColumn = columns()[0] as HTMLElement;
+    expect(within(speedColumn).getByText(formatDate(speed.date, 'short'))).toBeTruthy();
+    expect(within(speedColumn).getByText('effort 7')).toBeTruthy();
+
+    fireEvent.click(longTab);
+    expect(longTab.getAttribute('aria-pressed')).toBe('true');
+    expect(columns()).toHaveLength(1);
+    const longColumn = columns()[0] as HTMLElement;
+    expect(within(longColumn).getByText(formatDate(long.date, 'short'))).toBeTruthy();
+    expect(within(longColumn).getByText('effort 4')).toBeTruthy();
+  });
+
+  it('lists the sessions oldest first', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [6, 6, 6]);
+    const check = paceCheck(plan, today);
+    if (!check) throw new Error('expected a pace check');
+    show(plan, today);
+    const dates = check.sessions
+      .filter((s) => s.kind === 'speed')
+      .map((s) => formatDate(s.date, 'short'));
+    expect(columns().map((c) => within(c).getByText(/^\d+ \w+$/).textContent)).toEqual(dates);
+  });
+
+  it('a session with spread reps draws a bar, a single speed draws a dot', () => {
+    const run = countedRuns(benchmark, 'speed').find((s) => pacedReps(s).length > 1);
+    if (!run) throw new Error('expected a run with several reps');
+    const planned = atPlanned(run);
+    const even = show(
+      logTreadmill(
+        benchmark,
+        run,
+        planned.map(() => 14),
+      ),
+      run.date,
+    );
+    expect(screen.getAllByTestId('pace-dot')).toHaveLength(1);
+    expect(screen.queryByTestId('pace-bar')).toBeNull();
+    even.unmount();
+
+    show(
+      logTreadmill(
+        benchmark,
+        run,
+        planned.map((_, i) => (i === 0 ? 13 : 15)),
+      ),
+      run.date,
+    );
+    expect(screen.getAllByTestId('pace-bar')).toHaveLength(1);
+    expect(screen.queryByTestId('pace-dot')).toBeNull();
+  });
+
+  it('outdoor counted sessions are listed as no pace data', () => {
+    const run = firstRun(benchmark, 'speed');
+    const plan = logSession(
+      benchmark,
+      { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', effort: 6 },
+      run.date,
+    );
+    show(plan, run.date);
+    expect(columns()).toHaveLength(0);
+    const item = screen.getByText(/no pace data until watch import/);
+    expect(item.textContent).toContain(formatDate(run.date, 'short'));
+    expect(item.textContent).toContain(run.name);
+  });
+
+  it('a plan without paces says it has no pace check', () => {
+    show(runWalkFirstTimer, '2026-12-11');
+    expect(
+      screen.getByText('This plan sets paces by effort, so it has no pace check.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Speed' })).toBeNull();
+  });
+
+  it('links Back to Today', () => {
+    show(benchmark, '2026-12-11');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(
+      toHash({ name: 'today' }, '2026-12-11'),
+    );
+  });
+});

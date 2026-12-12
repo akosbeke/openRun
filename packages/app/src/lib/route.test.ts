@@ -6,6 +6,7 @@ describe('parseHash', () => {
     expect(parseHash('#/plan').route).toEqual({ name: 'plan' });
     expect(parseHash('/plans').route).toEqual({ name: 'plans' });
     expect(parseHash('#/today').route).toEqual({ name: 'today' });
+    expect(parseHash('#/insights').route).toEqual({ name: 'insights' });
   });
   it('reads a valid date', () => {
     expect(parseHash('#/plan?date=2027-02-27')).toEqual({
@@ -47,6 +48,13 @@ describe('setup routes', () => {
 });
 
 describe('toHash', () => {
+  it('round-trips the insights route with the date', () => {
+    expect(toHash({ name: 'insights' }, '2026-12-11')).toBe('#/insights?date=2026-12-11');
+    expect(parseHash('#/insights?date=2026-12-11')).toEqual({
+      route: { name: 'insights' },
+      date: '2026-12-11',
+    });
+  });
   it('writes a workout route with the date', () => {
     expect(toHash({ name: 'workout', id: 'abc' }, '2026-12-11')).toBe(
       '#/workout/abc?date=2026-12-11',

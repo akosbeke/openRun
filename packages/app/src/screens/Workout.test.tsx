@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { easeOff, explain, generatePlan, strengthChecklist } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
+import { easeOff, explain, generatePlan, logFor, strengthChecklist } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, Session, SessionLog } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
@@ -21,7 +21,7 @@ function intervals(): RunSession {
 
 const TODAY = '2026-12-11';
 
-const props = { today: TODAY, propose: vi.fn(), go: vi.fn() };
+const props = { today: TODAY, propose: vi.fn(), go: vi.fn(), update: vi.fn() };
 
 const show = (id: string, date: IsoDate = '2026-12-01') =>
   render(<Workout plan={benchmark} date={date} id={id} {...props} />);
@@ -201,6 +201,115 @@ describe('Workout', () => {
     show('2026-12-12-run-1');
     fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
     expect(screen.getByRole('dialog', { name: 'Move to another day' })).toBeTruthy();
+  });
+});
+
+describe('Workout logging', () => {
+  const CRUISE = '2026-11-26-run-1';
+  const logged = (entry: Omit<SessionLog, 'sessionId' | 'date'>): Plan => ({
+    ...benchmark,
+    log: [{ sessionId: CRUISE, date: '2026-11-26', ...entry }],
+  });
+  const logButton = () => screen.queryByRole('button', { name: 'Log run' });
+
+  it('a past or today run shows Log run, and a future one does not', () => {
+    show(CRUISE);
+    expect(logButton()).toBeTruthy();
+    cleanup();
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-10"
+        id="2026-12-10-run-1"
+        {...props}
+        today="2026-12-10"
+      />,
+    );
+    expect(logButton()).toBeTruthy();
+    cleanup();
+    show('2026-12-12-run-1');
+    expect(logButton()).toBeNull();
+  });
+
+  it('offers no Log run on strength or race pages', () => {
+    render(<Workout plan={benchmark} date="2026-12-01" id="2026-12-03-strength-1" {...props} />);
+    expect(logButton()).toBeNull();
+    cleanup();
+    render(
+      <Workout
+        plan={benchmark}
+        date="2027-01-24"
+        id="2027-01-24-race-1"
+        {...props}
+        today="2027-01-25"
+      />,
+    );
+    expect(logButton()).toBeNull();
+  });
+
+  it('opens the log sheet on the page’s Outdoor or Treadmill choice', () => {
+    show(CRUISE);
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    expect(
+      within(dialog).getByRole('button', { name: 'Treadmill' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('saves the log through update', () => {
+    const update = vi.fn();
+    render(<Workout plan={benchmark} date="2026-12-01" id={CRUISE} {...props} update={update} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '6' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const [plan] = update.mock.calls[0] as [Plan];
+    expect(logFor(plan, CRUISE)?.effort).toBe(6);
+    expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
+  });
+
+  it('a logged run shows its outcome and Edit', () => {
+    const repKph = [11.4, 11.4, 11.4];
+    render(
+      <Workout
+        plan={logged({ status: 'done', where: 'treadmill', effort: 6, repKph })}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+      />,
+    );
+    expect(screen.getByText('Done · treadmill · effort 6')).toBeTruthy();
+    expect(logButton()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Log run' })).toBeTruthy();
+    cleanup();
+    render(
+      <Workout
+        plan={logged({ status: 'skipped', skipReason: 'ill' })}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+      />,
+    );
+    expect(screen.getByText('Skipped · ill')).toBeTruthy();
+  });
+
+  it('a logged run offers no Move', () => {
+    const today = '2026-11-26';
+    render(<Workout plan={benchmark} date={today} id={CRUISE} {...props} today={today} />);
+    expect(moveButton()).toBeTruthy();
+    cleanup();
+    render(
+      <Workout
+        plan={logged({ status: 'skipped', skipReason: 'noTime' })}
+        date={today}
+        id={CRUISE}
+        {...props}
+        today={today}
+      />,
+    );
+    expect(moveButton()).toBeNull();
   });
 });
 

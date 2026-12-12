@@ -351,6 +351,10 @@ button.plan-plans {
   border-bottom: 1px dashed var(--line);
 }
 
+.weekstrip-mark {
+  display: block;
+}
+
 .today-day {
   display: flex;
   flex-direction: column;
@@ -409,6 +413,98 @@ button.plan-plans {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+.pace-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.pace-suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pace-suggestion-review {
+  height: 40px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.stat-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stat-link .label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.insights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.insights-status {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.insights-tabs {
+  align-self: flex-start;
+}
+
+.insights-key {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.pace-chart {
+  overflow-x: auto;
+}
+
+.pace-chart svg {
+  display: block;
+}
+
+.pace-chart-band {
+  fill: var(--line);
+}
+
+.pace-chart-date,
+.pace-chart-effort {
+  font-family: var(--font-num);
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+
+.pace-chart-date {
+  fill: var(--ink-2);
+}
+
+.insights-outdoor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
 }
 
 .plan {

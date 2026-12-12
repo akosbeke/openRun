@@ -462,3 +462,19 @@ export const FORECAST_GAIN: Record<Level, { rateLow: number; rateHigh: number; m
 export const FORECAST_FULL_WEEKS = 12;
 // VDOT points added to each side of the forecast when the starting fitness is only estimated
 export const ESTIMATED_VDOT_SPREAD = 1.5;
+
+// Run log: RPE and treadmill speeds in km/h, in 0.1 steps
+export const EFFORT_RANGE = { min: 1, max: 10 } as const;
+export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
+// Counted sessions that are still not pace-check evidence
+export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
+
+// Pace check: a rep within this of its band counts as in band (absorbs 0.1 display rounding)
+export const REP_TOLERANCE_KPH = 0.05;
+export const PACE_WINDOW = 3; // last counted treadmill logs judged together
+export const PACE_DECIDING = 2; // sessions of the window that set the status
+export const PACE_STEP_VDOT = 0.5;
+export const EFFORT_THRESHOLDS = {
+  quality: { easy: 5, hard: 9 },
+  long: { easy: 4, hard: 8 },
+} as const;

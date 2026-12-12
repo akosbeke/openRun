@@ -1,7 +1,9 @@
 import {
   InvalidRequestError,
   PlanInvariantError,
+  carryLog,
   checkPlan,
+  readableLog,
   validateRequest,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal } from '@openrun/engine';
@@ -95,9 +97,22 @@ function checked(plan: Plan): Checked {
   return { ok: true };
 }
 
+// An unreadable log entry costs only itself, not the plan that holds it
+function warnLogDropped(dropped: number): void {
+  if (dropped > 0) console.warn(`Dropped ${dropped} unreadable log entries`);
+}
+
 // Undo installs an entry's plan, so it must pass the same checks as the current plan
 function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
-  const usable = entries.filter((e): e is HistoryEntry => isEntry(e) && checked(e.before).ok);
+  let logDropped = 0;
+  const usable = entries.flatMap((e): HistoryEntry[] => {
+    if (!isEntry(e)) return [];
+    const read = readableLog(e.before);
+    if (!checked(read.plan).ok) return [];
+    logDropped += read.dropped;
+    return [{ ...e, before: read.plan }];
+  });
+  warnLogDropped(logDropped);
   const dropped = entries.length - usable.length;
   if (dropped > 0) console.warn(`Dropped ${dropped} unreadable history entries`);
   return usable.slice(0, MAX_HISTORY);
@@ -119,9 +134,10 @@ function parseState(json: string): LoadedPlan {
   ) {
     return invalid('not a saved plan of version 1');
   }
-  const plan = parsed.plan;
+  const { plan, dropped } = readableLog(parsed.plan);
   const result = checked(plan);
   if (!result.ok) return invalid(result.message, result.request);
+  warnLogDropped(dropped);
   return { status: 'ok', plan, history: usableHistory(parsed.history) };
 }
 
@@ -166,12 +182,19 @@ export function applyProposal(
     appliedAt: now.toISOString(),
     before: state.plan,
   };
-  return { plan: proposal.proposed, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
+  return {
+    plan: carryLog(proposal.proposed, state.plan),
+    history: [entry, ...state.history].slice(0, MAX_HISTORY),
+  };
 }
 
 export function undoTo(state: PlanState, entryId: string): PlanState {
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  return { plan: entry.before, history: state.history.slice(i + 1) };
+  return { plan: carryLog(entry.before, state.plan), history: state.history.slice(i + 1) };
+}
+
+export function updatePlan(state: PlanState, plan: Plan): PlanState {
+  return { plan, history: state.history };
 }

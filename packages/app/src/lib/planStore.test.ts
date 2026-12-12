@@ -1,4 +1,12 @@
-import { changeDays, diffPlans, easeOff, goAway } from '@openrun/engine';
+import {
+  changeDays,
+  countsForPaceCheck,
+  diffPlans,
+  easeOff,
+  goAway,
+  logFor,
+  logSession,
+} from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, withTuneUp } from '../test/plans';
@@ -12,6 +20,7 @@ import {
   newPlanState,
   savePlan,
   undoTo,
+  updatePlan,
 } from './planStore';
 import type { PlanState } from './planStore';
 import { FIXTURES } from './planSource';
@@ -42,6 +51,23 @@ const proposalTo = (from: Plan, proposed: Plan): Proposal => ({
 const withFirstSessions = (sessions: unknown[]) => {
   const [first, ...rest] = benchmark.weeks;
   return { ...benchmark, weeks: [{ ...first, sessions }, ...rest] };
+};
+
+const easyRun = (plan: Plan) => {
+  for (const week of plan.weeks) {
+    for (const s of week.sessions) if (s.kind === 'run' && !countsForPaceCheck(s)) return s;
+  }
+  throw new Error('no easy run');
+};
+
+const withRunLogged = (plan: Plan) => {
+  const run = easyRun(plan);
+  const logged = logSession(
+    plan,
+    { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors' },
+    run.date,
+  );
+  return { logged, id: run.id };
 };
 
 const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
@@ -256,6 +282,37 @@ describe('loadPlan', () => {
   });
 });
 
+describe('a stored log', () => {
+  it('a stored plan without a log loads', () => {
+    expect(loadPlan(stored({ version: 1, plan: benchmark, history: [] })).status).toBe('ok');
+  });
+
+  it('a stored plan with a log entry for a missing session loads without that entry, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { logged, id } = withRunLogged(benchmark);
+    const run = easyRun(benchmark);
+    const bad = { sessionId: 'nope', date: run.date, status: 'done', where: 'outdoors' };
+    const broken = { ...logged, log: [...(logged.log ?? []), bad] };
+    const storage = stored({ version: 1, plan: broken, history: [] });
+    const loaded = loadPlan(storage);
+    expect(loaded.status === 'ok' && loaded.plan).toEqual(logged);
+    expect(loaded.status === 'ok' && logFor(loaded.plan, id)).toBeDefined();
+    expect(storage.getItem(REJECTED_KEY)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
+  });
+
+  it('a history entry with an unreadable log entry is kept without that entry', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const before = { ...benchmark, log: 'not a log' };
+    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before };
+    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [entry] }));
+    expect(loaded.status === 'ok' && loaded.history).toEqual([{ ...entry, before: benchmark }]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
+  });
+});
+
 describe('savePlan', () => {
   it('reports whether the plan was saved', () => {
     const state = newPlanState(benchmark);
@@ -273,7 +330,7 @@ describe('applyProposal', () => {
       NOW,
     );
     const twice = applyProposal(once, proposalTo(marathon, benchmark), 'second', NOW);
-    expect(twice.plan).toBe(benchmark);
+    expect(twice.plan).toEqual(benchmark);
     expect(twice.history.map((e) => e.label)).toEqual(['second', 'first']);
     expect(twice.history.map((e) => e.before)).toEqual([marathon, benchmark]);
     expect(twice.history[0]?.appliedAt).toBe(NOW.toISOString());
@@ -301,6 +358,29 @@ describe('applyProposal', () => {
   });
 });
 
+describe('applyProposal and the log', () => {
+  it('confirming a proposal keeps the current log', () => {
+    const { logged, id } = withRunLogged(benchmark);
+    const state = applyProposal(newPlanState(logged), proposalTo(logged, benchmark), 'x', NOW);
+    expect(logFor(state.plan, id)).toBeDefined();
+  });
+});
+
+describe('updatePlan', () => {
+  it('updatePlan keeps the history', () => {
+    const once = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, marathon),
+      'first',
+      NOW,
+    );
+    const { logged } = withRunLogged(marathon);
+    const updated = updatePlan(once, logged);
+    expect(updated.plan).toBe(logged);
+    expect(updated.history).toBe(once.history);
+  });
+});
+
 describe('undoTo', () => {
   it('undo restores the entry plan and drops it and every newer entry', () => {
     const half = fixturePlans.half205Hilly;
@@ -311,8 +391,22 @@ describe('undoTo', () => {
     const second = state.history[1];
     if (second === undefined) throw new Error('no entry');
     const undone = undoTo(state, second.id);
-    expect(undone.plan).toBe(marathon);
+    expect(undone.plan).toEqual(marathon);
     expect(undone.history.map((e) => e.label)).toEqual(['first']);
+  });
+
+  it('undo keeps runs logged after the undone change', () => {
+    const first = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, benchmark),
+      'change',
+      NOW,
+    );
+    const { logged, id } = withRunLogged(first.plan);
+    const entry = first.history[0];
+    if (entry === undefined) throw new Error('no entry');
+    const undone = undoTo(updatePlan(first, logged), entry.id);
+    expect(logFor(undone.plan, id)).toBeDefined();
   });
 
   it('throws for an unknown entry', () => {

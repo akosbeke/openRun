@@ -8,7 +8,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { writeStorage } from './lib/storage';
-import { fixturePlans, withTuneUp } from './test/plans';
+import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
 const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
@@ -654,5 +654,33 @@ describe('App', () => {
     expect(window.location.hash).toBe(`#/workout/${movedId}?date=2026-12-11`);
     expect(await screen.findByText(dayText)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
+  });
+
+  it('after accepting a pace suggestion and then undoing, the card is back', async () => {
+    const { plan } = withTreadmillLogs(fixturePlans.benchmark, [4, 4, 6]);
+    savePlan(writeStorage, newPlanState(plan));
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    const card = /^Your last sessions look easier than planned\./;
+    expect(screen.getByText(card)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(screen.queryByText(card)).toBeNull();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
+    expect(await screen.findByText('Update paces from training')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+    expect(await screen.findByText(card)).toBeTruthy();
+  });
+
+  it('shows the pace insights page for the insights route', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/insights?date=2026-12-11';
+    render(<App />);
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'No paced treadmill runs since 15 Nov',
+    );
   });
 });

@@ -4,6 +4,7 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
+import { logSession } from './log.js';
 import { addTuneUp } from './tuneup.js';
 import type { TuneUp } from './tuneup.js';
 import { predictRaceTimeS } from './vdot.js';
@@ -203,6 +204,16 @@ describe('addTuneUp', () => {
     expect(() => add(once, race('2026-12-19', 5000))).not.toThrow();
   });
 
+  it.each([
+    ['hard run', bench, '2026-12-11'],
+    ['long run', bench, '2026-12-08'],
+    ['lower-body strength', generatePlan(RUNNERS.half205Hilly as PlanRequest), '2026-12-16'],
+  ])('a tune-up today after an unlogged %s yesterday eases that day', (_, p, date) => {
+    const yesterday = addDays(date, -1);
+    const { proposed } = addTuneUp(p, race(date, 5000), date);
+    expect(on(proposed, yesterday)).not.toEqual(on(p, yesterday));
+  });
+
   describe('rejects', () => {
     const field = (p: Plan, r: unknown, today: IsoDate = startOf(p)): string => {
       try {
@@ -232,6 +243,20 @@ describe('addTuneUp', () => {
       ['13 days before the race', '2027-01-11', '2026-11-23'],
     ])('a date %s', (_, date, today) => {
       expect(field(bench, race(date, 5000), today)).toBe('race.date');
+    });
+
+    it('a date today the day after a logged hard run', () => {
+      const tempo = runOn(bench, '2026-12-10');
+      expect(tempo.templateId).toBe('tempo-continuous');
+      const entry = {
+        sessionId: tempo.id,
+        date: tempo.date,
+        status: 'done',
+        where: 'outdoors',
+        effort: 6,
+      } as const;
+      const logged = logSession(bench, entry, tempo.date);
+      expect(field(logged, race('2026-12-11', 5000), '2026-12-11')).toBe('race.date');
     });
 
     it('a date in the taper', () => {

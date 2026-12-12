@@ -1,0 +1,193 @@
+import { InvalidRequestError } from './errors.js';
+import { getTemplate } from './library.js';
+import { checkedInput, isoDate } from './operations.js';
+import { EFFORT_RANGE, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
+import type { IsoDate, PacedRep, Plan, RunSession, SessionLog, SkipReason, Step } from './types.js';
+import { array, date, int, num, object, oneOf } from './validate.js';
+
+const ENTRY_FIELDS = ['sessionId', 'date', 'status', 'skipReason', 'where', 'effort', 'repKph'];
+const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'other'];
+
+function fail(field: string, message: string): never {
+  throw new InvalidRequestError(field, message);
+}
+
+const kph = (paceS: number): number => 3600 / paceS;
+
+export function pacedReps(session: RunSession): PacedRep[] {
+  const steps = [
+    session.warmup,
+    ...session.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
+    session.cooldown,
+  ];
+  return steps.flatMap((step?: Step): PacedRep[] => {
+    const pace = step?.kind === 'run' ? step.target.pace : undefined;
+    if (!step || !pace) return [];
+    const band = { minKph: kph(pace.slow), maxKph: kph(pace.fast) };
+    const plannedKph = Math.round((band.minKph + band.maxKph) * 5) / 10;
+    return [{ goal: step.goal, band, plannedKph }];
+  });
+}
+
+export function countsForPaceCheck(session: RunSession): boolean {
+  const { role } = getTemplate(session.templateId);
+  return (
+    (role === 'quality' || role === 'long') &&
+    !PACE_CHECK_EXCLUDED.includes(session.templateId) &&
+    pacedReps(session).length > 0
+  );
+}
+
+// What a log of `session` must carry beyond its own fields
+function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
+  const counted = entry.status === 'done' && countsForPaceCheck(session);
+  return {
+    effort: counted,
+    reps: counted && entry.where === 'treadmill' ? pacedReps(session).length : 0,
+  };
+}
+
+const fits = (session: RunSession, entry: SessionLog): boolean => {
+  const need = needs(session, entry);
+  return (entry.effort !== undefined || !need.effort) && (entry.repKph?.length ?? 0) === need.reps;
+};
+
+export function runById(plan: Plan, id: string): RunSession | undefined {
+  for (const w of plan.weeks) {
+    const s = w.sessions.find((x) => x.id === id);
+    if (s) return s.kind === 'run' ? s : undefined;
+  }
+  return undefined;
+}
+
+function repKph(v: unknown, path: string, count: number): number[] {
+  const values = array(v, path, count);
+  if (values.length !== count) fail(path, `must have ${count} values, one per paced rep`);
+  return values.map((x, i) => {
+    const p = `${path}[${i}]`;
+    const value = num(x, p, REP_KPH_RANGE.min, REP_KPH_RANGE.max);
+    if (Math.abs(value * 10 - Math.round(value * 10)) > 1e-9) fail(p, 'must be a multiple of 0.1');
+    return value;
+  });
+}
+
+// Every rule of an entry except the one about today
+function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
+  const e = object(v, path, ENTRY_FIELDS);
+  if (typeof e.sessionId !== 'string') fail(`${path}.sessionId`, 'must be a string');
+  const sessionId = e.sessionId;
+  const exists = plan.weeks.some((w) => w.sessions.some((s) => s.id === sessionId));
+  if (!exists) fail(`${path}.sessionId`, 'is not a session of the plan');
+  const session = runById(plan, sessionId);
+  if (!session) fail(`${path}.sessionId`, 'only a run can be logged');
+  date(e.date, `${path}.date`);
+  if (e.date !== session.date) fail(`${path}.date`, 'must be the date of the session');
+  const status = oneOf(e.status, `${path}.status`, ['done', 'skipped'] as const);
+  let skipReason: SkipReason | undefined;
+  let where: SessionLog['where'];
+  if (status === 'skipped') {
+    skipReason = oneOf(e.skipReason, `${path}.skipReason`, SKIP_REASONS);
+    if (e.where !== undefined) fail(`${path}.where`, 'only a finished run has a place');
+  } else {
+    if (e.skipReason !== undefined) fail(`${path}.skipReason`, 'only a skipped run has a reason');
+    if (e.where !== undefined)
+      where = oneOf(e.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
+  }
+  const need = needs(session, { status, ...(where !== undefined && { where }) });
+  if (e.effort === undefined && need.effort) fail(`${path}.effort`, 'is required for this run');
+  const effort =
+    e.effort === undefined
+      ? undefined
+      : int(e.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max);
+  if (e.repKph !== undefined && need.reps === 0) {
+    fail(`${path}.repKph`, 'only a treadmill log of a pace-checked run has rep speeds');
+  }
+  if (e.repKph === undefined && need.reps > 0) fail(`${path}.repKph`, 'is required for this run');
+  const reps = need.reps > 0 ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
+  return {
+    sessionId,
+    date: session.date,
+    status,
+    ...(skipReason !== undefined && { skipReason }),
+    ...(where !== undefined && { where }),
+    ...(effort !== undefined && { effort }),
+    ...(reps !== undefined && { repKph: reps }),
+  };
+}
+
+export const byDate = (a: SessionLog, b: SessionLog): number =>
+  a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
+
+// Sets both fields, leaving out each one that is empty
+function withLog(plan: Plan, log: readonly SessionLog[], paceDismissed: string | undefined): Plan {
+  const rest = Object.fromEntries(
+    Object.entries(plan).filter(([k]) => k !== 'log' && k !== 'paceDismissed'),
+  ) as Plan;
+  return {
+    ...rest,
+    ...(log.length > 0 && { log }),
+    ...(paceDismissed !== undefined && { paceDismissed }),
+  };
+}
+
+export function logSession(plan: Plan, entry: SessionLog, today: IsoDate): Plan {
+  checkedInput(plan);
+  const day = isoDate(today, 'today');
+  const logged = validEntry(plan, entry, 'entry');
+  if (logged.date > day) fail('entry.date', 'must be today or earlier');
+  const log = [...(plan.log ?? []).filter((l) => l.sessionId !== logged.sessionId), logged];
+  return withLog(plan, log.sort(byDate), plan.paceDismissed);
+}
+
+export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
+  return plan.log?.find((l) => l.sessionId === sessionId);
+}
+
+// Drops the entries the plan's sessions no longer match, and a dismissal of a dropped entry
+export function pruneLog(plan: Plan): Plan {
+  const log = (plan.log ?? []).filter((entry) => {
+    const session = runById(plan, entry.sessionId);
+    return session !== undefined && entry.date === session.date && fits(session, entry);
+  });
+  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
+    ? plan.paceDismissed
+    : undefined;
+  return withLog(plan, log, dismissed);
+}
+
+export function carryLog(target: Plan, from: Plan): Plan {
+  return pruneLog(withLog(target, from.log ?? [], from.paceDismissed));
+}
+
+// Keeps the entries checkLog would accept, the first one per session; a log that is not an array
+// counts as one unreadable entry
+export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
+  const raw: unknown = plan.log;
+  const entries: unknown[] = Array.isArray(raw) ? raw : [];
+  const log: SessionLog[] = [];
+  entries.forEach((entry, i) => {
+    try {
+      const read = validEntry(plan, entry, `log[${i}]`);
+      if (!log.some((l) => l.sessionId === read.sessionId)) log.push(read);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+    }
+  });
+  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
+    ? plan.paceDismissed
+    : undefined;
+  const dropped = Array.isArray(raw) ? entries.length - log.length : Number(raw !== undefined);
+  return { plan: withLog(plan, log, dismissed), dropped };
+}
+
+export function checkLog(plan: Plan): void {
+  const ids = new Set<string>();
+  (plan.log ?? []).forEach((entry, i) => {
+    validEntry(plan, entry, `log[${i}]`);
+    if (ids.has(entry.sessionId)) fail(`log[${i}].sessionId`, 'is logged twice');
+    ids.add(entry.sessionId);
+  });
+  if (plan.paceDismissed !== undefined && !ids.has(plan.paceDismissed)) {
+    fail('paceDismissed', 'must name a logged session');
+  }
+}

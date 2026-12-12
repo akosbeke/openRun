@@ -1,0 +1,370 @@
+import { describe, expect, it } from 'vitest';
+import { easeOff } from './adjust.js';
+import { checkPlan } from './checks.js';
+import { addDays } from './dates.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
+import { generatePlan } from './generate.js';
+import {
+  carryLog,
+  countsForPaceCheck,
+  logFor,
+  logSession,
+  pacedReps,
+  pruneLog,
+  readableLog,
+} from './log.js';
+import { moveSession, regenerateFrom, repeatWeek } from './operations.js';
+import { addTuneUp } from './tuneup.js';
+import type { Plan, RunSession, Session, SessionLog, TemplateId } from './types.js';
+
+const plan = generatePlan(benchmarkRequest());
+const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
+const runsOf = (p: Plan): RunSession[] =>
+  sessions(p).filter((s): s is RunSession => s.kind === 'run');
+const find = (p: Plan, templateId: TemplateId): RunSession => {
+  const s = runsOf(p).find((r) => r.templateId === templateId);
+  if (!s) throw new Error(`fixture plan has no ${templateId}`);
+  return s;
+};
+
+const run = runsOf(plan).find((s) => s.quality && pacedReps(s).length > 0) as RunSession;
+const easy = find(plan, 'easy');
+const stridesPlan = generatePlan(RUNNERS.half205Hilly as typeof plan.request);
+const strides = find(stridesPlan, 'easy-strides');
+
+const treadmill = (s: RunSession, overrides: Partial<SessionLog> = {}): SessionLog => ({
+  sessionId: s.id,
+  date: s.date,
+  status: 'done',
+  where: 'treadmill',
+  effort: 7,
+  repKph: pacedReps(s).map((r) => r.plannedKph),
+  ...overrides,
+});
+
+const errorOf = (fn: () => unknown): unknown => {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a throw');
+};
+
+const expectField = (fn: () => unknown, field: string): void => {
+  const e = errorOf(fn);
+  expect(e).toBeInstanceOf(InvalidRequestError);
+  expect((e as InvalidRequestError).field).toBe(field);
+};
+
+describe('pacedReps', () => {
+  it('pacedReps expands repeats and skips warm-up, cool-down and recoveries', () => {
+    const reps = pacedReps(run);
+    const expected = run.blocks.reduce(
+      (n, b) => n + b.repeat * b.steps.filter((s) => s.kind === 'run' && s.target.pace).length,
+      0,
+    );
+    expect(reps).toHaveLength(expected);
+    for (const r of reps) {
+      expect(r.plannedKph).toBeGreaterThanOrEqual(r.band.minKph - 0.05);
+      expect(r.plannedKph).toBeLessThanOrEqual(r.band.maxKph + 0.05);
+      expect(Math.round(r.plannedKph * 10) / 10).toBe(r.plannedKph);
+    }
+  });
+});
+
+describe('countsForPaceCheck', () => {
+  it('counts quality and paced long runs, not easy, strides, hills or the time trial', () => {
+    expect(countsForPaceCheck(run)).toBe(true);
+    expect(countsForPaceCheck(find(plan, 'long-progressive'))).toBe(true);
+    expect(countsForPaceCheck(easy)).toBe(false);
+    expect(countsForPaceCheck(find(plan, 'long-easy'))).toBe(false);
+    expect(countsForPaceCheck(strides)).toBe(false);
+    expect(countsForPaceCheck({ ...run, templateId: 'easy-strides' })).toBe(false);
+    expect(countsForPaceCheck(find(plan, 'hill-repeats'))).toBe(false);
+    expect(countsForPaceCheck(find(plan, 'time-trial-5k'))).toBe(false);
+    expect(countsForPaceCheck({ ...run, templateId: 'time-trial-5k' })).toBe(false);
+  });
+});
+
+describe('logSession', () => {
+  it('logSession stores a treadmill log and replaces an earlier one for the same session', () => {
+    const first = logSession(plan, treadmill(run, { effort: 6 }), run.date);
+    const second = logSession(first, treadmill(run, { effort: 8 }), run.date);
+    expect(second.log).toHaveLength(1);
+    expect(logFor(second, run.id)).toEqual(treadmill(run, { effort: 8 }));
+  });
+
+  it('keeps the log sorted by date', () => {
+    const later = logSession(plan, treadmill(run), run.date);
+    const earlier = logSession(
+      later,
+      { sessionId: easy.id, date: easy.date, status: 'done' },
+      run.date,
+    );
+    expect(earlier.log?.map((l) => l.sessionId)).toEqual(
+      [easy, run].sort((a, b) => a.date.localeCompare(b.date)).map((s) => s.id),
+    );
+  });
+
+  describe('logSession rejects', () => {
+    const outdoors: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 7,
+    };
+    const reject = (entry: unknown, field: string, today = run.date): void =>
+      expectField(() => logSession(plan, entry as SessionLog, today), field);
+    const noEffort = { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors' };
+    const reps = pacedReps(run).map((r) => r.plannedKph);
+    const withFirst = (v: number): SessionLog => treadmill(run, { repKph: [v, ...reps.slice(1)] });
+
+    it('effort missing on a done counted session', () => reject(noEffort, 'entry.effort'));
+    it('effort 0', () => reject({ ...outdoors, effort: 0 }, 'entry.effort'));
+    it('effort 11', () => reject({ ...outdoors, effort: 11 }, 'entry.effort'));
+    it('effort 6.5', () => reject({ ...outdoors, effort: 6.5 }, 'entry.effort'));
+    it('repKph of the wrong length', () =>
+      reject(treadmill(run, { repKph: [...reps, 12] }), 'entry.repKph'));
+    it('a rep value of 2.9', () => reject(withFirst(2.9), 'entry.repKph[0]'));
+    it('a rep value of 25.1', () => reject(withFirst(25.1), 'entry.repKph[0]'));
+    it('a rep value of 12.05', () => reject(withFirst(12.05), 'entry.repKph[0]'));
+    it('repKph on an outdoors log', () => reject({ ...outdoors, repKph: reps }, 'entry.repKph'));
+    it('skipReason on a done log', () =>
+      reject({ ...outdoors, skipReason: 'ill' }, 'entry.skipReason'));
+    it('a skipped log without a reason', () =>
+      reject({ sessionId: run.id, date: run.date, status: 'skipped' }, 'entry.skipReason'));
+    it('where on a skipped log', () =>
+      reject(
+        {
+          sessionId: run.id,
+          date: run.date,
+          status: 'skipped',
+          skipReason: 'noTime',
+          where: 'outdoors',
+        },
+        'entry.where',
+      ));
+    it('today before the session date', () => reject(outdoors, 'entry.date', '2026-11-22'));
+    it('a date other than the session date', () =>
+      reject({ ...outdoors, date: '2026-11-22' }, 'entry.date'));
+    it('an unknown session id', () =>
+      reject({ ...outdoors, sessionId: '2026-11-22-run-1' }, 'entry.sessionId'));
+    it('a strength session', () => {
+      const s = sessions(plan).find((x) => x.kind === 'strength') as Session;
+      reject({ sessionId: s.id, date: s.date, status: 'done' }, 'entry.sessionId', '2027-02-01');
+    });
+    it('a race session', () => {
+      const s = sessions(plan).find((x) => x.kind === 'race') as Session;
+      reject({ sessionId: s.id, date: s.date, status: 'done' }, 'entry.sessionId', '2027-02-01');
+    });
+    it('a tune-up session', () => {
+      const tuned = addTuneUp(
+        plan,
+        { date: '2026-12-26', distanceM: 5000, name: 'Parkrun' },
+        '2026-12-12',
+      ).proposed;
+      const s = sessions(tuned).find((x) => x.kind === 'tuneUp') as Session;
+      expectField(
+        () => logSession(tuned, { sessionId: s.id, date: s.date, status: 'done' }, '2027-02-01'),
+        'entry.sessionId',
+      );
+    });
+  });
+
+  it('effort is optional on easy and outdoor logs of uncounted sessions', () => {
+    const trial = find(plan, 'time-trial-5k');
+    const today = '2027-02-01';
+    const logged = [
+      { sessionId: easy.id, date: easy.date, status: 'done', where: 'treadmill' },
+      { sessionId: trial.id, date: trial.date, status: 'done', where: 'outdoors' },
+      { sessionId: strides.id, date: strides.date, status: 'done', where: 'outdoors' },
+    ] as const;
+    const withEasy = logSession(logSession(plan, logged[0], today), logged[1], today);
+    expect(withEasy.log).toHaveLength(2);
+    expect(logSession(stridesPlan, logged[2], '2027-06-01').log).toEqual([logged[2]]);
+  });
+});
+
+describe('checkLog', () => {
+  it('checkPlan accepts a plan without a log and rejects a log entry for a missing session', () => {
+    expect(() => checkPlan(plan)).not.toThrow();
+    const broken: Plan = {
+      ...plan,
+      log: [{ sessionId: '2026-11-22-run-1', date: '2026-11-22', status: 'done' }],
+    };
+    const e = errorOf(() => checkPlan(broken));
+    expect(e).toBeInstanceOf(PlanInvariantError);
+    expect((e as PlanInvariantError).rule).toBe('log');
+  });
+
+  it('rejects a dismissal that names no logged session', () => {
+    const e = errorOf(() => checkPlan({ ...plan, paceDismissed: run.id }));
+    expect(e).toBeInstanceOf(PlanInvariantError);
+    expect((e as PlanInvariantError).rule).toBe('log');
+  });
+});
+
+describe('pruneLog', () => {
+  it('pruneLog drops entries whose session changed shape', () => {
+    const logged = { ...logSession(plan, treadmill(run), run.date), paceDismissed: run.id };
+    const [first] = run.blocks;
+    if (!first) throw new Error('quality run has no blocks');
+    const changed: Plan = {
+      ...logged,
+      weeks: logged.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) =>
+          s.id === run.id ? { ...run, blocks: [{ ...first, repeat: first.repeat + 1 }] } : s,
+        ),
+      })),
+    };
+    const pruned = pruneLog(changed);
+    expect(pruned).not.toHaveProperty('log');
+    expect(pruned).not.toHaveProperty('paceDismissed');
+  });
+
+  it('easing a window that covers a logged session keeps the plan valid', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
+    expect(() => checkPlan(proposed)).not.toThrow();
+    const eased = runsOf(proposed).find((s) => s.id === run.id) as RunSession;
+    expect(pacedReps(eased)).not.toHaveLength(pacedReps(run).length);
+    expect(logFor(proposed, run.id)).toBeUndefined();
+  });
+
+  it('regenerating later weeks keeps the log', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    expect(regenerateFrom(logged, addDays(run.date, 7), {}).log).toEqual(logged.log);
+  });
+
+  it('pruneLog drops an entry whose date is not its session date', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const moved: Plan = { ...logged, log: [{ ...treadmill(run), date: addDays(run.date, -1) }] };
+    expect(pruneLog(moved)).not.toHaveProperty('log');
+  });
+
+  it('repeating an earlier week keeps a later logged run logged at its new id', () => {
+    const runWalk = generatePlan(RUNNERS.runWalkFirstTimer as typeof plan.request);
+    const week2 = runWalk.weeks.find((w) => w.index === 2);
+    const logged = week2?.sessions.find((s): s is RunSession => s.kind === 'run');
+    if (!logged) throw new Error('fixture plan has no week 2 run');
+    const entry: SessionLog = { sessionId: logged.id, date: logged.date, status: 'done' };
+    const withLog = { ...logSession(runWalk, entry, logged.date), paceDismissed: logged.id };
+    const { proposed } = repeatWeek(withLog, 1);
+    const newDate = addDays(logged.date, 7);
+    const newId = logged.id.replace(logged.date, newDate);
+    expect(logFor(proposed, logged.id)).toBeUndefined();
+    expect(logFor(proposed, newId)).toEqual({ ...entry, sessionId: newId, date: newDate });
+    expect(proposed.paceDismissed).toBe(newId);
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('moveSession refuses a logged session', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const next = runsOf(plan).find((s) => s.date > run.date) as RunSession;
+    expectField(() => moveSession(logged, run.id, next.date), 'sessionId');
+  });
+
+  it('moveSession refuses to swap a logged run off its day', () => {
+    const tempo = runsOf(plan).find((s) => s.id === '2026-12-10-run-1') as RunSession;
+    const hills = runsOf(plan).find((s) => s.id === '2026-12-12-run-1') as RunSession;
+    expect([tempo.templateId, hills.templateId]).toEqual(['tempo-continuous', 'hill-repeats']);
+    const entry: SessionLog = {
+      sessionId: tempo.id,
+      date: tempo.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    };
+    const logged = logSession(plan, entry, tempo.date);
+    expectField(() => moveSession(logged, hills.id, tempo.date), 'toDate');
+  });
+
+  it('a tune-up tomorrow leaves a logged run from yesterday and its log as they were', () => {
+    const tempo = runsOf(plan).find((s) => s.id === '2026-12-10-run-1') as RunSession;
+    const entry: SessionLog = {
+      sessionId: tempo.id,
+      date: tempo.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    };
+    const logged = logSession(plan, entry, tempo.date);
+    const today = addDays(tempo.date, 1);
+    const tuneUp = { date: addDays(today, 1), distanceM: 5000, name: 'Parkrun' };
+    const { proposed } = addTuneUp(logged, tuneUp, today);
+    expect(runsOf(proposed).find((s) => s.id === tempo.id)).toEqual(tempo);
+    expect(logFor(proposed, tempo.id)).toEqual(entry);
+  });
+
+  it('carryLog moves the log onto another plan and prunes it', () => {
+    const logged = {
+      ...logSession(plan, treadmill(run), run.date),
+      paceDismissed: run.id,
+    };
+    const carried = carryLog(plan, logged);
+    expect(carried.log).toEqual(logged.log);
+    expect(carried.paceDismissed).toBe(run.id);
+    expect(carryLog(logged, plan)).toEqual(plan);
+    const other = generatePlan(RUNNERS.beginner5k as typeof plan.request);
+    const onOther = carryLog(other, logged);
+    expect(onOther).not.toHaveProperty('log');
+    expect(onOther).not.toHaveProperty('paceDismissed');
+  });
+});
+
+describe('readableLog', () => {
+  const outdoors = (s: RunSession): SessionLog => ({
+    sessionId: s.id,
+    date: s.date,
+    status: 'done',
+    where: 'outdoors',
+    effort: 6,
+  });
+  const withRaw = (log: unknown, extra: Record<string, unknown> = {}): Plan =>
+    ({ ...plan, log, ...extra }) as unknown as Plan;
+
+  it('keeps a readable log as it is', () => {
+    const logged = { ...logSession(plan, treadmill(run), run.date), paceDismissed: run.id };
+    expect(readableLog(logged)).toEqual({ plan: logged, dropped: 0 });
+    expect(readableLog(plan)).toEqual({ plan, dropped: 0 });
+  });
+
+  it('drops entries checkLog rejects and keeps the rest', () => {
+    const good = outdoors(run);
+    const bad = [
+      { ...good, sessionId: '2026-11-22-run-1' },
+      { ...good, date: addDays(run.date, -1) },
+      { ...treadmill(run), repKph: [12] },
+      { ...good, effort: 11 },
+      'not an entry',
+      { ...good, extra: true },
+    ];
+    const { plan: read, dropped } = readableLog(withRaw([bad[0], good, ...bad.slice(1)]));
+    expect(read.log).toEqual([good]);
+    expect(dropped).toBe(bad.length);
+    expect(() => checkPlan(read)).not.toThrow();
+  });
+
+  it('keeps the first of two entries for the same session', () => {
+    const first = outdoors(run);
+    const { plan: read, dropped } = readableLog(withRaw([first, { ...first, effort: 8 }]));
+    expect(read.log).toEqual([first]);
+    expect(dropped).toBe(1);
+  });
+
+  it('drops a dismissal that no longer names a kept entry, and the emptied fields', () => {
+    const broken = withRaw([{ ...outdoors(run), effort: 0 }], { paceDismissed: run.id });
+    const { plan: read, dropped } = readableLog(broken);
+    expect(read).toEqual(plan);
+    expect(dropped).toBe(1);
+  });
+
+  it('treats a log that is not an array as one unreadable entry', () => {
+    expect(readableLog(withRaw({ sessionId: run.id }))).toEqual({ plan, dropped: 1 });
+  });
+});

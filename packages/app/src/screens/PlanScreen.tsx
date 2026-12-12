@@ -78,7 +78,12 @@ function Header({
         {plans}
       </header>
       <div className="stats stats-stacked">
-        <RaceFigures plan={plan} race={race} today={today} />
+        <RaceFigures
+          plan={plan}
+          race={race}
+          today={today}
+          fitnessHref={toHash({ name: 'insights' }, date)}
+        />
       </div>
     </>
   );

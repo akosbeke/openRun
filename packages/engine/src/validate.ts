@@ -62,7 +62,7 @@ export function object(v: unknown, path: string, keys?: readonly string[]): Obj 
   return v as Obj;
 }
 
-function array(v: unknown, path: string, maxLength: number): unknown[] {
+export function array(v: unknown, path: string, maxLength: number): unknown[] {
   if (!Array.isArray(v)) fail(path, 'must be an array');
   if (v.length > maxLength) fail(path, `must have at most ${maxLength} items`);
   for (let i = 0; i < v.length; i++) {
@@ -90,7 +90,13 @@ function text(v: unknown, path: string): string {
 }
 
 // exclusiveMin rejects min itself
-function num(v: unknown, path: string, min: number, max: number, exclusiveMin = false): number {
+export function num(
+  v: unknown,
+  path: string,
+  min: number,
+  max: number,
+  exclusiveMin = false,
+): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'must be a finite number');
   if (v < min || v > max || (exclusiveMin && v === min)) {
     fail(path, `must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} and at most ${max}`);
@@ -226,7 +232,7 @@ function fitness(v: unknown): Fitness {
     const dateStr = res.date as string;
     date(dateStr, `${p}.date`);
     const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
-      oneOf(x, q, ['timeTrial', 'tuneUp']),
+      oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
     );
     const vdot = vdotFromResult(distanceM, timeS);
     if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {

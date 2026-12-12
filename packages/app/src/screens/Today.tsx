@@ -9,6 +9,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { strengthChecklist } from '@openrun/engine';
+import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { StrengthBlock } from '../components/StrengthBlock';
@@ -23,6 +24,7 @@ import {
   sessionsOn,
 } from '../lib/dates';
 import { formatDate } from '../lib/format';
+import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Go } from '../useHashRoute';
@@ -127,12 +129,14 @@ function DayContent({ plan, date, today }: { plan: Plan; date: IsoDate; today: I
   );
 }
 
-export const Today: FC<{ plan: Plan; date: IsoDate; today: IsoDate; go: Go }> = ({
-  plan,
-  date,
-  today,
-  go,
-}) => {
+export const Today: FC<{
+  plan: Plan;
+  date: IsoDate;
+  today: IsoDate;
+  go: Go;
+  propose: Propose;
+  update: (plan: Plan) => void;
+}> = ({ plan, date, today, go, propose, update }) => {
   const { start, end } = planRange(plan);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -170,6 +174,7 @@ export const Today: FC<{ plan: Plan; date: IsoDate; today: IsoDate; go: Go }> = 
         )}
       </div>
       <WeekStrip plan={plan} date={date} onPick={goTo} />
+      <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       {outside ? (
         <section className="today-day">
           <p className="body">

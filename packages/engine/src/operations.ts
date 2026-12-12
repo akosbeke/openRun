@@ -5,6 +5,7 @@ import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.j
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
+import { carryLog, logFor, pruneLog, runById } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
@@ -70,7 +71,8 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
   };
 }
 
-export function checkedProposal(plan: Plan, proposed: Plan): Proposal {
+export function checkedProposal(plan: Plan, changed: Plan): Proposal {
+  const proposed = pruneLog(changed);
   checkPlan(proposed);
   const before = planWarnings(plan);
   const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
@@ -329,13 +331,16 @@ export function regenerateFrom(
     }
     return p;
   }, spliced);
-  const result: Plan = {
-    ...replayed,
-    ...(plan.adjustments && { adjustments: plan.adjustments }),
-    ...(replayed.nextPlan && {
-      nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
-    }),
-  };
+  const result = carryLog(
+    {
+      ...replayed,
+      ...(plan.adjustments && { adjustments: plan.adjustments }),
+      ...(replayed.nextPlan && {
+        nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
+      }),
+    },
+    plan,
+  );
   checkPlan(result);
   return result;
 }
@@ -424,6 +429,23 @@ function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   return start > weekEnd ? { ...r, window: { ...r.window, start: addDays(start, 7) } } : r;
 }
 
+// A log entry dated after the repeated week moves on a week with its session
+function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismissed'> {
+  const ids = new Map<string, string>();
+  const log = plan.log?.map((entry) => {
+    if (entry.date <= weekEnd) return entry;
+    const date = addDays(entry.date, 7);
+    const sessionId = relocated(runById(plan, entry.sessionId) as RunSession, date).id;
+    ids.set(entry.sessionId, sessionId);
+    return { ...entry, sessionId, date };
+  });
+  const dismissed = plan.paceDismissed;
+  return {
+    ...(log && { log }),
+    ...(dismissed !== undefined && { paceDismissed: ids.get(dismissed) ?? dismissed }),
+  };
+}
+
 export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   checkedInput(plan);
   if (plan.request.kind !== 'runWalk') {
@@ -450,6 +472,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
     ...(plan.nextPlan && {
       nextPlan: { ...plan.nextPlan, startDate: addDays(plan.nextPlan.startDate, 7) },
     }),
+    ...movedLog(plan, weekEnd),
   };
   checkPlan(proposed);
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
@@ -500,6 +523,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     throw new InvalidRequestError('sessionId', 'a tune-up race cannot move');
   }
   if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
+  if (logFor(plan, sessionId)) {
+    throw new InvalidRequestError('sessionId', 'a logged session cannot move');
+  }
   if (toDate === session.date) {
     throw new InvalidRequestError('toDate', 'is where the session already is');
   }
@@ -519,6 +545,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     isMovable(s) && s.date === from && (session.kind === 'run' || s.id === session.id);
   const swapsBack = (s: Session): s is Movable =>
     isMovable(s) && s.date === toDate && (session.kind === 'run' || s.kind === 'strength');
+  if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
+    throw new InvalidRequestError('toDate', 'holds a logged session');
+  }
   const placed = (s: Session): Session => {
     if (travels(s)) return movedTo(s, toDate);
     if (swapsBack(s)) return movedTo(s, from);

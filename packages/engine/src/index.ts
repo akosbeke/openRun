@@ -22,6 +22,16 @@ export {
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
+export {
+  carryLog,
+  countsForPaceCheck,
+  logFor,
+  logSession,
+  pacedReps,
+  pruneLog,
+  readableLog,
+} from './log.js';
+export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
 export { STRENGTH_MINUTES } from './tables.js';

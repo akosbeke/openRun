@@ -1,5 +1,11 @@
-import { addTuneUp, generatePlan } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import {
+  addTuneUp,
+  countsForPaceCheck,
+  generatePlan,
+  logSession,
+  pacedReps,
+} from '@openrun/engine';
+import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { FIXTURES } from '../lib/planSource';
 import type { FixtureId } from '../lib/planSource';
 
@@ -12,3 +18,33 @@ export const withTuneUp = (
   race: Parameters<typeof addTuneUp>[1],
   today = '2026-12-11',
 ): Plan => addTuneUp(plan, race, today).proposed;
+
+// Logs the first counted sessions on a treadmill at the planned speeds, one per effort
+export function withTreadmillLogs(
+  plan: Plan,
+  efforts: readonly number[],
+): { plan: Plan; today: IsoDate } {
+  const runs = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s))
+    .slice(0, efforts.length);
+  const last = runs.at(-1);
+  if (last === undefined || runs.length < efforts.length) throw new Error('too few counted runs');
+  const logged = runs.reduce(
+    (acc, s, i) =>
+      logSession(
+        acc,
+        {
+          sessionId: s.id,
+          date: s.date,
+          status: 'done',
+          where: 'treadmill',
+          effort: efforts[i] ?? 6,
+          repKph: pacedReps(s).map((r) => r.plannedKph),
+        },
+        last.date,
+      ),
+    plan,
+  );
+  return { plan: logged, today: last.date };
+}

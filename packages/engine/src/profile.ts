@@ -11,7 +11,7 @@ import {
 import type { PlanRequest, Profile, RaceResult, Reason } from './types.js';
 import { distanceMetres, paceAtFraction, paceZones, vdotFromResult } from './vdot.js';
 
-function goalDistanceM(req: PlanRequest): number {
+export function goalDistanceM(req: PlanRequest): number {
   return req.kind === 'race' ? distanceMetres(req.race.distance) : DEFAULT_GOAL_DISTANCE_M;
 }
 

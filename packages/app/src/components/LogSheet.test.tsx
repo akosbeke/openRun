@@ -1,0 +1,229 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { logFor } from '@openrun/engine';
+import type { Plan, RunSession } from '@openrun/engine';
+import { vi } from 'vitest';
+import { findSession } from '../lib/dates';
+import { fixturePlans } from '../test/plans';
+import { LogSheet } from './LogSheet';
+
+const { benchmark } = fixturePlans;
+const TODAY = '2026-12-11';
+
+function run(id: string): RunSession {
+  const s = findSession(benchmark, id);
+  if (s?.kind !== 'run') throw new Error(`expected run ${id}`);
+  return s;
+}
+
+// 3 × 1 km at 11.4 km/h; 5 × 2 min at 12.3 km/h; an easy run with no paced reps
+const CRUISE = '2026-11-26-run-1';
+const FARTLEK = '2026-11-28-run-1';
+const EASY = '2026-12-01-run-1';
+
+const open = (
+  id: string,
+  initialWhere: 'treadmill' | 'outdoors' = 'treadmill',
+  today: string = TODAY,
+) => {
+  const onSave = vi.fn<(plan: Plan) => void>();
+  const onClose = vi.fn();
+  render(
+    <LogSheet
+      plan={benchmark}
+      run={run(id)}
+      today={today}
+      initialWhere={initialWhere}
+      onSave={onSave}
+      onClose={onClose}
+    />,
+  );
+  return { onSave, onClose, dialog: screen.getByRole('dialog', { name: 'Log run' }) };
+};
+
+const rows = (dialog: HTMLElement) =>
+  within(dialog)
+    .queryAllByRole('group')
+    .filter((g) => g.getAttribute('aria-label')?.startsWith('Rep '));
+
+const save = (dialog: HTMLElement) =>
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+const pickEffort = (dialog: HTMLElement, n: number) =>
+  fireEvent.click(
+    within(within(dialog).getByRole('group', { name: 'Effort' })).getByRole('button', {
+      name: String(n),
+    }),
+  );
+
+describe('LogSheet', () => {
+  it('treadmill rows start at the planned speed and step by 0.1', () => {
+    const { dialog, onSave, onClose } = open(CRUISE);
+    const reps = rows(dialog);
+    expect(reps).toHaveLength(3);
+    expect(reps.every((r) => r.textContent?.includes('1 km'))).toBe(true);
+    expect(reps.every((r) => r.textContent?.includes('11.4 km/h'))).toBe(true);
+    const first = reps[0];
+    if (!first) throw new Error('expected a rep row');
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(first.textContent).toContain('11.5 km/h');
+    expect(first.textContent).toContain('+0.1');
+    pickEffort(dialog, 6);
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    if (!plan) throw new Error('expected a saved plan');
+    expect(logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'treadmill',
+      effort: 6,
+      repKph: [11.5, 11.4, 11.4],
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('labels time reps by their duration and steps down by 0.1', () => {
+    const { dialog } = open(FARTLEK);
+    const reps = rows(dialog);
+    expect(reps).toHaveLength(5);
+    expect(reps[0]?.textContent).toContain('2 min');
+    const first = reps[0];
+    if (!first) throw new Error('expected a rep row');
+    fireEvent.click(within(first).getByRole('button', { name: 'Slower' }));
+    expect(first.textContent).toContain('12.2 km/h');
+    expect(first.textContent).toContain('−0.1');
+  });
+
+  it('outdoors shows no rep rows', () => {
+    const { dialog, onSave } = open(CRUISE, 'outdoors');
+    const outdoors = within(dialog).getByRole('button', { name: 'Outdoors' });
+    expect(outdoors.getAttribute('aria-pressed')).toBe('true');
+    expect(rows(dialog)).toHaveLength(0);
+    pickEffort(dialog, 7);
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'outdoors',
+      effort: 7,
+    });
+  });
+
+  it('shows no rep rows on a run without paced reps, and saves it without an effort', () => {
+    const { dialog, onSave } = open(EASY);
+    expect(rows(dialog)).toHaveLength(0);
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, EASY)).toEqual({
+      sessionId: EASY,
+      date: '2026-12-01',
+      status: 'done',
+      where: 'treadmill',
+    });
+  });
+
+  it('effort is required for a counted session', () => {
+    const { dialog, onSave } = open(CRUISE);
+    save(dialog);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('alert').textContent).toBe('Effort is required for this run.');
+  });
+
+  it('marks the chosen effort as pressed', () => {
+    const { dialog } = open(CRUISE);
+    const effort = within(dialog).getByRole('group', { name: 'Effort' });
+    expect(within(effort).getAllByRole('button')).toHaveLength(10);
+    pickEffort(dialog, 4);
+    expect(within(effort).getByRole('button', { name: '4' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(within(effort).getByRole('button', { name: '5' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('skipping asks for a reason', () => {
+    const { dialog, onSave } = open(CRUISE);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+    expect(rows(dialog)).toHaveLength(0);
+    expect(within(dialog).queryByRole('button', { name: 'Outdoors' })).toBeNull();
+    const reason = within(dialog).getByRole('group', { name: 'Reason' });
+    expect(
+      within(reason)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Ill', 'Injured', 'No time', 'Other']);
+    save(dialog);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('alert').textContent).toBe('Pick a reason for skipping.');
+    fireEvent.click(within(reason).getByRole('button', { name: 'No time' }));
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'skipped',
+      skipReason: 'noTime',
+    });
+  });
+
+  it('engine errors show as a message, not a crash', () => {
+    const { dialog, onSave } = open(EASY, 'outdoors', '2026-11-30');
+    save(dialog);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'The run date must be today or earlier.',
+    );
+  });
+
+  it('keeps rep speeds within 3.0 to 25.0 km/h', () => {
+    const { dialog } = open(CRUISE);
+    const first = rows(dialog)[0];
+    if (!first) throw new Error('expected a rep row');
+    const faster = within(first).getByRole('button', { name: 'Faster' });
+    for (let i = 0; i < 200; i++) fireEvent.click(faster);
+    expect(first.textContent).toContain('25.0 km/h');
+    const slower = within(first).getByRole('button', { name: 'Slower' });
+    for (let i = 0; i < 300; i++) fireEvent.click(slower);
+    expect(first.textContent).toContain('3.0 km/h');
+  });
+
+  it('starts from the saved log when editing', () => {
+    const onSave = vi.fn();
+    const plan: Plan = {
+      ...benchmark,
+      log: [
+        {
+          sessionId: CRUISE,
+          date: '2026-11-26',
+          status: 'done',
+          where: 'treadmill',
+          effort: 8,
+          repKph: [11.0, 11.2, 11.4],
+        },
+      ],
+    };
+    render(
+      <LogSheet
+        plan={plan}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="outdoors"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    expect(
+      within(dialog).getByRole('button', { name: 'Treadmill' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(rows(dialog)[0]?.textContent).toContain('11.0 km/h');
+    expect(
+      within(within(dialog).getByRole('group', { name: 'Effort' }))
+        .getByRole('button', { name: '8' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+});

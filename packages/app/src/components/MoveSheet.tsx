@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { EngineError, InvalidRequestError, PlanInvariantError, moveSession } from '@openrun/engine';
+import {
+  EngineError,
+  InvalidRequestError,
+  PlanInvariantError,
+  logFor,
+  moveSession,
+} from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
@@ -23,10 +29,15 @@ export const MoveSheet: FC<{
   if (!week) throw new Error(`No week holds session ${session.id}`);
   const monday = addDays(weekEnd(week), -6);
   const race = week.sessions.find((s) => s.kind === 'race');
-  // Same range as the engine (week start to Sunday, before the race), not in the past, not a tune-up day
+  // Same range as the engine (week start to Sunday, before the race), not in the past, not a tune-up
+  // day, and for a run not a day whose logged run would have to swap away
   const movable = (date: IsoDate) =>
     date !== session.date &&
-    !week.sessions.some((s) => s.kind === 'tuneUp' && s.date === date) &&
+    !week.sessions.some(
+      (s) =>
+        s.date === date &&
+        (s.kind === 'tuneUp' || (session.kind === 'run' && logFor(plan, s.id) !== undefined)),
+    ) &&
     date >= today &&
     date >= week.startDate &&
     (race === undefined || date < race.date);
