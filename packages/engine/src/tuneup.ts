@@ -96,7 +96,8 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
 export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
   checkedInput(plan);
   const checked = checkedRace(plan, race, today);
-  // Days before today are history and stay as they are, so a hard day before a tune-up today stays hard
+  const logged = (date: IsoDate): boolean => plan.log?.some((l) => l.date === date) ?? false;
+  // A logged day is history and stays as it is, so a hard logged day before a tune-up today stays hard
   const dayBefore = addDays(checked.date, -1);
   const hardBefore = plan.weeks.some((w) =>
     w.sessions.some(
@@ -106,10 +107,10 @@ export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
           (s.kind === 'strength' && isLowerStrength(s))),
     ),
   );
-  if (dayBefore < today && hardBefore) {
-    throw new InvalidRequestError('race.date', 'must not be today after a hard day yesterday');
+  if (dayBefore < today && logged(dayBefore) && hardBefore) {
+    throw new InvalidRequestError('race.date', 'must not follow a logged hard day');
   }
-  const placed = placeTuneUp(plan, checked, (date) => date >= today);
+  const placed = placeTuneUp(plan, checked, (date) => date >= today || !logged(date));
   return checkedProposal(plan, placed);
 }
 
