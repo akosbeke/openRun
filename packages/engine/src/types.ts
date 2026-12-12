@@ -339,7 +339,7 @@ export interface SessionLog {
   readonly skipReason?: SkipReason; // only when skipped
   readonly where?: 'treadmill' | 'outdoors'; // only when done
   readonly effort?: number; // RPE 1-10
-  readonly repKph?: readonly number[]; // treadmill only: one per paced rep
+  readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
 }
 export interface PacedRep {
   readonly goal: StepGoal;

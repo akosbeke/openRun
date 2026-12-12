@@ -45,18 +45,26 @@ export function countsForPaceCheck(session: RunSession): boolean {
   );
 }
 
-// What a log of `session` must carry beyond its own fields
-function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
+// What a log of `session` must carry beyond its own fields. Outdoor rep speeds are optional and
+// replace the effort; treadmill ones are required.
+function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>, hasReps: boolean) {
   const counted = entry.status === 'done' && countsForPaceCheck(session);
+  const reps = counted && entry.where !== undefined ? pacedReps(session).length : 0;
+  const repsOptional = entry.where === 'outdoors';
   return {
-    effort: counted,
-    reps: counted && entry.where === 'treadmill' ? pacedReps(session).length : 0,
+    effort: counted && !(repsOptional && hasReps),
+    reps,
+    repsOptional,
   };
 }
 
 const fits = (session: RunSession, entry: SessionLog): boolean => {
-  const need = needs(session, entry);
-  return (entry.effort !== undefined || !need.effort) && (entry.repKph?.length ?? 0) === need.reps;
+  const given = entry.repKph?.length ?? 0;
+  const need = needs(session, entry, given > 0);
+  return (
+    (entry.effort !== undefined || !need.effort) &&
+    (given === need.reps || (need.repsOptional && given === 0))
+  );
 };
 
 export function runById(plan: Plan, id: string): RunSession | undefined {
@@ -100,17 +108,22 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     if (e.where !== undefined)
       where = oneOf(e.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
   }
-  const need = needs(session, { status, ...(where !== undefined && { where }) });
+  const need = needs(
+    session,
+    { status, ...(where !== undefined && { where }) },
+    e.repKph !== undefined,
+  );
   if (e.effort === undefined && need.effort) fail(`${path}.effort`, 'is required for this run');
   const effort =
     e.effort === undefined
       ? undefined
       : int(e.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max);
   if (e.repKph !== undefined && need.reps === 0) {
-    fail(`${path}.repKph`, 'only a treadmill log of a pace-checked run has rep speeds');
+    fail(`${path}.repKph`, 'only a log of a pace-checked run has rep speeds');
   }
-  if (e.repKph === undefined && need.reps > 0) fail(`${path}.repKph`, 'is required for this run');
-  const reps = need.reps > 0 ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
+  if (e.repKph === undefined && need.reps > 0 && !need.repsOptional)
+    fail(`${path}.repKph`, 'is required for this run');
+  const reps = e.repKph !== undefined ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
   return {
     sessionId,
     date: session.date,
