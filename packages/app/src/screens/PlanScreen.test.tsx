@@ -67,6 +67,12 @@ describe('PlanScreen', () => {
     expect(value('Your goal')).toContain('50:00');
   });
 
+  it("the plan header's fitness stat links to the insights page", () => {
+    show(benchmark, '2026-12-11');
+    const link = screen.getByRole('link', { name: /^Fitness today/ });
+    expect(link.getAttribute('href')).toBe(toHash({ name: 'insights' }, '2026-12-11'));
+  });
+
   it('shows no goal block without a goal', () => {
     show(benchmark, '2026-12-11');
     expect(screen.queryByText('Your goal')).toBeNull();

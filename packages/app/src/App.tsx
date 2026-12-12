@@ -17,6 +17,7 @@ import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { Picker } from './screens/Picker';
+import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
@@ -114,10 +115,10 @@ export function App() {
             {UNSAVED_NOTICE}
           </p>
         )}
-        {/* The insights route shows Today until its page exists */}
-        {(route.name === 'today' || route.name === 'insights') && (
+        {route.name === 'today' && (
           <Today plan={plan} date={date} today={today} go={go} propose={propose} update={update} />
         )}
+        {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
         {route.name === 'plan' && (
           <PlanScreen
             plan={plan}

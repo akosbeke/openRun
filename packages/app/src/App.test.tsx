@@ -675,10 +675,12 @@ describe('App', () => {
     expect(await screen.findByText(card)).toBeTruthy();
   });
 
-  it('shows Today for the insights route until the insights page exists', async () => {
+  it('shows the pace insights page for the insights route', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/insights?date=2026-12-11';
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'No paced treadmill runs logged yet',
+    );
   });
 });

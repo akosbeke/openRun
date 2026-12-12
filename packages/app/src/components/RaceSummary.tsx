@@ -8,10 +8,12 @@ export function RaceFigures({
   plan,
   race,
   today,
+  fitnessHref,
 }: {
   plan: Plan;
   race: RaceSession;
   today: IsoDate;
+  fitnessHref?: string;
 }) {
   return (
     <>
@@ -25,6 +27,7 @@ export function RaceFigures({
         label="Fitness today"
         value={formatRaceTime(race.targetTimeS)}
         note={fitnessSourceLines(plan, today)}
+        {...(fitnessHref !== undefined && { href: fitnessHref })}
       />
       {race.goalTimeS !== undefined && (
         <StatBlock label="Your goal" value={formatRaceTime(race.goalTimeS)} />
