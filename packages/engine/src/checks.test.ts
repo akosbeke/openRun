@@ -254,7 +254,7 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
   strengthGap: (p) =>
     swapSession(p, 1, '2026-12-03-strength-0', strength('2026-12-02', 'lower', 'moderate')),
   records: (p) => withAdjustments(p, 'x'),
-  log: (p) => ({ ...p, paceDismissed: '2026-12-12-run-0' }),
+  log: (p) => ({ ...p, paceDismissed: { sessionId: '2026-12-12-run-0', direction: 'up' } }),
   strengthSession: (p) => badStrength(p, { minutes: 40 }),
   availableDays: (p) => swapSession(p, 2, '2026-12-12-run-0', run('2026-12-11', 'easy', 1000)),
   runsPerWeek: (p) =>

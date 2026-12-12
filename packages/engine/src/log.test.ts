@@ -8,6 +8,7 @@ import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import {
   carryLog,
+  checkLog,
   countsForPaceCheck,
   logFor,
   logSession,
@@ -53,6 +54,11 @@ const errorOf = (fn: () => unknown): unknown => {
   throw new Error('expected a throw');
 };
 
+const dismissalOf = (sessionId: string, direction: 'up' | 'down' = 'down') => ({
+  sessionId,
+  direction,
+});
+
 const expectField = (fn: () => unknown, field: string): void => {
   const e = errorOf(fn);
   expect(e).toBeInstanceOf(InvalidRequestError);
@@ -97,6 +103,17 @@ describe('logSession', () => {
     expect(logFor(second, run.id)).toEqual(treadmill(run, { effort: 8 }));
   });
 
+  it('logSession stores outdoor rep speeds without an effort', () => {
+    const entry: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'done',
+      where: 'outdoors',
+      repKph: pacedReps(run).map((r) => r.plannedKph),
+    };
+    expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
+  });
+
   it('keeps the log sorted by date', () => {
     const later = logSession(plan, treadmill(run), run.date);
     const earlier = logSession(
@@ -132,7 +149,30 @@ describe('logSession', () => {
     it('a rep value of 2.9', () => reject(withFirst(2.9), 'entry.repKph[0]'));
     it('a rep value of 25.1', () => reject(withFirst(25.1), 'entry.repKph[0]'));
     it('a rep value of 12.05', () => reject(withFirst(12.05), 'entry.repKph[0]'));
-    it('repKph on an outdoors log', () => reject({ ...outdoors, repKph: reps }, 'entry.repKph'));
+    const outdoorReps = (values: number[]): unknown => ({
+      ...outdoors,
+      effort: undefined,
+      repKph: values,
+    });
+    it('outdoor rep speeds follow the treadmill rules', () => {
+      reject(outdoorReps([...reps, 12]), 'entry.repKph');
+      reject(outdoorReps([2.9, ...reps.slice(1)]), 'entry.repKph[0]');
+      reject(outdoorReps([12.05, ...reps.slice(1)]), 'entry.repKph[0]');
+    });
+    it('rep speeds without a place on a done counted run', () =>
+      reject({ sessionId: run.id, date: run.date, status: 'done', repKph: reps }, 'entry.where'));
+    it('repKph on an outdoor log of an uncounted session', () =>
+      reject(
+        {
+          sessionId: easy.id,
+          date: easy.date,
+          status: 'done',
+          where: 'outdoors',
+          repKph: [12],
+        },
+        'entry.repKph',
+        easy.date,
+      ));
     it('skipReason on a done log', () =>
       reject({ ...outdoors, skipReason: 'ill' }, 'entry.skipReason'));
     it('a skipped log without a reason', () =>
@@ -202,15 +242,58 @@ describe('checkLog', () => {
   });
 
   it('rejects a dismissal that names no logged session', () => {
-    const e = errorOf(() => checkPlan({ ...plan, paceDismissed: run.id }));
+    const e = errorOf(() => checkPlan({ ...plan, paceDismissed: dismissalOf(run.id) }));
     expect(e).toBeInstanceOf(PlanInvariantError);
     expect((e as PlanInvariantError).rule).toBe('log');
+    expectField(
+      () => checkLog({ ...plan, paceDismissed: dismissalOf(run.id) }),
+      'paceDismissed.sessionId',
+    );
+  });
+
+  it('rejects a dismissal with an unknown direction', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const sideways = { sessionId: run.id, direction: 'sideways' } as never;
+    expectField(() => checkLog({ ...logged, paceDismissed: sideways }), 'paceDismissed.direction');
+  });
+
+  it('rejects a string dismissal', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    expectField(() => checkLog({ ...logged, paceDismissed: run.id as never }), 'paceDismissed');
   });
 });
 
 describe('pruneLog', () => {
   it('pruneLog drops entries whose session changed shape', () => {
-    const logged = { ...logSession(plan, treadmill(run), run.date), paceDismissed: run.id };
+    const logged = {
+      ...logSession(plan, treadmill(run), run.date),
+      paceDismissed: dismissalOf(run.id),
+    };
+    const [first] = run.blocks;
+    if (!first) throw new Error('quality run has no blocks');
+    const changed: Plan = {
+      ...logged,
+      weeks: logged.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) =>
+          s.id === run.id ? { ...run, blocks: [{ ...first, repeat: first.repeat + 1 }] } : s,
+        ),
+      })),
+    };
+    const pruned = pruneLog(changed);
+    expect(pruned).not.toHaveProperty('log');
+    expect(pruned).not.toHaveProperty('paceDismissed');
+  });
+
+  it('pruneLog drops an outdoor log whose rep speeds no longer fit, and a dismissal naming it', () => {
+    const entry: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'done',
+      where: 'outdoors',
+      repKph: pacedReps(run).map((r) => r.plannedKph),
+    };
+    const logged = { ...logSession(plan, entry, run.date), paceDismissed: dismissalOf(run.id) };
     const [first] = run.blocks;
     if (!first) throw new Error('quality run has no blocks');
     const changed: Plan = {
@@ -253,13 +336,16 @@ describe('pruneLog', () => {
     const logged = week2?.sessions.find((s): s is RunSession => s.kind === 'run');
     if (!logged) throw new Error('fixture plan has no week 2 run');
     const entry: SessionLog = { sessionId: logged.id, date: logged.date, status: 'done' };
-    const withLog = { ...logSession(runWalk, entry, logged.date), paceDismissed: logged.id };
+    const withLog = {
+      ...logSession(runWalk, entry, logged.date),
+      paceDismissed: dismissalOf(logged.id),
+    };
     const { proposed } = repeatWeek(withLog, 1);
     const newDate = addDays(logged.date, 7);
     const newId = logged.id.replace(logged.date, newDate);
     expect(logFor(proposed, logged.id)).toBeUndefined();
     expect(logFor(proposed, newId)).toEqual({ ...entry, sessionId: newId, date: newDate });
-    expect(proposed.paceDismissed).toBe(newId);
+    expect(proposed.paceDismissed).toEqual({ sessionId: newId, direction: 'down' });
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 
@@ -304,11 +390,11 @@ describe('pruneLog', () => {
   it('carryLog moves the log onto another plan and prunes it', () => {
     const logged = {
       ...logSession(plan, treadmill(run), run.date),
-      paceDismissed: run.id,
+      paceDismissed: dismissalOf(run.id),
     };
     const carried = carryLog(plan, logged);
     expect(carried.log).toEqual(logged.log);
-    expect(carried.paceDismissed).toBe(run.id);
+    expect(carried.paceDismissed).toEqual(dismissalOf(run.id));
     expect(carryLog(logged, plan)).toEqual(plan);
     const other = generatePlan(RUNNERS.beginner5k as typeof plan.request);
     const onOther = carryLog(other, logged);
@@ -329,7 +415,10 @@ describe('readableLog', () => {
     ({ ...plan, log, ...extra }) as unknown as Plan;
 
   it('keeps a readable log as it is', () => {
-    const logged = { ...logSession(plan, treadmill(run), run.date), paceDismissed: run.id };
+    const logged = {
+      ...logSession(plan, treadmill(run), run.date),
+      paceDismissed: dismissalOf(run.id),
+    };
     expect(readableLog(logged)).toEqual({ plan: logged, dropped: 0 });
     expect(readableLog(plan)).toEqual({ plan, dropped: 0 });
   });
@@ -358,10 +447,20 @@ describe('readableLog', () => {
   });
 
   it('drops a dismissal that no longer names a kept entry, and the emptied fields', () => {
-    const broken = withRaw([{ ...outdoors(run), effort: 0 }], { paceDismissed: run.id });
+    const broken = withRaw([{ ...outdoors(run), effort: 0 }], {
+      paceDismissed: dismissalOf(run.id),
+    });
     const { plan: read, dropped } = readableLog(broken);
     expect(read).toEqual(plan);
     expect(dropped).toBe(1);
+  });
+
+  it('drops a dismissal stored as a string and keeps the log', () => {
+    const entry = outdoors(run);
+    const { plan: read, dropped } = readableLog(withRaw([entry], { paceDismissed: run.id }));
+    expect(read.log).toEqual([entry]);
+    expect(read).not.toHaveProperty('paceDismissed');
+    expect(dropped).toBe(0);
   });
 
   it('treats a log that is not an array as one unreadable entry', () => {

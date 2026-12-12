@@ -35,7 +35,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
         <ul className="insights-outdoor">
           {outdoor.map((s) => (
             <li key={s.sessionId} className="body">
-              {formatDate(s.date, 'short')} · {s.name} · no pace data until watch import
+              {formatDate(s.date, 'short')} · {s.name} · no rep paces recorded
             </li>
           ))}
         </ul>
@@ -50,9 +50,7 @@ function Check({ check }: { check: PaceCheck }) {
   return (
     <>
       <p role="status" className="insights-status">
-        {check.status === 'noData'
-          ? `No paced treadmill runs since ${since}`
-          : STATUS[check.status]}
+        {check.status === 'noData' ? `No paced runs since ${since}` : STATUS[check.status]}
       </p>
       {check.status !== 'noData' && <p className="label">Since {since}</p>}
       <div className="segmented insights-tabs">

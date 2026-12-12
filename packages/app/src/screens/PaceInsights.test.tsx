@@ -52,12 +52,12 @@ describe('PaceInsights', () => {
     expect(screen.getByRole('status').textContent).toBe(text);
   });
 
-  it('status line says since when no paced treadmill run is logged', () => {
+  it('status line says since when no paced run is logged', () => {
     const check = paceCheck(benchmark, '2026-12-11');
     if (!check) throw new Error('expected a pace check');
     show(benchmark, '2026-12-11');
     expect(screen.getByRole('status').textContent).toBe(
-      `No paced treadmill runs since ${formatDate(check.sinceDate, 'short')}`,
+      `No paced runs since ${formatDate(check.sinceDate, 'short')}`,
     );
     expect(screen.queryByText(/^Since /)).toBeNull();
   });
@@ -138,7 +138,7 @@ describe('PaceInsights', () => {
     expect(screen.queryByTestId('pace-dot')).toBeNull();
   });
 
-  it('outdoor counted sessions are listed as no pace data', () => {
+  it('outdoor counted sessions without speeds are listed as no rep paces recorded', () => {
     const run = firstRun(benchmark, 'speed');
     const plan = logSession(
       benchmark,
@@ -147,9 +147,25 @@ describe('PaceInsights', () => {
     );
     show(plan, run.date);
     expect(columns()).toHaveLength(0);
-    const item = screen.getByText(/no pace data until watch import/);
+    const item = screen.getByText(/no rep paces recorded/);
     expect(item.textContent).toContain(formatDate(run.date, 'short'));
     expect(item.textContent).toContain(run.name);
+  });
+
+  it('a speed-only session draws in the chart with no effort label', () => {
+    const run = firstRun(benchmark, 'speed');
+    const speeds = atPlanned(run).map((kph) => kph + 0.5);
+    const plan = logSession(
+      benchmark,
+      { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', repKph: speeds },
+      run.date,
+    );
+    show(plan, run.date);
+    const column = columns()[0] as HTMLElement;
+    expect(column.getAttribute('aria-label')).toMatch(
+      new RegExp(`^${formatDate(run.date, 'short')}, no effort: .* km/h against `),
+    );
+    expect(within(column).queryByText(/effort/)).toBeNull();
   });
 
   it('a plan without paces says it has no pace check', () => {

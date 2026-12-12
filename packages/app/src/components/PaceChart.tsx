@@ -1,7 +1,7 @@
 import type { PaceSession } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 
-export type Paced = PaceSession & { reps: NonNullable<PaceSession['reps']>; effort: number };
+export type Paced = PaceSession & { reps: NonNullable<PaceSession['reps']> };
 
 const COLUMN_W = 64;
 const PAD = 8; // room for a mark clamped to the edge
@@ -13,8 +13,7 @@ const SPAN_BANDS = 1 + 2 * MARGIN_BANDS;
 const BAND_TOP = PAD + (MARGIN_BANDS / SPAN_BANDS) * PLOT_H;
 const BAND_H = PLOT_H / SPAN_BANDS;
 
-export const hasPaceData = (s: PaceSession): s is Paced =>
-  s.reps !== undefined && s.effort !== undefined;
+export const hasPaceData = (s: PaceSession): s is Paced => s.reps !== undefined;
 
 // Faster is up; the session's own band maps onto the fixed strip
 function yOf(kph: number, minKph: number, maxKph: number): number {
@@ -33,11 +32,13 @@ function Column({ session, x }: { session: Paced; x: number }) {
   const minKph = Math.min(...bands.map((b) => b.minKph));
   const maxKph = Math.max(...bands.map((b) => b.maxKph));
   const cx = x + COLUMN_W / 2;
-  const fill = `var(--effort-${effortLevel(session.effort)})`;
+  const { effort } = session;
+  const fill = effort === undefined ? 'var(--ink-3)' : `var(--effort-${effortLevel(effort)})`;
+  const effortText = effort === undefined ? 'no effort' : `effort ${effort}`;
   const date = formatDate(session.date, 'short');
   const speeds =
     fastestKph === slowestKph ? kph(fastestKph) : `${kph(slowestKph)}–${kph(fastestKph)}`;
-  const label = `${date}, effort ${session.effort}: ${speeds} km/h against ${kph(minKph)}–${kph(maxKph)} km/h`;
+  const label = `${date}, ${effortText}: ${speeds} km/h against ${kph(minKph)}–${kph(maxKph)} km/h`;
   const top = yOf(fastestKph, minKph, maxKph);
   const bottom = yOf(slowestKph, minKph, maxKph);
   return (
@@ -58,9 +59,11 @@ function Column({ session, x }: { session: Paced; x: number }) {
       <text className="pace-chart-date" x={cx} y={PAD + PLOT_H + 20} textAnchor="middle">
         {date}
       </text>
-      <text className="pace-chart-effort" x={cx} y={PAD + PLOT_H + 34} textAnchor="middle">
-        {`effort ${session.effort}`}
-      </text>
+      {effort !== undefined && (
+        <text className="pace-chart-effort" x={cx} y={PAD + PLOT_H + 34} textAnchor="middle">
+          {effortText}
+        </text>
+      )}
     </g>
   );
 }

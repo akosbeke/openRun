@@ -42,6 +42,8 @@ export const AGE_RANGE = { min: 10, max: 100 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;
+// Sanity cap on recorded steps; no planned session comes close.
+export const MAX_RECORDED_STEPS = 200;
 // Custom race distances stop short of ultras, which the engine does not plan for.
 export const MAX_CUSTOM_DISTANCE_M = 50_000;
 export const MIN_BASE_WEEKS = 4;
@@ -466,12 +468,16 @@ export const ESTIMATED_VDOT_SPREAD = 1.5;
 // Run log: RPE and treadmill speeds in km/h, in 0.1 steps
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
 export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
+// A recorded paced step may miss its time or distance goal by this fraction
+export const RECORDED_GOAL_TOLERANCE = 0.1;
 // Counted sessions that are still not pace-check evidence
 export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 
 // Pace check: a rep within this of its band counts as in band (absorbs 0.1 display rounding)
 export const REP_TOLERANCE_KPH = 0.05;
-export const PACE_WINDOW = 3; // last counted treadmill logs judged together
+// Outdoors, rep speeds come from recorded GPS data, which is noisier
+export const OUTDOOR_REP_TOLERANCE_KPH = 0.3;
+export const PACE_WINDOW = 3; // last counted logs with rep speeds judged together
 export const PACE_DECIDING = 2; // sessions of the window that set the status
 export const PACE_STEP_VDOT = 0.5;
 export const EFFORT_THRESHOLDS = {

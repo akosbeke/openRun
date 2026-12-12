@@ -329,7 +329,11 @@ export interface Plan {
   readonly nextPlan?: PlanRequest;
   readonly adjustments?: readonly PlanRecord[];
   readonly log?: readonly SessionLog[]; // sorted by date, then by sessionId
-  readonly paceDismissed?: string; // id of a logged session
+  readonly paceDismissed?: PaceDismissal;
+}
+export interface PaceDismissal {
+  readonly sessionId: string; // a logged session
+  readonly direction: 'up' | 'down';
 }
 export type SkipReason = 'ill' | 'injured' | 'noTime' | 'other';
 export interface SessionLog {
@@ -339,7 +343,7 @@ export interface SessionLog {
   readonly skipReason?: SkipReason; // only when skipped
   readonly where?: 'treadmill' | 'outdoors'; // only when done
   readonly effort?: number; // RPE 1-10
-  readonly repKph?: readonly number[]; // treadmill only: one per paced rep
+  readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
 }
 export interface PacedRep {
   readonly goal: StepGoal;
@@ -359,7 +363,7 @@ export interface PaceSession {
     readonly slowestKph: number;
     readonly bands: readonly PacedRep['band'][];
   };
-  readonly verdict?: SessionVerdict; // absent for outdoor logs (no pace data)
+  readonly verdict?: SessionVerdict; // absent for logs without rep speeds
 }
 export interface PaceSuggestion {
   readonly direction: 'up' | 'down';
@@ -386,3 +390,15 @@ export interface Proposal {
   readonly diff: PlanDiff;
   readonly warnings: readonly Reason[];
 }
+
+export interface RecordedStep {
+  readonly durationS: number;
+  readonly distanceM: number;
+}
+export interface RecordedRun {
+  readonly steps: readonly RecordedStep[];
+}
+export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
+// The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
+export type RecordingMatch =
+  { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };

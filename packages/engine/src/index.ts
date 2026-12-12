@@ -31,6 +31,7 @@ export {
   pruneLog,
   readableLog,
 } from './log.js';
+export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';

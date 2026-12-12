@@ -14,28 +14,43 @@ const reps = (...kph: number[]) => kph.map((k) => ({ kph: k, band }));
 
 describe('judgeSession', () => {
   it('a rep 0.05 above the band is in band, 0.1 above is fast', () => {
-    expect(judgeSession(reps(13.2), 6, 'quality')).toBe('onTarget');
-    expect(judgeSession(reps(13.3, 13.3), 6, 'quality')).toBe('runningFast');
+    expect(judgeSession(reps(13.2), 6, 'quality', 'treadmill')).toBe('onTarget');
+    expect(judgeSession(reps(13.3, 13.3), 6, 'quality', 'treadmill')).toBe('runningFast');
+  });
+
+  it('outdoors a rep 0.3 above the band is in band, 0.4 above is fast', () => {
+    expect(judgeSession(reps(13.5, 13.5), 6, 'quality', 'outdoors')).toBe('onTarget');
+    expect(judgeSession(reps(13.6, 13.6), 6, 'quality', 'outdoors')).toBe('runningFast');
+    expect(judgeSession(reps(12.3, 12.3, 12.3), 6, 'quality', 'outdoors')).toBe('onTarget');
+    expect(judgeSession(reps(12.2, 12.2, 12.2), 6, 'quality', 'outdoors')).toBe('struggling');
+  });
+
+  it('without an effort the verdict uses speeds alone', () => {
+    expect(judgeSession(reps(12.9), undefined, 'quality', 'outdoors')).toBe('onTarget');
+    expect(judgeSession(reps(13.6, 13.6), undefined, 'quality', 'outdoors')).toBe('runningFast');
+    expect(judgeSession(reps(12.2, 12.2, 12.2), undefined, 'quality', 'outdoors')).toBe(
+      'struggling',
+    );
   });
 
   it('a third of reps slow is struggling', () => {
-    expect(judgeSession(reps(12.9, 12.9, 12.4), 6, 'quality')).toBe('struggling');
+    expect(judgeSession(reps(12.9, 12.9, 12.4), 6, 'quality', 'treadmill')).toBe('struggling');
   });
 
   it('easy effort with every rep in band is running fast', () => {
-    expect(judgeSession(reps(12.9), 5, 'quality')).toBe('runningFast');
-    expect(judgeSession(reps(12.9), 5, 'long')).toBe('onTarget');
-    expect(judgeSession(reps(12.9), 4, 'long')).toBe('runningFast');
+    expect(judgeSession(reps(12.9), 5, 'quality', 'treadmill')).toBe('runningFast');
+    expect(judgeSession(reps(12.9), 5, 'long', 'treadmill')).toBe('onTarget');
+    expect(judgeSession(reps(12.9), 4, 'long', 'treadmill')).toBe('runningFast');
   });
 
   it('hard effort is struggling even when reps hold', () => {
-    expect(judgeSession(reps(12.9), 9, 'quality')).toBe('struggling');
-    expect(judgeSession(reps(12.9), 8, 'long')).toBe('struggling');
-    expect(judgeSession(reps(12.9), 8, 'quality')).toBe('onTarget');
+    expect(judgeSession(reps(12.9), 9, 'quality', 'treadmill')).toBe('struggling');
+    expect(judgeSession(reps(12.9), 8, 'long', 'treadmill')).toBe('struggling');
+    expect(judgeSession(reps(12.9), 8, 'quality', 'treadmill')).toBe('onTarget');
   });
 
   it('a slow rep blocks running fast', () => {
-    expect(judgeSession(reps(13.3, 13.3, 12.4, 13.3), 3, 'quality')).toBe('onTarget');
+    expect(judgeSession(reps(13.3, 13.3, 12.4, 13.3), 3, 'quality', 'treadmill')).toBe('onTarget');
   });
 });
 
@@ -150,7 +165,7 @@ describe('paceCheck', () => {
     expect(paceCheck(withLong, long.date)?.sessions[0]?.kind).toBe('long');
   });
 
-  it('outdoor and uncounted logs are listed or ignored, never judged', () => {
+  it('outdoor logs without rep speeds are listed, never judged', () => {
     const [first] = counted(plan) as [RunSession];
     const easy = runsOf(plan).find((s) => s.templateId === 'easy') as RunSession;
     const today = first.date > easy.date ? first.date : easy.date;
@@ -172,6 +187,43 @@ describe('paceCheck', () => {
     ]);
     expect(check?.status).toBe('noData');
     expect(check?.suggestion).toBeUndefined();
+  });
+
+  const outdoors = (s: RunSession, offsetKph: number, effort?: number): SessionLog => ({
+    sessionId: s.id,
+    date: s.date,
+    status: 'done',
+    where: 'outdoors',
+    ...(effort !== undefined && { effort }),
+    repKph: pacedReps(s).map((r) => Math.round((r.plannedKph + offsetKph) * 10) / 10),
+  });
+
+  it('outdoor logs with rep speeds are judged and share the window with treadmill logs', () => {
+    const [a, b, c, d] = counted(plan) as [RunSession, RunSession, RunSession, RunSession];
+    const three = [treadmill(a, 6), treadmill(b, 6), outdoors(c, 0)].reduce(
+      (acc, l) => logSession(acc, l, c.date),
+      plan,
+    );
+    const check = paceCheck(three, c.date);
+    expect(check?.sessions.map((s) => s.verdict)).toEqual(['onTarget', 'onTarget', 'onTarget']);
+    expect(check?.status).toBe('onTarget');
+    const four = paceCheck(logSession(three, treadmill(d, 6), d.date), d.date);
+    expect(four?.sessions).toHaveLength(4);
+    expect(four?.sessions.map((s) => s.sessionId)).toContain(a.id);
+  });
+
+  it('two fast outdoor sessions without effort suggest +0.5 VDOT', () => {
+    const [a, b] = counted(plan) as [RunSession, RunSession];
+    const p = logSession(logSession(plan, outdoors(a, 1), b.date), outdoors(b, 1), b.date);
+    expect(paceCheck(p, b.date)?.suggestion?.direction).toBe('up');
+  });
+
+  it('adding a hard effort later turns a fast outdoor session into struggling', () => {
+    const [a] = counted(plan) as [RunSession];
+    const fast = logSession(plan, outdoors(a, 1), a.date);
+    expect(paceCheck(fast, a.date)?.sessions[0]?.verdict).toBe('runningFast');
+    const hard = logSession(fast, outdoors(a, 1, 9), a.date);
+    expect(paceCheck(hard, a.date)?.sessions[0]?.verdict).toBe('struggling');
   });
 
   it('skipped logs are not listed', () => {
@@ -214,13 +266,29 @@ describe('paceCheck', () => {
   it('a dismissed suggestion stays hidden until a newer log', () => {
     const { plan: p, today } = logged(plan, [4, 4, 6]);
     const dismissed = dismissPaceSuggestion(p, today);
-    expect(dismissed.paceDismissed).toBe(counted(plan)[2]?.id);
+    expect(dismissed.paceDismissed).toEqual({
+      sessionId: counted(plan)[2]?.id,
+      direction: 'up',
+    });
     const check = paceCheck(dismissed, today);
     expect(check?.status).toBe('runningFast');
     expect(check?.suggestion).toBeUndefined();
     const next = counted(plan)[3] as RunSession;
     const later = logSession(dismissed, treadmill(next, 4), next.date);
     expect(paceCheck(later, next.date)?.suggestion?.direction).toBe('up');
+  });
+
+  it('a dismissal hides only its own direction', () => {
+    const [a, b] = counted(plan) as [RunSession, RunSession];
+    const fast = logSession(logSession(plan, outdoors(a, 1), b.date), outdoors(b, 1), b.date);
+    const dismissed = dismissPaceSuggestion(fast, b.date);
+    expect(paceCheck(dismissed, b.date)?.suggestion).toBeUndefined();
+    const hard = logSession(
+      logSession(dismissed, outdoors(a, 1, 9), b.date),
+      outdoors(b, 1, 9),
+      b.date,
+    );
+    expect(paceCheck(hard, b.date)?.suggestion?.direction).toBe('down');
   });
 
   it('dismissing without a suggestion is rejected', () => {

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { logFor } from '@openrun/engine';
+import { logFor, logSession, pacedReps } from '@openrun/engine';
 import type { Plan, RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
@@ -225,5 +225,117 @@ describe('LogSheet', () => {
         .getByRole('button', { name: '8' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  describe('with recorded speeds on an outdoor log', () => {
+    const recorded = pacedReps(run(CRUISE)).map((r) => r.plannedKph + 0.5);
+    const seeded: Plan = logSession(
+      benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'outdoors',
+        repKph: recorded,
+      },
+      TODAY,
+    );
+    const openSeeded = () => {
+      const onSave = vi.fn<(plan: Plan) => void>();
+      render(
+        <LogSheet
+          plan={seeded}
+          run={run(CRUISE)}
+          today={TODAY}
+          initialWhere="outdoors"
+          onSave={onSave}
+          onClose={vi.fn()}
+        />,
+      );
+      return { onSave, dialog: screen.getByRole('dialog', { name: 'Log run' }) };
+    };
+
+    it('editing an outdoor log with recorded speeds keeps them', () => {
+      const { dialog, onSave } = openSeeded();
+      expect(rows(dialog)).toHaveLength(0);
+      pickEffort(dialog, 7);
+      save(dialog);
+      const [plan] = onSave.mock.calls[0] ?? [];
+      expect(plan && logFor(plan, CRUISE)).toEqual({
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'outdoors',
+        effort: 7,
+        repKph: recorded,
+      });
+    });
+
+    it('saves an outdoor log with recorded speeds without an effort', () => {
+      const { dialog, onSave } = openSeeded();
+      save(dialog);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      const [plan] = onSave.mock.calls[0] ?? [];
+      expect(plan && logFor(plan, CRUISE)?.repKph).toEqual(recorded);
+    });
+
+    it('switching a recorded log to treadmill starts the rows at the recorded speeds', () => {
+      const { dialog } = openSeeded();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Treadmill' }));
+      expect(rows(dialog).map((r) => r.textContent)).toEqual(
+        recorded.map((kph) => expect.stringContaining(`${kph.toFixed(1)} km/h`)),
+      );
+    });
+
+    it('switching a recorded log to skipped drops the speeds', () => {
+      const { dialog, onSave } = openSeeded();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ill' }));
+      save(dialog);
+      const [plan] = onSave.mock.calls[0] ?? [];
+      expect(plan && logFor(plan, CRUISE)).toEqual({
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'skipped',
+        skipReason: 'ill',
+      });
+    });
+  });
+
+  it('a treadmill log switched to outdoors drops its typed speeds', () => {
+    const typed: Plan = logSession(
+      benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'treadmill',
+        effort: 6,
+        repKph: [11.0, 11.2, 11.4],
+      },
+      TODAY,
+    );
+    const onSave = vi.fn<(plan: Plan) => void>();
+    render(
+      <LogSheet
+        plan={typed}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Outdoors' }));
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    });
   });
 });

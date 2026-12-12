@@ -70,6 +70,13 @@ export const LogSheet: FC<{
   const [error, setError] = useState<string>();
   const showReps = status === 'done' && where === 'treadmill' && countsForPaceCheck(run);
 
+  // Stepper speeds only count on the treadmill; speeds recorded outdoors stay if the saved log was outdoors too
+  const keptRepKph = showReps
+    ? repKph
+    : where === 'outdoors' && saved?.where === 'outdoors'
+      ? saved.repKph
+      : undefined;
+
   const edit = (apply: () => void) => {
     apply();
     setError(undefined);
@@ -85,7 +92,7 @@ export const LogSheet: FC<{
             status,
             where,
             ...(effort !== undefined && { effort }),
-            ...(showReps && { repKph }),
+            ...(keptRepKph && { repKph: keptRepKph }),
           };
     try {
       onSave(logSession(plan, entry, today));

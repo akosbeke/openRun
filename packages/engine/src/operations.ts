@@ -442,7 +442,12 @@ function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismiss
   const dismissed = plan.paceDismissed;
   return {
     ...(log && { log }),
-    ...(dismissed !== undefined && { paceDismissed: ids.get(dismissed) ?? dismissed }),
+    ...(dismissed !== undefined && {
+      paceDismissed: {
+        ...dismissed,
+        sessionId: ids.get(dismissed.sessionId) ?? dismissed.sessionId,
+      },
+    }),
   };
 }
 

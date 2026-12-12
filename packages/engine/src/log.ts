@@ -2,7 +2,16 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate } from './operations.js';
 import { EFFORT_RANGE, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
-import type { IsoDate, PacedRep, Plan, RunSession, SessionLog, SkipReason, Step } from './types.js';
+import type {
+  IsoDate,
+  PaceDismissal,
+  PacedRep,
+  Plan,
+  RunSession,
+  SessionLog,
+  SkipReason,
+  Step,
+} from './types.js';
 import { array, date, int, num, object, oneOf } from './validate.js';
 
 const ENTRY_FIELDS = ['sessionId', 'date', 'status', 'skipReason', 'where', 'effort', 'repKph'];
@@ -14,15 +23,22 @@ function fail(field: string, message: string): never {
 
 const kph = (paceS: number): number => 3600 / paceS;
 
-export function pacedReps(session: RunSession): PacedRep[] {
+export function plannedSteps(session: RunSession): Step[] {
   const steps = [
     session.warmup,
     ...session.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
     session.cooldown,
   ];
-  return steps.flatMap((step?: Step): PacedRep[] => {
-    const pace = step?.kind === 'run' ? step.target.pace : undefined;
-    if (!step || !pace) return [];
+  return steps.filter((step) => step !== undefined);
+}
+
+export const stepPace = (step: Step): { fast: number; slow: number } | undefined =>
+  step.kind === 'run' ? step.target.pace : undefined;
+
+export function pacedReps(session: RunSession): PacedRep[] {
+  return plannedSteps(session).flatMap((step): PacedRep[] => {
+    const pace = stepPace(step);
+    if (!pace) return [];
     const band = { minKph: kph(pace.slow), maxKph: kph(pace.fast) };
     const plannedKph = Math.round((band.minKph + band.maxKph) * 5) / 10;
     return [{ goal: step.goal, band, plannedKph }];
@@ -38,18 +54,26 @@ export function countsForPaceCheck(session: RunSession): boolean {
   );
 }
 
-// What a log of `session` must carry beyond its own fields
-function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
+// What a log of `session` must carry beyond its own fields. Outdoor rep speeds are optional and
+// replace the effort; treadmill ones are required.
+function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>, hasReps: boolean) {
   const counted = entry.status === 'done' && countsForPaceCheck(session);
+  const reps = counted && entry.where !== undefined ? pacedReps(session).length : 0;
+  const repsOptional = entry.where === 'outdoors';
   return {
-    effort: counted,
-    reps: counted && entry.where === 'treadmill' ? pacedReps(session).length : 0,
+    effort: counted && !(repsOptional && hasReps),
+    reps,
+    repsOptional,
   };
 }
 
 const fits = (session: RunSession, entry: SessionLog): boolean => {
-  const need = needs(session, entry);
-  return (entry.effort !== undefined || !need.effort) && (entry.repKph?.length ?? 0) === need.reps;
+  const given = entry.repKph?.length ?? 0;
+  const need = needs(session, entry, given > 0);
+  return (
+    (entry.effort !== undefined || !need.effort) &&
+    (given === need.reps || (need.repsOptional && given === 0))
+  );
 };
 
 export function runById(plan: Plan, id: string): RunSession | undefined {
@@ -93,17 +117,29 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     if (e.where !== undefined)
       where = oneOf(e.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
   }
-  const need = needs(session, { status, ...(where !== undefined && { where }) });
+  if (
+    status === 'done' &&
+    e.repKph !== undefined &&
+    where === undefined &&
+    countsForPaceCheck(session)
+  )
+    fail(`${path}.where`, 'is required with rep speeds');
+  const need = needs(
+    session,
+    { status, ...(where !== undefined && { where }) },
+    e.repKph !== undefined,
+  );
   if (e.effort === undefined && need.effort) fail(`${path}.effort`, 'is required for this run');
   const effort =
     e.effort === undefined
       ? undefined
       : int(e.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max);
   if (e.repKph !== undefined && need.reps === 0) {
-    fail(`${path}.repKph`, 'only a treadmill log of a pace-checked run has rep speeds');
+    fail(`${path}.repKph`, 'only a log of a pace-checked run has rep speeds');
   }
-  if (e.repKph === undefined && need.reps > 0) fail(`${path}.repKph`, 'is required for this run');
-  const reps = need.reps > 0 ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
+  if (e.repKph === undefined && need.reps > 0 && !need.repsOptional)
+    fail(`${path}.repKph`, 'is required for this run');
+  const reps = e.repKph !== undefined ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
   return {
     sessionId,
     date: session.date,
@@ -119,7 +155,11 @@ export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
 // Sets both fields, leaving out each one that is empty
-function withLog(plan: Plan, log: readonly SessionLog[], paceDismissed: string | undefined): Plan {
+function withLog(
+  plan: Plan,
+  log: readonly SessionLog[],
+  paceDismissed: PaceDismissal | undefined,
+): Plan {
   const rest = Object.fromEntries(
     Object.entries(plan).filter(([k]) => k !== 'log' && k !== 'paceDismissed'),
   ) as Plan;
@@ -149,7 +189,7 @@ export function pruneLog(plan: Plan): Plan {
     const session = runById(plan, entry.sessionId);
     return session !== undefined && entry.date === session.date && fits(session, entry);
   });
-  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
+  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed?.sessionId)
     ? plan.paceDismissed
     : undefined;
   return withLog(plan, log, dismissed);
@@ -173,11 +213,25 @@ export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
       if (!(e instanceof InvalidRequestError)) throw e;
     }
   });
-  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
-    ? plan.paceDismissed
-    : undefined;
+  const ids = new Set(log.map((l) => l.sessionId));
+  let dismissed: PaceDismissal | undefined;
+  try {
+    dismissed = validDismissal(plan.paceDismissed, ids);
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+  }
   const dropped = Array.isArray(raw) ? entries.length - log.length : Number(raw !== undefined);
   return { plan: withLog(plan, log, dismissed), dropped };
+}
+
+function validDismissal(raw: unknown, ids: ReadonlySet<string>): PaceDismissal | undefined {
+  if (raw === undefined) return undefined;
+  const d = object(raw, 'paceDismissed', ['sessionId', 'direction']);
+  const sessionId = d.sessionId;
+  if (typeof sessionId !== 'string' || !ids.has(sessionId)) {
+    fail('paceDismissed.sessionId', 'must name a logged session');
+  }
+  return { sessionId, direction: oneOf(d.direction, 'paceDismissed.direction', ['up', 'down']) };
 }
 
 export function checkLog(plan: Plan): void {
@@ -187,7 +241,5 @@ export function checkLog(plan: Plan): void {
     if (ids.has(entry.sessionId)) fail(`log[${i}].sessionId`, 'is logged twice');
     ids.add(entry.sessionId);
   });
-  if (plan.paceDismissed !== undefined && !ids.has(plan.paceDismissed)) {
-    fail('paceDismissed', 'must name a logged session');
-  }
+  validDismissal(plan.paceDismissed, ids);
 }
