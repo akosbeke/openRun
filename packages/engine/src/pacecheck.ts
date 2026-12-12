@@ -1,6 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
-import { countsForPaceCheck, pacedReps, runById } from './log.js';
+import { byDate, countsForPaceCheck, pacedReps, runById } from './log.js';
 import { checkedInput, isoDate } from './operations.js';
 import { fitnessBasis, goalDistanceM } from './profile.js';
 import {
@@ -50,7 +50,7 @@ interface Judged {
 }
 
 function judged(plan: Plan, since: IsoDate): Judged[] {
-  return (plan.log ?? []).flatMap((entry): Judged[] => {
+  return [...(plan.log ?? [])].sort(byDate).flatMap((entry): Judged[] => {
     const run = runById(plan, entry.sessionId);
     if (entry.status !== 'done' || entry.date <= since || !run || !countsForPaceCheck(run)) {
       return [];

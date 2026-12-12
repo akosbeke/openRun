@@ -115,7 +115,7 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
   };
 }
 
-const byDate = (a: SessionLog, b: SessionLog): number =>
+export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
 // Sets both fields, leaving out each one that is empty

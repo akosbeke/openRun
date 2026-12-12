@@ -120,6 +120,12 @@ describe('paceCheck', () => {
     expect(check?.suggestion?.direction).toBe('up');
   });
 
+  it('the window follows log dates, not the stored order', () => {
+    const { plan: p, today } = logged(plan, [10, 10, 4, 4, 4]);
+    const unsorted: Plan = { ...p, log: [...(p.log ?? [])].reverse() };
+    expect(paceCheck(unsorted, today)).toEqual(paceCheck(p, today));
+  });
+
   it('reports a rep summary, kind and effort per session', () => {
     const { plan: p, today } = logged(plan, [6]);
     const [s] = counted(plan) as [RunSession];
