@@ -261,6 +261,21 @@ describe('pruneLog', () => {
     expectField(() => moveSession(logged, run.id, next.date), 'sessionId');
   });
 
+  it('moveSession refuses to swap a logged run off its day', () => {
+    const tempo = runsOf(plan).find((s) => s.id === '2026-12-10-run-1') as RunSession;
+    const hills = runsOf(plan).find((s) => s.id === '2026-12-12-run-1') as RunSession;
+    expect([tempo.templateId, hills.templateId]).toEqual(['tempo-continuous', 'hill-repeats']);
+    const entry: SessionLog = {
+      sessionId: tempo.id,
+      date: tempo.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    };
+    const logged = logSession(plan, entry, tempo.date);
+    expectField(() => moveSession(logged, hills.id, tempo.date), 'toDate');
+  });
+
   it('carryLog moves the log onto another plan and prunes it', () => {
     const logged = {
       ...logSession(plan, treadmill(run), run.date),

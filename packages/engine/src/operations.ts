@@ -545,6 +545,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     isMovable(s) && s.date === from && (session.kind === 'run' || s.id === session.id);
   const swapsBack = (s: Session): s is Movable =>
     isMovable(s) && s.date === toDate && (session.kind === 'run' || s.kind === 'strength');
+  if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
+    throw new InvalidRequestError('toDate', 'holds a logged session');
+  }
   const placed = (s: Session): Session => {
     if (travels(s)) return movedTo(s, toDate);
     if (swapsBack(s)) return movedTo(s, from);

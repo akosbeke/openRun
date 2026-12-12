@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { PlanInvariantError, generatePlan, moveSession } from '@openrun/engine';
+import { PlanInvariantError, generatePlan, logSession, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
@@ -90,6 +90,22 @@ describe('MoveSheet', () => {
     const plan = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
     show('2026-12-15-run-1', plan);
     expect(days().find((b) => b.textContent?.startsWith('Saturday 19 Dec'))?.disabled).toBe(true);
+  });
+
+  it('disables a day whose run is logged when moving a run', () => {
+    const logged = logSession(
+      benchmark,
+      {
+        sessionId: '2026-12-10-run-1',
+        date: '2026-12-10',
+        status: 'done',
+        where: 'outdoors',
+        effort: 6,
+      },
+      '2026-12-10',
+    );
+    show('2026-12-12-run-1', logged, '2026-12-10');
+    expect(enabled()).toEqual(['Friday 11 Dec', 'Sunday 13 Dec']);
   });
 
   it('proposes moving a run with a readable label and closes', () => {
