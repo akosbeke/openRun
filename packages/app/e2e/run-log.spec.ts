@@ -65,7 +65,7 @@ test.describe('run log and pace check', () => {
     // Accepting starts a new window today
     const day = Number(second.date.slice(8));
     await expect(page.getByRole('status')).toHaveText(
-      new RegExp(`^No paced treadmill runs since ${day} [A-Z][a-z]{2}$`),
+      new RegExp(`^No paced runs since ${day} [A-Z][a-z]{2}$`),
     );
 
     await page.goto(`/#/plan?date=${second.date}`);

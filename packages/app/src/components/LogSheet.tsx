@@ -86,6 +86,7 @@ export const LogSheet: FC<{
             where,
             ...(effort !== undefined && { effort }),
             ...(showReps && { repKph }),
+            ...(where === 'outdoors' && saved?.repKph && { repKph: saved.repKph }),
           };
     try {
       onSave(logSession(plan, entry, today));
