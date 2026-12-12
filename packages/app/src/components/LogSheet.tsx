@@ -70,7 +70,7 @@ export const LogSheet: FC<{
   const [error, setError] = useState<string>();
   const showReps = status === 'done' && where === 'treadmill' && countsForPaceCheck(run);
 
-  // Speeds recorded outdoors stay; stepper speeds only count when logged on the treadmill
+  // Stepper speeds only count on the treadmill; speeds recorded outdoors stay if the saved log was outdoors too
   const keptRepKph = showReps
     ? repKph
     : where === 'outdoors' && saved?.where === 'outdoors'

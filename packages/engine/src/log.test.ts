@@ -8,11 +8,11 @@ import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import {
   carryLog,
+  checkLog,
   countsForPaceCheck,
   logFor,
   logSession,
   pacedReps,
-  checkLog,
   pruneLog,
   readableLog,
 } from './log.js';

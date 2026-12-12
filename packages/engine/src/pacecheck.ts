@@ -26,7 +26,7 @@ import type {
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
 
 function repVerdict(kph: number, band: PacedRep['band'], toleranceKph: number): RepVerdict {
-  // Rounded so a rep exactly at the tolerance is not pushed out by float error
+  // Rounded to 0.01 km/h: no float error at the tolerance edge, widens it by under 0.005 km/h
   const outside = (diff: number) => Math.round((diff - toleranceKph) * 100) / 100 > 0;
   if (outside(kph - band.maxKph)) return 'fast';
   if (outside(band.minKph - kph)) return 'slow';
