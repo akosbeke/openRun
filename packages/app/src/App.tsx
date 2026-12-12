@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
+import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, localToday } from './lib/dates';
 import type { Loaded } from './lib/planSource';
 import {
@@ -15,7 +16,9 @@ import {
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
-import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
+import { useWatchSync } from './lib/watch/useWatchSync';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -47,9 +50,15 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
   const [pending, setPending] = useState<Pending>();
   const [unsaved, setUnsaved] = useState(false);
+  // A write that failed after store() returned; stays until relaunch
+  const [writeFailed, setWriteFailed] = useState(false);
+  const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(loadedPlan?.plan, indoor);
+
+  useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
   useEffect(() => {
     if (needsSetup) window.location.replace('#/setup/kind');
@@ -102,6 +111,18 @@ export function App() {
     afterApply?.(next.plan);
   };
 
+  // The session just set stays even when past, so a run already done can still be marked
+  const setTreadmill = (sessionId: string, on: boolean) => {
+    const others = pruneIndoor(
+      indoor.filter((id) => id !== sessionId),
+      plan,
+      today,
+    );
+    const next = on ? [...others, sessionId] : others;
+    setUnsaved(!saveIndoor(writeStorage, next));
+    setIndoor(next);
+  };
+
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
@@ -110,13 +131,22 @@ export function App() {
   return (
     <>
       <main className="shell">
-        {unsaved && (
+        {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
             {UNSAVED_NOTICE}
           </p>
         )}
         {route.name === 'today' && (
-          <Today plan={plan} date={date} today={today} go={go} propose={propose} update={update} />
+          <Today
+            plan={plan}
+            date={date}
+            today={today}
+            go={go}
+            propose={propose}
+            update={update}
+            watch={watch}
+            onTurnOn={turnOn}
+          />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
         {route.name === 'plan' && (
@@ -140,6 +170,10 @@ export function App() {
             propose={propose}
             go={go}
             update={update}
+            indoor={indoor}
+            setTreadmill={setTreadmill}
+            watch={watch}
+            onTurnOn={turnOn}
           />
         )}
         {route.name === 'setup' && (
@@ -147,6 +181,9 @@ export function App() {
         )}
       </main>
       {route.name !== 'setup' && <TabBar active={active} date={date} />}
+      {watch.kind === 'needsPermission' && (
+        <WatchPermissionSheet onContinue={() => void askPermission()} onNotNow={notNow} />
+      )}
       {pending && (
         <ChangePreview
           proposal={pending.proposal}

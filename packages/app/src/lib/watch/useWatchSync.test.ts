@@ -1,0 +1,162 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { WatchStatus } from '@openrun/capacitor-watch';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { fixturePlans } from '../../test/plans';
+import { SYNC_KEY } from './sync';
+import { useWatchSync } from './useWatchSync';
+
+const plugin = vi.hoisted(() => ({
+  status: vi.fn(),
+  requestAuthorization: vi.fn(),
+  replaceAll: vi.fn(),
+}));
+vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: plugin }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capacitor/core')>();
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
+});
+
+const plan = fixturePlans.benchmark;
+// App keeps the list in state, so its identity only changes with its content
+const NONE: readonly string[] = [];
+const allowed: WatchStatus = { supported: true, authorization: 'authorized' };
+const status = (authorization: WatchStatus['authorization']): WatchStatus => ({
+  supported: true,
+  authorization,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-11T12:00:00'));
+  localStorage.clear();
+  plugin.status.mockResolvedValue(allowed);
+  plugin.replaceAll.mockImplementation(
+    async ({ workouts }: { workouts: { sessionId: string }[] }) => ({
+      scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+    }),
+  );
+});
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.useRealTimers();
+});
+
+describe('useWatchSync', () => {
+  it('syncs the plan when scheduling is allowed', async () => {
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for permission first and syncs once it is granted', async () => {
+    plugin.status.mockResolvedValue(status('notDetermined'));
+    plugin.requestAuthorization.mockResolvedValue(allowed);
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+    await act(() => result.current.askPermission());
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+  });
+
+  it.each(['denied', 'restricted'] as const)('shows %s permission as denied', async (a) => {
+    plugin.status.mockResolvedValue(status(a));
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('remembers Not now until the watch is turned on again', async () => {
+    plugin.status.mockResolvedValue(status('notDetermined'));
+    const first = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(first.result.current.state.kind).toBe('needsPermission'));
+    act(() => first.result.current.notNow());
+    expect(first.result.current.state).toEqual({ kind: 'off' });
+    first.unmount();
+    plugin.status.mockClear();
+
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    expect(result.current.state).toEqual({ kind: 'off' });
+    expect(plugin.status).not.toHaveBeenCalled();
+    act(() => result.current.turnOn());
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+  });
+
+  it('syncs again when the treadmill choice changes or the app comes back', async () => {
+    const { result, rerender } = renderHook(({ indoor }) => useWatchSync(plan, indoor), {
+      initialProps: { indoor: NONE },
+    });
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+    rerender({ indoor: ['2026-12-12-run-1'] });
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(2));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(3));
+    expect(result.current.state.kind).toBe('synced');
+  });
+
+  it('never asks for permission on a device that cannot schedule workouts', async () => {
+    plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'synced',
+        result: { error: 'unsupported' },
+      }),
+    );
+    expect(JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null')).toEqual(
+      result.current.state.kind === 'synced' ? result.current.state.result : undefined,
+    );
+    expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('stores the unsupported result once however often it checks', async () => {
+    plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    const setItem = vi.spyOn(localStorage, 'setItem');
+    renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(setItem.mock.calls.filter(([key]) => key === SYNC_KEY)).toHaveLength(1);
+  });
+
+  it('shows a sync that throws as failed and logs it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
+    );
+    expect(JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null')).toMatchObject({
+      error: 'failed',
+    });
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('stays off when Not now is tapped during a sync', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    plugin.replaceAll.mockImplementation(async () => {
+      await held;
+      return { scheduled: [] };
+    });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+    act(() => result.current.notNow());
+    release();
+    await waitFor(() => expect(localStorage.getItem(SYNC_KEY)).not.toBeNull());
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
+  });
+
+  it('records a status failure instead of throwing', async () => {
+    plugin.status.mockRejectedValue(Object.assign(new Error('no'), { code: 'unsupported' }));
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'synced',
+        result: { error: 'unsupported' },
+      }),
+    );
+  });
+});

@@ -11,9 +11,11 @@
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ios:sync": "npm run build && cap sync ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
@@ -30,8 +32,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/inter": "^5.3.1",
+    "@openrun/capacitor-watch": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

@@ -35,13 +35,15 @@ export function plannedSteps(session: RunSession): Step[] {
 export const stepPace = (step: Step): { fast: number; slow: number } | undefined =>
   step.kind === 'run' ? step.target.pace : undefined;
 
+export const plannedKph = (pace: { fast: number; slow: number }): number =>
+  Math.round((kph(pace.slow) + kph(pace.fast)) * 5) / 10;
+
 export function pacedReps(session: RunSession): PacedRep[] {
   return plannedSteps(session).flatMap((step): PacedRep[] => {
     const pace = stepPace(step);
     if (!pace) return [];
     const band = { minKph: kph(pace.slow), maxKph: kph(pace.fast) };
-    const plannedKph = Math.round((band.minKph + band.maxKph) * 5) / 10;
-    return [{ goal: step.goal, band, plannedKph }];
+    return [{ goal: step.goal, band, plannedKph: plannedKph(pace) }];
   });
 }
 

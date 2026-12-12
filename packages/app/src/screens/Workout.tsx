@@ -17,6 +17,7 @@ import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RunStats } from '../components/RunStats';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
+import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
 import { formatDate, formatLog } from '../lib/format';
@@ -24,6 +25,7 @@ import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 import { MAIN } from './setup/steps/FitnessStep';
 
@@ -68,6 +70,11 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
 }
 
 type Update = (plan: Plan) => void;
+
+// indoor holds the ids of the sessions run on a treadmill
+type Indoor = { indoor: readonly string[]; setTreadmill: (sessionId: string, on: boolean) => void };
+
+type Watch = { watch: WatchState; onTurnOn: () => void };
 
 type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
 
@@ -133,9 +140,17 @@ function Log({
 
 const TIME_TRIAL_M = 5000;
 
-function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update: Update }) {
+function RunPage({
+  run,
+  update,
+  indoor,
+  setTreadmill,
+  watch,
+  onTurnOn,
+  ...move
+}: MoveProps & Indoor & Watch & { run: RunSession; update: Update }) {
   const { plan } = move;
-  const [mode, setMode] = useState<Mode>('outdoor');
+  const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const stepsId = useId();
   return (
     <Page session={run}>
@@ -153,7 +168,7 @@ function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update
                 key={m.mode}
                 type="button"
                 aria-pressed={mode === m.mode}
-                onClick={() => setMode(m.mode)}
+                onClick={() => setTreadmill(run.id, m.mode === 'treadmill')}
               >
                 {m.label}
               </button>
@@ -162,6 +177,9 @@ function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update
         </div>
         <StepList session={run} mode={mode} />
       </section>
+      {!logFor(plan, run.id) && (
+        <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
+      )}
       <Why texts={allWhy(run)} />
       <Log run={run} plan={plan} today={move.today} mode={mode} update={update} />
       <Move session={run} {...move} />
@@ -230,16 +248,30 @@ function RacePage({
   );
 }
 
-export const Workout: FC<MoveProps & { id: string; update: Update }> = ({
+export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Update }> = ({
   id,
   update,
+  indoor,
+  setTreadmill,
+  watch,
+  onTurnOn,
   ...move
 }) => {
   const { plan, date } = move;
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':
-      return <RunPage run={session} update={update} {...move} />;
+      return (
+        <RunPage
+          run={session}
+          update={update}
+          indoor={indoor}
+          setTreadmill={setTreadmill}
+          watch={watch}
+          onTurnOn={onTurnOn}
+          {...move}
+        />
+      );
     case 'race':
     case 'tuneUp':
       return <RacePage race={session} plan={plan} today={move.today} propose={move.propose} />;

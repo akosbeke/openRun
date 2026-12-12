@@ -402,3 +402,20 @@ export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'spee
 // The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
 export type RecordingMatch =
   { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };
+
+export type WatchMode = 'outdoor' | 'treadmill';
+export interface WatchStep {
+  readonly goal: StepGoal;
+  readonly purpose: 'work' | 'recovery';
+  readonly name: string;
+  readonly speedAlert?: { readonly minKph: number; readonly maxKph: number };
+}
+export interface WatchWorkout {
+  readonly sessionId: string;
+  readonly date: IsoDate;
+  readonly name: string;
+  readonly location: 'outdoor' | 'indoor';
+  readonly warmup?: WatchStep;
+  readonly blocks: readonly { readonly repeat: number; readonly steps: readonly WatchStep[] }[];
+  readonly cooldown?: WatchStep;
+}
