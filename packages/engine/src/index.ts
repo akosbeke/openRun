@@ -28,9 +28,11 @@ export {
   logFor,
   logSession,
   pacedReps,
+  plannedKph,
   pruneLog,
   readableLog,
 } from './log.js';
+export { watchWorkout } from './watch.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
