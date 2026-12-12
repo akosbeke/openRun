@@ -266,13 +266,29 @@ describe('paceCheck', () => {
   it('a dismissed suggestion stays hidden until a newer log', () => {
     const { plan: p, today } = logged(plan, [4, 4, 6]);
     const dismissed = dismissPaceSuggestion(p, today);
-    expect(dismissed.paceDismissed).toBe(counted(plan)[2]?.id);
+    expect(dismissed.paceDismissed).toEqual({
+      sessionId: counted(plan)[2]?.id,
+      direction: 'up',
+    });
     const check = paceCheck(dismissed, today);
     expect(check?.status).toBe('runningFast');
     expect(check?.suggestion).toBeUndefined();
     const next = counted(plan)[3] as RunSession;
     const later = logSession(dismissed, treadmill(next, 4), next.date);
     expect(paceCheck(later, next.date)?.suggestion?.direction).toBe('up');
+  });
+
+  it('a dismissal hides only its own direction', () => {
+    const [a, b] = counted(plan) as [RunSession, RunSession];
+    const fast = logSession(logSession(plan, outdoors(a, 1), b.date), outdoors(b, 1), b.date);
+    const dismissed = dismissPaceSuggestion(fast, b.date);
+    expect(paceCheck(dismissed, b.date)?.suggestion).toBeUndefined();
+    const hard = logSession(
+      logSession(dismissed, outdoors(a, 1, 9), b.date),
+      outdoors(b, 1, 9),
+      b.date,
+    );
+    expect(paceCheck(hard, b.date)?.suggestion?.direction).toBe('down');
   });
 
   it('dismissing without a suggestion is rejected', () => {

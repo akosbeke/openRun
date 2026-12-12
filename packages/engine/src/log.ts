@@ -2,7 +2,16 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate } from './operations.js';
 import { EFFORT_RANGE, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
-import type { IsoDate, PacedRep, Plan, RunSession, SessionLog, SkipReason, Step } from './types.js';
+import type {
+  IsoDate,
+  PaceDismissal,
+  PacedRep,
+  Plan,
+  RunSession,
+  SessionLog,
+  SkipReason,
+  Step,
+} from './types.js';
 import { array, date, int, num, object, oneOf } from './validate.js';
 
 const ENTRY_FIELDS = ['sessionId', 'date', 'status', 'skipReason', 'where', 'effort', 'repKph'];
@@ -139,7 +148,11 @@ export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
 // Sets both fields, leaving out each one that is empty
-function withLog(plan: Plan, log: readonly SessionLog[], paceDismissed: string | undefined): Plan {
+function withLog(
+  plan: Plan,
+  log: readonly SessionLog[],
+  paceDismissed: PaceDismissal | undefined,
+): Plan {
   const rest = Object.fromEntries(
     Object.entries(plan).filter(([k]) => k !== 'log' && k !== 'paceDismissed'),
   ) as Plan;
@@ -169,7 +182,7 @@ export function pruneLog(plan: Plan): Plan {
     const session = runById(plan, entry.sessionId);
     return session !== undefined && entry.date === session.date && fits(session, entry);
   });
-  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
+  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed?.sessionId)
     ? plan.paceDismissed
     : undefined;
   return withLog(plan, log, dismissed);
@@ -193,11 +206,25 @@ export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
       if (!(e instanceof InvalidRequestError)) throw e;
     }
   });
-  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
-    ? plan.paceDismissed
-    : undefined;
+  const ids = new Set(log.map((l) => l.sessionId));
+  let dismissed: PaceDismissal | undefined;
+  try {
+    dismissed = validDismissal(plan.paceDismissed, ids);
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+  }
   const dropped = Array.isArray(raw) ? entries.length - log.length : Number(raw !== undefined);
   return { plan: withLog(plan, log, dismissed), dropped };
+}
+
+function validDismissal(raw: unknown, ids: ReadonlySet<string>): PaceDismissal | undefined {
+  if (raw === undefined) return undefined;
+  const d = object(raw, 'paceDismissed', ['sessionId', 'direction']);
+  const sessionId = d.sessionId;
+  if (typeof sessionId !== 'string' || !ids.has(sessionId)) {
+    fail('paceDismissed.sessionId', 'must name a logged session');
+  }
+  return { sessionId, direction: oneOf(d.direction, 'paceDismissed.direction', ['up', 'down']) };
 }
 
 export function checkLog(plan: Plan): void {
@@ -207,7 +234,5 @@ export function checkLog(plan: Plan): void {
     if (ids.has(entry.sessionId)) fail(`log[${i}].sessionId`, 'is logged twice');
     ids.add(entry.sessionId);
   });
-  if (plan.paceDismissed !== undefined && !ids.has(plan.paceDismissed)) {
-    fail('paceDismissed', 'must name a logged session');
-  }
+  validDismissal(plan.paceDismissed, ids);
 }

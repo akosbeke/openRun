@@ -135,7 +135,11 @@ export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
       : status === 'runningFast' && struggling.length === 0
         ? suggestion(plan, 'up', fromVdot, day, ids(fast))
         : undefined;
-  const dismissed = window.at(-1)?.sessionId === plan.paceDismissed;
+  const { paceDismissed } = plan;
+  const dismissed =
+    paceDismissed !== undefined &&
+    window.at(-1)?.sessionId === paceDismissed.sessionId &&
+    paceDismissed.direction === proposed?.direction;
   return {
     status,
     sinceDate,
@@ -150,5 +154,8 @@ export function dismissPaceSuggestion(plan: Plan, today: IsoDate): Plan {
     throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss');
   }
   const newest = check.sessions.filter((s) => s.verdict !== undefined).at(-1) as PaceSession;
-  return { ...plan, paceDismissed: newest.sessionId };
+  return {
+    ...plan,
+    paceDismissed: { sessionId: newest.sessionId, direction: check.suggestion.direction },
+  };
 }
