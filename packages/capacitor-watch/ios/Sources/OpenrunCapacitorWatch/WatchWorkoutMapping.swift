@@ -59,7 +59,6 @@ extension WatchWorkoutInput {
 
 enum WatchMappingError: Error, Equatable {
     case invalid(String)
-    case unsupported(String)
 }
 
 func decodeWatchWorkouts(_ data: Data) throws -> [WatchWorkoutInput] {
@@ -71,11 +70,11 @@ func decodeWatchWorkouts(_ data: Data) throws -> [WatchWorkoutInput] {
 }
 
 func scheduleDate(_ w: WatchWorkoutInput) throws -> DateComponents {
-    let parts = w.date.split(separator: "-", omittingEmptySubsequences: false).compactMap { Int($0) }
-    guard w.date.count == 10, parts.count == 3 else {
+    guard let match = w.date.wholeMatch(of: #/(\d{4})-(\d{2})-(\d{2})/#),
+          let year = Int(match.1), let month = Int(match.2), let dayOfMonth = Int(match.3) else {
         throw WatchMappingError.invalid("\(w.sessionId): date \(w.date) is not YYYY-MM-DD")
     }
-    let day = DateComponents(year: parts[0], month: parts[1], day: parts[2])
+    let day = DateComponents(year: year, month: month, day: dayOfMonth)
     guard day.isValidDate(in: Calendar(identifier: .gregorian)) else {
         throw WatchMappingError.invalid("\(w.sessionId): date \(w.date) is not a calendar day")
     }
@@ -115,7 +114,7 @@ private func workoutStep(
 ) throws -> WorkoutStep {
     let goal = try workoutGoal(step.goal, session: session)
     guard CustomWorkout.supportsGoal(goal, activity: .running, location: location) else {
-        throw WatchMappingError.unsupported("\(session): the watch does not support the goal of \(step.name)")
+        throw WatchMappingError.invalid("\(session): the watch does not support the goal of \(step.name)")
     }
     var alert: SpeedRangeAlert?
     if let band = step.speedAlert {
@@ -124,7 +123,7 @@ private func workoutStep(
         }
         let speed = SpeedRangeAlert.speed(band.minKph...band.maxKph, unit: .kilometersPerHour, metric: .current)
         guard CustomWorkout.supportsAlert(speed, activity: .running, location: location) else {
-            throw WatchMappingError.unsupported("\(session): the watch does not support the alert of \(step.name)")
+            throw WatchMappingError.invalid("\(session): the watch does not support the alert of \(step.name)")
         }
         alert = speed
     }

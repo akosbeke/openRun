@@ -90,11 +90,27 @@ final class WatchWorkoutMappingTests: XCTestCase {
         }
     }
 
-    func testRejectsADateThatIsNotACalendarDay() throws {
-        let w = try decodeOne(outdoorJSON.replacingOccurrences(of: "2026-11-26\",\"name", with: "2026-13-40\",\"name"))
-        XCTAssertThrowsError(try scheduleDate(w)) { error in
-            guard case WatchMappingError.invalid = error else { return XCTFail("expected .invalid, got \(error)") }
+    func testRejectsADateThatIsNotACalendarDayInYYYYMMDD() throws {
+        for date in ["2026-13-40", "-202-01-01", "2026-+1-05", "2026-1-5", "2026-11-26T00"] {
+            let w = try decodeOne(outdoorJSON.replacingOccurrences(of: "2026-11-26\",\"name", with: "\(date)\",\"name"))
+            XCTAssertThrowsError(try scheduleDate(w), date) { error in
+                guard case WatchMappingError.invalid = error else { return XCTFail("expected .invalid, got \(error)") }
+            }
         }
+    }
+
+    func testRejectsAWorkoutWithNoSteps() {
+        assertInvalid("""
+        {"sessionId":"s","date":"2026-11-26","name":"Empty","location":"outdoor","blocks":[]}
+        """)
+    }
+
+    func testRejectsABlockWithNoSteps() {
+        assertInvalid(outdoorJSON.replacingOccurrences(of: "\"blocks\":[", with: "\"blocks\":[{\"repeat\":1,\"steps\":[]},"))
+    }
+
+    func testRejectsASpeedBandWhoseMinimumIsAboveItsMaximum() {
+        assertInvalid(outdoorJSON.replacingOccurrences(of: "\"minKph\":11.010415331356878", with: "\"minKph\":12.5"))
     }
 
     func testSchedulesOnTheWorkoutDay() throws {
@@ -116,8 +132,8 @@ final class WatchWorkoutMappingTests: XCTestCase {
             XCTAssertNoThrow(try makeCustomWorkout(input))
         } else {
             XCTAssertThrowsError(try makeCustomWorkout(input)) { error in
-                guard case WatchMappingError.unsupported = error else {
-                    return XCTFail("expected .unsupported, got \(error)")
+                guard case WatchMappingError.invalid = error else {
+                    return XCTFail("expected .invalid, got \(error)")
                 }
             }
         }

@@ -38,11 +38,8 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
             plans = try workouts.map { w in
                 (w.sessionId, WorkoutPlan(.custom(try makeCustomWorkout(w)), id: UUID()), try scheduleDate(w))
             }
-        } catch let error as WatchMappingError {
-            switch error {
-            case .invalid(let message): return call.reject(message, "invalidWorkout", error)
-            case .unsupported(let message): return call.reject(message, "unsupported", error)
-            }
+        } catch WatchMappingError.invalid(let message) {
+            return call.reject(message, "invalidWorkout")
         } catch {
             return call.reject("could not read the watch workouts: \(error.localizedDescription)", "invalidWorkout", error)
         }
@@ -73,7 +70,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         case .restricted: authorization = "restricted"
         case .authorized: authorization = "authorized"
         @unknown default:
-            return call.reject("unknown workout scheduling permission state \(state.rawValue)", "unsupported")
+            return call.reject("unknown workout scheduling permission state \(state.rawValue)", "notAuthorized")
         }
         call.resolve(["supported": WorkoutScheduler.isSupported, "authorization": authorization])
     }
