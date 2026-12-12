@@ -8,20 +8,14 @@ import { PlanTimeline } from '../components/PlanTimeline';
 import { AwaySheet } from '../components/AwaySheet';
 import { DaysSheet } from '../components/DaysSheet';
 import { EaseSheet } from '../components/EaseSheet';
+import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { StatBlock } from '../components/StatBlock';
+import { RaceFigures } from '../components/RaceSummary';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
-import {
-  formatDate,
-  formatDuration,
-  formatKm,
-  formatPace,
-  formatPaceCeiling,
-  formatRaceTime,
-} from '../lib/format';
+import { formatDate, formatDuration, formatKm, formatPace, formatPaceCeiling } from '../lib/format';
 import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
@@ -36,11 +30,13 @@ const ADJUSTMENT_NOTES = {
 function Header({
   plan,
   date,
+  today,
   onNewPlan,
   onAdjust,
 }: {
   plan: Plan;
   date: IsoDate;
+  today: IsoDate;
   onNewPlan: () => void;
   onAdjust: () => void;
 }) {
@@ -81,8 +77,8 @@ function Header({
         </div>
         {plans}
       </header>
-      <div className="stats">
-        <StatBlock label="Estimated finish" value={formatRaceTime(race.targetTimeS)} />
+      <div className="stats stats-stacked">
+        <RaceFigures plan={plan} race={race} today={today} />
       </div>
     </>
   );
@@ -251,12 +247,18 @@ export const PlanScreen: FC<{
   propose: Propose;
 }> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
   const [sheet, setSheet] = useState<
-    'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style'
+    'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
   return (
     <div className="plan">
-      <Header plan={plan} date={date} onNewPlan={onNewPlan} onAdjust={() => setSheet('adjust')} />
+      <Header
+        plan={plan}
+        date={date}
+        today={today}
+        onNewPlan={onNewPlan}
+        onAdjust={() => setSheet('adjust')}
+      />
       <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
       {plan.weeks.map((week) => (
         <WeekSection key={week.index} week={week} plan={plan} date={date} />
@@ -273,6 +275,7 @@ export const PlanScreen: FC<{
           onTuneUp={() => setSheet('tuneUp')}
           onDays={() => setSheet('days')}
           onStyle={() => setSheet('style')}
+          onGoal={() => setSheet('goal')}
         />
       )}
       {sheet === 'away' && (
@@ -290,6 +293,7 @@ export const PlanScreen: FC<{
       {sheet === 'style' && (
         <StyleSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}
+      {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}
       {sheet === 'raceTime' && (
         <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />
       )}

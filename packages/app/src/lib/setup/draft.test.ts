@@ -215,6 +215,16 @@ describe('draftToRequest', () => {
     expect(request.runner).not.toHaveProperty('injuryNotes');
   });
 
+  it('carries the goal time into the request and leaves it out when unset', () => {
+    const request = draftToRequest({
+      ...benchmarkDraft,
+      race: { ...benchmarkDraft.race, goalTimeS: 3000 },
+    });
+    expect(request.kind === 'race' && request.race.goalTimeS).toBe(3000);
+    const plain = draftToRequest(benchmarkDraft);
+    expect(plain.kind === 'race' && plain.race).not.toHaveProperty('goalTimeS');
+  });
+
   it('keeps a trimmed race name and injury note', () => {
     const request = draftToRequest({
       ...benchmarkDraft,
@@ -274,6 +284,13 @@ describe('draftToRequest', () => {
 
 describe('requestToDraft', () => {
   const ids = FIXTURES.map((f) => f.id);
+
+  it('keeps the goal time of a race', () => {
+    const original = fixture('benchmark');
+    if (original.kind !== 'race') throw new Error('The benchmark is a race plan');
+    const d = requestToDraft({ ...original, race: { ...original.race, goalTimeS: 3000 } });
+    expect(d.race?.goalTimeS).toBe(3000);
+  });
 
   it('drops the start, race, recovery and result dates', () => {
     for (const id of ids) {
@@ -349,6 +366,16 @@ describe('resumeDraft', () => {
       mode: 'new',
       kind: 'base',
     });
+  });
+
+  it('drops a stored goal time that was not a time, so the field is not left blocking', () => {
+    const d: SetupDraft = {
+      v: 1,
+      mode: 'new',
+      kind: 'race',
+      race: { distance: '10k', goalTimeS: null },
+    };
+    expect(resumeDraft(d, 'new', '2026-12-11').race).toEqual({ distance: '10k' });
   });
 
   it('drops a start date before today and keeps today or later', () => {

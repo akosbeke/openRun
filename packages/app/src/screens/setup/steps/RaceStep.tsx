@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FC } from 'react';
 import type { Distance, StandardDistance } from '@openrun/engine';
 import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { formatTime, parseTime } from '../../../lib/setup/time';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
@@ -34,6 +35,10 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
   const stored = race.distance;
   const [custom, setCustom] = useState(typeof stored === 'object');
   const [km, setKm] = useState(typeof stored === 'object' ? String(stored.customM / 1000) : '');
+  const [goal, setGoal] = useState(
+    race.goalTimeS === undefined || race.goalTimeS === null ? '' : formatTime(race.goalTimeS),
+  );
+  const hintId = useId();
   const set = <K extends keyof Race>(key: K, value: Race[K] | undefined) =>
     update({ race: setAnswer(race, key, value) });
 
@@ -110,6 +115,33 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           />
         ))}
       </ChoiceGroup>
+      <div className="setup-field">
+        <label className="setup-field">
+          <span className="setup-label">
+            Goal time <span className="setup-optional">(optional)</span>
+          </span>
+          <input
+            className="setup-input setup-input-num"
+            type="text"
+            placeholder="50:00"
+            aria-describedby={hintId}
+            value={goal}
+            onChange={(e) => {
+              setGoal(e.target.value);
+              set(
+                'goalTimeS',
+                e.target.value.trim() === '' ? undefined : parseTime(e.target.value),
+              );
+            }}
+          />
+        </label>
+        <span id={hintId} className="setup-hint">
+          Your target for race day. Paces don't change.
+        </span>
+        {race.goalTimeS === null && (
+          <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+        )}
+      </div>
     </div>
   );
 };

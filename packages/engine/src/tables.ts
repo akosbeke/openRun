@@ -278,7 +278,7 @@ export const TUNE_UP_DAY_AFTER = { factor: 0.6, capS: 2400 } as const;
 export const TUNE_UP_RECOVERY_DAYS = { upTo10k: 2, longer: 5 } as const;
 export const TUNE_UP_HARD_FACTOR = 0.8;
 export const TUNE_UP_LONG_FACTOR = 0.75;
-export const TUNE_UP_PACE_RANGE_S_PER_KM = { fast: 150, slow: 900 } as const;
+export const GOAL_PACE_RANGE_S_PER_KM = { fast: 150, slow: 900 } as const;
 // ≈ Return to running after a trip, by days off (easy-running days count half). Each entry of
 // `weeks` scales the runs of the next 7 days; hard sessions in the first `hardEasyDays` days (or
 // the whole first week with `firstWeekAllEasy`) become easy, later ones stay as planned.
@@ -447,3 +447,18 @@ export const STRENGTH_DOWNGRADED_MINUTES = 20;
 // Minimum date difference (2 = one clear day between) from a moderate or heavy lower session to the
 // next hard day.
 export const STRENGTH_MIN_HARD_GAP_DAYS = 2;
+
+// VDOT points a runner gains per week of training before the race, by level: a low and a high
+// rate, and the most they can gain in total. Newer runners improve faster and for longer.
+export const FORECAST_GAIN: Record<Level, { rateLow: number; rateHigh: number; maxGain: number }> =
+  {
+    1: { rateLow: 0.25, rateHigh: 0.6, maxGain: 8 },
+    2: { rateLow: 0.2, rateHigh: 0.5, maxGain: 6 },
+    3: { rateLow: 0.15, rateHigh: 0.4, maxGain: 5 },
+    4: { rateLow: 0.12, rateHigh: 0.33, maxGain: 4 },
+    5: { rateLow: 0.08, rateHigh: 0.25, maxGain: 3 },
+  };
+// Weeks past this count count at half rate
+export const FORECAST_FULL_WEEKS = 12;
+// VDOT points added to each side of the forecast when the starting fitness is only estimated
+export const ESTIMATED_VDOT_SPREAD = 1.5;

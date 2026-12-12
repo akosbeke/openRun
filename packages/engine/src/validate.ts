@@ -23,6 +23,7 @@ import {
   RUNS_PER_WEEK_RANGE,
   STRENGTH_MINUTES,
   STRENGTH_SESSIONS_RANGE,
+  GOAL_PACE_RANGE_S_PER_KM,
   VDOT_RANGE,
 } from './tables.js';
 import type {
@@ -40,7 +41,7 @@ import type {
   Weekday,
   ZoneRange,
 } from './types.js';
-import { paceAtFraction, vdotFromResult } from './vdot.js';
+import { distanceMetres, paceAtFraction, vdotFromResult } from './vdot.js';
 
 type Obj = Record<string, unknown>;
 
@@ -219,16 +220,19 @@ function fitness(v: unknown): Fitness {
   const f = object(v, 'fitness', ['results', 'weeklyVolumeKm', 'longestRunKm', 'conversionPace']);
   const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i): RaceResult => {
     const p = `fitness.results[${i}]`;
-    const res = object(x, p, ['distanceM', 'timeS', 'date']);
+    const res = object(x, p, ['distanceM', 'timeS', 'date', 'source']);
     const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
     const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
     const dateStr = res.date as string;
     date(dateStr, `${p}.date`);
+    const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
+      oneOf(x, q, ['timeTrial', 'tuneUp']),
+    );
     const vdot = vdotFromResult(distanceM, timeS);
     if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
       fail(p, 'is not a realistic running result');
     }
-    return { distanceM, timeS, date: dateStr };
+    return { distanceM, timeS, date: dateStr, ...(source !== undefined && { source }) };
   });
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
     num(x, p, 0, MAX_WEEKLY_VOLUME_KM),
@@ -303,6 +307,18 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
   recovery: ['recoveringFrom'],
 };
 
+export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
+  if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
+    throw new InvalidRequestError(field, 'must be a positive whole number');
+  }
+  const pace = goalTimeS / (distanceM / 1000);
+  const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
+  if (pace < fast || pace > slow) {
+    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km');
+  }
+  return goalTimeS;
+}
+
 export function validateRequest(req: unknown): PlanRequest {
   const r = object(req, '');
   const kind = oneOf(r.kind, 'kind', ['race', 'runWalk', 'base', 'recovery']);
@@ -321,7 +337,7 @@ export function validateRequest(req: unknown): PlanRequest {
     if (common.runner.runsPerWeek < MIN_RACE_RUNS_PER_WEEK) {
       fail('runner.runsPerWeek', `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`);
     }
-    const race = object(r.race, 'race', ['date', 'distance', 'elevation', 'name']);
+    const race = object(r.race, 'race', ['date', 'distance', 'elevation', 'name', 'goalTimeS']);
     const raceDate = race.date as string;
     const raceDay = date(raceDate, 'race.date');
     if (raceDay <= startDay) fail('race.date', 'must be after startDate');
@@ -332,14 +348,19 @@ export function validateRequest(req: unknown): PlanRequest {
       }
     });
     const name = optional(race, 'name', 'race', text);
+    const distanceValue = distance(race.distance, 'race.distance');
+    const goalTimeS = optional(race, 'goalTimeS', 'race', (x, p) =>
+      checkedGoalTimeS(x, distanceMetres(distanceValue), p),
+    );
     return {
       ...common,
       kind,
       race: {
         date: raceDate,
-        distance: distance(race.distance, 'race.distance'),
+        distance: distanceValue,
         elevation: oneOf(race.elevation, 'race.elevation', ['flat', 'rolling', 'hilly']),
         ...(name !== undefined && { name }),
+        ...(goalTimeS !== undefined && { goalTimeS }),
       },
     };
   }

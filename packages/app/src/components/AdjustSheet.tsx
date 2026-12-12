@@ -13,7 +13,8 @@ export const AdjustSheet: FC<{
   onTuneUp: () => void;
   onDays: () => void;
   onStyle: () => void;
-}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp, onDays, onStyle }) => {
+  onGoal: () => void;
+}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp, onDays, onStyle, onGoal }) => {
   // A run/walk plan has no paces to recalibrate
   const raceTime: Option[] =
     plan.request.kind === 'runWalk'
@@ -25,6 +26,16 @@ export const AdjustSheet: FC<{
             onSelect: onRaceTime,
           },
         ];
+  const goal: Option[] =
+    plan.request.kind === 'race'
+      ? [
+          {
+            title: 'Goal time',
+            desc: "Set or clear a goal for race day. Paces don't change.",
+            onSelect: onGoal,
+          },
+        ]
+      : [];
   const options: Option[] = [
     { title: 'Going away', desc: 'Holiday or travel. Eases the days around it.', onSelect: onAway },
     {
@@ -40,6 +51,7 @@ export const AdjustSheet: FC<{
         : { note: 'Only for plans with a goal race.' }),
     },
     ...raceTime,
+    ...goal,
     {
       title: 'Change running days',
       desc: 'Available days, long-run day, runs per week.',

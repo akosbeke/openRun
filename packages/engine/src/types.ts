@@ -14,6 +14,8 @@ export interface RaceResult {
   readonly distanceM: number;
   readonly timeS: number;
   readonly date: IsoDate;
+  // absent: typed in by the runner
+  readonly source?: 'timeTrial' | 'tuneUp';
 }
 export interface Runner {
   readonly level: Level;
@@ -66,6 +68,7 @@ export type PlanRequest =
         readonly distance: Distance;
         readonly elevation: 'flat' | 'rolling' | 'hilly';
         readonly name?: string;
+        readonly goalTimeS?: number;
       };
     })
   | (RequestBase & { readonly kind: 'runWalk' })
@@ -134,6 +137,7 @@ export interface ReasonParams {
   readonly TIME_TRIAL_ESTIMATED_FITNESS: undefined;
   readonly TAPER_WEEK: undefined;
   readonly RACE_DAY: undefined;
+  readonly RACE_FORECAST: { readonly weeks: number };
   readonly LEAD_IN_WEEK: undefined;
   readonly PLAN_SHORT: { readonly weeks: number; readonly recommended: number };
   readonly RESULT_OLD: { readonly days: number };
@@ -249,6 +253,8 @@ export interface RaceSession {
   readonly name: string;
   readonly distanceM: number;
   readonly targetTimeS: number;
+  readonly goalTimeS?: number;
+  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // absent in plans stored before forecasts
   readonly effort: 5;
   readonly why: readonly Reason[];
 }

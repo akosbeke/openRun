@@ -59,7 +59,8 @@ function ownAnswerValid(d: SetupDraft, step: SetupStep): boolean {
       return (
         d.race?.date !== undefined &&
         d.race.distance !== undefined &&
-        d.race.elevation !== undefined
+        d.race.elevation !== undefined &&
+        d.race.goalTimeS !== null
       );
     case 'base':
       return d.base?.ceilingKm !== undefined && d.base.weeks !== undefined;

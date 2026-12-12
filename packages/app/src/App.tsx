@@ -106,7 +106,7 @@ export function App() {
             {UNSAVED_NOTICE}
           </p>
         )}
-        {route.name === 'today' && <Today plan={plan} date={date} go={go} />}
+        {route.name === 'today' && <Today plan={plan} date={date} today={today} go={go} />}
         {route.name === 'plan' && (
           <PlanScreen
             plan={plan}

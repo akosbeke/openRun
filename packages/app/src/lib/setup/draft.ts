@@ -44,6 +44,8 @@ export interface SetupDraft {
     readonly date?: IsoDate;
     readonly distance?: Distance;
     readonly elevation?: 'flat' | 'rolling' | 'hilly';
+    // null: the typed text is not a time, which holds the step back
+    readonly goalTimeS?: number | null;
   };
   readonly base?: { readonly ceilingKm?: number; readonly weeks?: number | 'open' };
   readonly recovery?: { readonly distance?: Distance; readonly date?: IsoDate };
@@ -88,8 +90,13 @@ export function resumeDraft(
   today: IsoDate,
 ): SetupDraft {
   if (stored === undefined) return emptyDraft(mode);
-  const { startDate, ...rest } = stored;
-  return startDate !== undefined && startDate < today ? { ...rest, mode } : { ...stored, mode };
+  const { goalTimeS, ...race } = stored.race ?? {};
+  // A goal time that was not a time is not kept, so the field remounts empty and does not block
+  const withoutBadGoal = goalTimeS === null ? { ...stored, race } : stored;
+  const { startDate, ...rest } = withoutBadGoal;
+  return startDate !== undefined && startDate < today
+    ? { ...rest, mode }
+    : { ...withoutBadGoal, mode };
 }
 
 function need<T>(value: T | undefined, step: SetupStep): T {
@@ -116,10 +123,17 @@ function kindFields(d: SetupDraft, kind: PlanKind): (common: Common) => PlanRequ
       const distance = need(d.race?.distance, 'race');
       const elevation = need(d.race?.elevation, 'race');
       const name = trimmed(d.race?.name);
+      const goalTimeS = d.race?.goalTimeS ?? undefined;
       return (c) => ({
         ...c,
         kind,
-        race: { date, distance, elevation, ...(name !== undefined && { name }) },
+        race: {
+          date,
+          distance,
+          elevation,
+          ...(name !== undefined && { name }),
+          ...(goalTimeS !== undefined && { goalTimeS }),
+        },
       });
     }
     case 'runWalk':
@@ -228,6 +242,7 @@ export function requestToDraft(r: PlanRequest): SetupDraft {
             distance: r.race.distance,
             elevation: r.race.elevation,
             ...(r.race.name !== undefined && { name: r.race.name }),
+            ...(r.race.goalTimeS !== undefined && { goalTimeS: r.race.goalTimeS }),
           },
         };
       case 'runWalk':

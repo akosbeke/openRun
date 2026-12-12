@@ -24,6 +24,16 @@ describe('invalidMessage', () => {
   });
 });
 
+describe('invalidMessage for the goal time', () => {
+  it('names the goal time, not its field', () => {
+    const e = new InvalidRequestError(
+      'race.goalTimeS',
+      'must give a pace from 2:30 to 15:00 per km',
+    );
+    expect(invalidMessage(e)).toBe('Goal time must give a pace from 2:30 to 15:00 per km.');
+  });
+});
+
 describe('engineErrorMessage', () => {
   it('prefers a field message over the generic sentence', () => {
     const e = new InvalidRequestError('trip.end', 'a trip lasts at most 28 days');

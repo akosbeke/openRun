@@ -97,6 +97,8 @@ function Move({
   );
 }
 
+const TIME_TRIAL_M = 5000;
+
 function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
   const { plan } = move;
   const [mode, setMode] = useState<Mode>('outdoor');
@@ -128,6 +130,16 @@ function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
       </section>
       <Why texts={allWhy(run)} />
       <Move session={run} {...move} />
+      {run.templateId === 'time-trial-5k' && (
+        <AddResult
+          distanceM={TIME_TRIAL_M}
+          date={run.date}
+          source="timeTrial"
+          plan={plan}
+          today={move.today}
+          propose={move.propose}
+        />
+      )}
     </Page>
   );
 }
@@ -136,13 +148,19 @@ function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
 const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
 
 function AddResult({
-  race,
+  distanceM,
+  date,
+  source,
   plan,
   today,
   propose,
-}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: TuneUpSession }) {
+}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & {
+  distanceM: number;
+  date: IsoDate;
+  source: 'timeTrial' | 'tuneUp';
+}) {
   const [open, setOpen] = useState(false);
-  if (today < race.date || !RESULT_DISTANCES_M.includes(race.distanceM)) return null;
+  if (today < date || !RESULT_DISTANCES_M.includes(distanceM)) return null;
   return (
     <>
       <button type="button" className="today-link" onClick={() => setOpen(true)}>
@@ -153,7 +171,8 @@ function AddResult({
           plan={plan}
           today={today}
           propose={propose}
-          initial={{ distanceM: race.distanceM, date: race.date }}
+          initial={{ distanceM, date }}
+          source={source}
           onClose={() => setOpen(false)}
         />
       )}
@@ -167,9 +186,11 @@ function RacePage({
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: RaceSession | TuneUpSession }) {
   return (
     <Page session={race}>
-      <RaceSummary plan={move.plan} race={race} />
+      <RaceSummary plan={move.plan} race={race} today={move.today} />
       <Why texts={allWhy(race)} />
-      {race.kind === 'tuneUp' && <AddResult race={race} {...move} />}
+      {race.kind === 'tuneUp' && (
+        <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
+      )}
     </Page>
   );
 }

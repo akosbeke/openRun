@@ -124,6 +124,12 @@ a {
   white-space: nowrap;
 }
 
+.stat-note {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+
 .measure-num {
   font-family: var(--font-num);
 }
@@ -373,6 +379,10 @@ button.plan-plans {
   grid-template-columns: repeat(3, auto);
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.stats-stacked {
+  grid-template-columns: 1fr;
 }
 
 .today-why {

@@ -140,6 +140,21 @@ describe('validateRequest', () => {
     }
   });
 
+  it("keeps a result's time-trial source", () => {
+    const result = { distanceM: 5000, timeS: 1500, date: '2026-11-15', source: 'timeTrial' };
+    const input = mutated((r) => (r.fitness.results = [result]));
+    expect(validateRequest(input).fitness.results).toEqual([result]);
+  });
+
+  it('rejects an unknown result source', () => {
+    const input = mutated((r) => (r.fitness.results[0].source = 'parkrun'));
+    expect(fieldOf(input)).toBe('fitness.results[0].source');
+  });
+
+  it('leaves source out when absent', () => {
+    expect(validateRequest(bench()).fitness.results[0]).not.toHaveProperty('source');
+  });
+
   it('keeps a pinned conversion pace', () => {
     const input = mutated((r) => (r.fitness.conversionPace = 412.5));
     expect(validateRequest(input).fitness.conversionPace).toBe(412.5);

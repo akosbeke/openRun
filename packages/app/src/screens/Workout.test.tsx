@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { easeOff, explain, generatePlan, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
+import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import { strengthItemText } from '../lib/session';
@@ -204,6 +205,14 @@ describe('Workout', () => {
 });
 
 describe('Workout for a tune-up', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-06-01T12:00:00'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const tuned = (distanceM: number, goalTimeS?: number) =>
     withTuneUp(benchmark, {
       date: '2026-12-19',
@@ -244,8 +253,88 @@ describe('Workout for a tune-up', () => {
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
   });
 
+  it('records a tune-up result as a tune-up', () => {
+    const propose = vi.fn();
+    render(
+      <Workout
+        plan={tuned(5000)}
+        date="2026-12-19"
+        id="2026-12-19-tuneUp-1"
+        {...props}
+        today="2026-12-19"
+        propose={propose}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '23:40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
+    const req = proposal.proposed.request;
+    expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('tuneUp');
+  });
+
   it('offers no Add your result for a 1 mile tune-up', () => {
     showTuneUp(tuned(1609.344), '2026-12-20');
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+});
+
+describe('Workout for a time trial', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-06-01T12:00:00'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
+  if (request?.kind !== 'race') throw new Error('benchmark is a race');
+  const plan = generatePlan({ ...request, fitness: { ...request.fitness, results: [] } });
+  const trial = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s): s is RunSession => s.kind === 'run' && s.templateId === 'time-trial-5k');
+  if (!trial) throw new Error('expected a time trial');
+  const showTrial = (today: IsoDate, propose = vi.fn()) =>
+    render(
+      <Workout
+        plan={plan}
+        date={trial.date}
+        id={trial.id}
+        {...props}
+        today={today}
+        propose={propose}
+      />,
+    );
+
+  it('offers Add your result on and after its day, with 5 km and the session date', () => {
+    showTrial(trial.date);
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    expect(screen.getByRole('dialog', { name: 'Update race time' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '5K' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(trial.date);
+  });
+
+  it('offers no Add your result before its day', () => {
+    const before = new Date(`${trial.date}T00:00:00Z`);
+    before.setUTCDate(before.getUTCDate() - 1);
+    showTrial(before.toISOString().slice(0, 10));
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('offers no Add your result on other runs', () => {
+    render(<Workout plan={benchmark} date="2026-12-12" id="2026-12-12-run-1" {...props} />);
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('records the result as a time trial', () => {
+    const propose = vi.fn();
+    showTrial(trial.date, propose);
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '23:40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
+    const req = proposal.proposed.request;
+    expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('timeTrial');
   });
 });

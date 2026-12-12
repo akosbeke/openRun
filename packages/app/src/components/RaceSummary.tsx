@@ -1,21 +1,60 @@
-import type { Plan, RaceSession, TuneUpSession } from '@openrun/engine';
-import { formatKm, formatRaceTime } from '../lib/format';
+import type { IsoDate, Plan, RaceSession, TuneUpSession } from '@openrun/engine';
+import { formatKm, formatRaceRange, formatRaceTime } from '../lib/format';
+import { fitnessSourceLines } from '../lib/raceStats';
 import { raceTitle, tuneUpTarget } from '../lib/session';
 import { StatBlock } from './StatBlock';
 
-export function RaceSummary({ plan, race }: { plan: Plan; race: RaceSession | TuneUpSession }) {
+export function RaceFigures({
+  plan,
+  race,
+  today,
+}: {
+  plan: Plan;
+  race: RaceSession;
+  today: IsoDate;
+}) {
+  return (
+    <>
+      {race.forecast && (
+        <StatBlock
+          label="Estimated finish"
+          value={formatRaceRange(race.forecast.fastS, race.forecast.slowS)}
+        />
+      )}
+      <StatBlock
+        label="Fitness today"
+        value={formatRaceTime(race.targetTimeS)}
+        note={fitnessSourceLines(plan, today)}
+      />
+      {race.goalTimeS !== undefined && (
+        <StatBlock label="Your goal" value={formatRaceTime(race.goalTimeS)} />
+      )}
+    </>
+  );
+}
+
+export function RaceSummary({
+  plan,
+  race,
+  today,
+}: {
+  plan: Plan;
+  race: RaceSession | TuneUpSession;
+  today: IsoDate;
+}) {
   const fallback = race.name || `${formatKm(race.distanceM)} race`;
   const title = race.kind === 'race' ? raceTitle(plan, fallback) : fallback;
   return (
     <>
       {race.kind === 'tuneUp' && <p className="label">Tune-up</p>}
       <h1 className="display">{title}</h1>
-      <div className="stats">
+      <div className={race.kind === 'race' ? 'stats stats-stacked' : 'stats'}>
         <StatBlock label="Distance" value={formatKm(race.distanceM)} />
-        <StatBlock
-          label="Target"
-          value={race.kind === 'tuneUp' ? tuneUpTarget(race) : formatRaceTime(race.targetTimeS)}
-        />
+        {race.kind === 'tuneUp' ? (
+          <StatBlock label="Target" value={tuneUpTarget(race)} />
+        ) : (
+          <RaceFigures plan={plan} race={race} today={today} />
+        )}
       </div>
     </>
   );

@@ -1,10 +1,11 @@
 import { checkPlan, PLAN_WIDE } from './checks.js';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
+import { raceForecast } from './forecast.js';
 import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
 import { isEarlyWeekRace, nearestStandard, planCalendar, racePhases } from './phases.js';
-import { buildProfile } from './profile.js';
+import { buildProfile, fitnessBasis } from './profile.js';
 import { inWeek } from './reasons.js';
 import {
   easyWalkSession,
@@ -629,15 +630,28 @@ export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
   if (profile.vdot === undefined) {
     throw new PlanInvariantError('raceDay', PLAN_WIDE, 'a race plan needs a predicted race time');
   }
+  // Predicting first names the race distance when it has no time at this fitness
+  const targetTimeS = Math.round(predictedRaceS(profile.vdot, distanceM));
+  const basisDate = fitnessBasis(req)?.date ?? req.startDate;
+  const { fastS, slowS, weeks } = raceForecast({
+    vdot: profile.vdot,
+    estimated: profile.vdotEstimated,
+    level: req.runner.level,
+    basisDate,
+    raceDate: req.race.date,
+    distanceM,
+  });
   return {
     kind: 'race',
     id: sessionId(req.race.date, 'race', 1),
     date: req.race.date,
     name: req.race.name ?? raceName(req.race.distance),
     distanceM,
-    targetTimeS: Math.round(predictedRaceS(profile.vdot, distanceM)),
+    targetTimeS,
+    ...(req.race.goalTimeS !== undefined && { goalTimeS: req.race.goalTimeS }),
+    forecast: { fastS, slowS },
     effort: 5,
-    why: [{ code: 'RACE_DAY' }],
+    why: [{ code: 'RACE_DAY' }, { code: 'RACE_FORECAST', params: { weeks } }],
   };
 }
 

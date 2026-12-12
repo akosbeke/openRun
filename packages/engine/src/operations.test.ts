@@ -325,6 +325,15 @@ describe('recalibrate', () => {
     expect(from(again)).toEqual(from(proposed));
   });
 
+  it('records a time-trial result as such', () => {
+    const { proposed: p } = recalibrate(
+      benchPlan,
+      { ...result, source: 'timeTrial' },
+      '2026-12-17',
+    );
+    expect(p.request.fitness.results[0]?.source).toBe('timeTrial');
+  });
+
   it('chains a second recalibration on the proposed plan', () => {
     const second = recalibrate(proposed, { distanceM: 5000, timeS: 1380, date: '2027-01-07' });
     expect(second.proposed.profile.conversionPace).toBe(benchPlan.profile.conversionPace);

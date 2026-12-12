@@ -20,7 +20,7 @@ const benchmark = fixturePlans.benchmark;
 
 const show = (date: IsoDate, plan: Plan = benchmark) => {
   const go = vi.fn();
-  render(<Today plan={plan} date={date} go={go} />);
+  render(<Today plan={plan} date={date} today={date} go={go} />);
   return go;
 };
 
@@ -139,13 +139,25 @@ describe('Today', () => {
     );
   });
 
+  it('judges the time-trial line against the real today, not the viewed date', () => {
+    const trial = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k');
+    const race = raceSession(benchmark);
+    if (!trial || !race) throw new Error('expected a time trial and a race');
+    render(<Today plan={benchmark} date={race.date} today={trial.date} go={vi.fn()} />);
+    expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
+  });
+
   it('shows a race name that looks like HTML as literal text', () => {
     const request = benchmark.request;
     if (request.kind !== 'race') throw new Error('benchmark is a race');
     const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    const { container } = render(<Today plan={plan} date={race.date} go={vi.fn()} />);
+    const { container } = render(
+      <Today plan={plan} date={race.date} today={race.date} go={vi.fn()} />,
+    );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
     expect(container.querySelector('b')).toBeNull();
   });
@@ -164,7 +176,9 @@ describe('Today', () => {
     const go = show('2026-11-26');
     fireEvent.click(screen.getByRole('button', { name: 'Race day' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, '2027-01-24');
-    render(<Today plan={fixturePlans.baseOpenEnded} date="2026-12-15" go={vi.fn()} />);
+    render(
+      <Today plan={fixturePlans.baseOpenEnded} date="2026-12-15" today="2026-12-15" go={vi.fn()} />,
+    );
     expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
   });
 

@@ -57,4 +57,39 @@ describe('RaceStep', () => {
     expect(draft().race?.name).toBe('<b>x</b>');
     expect(document.querySelector('b')).toBeNull();
   });
+
+  it('stores a goal time typed in setup as seconds', () => {
+    const { draft } = renderStep('race', {
+      kind: 'race',
+      race: { date: '2027-03-06', distance: '10k', elevation: 'flat' },
+    });
+    type('Goal time (optional)', '50:00');
+    expect(draft().race?.goalTimeS).toBe(3000);
+    expect(isDisabled(continueButton())).toBe(false);
+    type('Goal time (optional)', '');
+    expect(draft().race).not.toHaveProperty('goalTimeS');
+  });
+
+  it('shows the hint and blocks Continue for a goal time that is not a time', () => {
+    renderStep('race', {
+      kind: 'race',
+      race: { date: '2027-03-06', distance: '10k', elevation: 'flat' },
+    });
+    type('Goal time (optional)', 'fast');
+    expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
+    expect(isDisabled(continueButton())).toBe(true);
+    type('Goal time (optional)', '50:00');
+    expect(screen.queryByText('Write the time as 22:30 or 1:05:00.')).toBeNull();
+    expect(isDisabled(continueButton())).toBe(false);
+  });
+
+  it('says the goal is a race-day target that leaves paces alone', () => {
+    renderStep('race', { kind: 'race' });
+    expect(screen.getByText("Your target for race day. Paces don't change.")).toBeTruthy();
+  });
+
+  it('shows a stored goal time', () => {
+    renderStep('race', { kind: 'race', race: { goalTimeS: 3000 } });
+    expect((screen.getByLabelText('Goal time (optional)') as HTMLInputElement).value).toBe('50:00');
+  });
 });

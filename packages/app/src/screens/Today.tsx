@@ -62,14 +62,16 @@ function RaceDay({
   plan,
   race,
   date,
+  today,
 }: {
   plan: Plan;
   race: RaceSession | TuneUpSession;
   date: IsoDate;
+  today: IsoDate;
 }) {
   return (
     <section className="today-day">
-      <RaceSummary plan={plan} race={race} />
+      <RaceSummary plan={plan} race={race} today={today} />
       <a className="today-link" href={toHash({ name: 'workout', id: race.id }, date)}>
         Full details
       </a>
@@ -100,7 +102,7 @@ function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
   );
 }
 
-function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
+function DayContent({ plan, date, today }: { plan: Plan; date: IsoDate; today: IsoDate }) {
   const sessions = sessionsOn(plan, date);
   const strength = sessions.filter(isStrength);
   const main = sessions.find((s) => s.kind !== 'strength');
@@ -109,7 +111,7 @@ function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
     <>
       {main?.kind === 'run' && <RunDay plan={plan} run={main} date={date} />}
       {(main?.kind === 'race' || main?.kind === 'tuneUp') && (
-        <RaceDay plan={plan} race={main} date={date} />
+        <RaceDay plan={plan} race={main} date={date} today={today} />
       )}
       {!main && firstStrength && <h1 className="display">{headline(firstStrength)}</h1>}
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
@@ -125,7 +127,12 @@ function DayContent({ plan, date }: { plan: Plan; date: IsoDate }) {
   );
 }
 
-export const Today: FC<{ plan: Plan; date: IsoDate; go: Go }> = ({ plan, date, go }) => {
+export const Today: FC<{ plan: Plan; date: IsoDate; today: IsoDate; go: Go }> = ({
+  plan,
+  date,
+  today,
+  go,
+}) => {
   const { start, end } = planRange(plan);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -173,7 +180,7 @@ export const Today: FC<{ plan: Plan; date: IsoDate; go: Go }> = ({ plan, date, g
           </button>
         </section>
       ) : (
-        <DayContent plan={plan} date={date} />
+        <DayContent plan={plan} date={date} today={today} />
       )}
     </div>
   );

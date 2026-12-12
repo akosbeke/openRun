@@ -14,6 +14,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TIME_TRIAL_ESTIMATED_FITNESS: { code: 'TIME_TRIAL_ESTIMATED_FITNESS' },
   TAPER_WEEK: { code: 'TAPER_WEEK' },
   RACE_DAY: { code: 'RACE_DAY' },
+  RACE_FORECAST: { code: 'RACE_FORECAST', params: { weeks: 12 } },
   LEAD_IN_WEEK: { code: 'LEAD_IN_WEEK' },
   PLAN_SHORT: { code: 'PLAN_SHORT', params: { weeks: 5, recommended: 6 } },
   RESULT_OLD: { code: 'RESULT_OLD', params: { days: 100 } },
@@ -73,6 +74,12 @@ describe('explain', () => {
     expect(text.trim().length).toBeGreaterThan(0);
     expect(text).not.toMatch(/[{}]/);
     expect(text).not.toContain('undefined');
+  });
+
+  it('words the forecast span in singular and plural weeks', () => {
+    const forecast = (weeks: number) => explain({ code: 'RACE_FORECAST', params: { weeks } });
+    expect(forecast(1)).toContain('over 1 week of training');
+    expect(forecast(12)).toContain('over 12 weeks of training');
   });
 
   it('words the tune-up reasons', () => {
