@@ -12,6 +12,7 @@
     "build": "npm run build --workspaces",
     "dev": "npm run dev -w @openrun/app",
     "e2e": "npm run e2e -w @openrun/app",
-    "preview": "npm run build -w @openrun/engine && node packages/engine/dist/cli/preview.js"
+    "preview": "npm run build -w @openrun/engine && node packages/engine/dist/cli/preview.js",
+    "ios:sync": "npm run build -w @openrun/engine && npm run ios:sync -w @openrun/app"
   }
 }

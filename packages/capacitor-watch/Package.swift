@@ -10,13 +10,13 @@ let package = Package(
             targets: ["OpenrunCapacitorWatch"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor.git", from: "9.2.0")
+        .package(name: "capacitor-ios", path: "../app/ios/App/CapApp-SPM/symlinks/capacitor-ios")
     ],
     targets: [
         .target(
             name: "OpenrunCapacitorWatch",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor")
+                .product(name: "Capacitor", package: "capacitor-ios")
             ],
             path: "ios/Sources/OpenrunCapacitorWatch"),
         .testTarget(
