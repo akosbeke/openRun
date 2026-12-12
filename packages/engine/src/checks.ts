@@ -1,6 +1,7 @@
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
+import { checkLog } from './log.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays } from './records.js';
 import { sessionId } from './steps.js';
@@ -58,6 +59,7 @@ export const RULES = [
   'recoveryEffort',
   'adjustment',
   'records',
+  'log',
 ] as const;
 export type Rule = (typeof RULES)[number];
 
@@ -146,6 +148,15 @@ const checkRecordsRule: Check = (plan) => {
     checkRecords(plan);
   } catch (e) {
     if (e instanceof InvalidRequestError) fail('records', PLAN_WIDE, `${e.field} ${e.message}`);
+    throw e;
+  }
+};
+
+const checkLogRule: Check = (plan) => {
+  try {
+    checkLog(plan);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) fail('log', PLAN_WIDE, `${e.field} ${e.message}`);
     throw e;
   }
 };
@@ -587,6 +598,7 @@ const checkHardStepTargets: Check = (plan) => {
 const CHECKS: Record<Rule, Check> = {
   adjustment: checkAdjustment,
   records: checkRecordsRule,
+  log: checkLogRule,
   dates: checkDates,
   phaseTiling: checkPhaseTiling,
   plannedDuration: checkPlannedDuration,

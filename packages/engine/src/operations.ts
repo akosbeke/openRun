@@ -5,6 +5,7 @@ import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.j
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
+import { carryLog, logFor, pruneLog } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
@@ -70,7 +71,8 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
   };
 }
 
-export function checkedProposal(plan: Plan, proposed: Plan): Proposal {
+export function checkedProposal(plan: Plan, changed: Plan): Proposal {
+  const proposed = pruneLog(changed);
   checkPlan(proposed);
   const before = planWarnings(plan);
   const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
@@ -329,13 +331,16 @@ export function regenerateFrom(
     }
     return p;
   }, spliced);
-  const result: Plan = {
-    ...replayed,
-    ...(plan.adjustments && { adjustments: plan.adjustments }),
-    ...(replayed.nextPlan && {
-      nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
-    }),
-  };
+  const result = carryLog(
+    {
+      ...replayed,
+      ...(plan.adjustments && { adjustments: plan.adjustments }),
+      ...(replayed.nextPlan && {
+        nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
+      }),
+    },
+    plan,
+  );
   checkPlan(result);
   return result;
 }
@@ -500,6 +505,9 @@ export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Pro
     throw new InvalidRequestError('sessionId', 'a tune-up race cannot move');
   }
   if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
+  if (logFor(plan, sessionId)) {
+    throw new InvalidRequestError('sessionId', 'a logged session cannot move');
+  }
   if (toDate === session.date) {
     throw new InvalidRequestError('toDate', 'is where the session already is');
   }

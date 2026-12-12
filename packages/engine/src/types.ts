@@ -328,6 +328,23 @@ export interface Plan {
   readonly openEnded: boolean;
   readonly nextPlan?: PlanRequest;
   readonly adjustments?: readonly PlanRecord[];
+  readonly log?: readonly SessionLog[]; // sorted by date, then by sessionId
+  readonly paceDismissed?: string; // id of a logged session
+}
+export type SkipReason = 'ill' | 'injured' | 'noTime' | 'other';
+export interface SessionLog {
+  readonly sessionId: string;
+  readonly date: IsoDate;
+  readonly status: 'done' | 'skipped';
+  readonly skipReason?: SkipReason; // only when skipped
+  readonly where?: 'treadmill' | 'outdoors'; // only when done
+  readonly effort?: number; // RPE 1-10
+  readonly repKph?: readonly number[]; // treadmill only: one per paced rep
+}
+export interface PacedRep {
+  readonly goal: StepGoal;
+  readonly band: { readonly minKph: number; readonly maxKph: number };
+  readonly plannedKph: number;
 }
 export interface PlanDiff {
   readonly days: readonly {
