@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createFileStorage, type FileBackend } from './fileStorage';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { capacitorBackend, createFileStorage, type FileBackend } from './fileStorage';
+
+const fs = vi.hoisted(() => ({ readdir: vi.fn(), mkdir: vi.fn() }));
+vi.mock('@capacitor/filesystem', () => ({
+  Directory: { Library: 'LIBRARY' },
+  Encoding: { UTF8: 'utf8' },
+  Filesystem: fs,
+}));
+
+const codedError = (code: string) => Object.assign(new Error(code), { code });
 
 function fakeBackend(initial: Record<string, string> = {}) {
   const files = new Map(Object.entries(initial));
@@ -58,34 +67,48 @@ describe('file storage', () => {
     await vi.waitFor(() => expect(files.has('k.json')).toBe(false));
   });
 
-  it('starts empty and keeps working when listing files fails', async () => {
-    const { files, backend } = fakeBackend();
+  it('goes read-only when listing files fails, so no save overwrites unread data', async () => {
+    const { files, backend } = fakeBackend({ 'openrun.plan.json': 'saved' });
     backend.list = async () => {
       throw new Error('no folder');
     };
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const write = vi.spyOn(backend, 'write');
+    const remove = vi.spyOn(backend, 'remove');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const storage = await createFileStorage(backend);
-    expect(storage.getItem('k')).toBeNull();
-    storage.setItem('k', 'v');
-    expect(storage.getItem('k')).toBe('v');
-    await vi.waitFor(() => expect(files.get('k.json')).toBe('v'));
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(storage.getItem('openrun.plan')).toBeNull();
+    expect(storage.setItem('openrun.plan', 'new')).toBe(false);
+    expect(storage.removeItem('openrun.plan')).toBe(false);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(write).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(files.get('openrun.plan.json')).toBe('saved');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
-  it('skips a file that cannot be read and loads the others', async () => {
-    const { backend } = fakeBackend({ 'bad.json': 'x', 'good.json': 'y' });
+  it('goes read-only when a file cannot be read and still serves the others', async () => {
+    const { files, backend } = fakeBackend({ 'bad.json': 'x', 'good.json': 'y' });
     const read = backend.read;
     backend.read = async (name) => {
       if (name === 'bad.json') throw new Error('corrupt');
       return read(name);
     };
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const write = vi.spyOn(backend, 'write');
+    const remove = vi.spyOn(backend, 'remove');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const storage = await createFileStorage(backend);
     expect(storage.getItem('bad')).toBeNull();
     expect(storage.getItem('good')).toBe('y');
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(storage.setItem('bad', 'new')).toBe(false);
+    expect(storage.removeItem('good')).toBe(false);
+    expect(storage.getItem('good')).toBe('y');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(write).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(files.get('bad.json')).toBe('x');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it('reports no write error when removing a key that has no file', async () => {
@@ -116,5 +139,33 @@ describe('file storage', () => {
     storage.setItem('k', 'second');
     await vi.waitFor(() => expect(files.get('k.json')).toBe('second'));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('capacitorBackend list', () => {
+  afterEach(() => vi.resetAllMocks());
+
+  it('lists an existing folder without creating it', async () => {
+    fs.readdir.mockResolvedValue({ files: [{ name: 'openrun.plan.json' }] });
+    expect(await capacitorBackend().list()).toEqual(['openrun.plan.json']);
+    expect(fs.mkdir).not.toHaveBeenCalled();
+  });
+
+  it('creates a missing folder and lists nothing', async () => {
+    fs.readdir.mockRejectedValue(codedError('OS-PLUG-FILE-0008'));
+    fs.mkdir.mockResolvedValue(undefined);
+    expect(await capacitorBackend().list()).toEqual([]);
+    expect(fs.mkdir).toHaveBeenCalledWith({
+      path: 'openrun',
+      directory: 'LIBRARY',
+      recursive: true,
+    });
+  });
+
+  it('rethrows any other error from reading the folder', async () => {
+    const failure = codedError('OS-PLUG-FILE-0005');
+    fs.readdir.mockRejectedValue(failure);
+    await expect(capacitorBackend().list()).rejects.toBe(failure);
+    expect(fs.mkdir).not.toHaveBeenCalled();
   });
 });

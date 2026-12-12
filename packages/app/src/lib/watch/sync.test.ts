@@ -68,14 +68,26 @@ describe('createWatchSync', () => {
   it('records each scheduled plan id with the workout sent', async () => {
     const { watch, stored } = setup();
     await watch.sync(plan, TODAY, []);
-    await watch.sync(plan, TODAY, []);
     const sent = watchSchedule(plan, TODAY, []);
     const record = stored(SENT_KEY) as Record<string, { sessionId: string; workout: WatchWorkout }>;
-    expect(Object.keys(record)).toHaveLength(sent.length * 2);
+    expect(Object.keys(record)).toHaveLength(sent.length);
     sent.forEach((workout, i) => {
       expect(record[`p${i}`]).toEqual({ sessionId: workout.sessionId, workout });
-      expect(record[`p${i + sent.length}`]).toEqual({ sessionId: workout.sessionId, workout });
     });
+  });
+
+  it('drops future workouts a later sync replaced and keeps those up to today', async () => {
+    const { watch, stored } = setup();
+    await watch.sync(plan, TODAY, []);
+    await watch.sync(plan, TODAY, []);
+    const sent = watchSchedule(plan, TODAY, []);
+    expect(sent.some((w) => w.date === TODAY)).toBe(true);
+    expect(sent.some((w) => w.date > TODAY)).toBe(true);
+
+    const record = stored(SENT_KEY) as Record<string, { sessionId: string; workout: WatchWorkout }>;
+    const kept = sent.flatMap((workout, i) => (workout.date <= TODAY ? [`p${i}`] : []));
+    const second = sent.map((_, i) => `p${i + sent.length}`);
+    expect(Object.keys(record).sort()).toEqual([...kept, ...second].sort());
   });
 
   it('a moved session is sent once, on its new date', async () => {

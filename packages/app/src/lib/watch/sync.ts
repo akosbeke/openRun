@@ -47,12 +47,17 @@ function loadSent(storage: Storage): Sent {
   return {};
 }
 
+// replaceAll just removed every future workout from the watch, so only those up to today
+// can still be recorded
 function recordSent(
   storage: Storage,
+  today: IsoDate,
   scheduled: readonly ScheduledWorkout[],
   workouts: readonly WatchWorkout[],
 ): void {
-  const sent = loadSent(storage);
+  const sent: Sent = Object.fromEntries(
+    Object.entries(loadSent(storage)).filter(([, { workout }]) => workout.date <= today),
+  );
   for (const { sessionId, planId } of scheduled) {
     const workout = workouts.find((w) => w.sessionId === sessionId);
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
@@ -77,7 +82,7 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin.replaceAll({ workouts }).then(
       ({ scheduled }) => {
-        recordSent(storage, scheduled, workouts);
+        recordSent(storage, today, scheduled, workouts);
         return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
       },
       (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),

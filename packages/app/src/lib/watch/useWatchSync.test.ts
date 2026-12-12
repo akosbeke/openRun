@@ -109,6 +109,17 @@ describe('useWatchSync', () => {
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
+  it('stores the unsupported result once however often it checks', async () => {
+    plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    const setItem = vi.spyOn(localStorage, 'setItem');
+    renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(setItem.mock.calls.filter(([key]) => key === SYNC_KEY)).toHaveLength(1);
+  });
+
   it('shows a sync that throws as failed and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });

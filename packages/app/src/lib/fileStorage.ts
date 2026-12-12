@@ -23,11 +23,18 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
   const queues = new Map<string, Promise<void>>();
   const listeners = new Set<(e: unknown) => void>();
 
+  // Never write over files we could not read: a save would replace data the user still has
+  let readOnly = false;
+  const loadFailed = (message: string, e: unknown) => {
+    readOnly = true;
+    console.error(`${message}; changes will not be saved.`, e);
+  };
+
   let names: string[] = [];
   try {
     names = await backend.list();
   } catch (e) {
-    console.warn('Could not list stored files; starting empty.', e);
+    loadFailed('Could not list stored files', e);
   }
   await Promise.all(
     names
@@ -37,7 +44,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
           const data = await backend.read(name);
           if (data !== undefined) items.set(name.slice(0, -EXTENSION.length), data);
         } catch (e) {
-          console.warn(`Could not read stored file ${name}; skipping it.`, e);
+          loadFailed(`Could not read stored file ${name}`, e);
         }
       }),
   );
@@ -53,11 +60,13 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
   return {
     getItem: (key) => items.get(key) ?? null,
     setItem(key, value) {
+      if (readOnly) return false;
       items.set(key, value);
       enqueue(key, () => backend.write(fileName(key), value));
       return true;
     },
     removeItem(key) {
+      if (readOnly) return false;
       if (items.delete(key)) enqueue(key, () => backend.remove(fileName(key)));
       return true;
     },
@@ -101,10 +110,16 @@ export function capacitorBackend(): FileBackend {
         if (!isNotFound(e)) throw e;
       }
     },
+    // mkdir only when the folder is missing: iOS rejects it for an existing folder
     async list() {
-      await Filesystem.mkdir({ path: FOLDER, directory: Directory.Library, recursive: true });
-      const { files } = await Filesystem.readdir({ path: FOLDER, directory: Directory.Library });
-      return files.map((file) => file.name);
+      try {
+        const { files } = await Filesystem.readdir({ path: FOLDER, directory: Directory.Library });
+        return files.map((file) => file.name);
+      } catch (e) {
+        if (!isNotFound(e)) throw e;
+        await Filesystem.mkdir({ path: FOLDER, directory: Directory.Library, recursive: true });
+        return [];
+      }
     },
   };
 }

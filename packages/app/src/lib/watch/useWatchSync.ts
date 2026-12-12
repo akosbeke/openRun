@@ -32,10 +32,18 @@ export function useWatchSync(
     if (!isOff()) setState(next);
   }, []);
 
+  // The last result stored, so an unchanged failure is not written again on every check
+  const saved = useRef<SyncResult | undefined>(undefined);
+
   const fail = useCallback(
     (error: WatchErrorCode) => {
+      const last = saved.current;
+      if (last !== undefined && 'error' in last && last.error === error) {
+        return show({ kind: 'synced', result: last });
+      }
       const result: SyncResult = { at: new Date().toISOString(), error };
       saveSyncResult(readWriteStorage, result);
+      saved.current = result;
       show({ kind: 'synced', result });
     },
     [show],
@@ -51,7 +59,10 @@ export function useWatchSync(
       const { plan, indoor } = latest.current;
       if (plan === undefined) return;
       const result = await watch.sync(plan, localToday(new Date()), indoor);
-      if (result) show({ kind: 'synced', result });
+      if (result) {
+        saved.current = result;
+        show({ kind: 'synced', result });
+      }
     },
     [watch, show, fail],
   );
