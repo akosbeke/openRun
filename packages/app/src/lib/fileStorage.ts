@@ -58,8 +58,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
       return true;
     },
     removeItem(key) {
-      items.delete(key);
-      enqueue(key, () => backend.remove(fileName(key)));
+      if (items.delete(key)) enqueue(key, () => backend.remove(fileName(key)));
       return true;
     },
     onWriteError(listener) {
@@ -70,6 +69,9 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
 }
 
 const FOLDER = 'openrun';
+const FILE_NOT_FOUND = 'OS-PLUG-FILE-0008';
+const isNotFound = (e: unknown) =>
+  typeof e === 'object' && e !== null && 'code' in e && e.code === FILE_NOT_FOUND;
 
 export function capacitorBackend(): FileBackend {
   const path = (name: string) => `${FOLDER}/${name}`;
@@ -93,7 +95,11 @@ export function capacitorBackend(): FileBackend {
       });
     },
     async remove(name) {
-      await Filesystem.deleteFile({ path: path(name), directory: Directory.Library });
+      try {
+        await Filesystem.deleteFile({ path: path(name), directory: Directory.Library });
+      } catch (e) {
+        if (!isNotFound(e)) throw e;
+      }
     },
     async list() {
       await Filesystem.mkdir({ path: FOLDER, directory: Directory.Library, recursive: true });

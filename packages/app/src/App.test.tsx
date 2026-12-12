@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -8,6 +8,15 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { writeStorage } from './lib/storage';
+
+const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
+vi.mock('./lib/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/storage')>()),
+  onStorageWriteError: (listener: () => void) => {
+    writeErrorListeners.add(listener);
+    return () => void writeErrorListeners.delete(listener);
+  },
+}));
 import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -617,6 +626,21 @@ describe('App', () => {
     await moveTo(/^Sunday/);
     expect(window.location.hash).toBe('#/workout/2026-12-27-run-1?date=2026-12-11');
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('keeps the unsaved notice after a late write failure, even when a later save succeeds', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    act(() => writeErrorListeners.forEach((listener) => listener()));
+    expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
+
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
+    expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
   });
 
   it.each([

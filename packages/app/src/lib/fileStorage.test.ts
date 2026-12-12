@@ -87,4 +87,34 @@ describe('file storage', () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('reports no write error when removing a key that has no file', async () => {
+    const { files, backend } = fakeBackend();
+    backend.remove = async (name) => {
+      if (!files.has(name)) throw new Error('File does not exist.');
+    };
+    const storage = await createFileStorage(backend);
+    const listener = vi.fn();
+    storage.onWriteError(listener);
+    expect(storage.removeItem('never-saved')).toBe(true);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('keeps writing after a failed write', async () => {
+    const { files, backend } = fakeBackend();
+    const write = backend.write;
+    let calls = 0;
+    backend.write = async (name, data) => {
+      if (calls++ === 0) throw new Error('disk full');
+      return write(name, data);
+    };
+    const storage = await createFileStorage(backend);
+    const listener = vi.fn();
+    storage.onWriteError(listener);
+    storage.setItem('k', 'first');
+    storage.setItem('k', 'second');
+    await vi.waitFor(() => expect(files.get('k.json')).toBe('second'));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });

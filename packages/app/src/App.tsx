@@ -47,11 +47,13 @@ export function App() {
   const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
   const [pending, setPending] = useState<Pending>();
   const [unsaved, setUnsaved] = useState(false);
+  // A write that failed after store() returned; stays until relaunch
+  const [writeFailed, setWriteFailed] = useState(false);
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
 
-  useEffect(() => onStorageWriteError(() => setUnsaved(true)), []);
+  useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
   useEffect(() => {
     if (needsSetup) window.location.replace('#/setup/kind');
@@ -112,7 +114,7 @@ export function App() {
   return (
     <>
       <main className="shell">
-        {unsaved && (
+        {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
             {UNSAVED_NOTICE}
           </p>
