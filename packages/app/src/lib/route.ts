@@ -7,6 +7,7 @@ export type Route =
   | { name: 'today' }
   | { name: 'plan' }
   | { name: 'plans' }
+  | { name: 'insights' }
   | { name: 'workout'; id: string }
   | { name: 'setup'; step: SetupStep };
 
@@ -18,6 +19,7 @@ const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly stri
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
   if (path === '/plans') return { name: 'plans' };
+  if (path === '/insights') return { name: 'insights' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
     const step = path.slice(SETUP_PREFIX.length + 1);
     return { name: 'setup', step: isSetupStep(step) ? step : 'kind' };

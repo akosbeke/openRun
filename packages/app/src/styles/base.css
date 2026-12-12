@@ -415,6 +415,35 @@ button.plan-plans {
   cursor: pointer;
 }
 
+.pace-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.pace-suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pace-suggestion-review {
+  height: 40px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
 .plan {
   display: flex;
   flex-direction: column;

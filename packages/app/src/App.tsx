@@ -114,7 +114,10 @@ export function App() {
             {UNSAVED_NOTICE}
           </p>
         )}
-        {route.name === 'today' && <Today plan={plan} date={date} today={today} go={go} />}
+        {/* The insights route shows Today until its page exists */}
+        {(route.name === 'today' || route.name === 'insights') && (
+          <Today plan={plan} date={date} today={today} go={go} propose={propose} update={update} />
+        )}
         {route.name === 'plan' && (
           <PlanScreen
             plan={plan}

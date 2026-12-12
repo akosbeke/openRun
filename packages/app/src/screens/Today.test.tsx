@@ -13,36 +13,27 @@ import {
 import { formatRaceTime } from '../lib/format';
 import { headline, strengthItemText } from '../lib/session';
 import { toHash } from '../lib/route';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
 
 const benchmark = fixturePlans.benchmark;
 
 const show = (date: IsoDate, plan: Plan = benchmark) => {
   const go = vi.fn();
-  render(<Today plan={plan} date={date} today={date} go={go} />);
+  render(<Today plan={plan} date={date} today={date} go={go} propose={vi.fn()} update={vi.fn()} />);
   return go;
 };
 
 describe('Today on a tune-up day', () => {
-  const tuneUp: TuneUpSession = {
-    kind: 'tuneUp',
-    id: '2026-11-28-tuneUp-1',
-    date: '2026-11-28',
-    name: 'Parkrun',
-    distanceM: 5000,
-    targetTimeS: 1500,
-    goal: false,
-    effort: 5,
-    why: [],
-  };
-  const tuned: Plan = {
-    ...benchmark,
-    weeks: benchmark.weeks.map((w) => ({
-      ...w,
-      sessions: w.sessions.map((s) => (s.date === tuneUp.date && s.kind === 'run' ? tuneUp : s)),
-    })),
-  };
+  const tuned = withTuneUp(
+    benchmark,
+    { date: '2026-11-28', distanceM: 5000, name: 'Parkrun' },
+    '2026-11-23',
+  );
+  const tuneUp = sessionsOn(tuned, '2026-11-28').find(
+    (s): s is TuneUpSession => s.kind === 'tuneUp',
+  );
+  if (!tuneUp) throw new Error('expected a tune-up on 2026-11-28');
 
   it('shows the tune-up like a race, with a link to its details', () => {
     show('2026-11-28', tuned);
@@ -50,7 +41,7 @@ describe('Today on a tune-up day', () => {
     expect(screen.getByText('Tune-up')).toBeTruthy();
     expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance5 km');
     expect(screen.getByText('Predicted').parentElement?.textContent).toBe(
-      `Predicted ${formatRaceTime(1500)}`,
+      `Predicted ${formatRaceTime(tuneUp.targetTimeS)}`,
     );
     const link = screen.getByRole('link', { name: 'Full details' });
     expect(link.getAttribute('href')).toBe(
@@ -67,6 +58,28 @@ describe('Today on a tune-up day', () => {
 });
 
 describe('Today', () => {
+  it('shows a pace suggestion above the day content', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
+    render(
+      <Today
+        plan={plan}
+        date={today}
+        today={today}
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+      />,
+    );
+    const card = screen.getByText(/^Your last sessions look easier than planned\./);
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(card.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no pace suggestion without logged sessions', () => {
+    show('2026-11-26');
+    expect(screen.queryByText(/^Your last sessions/)).toBeNull();
+  });
+
   it('shows a run day with its pace, a link to the workout and the strength below', () => {
     show('2026-11-26');
     const run = sessionsOn(benchmark, '2026-11-26').find((s) => s.kind === 'run');
@@ -145,7 +158,16 @@ describe('Today', () => {
       .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k');
     const race = raceSession(benchmark);
     if (!trial || !race) throw new Error('expected a time trial and a race');
-    render(<Today plan={benchmark} date={race.date} today={trial.date} go={vi.fn()} />);
+    render(
+      <Today
+        plan={benchmark}
+        date={race.date}
+        today={trial.date}
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+      />,
+    );
     expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
   });
 
@@ -156,7 +178,14 @@ describe('Today', () => {
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
     const { container } = render(
-      <Today plan={plan} date={race.date} today={race.date} go={vi.fn()} />,
+      <Today
+        plan={plan}
+        date={race.date}
+        today={race.date}
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+      />,
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
     expect(container.querySelector('b')).toBeNull();
@@ -177,7 +206,14 @@ describe('Today', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Race day' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, '2027-01-24');
     render(
-      <Today plan={fixturePlans.baseOpenEnded} date="2026-12-15" today="2026-12-15" go={vi.fn()} />,
+      <Today
+        plan={fixturePlans.baseOpenEnded}
+        date="2026-12-15"
+        today="2026-12-15"
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+      />,
     );
     expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
   });
