@@ -159,6 +159,8 @@ describe('logSession', () => {
       reject(outdoorReps([2.9, ...reps.slice(1)]), 'entry.repKph[0]');
       reject(outdoorReps([12.05, ...reps.slice(1)]), 'entry.repKph[0]');
     });
+    it('rep speeds without a place on a done counted run', () =>
+      reject({ sessionId: run.id, date: run.date, status: 'done', repKph: reps }, 'entry.where'));
     it('repKph on an outdoor log of an uncounted session', () =>
       reject(
         {

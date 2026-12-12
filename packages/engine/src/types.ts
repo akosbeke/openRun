@@ -399,5 +399,6 @@ export interface RecordedRun {
   readonly steps: readonly RecordedStep[];
 }
 export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
+// The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
 export type RecordingMatch =
   { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };

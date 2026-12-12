@@ -1,11 +1,11 @@
 import { countsForPaceCheck, plannedSteps, stepPace } from './log.js';
-import { RECORDED_GOAL_TOLERANCE, REP_KPH_RANGE } from './tables.js';
+import { MAX_RECORDED_STEPS, RECORDED_GOAL_TOLERANCE, REP_KPH_RANGE } from './tables.js';
 import type { RecordedRun, RecordedStep, RecordingMatch, RunSession, Step } from './types.js';
 import { array, num, object } from './validate.js';
 
 function checkedRecording(v: unknown): readonly RecordedStep[] {
   const recording = object(v, 'recording', ['steps']);
-  return array(recording.steps, 'recording.steps', Infinity).map((x, i) => {
+  return array(recording.steps, 'recording.steps', MAX_RECORDED_STEPS).map((x, i) => {
     const p = `recording.steps[${i}]`;
     const step = object(x, p, ['durationS', 'distanceM']);
     return {

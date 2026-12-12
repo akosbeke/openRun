@@ -117,6 +117,13 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     if (e.where !== undefined)
       where = oneOf(e.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
   }
+  if (
+    status === 'done' &&
+    e.repKph !== undefined &&
+    where === undefined &&
+    countsForPaceCheck(session)
+  )
+    fail(`${path}.where`, 'is required with rep speeds');
   const need = needs(
     session,
     { status, ...(where !== undefined && { where }) },

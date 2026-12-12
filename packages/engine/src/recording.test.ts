@@ -128,6 +128,18 @@ describe('matchRecording', () => {
     expect(matchRecording(timed, recording)).toEqual({ mismatch: 'speed' });
   });
 
+  it('a rep speed of 2.9 km/h is a speed mismatch', () => {
+    const first = plannedSteps(timed).findIndex((step) => stepPace(step));
+    const recording = recordingOf(timed, (step, i) => (i === first ? 2.9 : 8));
+    expect(matchRecording(timed, recording)).toEqual({ mismatch: 'speed' });
+  });
+
+  it('a recording of more than 200 steps is rejected', () => {
+    const step = { durationS: 60, distanceM: 200 };
+    const steps = Array.from({ length: 201 }, () => step);
+    expectField(() => matchRecording(timed, { steps }), 'recording.steps');
+  });
+
   it('a session without paced reps is a noPacedReps mismatch', () => {
     const easy = runs.find((s) => s.templateId === 'easy') as RunSession;
     const trial = runs.find((s) => s.templateId === 'time-trial-5k') as RunSession;
