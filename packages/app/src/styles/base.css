@@ -351,6 +351,10 @@ button.plan-plans {
   border-bottom: 1px dashed var(--line);
 }
 
+.weekstrip-mark {
+  display: block;
+}
+
 .today-day {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,4 @@
+import { logFor } from '@openrun/engine';
 import type { Plan, Week } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
 import { PHASE_NAMES } from '../lib/session';
@@ -19,6 +20,13 @@ function volumeOf(plan: Plan): (w: Week) => number {
   // A plan can switch from time to distance (run/walk lead-in), so distance is used only when every week has it.
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   return (w) => (byDistance ? (w.plannedDistanceM ?? 0) : w.plannedDurationS);
+}
+
+// The share of a week's runs that were done, drawn as ink filling the bar from the bottom
+function doneShare(plan: Plan, week: Week): number {
+  const runs = week.sessions.filter((s) => s.kind === 'run');
+  const done = runs.filter((s) => logFor(plan, s.id)?.status === 'done');
+  return runs.length === 0 ? 0 : done.length / runs.length;
 }
 
 function describe(plan: Plan, hasRace: boolean): string {
@@ -91,20 +99,33 @@ export function PlanTimeline({
             </g>
           );
         })}
-        {plan.weeks.map((w, i) => (
-          <g key={w.index} className="timeline-week" onClick={() => onWeek(w.index)}>
-            <rect x={i * slot} y={0} width={slot} height={HEIGHT} fill="transparent" />
-            <rect
-              x={i * slot + pad}
-              y={barTop(w)}
-              width={slot - 2 * pad}
-              height={HEIGHT - barTop(w)}
-              fill={w.index === current ? 'var(--surface)' : 'none'}
-              stroke="var(--ink)"
-              strokeWidth={w.index === current ? 2.5 : 1.5}
-            />
-          </g>
-        ))}
+        {plan.weeks.map((w, i) => {
+          const share = doneShare(plan, w);
+          return (
+            <g key={w.index} className="timeline-week" onClick={() => onWeek(w.index)}>
+              <rect x={i * slot} y={0} width={slot} height={HEIGHT} fill="transparent" />
+              <rect
+                x={i * slot + pad}
+                y={barTop(w)}
+                width={slot - 2 * pad}
+                height={HEIGHT - barTop(w)}
+                fill={w.index === current ? 'var(--surface)' : 'none'}
+                stroke="var(--ink)"
+                strokeWidth={w.index === current ? 2.5 : 1.5}
+              />
+              {share > 0 && (
+                <rect
+                  className="timeline-done"
+                  x={i * slot + pad}
+                  y={HEIGHT - (HEIGHT - barTop(w)) * share}
+                  width={slot - 2 * pad}
+                  height={(HEIGHT - barTop(w)) * share}
+                  fill="var(--ink)"
+                />
+              )}
+            </g>
+          );
+        })}
         {hasRace && last && <Flag x={WIDTH - slot / 2} y={barTop(last)} />}
       </svg>
       <div

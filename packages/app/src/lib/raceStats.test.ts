@@ -1,4 +1,4 @@
-import { generatePlan } from '@openrun/engine';
+import { generatePlan, recalibrate } from '@openrun/engine';
 import type { Plan, PlanRequest, RaceResult, RunSession } from '@openrun/engine';
 import { FIXTURES } from './planSource';
 import { fitnessSourceLines } from './raceStats';
@@ -88,5 +88,16 @@ describe('fitnessSourceLines', () => {
   it('drops the time-trial line when the source is a time trial', () => {
     const plan = planWith([{ ...entered, distanceM: 5000, timeS: 1500, source: 'timeTrial' }]);
     expect(fitnessSourceLines(plan, '2026-11-23')).toHaveLength(1);
+  });
+
+  it('names training as the source, with no time-trial line', () => {
+    const result: RaceResult = {
+      distanceM: 10_000,
+      timeS: 3000,
+      date: '2026-12-12',
+      source: 'training',
+    };
+    const plan = recalibrate(planWith([]), result, '2026-12-12').proposed;
+    expect(fitnessSourceLines(plan, '2026-12-12')).toEqual(['from your training, 12 Dec']);
   });
 });

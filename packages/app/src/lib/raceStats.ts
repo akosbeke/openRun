@@ -16,6 +16,7 @@ function sourceLine(plan: Plan, result: RaceResult | undefined): string {
   if (plan.profile.vdotEstimated || !result) return 'from your level';
   const date = formatDate(result.date, 'short');
   if (result.source === 'timeTrial') return `from your time trial, ${date}`;
+  if (result.source === 'training') return `from your training, ${date}`;
   if (result.source === 'tuneUp') {
     const tuneUp = plan.weeks
       .flatMap((w) => w.sessions)
