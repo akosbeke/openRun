@@ -17,6 +17,7 @@ import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RunStats } from '../components/RunStats';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
+import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
 import { formatDate, formatLog } from '../lib/format';
@@ -24,6 +25,7 @@ import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 import { MAIN } from './setup/steps/FitnessStep';
 
@@ -71,6 +73,8 @@ type Update = (plan: Plan) => void;
 
 // indoor holds the ids of the sessions run on a treadmill
 type Indoor = { indoor: readonly string[]; setTreadmill: (sessionId: string, on: boolean) => void };
+
+type Watch = { watch: WatchState; onTurnOn: () => void };
 
 type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
 
@@ -141,8 +145,10 @@ function RunPage({
   update,
   indoor,
   setTreadmill,
+  watch,
+  onTurnOn,
   ...move
-}: MoveProps & Indoor & { run: RunSession; update: Update }) {
+}: MoveProps & Indoor & Watch & { run: RunSession; update: Update }) {
   const { plan } = move;
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const stepsId = useId();
@@ -171,6 +177,7 @@ function RunPage({
         </div>
         <StepList session={run} mode={mode} />
       </section>
+      <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
       <Why texts={allWhy(run)} />
       <Log run={run} plan={plan} today={move.today} mode={mode} update={update} />
       <Move session={run} {...move} />
@@ -239,11 +246,13 @@ function RacePage({
   );
 }
 
-export const Workout: FC<MoveProps & Indoor & { id: string; update: Update }> = ({
+export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Update }> = ({
   id,
   update,
   indoor,
   setTreadmill,
+  watch,
+  onTurnOn,
   ...move
 }) => {
   const { plan, date } = move;
@@ -256,6 +265,8 @@ export const Workout: FC<MoveProps & Indoor & { id: string; update: Update }> = 
           update={update}
           indoor={indoor}
           setTreadmill={setTreadmill}
+          watch={watch}
+          onTurnOn={onTurnOn}
           {...move}
         />
       );

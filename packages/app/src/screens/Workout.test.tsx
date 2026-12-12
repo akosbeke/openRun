@@ -8,6 +8,7 @@ import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
+import type { WatchState } from '../lib/watch/sync';
 import { strengthItemText } from '../lib/session';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
@@ -30,6 +31,8 @@ const props = {
   update: vi.fn(),
   indoor: [],
   setTreadmill: vi.fn(),
+  watch: { kind: 'idle' } as WatchState,
+  onTurnOn: vi.fn(),
 };
 
 // Keeps the treadmill choice the way App does
@@ -493,5 +496,28 @@ describe('Workout for a time trial', () => {
     const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
     const req = proposal.proposed.request;
     expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('timeTrial');
+  });
+});
+
+describe('Workout watch status', () => {
+  it('shows the watch line under the steps of a run', () => {
+    const s = intervals();
+    render(
+      <Workout
+        plan={benchmark}
+        date={s.date}
+        id={s.id}
+        {...props}
+        today={s.date}
+        watch={{ kind: 'denied' }}
+      />,
+    );
+    expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+  });
+
+  it('shows no watch line on the web', () => {
+    const s = intervals();
+    render(<Workout plan={benchmark} date={s.date} id={s.id} {...props} today={s.date} />);
+    expect(screen.queryByText(/Apple Watch|Settings/)).toBeNull();
   });
 });

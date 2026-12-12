@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
+import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, localToday } from './lib/dates';
 import type { Loaded } from './lib/planSource';
 import {
@@ -55,7 +56,7 @@ export function App() {
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
-  useWatchSync(loadedPlan?.plan, indoor);
+  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(loadedPlan?.plan, indoor);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -136,7 +137,16 @@ export function App() {
           </p>
         )}
         {route.name === 'today' && (
-          <Today plan={plan} date={date} today={today} go={go} propose={propose} update={update} />
+          <Today
+            plan={plan}
+            date={date}
+            today={today}
+            go={go}
+            propose={propose}
+            update={update}
+            watch={watch}
+            onTurnOn={turnOn}
+          />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
         {route.name === 'plan' && (
@@ -162,6 +172,8 @@ export function App() {
             update={update}
             indoor={indoor}
             setTreadmill={setTreadmill}
+            watch={watch}
+            onTurnOn={turnOn}
           />
         )}
         {route.name === 'setup' && (
@@ -169,6 +181,9 @@ export function App() {
         )}
       </main>
       {route.name !== 'setup' && <TabBar active={active} date={date} />}
+      {watch.kind === 'needsPermission' && (
+        <WatchPermissionSheet onContinue={() => void askPermission()} onNotNow={notNow} />
+      )}
       {pending && (
         <ChangePreview
           proposal={pending.proposal}
