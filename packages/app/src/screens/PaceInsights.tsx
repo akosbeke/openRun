@@ -50,9 +50,7 @@ function Check({ check }: { check: PaceCheck }) {
   return (
     <>
       <p role="status" className="insights-status">
-        {check.status === 'noData'
-          ? `No paced runs since ${since}`
-          : STATUS[check.status]}
+        {check.status === 'noData' ? `No paced runs since ${since}` : STATUS[check.status]}
       </p>
       {check.status !== 'noData' && <p className="label">Since {since}</p>}
       <div className="segmented insights-tabs">

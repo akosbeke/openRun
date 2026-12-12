@@ -679,8 +679,6 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/insights?date=2026-12-11';
     render(<App />);
-    expect((await screen.findByRole('status')).textContent).toBe(
-      'No paced runs since 15 Nov',
-    );
+    expect((await screen.findByRole('status')).textContent).toBe('No paced runs since 15 Nov');
   });
 });
