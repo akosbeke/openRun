@@ -1,6 +1,17 @@
 import { InvalidRequestError } from './errors.js';
-import { plannedKph, stepPace } from './log.js';
-import type { RunSession, Step, WatchMode, WatchStep, WatchWorkout } from './types.js';
+import { addDays } from './dates.js';
+import { logFor, plannedKph, stepPace } from './log.js';
+import { isoDate } from './operations.js';
+import { WATCH_DAYS } from './tables.js';
+import type {
+  IsoDate,
+  Plan,
+  RunSession,
+  Step,
+  WatchMode,
+  WatchStep,
+  WatchWorkout,
+} from './types.js';
 
 function fail(message: string): never {
   throw new InvalidRequestError('session', message);
@@ -56,4 +67,20 @@ export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout
     blocks,
     ...(session.cooldown && { cooldown: watchStep(session.cooldown, 'Cool-down', mode) }),
   };
+}
+
+export function watchSchedule(
+  plan: Plan,
+  today: IsoDate,
+  indoor: readonly string[],
+): WatchWorkout[] {
+  const last = addDays(isoDate(today, 'today'), WATCH_DAYS - 1);
+  return plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter(
+      (s): s is RunSession =>
+        s.kind === 'run' && s.date >= today && s.date <= last && !logFor(plan, s.id),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((s) => watchWorkout(s, indoor.includes(s.id) ? 'treadmill' : 'outdoor'));
 }

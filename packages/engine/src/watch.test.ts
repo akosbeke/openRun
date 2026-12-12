@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { addDays } from './dates.js';
 import { generatePlan } from './generate.js';
 import { pacedReps, plannedKph, plannedSteps, stepPace } from './log.js';
 import { runWalkSession } from './runwalk.js';
-import type { RunSession, Step } from './types.js';
-import { watchWorkout } from './watch.js';
+import type { Plan, RunSession, Session, SessionLog, Step } from './types.js';
+import { watchSchedule, watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -171,5 +172,52 @@ describe('watchWorkout', () => {
         expect(() => watchWorkout(s, mode)).not.toThrow();
       }
     }
+  });
+});
+
+describe('watchSchedule', () => {
+  const today = banded.date;
+  const on = (offset: number, id: string, over: Partial<RunSession> = {}): RunSession =>
+    session({ id, date: addDays(today, offset), blocks: [{ repeat: 1, steps: [run()] }], ...over });
+  const planOf = (sessions: Session[], log: SessionLog[] = []): Plan => ({
+    ...plan,
+    weeks: [{ ...(plan.weeks[0] as Plan['weeks'][number]), sessions }],
+    log,
+  });
+  const ids = (p: Plan, indoor: string[] = []): string[] =>
+    watchSchedule(p, today, indoor).map((w) => w.sessionId);
+
+  it('schedules run sessions from today through six days ahead', () => {
+    const p = planOf([on(6, 'd6'), on(-1, 'yesterday'), on(7, 'd7'), on(0, 'd0'), on(3, 'd3')]);
+    expect(ids(p)).toEqual(['d0', 'd3', 'd6']);
+  });
+
+  it('leaves out strength, races and tune-ups', () => {
+    const date = today;
+    const strength = { kind: 'strength', id: 's', date } as Session;
+    const race = { kind: 'race', id: 'r', date } as Session;
+    const tuneUp = { kind: 'tuneUp', id: 't', date } as Session;
+    expect(ids(planOf([strength, race, tuneUp, on(1, 'run')]))).toEqual(['run']);
+  });
+
+  it('leaves out sessions that are logged as done or skipped', () => {
+    const log: SessionLog[] = [
+      { sessionId: 'a', date: today, status: 'done' },
+      { sessionId: 'b', date: today, status: 'skipped' },
+    ];
+    expect(ids(planOf([on(0, 'a'), on(1, 'b'), on(2, 'c')], log))).toEqual(['c']);
+  });
+
+  it('sends sessions in the indoor list as treadmill workouts', () => {
+    const w = watchSchedule(planOf([on(0, 'a'), on(1, 'b')]), today, ['b']);
+    expect(w.map((x) => x.location)).toEqual(['outdoor', 'indoor']);
+  });
+
+  it('ignores indoor ids that are not in the window', () => {
+    expect(ids(planOf([on(0, 'a')]), ['zzz', 'a'])).toEqual(['a']);
+  });
+
+  it('rejects a malformed today', () => {
+    expect(() => watchSchedule(planOf([]), '2026-13-45', [])).toThrow(InvalidRequestError);
   });
 });

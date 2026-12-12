@@ -484,3 +484,4 @@ export const EFFORT_THRESHOLDS = {
   quality: { easy: 5, hard: 9 },
   long: { easy: 4, hard: 8 },
 } as const;
+export const WATCH_DAYS = 7;

@@ -32,12 +32,12 @@ export {
   pruneLog,
   readableLog,
 } from './log.js';
-export { watchWorkout } from './watch.js';
+export { watchSchedule, watchWorkout } from './watch.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
-export { STRENGTH_MINUTES } from './tables.js';
+export { STRENGTH_MINUTES, WATCH_DAYS } from './tables.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,
