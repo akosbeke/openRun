@@ -14,15 +14,22 @@ function fail(field: string, message: string): never {
 
 const kph = (paceS: number): number => 3600 / paceS;
 
-export function pacedReps(session: RunSession): PacedRep[] {
+export function plannedSteps(session: RunSession): Step[] {
   const steps = [
     session.warmup,
     ...session.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
     session.cooldown,
   ];
-  return steps.flatMap((step?: Step): PacedRep[] => {
-    const pace = step?.kind === 'run' ? step.target.pace : undefined;
-    if (!step || !pace) return [];
+  return steps.filter((step) => step !== undefined);
+}
+
+export const stepPace = (step: Step): { fast: number; slow: number } | undefined =>
+  step.kind === 'run' ? step.target.pace : undefined;
+
+export function pacedReps(session: RunSession): PacedRep[] {
+  return plannedSteps(session).flatMap((step): PacedRep[] => {
+    const pace = stepPace(step);
+    if (!pace) return [];
     const band = { minKph: kph(pace.slow), maxKph: kph(pace.fast) };
     const plannedKph = Math.round((band.minKph + band.maxKph) * 5) / 10;
     return [{ goal: step.goal, band, plannedKph }];

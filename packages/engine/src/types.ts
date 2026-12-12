@@ -386,3 +386,14 @@ export interface Proposal {
   readonly diff: PlanDiff;
   readonly warnings: readonly Reason[];
 }
+
+export interface RecordedStep {
+  readonly durationS: number;
+  readonly distanceM: number;
+}
+export interface RecordedRun {
+  readonly steps: readonly RecordedStep[];
+}
+export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
+export type RecordingMatch =
+  { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };

@@ -466,6 +466,8 @@ export const ESTIMATED_VDOT_SPREAD = 1.5;
 // Run log: RPE and treadmill speeds in km/h, in 0.1 steps
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
 export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
+// A recorded paced step may miss its time or distance goal by this fraction
+export const RECORDED_GOAL_TOLERANCE = 0.1;
 // Counted sessions that are still not pace-check evidence
 export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 
