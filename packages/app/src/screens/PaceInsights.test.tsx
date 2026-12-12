@@ -52,15 +52,21 @@ describe('PaceInsights', () => {
     expect(screen.getByRole('status').textContent).toBe(text);
   });
 
-  it('status line says when no paced treadmill run is logged', () => {
-    show(benchmark, '2026-12-11');
-    expect(screen.getByRole('status').textContent).toBe('No paced treadmill runs logged yet');
-  });
-
-  it('the page says when the window started', () => {
+  it('status line says since when no paced treadmill run is logged', () => {
     const check = paceCheck(benchmark, '2026-12-11');
     if (!check) throw new Error('expected a pace check');
     show(benchmark, '2026-12-11');
+    expect(screen.getByRole('status').textContent).toBe(
+      `No paced treadmill runs since ${formatDate(check.sinceDate, 'short')}`,
+    );
+    expect(screen.queryByText(/^Since /)).toBeNull();
+  });
+
+  it('the page says when the window started', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [6, 6, 6]);
+    const check = paceCheck(plan, today);
+    if (!check) throw new Error('expected a pace check');
+    show(plan, today);
     expect(screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`)).toBeTruthy();
   });
 

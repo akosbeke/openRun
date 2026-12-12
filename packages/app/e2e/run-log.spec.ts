@@ -62,7 +62,11 @@ test.describe('run log and pace check', () => {
     await expect(page.locator('.history-label')).toHaveText('Update paces from training');
 
     await page.goto(`/#/insights?date=${second.date}`);
-    await expect(page.getByRole('status')).toHaveText('No paced treadmill runs logged yet');
+    // Accepting starts a new window today
+    const day = Number(second.date.slice(8));
+    await expect(page.getByRole('status')).toHaveText(
+      new RegExp(`^No paced treadmill runs since ${day} [A-Z][a-z]{2}$`),
+    );
 
     await page.goto(`/#/plan?date=${second.date}`);
     await page.getByRole('button', { name: 'Undo' }).click();

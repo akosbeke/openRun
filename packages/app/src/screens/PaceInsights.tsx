@@ -8,8 +8,7 @@ import { toHash } from '../lib/route';
 
 type Kind = PaceSession['kind'];
 
-const STATUS: Record<PaceCheck['status'], string> = {
-  noData: 'No paced treadmill runs logged yet',
+const STATUS: Record<Exclude<PaceCheck['status'], 'noData'>, string> = {
   onTarget: 'On target',
   runningFast: 'Running fast',
   struggling: 'Struggling',
@@ -47,12 +46,15 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
 
 function Check({ check }: { check: PaceCheck }) {
   const [kind, setKind] = useState<Kind>('speed');
+  const since = formatDate(check.sinceDate, 'short');
   return (
     <>
       <p role="status" className="insights-status">
-        {STATUS[check.status]}
+        {check.status === 'noData'
+          ? `No paced treadmill runs since ${since}`
+          : STATUS[check.status]}
       </p>
-      <p className="label">Since {formatDate(check.sinceDate, 'short')}</p>
+      {check.status !== 'noData' && <p className="label">Since {since}</p>}
       <div className="segmented insights-tabs">
         {TABS.map((tab) => (
           <button

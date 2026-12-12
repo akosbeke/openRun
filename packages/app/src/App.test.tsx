@@ -680,7 +680,7 @@ describe('App', () => {
     window.location.hash = '#/insights?date=2026-12-11';
     render(<App />);
     expect((await screen.findByRole('status')).textContent).toBe(
-      'No paced treadmill runs logged yet',
+      'No paced treadmill runs since 15 Nov',
     );
   });
 });
