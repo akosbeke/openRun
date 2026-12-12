@@ -286,5 +286,56 @@ describe('LogSheet', () => {
         recorded.map((kph) => expect.stringContaining(`${kph.toFixed(1)} km/h`)),
       );
     });
+
+    it('switching a recorded log to skipped drops the speeds', () => {
+      const { dialog, onSave } = openSeeded();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ill' }));
+      save(dialog);
+      const [plan] = onSave.mock.calls[0] ?? [];
+      expect(plan && logFor(plan, CRUISE)).toEqual({
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'skipped',
+        skipReason: 'ill',
+      });
+    });
+  });
+
+  it('a treadmill log switched to outdoors drops its typed speeds', () => {
+    const typed: Plan = logSession(
+      benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'treadmill',
+        effort: 6,
+        repKph: [11.0, 11.2, 11.4],
+      },
+      TODAY,
+    );
+    const onSave = vi.fn<(plan: Plan) => void>();
+    render(
+      <LogSheet
+        plan={typed}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Outdoors' }));
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    });
   });
 });
