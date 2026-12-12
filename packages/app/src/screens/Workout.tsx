@@ -69,6 +69,9 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
 
 type Update = (plan: Plan) => void;
 
+// indoor holds the ids of the sessions run on a treadmill
+type Indoor = { indoor: readonly string[]; setTreadmill: (sessionId: string, on: boolean) => void };
+
 type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
 
 function Move({
@@ -133,9 +136,15 @@ function Log({
 
 const TIME_TRIAL_M = 5000;
 
-function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update: Update }) {
+function RunPage({
+  run,
+  update,
+  indoor,
+  setTreadmill,
+  ...move
+}: MoveProps & Indoor & { run: RunSession; update: Update }) {
   const { plan } = move;
-  const [mode, setMode] = useState<Mode>('outdoor');
+  const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const stepsId = useId();
   return (
     <Page session={run}>
@@ -153,7 +162,7 @@ function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update
                 key={m.mode}
                 type="button"
                 aria-pressed={mode === m.mode}
-                onClick={() => setMode(m.mode)}
+                onClick={() => setTreadmill(run.id, m.mode === 'treadmill')}
               >
                 {m.label}
               </button>
@@ -230,16 +239,26 @@ function RacePage({
   );
 }
 
-export const Workout: FC<MoveProps & { id: string; update: Update }> = ({
+export const Workout: FC<MoveProps & Indoor & { id: string; update: Update }> = ({
   id,
   update,
+  indoor,
+  setTreadmill,
   ...move
 }) => {
   const { plan, date } = move;
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':
-      return <RunPage run={session} update={update} {...move} />;
+      return (
+        <RunPage
+          run={session}
+          update={update}
+          indoor={indoor}
+          setTreadmill={setTreadmill}
+          {...move}
+        />
+      );
     case 'race':
     case 'tuneUp':
       return <RacePage race={session} plan={plan} today={move.today} propose={move.propose} />;

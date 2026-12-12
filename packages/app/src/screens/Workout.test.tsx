@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { easeOff, explain, generatePlan, logFor, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, Session, SessionLog } from '@openrun/engine';
+import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
@@ -21,10 +23,25 @@ function intervals(): RunSession {
 
 const TODAY = '2026-12-11';
 
-const props = { today: TODAY, propose: vi.fn(), go: vi.fn(), update: vi.fn() };
+const props = {
+  today: TODAY,
+  propose: vi.fn(),
+  go: vi.fn(),
+  update: vi.fn(),
+  indoor: [],
+  setTreadmill: vi.fn(),
+};
+
+// Keeps the treadmill choice the way App does
+function WithIndoor(p: Omit<ComponentProps<typeof Workout>, 'indoor' | 'setTreadmill'>) {
+  const [indoor, setIndoor] = useState<readonly string[]>([]);
+  const setTreadmill = (id: string, on: boolean) =>
+    setIndoor((ids) => [...ids.filter((x) => x !== id), ...(on ? [id] : [])]);
+  return <Workout {...p} indoor={indoor} setTreadmill={setTreadmill} />;
+}
 
 const show = (id: string, date: IsoDate = '2026-12-01') =>
-  render(<Workout plan={benchmark} date={date} id={id} {...props} />);
+  render(<WithIndoor plan={benchmark} date={date} id={id} {...props} />);
 
 const moveButton = () => screen.queryByRole('button', { name: 'Move to…' });
 
@@ -75,6 +92,37 @@ describe('Workout', () => {
     expect(pace()).toMatch(/\/km$/);
     fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
     expect(pace()).toMatch(/km\/h$/);
+  });
+
+  it('remembers the treadmill switch per session', () => {
+    const runs = sessions.filter((s) => s.kind === 'run');
+    const [a, b] = runs;
+    if (!a || !b) throw new Error('expected two runs');
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    const at = (id: string) => <WithIndoor plan={benchmark} date={a.date} id={id} {...props} />;
+    const { rerender } = render(at(a.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    rerender(at(b.id));
+    expect(pressed('Outdoor')).toBe('true');
+    rerender(at(a.id));
+    expect(pressed('Treadmill')).toBe('true');
+    cleanup();
+
+    const setTreadmill = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date={a.date}
+        id={a.id}
+        {...props}
+        indoor={[b.id, a.id]}
+        setTreadmill={setTreadmill}
+      />,
+    );
+    expect(pressed('Treadmill')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Outdoor' }));
+    expect(setTreadmill).toHaveBeenCalledWith(a.id, false);
   });
 
   it('calls recoveries walks on a treadmill', () => {

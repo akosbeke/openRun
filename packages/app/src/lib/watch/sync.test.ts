@@ -1,0 +1,144 @@
+import { moveSession, watchSchedule } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
+import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import { vi } from 'vitest';
+import { addDays } from '../dates';
+import { fixturePlans } from '../../test/plans';
+import { SENT_KEY, SYNC_KEY, createWatchSync } from './sync';
+
+const plan = fixturePlans.benchmark;
+const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+const TODAY = runs[4]?.date ?? '';
+const NOW = new Date('2026-12-12T08:00:00Z');
+
+function memoryStorage() {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, value);
+      return true;
+    },
+  };
+}
+
+type ReplaceAll = WatchSchedulerPlugin['replaceAll'];
+
+function fakePlugin(replaceAll?: ReplaceAll) {
+  let n = 0;
+  const schedule: ReplaceAll = async ({ workouts }) => ({
+    scheduled: workouts.map((w): ScheduledWorkout => ({
+      sessionId: w.sessionId,
+      planId: `p${n++}`,
+    })),
+  });
+  return {
+    status: vi.fn<WatchSchedulerPlugin['status']>(),
+    requestAuthorization: vi.fn<WatchSchedulerPlugin['requestAuthorization']>(),
+    replaceAll: vi.fn<ReplaceAll>(replaceAll ?? schedule),
+  };
+}
+
+function setup(replaceAll?: ReplaceAll) {
+  const plugin = fakePlugin(replaceAll);
+  const storage = memoryStorage();
+  const watch = createWatchSync({ plugin, storage, now: () => NOW });
+  const stored = (key: string): unknown => JSON.parse(storage.getItem(key) ?? 'null');
+  return { plugin, watch, stored };
+}
+
+const sentWorkouts = (plugin: ReturnType<typeof fakePlugin>, call: number) =>
+  plugin.replaceAll.mock.calls[call]?.[0].workouts ?? [];
+
+describe('createWatchSync', () => {
+  it('schedules the week from watchSchedule and stores the session ids sent', async () => {
+    const { plugin, watch, stored } = setup();
+    const indoor = [runs[5]?.id ?? ''];
+    const expected = watchSchedule(plan, TODAY, indoor);
+    expect(expected.length).toBeGreaterThan(0);
+
+    const result = await watch.sync(plan, TODAY, indoor);
+
+    expect(sentWorkouts(plugin, 0)).toEqual(expected);
+    const ids = expected.map((w) => w.sessionId);
+    expect(result).toEqual({ at: NOW.toISOString(), sessionIds: ids });
+    expect(stored(SYNC_KEY)).toEqual(result);
+  });
+
+  it('records each scheduled plan id with the workout sent', async () => {
+    const { watch, stored } = setup();
+    await watch.sync(plan, TODAY, []);
+    await watch.sync(plan, TODAY, []);
+    const sent = watchSchedule(plan, TODAY, []);
+    const record = stored(SENT_KEY) as Record<string, { sessionId: string; workout: WatchWorkout }>;
+    expect(Object.keys(record)).toHaveLength(sent.length * 2);
+    sent.forEach((workout, i) => {
+      expect(record[`p${i}`]).toEqual({ sessionId: workout.sessionId, workout });
+      expect(record[`p${i + sent.length}`]).toEqual({ sessionId: workout.sessionId, workout });
+    });
+  });
+
+  it('a moved session is sent once, on its new date', async () => {
+    // A run with an empty next day in its own week
+    const [run] = plan.weeks.flatMap((w) =>
+      w.sessions.filter(
+        (s): s is RunSession =>
+          s.kind === 'run' &&
+          s.date >= TODAY &&
+          addDays(s.date, 1) <= addDays(w.startDate, 6) &&
+          !w.sessions.some((o) => o.date === addDays(s.date, 1)),
+      ),
+    );
+    if (!run) throw new Error('expected a run that can move a day');
+    const toDate: IsoDate = addDays(run.date, 1);
+    const moved: Plan = moveSession(plan, run.id, toDate).proposed;
+    const today = run.date;
+    const { plugin, watch } = setup();
+
+    await watch.sync(plan, today, []);
+    await watch.sync(moved, today, []);
+
+    const after = sentWorkouts(plugin, 1);
+    expect(after.filter((w) => w.date === run.date && w.name === run.name)).toEqual([]);
+    expect(after.filter((w) => w.date === toDate && w.name === run.name)).toHaveLength(1);
+    expect(new Set(after.map((w) => w.sessionId)).size).toBe(after.length);
+  });
+
+  it('runs only the newest request when several arrive during a sync', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { plugin, watch } = setup(async ({ workouts }) => {
+      if (plugin.replaceAll.mock.calls.length === 1) await held;
+      return { scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })) };
+    });
+    const days = [runs[4], runs[5], runs[6]].map((r) => r?.date ?? '');
+
+    const first = watch.sync(plan, days[0] ?? '', []);
+    const second = watch.sync(plan, days[1] ?? '', []);
+    const third = watch.sync(plan, days[2] ?? '', []);
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    release();
+
+    expect(await first).toMatchObject({ sessionIds: expect.any(Array) });
+    expect(await second).toBeUndefined();
+    expect(await third).toMatchObject({ sessionIds: expect.any(Array) });
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    expect(sentWorkouts(plugin, 1)).toEqual(watchSchedule(plan, days[2] ?? '', []));
+  });
+
+  it.each([
+    ['notAuthorized', 'notAuthorized'],
+    ['unsupported', 'unsupported'],
+    ['invalidWorkout', 'invalidWorkout'],
+    ['somethingNew', 'failed'],
+    [undefined, 'failed'],
+  ])('stores the error code when the plugin rejects with %s', async (code, expected) => {
+    const { watch, stored } = setup(async () => {
+      throw Object.assign(new Error('no'), code === undefined ? {} : { code });
+    });
+    const result = await watch.sync(plan, TODAY, []);
+    expect(result).toEqual({ at: NOW.toISOString(), error: expected });
+    expect(stored(SYNC_KEY)).toEqual(result);
+    expect(stored(SENT_KEY)).toBeNull();
+  });
+});

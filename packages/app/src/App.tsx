@@ -16,6 +16,8 @@ import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
+import { useWatchSync } from './lib/watch/useWatchSync';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -49,9 +51,11 @@ export function App() {
   const [unsaved, setUnsaved] = useState(false);
   // A write that failed after store() returned; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
+  const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+  useWatchSync(loadedPlan?.plan, indoor);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -106,6 +110,18 @@ export function App() {
     afterApply?.(next.plan);
   };
 
+  // The session just set stays even when past, so a run already done can still be marked
+  const setTreadmill = (sessionId: string, on: boolean) => {
+    const others = pruneIndoor(
+      indoor.filter((id) => id !== sessionId),
+      plan,
+      today,
+    );
+    const next = on ? [...others, sessionId] : others;
+    setUnsaved(!saveIndoor(writeStorage, next));
+    setIndoor(next);
+  };
+
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
@@ -144,6 +160,8 @@ export function App() {
             propose={propose}
             go={go}
             update={update}
+            indoor={indoor}
+            setTreadmill={setTreadmill}
           />
         )}
         {route.name === 'setup' && (

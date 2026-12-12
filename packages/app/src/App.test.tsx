@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -8,6 +8,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { writeStorage } from './lib/storage';
+import { INDOOR_KEY } from './lib/watch/indoor';
 
 const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
 vi.mock('./lib/storage', async (importOriginal) => ({
@@ -17,6 +18,16 @@ vi.mock('./lib/storage', async (importOriginal) => ({
     return () => void writeErrorListeners.delete(listener);
   },
 }));
+const watchPlugin = vi.hoisted(() => ({
+  status: vi.fn(),
+  requestAuthorization: vi.fn(),
+  replaceAll: vi.fn(),
+}));
+vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capacitor/core')>();
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => false } };
+});
 import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -80,6 +91,37 @@ describe('App', () => {
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
     expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy();
+  });
+
+  it('does not call the watch plugin on the web', async () => {
+    storeFixture('benchmark');
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(watchPlugin.status).not.toHaveBeenCalled();
+    expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(watchPlugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('keeps the treadmill choice of a past run and drops it once another changes', async () => {
+    storeFixture('benchmark');
+    const runs = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'run');
+    const past = runs.filter((s) => s.date < '2026-12-11').at(-1);
+    const next = runs.find((s) => s.date >= '2026-12-11');
+    if (!past || !next) throw new Error('expected runs around today');
+    const open = (id: string, date: string) => {
+      cleanup();
+      window.location.hash = `#/workout/${encodeURIComponent(id)}?date=${date}`;
+      render(<App />);
+      return screen.findByRole('button', { name: 'Treadmill' });
+    };
+    fireEvent.click(await open(past.id, past.date));
+    expect((await open(past.id, past.date)).getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem(INDOOR_KEY) ?? '[]')).toEqual([past.id]);
+    fireEvent.click(await open(next.id, next.date));
+    expect(JSON.parse(localStorage.getItem(INDOOR_KEY) ?? '[]')).toEqual([next.id]);
   });
 
   it('shows Today for an unknown route', () => {
