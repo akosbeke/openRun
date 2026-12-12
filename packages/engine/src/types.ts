@@ -359,7 +359,7 @@ export interface PaceSession {
     readonly slowestKph: number;
     readonly bands: readonly PacedRep['band'][];
   };
-  readonly verdict?: SessionVerdict; // absent for outdoor logs (no pace data)
+  readonly verdict?: SessionVerdict; // absent for logs without rep speeds
 }
 export interface PaceSuggestion {
   readonly direction: 'up' | 'down';

@@ -5,6 +5,7 @@ import { checkedInput, isoDate } from './operations.js';
 import { fitnessBasis, goalDistanceM } from './profile.js';
 import {
   EFFORT_THRESHOLDS,
+  OUTDOOR_REP_TOLERANCE_KPH,
   PACE_DECIDING,
   PACE_STEP_VDOT,
   PACE_WINDOW,
@@ -24,29 +25,35 @@ import type {
 } from './types.js';
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
 
-function repVerdict(kph: number, band: PacedRep['band']): RepVerdict {
-  if (kph > band.maxKph + REP_TOLERANCE_KPH) return 'fast';
-  if (kph < band.minKph - REP_TOLERANCE_KPH) return 'slow';
+function repVerdict(kph: number, band: PacedRep['band'], toleranceKph: number): RepVerdict {
+  // Rounded so a rep exactly at the tolerance is not pushed out by float error
+  const outside = (diff: number) => Math.round((diff - toleranceKph) * 100) / 100 > 0;
+  if (outside(kph - band.maxKph)) return 'fast';
+  if (outside(band.minKph - kph)) return 'slow';
   return 'inBand';
 }
 
 export function judgeSession(
   reps: readonly { kph: number; band: PacedRep['band'] }[],
-  effort: number,
+  effort: number | undefined,
   role: 'quality' | 'long',
+  where: 'treadmill' | 'outdoors',
 ): SessionVerdict {
-  const verdicts = reps.map((r) => repVerdict(r.kph, r.band));
+  const tolerance = where === 'treadmill' ? REP_TOLERANCE_KPH : OUTDOOR_REP_TOLERANCE_KPH;
+  const verdicts = reps.map((r) => repVerdict(r.kph, r.band, tolerance));
   const slow = verdicts.filter((v) => v === 'slow').length;
   const fast = verdicts.filter((v) => v === 'fast').length;
   const { easy, hard } = EFFORT_THRESHOLDS[role];
-  if (slow * 3 >= reps.length || effort >= hard) return 'struggling';
-  if (slow === 0 && (fast * 2 >= reps.length || effort <= easy)) return 'runningFast';
+  if (slow * 3 >= reps.length || (effort !== undefined && effort >= hard)) return 'struggling';
+  if (slow === 0 && (fast * 2 >= reps.length || (effort !== undefined && effort <= easy))) {
+    return 'runningFast';
+  }
   return 'onTarget';
 }
 
 interface Judged {
   readonly session: PaceSession;
-  readonly onTreadmill: boolean;
+  readonly hasReps: boolean;
 }
 
 function judged(plan: Plan, since: IsoDate): Judged[] {
@@ -63,8 +70,8 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
       kind: role === 'long' ? 'long' : 'speed',
       ...(entry.effort !== undefined && { effort: entry.effort }),
     } as const;
-    if (entry.where !== 'treadmill' || !entry.repKph || entry.effort === undefined) {
-      return [{ session: base, onTreadmill: false }];
+    if (!entry.repKph || !entry.where) {
+      return [{ session: base, hasReps: false }];
     }
     const bands = pacedReps(run).map((r) => r.band);
     const kph = entry.repKph;
@@ -72,9 +79,9 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
     const session: PaceSession = {
       ...base,
       reps: { fastestKph: Math.max(...kph), slowestKph: Math.min(...kph), bands },
-      verdict: judgeSession(reps, entry.effort, role),
+      verdict: judgeSession(reps, entry.effort, role, entry.where),
     };
-    return [{ session, onTreadmill: true }];
+    return [{ session, hasReps: true }];
   });
 }
 
@@ -107,7 +114,7 @@ export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
   const all = judged(plan, sinceDate);
   const sessions = all.map((j) => j.session);
   const window = all
-    .filter((j) => j.onTreadmill)
+    .filter((j) => j.hasReps)
     .slice(-PACE_WINDOW)
     .map((j) => j.session);
   const withVerdict = (v: SessionVerdict) => window.filter((s) => s.verdict === v);

@@ -473,7 +473,9 @@ export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 
 // Pace check: a rep within this of its band counts as in band (absorbs 0.1 display rounding)
 export const REP_TOLERANCE_KPH = 0.05;
-export const PACE_WINDOW = 3; // last counted treadmill logs judged together
+// Outdoors, rep speeds come from recorded GPS data, which is noisier
+export const OUTDOOR_REP_TOLERANCE_KPH = 0.3;
+export const PACE_WINDOW = 3; // last counted logs with rep speeds judged together
 export const PACE_DECIDING = 2; // sessions of the window that set the status
 export const PACE_STEP_VDOT = 0.5;
 export const EFFORT_THRESHOLDS = {
