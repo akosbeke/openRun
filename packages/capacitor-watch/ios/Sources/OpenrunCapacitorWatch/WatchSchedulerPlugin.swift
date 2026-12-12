@@ -1,0 +1,80 @@
+import Capacitor
+import Foundation
+import WorkoutKit
+
+@objc(WatchSchedulerPlugin)
+public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "WatchSchedulerPlugin"
+    public let jsName = "WatchScheduler"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "replaceAll", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func status(_ call: CAPPluginCall) {
+        Task {
+            Self.resolveStatus(call, await WorkoutScheduler.shared.authorizationState)
+        }
+    }
+
+    @objc func requestAuthorization(_ call: CAPPluginCall) {
+        Task {
+            Self.resolveStatus(call, await WorkoutScheduler.shared.requestAuthorization())
+        }
+    }
+
+    @objc func replaceAll(_ call: CAPPluginCall) {
+        let plans: [(sessionId: String, plan: WorkoutPlan, date: DateComponents)]
+        do {
+            guard let raw = call.getArray("workouts"), JSONSerialization.isValidJSONObject(raw) else {
+                throw WatchMappingError.invalid("workouts must be an array of watch workouts")
+            }
+            let workouts = try decodeWatchWorkouts(JSONSerialization.data(withJSONObject: raw))
+            guard workouts.count <= WorkoutScheduler.maxAllowedScheduledWorkoutCount else {
+                throw WatchMappingError.invalid(
+                    "\(workouts.count) workouts exceed the watch limit of \(WorkoutScheduler.maxAllowedScheduledWorkoutCount)")
+            }
+            plans = try workouts.map { w in
+                (w.sessionId, WorkoutPlan(.custom(try makeCustomWorkout(w)), id: UUID()), try scheduleDate(w))
+            }
+        } catch let error as WatchMappingError {
+            switch error {
+            case .invalid(let message): return call.reject(message, "invalidWorkout", error)
+            case .unsupported(let message): return call.reject(message, "unsupported", error)
+            }
+        } catch {
+            return call.reject("could not read the watch workouts: \(error.localizedDescription)", "invalidWorkout", error)
+        }
+
+        Task {
+            let scheduler = WorkoutScheduler.shared
+            guard WorkoutScheduler.isSupported else {
+                return call.reject("this device cannot schedule watch workouts", "unsupported")
+            }
+            guard await scheduler.authorizationState == .authorized else {
+                return call.reject("openRun is not allowed to schedule workouts", "notAuthorized")
+            }
+            await scheduler.removeAllWorkouts()
+            for item in plans {
+                await scheduler.schedule(item.plan, at: item.date)
+            }
+            call.resolve([
+                "scheduled": plans.map { ["sessionId": $0.sessionId, "planId": $0.plan.id.uuidString] as JSObject }
+            ])
+        }
+    }
+
+    private static func resolveStatus(_ call: CAPPluginCall, _ state: WorkoutScheduler.AuthorizationState) {
+        let authorization: String
+        switch state {
+        case .notDetermined: authorization = "notDetermined"
+        case .denied: authorization = "denied"
+        case .restricted: authorization = "restricted"
+        case .authorized: authorization = "authorized"
+        @unknown default:
+            return call.reject("unknown workout scheduling permission state \(state.rawValue)", "unsupported")
+        }
+        call.resolve(["supported": WorkoutScheduler.isSupported, "authorization": authorization])
+    }
+}
