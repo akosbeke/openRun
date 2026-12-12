@@ -52,7 +52,11 @@ npm run lint          # eslint .
 npm run format:check  # prettier --check .
 npm run build         # build every workspace
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
+npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
+xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
 ```
+
+Swift tests of the watch plugin: `xcodebuild test -scheme OpenrunCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`.
 
 ### Constraints (decided, do not revisit without the user)
 
