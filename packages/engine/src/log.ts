@@ -52,7 +52,7 @@ const fits = (session: RunSession, entry: SessionLog): boolean => {
   return (entry.effort !== undefined || !need.effort) && (entry.repKph?.length ?? 0) === need.reps;
 };
 
-function runById(plan: Plan, id: string): RunSession | undefined {
+export function runById(plan: Plan, id: string): RunSession | undefined {
   for (const w of plan.weeks) {
     const s = w.sessions.find((x) => x.id === id);
     if (s) return s.kind === 'run' ? s : undefined;

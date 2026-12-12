@@ -15,7 +15,7 @@ export interface RaceResult {
   readonly timeS: number;
   readonly date: IsoDate;
   // absent: typed in by the runner
-  readonly source?: 'timeTrial' | 'tuneUp';
+  readonly source?: 'timeTrial' | 'tuneUp' | 'training';
 }
 export interface Runner {
   readonly level: Level;
@@ -345,6 +345,34 @@ export interface PacedRep {
   readonly goal: StepGoal;
   readonly band: { readonly minKph: number; readonly maxKph: number };
   readonly plannedKph: number;
+}
+export type RepVerdict = 'fast' | 'inBand' | 'slow';
+export type SessionVerdict = 'onTarget' | 'runningFast' | 'struggling';
+export interface PaceSession {
+  readonly sessionId: string;
+  readonly date: IsoDate;
+  readonly name: string;
+  readonly kind: 'speed' | 'long';
+  readonly effort?: number;
+  readonly reps?: {
+    readonly fastestKph: number;
+    readonly slowestKph: number;
+    readonly bands: readonly PacedRep['band'][];
+  };
+  readonly verdict?: SessionVerdict; // absent for outdoor logs (no pace data)
+}
+export interface PaceSuggestion {
+  readonly direction: 'up' | 'down';
+  readonly fromVdot: number;
+  readonly toVdot: number;
+  readonly result: RaceResult;
+  readonly sessionIds: readonly string[];
+}
+export interface PaceCheck {
+  readonly status: 'noData' | SessionVerdict;
+  readonly sinceDate: IsoDate; // the fitness basis date
+  readonly sessions: readonly PaceSession[]; // every counted done log after sinceDate, oldest first
+  readonly suggestion?: PaceSuggestion; // omitted when dismissed
 }
 export interface PlanDiff {
   readonly days: readonly {

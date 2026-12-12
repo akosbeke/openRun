@@ -1,0 +1,147 @@
+import { InvalidRequestError } from './errors.js';
+import { getTemplate } from './library.js';
+import { countsForPaceCheck, pacedReps, runById } from './log.js';
+import { checkedInput, isoDate } from './operations.js';
+import { fitnessBasis, goalDistanceM } from './profile.js';
+import {
+  EFFORT_THRESHOLDS,
+  PACE_DECIDING,
+  PACE_STEP_VDOT,
+  PACE_WINDOW,
+  REP_TOLERANCE_KPH,
+  VDOT_RANGE,
+} from './tables.js';
+import type {
+  IsoDate,
+  PacedRep,
+  PaceCheck,
+  PaceSession,
+  PaceSuggestion,
+  Plan,
+  RaceResult,
+  RepVerdict,
+  SessionVerdict,
+} from './types.js';
+import { predictRaceTimeS, vdotFromResult } from './vdot.js';
+
+function repVerdict(kph: number, band: PacedRep['band']): RepVerdict {
+  if (kph > band.maxKph + REP_TOLERANCE_KPH) return 'fast';
+  if (kph < band.minKph - REP_TOLERANCE_KPH) return 'slow';
+  return 'inBand';
+}
+
+export function judgeSession(
+  reps: readonly { kph: number; band: PacedRep['band'] }[],
+  effort: number,
+  role: 'quality' | 'long',
+): SessionVerdict {
+  const verdicts = reps.map((r) => repVerdict(r.kph, r.band));
+  const slow = verdicts.filter((v) => v === 'slow').length;
+  const fast = verdicts.filter((v) => v === 'fast').length;
+  const { easy, hard } = EFFORT_THRESHOLDS[role];
+  if (slow * 3 >= reps.length || effort >= hard) return 'struggling';
+  if (slow === 0 && (fast * 2 >= reps.length || effort <= easy)) return 'runningFast';
+  return 'onTarget';
+}
+
+interface Judged {
+  readonly session: PaceSession;
+  readonly onTreadmill: boolean;
+}
+
+function judged(plan: Plan, since: IsoDate): Judged[] {
+  return (plan.log ?? []).flatMap((entry): Judged[] => {
+    const run = runById(plan, entry.sessionId);
+    if (entry.status !== 'done' || entry.date <= since || !run || !countsForPaceCheck(run)) {
+      return [];
+    }
+    const role = getTemplate(run.templateId).role === 'long' ? 'long' : 'quality';
+    const base = {
+      sessionId: entry.sessionId,
+      date: entry.date,
+      name: run.name,
+      kind: role === 'long' ? 'long' : 'speed',
+      ...(entry.effort !== undefined && { effort: entry.effort }),
+    } as const;
+    if (entry.where !== 'treadmill' || !entry.repKph || entry.effort === undefined) {
+      return [{ session: base, onTreadmill: false }];
+    }
+    const bands = pacedReps(run).map((r) => r.band);
+    const kph = entry.repKph;
+    const reps = bands.map((band, i) => ({ kph: kph[i] as number, band }));
+    const session: PaceSession = {
+      ...base,
+      reps: { fastestKph: Math.max(...kph), slowestKph: Math.min(...kph), bands },
+      verdict: judgeSession(reps, entry.effort, role),
+    };
+    return [{ session, onTreadmill: true }];
+  });
+}
+
+function suggestion(
+  plan: Plan,
+  direction: 'up' | 'down',
+  fromVdot: number,
+  today: IsoDate,
+  sessionIds: readonly string[],
+): PaceSuggestion | undefined {
+  const step = direction === 'up' ? PACE_STEP_VDOT : -PACE_STEP_VDOT;
+  const target = Math.min(VDOT_RANGE.max, Math.max(VDOT_RANGE.min, fromVdot + step));
+  const distanceM = goalDistanceM(plan.request);
+  let timeS = Math.round(predictRaceTimeS(target, distanceM));
+  // Rounding to whole seconds can step just outside the range a result must stay in
+  if (vdotFromResult(distanceM, timeS) < VDOT_RANGE.min) timeS -= 1;
+  if (vdotFromResult(distanceM, timeS) > VDOT_RANGE.max) timeS += 1;
+  const toVdot = vdotFromResult(distanceM, timeS);
+  if (direction === 'up' ? toVdot <= fromVdot : toVdot >= fromVdot) return undefined;
+  const result: RaceResult = { distanceM, timeS, date: today, source: 'training' };
+  return { direction, fromVdot, toVdot, result, sessionIds };
+}
+
+export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
+  checkedInput(plan);
+  const day = isoDate(today, 'today');
+  const fromVdot = plan.profile.vdot;
+  if (plan.request.kind === 'runWalk' || fromVdot === undefined) return undefined;
+  const sinceDate = fitnessBasis(plan.request)?.date ?? plan.request.startDate;
+  const all = judged(plan, sinceDate);
+  const sessions = all.map((j) => j.session);
+  const window = all
+    .filter((j) => j.onTreadmill)
+    .slice(-PACE_WINDOW)
+    .map((j) => j.session);
+  const withVerdict = (v: SessionVerdict) => window.filter((s) => s.verdict === v);
+  const struggling = withVerdict('struggling');
+  const fast = withVerdict('runningFast');
+  const status: PaceCheck['status'] =
+    window.length === 0
+      ? 'noData'
+      : struggling.length >= PACE_DECIDING
+        ? 'struggling'
+        : fast.length >= PACE_DECIDING
+          ? 'runningFast'
+          : 'onTarget';
+  const ids = (list: readonly PaceSession[]) => list.map((s) => s.sessionId);
+  const proposed =
+    status === 'struggling'
+      ? suggestion(plan, 'down', fromVdot, day, ids(struggling))
+      : status === 'runningFast' && struggling.length === 0
+        ? suggestion(plan, 'up', fromVdot, day, ids(fast))
+        : undefined;
+  const dismissed = window.at(-1)?.sessionId === plan.paceDismissed;
+  return {
+    status,
+    sinceDate,
+    sessions,
+    ...(proposed && !dismissed && { suggestion: proposed }),
+  };
+}
+
+export function dismissPaceSuggestion(plan: Plan, today: IsoDate): Plan {
+  const check = paceCheck(plan, today);
+  if (!check?.suggestion) {
+    throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss');
+  }
+  const newest = check.sessions.filter((s) => s.verdict !== undefined).at(-1) as PaceSession;
+  return { ...plan, paceDismissed: newest.sessionId };
+}

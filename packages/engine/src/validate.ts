@@ -232,7 +232,7 @@ function fitness(v: unknown): Fitness {
     const dateStr = res.date as string;
     date(dateStr, `${p}.date`);
     const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
-      oneOf(x, q, ['timeTrial', 'tuneUp']),
+      oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
     );
     const vdot = vdotFromResult(distanceM, timeS);
     if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
