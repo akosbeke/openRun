@@ -1,6 +1,7 @@
 import {
   InvalidRequestError,
   PlanInvariantError,
+  carryLog,
   checkPlan,
   validateRequest,
 } from '@openrun/engine';
@@ -166,12 +167,19 @@ export function applyProposal(
     appliedAt: now.toISOString(),
     before: state.plan,
   };
-  return { plan: proposal.proposed, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
+  return {
+    plan: carryLog(proposal.proposed, state.plan),
+    history: [entry, ...state.history].slice(0, MAX_HISTORY),
+  };
 }
 
 export function undoTo(state: PlanState, entryId: string): PlanState {
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  return { plan: entry.before, history: state.history.slice(i + 1) };
+  return { plan: carryLog(entry.before, state.plan), history: state.history.slice(i + 1) };
+}
+
+export function updatePlan(state: PlanState, plan: Plan): PlanState {
+  return { plan, history: state.history };
 }
