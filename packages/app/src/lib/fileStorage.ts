@@ -1,0 +1,104 @@
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+
+export interface FileBackend {
+  read(name: string): Promise<string | undefined>;
+  write(name: string, data: string): Promise<void>;
+  remove(name: string): Promise<void>;
+  list(): Promise<string[]>;
+}
+
+export interface FileStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): boolean;
+  removeItem(key: string): boolean;
+  onWriteError(listener: (e: unknown) => void): () => void;
+}
+
+const EXTENSION = '.json';
+const fileName = (key: string) => `${key}${EXTENSION}`;
+
+// Loads every file into memory so reads stay synchronous; writes go to the files in the background
+export async function createFileStorage(backend: FileBackend): Promise<FileStorage> {
+  const items = new Map<string, string>();
+  const queues = new Map<string, Promise<void>>();
+  const listeners = new Set<(e: unknown) => void>();
+
+  let names: string[] = [];
+  try {
+    names = await backend.list();
+  } catch (e) {
+    console.warn('Could not list stored files; starting empty.', e);
+  }
+  await Promise.all(
+    names
+      .filter((name) => name.endsWith(EXTENSION))
+      .map(async (name) => {
+        try {
+          const data = await backend.read(name);
+          if (data !== undefined) items.set(name.slice(0, -EXTENSION.length), data);
+        } catch (e) {
+          console.warn(`Could not read stored file ${name}; skipping it.`, e);
+        }
+      }),
+  );
+
+  const enqueue = (key: string, task: () => Promise<void>) => {
+    const next = (queues.get(key) ?? Promise.resolve()).then(task).catch((e: unknown) => {
+      console.warn(`Could not save ${key}.`, e);
+      listeners.forEach((listener) => listener(e));
+    });
+    queues.set(key, next);
+  };
+
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem(key, value) {
+      items.set(key, value);
+      enqueue(key, () => backend.write(fileName(key), value));
+      return true;
+    },
+    removeItem(key) {
+      items.delete(key);
+      enqueue(key, () => backend.remove(fileName(key)));
+      return true;
+    },
+    onWriteError(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+const FOLDER = 'openrun';
+
+export function capacitorBackend(): FileBackend {
+  const path = (name: string) => `${FOLDER}/${name}`;
+  return {
+    async read(name) {
+      const { data } = await Filesystem.readFile({
+        path: path(name),
+        directory: Directory.Library,
+        encoding: Encoding.UTF8,
+      });
+      if (typeof data !== 'string') throw new Error(`Expected text from ${name}`);
+      return data;
+    },
+    async write(name, data) {
+      await Filesystem.writeFile({
+        path: path(name),
+        data,
+        directory: Directory.Library,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+    },
+    async remove(name) {
+      await Filesystem.deleteFile({ path: path(name), directory: Directory.Library });
+    },
+    async list() {
+      await Filesystem.mkdir({ path: FOLDER, directory: Directory.Library, recursive: true });
+      const { files } = await Filesystem.readdir({ path: FOLDER, directory: Directory.Library });
+      return files.map((file) => file.name);
+    },
+  };
+}

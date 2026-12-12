@@ -15,7 +15,7 @@ import {
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
-import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -50,6 +50,8 @@ export function App() {
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+
+  useEffect(() => onStorageWriteError(() => setUnsaved(true)), []);
 
   useEffect(() => {
     if (needsSetup) window.location.replace('#/setup/kind');
