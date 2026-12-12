@@ -177,7 +177,9 @@ function RunPage({
         </div>
         <StepList session={run} mode={mode} />
       </section>
-      <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
+      {!logFor(plan, run.id) && (
+        <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
+      )}
       <Why texts={allWhy(run)} />
       <Log run={run} plan={plan} today={move.today} mode={mode} update={update} />
       <Move session={run} {...move} />

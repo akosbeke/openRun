@@ -10,7 +10,7 @@ import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import { strengthItemText } from '../lib/session';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
 
 const { benchmark } = fixturePlans;
@@ -513,6 +513,23 @@ describe('Workout watch status', () => {
       />,
     );
     expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+  });
+
+  it('shows no watch line for a logged run', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [5]);
+    const run = plan.weeks.flatMap((w) => w.sessions).find((x) => logFor(plan, x.id));
+    if (!run) throw new Error('expected a logged run');
+    render(
+      <Workout
+        plan={plan}
+        date={run.date}
+        id={run.id}
+        {...props}
+        today={today}
+        watch={{ kind: 'denied' }}
+      />,
+    );
+    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
   });
 
   it('shows no watch line on the web', () => {
