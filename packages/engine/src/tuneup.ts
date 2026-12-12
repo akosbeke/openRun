@@ -95,7 +95,22 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
 
 export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
   checkedInput(plan);
-  return checkedProposal(plan, placeTuneUp(plan, checkedRace(plan, race, today)));
+  const checked = checkedRace(plan, race, today);
+  // Days before today are history and stay as they are, so a hard day before a tune-up today stays hard
+  const dayBefore = addDays(checked.date, -1);
+  const hardBefore = plan.weeks.some((w) =>
+    w.sessions.some(
+      (s) =>
+        s.date === dayBefore &&
+        ((s.kind === 'run' && (isHard(s) || isLongRun(s))) ||
+          (s.kind === 'strength' && isLowerStrength(s))),
+    ),
+  );
+  if (dayBefore < today && hardBefore) {
+    throw new InvalidRequestError('race.date', 'must not be today after a hard day yesterday');
+  }
+  const placed = placeTuneUp(plan, checked, (date) => date >= today);
+  return checkedProposal(plan, placed);
 }
 
 // Places a validated tune-up and eases the days around it; `within` limits the days that change

@@ -234,6 +234,20 @@ describe('addTuneUp', () => {
       expect(field(bench, race(date, 5000), today)).toBe('race.date');
     });
 
+    it.each([
+      ['a hard run', '2026-12-11', 'tempo-continuous'],
+      ['a long run', '2026-12-08', 'long-easy'],
+    ])('a date today the day after %s that has passed', (_, date, templateId) => {
+      expect(runOn(bench, addDays(date, -1)).templateId).toBe(templateId);
+      expect(field(bench, race(date, 5000), date)).toBe('race.date');
+    });
+
+    it('a date today the day after lower-body strength that has passed', () => {
+      const plan = generatePlan(RUNNERS.half205Hilly as PlanRequest);
+      expect(strengthOn(plan, '2026-12-15').some((s) => s.type !== 'upper')).toBe(true);
+      expect(field(plan, race('2026-12-16', 5000), '2026-12-16')).toBe('race.date');
+    });
+
     it('a date in the taper', () => {
       expect(field(marathon, race('2027-03-29', 10000))).toBe('race.date');
     });

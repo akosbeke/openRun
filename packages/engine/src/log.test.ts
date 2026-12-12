@@ -276,6 +276,23 @@ describe('pruneLog', () => {
     expectField(() => moveSession(logged, hills.id, tempo.date), 'toDate');
   });
 
+  it('a tune-up tomorrow leaves a logged run from yesterday and its log as they were', () => {
+    const tempo = runsOf(plan).find((s) => s.id === '2026-12-10-run-1') as RunSession;
+    const entry: SessionLog = {
+      sessionId: tempo.id,
+      date: tempo.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+    };
+    const logged = logSession(plan, entry, tempo.date);
+    const today = addDays(tempo.date, 1);
+    const tuneUp = { date: addDays(today, 1), distanceM: 5000, name: 'Parkrun' };
+    const { proposed } = addTuneUp(logged, tuneUp, today);
+    expect(runsOf(proposed).find((s) => s.id === tempo.id)).toEqual(tempo);
+    expect(logFor(proposed, tempo.id)).toEqual(entry);
+  });
+
   it('carryLog moves the log onto another plan and prunes it', () => {
     const logged = {
       ...logSession(plan, treadmill(run), run.date),
