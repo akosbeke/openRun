@@ -13,6 +13,8 @@ const SUBJECTS: Record<string, string> = {
   'strength.sessionsPerWeek': 'strength sessions per week',
   'trip.start': 'the start date',
   'window.start': 'the start date',
+  'entry.date': 'the run date',
+  'entry.repKph': 'rep speed',
 };
 
 const words = (id: string) =>

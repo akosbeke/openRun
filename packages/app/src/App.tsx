@@ -4,7 +4,14 @@ import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { defaultDate, localToday } from './lib/dates';
 import type { Loaded } from './lib/planSource';
-import { applyProposal, loadPlan, newPlanState, savePlan, undoTo } from './lib/planStore';
+import {
+  applyProposal,
+  loadPlan,
+  newPlanState,
+  savePlan,
+  undoTo,
+  updatePlan,
+} from './lib/planStore';
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
@@ -95,6 +102,7 @@ export function App() {
   };
 
   const undo = (id: string) => store(undoTo(loadedPlan, id));
+  const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
 
@@ -120,7 +128,15 @@ export function App() {
         )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && (
-          <Workout plan={plan} date={date} id={route.id} today={today} propose={propose} go={go} />
+          <Workout
+            plan={plan}
+            date={date}
+            id={route.id}
+            today={today}
+            propose={propose}
+            go={go}
+            update={update}
+          />
         )}
         {route.name === 'setup' && (
           <SetupRoute step={route.step} hasPlan onCreate={selectRequest} />

@@ -9,7 +9,8 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { strengthChecklist } from '@openrun/engine';
+import { logFor, strengthChecklist } from '@openrun/engine';
+import { LogSheet } from '../components/LogSheet';
 import { MoveSheet } from '../components/MoveSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
@@ -18,7 +19,7 @@ import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
-import { formatDate } from '../lib/format';
+import { formatDate, formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
@@ -66,6 +67,8 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
   );
 }
 
+type Update = (plan: Plan) => void;
+
 type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
 
 function Move({
@@ -77,7 +80,8 @@ function Move({
   go,
 }: MoveProps & { session: RunSession | StrengthSession }) {
   const [open, setOpen] = useState(false);
-  if (session.date < today) return null;
+  // A move changes the session id, which would orphan its log
+  if (session.date < today || logFor(plan, session.id)) return null;
   return (
     <>
       <button type="button" className="today-link" onClick={() => setOpen(true)}>
@@ -97,9 +101,39 @@ function Move({
   );
 }
 
+function Log({
+  run,
+  plan,
+  today,
+  mode,
+  update,
+}: Pick<MoveProps, 'plan' | 'today'> & { run: RunSession; mode: Mode; update: Update }) {
+  const [open, setOpen] = useState(false);
+  if (today < run.date) return null;
+  const log = logFor(plan, run.id);
+  return (
+    <>
+      {log && <p className="body">{formatLog(log)}</p>}
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        {log ? 'Edit' : 'Log run'}
+      </button>
+      {open && (
+        <LogSheet
+          plan={plan}
+          run={run}
+          today={today}
+          initialWhere={mode === 'treadmill' ? 'treadmill' : 'outdoors'}
+          onSave={update}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 const TIME_TRIAL_M = 5000;
 
-function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
+function RunPage({ run, update, ...move }: MoveProps & { run: RunSession; update: Update }) {
   const { plan } = move;
   const [mode, setMode] = useState<Mode>('outdoor');
   const stepsId = useId();
@@ -129,6 +163,7 @@ function RunPage({ run, ...move }: MoveProps & { run: RunSession }) {
         <StepList session={run} mode={mode} />
       </section>
       <Why texts={allWhy(run)} />
+      <Log run={run} plan={plan} today={move.today} mode={mode} update={update} />
       <Move session={run} {...move} />
       {run.templateId === 'time-trial-5k' && (
         <AddResult
@@ -195,12 +230,16 @@ function RacePage({
   );
 }
 
-export const Workout: FC<MoveProps & { id: string }> = ({ id, ...move }) => {
+export const Workout: FC<MoveProps & { id: string; update: Update }> = ({
+  id,
+  update,
+  ...move
+}) => {
   const { plan, date } = move;
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':
-      return <RunPage run={session} {...move} />;
+      return <RunPage run={session} update={update} {...move} />;
     case 'race':
     case 'tuneUp':
       return <RacePage race={session} plan={plan} today={move.today} propose={move.propose} />;

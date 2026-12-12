@@ -1,4 +1,4 @@
-import type { IsoDate, StepGoal } from '@openrun/engine';
+import type { IsoDate, SessionLog, SkipReason, StepGoal } from '@openrun/engine';
 
 interface PaceRange {
   fast: number;
@@ -125,4 +125,20 @@ export function formatDateRange(start: IsoDate, end: IsoDate): string {
   return first.split(' ')[1] === last.split(' ')[1]
     ? `${formatDate(start, 'day')}–${last}`
     : `${first}–${last}`;
+}
+
+const SKIP_WORDS: Record<SkipReason, string> = {
+  ill: 'ill',
+  injured: 'injured',
+  noTime: 'no time',
+  other: 'other',
+};
+
+export function formatLog(log: SessionLog): string {
+  if (log.status === 'skipped') {
+    return ['Skipped', log.skipReason && SKIP_WORDS[log.skipReason]].filter(Boolean).join(' · ');
+  }
+  return ['Done', log.where, log.effort !== undefined && `effort ${log.effort}`]
+    .filter(Boolean)
+    .join(' · ');
 }

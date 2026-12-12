@@ -265,6 +265,96 @@
   gap: var(--space-4);
 }
 
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.log .segmented {
+  align-self: flex-start;
+}
+
+.log-reps {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.log-rep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 88px 36px 40px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.log-rep-goal {
+  font-size: 15px;
+}
+
+.log-rep-speed,
+.log-rep-delta {
+  font-family: var(--font-num);
+  font-size: 15px;
+  text-align: center;
+}
+
+.log-rep-delta {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.log-step {
+  width: 36px;
+  height: 36px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.log-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.log-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.log-choices button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.log-effort button {
+  font-family: var(--font-num);
+}
+
+.log-choices button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sheet {
     animation: sheet-fade 200ms ease-out;
