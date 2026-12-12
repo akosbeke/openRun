@@ -429,6 +429,26 @@ function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   return start > weekEnd ? { ...r, window: { ...r.window, start: addDays(start, 7) } } : r;
 }
 
+// A log entry dated after the repeated week moves on a week with its session
+function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismissed'> {
+  const ids = new Map<string, string>();
+  const log = plan.log?.map((entry) => {
+    if (entry.date <= weekEnd) return entry;
+    const date = addDays(entry.date, 7);
+    const sessionId = relocated(
+      plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === entry.sessionId) as Session,
+      date,
+    ).id;
+    ids.set(entry.sessionId, sessionId);
+    return { ...entry, sessionId, date };
+  });
+  const dismissed = plan.paceDismissed;
+  return {
+    ...(log && { log }),
+    ...(dismissed !== undefined && { paceDismissed: ids.get(dismissed) ?? dismissed }),
+  };
+}
+
 export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   checkedInput(plan);
   if (plan.request.kind !== 'runWalk') {
@@ -455,6 +475,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
     ...(plan.nextPlan && {
       nextPlan: { ...plan.nextPlan, startDate: addDays(plan.nextPlan.startDate, 7) },
     }),
+    ...movedLog(plan, weekEnd),
   };
   checkPlan(proposed);
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };

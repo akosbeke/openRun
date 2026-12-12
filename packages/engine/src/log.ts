@@ -147,7 +147,7 @@ export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
 export function pruneLog(plan: Plan): Plan {
   const log = (plan.log ?? []).filter((entry) => {
     const session = runById(plan, entry.sessionId);
-    return session !== undefined && fits(session, entry);
+    return session !== undefined && entry.date === session.date && fits(session, entry);
   });
   const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
     ? plan.paceDismissed

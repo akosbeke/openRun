@@ -7,7 +7,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { carryLog, countsForPaceCheck, logFor, logSession, pacedReps, pruneLog } from './log.js';
-import { moveSession, regenerateFrom } from './operations.js';
+import { moveSession, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
 import type { Plan, RunSession, Session, SessionLog, TemplateId } from './types.js';
 
@@ -231,6 +231,28 @@ describe('pruneLog', () => {
   it('regenerating later weeks keeps the log', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     expect(regenerateFrom(logged, addDays(run.date, 7), {}).log).toEqual(logged.log);
+  });
+
+  it('pruneLog drops an entry whose date is not its session date', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const moved: Plan = { ...logged, log: [{ ...treadmill(run), date: addDays(run.date, -1) }] };
+    expect(pruneLog(moved)).not.toHaveProperty('log');
+  });
+
+  it('repeating an earlier week keeps a later logged run logged at its new id', () => {
+    const runWalk = generatePlan(RUNNERS.runWalkFirstTimer as typeof plan.request);
+    const week2 = runWalk.weeks.find((w) => w.index === 2);
+    const logged = week2?.sessions.find((s): s is RunSession => s.kind === 'run');
+    if (!logged) throw new Error('fixture plan has no week 2 run');
+    const entry: SessionLog = { sessionId: logged.id, date: logged.date, status: 'done' };
+    const withLog = { ...logSession(runWalk, entry, logged.date), paceDismissed: logged.id };
+    const { proposed } = repeatWeek(withLog, 1);
+    const newDate = addDays(logged.date, 7);
+    const newId = logged.id.replace(logged.date, newDate);
+    expect(logFor(proposed, logged.id)).toBeUndefined();
+    expect(logFor(proposed, newId)).toEqual({ ...entry, sessionId: newId, date: newDate });
+    expect(proposed.paceDismissed).toBe(newId);
+    expect(() => checkPlan(proposed)).not.toThrow();
   });
 
   it('moveSession refuses a logged session', () => {
