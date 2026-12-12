@@ -159,6 +159,27 @@ export function carryLog(target: Plan, from: Plan): Plan {
   return pruneLog(withLog(target, from.log ?? [], from.paceDismissed));
 }
 
+// Keeps the entries checkLog would accept, the first one per session; a log that is not an array
+// counts as one unreadable entry
+export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
+  const raw: unknown = plan.log;
+  const entries: unknown[] = Array.isArray(raw) ? raw : [];
+  const log: SessionLog[] = [];
+  entries.forEach((entry, i) => {
+    try {
+      const read = validEntry(plan, entry, `log[${i}]`);
+      if (!log.some((l) => l.sessionId === read.sessionId)) log.push(read);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+    }
+  });
+  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed)
+    ? plan.paceDismissed
+    : undefined;
+  const dropped = Array.isArray(raw) ? entries.length - log.length : Number(raw !== undefined);
+  return { plan: withLog(plan, log, dismissed), dropped };
+}
+
 export function checkLog(plan: Plan): void {
   const ids = new Set<string>();
   (plan.log ?? []).forEach((entry, i) => {

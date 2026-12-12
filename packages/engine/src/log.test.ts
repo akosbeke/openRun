@@ -6,7 +6,15 @@ import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { carryLog, countsForPaceCheck, logFor, logSession, pacedReps, pruneLog } from './log.js';
+import {
+  carryLog,
+  countsForPaceCheck,
+  logFor,
+  logSession,
+  pacedReps,
+  pruneLog,
+  readableLog,
+} from './log.js';
 import { moveSession, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
 import type { Plan, RunSession, Session, SessionLog, TemplateId } from './types.js';
@@ -306,5 +314,57 @@ describe('pruneLog', () => {
     const onOther = carryLog(other, logged);
     expect(onOther).not.toHaveProperty('log');
     expect(onOther).not.toHaveProperty('paceDismissed');
+  });
+});
+
+describe('readableLog', () => {
+  const outdoors = (s: RunSession): SessionLog => ({
+    sessionId: s.id,
+    date: s.date,
+    status: 'done',
+    where: 'outdoors',
+    effort: 6,
+  });
+  const withRaw = (log: unknown, extra: Record<string, unknown> = {}): Plan =>
+    ({ ...plan, log, ...extra }) as unknown as Plan;
+
+  it('keeps a readable log as it is', () => {
+    const logged = { ...logSession(plan, treadmill(run), run.date), paceDismissed: run.id };
+    expect(readableLog(logged)).toEqual({ plan: logged, dropped: 0 });
+    expect(readableLog(plan)).toEqual({ plan, dropped: 0 });
+  });
+
+  it('drops entries checkLog rejects and keeps the rest', () => {
+    const good = outdoors(run);
+    const bad = [
+      { ...good, sessionId: '2026-11-22-run-1' },
+      { ...good, date: addDays(run.date, -1) },
+      { ...treadmill(run), repKph: [12] },
+      { ...good, effort: 11 },
+      'not an entry',
+      { ...good, extra: true },
+    ];
+    const { plan: read, dropped } = readableLog(withRaw([bad[0], good, ...bad.slice(1)]));
+    expect(read.log).toEqual([good]);
+    expect(dropped).toBe(bad.length);
+    expect(() => checkPlan(read)).not.toThrow();
+  });
+
+  it('keeps the first of two entries for the same session', () => {
+    const first = outdoors(run);
+    const { plan: read, dropped } = readableLog(withRaw([first, { ...first, effort: 8 }]));
+    expect(read.log).toEqual([first]);
+    expect(dropped).toBe(1);
+  });
+
+  it('drops a dismissal that no longer names a kept entry, and the emptied fields', () => {
+    const broken = withRaw([{ ...outdoors(run), effort: 0 }], { paceDismissed: run.id });
+    const { plan: read, dropped } = readableLog(broken);
+    expect(read).toEqual(plan);
+    expect(dropped).toBe(1);
+  });
+
+  it('treats a log that is not an array as one unreadable entry', () => {
+    expect(readableLog(withRaw({ sessionId: run.id }))).toEqual({ plan, dropped: 1 });
   });
 });

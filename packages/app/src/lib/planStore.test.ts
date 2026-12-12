@@ -287,16 +287,29 @@ describe('a stored log', () => {
     expect(loadPlan(stored({ version: 1, plan: benchmark, history: [] })).status).toBe('ok');
   });
 
-  it('a stored plan with a log entry for a missing session is rejected and kept', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it('a stored plan with a log entry for a missing session loads without that entry, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { logged, id } = withRunLogged(benchmark);
     const run = easyRun(benchmark);
-    const broken = {
-      ...benchmark,
-      log: [{ sessionId: 'nope', date: run.date, status: 'done', where: 'outdoors' }],
-    };
+    const bad = { sessionId: 'nope', date: run.date, status: 'done', where: 'outdoors' };
+    const broken = { ...logged, log: [...(logged.log ?? []), bad] };
     const storage = stored({ version: 1, plan: broken, history: [] });
-    expect(loadPlan(storage).status).toBe('invalid');
-    expect(storage.getItem(REJECTED_KEY)).toBe(storage.getItem(PLAN_KEY));
+    const loaded = loadPlan(storage);
+    expect(loaded.status === 'ok' && loaded.plan).toEqual(logged);
+    expect(loaded.status === 'ok' && logFor(loaded.plan, id)).toBeDefined();
+    expect(storage.getItem(REJECTED_KEY)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
+  });
+
+  it('a history entry with an unreadable log entry is kept without that entry', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const before = { ...benchmark, log: 'not a log' };
+    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before };
+    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [entry] }));
+    expect(loaded.status === 'ok' && loaded.history).toEqual([{ ...entry, before: benchmark }]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
   });
 });
 
