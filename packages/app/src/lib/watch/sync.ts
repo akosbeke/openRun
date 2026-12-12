@@ -1,0 +1,115 @@
+import { watchSchedule } from '@openrun/engine';
+import type { IsoDate, Plan, WatchWorkout } from '@openrun/engine';
+import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import type { PlanStorage } from '../planStore';
+
+export const SYNC_KEY = 'openrun.watch.sync';
+export const SENT_KEY = 'openrun.watch.sent';
+
+export type WatchErrorCode = 'unsupported' | 'notAuthorized' | 'invalidWorkout' | 'failed';
+export type SyncResult =
+  { at: string; sessionIds: string[] } | { at: string; error: WatchErrorCode };
+export type WatchState =
+  | { kind: 'off' }
+  | { kind: 'needsPermission' }
+  | { kind: 'denied' }
+  | { kind: 'synced'; result: SyncResult }
+  | { kind: 'idle' };
+
+// Keyed by the plan id the watch knows, so a recording matches the workout actually sent
+type Sent = Record<string, { sessionId: string; workout: WatchWorkout }>;
+
+type Storage = Pick<PlanStorage, 'getItem' | 'setItem'>;
+
+const PLUGIN_CODES: readonly WatchErrorCode[] = ['unsupported', 'notAuthorized', 'invalidWorkout'];
+
+export function watchErrorCode(e: unknown): WatchErrorCode {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined;
+  return PLUGIN_CODES.find((c) => c === code) ?? 'failed';
+}
+
+export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: SyncResult): void {
+  storage.setItem(SYNC_KEY, JSON.stringify(result));
+}
+
+function loadSent(storage: Storage): Sent {
+  const stored = storage.getItem(SENT_KEY);
+  if (stored === null) return {};
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Sent;
+    }
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+  }
+  console.warn('Ignoring the unreadable record of workouts sent to the watch');
+  return {};
+}
+
+// replaceAll just removed every future workout from the watch, so only those up to today
+// can still be recorded
+function recordSent(
+  storage: Storage,
+  today: IsoDate,
+  scheduled: readonly ScheduledWorkout[],
+  workouts: readonly WatchWorkout[],
+): void {
+  const sent: Sent = Object.fromEntries(
+    Object.entries(loadSent(storage)).filter(([, { workout }]) => workout.date <= today),
+  );
+  for (const { sessionId, planId } of scheduled) {
+    const workout = workouts.find((w) => w.sessionId === sessionId);
+    if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
+    sent[planId] = { sessionId, workout };
+  }
+  storage.setItem(SENT_KEY, JSON.stringify(sent));
+}
+
+type Deps = { plugin: WatchSchedulerPlugin; storage: Storage; now: () => Date };
+type Waiting = {
+  start: () => Promise<SyncResult>;
+  resolve: (r: SyncResult | undefined) => void;
+  reject: (e: unknown) => void;
+};
+
+export function createWatchSync({ plugin, storage, now }: Deps) {
+  let busy = false;
+  let waiting: Waiting | undefined;
+
+  async function run(plan: Plan, today: IsoDate, indoor: readonly string[]): Promise<SyncResult> {
+    const workouts = watchSchedule(plan, today, indoor);
+    // Only a plugin rejection becomes a stored error; a broken reply still throws
+    const result: SyncResult = await plugin.replaceAll({ workouts }).then(
+      ({ scheduled }) => {
+        recordSent(storage, today, scheduled, workouts);
+        return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
+      },
+      (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
+    );
+    saveSyncResult(storage, result);
+    return result;
+  }
+
+  async function drain(start: () => Promise<SyncResult>): Promise<SyncResult> {
+    busy = true;
+    try {
+      return await start();
+    } finally {
+      const next = waiting;
+      waiting = undefined;
+      if (next) drain(next.start).then(next.resolve, next.reject);
+      else busy = false;
+    }
+  }
+
+  return {
+    // One sync at a time; of the requests that wait, only the newest runs
+    sync(plan: Plan, today: IsoDate, indoor: readonly string[]): Promise<SyncResult | undefined> {
+      const start = () => run(plan, today, indoor);
+      if (!busy) return drain(start);
+      waiting?.resolve(undefined);
+      return new Promise((resolve, reject) => (waiting = { start, resolve, reject }));
+    },
+  };
+}

@@ -13,6 +13,7 @@ import {
 import { formatRaceTime } from '../lib/format';
 import { headline, strengthItemText } from '../lib/session';
 import { toHash } from '../lib/route';
+import type { WatchState } from '../lib/watch/sync';
 import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
 
@@ -20,7 +21,18 @@ const benchmark = fixturePlans.benchmark;
 
 const show = (date: IsoDate, plan: Plan = benchmark) => {
   const go = vi.fn();
-  render(<Today plan={plan} date={date} today={date} go={go} propose={vi.fn()} update={vi.fn()} />);
+  render(
+    <Today
+      plan={plan}
+      date={date}
+      today={date}
+      go={go}
+      propose={vi.fn()}
+      update={vi.fn()}
+      watch={{ kind: 'idle' }}
+      onTurnOn={vi.fn()}
+    />,
+  );
   return go;
 };
 
@@ -68,6 +80,8 @@ describe('Today', () => {
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
       />,
     );
     const card = screen.getByText(/^Your last sessions look easier than planned\./);
@@ -166,6 +180,8 @@ describe('Today', () => {
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
       />,
     );
     expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
@@ -185,6 +201,8 @@ describe('Today', () => {
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
       />,
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
@@ -213,6 +231,8 @@ describe('Today', () => {
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
       />,
     );
     expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
@@ -289,5 +309,49 @@ describe('Today', () => {
       .getAllByRole('button')
       .filter((b) => b.getAttribute('aria-current') === 'date');
     expect(marked).toHaveLength(1);
+  });
+});
+
+describe('Today watch status', () => {
+  const RUN_DAY = '2026-12-01';
+  const DENIED = 'Allow openRun to add workouts in Settings';
+  const showWatch = (watch: WatchState, plan: Plan = benchmark, date: IsoDate = RUN_DAY) => {
+    const onTurnOn = vi.fn();
+    render(
+      <Today
+        plan={plan}
+        date={date}
+        today={date}
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+        watch={watch}
+        onTurnOn={onTurnOn}
+      />,
+    );
+    return onTurnOn;
+  };
+
+  it('shows the watch line under the run', () => {
+    showWatch({ kind: 'denied' });
+    expect(screen.getByText(DENIED)).toBeTruthy();
+  });
+
+  it('turns sync on from the status line', () => {
+    const onTurnOn = showWatch({ kind: 'off' });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(onTurnOn).toHaveBeenCalledOnce();
+  });
+
+  it('shows no watch line on the web', () => {
+    showWatch({ kind: 'idle' });
+    expect(screen.queryByText(DENIED)).toBeNull();
+    expect(screen.queryByText(/Apple Watch/)).toBeNull();
+  });
+
+  it('shows no watch line for a logged run', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [5]);
+    showWatch({ kind: 'denied' }, plan, today);
+    expect(screen.queryByText(DENIED)).toBeNull();
   });
 });

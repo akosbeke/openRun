@@ -1,8 +1,23 @@
+import { Capacitor } from '@capacitor/core';
+import { capacitorBackend, createFileStorage, type FileStorage } from './fileStorage';
+
+// Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
+let fileStorage: FileStorage | undefined;
+
+export async function initStorage(): Promise<void> {
+  if (Capacitor.isNativePlatform()) fileStorage = await createFileStorage(capacitorBackend());
+}
+
+export function onStorageWriteError(listener: (e: unknown) => void): () => void {
+  return fileStorage?.onWriteError(listener) ?? (() => undefined);
+}
+
 const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
   getItem(key: string): string | null {
+    if (fileStorage) return fileStorage.getItem(key);
     try {
       return localStorage.getItem(key);
     } catch (e) {
@@ -26,10 +41,12 @@ function write(change: () => void): boolean {
 
 export const writeStorage = {
   setItem(key: string, value: string): boolean {
-    return write(() => localStorage.setItem(key, value));
+    return fileStorage
+      ? fileStorage.setItem(key, value)
+      : write(() => localStorage.setItem(key, value));
   },
   removeItem(key: string): boolean {
-    return write(() => localStorage.removeItem(key));
+    return fileStorage ? fileStorage.removeItem(key) : write(() => localStorage.removeItem(key));
   },
 };
 

@@ -8,11 +8,12 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { strengthChecklist } from '@openrun/engine';
+import { logFor, strengthChecklist } from '@openrun/engine';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { StrengthBlock } from '../components/StrengthBlock';
+import { WatchStatus } from '../components/WatchStatus';
 import { WeekStrip } from '../components/WeekStrip';
 import { WorkoutShape } from '../components/WorkoutShape';
 import {
@@ -27,13 +28,23 @@ import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
+import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
 const isStrength = (s: Session): s is StrengthSession => s.kind === 'strength';
 
 const withoutPeriod = (text: string) => text.replace(/\.$/, '');
 
-function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDate }) {
+type Watch = { watch: WatchState; onTurnOn: () => void };
+
+function RunDay({
+  plan,
+  run,
+  date,
+  today,
+  watch,
+  onTurnOn,
+}: Watch & { plan: Plan; run: RunSession; date: IsoDate; today: IsoDate }) {
   const purpose = purposeText(run);
   return (
     <section className="today-day">
@@ -55,6 +66,9 @@ function RunDay({ plan, run, date }: { plan: Plan; run: RunSession; date: IsoDat
         <a className="today-link" href={toHash({ name: 'workout', id: run.id }, date)}>
           Full workout
         </a>
+        {!logFor(plan, run.id) && (
+          <WatchStatus state={watch} session={run} today={today} onTurnOn={onTurnOn} />
+        )}
       </div>
     </section>
   );
@@ -104,14 +118,29 @@ function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
   );
 }
 
-function DayContent({ plan, date, today }: { plan: Plan; date: IsoDate; today: IsoDate }) {
+function DayContent({
+  plan,
+  date,
+  today,
+  watch,
+  onTurnOn,
+}: Watch & { plan: Plan; date: IsoDate; today: IsoDate }) {
   const sessions = sessionsOn(plan, date);
   const strength = sessions.filter(isStrength);
   const main = sessions.find((s) => s.kind !== 'strength');
   const firstStrength = strength[0];
   return (
     <>
-      {main?.kind === 'run' && <RunDay plan={plan} run={main} date={date} />}
+      {main?.kind === 'run' && (
+        <RunDay
+          plan={plan}
+          run={main}
+          date={date}
+          today={today}
+          watch={watch}
+          onTurnOn={onTurnOn}
+        />
+      )}
       {(main?.kind === 'race' || main?.kind === 'tuneUp') && (
         <RaceDay plan={plan} race={main} date={date} today={today} />
       )}
@@ -136,7 +165,9 @@ export const Today: FC<{
   go: Go;
   propose: Propose;
   update: (plan: Plan) => void;
-}> = ({ plan, date, today, go, propose, update }) => {
+  watch: WatchState;
+  onTurnOn: () => void;
+}> = ({ plan, date, today, go, propose, update, watch, onTurnOn }) => {
   const { start, end } = planRange(plan);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -185,7 +216,7 @@ export const Today: FC<{
           </button>
         </section>
       ) : (
-        <DayContent plan={plan} date={date} today={today} />
+        <DayContent plan={plan} date={date} today={today} watch={watch} onTurnOn={onTurnOn} />
       )}
     </div>
   );

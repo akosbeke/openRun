@@ -44,7 +44,16 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   it('renders Today on every date in the plan', () => {
     for (const date of allDates(plan)) {
       expectCleanOutput(
-        <Today plan={plan} date={date} today={date} go={go} propose={vi.fn()} update={vi.fn()} />,
+        <Today
+          plan={plan}
+          date={date}
+          today={date}
+          go={go}
+          propose={vi.fn()}
+          update={vi.fn()}
+          watch={{ kind: 'idle' }}
+          onTurnOn={vi.fn()}
+        />,
       );
     }
   });
@@ -60,7 +69,11 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
             today={session.date}
             propose={vi.fn()}
             go={go}
+            indoor={[]}
+            setTreadmill={vi.fn()}
             update={vi.fn()}
+            watch={{ kind: 'idle' }}
+            onTurnOn={vi.fn()}
           />,
         );
       }

@@ -1,13 +1,16 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { easeOff, explain, generatePlan, logFor, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, Session, SessionLog } from '@openrun/engine';
+import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
+import type { WatchState } from '../lib/watch/sync';
 import { strengthItemText } from '../lib/session';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
 
 const { benchmark } = fixturePlans;
@@ -21,10 +24,27 @@ function intervals(): RunSession {
 
 const TODAY = '2026-12-11';
 
-const props = { today: TODAY, propose: vi.fn(), go: vi.fn(), update: vi.fn() };
+const props = {
+  today: TODAY,
+  propose: vi.fn(),
+  go: vi.fn(),
+  update: vi.fn(),
+  indoor: [],
+  setTreadmill: vi.fn(),
+  watch: { kind: 'idle' } as WatchState,
+  onTurnOn: vi.fn(),
+};
+
+// Keeps the treadmill choice the way App does
+function WithIndoor(p: Omit<ComponentProps<typeof Workout>, 'indoor' | 'setTreadmill'>) {
+  const [indoor, setIndoor] = useState<readonly string[]>([]);
+  const setTreadmill = (id: string, on: boolean) =>
+    setIndoor((ids) => [...ids.filter((x) => x !== id), ...(on ? [id] : [])]);
+  return <Workout {...p} indoor={indoor} setTreadmill={setTreadmill} />;
+}
 
 const show = (id: string, date: IsoDate = '2026-12-01') =>
-  render(<Workout plan={benchmark} date={date} id={id} {...props} />);
+  render(<WithIndoor plan={benchmark} date={date} id={id} {...props} />);
 
 const moveButton = () => screen.queryByRole('button', { name: 'Move to…' });
 
@@ -75,6 +95,37 @@ describe('Workout', () => {
     expect(pace()).toMatch(/\/km$/);
     fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
     expect(pace()).toMatch(/km\/h$/);
+  });
+
+  it('remembers the treadmill switch per session', () => {
+    const runs = sessions.filter((s) => s.kind === 'run');
+    const [a, b] = runs;
+    if (!a || !b) throw new Error('expected two runs');
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    const at = (id: string) => <WithIndoor plan={benchmark} date={a.date} id={id} {...props} />;
+    const { rerender } = render(at(a.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    rerender(at(b.id));
+    expect(pressed('Outdoor')).toBe('true');
+    rerender(at(a.id));
+    expect(pressed('Treadmill')).toBe('true');
+    cleanup();
+
+    const setTreadmill = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date={a.date}
+        id={a.id}
+        {...props}
+        indoor={[b.id, a.id]}
+        setTreadmill={setTreadmill}
+      />,
+    );
+    expect(pressed('Treadmill')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Outdoor' }));
+    expect(setTreadmill).toHaveBeenCalledWith(a.id, false);
   });
 
   it('calls recoveries walks on a treadmill', () => {
@@ -445,5 +496,45 @@ describe('Workout for a time trial', () => {
     const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
     const req = proposal.proposed.request;
     expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('timeTrial');
+  });
+});
+
+describe('Workout watch status', () => {
+  it('shows the watch line under the steps of a run', () => {
+    const s = intervals();
+    render(
+      <Workout
+        plan={benchmark}
+        date={s.date}
+        id={s.id}
+        {...props}
+        today={s.date}
+        watch={{ kind: 'denied' }}
+      />,
+    );
+    expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+  });
+
+  it('shows no watch line for a logged run', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [5]);
+    const run = plan.weeks.flatMap((w) => w.sessions).find((x) => logFor(plan, x.id));
+    if (!run) throw new Error('expected a logged run');
+    render(
+      <Workout
+        plan={plan}
+        date={run.date}
+        id={run.id}
+        {...props}
+        today={today}
+        watch={{ kind: 'denied' }}
+      />,
+    );
+    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
+  });
+
+  it('shows no watch line on the web', () => {
+    const s = intervals();
+    render(<Workout plan={benchmark} date={s.date} id={s.id} {...props} today={s.date} />);
+    expect(screen.queryByText(/Apple Watch|Settings/)).toBeNull();
   });
 });

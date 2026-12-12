@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import { InvalidRequestError } from './errors.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { addDays } from './dates.js';
+import { generatePlan } from './generate.js';
+import { pacedReps, plannedKph, plannedSteps, stepPace } from './log.js';
+import { runWalkSession } from './runwalk.js';
+import type { Plan, RunSession, Session, SessionLog, Step } from './types.js';
+import { watchSchedule, watchWorkout } from './watch.js';
+
+const plan = generatePlan(benchmarkRequest());
+const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+const banded = runs.find((s) => pacedReps(s).length > 0) as RunSession;
+const bandedStep = (s: RunSession): Step => plannedSteps(s).find((x) => stepPace(x)) as Step;
+
+const effort = 2 as const;
+const run = (extra: Partial<Step> = {}, target: Step['target'] = { effort }): Step => ({
+  kind: 'run',
+  goal: { type: 'time', seconds: 600 },
+  target,
+  ...extra,
+});
+const session = (over: Partial<RunSession>): RunSession => ({
+  kind: 'run',
+  id: banded.id,
+  date: banded.date,
+  templateId: banded.templateId,
+  name: banded.name,
+  purpose: banded.purpose,
+  quality: false,
+  effort: 2,
+  why: [],
+  estimatedDurationS: 600,
+  blocks: [],
+  ...over,
+});
+const ceiling = { effort, paceCeiling: 370 };
+
+describe('watchWorkout', () => {
+  it('maps run steps to work and walk/recover steps to recovery', () => {
+    const s = session({
+      blocks: [
+        {
+          repeat: 2,
+          steps: [run(), run({ kind: 'walk' }), run({ kind: 'recover' })],
+        },
+      ],
+    });
+    const steps = watchWorkout(s, 'outdoor').blocks[0]?.steps.map((x) => x.purpose);
+    expect(steps).toEqual(['work', 'recovery', 'recovery']);
+  });
+
+  it('puts a speed alert with the pace band in km/h on banded steps outdoors', () => {
+    const pace = stepPace(bandedStep(banded)) as { fast: number; slow: number };
+    const steps = watchWorkout(banded, 'outdoor').blocks.flatMap((b) => b.steps);
+    const alerted = steps.find((x) => x.speedAlert);
+    expect(alerted?.speedAlert).toEqual({ minKph: 3600 / pace.slow, maxKph: 3600 / pace.fast });
+  });
+
+  it('gives easy, recovery and ceiling-only steps no alert', () => {
+    const s = session({
+      warmup: run({}, ceiling),
+      blocks: [{ repeat: 1, steps: [run(), run({ kind: 'recover' })] }],
+      cooldown: run(),
+    });
+    const w = watchWorkout(s, 'outdoor');
+    const all = [w.warmup, ...w.blocks.flatMap((b) => b.steps), w.cooldown];
+    expect(all.every((x) => x !== undefined && x.speedAlert === undefined)).toBe(true);
+  });
+
+  it('sends treadmill sessions indoors with no alerts and km/h in the names', () => {
+    const pace = stepPace(bandedStep(banded)) as { fast: number; slow: number };
+    const s = session({
+      blocks: [{ repeat: 1, steps: [bandedStep(banded), run({ kind: 'recover' })] }],
+    });
+    const w = watchWorkout(s, 'treadmill');
+    const steps = w.blocks.flatMap((b) => b.steps);
+    expect(w.location).toBe('indoor');
+    expect(steps.every((x) => x.speedAlert === undefined)).toBe(true);
+    expect(steps.map((x) => x.name)).toEqual([`Run ${plannedKph(pace).toFixed(1)} km/h`, 'Walk']);
+  });
+
+  it('names ceiling-only steps "up to" on the treadmill', () => {
+    const s = session({
+      warmup: run({}, ceiling),
+      blocks: [{ repeat: 1, steps: [run({}, ceiling)] }],
+    });
+    const w = watchWorkout(s, 'treadmill');
+    expect(w.warmup?.name).toBe(`Warm-up, up to ${(3600 / 370).toFixed(1)} km/h`);
+    expect(w.blocks[0]?.steps[0]?.name).toBe(`Run, up to ${(3600 / 370).toFixed(1)} km/h`);
+  });
+
+  it("keeps a run-walk session's repeats and purposes, with no alerts", () => {
+    const runWalk = runWalkSession({
+      weekIndex: 0,
+      date: '2026-12-01',
+      slot: 1,
+      longer: false,
+      profile: { vdotEstimated: false, planBy: 'time' },
+    });
+    const w = watchWorkout(runWalk, 'outdoor');
+    expect(w.blocks.map((b) => b.repeat)).toEqual(runWalk.blocks.map((b) => b.repeat));
+    const steps = w.blocks.flatMap((b) => b.steps);
+    expect(steps.map((x) => x.purpose)).toEqual(
+      runWalk.blocks.flatMap((b) => b.steps).map((x) => (x.kind === 'run' ? 'work' : 'recovery')),
+    );
+    expect(steps.every((x) => x.speedAlert === undefined)).toBe(true);
+  });
+
+  it('alerts only on the banded segments of a long run', () => {
+    const long = runs.find(
+      (s) =>
+        s.templateId !== 'run-walk' &&
+        plannedSteps(s).some((x) => stepPace(x)) &&
+        plannedSteps(s).some((x) => !stepPace(x)),
+    ) as RunSession;
+    expect(long).toBeDefined();
+    const w = watchWorkout(long, 'outdoor');
+    const out = [w.warmup, ...w.blocks.flatMap((b) => b.steps), w.cooldown];
+    const src = [long.warmup, ...long.blocks.flatMap((b) => b.steps), long.cooldown];
+    expect(out.map((x) => x?.speedAlert !== undefined)).toEqual(
+      src.map((x) => x !== undefined && stepPace(x) !== undefined),
+    );
+  });
+
+  it('copies goals, repeats, the session name, id and date unchanged', () => {
+    const w = watchWorkout(banded, 'outdoor');
+    expect(w).toMatchObject({
+      sessionId: banded.id,
+      date: banded.date,
+      name: banded.name,
+      location: 'outdoor',
+    });
+    expect(w.warmup?.name).toBe('Warm-up');
+    expect(w.cooldown?.name).toBe('Cool-down');
+    expect(w.warmup?.goal).toEqual(banded.warmup?.goal);
+    expect(w.blocks.map((b) => [b.repeat, b.steps.map((x) => x.goal)])).toEqual(
+      banded.blocks.map((b) => [b.repeat, b.steps.map((x) => x.goal)]),
+    );
+  });
+
+  it('refuses a session with no steps, a zero repeat or a non-positive goal', () => {
+    const bad = (s: RunSession) => () => watchWorkout(s, 'outdoor');
+    expect(bad(session({}))).toThrow(InvalidRequestError);
+    expect(bad(session({ blocks: [{ repeat: 0, steps: [run()] }] }))).toThrow(InvalidRequestError);
+    expect(bad(session({ blocks: [{ repeat: 1.5, steps: [run()] }] }))).toThrow(
+      InvalidRequestError,
+    );
+    const goal = (g: Step['goal']) =>
+      session({ blocks: [{ repeat: 1, steps: [run({ goal: g })] }] });
+    expect(bad(goal({ type: 'time', seconds: 0 }))).toThrow(InvalidRequestError);
+    expect(bad(goal({ type: 'distance', metres: Number.NaN }))).toThrow(InvalidRequestError);
+  });
+
+  it('refuses a block with no steps', () => {
+    const s = session({ warmup: run(), blocks: [{ repeat: 1, steps: [] }] });
+    expect(() => watchWorkout(s, 'outdoor')).toThrow(InvalidRequestError);
+  });
+
+  it('accepts an open-goal step and copies it unchanged', () => {
+    const pace = { fast: 300, slow: 320 };
+    const open = run({ goal: { type: 'open' } }, { effort, pace });
+    const s = session({ blocks: [{ repeat: 1, steps: [open] }] });
+    const step = watchWorkout(s, 'outdoor').blocks[0]?.steps[0];
+    expect(step?.goal).toEqual({ type: 'open' });
+    expect(step?.speedAlert).toEqual({ minKph: 3600 / 320, maxKph: 3600 / 300 });
+  });
+
+  it('maps every run session of the benchmark plan in both modes without throwing', () => {
+    for (const s of runs) {
+      for (const mode of ['outdoor', 'treadmill'] as const) {
+        expect(() => watchWorkout(s, mode)).not.toThrow();
+      }
+    }
+  });
+});
+
+describe('watchSchedule', () => {
+  const today = banded.date;
+  const on = (offset: number, id: string, over: Partial<RunSession> = {}): RunSession =>
+    session({ id, date: addDays(today, offset), blocks: [{ repeat: 1, steps: [run()] }], ...over });
+  const planOf = (sessions: Session[], log: SessionLog[] = []): Plan => ({
+    ...plan,
+    weeks: [{ ...(plan.weeks[0] as Plan['weeks'][number]), sessions }],
+    log,
+  });
+  const ids = (p: Plan, indoor: string[] = []): string[] =>
+    watchSchedule(p, today, indoor).map((w) => w.sessionId);
+
+  it('schedules run sessions from today through six days ahead', () => {
+    const p = planOf([on(6, 'd6'), on(-1, 'yesterday'), on(7, 'd7'), on(0, 'd0'), on(3, 'd3')]);
+    expect(ids(p)).toEqual(['d0', 'd3', 'd6']);
+  });
+
+  it('leaves out strength, races and tune-ups', () => {
+    const date = today;
+    const strength = { kind: 'strength', id: 's', date } as Session;
+    const race = { kind: 'race', id: 'r', date } as Session;
+    const tuneUp = { kind: 'tuneUp', id: 't', date } as Session;
+    expect(ids(planOf([strength, race, tuneUp, on(1, 'run')]))).toEqual(['run']);
+  });
+
+  it('leaves out sessions that are logged as done or skipped', () => {
+    const log: SessionLog[] = [
+      { sessionId: 'a', date: today, status: 'done' },
+      { sessionId: 'b', date: today, status: 'skipped' },
+    ];
+    expect(ids(planOf([on(0, 'a'), on(1, 'b'), on(2, 'c')], log))).toEqual(['c']);
+  });
+
+  it('sends sessions in the indoor list as treadmill workouts', () => {
+    const w = watchSchedule(planOf([on(0, 'a'), on(1, 'b')]), today, ['b']);
+    expect(w.map((x) => x.location)).toEqual(['outdoor', 'indoor']);
+  });
+
+  it('ignores indoor ids that are not in the window', () => {
+    expect(ids(planOf([on(0, 'a')]), ['zzz', 'a'])).toEqual(['a']);
+  });
+
+  it('rejects a malformed today', () => {
+    expect(() => watchSchedule(planOf([]), '2026-13-45', [])).toThrow(InvalidRequestError);
+  });
+});

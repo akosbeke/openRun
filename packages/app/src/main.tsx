@@ -11,9 +11,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { initStorage } from './lib/storage';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+await initStorage();
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>

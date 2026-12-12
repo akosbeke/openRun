@@ -25,6 +25,8 @@ packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
 packages/engine/cli/        Plan preview CLI and fixture writer
 packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
 packages/app/      Web app: React + Vite (`@openrun/app`), phone layout
+packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
+packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
 design/mockups/    Design canvas sources (committed)
@@ -52,7 +54,11 @@ npm run lint          # eslint .
 npm run format:check  # prettier --check .
 npm run build         # build every workspace
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
+npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
+xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
 ```
+
+Swift tests of the watch plugin: `xcodebuild test -scheme OpenrunCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
 
 ### Constraints (decided, do not revisit without the user)
 
