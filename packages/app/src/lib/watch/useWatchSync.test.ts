@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
+import { SYNC_KEY } from './sync';
 import { useWatchSync } from './useWatchSync';
 
 const plugin = vi.hoisted(() => ({
@@ -90,6 +91,51 @@ describe('useWatchSync', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(3));
     expect(result.current.state.kind).toBe('synced');
+  });
+
+  it('never asks for permission on a device that cannot schedule workouts', async () => {
+    plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'synced',
+        result: { error: 'unsupported' },
+      }),
+    );
+    expect(JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null')).toEqual(
+      result.current.state.kind === 'synced' ? result.current.state.result : undefined,
+    );
+    expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('shows a sync that throws as failed and logs it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
+    );
+    expect(JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null')).toMatchObject({
+      error: 'failed',
+    });
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('stays off when Not now is tapped during a sync', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    plugin.replaceAll.mockImplementation(async () => {
+      await held;
+      return { scheduled: [] };
+    });
+    const { result } = renderHook(() => useWatchSync(plan, NONE));
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+    act(() => result.current.notNow());
+    release();
+    await waitFor(() => expect(localStorage.getItem(SYNC_KEY)).not.toBeNull());
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
   });
 
   it('records a status failure instead of throwing', async () => {

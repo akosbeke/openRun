@@ -5,8 +5,8 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import type { Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
-import { createWatchSync, watchErrorCode } from './sync';
-import type { WatchState } from './sync';
+import { createWatchSync, saveSyncResult, watchErrorCode } from './sync';
+import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
 
@@ -27,30 +27,46 @@ export function useWatchSync(
   const latest = useRef({ plan, indoor });
   latest.current = { plan, indoor };
 
+  // Not now wins over a sync or status call that was already in flight
+  const show = useCallback((next: WatchState) => {
+    if (!isOff()) setState(next);
+  }, []);
+
+  const fail = useCallback(
+    (error: WatchErrorCode) => {
+      const result: SyncResult = { at: new Date().toISOString(), error };
+      saveSyncResult(readWriteStorage, result);
+      show({ kind: 'synced', result });
+    },
+    [show],
+  );
+
   const apply = useCallback(
-    async ({ authorization }: WatchStatus) => {
-      if (authorization === 'notDetermined') return setState({ kind: 'needsPermission' });
+    async ({ supported, authorization }: WatchStatus) => {
+      if (!supported) return fail('unsupported');
+      if (authorization === 'notDetermined') return show({ kind: 'needsPermission' });
       if (authorization === 'denied' || authorization === 'restricted') {
-        return setState({ kind: 'denied' });
+        return show({ kind: 'denied' });
       }
       const { plan, indoor } = latest.current;
       if (plan === undefined) return;
       const result = await watch.sync(plan, localToday(new Date()), indoor);
-      if (result) setState({ kind: 'synced', result });
+      if (result) show({ kind: 'synced', result });
     },
-    [watch],
+    [watch, show, fail],
   );
 
-  // A rejected status or permission call is shown like a failed sync, never thrown
+  // A rejected status or permission call is shown with its code; a sync that throws is a bug,
+  // logged and shown as failed rather than left as an unhandled rejection
   const settle = useCallback(
     (ask: () => Promise<WatchStatus>) =>
-      ask().then(apply, (e: unknown) =>
-        setState({
-          kind: 'synced',
-          result: { at: new Date().toISOString(), error: watchErrorCode(e) },
+      ask()
+        .then(apply, (e: unknown) => fail(watchErrorCode(e)))
+        .catch((e: unknown) => {
+          console.error('Watch sync failed', e);
+          fail('failed');
         }),
-      ),
-    [apply],
+    [apply, fail],
   );
 
   const check = useCallback(() => {

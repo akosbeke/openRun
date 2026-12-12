@@ -28,6 +28,10 @@ export function watchErrorCode(e: unknown): WatchErrorCode {
   return PLUGIN_CODES.find((c) => c === code) ?? 'failed';
 }
 
+export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: SyncResult): void {
+  storage.setItem(SYNC_KEY, JSON.stringify(result));
+}
+
 function loadSent(storage: Storage): Sent {
   const stored = storage.getItem(SENT_KEY);
   if (stored === null) return {};
@@ -78,7 +82,7 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
       },
       (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
     );
-    storage.setItem(SYNC_KEY, JSON.stringify(result));
+    saveSyncResult(storage, result);
     return result;
   }
 
