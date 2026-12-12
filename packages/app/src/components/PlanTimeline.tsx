@@ -101,6 +101,7 @@ export function PlanTimeline({
         })}
         {plan.weeks.map((w, i) => {
           const share = doneShare(plan, w);
+          const barH = HEIGHT - barTop(w);
           return (
             <g key={w.index} className="timeline-week" onClick={() => onWeek(w.index)}>
               <rect x={i * slot} y={0} width={slot} height={HEIGHT} fill="transparent" />
@@ -108,7 +109,7 @@ export function PlanTimeline({
                 x={i * slot + pad}
                 y={barTop(w)}
                 width={slot - 2 * pad}
-                height={HEIGHT - barTop(w)}
+                height={barH}
                 fill={w.index === current ? 'var(--surface)' : 'none'}
                 stroke="var(--ink)"
                 strokeWidth={w.index === current ? 2.5 : 1.5}
@@ -117,9 +118,9 @@ export function PlanTimeline({
                 <rect
                   className="timeline-done"
                   x={i * slot + pad}
-                  y={HEIGHT - (HEIGHT - barTop(w)) * share}
+                  y={HEIGHT - barH * share}
                   width={slot - 2 * pad}
-                  height={(HEIGHT - barTop(w)) * share}
+                  height={barH * share}
                   fill="var(--ink)"
                 />
               )}

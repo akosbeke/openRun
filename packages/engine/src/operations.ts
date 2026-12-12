@@ -5,7 +5,7 @@ import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.j
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
-import { carryLog, logFor, pruneLog } from './log.js';
+import { carryLog, logFor, pruneLog, runById } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
@@ -435,10 +435,7 @@ function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismiss
   const log = plan.log?.map((entry) => {
     if (entry.date <= weekEnd) return entry;
     const date = addDays(entry.date, 7);
-    const sessionId = relocated(
-      plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === entry.sessionId) as Session,
-      date,
-    ).id;
+    const sessionId = relocated(runById(plan, entry.sessionId) as RunSession, date).id;
     ids.set(entry.sessionId, sessionId);
     return { ...entry, sessionId, date };
   });
