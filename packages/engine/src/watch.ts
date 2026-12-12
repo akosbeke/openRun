@@ -41,6 +41,7 @@ export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout
   }
   const blocks = session.blocks.map((b) => {
     if (!Number.isInteger(b.repeat) || b.repeat < 1) fail('a block must repeat at least once');
+    if (b.steps.length === 0) fail('a block needs at least one step');
     return {
       repeat: b.repeat,
       steps: b.steps.map((step) => watchStep(step, blockName(step, mode), mode)),

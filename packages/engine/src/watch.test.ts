@@ -113,6 +113,7 @@ describe('watchWorkout', () => {
         plannedSteps(s).some((x) => stepPace(x)) &&
         plannedSteps(s).some((x) => !stepPace(x)),
     ) as RunSession;
+    expect(long).toBeDefined();
     const w = watchWorkout(long, 'outdoor');
     const out = [w.warmup, ...w.blocks.flatMap((b) => b.steps), w.cooldown];
     const src = [long.warmup, ...long.blocks.flatMap((b) => b.steps), long.cooldown];
@@ -148,6 +149,20 @@ describe('watchWorkout', () => {
       session({ blocks: [{ repeat: 1, steps: [run({ goal: g })] }] });
     expect(bad(goal({ type: 'time', seconds: 0 }))).toThrow(InvalidRequestError);
     expect(bad(goal({ type: 'distance', metres: Number.NaN }))).toThrow(InvalidRequestError);
+  });
+
+  it('refuses a block with no steps', () => {
+    const s = session({ warmup: run(), blocks: [{ repeat: 1, steps: [] }] });
+    expect(() => watchWorkout(s, 'outdoor')).toThrow(InvalidRequestError);
+  });
+
+  it('accepts an open-goal step and copies it unchanged', () => {
+    const pace = { fast: 300, slow: 320 };
+    const open = run({ goal: { type: 'open' } }, { effort, pace });
+    const s = session({ blocks: [{ repeat: 1, steps: [open] }] });
+    const step = watchWorkout(s, 'outdoor').blocks[0]?.steps[0];
+    expect(step?.goal).toEqual({ type: 'open' });
+    expect(step?.speedAlert).toEqual({ minKph: 3600 / 320, maxKph: 3600 / 300 });
   });
 
   it('maps every run session of the benchmark plan in both modes without throwing', () => {
