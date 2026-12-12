@@ -8,6 +8,7 @@ import type {
   Plan,
   RunSession,
   Step,
+  StepGoal,
   WatchMode,
   WatchStep,
   WatchWorkout,
@@ -17,9 +18,19 @@ function fail(message: string): never {
   throw new InvalidRequestError('session', message);
 }
 
+function goalSize(goal: StepGoal): number {
+  switch (goal.type) {
+    case 'time':
+      return goal.seconds;
+    case 'distance':
+      return goal.metres;
+    case 'open':
+      return 1;
+  }
+}
+
 function checkedGoal(step: Step): void {
-  const { goal } = step;
-  const size = goal.type === 'time' ? goal.seconds : goal.type === 'distance' ? goal.metres : 1;
+  const size = goalSize(step.goal);
   if (!Number.isFinite(size) || size <= 0) fail('a step goal must be a positive number');
 }
 
@@ -28,9 +39,10 @@ function watchStep(step: Step, name: string, mode: WatchMode): WatchStep {
   const pace = stepPace(step);
   const { paceCeiling } = step.target;
   let label = name;
-  if (mode === 'treadmill' && pace) label += ` ${plannedKph(pace).toFixed(1)} km/h`;
-  else if (mode === 'treadmill' && paceCeiling)
-    label += `, up to ${(3600 / paceCeiling).toFixed(1)} km/h`;
+  if (mode === 'treadmill') {
+    if (pace) label += ` ${plannedKph(pace).toFixed(1)} km/h`;
+    else if (paceCeiling) label += `, up to ${(3600 / paceCeiling).toFixed(1)} km/h`;
+  }
   return {
     goal: step.goal,
     purpose: step.kind === 'run' ? 'work' : 'recovery',
