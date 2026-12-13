@@ -3,16 +3,19 @@ import { MAX_RECORDED_STEPS, RECORDED_GOAL_TOLERANCE, REP_KPH_RANGE } from './ta
 import type { RecordedRun, RecordedStep, RecordingMatch, RunSession, Step } from './types.js';
 import { array, num, object } from './validate.js';
 
-function checkedRecording(v: unknown): readonly RecordedStep[] {
-  const recording = object(v, 'recording', ['steps']);
-  return array(recording.steps, 'recording.steps', MAX_RECORDED_STEPS).map((x, i) => {
-    const p = `recording.steps[${i}]`;
+export function checkedSteps(v: unknown, path: string): readonly RecordedStep[] {
+  return array(v, path, MAX_RECORDED_STEPS).map((x, i) => {
+    const p = `${path}[${i}]`;
     const step = object(x, p, ['durationS', 'distanceM']);
     return {
       durationS: num(step.durationS, `${p}.durationS`, 0, Infinity, true),
       distanceM: num(step.distanceM, `${p}.distanceM`, 0, Infinity),
     };
   });
+}
+
+function checkedRecording(v: unknown): readonly RecordedStep[] {
+  return checkedSteps(object(v, 'recording', ['steps']).steps, 'recording.steps');
 }
 
 function missesGoal(planned: Step, recorded: RecordedStep): boolean {

@@ -410,6 +410,35 @@ export interface RecordedStep {
 export interface RecordedRun {
   readonly steps: readonly RecordedStep[];
 }
+export interface TrackPoint {
+  readonly t: number; // moving seconds since start
+  readonly d: number; // cumulative metres
+  readonly hr?: number; // bpm
+}
+export interface PlannedRep {
+  readonly band: PacedRep['band'];
+  readonly kph?: number; // absent until known (treadmill speeds not yet entered)
+}
+export interface RunPlanned {
+  readonly sessionName: string;
+  readonly where: 'treadmill' | 'outdoors';
+  readonly reps: readonly PlannedRep[];
+}
+export interface RunRecord {
+  readonly id: string;
+  readonly source: 'appleWatch';
+  readonly start: string; // ISO instant
+  readonly end: string; // ISO instant
+  readonly date: IsoDate; // local date the run ended
+  readonly location: 'outdoor' | 'indoor';
+  readonly distanceM: number;
+  readonly movingS: number;
+  readonly elapsedS: number;
+  readonly effort?: number;
+  readonly steps?: readonly RecordedStep[];
+  readonly planned?: RunPlanned;
+  readonly track: readonly TrackPoint[];
+}
 export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
 // The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
 export type RecordingMatch =

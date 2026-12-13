@@ -38,6 +38,7 @@ export {
 } from './log.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
+export { checkRunRecord } from './activity.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
