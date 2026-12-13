@@ -194,13 +194,20 @@ describe('checkHrSetting', () => {
     expect(fieldOf({ limits: [120, 150, 150, 180] })).toBe('hr.limits');
   });
 
-  it('rejects limits that are not four whole numbers', () => {
+  it('rejects limits that are not four numbers', () => {
     expect(fieldOf({ limits: [120, 150, 170] })).toBe('hr.limits');
-    expect(fieldOf({ limits: [120, 150.5, 170, 180] })).toBe('hr.limits');
   });
 
-  it('rejects a last limit at or above a set max', () => {
-    expect(fieldOf({ maxHr: 180, limits: [120, 150, 170, 180] })).toBe('hr.limits');
+  it('names the first limit that is not a whole number from 60 to 230', () => {
+    expect(fieldOf({ limits: [120, 150.5, 170, 180] })).toBe('hr.limits[1]');
+    expect(fieldOf({ limits: [59, 150, 170, 180] })).toBe('hr.limits[0]');
+    expect(fieldOf({ limits: [120, 150, 170, 231] })).toBe('hr.limits[3]');
+    expect(fieldOf({ limits: [120, 150, 170, 230] })).toBeUndefined();
+  });
+
+  // A rule between two fields is reported on their parent
+  it('rejects a last limit at or above a set max on the setting', () => {
+    expect(fieldOf({ maxHr: 180, limits: [120, 150, 170, 180] })).toBe('hr');
   });
 
   it('rejects a max outside 100-230', () => {

@@ -78,18 +78,25 @@ function ageOn(birthDate: IsoDate, today: IsoDate): number {
 const isWholeIn = (n: unknown, range: { min: number; max: number }): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= range.min && n <= range.max;
 
+// A limit out of range is reported on itself, a rule between limits on hr.limits and the rule
+// against the max on hr, the parent of both
 function checkedLimits(v: unknown, maxHr: number | undefined): ZoneLimits {
-  const bad = (why: string) => new InvalidRequestError('hr.limits', `limits ${why}`);
-  if (!Array.isArray(v) || v.length !== 4) throw bad('must be four numbers');
-  const [a, b, c, d] = v as unknown[];
-  if (!(isWholeIn(a, ZONE_LIMIT_RANGE) && isWholeIn(b, ZONE_LIMIT_RANGE))) {
-    throw bad(`must be whole numbers from ${ZONE_LIMIT_RANGE.min} to ${ZONE_LIMIT_RANGE.max}`);
+  if (!Array.isArray(v) || v.length !== 4) {
+    throw new InvalidRequestError('hr.limits', 'limits must be four numbers');
   }
-  if (!(isWholeIn(c, ZONE_LIMIT_RANGE) && isWholeIn(d, ZONE_LIMIT_RANGE))) {
-    throw bad(`must be whole numbers from ${ZONE_LIMIT_RANGE.min} to ${ZONE_LIMIT_RANGE.max}`);
+  const bad = (v as unknown[]).findIndex((n) => !isWholeIn(n, ZONE_LIMIT_RANGE));
+  if (bad !== -1) {
+    throw new InvalidRequestError(
+      `hr.limits[${bad}]`,
+      `limit must be a whole number from ${ZONE_LIMIT_RANGE.min} to ${ZONE_LIMIT_RANGE.max}`,
+    );
   }
-  if (!(a < b && b < c && c < d)) throw bad('must increase');
-  if (maxHr !== undefined && d >= maxHr) throw bad('must stay below the max heart rate');
+  const [a, b, c, d] = v as [number, number, number, number];
+  if (!(a < b && b < c && c < d))
+    throw new InvalidRequestError('hr.limits', 'limits must increase');
+  if (maxHr !== undefined && d >= maxHr) {
+    throw new InvalidRequestError('hr', 'limits must stay below the max heart rate');
+  }
   return [a, b, c, d];
 }
 
