@@ -12,6 +12,7 @@ import { logFor, strengthChecklist } from '@openrun/engine';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
+import { SkipSuggestion } from '../components/SkipSuggestion';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
 import { WeekStrip } from '../components/WeekStrip';
@@ -217,6 +218,7 @@ export const Today: FC<{
       </div>
       <WeekStrip plan={plan} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
+      <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
       {outside ? (
         <section className="today-day">
           <p className="body">

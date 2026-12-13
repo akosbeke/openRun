@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, strengthChecklist } from '@openrun/engine';
+import { generatePlan, logSession, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import {
@@ -386,5 +386,19 @@ describe('Today import failure line', () => {
   it('is not shown without importFailedAt', () => {
     show(restDay);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('Today after a tired or sore skip', () => {
+  it('offers to ease off', () => {
+    const run = sessionsOn(benchmark, '2026-12-10').find((s) => s.kind === 'run');
+    if (!run) throw new Error('expected a run on 2026-12-10');
+    const plan = logSession(
+      benchmark,
+      { sessionId: run.id, date: '2026-12-10', status: 'skipped', skipReason: 'tiredOrSore' },
+      '2026-12-10',
+    );
+    show('2026-12-10', plan);
+    expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
   });
 });

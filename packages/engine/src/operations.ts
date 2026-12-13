@@ -437,7 +437,10 @@ function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
 }
 
 // A log entry dated after the repeated week moves on a week with its session
-function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismissed'> {
+function movedLog(
+  plan: Plan,
+  weekEnd: IsoDate,
+): Pick<Plan, 'log' | 'paceDismissed' | 'skipDismissed'> {
   const ids = new Map<string, string>();
   const log = plan.log?.map((entry) => {
     if (entry.date <= weekEnd) return entry;
@@ -446,15 +449,15 @@ function movedLog(plan: Plan, weekEnd: IsoDate): Pick<Plan, 'log' | 'paceDismiss
     ids.set(entry.sessionId, sessionId);
     return { ...entry, sessionId, date };
   });
-  const dismissed = plan.paceDismissed;
+  const moved = <D extends { sessionId: string }>(d: D): D => ({
+    ...d,
+    sessionId: ids.get(d.sessionId) ?? d.sessionId,
+  });
+  const { paceDismissed, skipDismissed } = plan;
   return {
     ...(log && { log }),
-    ...(dismissed !== undefined && {
-      paceDismissed: {
-        ...dismissed,
-        sessionId: ids.get(dismissed.sessionId) ?? dismissed.sessionId,
-      },
-    }),
+    ...(paceDismissed !== undefined && { paceDismissed: moved(paceDismissed) }),
+    ...(skipDismissed !== undefined && { skipDismissed: moved(skipDismissed) }),
   };
 }
 

@@ -20,12 +20,13 @@ const RUNNING: { value: Trip['running']; label: string }[] = [
 export const AwaySheet: FC<{
   plan: Plan;
   today: IsoDate;
+  initial?: Trip;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [running, setRunning] = useState<Trip['running']>('none');
+}> = ({ plan, today, initial, propose, onClose }) => {
+  const [start, setStart] = useState<string>(initial?.start ?? '');
+  const [end, setEnd] = useState<string>(initial?.end ?? '');
+  const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
   const [error, setError] = useState<string>();
 
   const valid = start !== '' && end !== '' && start <= end;

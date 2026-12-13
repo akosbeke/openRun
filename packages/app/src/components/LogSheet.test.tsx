@@ -154,7 +154,7 @@ describe('LogSheet', () => {
       within(reason)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Ill', 'Injured', 'No time', 'Other']);
+    ).toEqual(['No time', 'Ill', 'Injured', 'Tired or sore', 'Other']);
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('alert').textContent).toBe('Pick a reason for skipping.');
@@ -167,6 +167,16 @@ describe('LogSheet', () => {
       status: 'skipped',
       skipReason: 'noTime',
     });
+  });
+
+  it('skipping as tired or sore saves that reason', () => {
+    const { dialog, onSave } = open(CRUISE);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+    const reason = within(dialog).getByRole('group', { name: 'Reason' });
+    fireEvent.click(within(reason).getByRole('button', { name: 'Tired or sore' }));
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)?.skipReason).toBe('tiredOrSore');
   });
 
   it('engine errors show as a message, not a crash', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeOff } from './adjust.js';
+import { easeOff, goAway } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -20,7 +20,7 @@ import {
 } from './log.js';
 import { moveSession, plannedId, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
-import type { Plan, RunSession, Session, SessionLog, TemplateId } from './types.js';
+import type { Plan, RunSession, Session, SessionLog, SkipReason, TemplateId } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
@@ -55,6 +55,18 @@ const errorOf = (fn: () => unknown): unknown => {
   }
   throw new Error('expected a throw');
 };
+
+const skipDismissalOf = (sessionId: string, reason: SkipReason = 'ill') => ({
+  sessionId,
+  reason,
+});
+
+const skipped = (s: RunSession, reason: SkipReason = 'ill'): SessionLog => ({
+  sessionId: s.id,
+  date: s.date,
+  status: 'skipped',
+  skipReason: reason,
+});
 
 const dismissalOf = (sessionId: string, direction: 'up' | 'down' = 'down') => ({
   sessionId,
@@ -126,6 +138,16 @@ describe('logSession', () => {
     expect(earlier.log?.map((l) => l.sessionId)).toEqual(
       [easy, run].sort((a, b) => a.date.localeCompare(b.date)).map((s) => s.id),
     );
+  });
+
+  it('accepts a skip for being tired or sore', () => {
+    const entry: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'skipped',
+      skipReason: 'tiredOrSore',
+    };
+    expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
   });
 
   describe('logSession rejects', () => {
@@ -269,6 +291,19 @@ describe('checkLog', () => {
     expectField(() => checkLog({ ...logged, paceDismissed: sideways }), 'paceDismissed.direction');
   });
 
+  it('rejects a skip dismissal that names no logged session', () => {
+    expectField(
+      () => checkLog({ ...plan, skipDismissed: skipDismissalOf(run.id) }),
+      'skipDismissed.sessionId',
+    );
+  });
+
+  it('rejects a skip dismissal with an unknown reason', () => {
+    const logged = logSession(plan, skipped(run), run.date);
+    const unknown = { sessionId: run.id, reason: 'bored' } as never;
+    expectField(() => checkLog({ ...logged, skipDismissed: unknown }), 'skipDismissed.reason');
+  });
+
   it('rejects a string dismissal', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     expectField(() => checkLog({ ...logged, paceDismissed: run.id as never }), 'paceDismissed');
@@ -336,6 +371,32 @@ describe('pruneLog', () => {
     expect(regenerateFrom(logged, addDays(run.date, 7), {}).log).toEqual(logged.log);
   });
 
+  it('pruneLog keeps a skip dismissal while its log survives and drops it with the log', () => {
+    const logged = {
+      ...logSession(plan, skipped(run), run.date),
+      skipDismissed: skipDismissalOf(run.id),
+    };
+    expect(pruneLog(logged)).toEqual(logged);
+    const trip = { start: run.date, end: addDays(run.date, 1), running: 'none' } as const;
+    const away = goAway(logged, trip, run.date).proposed;
+    expect(away).not.toHaveProperty('log');
+    expect(away).not.toHaveProperty('skipDismissed');
+  });
+
+  it('logging another session keeps the skip dismissal', () => {
+    const logged = {
+      ...logSession(plan, skipped(run), run.date),
+      skipDismissed: skipDismissalOf(run.id),
+    };
+    const next = logSession(
+      logged,
+      { sessionId: easy.id, date: easy.date, status: 'done' },
+      easy.date,
+    );
+    expect(next.skipDismissed).toEqual(skipDismissalOf(run.id));
+    expect(next.log).toHaveLength(2);
+  });
+
   it('pruneLog drops an entry whose date is not its session date', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     const moved: Plan = { ...logged, log: [{ ...treadmill(run), date: addDays(run.date, -1) }] };
@@ -358,6 +419,21 @@ describe('pruneLog', () => {
     expect(logFor(proposed, logged.id)).toBeUndefined();
     expect(logFor(proposed, newId)).toEqual({ ...entry, sessionId: newId, date: newDate });
     expect(proposed.paceDismissed).toEqual({ sessionId: newId, direction: 'down' });
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('repeating an earlier week keeps a skip dismissal on its session at the new id', () => {
+    const runWalk = generatePlan(RUNNERS.runWalkFirstTimer as typeof plan.request);
+    const week2 = runWalk.weeks.find((w) => w.index === 2);
+    const logged = week2?.sessions.find((s): s is RunSession => s.kind === 'run');
+    if (!logged) throw new Error('fixture plan has no week 2 run');
+    const withSkip = {
+      ...logSession(runWalk, skipped(logged), logged.date),
+      skipDismissed: skipDismissalOf(logged.id),
+    };
+    const { proposed } = repeatWeek(withSkip, 1);
+    const newId = logged.id.replace(logged.date, addDays(logged.date, 7));
+    expect(proposed.skipDismissed).toEqual(skipDismissalOf(newId));
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 
@@ -473,6 +549,15 @@ describe('carryLogByPlan', () => {
     expect(carried.paceDismissed).toEqual(dismissalOf(a.id));
   });
 
+  it('the skip dismissal follows its session', () => {
+    const skippedLog = logSession(swapped, skipped(backA), backA.date);
+    const carried = carryLogByPlan(plan, {
+      ...skippedLog,
+      skipDismissed: skipDismissalOf(backA.id),
+    });
+    expect(carried.skipDismissed).toEqual(skipDismissalOf(a.id));
+  });
+
   it('drops a log whose session is not in the target, and its dismissal', () => {
     const other = generatePlan(RUNNERS.beginner5k as typeof plan.request);
     const carried = carryLogByPlan(other, { ...bothLogged, paceDismissed: dismissalOf(b.id) });
@@ -559,6 +644,17 @@ describe('readableLog', () => {
     const { plan: read, dropped } = readableLog(withRaw([entry], { paceDismissed: run.id }));
     expect(read.log).toEqual([entry]);
     expect(read).not.toHaveProperty('paceDismissed');
+    expect(dropped).toBe(0);
+  });
+
+  it('keeps a valid skip dismissal and drops an invalid one', () => {
+    const entry = skipped(run);
+    const valid = withRaw([entry], { skipDismissed: skipDismissalOf(run.id) });
+    expect(readableLog(valid)).toEqual({ plan: valid, dropped: 0 });
+    const invalid = withRaw([entry], { skipDismissed: { sessionId: run.id, reason: 'bored' } });
+    const { plan: read, dropped } = readableLog(invalid);
+    expect(read.log).toEqual([entry]);
+    expect(read).not.toHaveProperty('skipDismissed');
     expect(dropped).toBe(0);
   });
 

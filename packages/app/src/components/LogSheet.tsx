@@ -25,9 +25,10 @@ const PLACES: { where: Where; label: string }[] = [
 ];
 
 const REASONS: { reason: SkipReason; label: string }[] = [
+  { reason: 'noTime', label: 'No time' },
   { reason: 'ill', label: 'Ill' },
   { reason: 'injured', label: 'Injured' },
-  { reason: 'noTime', label: 'No time' },
+  { reason: 'tiredOrSore', label: 'Tired or sore' },
   { reason: 'other', label: 'Other' },
 ];
 

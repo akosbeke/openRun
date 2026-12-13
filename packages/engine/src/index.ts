@@ -40,6 +40,7 @@ export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
+export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
 export { EFFORT_RANGE, STRENGTH_MINUTES, WATCH_DAYS } from './tables.js';

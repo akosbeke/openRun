@@ -330,12 +330,24 @@ export interface Plan {
   readonly adjustments?: readonly PlanRecord[];
   readonly log?: readonly SessionLog[]; // sorted by date, then by sessionId
   readonly paceDismissed?: PaceDismissal;
+  readonly skipDismissed?: SkipDismissal;
 }
 export interface PaceDismissal {
   readonly sessionId: string; // a logged session
   readonly direction: 'up' | 'down';
 }
-export type SkipReason = 'ill' | 'injured' | 'noTime' | 'other';
+export interface SkipDismissal {
+  readonly sessionId: string; // a logged session
+  readonly reason: SkipReason;
+}
+export type SkipReason = 'ill' | 'injured' | 'noTime' | 'tiredOrSore' | 'other';
+export type SkipSuggestion = {
+  readonly sessionId: string;
+  readonly reason: 'ill' | 'injured' | 'tiredOrSore';
+} & (
+  | { readonly kind: 'away'; readonly trip: Trip }
+  | { readonly kind: 'easing'; readonly window: EaseWindow }
+);
 export interface SessionLog {
   readonly sessionId: string;
   readonly date: IsoDate;

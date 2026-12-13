@@ -317,6 +317,14 @@ describe('checkPlan', () => {
     expect(() => checkPlan(buildPlan())).not.toThrow();
   });
 
+  it('throws the log rule for a skip dismissal that names no logged session', () => {
+    const broken = {
+      ...buildPlan(),
+      skipDismissed: { sessionId: '2026-12-12-run-0', reason: 'ill' },
+    };
+    expect(failure(broken as Plan).rule).toBe('log');
+  });
+
   it.each(RULES)('throws the %s rule when a plan breaks it', (rule) => {
     const error = failure(mutations[rule](buildPlan()));
     expect(error.rule).toBe(rule);
