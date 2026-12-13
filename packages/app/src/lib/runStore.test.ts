@@ -37,7 +37,7 @@ describe('run store', () => {
   it('saves a run and loads it back', () => {
     const storage = memoryStorage();
     expect(saveRuns(storage, [base])).toBe(true);
-    expect(loadRuns(storage)).toEqual({ runs: [base], dropped: 0 });
+    expect(loadRuns(storage)).toEqual({ runs: [base], dropped: 0, indexReadable: true });
   });
 
   it('lists runs newest first', () => {
@@ -73,7 +73,7 @@ describe('run store', () => {
     const storage = memoryStorage();
     saveRuns(storage, [base]);
     storage.data.delete(runKey(base.id));
-    expect(loadRuns(storage)).toEqual({ runs: [], dropped: 1 });
+    expect(loadRuns(storage)).toEqual({ runs: [], dropped: 1, indexReadable: true });
     expect(warn).toHaveBeenCalled();
   });
 
@@ -84,5 +84,35 @@ describe('run store', () => {
     expect(storage.data.has(runKey('a'))).toBe(false);
     expect(JSON.parse(storage.data.get(RUNS_KEY) as string)).toEqual(['b']);
     expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b']);
+  });
+
+  describe.each([
+    ['bad JSON', 'nope'],
+    ['not a list of ids', '{"a":1}'],
+  ])('with an unreadable index (%s)', (_name, index) => {
+    const setup = () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const storage = memoryStorage({ [RUNS_KEY]: index });
+      storage.data.set(runKey(base.id), JSON.stringify(base));
+      return storage;
+    };
+
+    it('reports an unreadable index', () => {
+      expect(loadRuns(setup())).toEqual({ runs: [], dropped: 0, indexReadable: false });
+    });
+
+    it('refuses to save over an unreadable index and leaves it as it was', () => {
+      const storage = setup();
+      expect(saveRuns(storage, [run('x', '2026-12-10T07:30:00.000Z')])).toBe(false);
+      expect(storage.data.get(RUNS_KEY)).toBe(index);
+      expect(storage.data.has(runKey('x'))).toBe(false);
+    });
+
+    it('refuses to delete with an unreadable index', () => {
+      const storage = setup();
+      expect(deleteRuns(storage, [base.id])).toBe(false);
+      expect(storage.data.get(RUNS_KEY)).toBe(index);
+      expect(storage.data.has(runKey(base.id))).toBe(true);
+    });
   });
 });

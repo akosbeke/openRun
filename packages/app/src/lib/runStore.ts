@@ -5,8 +5,8 @@ import type { PlanStorage } from './planStore';
 export const RUNS_KEY = 'openrun.runs'; // JSON array of run ids
 export const runKey = (id: string) => `openrun.run.${id}`;
 
-// An unreadable index loses the list, not the app; the runs are imported again from Health
-function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] {
+// undefined when the index exists but cannot be read; writes must then leave it alone
+function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
   const stored = storage.getItem(RUNS_KEY);
   if (stored === null) return [];
   try {
@@ -17,7 +17,7 @@ function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] {
     if (!(e instanceof SyntaxError)) throw e;
     console.warn(`Ignoring the saved run list: ${e.message}`);
   }
-  return [];
+  return undefined;
 }
 
 function readRun(storage: Pick<PlanStorage, 'getItem'>, id: string): RunRecord | undefined {
@@ -41,27 +41,33 @@ function readRun(storage: Pick<PlanStorage, 'getItem'>, id: string): RunRecord |
 export function loadRuns(storage: Pick<PlanStorage, 'getItem'>): {
   runs: RunRecord[];
   dropped: number;
+  indexReadable: boolean;
 } {
   const ids = loadIds(storage);
+  if (ids === undefined) return { runs: [], dropped: 0, indexReadable: false };
   const runs = ids.flatMap((id) => readRun(storage, id) ?? []);
   const dropped = ids.length - runs.length;
   runs.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
-  return { runs, dropped };
+  return { runs, dropped, indexReadable: true };
 }
 
 // Records first, so an index entry never points at a run that was not written
 export function saveRuns(storage: PlanStorage, records: readonly RunRecord[]): boolean {
+  const existing = loadIds(storage);
+  if (existing === undefined) return false;
   for (const record of records) {
     if (!storage.setItem(runKey(record.id), JSON.stringify(record))) return false;
   }
-  const ids = new Set([...loadIds(storage), ...records.map((r) => r.id)]);
+  const ids = new Set([...existing, ...records.map((r) => r.id)]);
   return storage.setItem(RUNS_KEY, JSON.stringify([...ids]));
 }
 
 // Index first, so an interrupted delete leaves an orphan record rather than a dangling entry
 export function deleteRuns(storage: PlanStorage, ids: readonly string[]): boolean {
+  const existing = loadIds(storage);
+  if (existing === undefined) return false;
   const gone = new Set(ids);
-  const kept = loadIds(storage).filter((id) => !gone.has(id));
+  const kept = existing.filter((id) => !gone.has(id));
   if (!storage.setItem(RUNS_KEY, JSON.stringify(kept))) return false;
   for (const id of gone) storage.removeItem(runKey(id));
   return true;
