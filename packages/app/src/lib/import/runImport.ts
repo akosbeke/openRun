@@ -6,6 +6,8 @@ import {
   logFor,
   logSession,
   paceCheck,
+  plannedId,
+  runByPlannedId,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
@@ -105,15 +107,14 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
-    const { plannedId } = entry;
     for (const [planId, other] of Object.entries(sent)) {
-      if (other.plannedId === plannedId) handledPlanIds.add(planId);
+      if (other.plannedId === entry.plannedId) handledPlanIds.add(planId);
     }
     let result: RunImport;
     try {
       result = importRun(
         plan,
-        { plannedId, workout: entry.workout },
+        { plannedId: entry.plannedId, workout: entry.workout },
         { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
         today,
       );
@@ -131,21 +132,27 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       const { sessionId } = result;
       plan = result.plan;
       if (result.movedFrom !== undefined) moved.push({ sessionId });
-      fromWatch = fromWatch.filter((f) => f.sessionId !== sessionId);
-      fromWatch.push({ sessionId, workoutId: run.workoutId, date, entry: logOf(plan, sessionId) });
+      const planned = plannedId(runAt(plan, sessionId));
+      fromWatch = fromWatch.filter((f) => f.plannedId !== planned);
+      fromWatch.push({
+        plannedId: planned,
+        workoutId: run.workoutId,
+        date,
+        entry: logOf(plan, sessionId),
+      });
       imported.push({ sessionId, date });
       logged.push(sessionId);
-    } else if (
-      result.kind === 'treadmill' &&
-      !treadmill.some((t) => t.sessionId === result.sessionId)
-    ) {
-      const pending = { sessionId: result.sessionId, date: result.date };
-      treadmill.push({
-        ...pending,
-        workoutId: run.workoutId,
-        ...(run.effort !== undefined && { effort: run.effort }),
-      });
-      newTreadmill.push(pending);
+    } else if (result.kind === 'treadmill') {
+      const planned = plannedId(runAt(plan, result.sessionId));
+      if (!treadmill.some((t) => t.plannedId === planned)) {
+        treadmill.push({
+          plannedId: planned,
+          date: result.date,
+          workoutId: run.workoutId,
+          ...(run.effort !== undefined && { effort: run.effort }),
+        });
+        newTreadmill.push({ sessionId: result.sessionId, date: result.date });
+      }
     }
   }
 
@@ -158,9 +165,14 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };
     }
     fromWatch = fromWatch.flatMap((item) => {
-      const log = logFor(plan, item.sessionId);
-      // The runner changed or removed the log the import wrote: the Watch no longer owns it
-      if (log === undefined || !deepEqual(log, item.entry)) return [];
+      const session = runByPlannedId(plan, item.plannedId);
+      const log = session && logFor(plan, session.id);
+      // The runner changed or removed the log the import wrote: the Watch no longer owns it.
+      // Undo of the import's move re-dates the log without changing it.
+      const unchanged =
+        log !== undefined &&
+        deepEqual({ ...log, sessionId: item.entry.sessionId, date: item.entry.date }, item.entry);
+      if (session === undefined || log === undefined || !unchanged) return [];
       const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
       if (rating === undefined || rating === log.effort) return [item];
       try {
@@ -170,8 +182,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
         console.warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);
         return [item];
       }
-      logged.push(item.sessionId);
-      return [{ ...item, entry: logOf(plan, item.sessionId) }];
+      logged.push(session.id);
+      return [{ ...item, entry: logOf(plan, session.id) }];
     });
   }
 

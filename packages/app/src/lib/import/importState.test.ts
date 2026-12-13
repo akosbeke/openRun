@@ -1,10 +1,16 @@
-import { logSession } from '@openrun/engine';
+import { logSession, moveSession } from '@openrun/engine';
 import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans } from '../../test/plans';
 import { IMPORT_KEEP_DAYS } from '../watch/sync';
-import { IMPORT_KEY, loadImportState, pruneImportState, saveImportState } from './importState';
+import {
+  IMPORT_KEY,
+  loadImportState,
+  pendingTreadmill,
+  pruneImportState,
+  saveImportState,
+} from './importState';
 import type { ImportState } from './importState';
 
 const plan = fixturePlans.benchmark;
@@ -34,8 +40,8 @@ describe('importState', () => {
     expect(loadImportState(storage)).toEqual({ fromWatch: [], treadmill: [] });
     const entry = { sessionId: 's1', date: '2026-12-01', status: 'done', effort: 7 } as const;
     const state: ImportState = {
-      fromWatch: [{ sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry }],
-      treadmill: [{ sessionId: 's2', date: '2026-12-02', effort: 6 }],
+      fromWatch: [{ plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry }],
+      treadmill: [{ plannedId: 's2', date: '2026-12-02', effort: 6 }],
     };
     expect(saveImportState(storage, state)).toBe(true);
     expect(JSON.parse(storage.getItem(IMPORT_KEY) ?? '')).toEqual(state);
@@ -44,7 +50,7 @@ describe('importState', () => {
 
   it("keeps a treadmill item's workoutId", () => {
     const storage = memoryStorage();
-    const item = { sessionId: 's2', date: '2026-12-02', workoutId: 'w2' };
+    const item = { plannedId: 's2', date: '2026-12-02', workoutId: 'w2' };
     storage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
     expect(loadImportState(storage).treadmill).toEqual([item]);
     storage.setItem(
@@ -57,7 +63,7 @@ describe('importState', () => {
   it('keeps the first item per session', () => {
     const storage = memoryStorage();
     const entry = entryOn('s1', '2026-12-01');
-    const watch = { sessionId: 's1', date: '2026-12-01', entry };
+    const watch = { plannedId: 's1', date: '2026-12-01', entry };
     storage.setItem(
       IMPORT_KEY,
       JSON.stringify({
@@ -66,8 +72,8 @@ describe('importState', () => {
           { ...watch, workoutId: 'w2' },
         ],
         treadmill: [
-          { sessionId: 's2', date: '2026-12-02', workoutId: 'a' },
-          { sessionId: 's2', date: '2026-12-02', workoutId: 'b' },
+          { plannedId: 's2', date: '2026-12-02', workoutId: 'a' },
+          { plannedId: 's2', date: '2026-12-02', workoutId: 'b' },
         ],
       }),
     );
@@ -83,7 +89,7 @@ describe('importState', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: efforts.map((effort, i) => ({ sessionId: `s${i}`, date: '2026-12-01', effort })),
+        treadmill: efforts.map((effort, i) => ({ plannedId: `s${i}`, date: '2026-12-01', effort })),
       }),
     );
     expect(loadImportState(storage).treadmill.map((i) => i.effort)).toEqual([
@@ -107,16 +113,16 @@ describe('importState', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [
-          { sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
-          { sessionId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
-          { sessionId: 's3', workoutId: 'w3', date: '2026-12-01' },
+          { plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
+          { plannedId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
+          { plannedId: 's3', workoutId: 'w3', date: '2026-12-01' },
         ],
-        treadmill: [{ sessionId: 's4', date: 'soon' }, 'x'],
+        treadmill: [{ plannedId: 's4', date: 'soon' }, 'x'],
       }),
     );
     expect(loadImportState(storage)).toEqual({
       fromWatch: [
-        { sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
+        { plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
       ],
       treadmill: [],
     });
@@ -134,18 +140,45 @@ describe('importState', () => {
     const kept = addDays(today, -IMPORT_KEEP_DAYS);
     const state: ImportState = {
       fromWatch: [
-        { sessionId: 'old', workoutId: 'w1', date: old, entry: entryOn('old', old) },
-        { sessionId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) },
+        { plannedId: 'old', workoutId: 'w1', date: old, entry: entryOn('old', old) },
+        { plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) },
       ],
       treadmill: [
-        { sessionId: logged.id, date: logged.date },
-        { sessionId: pending.id, date: pending.date, effort: 6 },
-        { sessionId: 'old', date: old },
+        { plannedId: logged.id, date: logged.date },
+        { plannedId: pending.id, date: pending.date, effort: 6 },
+        { plannedId: 'old', date: old },
       ],
     };
     expect(pruneImportState(state, withLog, today)).toEqual({
-      fromWatch: [{ sessionId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) }],
-      treadmill: [{ sessionId: pending.id, date: pending.date, effort: 6 }],
+      fromWatch: [{ plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) }],
+      treadmill: [{ plannedId: pending.id, date: pending.date, effort: 6 }],
     });
+  });
+
+  it('keeps a pending treadmill run on its own session after a hand move swaps it', () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const swapped = moveSession(plan, a.id, b.date).proposed;
+    const pending = pendingTreadmill(swapped, [{ plannedId: a.id, date: a.date, effort: 6 }]);
+    expect(pending).toEqual([
+      {
+        plannedId: a.id,
+        sessionId: expect.stringMatching(new RegExp(`^${b.date}-run-`)),
+        date: a.date,
+        effort: 6,
+      },
+    ]);
+  });
+
+  it('shows no pending treadmill run for a logged or missing session', () => {
+    const [a] = runs;
+    if (!a) throw new Error('no runs');
+    const logged = logSession(
+      plan,
+      { sessionId: a.id, date: a.date, status: 'skipped', skipReason: 'ill' },
+      a.date,
+    );
+    expect(pendingTreadmill(logged, [{ plannedId: a.id, date: a.date }])).toEqual([]);
+    expect(pendingTreadmill(plan, [{ plannedId: 'gone', date: a.date }])).toEqual([]);
   });
 });

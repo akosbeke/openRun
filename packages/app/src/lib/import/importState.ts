@@ -1,4 +1,4 @@
-import { EFFORT_RANGE, logFor } from '@openrun/engine';
+import { EFFORT_RANGE, logFor, runByPlannedId } from '@openrun/engine';
 import type { IsoDate, Plan, SessionLog } from '@openrun/engine';
 import { addDays, isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
@@ -6,22 +6,26 @@ import { IMPORT_KEEP_DAYS } from '../watch/sync';
 
 export const IMPORT_KEY = 'openrun.import';
 
+// Items are keyed by planned id: a move or an undo hands a session's id to another run
 export type ImportState = {
   // Imported logs whose effort the Watch rating still sets, while the log equals `entry`,
-  // the entry the import last wrote
-  fromWatch: { sessionId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
+  // the entry the import last wrote, apart from its session id and date
+  fromWatch: { plannedId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
   // Treadmill runs waiting for the speeds the runner typed
-  treadmill: { sessionId: string; date: IsoDate; workoutId?: string; effort?: number }[];
+  treadmill: { plannedId: string; date: IsoDate; workoutId?: string; effort?: number }[];
 };
+
+// A treadmill run waiting for its speeds, with the id its session has now
+export type PendingTreadmill = ImportState['treadmill'][number] & { sessionId: string };
 
 const empty = (): ImportState => ({ fromWatch: [], treadmill: [] });
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const isItem = (v: unknown): v is Record<string, unknown> & { sessionId: string; date: IsoDate } =>
+const isItem = (v: unknown): v is Record<string, unknown> & { plannedId: string; date: IsoDate } =>
   isRecord(v) &&
-  typeof v.sessionId === 'string' &&
+  typeof v.plannedId === 'string' &&
   typeof v.date === 'string' &&
   isValidIsoDate(v.date);
 
@@ -42,16 +46,16 @@ const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined
     : undefined;
 
 // First item per session wins
-const firstPerSession = <T extends { sessionId: string }>(list: T[]): T[] => {
+const firstPerSession = <T extends { plannedId: string }>(list: T[]): T[] => {
   const seen = new Set<string>();
   return list.filter((i) => {
-    if (seen.has(i.sessionId)) return false;
-    seen.add(i.sessionId);
+    if (seen.has(i.plannedId)) return false;
+    seen.add(i.plannedId);
     return true;
   });
 };
 
-const items = <T extends { sessionId: string }>(v: unknown, read: (x: unknown) => T | undefined) =>
+const items = <T extends { plannedId: string }>(v: unknown, read: (x: unknown) => T | undefined) =>
   firstPerSession(Array.isArray(v) ? v.flatMap((x) => read(x) ?? []) : []);
 
 export function loadImportState(storage: Pick<PlanStorage, 'getItem'>): ImportState {
@@ -83,6 +87,18 @@ export function pruneImportState(state: ImportState, plan: Plan, today: IsoDate)
   const recent = (item: { date: IsoDate }) => addDays(item.date, IMPORT_KEEP_DAYS) >= today;
   return {
     fromWatch: state.fromWatch.filter(recent),
-    treadmill: state.treadmill.filter((t) => recent(t) && !logFor(plan, t.sessionId)),
+    treadmill: state.treadmill.filter((t) => recent(t) && pendingTreadmill(plan, [t]).length > 0),
   };
+}
+
+export function pendingTreadmill(
+  plan: Plan,
+  treadmill: ImportState['treadmill'],
+): PendingTreadmill[] {
+  return treadmill.flatMap((t) => {
+    const session = runByPlannedId(plan, t.plannedId);
+    return session === undefined || logFor(plan, session.id)
+      ? []
+      : [{ ...t, sessionId: session.id }];
+  });
 }

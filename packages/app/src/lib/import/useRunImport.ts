@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
-import { logFor } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { PLAN_KEY } from '../planStore';
@@ -14,8 +13,8 @@ import {
   loadImportFailure,
   saveImportFailure,
 } from './importStatus';
-import { IMPORT_KEY, loadImportState, saveImportState } from './importState';
-import type { ImportState } from './importState';
+import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
+import type { PendingTreadmill } from './importState';
 import { importPass } from './runImport';
 import type { PassResult } from './runImport';
 
@@ -39,7 +38,7 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
 export function useRunImport({ plan, enabled, save }: Options): {
-  pendingTreadmill: ImportState['treadmill'];
+  pendingTreadmill: PendingTreadmill[];
   importFailedAt: string | undefined;
 } {
   const native = Capacitor.isNativePlatform();
@@ -169,10 +168,10 @@ export function useRunImport({ plan, enabled, save }: Options): {
     );
   }, [native]);
 
-  const pendingTreadmill = useMemo(
-    () => (plan === undefined ? [] : treadmill.filter((t) => !logFor(plan, t.sessionId))),
+  const pending = useMemo(
+    () => (plan === undefined ? [] : pendingTreadmill(plan, treadmill)),
     [plan, treadmill],
   );
   // Hidden while off, as no pass runs to update it; kept stored so turning it on shows the truth
-  return { pendingTreadmill, importFailedAt: active ? importFailedAt : undefined };
+  return { pendingTreadmill: pending, importFailedAt: active ? importFailedAt : undefined };
 }

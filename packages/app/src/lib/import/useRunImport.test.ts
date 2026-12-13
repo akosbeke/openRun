@@ -35,7 +35,7 @@ vi.mock('../storage', async (importOriginal) => ({
 const plan = fixturePlans.benchmark;
 const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run') as RunSession;
 const imported: Plan = { ...plan, warnings: [...plan.warnings] };
-const treadmill: ImportState['treadmill'] = [{ sessionId: run.id, date: run.date, effort: 7 }];
+const treadmill: ImportState['treadmill'] = [{ plannedId: run.id, date: run.date, effort: 7 }];
 
 const result = (over: Partial<PassResult> = {}): PassResult => ({
   plan: imported,
@@ -94,7 +94,9 @@ describe('useRunImport', () => {
     expect(Object.keys(JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}'))).toEqual(['p2']);
     expect(plugin.notify).toHaveBeenCalledWith(result().notices[0]);
     expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
-    await waitFor(() => expect(hook.current.pendingTreadmill).toEqual(treadmill));
+    await waitFor(() =>
+      expect(hook.current.pendingTreadmill).toEqual([{ ...treadmill[0], sessionId: run.id }]),
+    );
   });
 
   it('marks runs handled only after saving', async () => {
@@ -278,7 +280,9 @@ describe('useRunImport', () => {
   it('keeps the pending treadmill list when a pass leaves it unchanged', async () => {
     importPass.mockImplementation(async () => result());
     const { result: hook } = mount();
-    await waitFor(() => expect(hook.current.pendingTreadmill).toEqual(treadmill));
+    await waitFor(() =>
+      expect(hook.current.pendingTreadmill).toEqual([{ ...treadmill[0], sessionId: run.id }]),
+    );
     const first = hook.current.pendingTreadmill;
     await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
     act(() => listeners.get('runsChanged')?.({}));

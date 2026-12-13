@@ -2,14 +2,7 @@ import { InvalidRequestError } from './errors.js';
 import { countsForPaceCheck, logFor, logSession, runById, runByPlannedId } from './log.js';
 import { deepEqual, moveSession, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
-import type {
-  FoundRun,
-  IsoDate,
-  Plan,
-  RunImport,
-  SentWorkout,
-  SessionLog,
-} from './types.js';
+import type { FoundRun, IsoDate, Plan, RunImport, SentWorkout, SessionLog } from './types.js';
 import { watchWorkout } from './watch.js';
 
 // Decides what to log for a finished run of the workout sent to the watch

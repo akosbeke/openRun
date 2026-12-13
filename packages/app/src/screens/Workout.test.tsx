@@ -316,7 +316,7 @@ describe('Workout logging', () => {
         date="2026-12-01"
         id={CRUISE}
         {...props}
-        pendingTreadmill={[{ sessionId: CRUISE, date: '2026-11-26', effort: 8 }]}
+        pendingTreadmill={[{ plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', effort: 8 }]}
       />,
     );
     expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
