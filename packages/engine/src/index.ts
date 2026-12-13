@@ -33,6 +33,7 @@ export {
   readableLog,
 } from './log.js';
 export { watchSchedule, watchWorkout } from './watch.js';
+export { importRun } from './runimport.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
