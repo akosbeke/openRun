@@ -409,12 +409,34 @@ describe('Workout logging', () => {
         pendingTreadmill={[
           { plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 8 },
         ]}
+        runIds={['w1']}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const [plan] = update.mock.calls[0] as [Plan];
     expect(logFor(plan, CRUISE)?.runId).toBe('w1');
+  });
+
+  it('logs a pending treadmill run without a run id when its record was not kept', () => {
+    const update = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        update={update}
+        pendingTreadmill={[
+          { plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 8 },
+        ]}
+        runIds={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [plan] = update.mock.calls[0] as [Plan];
+    expect(logFor(plan, CRUISE)).not.toHaveProperty('runId');
   });
 
   it('a logged run offers no Move', () => {

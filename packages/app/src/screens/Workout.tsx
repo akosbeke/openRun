@@ -153,7 +153,8 @@ function Log({
           today={today}
           initialWhere={pending || mode === 'treadmill' ? 'treadmill' : 'outdoors'}
           {...(pending?.effort !== undefined && { initialEffort: pending.effort })}
-          {...(pending?.workoutId !== undefined && { runId: pending.workoutId })}
+          {...(pending?.workoutId !== undefined &&
+            runIds.includes(pending.workoutId) && { runId: pending.workoutId })}
           onSave={update}
           onClose={() => setOpen(false)}
         />

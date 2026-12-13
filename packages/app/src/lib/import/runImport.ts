@@ -12,6 +12,7 @@ import {
   plannedId,
   plannedSnapshot,
   runByPlannedId,
+  unlinkRun,
 } from '@openrun/engine';
 import type {
   IsoDate,
@@ -273,7 +274,10 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     if (result.kind === 'logged') {
       const { sessionId } = result;
       plan = result.plan;
-      record(run, date, plannedSnapshot(runAt(plan, sessionId), logOf(plan, sessionId)));
+      // A log carries a run id only when the run's record is kept
+      if (!record(run, date, plannedSnapshot(runAt(plan, sessionId), logOf(plan, sessionId)))) {
+        plan = unlinkRun(plan, run.workoutId);
+      }
       if (result.movedFrom !== undefined) moved.push({ sessionId });
       const planned = plannedId(runAt(plan, sessionId));
       fromWatch = fromWatch.filter((f) => f.plannedId !== planned);

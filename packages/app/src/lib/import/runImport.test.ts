@@ -963,6 +963,19 @@ describe('importPass run records', () => {
     expect(logFor(result.plan, first.id)?.runId).toBeUndefined();
   });
 
+  it('logs a run whose record could not be kept without a run id', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', native: { start: '2099-01-01T00:00:00Z' } });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records).toEqual([]);
+    const log = logFor(result.plan, first.id);
+    expect(log?.status).toBe('done');
+    expect(log).not.toHaveProperty('runId');
+    expect(result.state.fromWatch[0]?.entry).toEqual(log);
+  });
+
   it('acknowledges a run whose record is invalid without a record', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
