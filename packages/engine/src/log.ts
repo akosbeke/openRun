@@ -9,6 +9,7 @@ import type {
   Plan,
   RunSession,
   SessionLog,
+  SkipDismissal,
   SkipReason,
   Step,
 } from './types.js';
@@ -163,19 +164,25 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
 export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
-// Sets both fields, leaving out each one that is empty
+// Sets the log and the dismissals, leaving out each one that is empty
 function withLog(
   plan: Plan,
   log: readonly SessionLog[],
-  paceDismissed: PaceDismissal | undefined,
+  {
+    paceDismissed,
+    skipDismissed,
+  }: { [K in 'paceDismissed' | 'skipDismissed']?: Plan[K] | undefined },
 ): Plan {
   const rest = Object.fromEntries(
-    Object.entries(plan).filter(([k]) => k !== 'log' && k !== 'paceDismissed'),
+    Object.entries(plan).filter(
+      ([k]) => k !== 'log' && k !== 'paceDismissed' && k !== 'skipDismissed',
+    ),
   ) as Plan;
   return {
     ...rest,
     ...(log.length > 0 && { log }),
     ...(paceDismissed !== undefined && { paceDismissed }),
+    ...(skipDismissed !== undefined && { skipDismissed }),
   };
 }
 
@@ -185,7 +192,7 @@ export function logSession(plan: Plan, entry: SessionLog, today: IsoDate): Plan 
   const logged = validEntry(plan, entry, 'entry');
   if (logged.date > day) fail('entry.date', 'must be today or earlier');
   const log = [...(plan.log ?? []).filter((l) => l.sessionId !== logged.sessionId), logged];
-  return withLog(plan, log.sort(byDate), plan.paceDismissed);
+  return withLog(plan, log.sort(byDate), plan);
 }
 
 export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
@@ -198,14 +205,16 @@ export function pruneLog(plan: Plan): Plan {
     const session = runById(plan, entry.sessionId);
     return session !== undefined && entry.date === session.date && fits(session, entry);
   });
-  const dismissed = log.some((l) => l.sessionId === plan.paceDismissed?.sessionId)
-    ? plan.paceDismissed
-    : undefined;
-  return withLog(plan, log, dismissed);
+  const logged = (d: { sessionId: string } | undefined) =>
+    log.some((l) => l.sessionId === d?.sessionId);
+  return withLog(plan, log, {
+    ...(logged(plan.paceDismissed) && { paceDismissed: plan.paceDismissed }),
+    ...(logged(plan.skipDismissed) && { skipDismissed: plan.skipDismissed }),
+  });
 }
 
 export function carryLog(target: Plan, from: Plan): Plan {
-  return pruneLog(withLog(target, from.log ?? [], from.paceDismissed));
+  return pruneLog(withLog(target, from.log ?? [], from));
 }
 
 // Carries each log of `from` to the session of `target` with the same planned id, on its date,
@@ -232,11 +241,14 @@ export function carryLogByPlan(target: Plan, from: Plan): Plan {
       return [];
     }
   });
-  const dismissed = from.paceDismissed;
-  const dismissedId = dismissed && newIds.get(dismissed.sessionId);
-  const carriedDismissal =
-    dismissed && dismissedId !== undefined ? { ...dismissed, sessionId: dismissedId } : undefined;
-  return withLog(target, log.sort(byDate), carriedDismissal);
+  const carried = <D extends { sessionId: string }>(d: D | undefined): D | undefined => {
+    const sessionId = d && newIds.get(d.sessionId);
+    return d && sessionId !== undefined ? { ...d, sessionId } : undefined;
+  };
+  return withLog(target, log.sort(byDate), {
+    paceDismissed: carried(from.paceDismissed),
+    skipDismissed: carried(from.skipDismissed),
+  });
 }
 
 // Keeps the entries checkLog would accept, the first one per session; a log that is not an array
@@ -254,14 +266,23 @@ export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
     }
   });
   const ids = new Set(log.map((l) => l.sessionId));
-  let dismissed: PaceDismissal | undefined;
-  try {
-    dismissed = validDismissal(plan.paceDismissed, ids);
-  } catch (e) {
-    if (!(e instanceof InvalidRequestError)) throw e;
-  }
+  const readable = <D>(
+    valid: (raw: unknown, ids: ReadonlySet<string>) => D | undefined,
+    raw: unknown,
+  ) => {
+    try {
+      return valid(raw, ids);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      return undefined;
+    }
+  };
   const dropped = Array.isArray(raw) ? entries.length - log.length : Number(raw !== undefined);
-  return { plan: withLog(plan, log, dismissed), dropped };
+  const dismissals = {
+    paceDismissed: readable(validDismissal, plan.paceDismissed),
+    skipDismissed: readable(validSkipDismissal, plan.skipDismissed),
+  };
+  return { plan: withLog(plan, log, dismissals), dropped };
 }
 
 function validDismissal(raw: unknown, ids: ReadonlySet<string>): PaceDismissal | undefined {
@@ -274,6 +295,16 @@ function validDismissal(raw: unknown, ids: ReadonlySet<string>): PaceDismissal |
   return { sessionId, direction: oneOf(d.direction, 'paceDismissed.direction', ['up', 'down']) };
 }
 
+function validSkipDismissal(raw: unknown, ids: ReadonlySet<string>): SkipDismissal | undefined {
+  if (raw === undefined) return undefined;
+  const d = object(raw, 'skipDismissed', ['sessionId', 'reason']);
+  const sessionId = d.sessionId;
+  if (typeof sessionId !== 'string' || !ids.has(sessionId)) {
+    fail('skipDismissed.sessionId', 'must name a logged session');
+  }
+  return { sessionId, reason: oneOf(d.reason, 'skipDismissed.reason', SKIP_REASONS) };
+}
+
 export function checkLog(plan: Plan): void {
   const ids = new Set<string>();
   (plan.log ?? []).forEach((entry, i) => {
@@ -282,4 +313,5 @@ export function checkLog(plan: Plan): void {
     ids.add(entry.sessionId);
   });
   validDismissal(plan.paceDismissed, ids);
+  validSkipDismissal(plan.skipDismissed, ids);
 }
