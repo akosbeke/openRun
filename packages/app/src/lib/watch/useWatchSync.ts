@@ -15,6 +15,7 @@ const isOff = () => readWriteStorage.getItem(OFF_KEY) === '1';
 export function useWatchSync(
   plan: Plan | undefined,
   indoor: readonly string[],
+  skip: readonly string[],
 ): { state: WatchState; askPermission(): Promise<void>; notNow(): void; turnOn(): void } {
   const native = Capacitor.isNativePlatform();
   const [state, setState] = useState<WatchState>(() =>
@@ -24,8 +25,8 @@ export function useWatchSync(
     createWatchSync({ plugin: WatchScheduler, storage: readWriteStorage, now: () => new Date() }),
   );
   // A sync started by an older trigger still sends the newest plan
-  const latest = useRef({ plan, indoor });
-  latest.current = { plan, indoor };
+  const latest = useRef({ plan, indoor, skip });
+  latest.current = { plan, indoor, skip };
 
   // Not now wins over a sync or status call that was already in flight
   const show = useCallback((next: WatchState) => {
@@ -56,9 +57,9 @@ export function useWatchSync(
       if (authorization === 'denied' || authorization === 'restricted') {
         return show({ kind: 'denied' });
       }
-      const { plan, indoor } = latest.current;
+      const { plan, indoor, skip } = latest.current;
       if (plan === undefined) return;
-      const result = await watch.sync(plan, localToday(new Date()), indoor);
+      const result = await watch.sync(plan, localToday(new Date()), indoor, skip);
       if (result) {
         saved.current = result;
         show({ kind: 'synced', result });
@@ -84,8 +85,8 @@ export function useWatchSync(
     if (native && !isOff()) void settle(() => WatchScheduler.status());
   }, [native, settle]);
 
-  // Sync whenever the plan or the treadmill choice changes
-  useEffect(() => check(), [check, plan, indoor]);
+  // Sync whenever the plan, the treadmill choice or the skipped sessions change
+  useEffect(() => check(), [check, plan, indoor, skip]);
 
   useEffect(() => {
     const onVisible = () => {

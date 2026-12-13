@@ -46,6 +46,9 @@ function loadInitial(): LoadedPlan {
   return loaded;
 }
 
+// Stable identity: the watch sync re-runs when the list changes
+const NO_SKIP: readonly string[] = [];
+
 export function App() {
   const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
   const [pending, setPending] = useState<Pending>();
@@ -56,7 +59,12 @@ export function App() {
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
-  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(loadedPlan?.plan, indoor);
+  const {
+    state: watch,
+    askPermission,
+    notNow,
+    turnOn,
+  } = useWatchSync(loadedPlan?.plan, indoor, NO_SKIP);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
