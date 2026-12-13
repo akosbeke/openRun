@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { addDays, mondayOf } from './dates.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
-import { countsForPaceCheck, logFor, pacedReps, plannedSteps, stepPace } from './log.js';
+import { countsForPaceCheck, logFor, pacedReps, plannedSteps, runById, stepPace } from './log.js';
+import { moveSession, plannedId, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import { importRun } from './runimport.js';
-import type { FoundRun, IsoDate, RunSession } from './types.js';
+import type { FoundRun, IsoDate, RunSession, SentWorkout, WatchMode } from './types.js';
 import { watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -39,12 +40,15 @@ const found = (session: RunSession, over: Partial<FoundRun> = {}): FoundRun => (
   steps: recorded(session),
   ...over,
 });
-const outdoor = (session: RunSession) => watchWorkout(session, 'outdoor');
+const sentOf = (session: RunSession, mode: WatchMode = 'outdoor'): SentWorkout => ({
+  plannedId: session.id,
+  workout: watchWorkout(session, mode),
+});
 
 describe('importRun', () => {
   it('logs a matching outdoor quality run with rep speeds and the watch effort', () => {
     const run = found(quality, { effort: 7 });
-    const result = importRun(plan, outdoor(quality), run, today);
+    const result = importRun(plan, sentOf(quality), run, today);
     const match = matchRecording(quality, { steps: run.steps });
     expect(result.kind).toBe('logged');
     if (result.kind !== 'logged' || !('repKph' in match)) throw new Error('not logged');
@@ -61,7 +65,7 @@ describe('importRun', () => {
   });
 
   it('logs a matching run without effort when the watch has no rating', () => {
-    const result = importRun(plan, outdoor(quality), found(quality), today);
+    const result = importRun(plan, sentOf(quality), found(quality), today);
     if (result.kind !== 'logged') throw new Error('not logged');
     const entry = logFor(result.plan, quality.id);
     expect(entry).not.toHaveProperty('effort');
@@ -70,7 +74,7 @@ describe('importRun', () => {
 
   it('logs a run whose steps do not match without rep speeds', () => {
     const run = found(quality, { effort: 6, steps: recorded(quality).slice(1) });
-    const result = importRun(plan, outdoor(quality), run, today);
+    const result = importRun(plan, sentOf(quality), run, today);
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(logFor(result.plan, quality.id)).toEqual({
       sessionId: quality.id,
@@ -83,7 +87,7 @@ describe('importRun', () => {
 
   it('logs a non-matching quality run without effort when the watch has no rating', () => {
     const run = found(quality, { steps: recorded(quality).slice(1) });
-    const result = importRun(plan, outdoor(quality), run, today);
+    const result = importRun(plan, sentOf(quality), run, today);
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(logFor(result.plan, quality.id)).toEqual({
       sessionId: quality.id,
@@ -94,7 +98,7 @@ describe('importRun', () => {
   });
 
   it('logs an easy run as done without rep speeds', () => {
-    const result = importRun(plan, outdoor(easy), found(easy), today);
+    const result = importRun(plan, sentOf(easy), found(easy), today);
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(logFor(result.plan, easy.id)).toEqual({
       sessionId: easy.id,
@@ -109,31 +113,57 @@ describe('importRun', () => {
       ...quality,
       blocks: quality.blocks.map((b) => ({ ...b, repeat: b.repeat + 1 })),
     };
-    const result = importRun(plan, outdoor(older), found(quality, { effort: 7 }), today);
+    const result = importRun(plan, sentOf(older), found(quality, { effort: 7 }), today);
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(logFor(result.plan, quality.id)).not.toHaveProperty('repKph');
   });
 
   it('skips a run whose session is gone', () => {
-    const sent = { ...outdoor(quality), sessionId: '2000-01-01-run-0' };
+    const sent = { ...sentOf(quality), plannedId: '2000-01-01-run-0' };
     expect(importRun(plan, sent, found(quality), today)).toEqual({
       kind: 'skipped',
       reason: 'gone',
     });
   });
 
-  it('skips a run whose session now has another date', () => {
-    const sent = { ...outdoor(quality), date: addDays(quality.date, 1) };
-    expect(importRun(plan, sent, found(quality), today)).toEqual({
-      kind: 'skipped',
-      reason: 'gone',
-    });
+  it('a session moved after sending is still logged', () => {
+    const early = addDays(midweek.date, -1) as IsoDate;
+    const moved = moveSession(plan, midweek.id, early).proposed;
+    const result = importRun(moved, sentOf(midweek), found(midweek, { date: early }), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.sessionId).toBe(relocated(midweek, early).id);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(logFor(result.plan, result.sessionId)).toMatchObject({ date: early, status: 'done' });
+  });
+
+  it('keeps rep speeds when only the date and id of the session changed', () => {
+    const later = addDays(quality.date, 1) as IsoDate;
+    const sent = {
+      ...sentOf(quality),
+      workout: watchWorkout(relocated(quality, later) as RunSession, 'outdoor'),
+    };
+    const result = importRun(plan, sent, found(quality), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(logFor(result.plan, quality.id)).toHaveProperty('repKph');
+  });
+
+  it('logs the second run of a swapped pair on its own session', () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const first = importRun(plan, sentOf(b), found(b, { date: a.date }), today);
+    if (first.kind !== 'logged') throw new Error('not logged');
+    const second = importRun(first.plan, sentOf(a), found(a, { date: b.date }), today);
+    if (second.kind !== 'logged') throw new Error(`not logged: ${JSON.stringify(second)}`);
+    const logged = runById(second.plan, second.sessionId);
+    expect(logged && plannedId(logged)).toBe(a.id);
+    expect(logFor(second.plan, second.sessionId)).toMatchObject({ date: b.date, status: 'done' });
+    expect(logFor(second.plan, first.sessionId)).toMatchObject({ date: a.date, status: 'done' });
   });
 
   it('skips a session that is already logged', () => {
-    const logged = importRun(plan, outdoor(easy), found(easy), today);
+    const logged = importRun(plan, sentOf(easy), found(easy), today);
     if (logged.kind !== 'logged') throw new Error('not logged');
-    expect(importRun(logged.plan, outdoor(easy), found(easy), today)).toEqual({
+    expect(importRun(logged.plan, sentOf(easy), found(easy), today)).toEqual({
       kind: 'skipped',
       reason: 'alreadyLogged',
     });
@@ -142,12 +172,12 @@ describe('importRun', () => {
   it('reports the run date of a treadmill run', () => {
     const early = addDays(quality.date, -1) as IsoDate;
     expect(
-      importRun(plan, watchWorkout(quality, 'treadmill'), found(quality, { date: early }), today),
+      importRun(plan, sentOf(quality, 'treadmill'), found(quality, { date: early }), today),
     ).toEqual({ kind: 'treadmill', sessionId: quality.id, date: early });
   });
 
   it('returns treadmill for a workout sent indoors', () => {
-    const sent = watchWorkout(quality, 'treadmill');
+    const sent = sentOf(quality, 'treadmill');
     expect(importRun(plan, sent, found(quality), today)).toEqual({
       kind: 'treadmill',
       sessionId: quality.id,
@@ -157,7 +187,7 @@ describe('importRun', () => {
 
   it('moves a session run a day early and logs it on the day it was run', () => {
     const early = addDays(midweek.date, -1) as IsoDate;
-    const result = importRun(plan, outdoor(midweek), found(midweek, { date: early }), today);
+    const result = importRun(plan, sentOf(midweek), found(midweek, { date: early }), today);
     if (result.kind !== 'logged') throw new Error('not logged');
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     expect(mondayOf(early)).toBe(mondayOf(midweek.date));
@@ -168,7 +198,7 @@ describe('importRun', () => {
 
   it('logs a run on its planned day when that day is weeks behind', () => {
     const late = addDays(easy.date, 21) as IsoDate;
-    const result = importRun(plan, outdoor(easy), found(easy, { date: late }), today);
+    const result = importRun(plan, sentOf(easy), found(easy, { date: late }), today);
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(result.sessionId).toBe(easy.id);
     expect(result).not.toHaveProperty('movedFrom');
@@ -180,7 +210,7 @@ describe('importRun', () => {
     const sunday = addDays(monday.date, -1) as IsoDate;
     const result = importRun(
       plan,
-      outdoor(monday),
+      sentOf(monday),
       found(monday, { date: sunday, effort: 5 }),
       sunday,
     );

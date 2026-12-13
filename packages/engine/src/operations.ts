@@ -391,6 +391,13 @@ export function relocated(s: Session, date: IsoDate): Session {
   return { ...s, date, id: sessionId(date, s.kind, slot) };
 }
 
+// A session's id on its planned day: it stays the same however the session moves
+export function plannedId(s: Session): string {
+  return (s.kind === 'run' || s.kind === 'strength') && s.movedFrom !== undefined
+    ? relocated(s, s.movedFrom).id
+    : s.id;
+}
+
 // A copied week keeps each moved session's marker a week behind its date
 function movedWeek(w: Week): Week {
   return {

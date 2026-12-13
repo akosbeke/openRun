@@ -1,24 +1,33 @@
 import { InvalidRequestError } from './errors.js';
 import { countsForPaceCheck, logFor, logSession, runById } from './log.js';
-import { deepEqual, moveSession, relocated } from './operations.js';
+import { deepEqual, moveSession, plannedId, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
-import type { FoundRun, IsoDate, Plan, RunImport, SessionLog, WatchWorkout } from './types.js';
+import type {
+  FoundRun,
+  IsoDate,
+  Plan,
+  RunImport,
+  RunSession,
+  SentWorkout,
+  SessionLog,
+} from './types.js';
 import { watchWorkout } from './watch.js';
 
 // Decides what to log for a finished run of the workout sent to the watch
-export function importRun(
-  plan: Plan,
-  sent: WatchWorkout,
-  run: FoundRun,
-  today: IsoDate,
-): RunImport {
-  const session = runById(plan, sent.sessionId);
-  if (!session || session.date !== sent.date) return { kind: 'skipped', reason: 'gone' };
+export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: IsoDate): RunImport {
+  // Found by planned id: a move hands a session's id to the run it swapped with
+  const session = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s): s is RunSession => s.kind === 'run' && plannedId(s) === sent.plannedId);
+  if (!session) return { kind: 'skipped', reason: 'gone' };
   if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
-  if (sent.location === 'indoor')
+  if (sent.workout.location === 'indoor')
     return { kind: 'treadmill', sessionId: session.id, date: run.date };
 
-  const changed = !deepEqual(watchWorkout(session, 'outdoor'), sent);
+  // A move changes only the id and date, not what the runner ran
+  const { sessionId: sentId, date: sentDate } = sent.workout;
+  const current = { ...watchWorkout(session, 'outdoor'), sessionId: sentId, date: sentDate };
+  const changed = !deepEqual(current, sent.workout);
   let target = plan;
   let id = session.id;
   let movedFrom: { sessionId: string; date: IsoDate } | undefined;

@@ -420,6 +420,12 @@ export interface WatchWorkout {
   readonly cooldown?: WatchStep;
 }
 
+// A workout sent to the watch, with the planned id of its session
+export interface SentWorkout {
+  readonly plannedId: string;
+  readonly workout: WatchWorkout;
+}
+
 // date is the local date the run ended
 export interface FoundRun {
   readonly date: IsoDate;

@@ -631,8 +631,8 @@ describe('importPass', () => {
 
   it('tells the runner about a run whose session is gone and marks it handled', async () => {
     const t = setup();
-    const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
-    t.finds({ session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] });
+    const gone = { ...first, id: '2000-01-01-run-0' };
+    t.finds({ session: gone, workoutId: 'w1', planIds: ['p1', 'p2'] });
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.notices).toEqual([unlogged('w1', first.date)]);

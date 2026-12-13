@@ -19,6 +19,7 @@ export {
   diffPlans,
   extendPlan,
   moveSession,
+  plannedId,
   recalibrate,
   regenerateFrom,
   repeatWeek,
