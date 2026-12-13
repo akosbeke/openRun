@@ -94,6 +94,30 @@ describe('Zones', () => {
     );
   });
 
+  it('rejects a limit outside 60 to 230 with its own message', () => {
+    const { onSave } = show({ birthDate: '1990-06-01' }, { health: null });
+    commit(limitInput(1), '50');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Use a number between 60 and 230.');
+  });
+
+  it('rejects a zone 4 limit at or above the set max with its own message', () => {
+    const { onSave } = show({ maxHr: 190 });
+    commit(limitInput(4), '190');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Zone 4 has to end below your max heart rate.',
+    );
+  });
+
+  it('puts the current limit back in a field whose edit was rejected', () => {
+    show();
+    const input = limitInput(2) as HTMLInputElement;
+    commit(input, 'abc');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(input.value).toBe('149');
+  });
+
   it('rejects a max HR out of range', () => {
     const { onSave } = show({}, { health: null });
     commit(screen.getByLabelText('Max heart rate'), '50');
@@ -114,6 +138,12 @@ describe('Zones', () => {
     const { onSave } = show({ maxHr: 190, limits: [120, 150, 165, 180], birthDate: '1990-06-01' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to the default from your age' }));
     expect(onSave).toHaveBeenCalledWith({ birthDate: '1990-06-01' });
+  });
+
+  it('offers a reset without a birth date, which asks for one again', () => {
+    const { onSave } = show({ maxHr: 190 }, { health: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear your max heart rate' }));
+    expect(onSave).toHaveBeenCalledWith({});
   });
 
   it('offers no reset while nothing is set', () => {

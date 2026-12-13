@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import {
   InvalidRequestError,
+  MAX_HR_AGE_BASE,
+  MAX_HR_RANGE,
+  ZONE_LIMIT_RANGE,
   resolveZones,
   setBirthDate,
   setMaxHr,
@@ -9,14 +12,17 @@ import {
 import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
 
 const SAVE_FAILED = "Couldn't save on this device.";
-const MAX_HR_MIN = 100;
-const MAX_HR_MAX = 230;
 
 const MESSAGES: Record<string, string> = {
   'hr.limits': 'Each zone has to end above the one before.',
-  'hr.maxHr': `Max heart rate has to be between ${MAX_HR_MIN} and ${MAX_HR_MAX}.`,
+  hr: 'Zone 4 has to end below your max heart rate.',
+  'hr.maxHr': `Max heart rate has to be between ${MAX_HR_RANGE.min} and ${MAX_HR_RANGE.max}.`,
   'hr.birthDate': 'Check the birth date.',
 };
+const LIMIT_RANGE = `Use a number between ${ZONE_LIMIT_RANGE.min} and ${ZONE_LIMIT_RANGE.max}.`;
+
+const messageOf = (e: InvalidRequestError) =>
+  /^hr\.limits\[\d\]$/.test(e.field) ? LIMIT_RANGE : (MESSAGES[e.field] ?? e.message);
 
 function ranges(limits: ZoneLimits): string[] {
   return [
@@ -45,16 +51,19 @@ export function Zones({
   const [error, setError] = useState<string>();
   const zones = resolveZones(setting, healthBirthDate, today);
 
-  const change = (edit: () => HrSetting) => {
+  // Reports whether the edit was saved
+  const change = (edit: () => HrSetting): boolean => {
     let next: HrSetting;
     try {
       next = edit();
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
-      setError(MESSAGES[e.field] ?? e.message);
-      return;
+      setError(messageOf(e));
+      return false;
     }
-    setError(onSave(next) ? undefined : SAVE_FAILED);
+    const saved = onSave(next);
+    setError(saved ? undefined : SAVE_FAILED);
+    return saved;
   };
 
   const typedMax = (text: string) => {
@@ -116,7 +125,7 @@ export function Zones({
                 <button
                   type="button"
                   aria-label="Lower max heart rate"
-                  disabled={zones.maxHr <= MAX_HR_MIN}
+                  disabled={zones.maxHr <= MAX_HR_RANGE.min}
                   onClick={() => change(() => setMaxHr(setting, zones.maxHr - 1))}
                 >
                   −
@@ -124,7 +133,7 @@ export function Zones({
                 <button
                   type="button"
                   aria-label="Raise max heart rate"
-                  disabled={zones.maxHr >= MAX_HR_MAX}
+                  disabled={zones.maxHr >= MAX_HR_RANGE.max}
                   onClick={() => change(() => setMaxHr(setting, zones.maxHr + 1))}
                 >
                   +
@@ -134,7 +143,7 @@ export function Zones({
             <p className="setup-hint">
               {zones.maxHrFrom === 'set'
                 ? 'Set by you.'
-                : `From your age (${220 - zones.maxHr})${setting.birthDate === undefined ? ', birth date from Health' : ''}.`}
+                : `From your age (${MAX_HR_AGE_BASE - zones.maxHr})${setting.birthDate === undefined ? ', birth date from Health' : ''}.`}
             </p>
           </div>
           <table className="zones-table">
@@ -163,11 +172,16 @@ export function Zones({
                         aria-label={`Zone ${i + 1} up to`}
                         defaultValue={zones.limits[i]}
                         onBlur={(e) => {
-                          const text = e.currentTarget.value.trim();
-                          if (text === String(zones.limits[i])) return;
+                          const input = e.currentTarget;
+                          const current = String(zones.limits[i]);
+                          const text = input.value.trim();
+                          if (text === current) return;
                           const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
                           const [a, b, c, d] = zones.limits.map((l, j) => (j === i ? value : l));
-                          change(() => setZoneLimits(setting, [a, b, c, d] as ZoneLimits));
+                          // A kept edit re-renders the field; a rejected one shows the limit again
+                          if (!change(() => setZoneLimits(setting, [a, b, c, d] as ZoneLimits))) {
+                            input.value = current;
+                          }
                         }}
                       />
                     )}
@@ -180,16 +194,17 @@ export function Zones({
             Zones follow your max heart rate. Change a limit to fit your own; changing max heart
             rate sets them back.
           </p>
-          {(setting.maxHr !== undefined || setting.limits !== undefined) &&
-            (setting.birthDate ?? healthBirthDate) !== undefined && (
-              <button
-                type="button"
-                className="today-link"
-                onClick={() => change(() => setMaxHr(setting, undefined))}
-              >
-                Back to the default from your age
-              </button>
-            )}
+          {(setting.maxHr !== undefined || setting.limits !== undefined) && (
+            <button
+              type="button"
+              className="today-link"
+              onClick={() => change(() => setMaxHr(setting, undefined))}
+            >
+              {(setting.birthDate ?? healthBirthDate) === undefined
+                ? 'Clear your max heart rate'
+                : 'Back to the default from your age'}
+            </button>
+          )}
         </>
       )}
       {error !== undefined && (
