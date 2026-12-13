@@ -62,13 +62,18 @@ export function saveRuns(storage: PlanStorage, records: readonly RunRecord[]): b
   return storage.setItem(RUNS_KEY, JSON.stringify([...ids]));
 }
 
-// Index first, so an interrupted delete leaves an orphan record rather than a dangling entry
-export function deleteRuns(storage: PlanStorage, ids: readonly string[]): boolean {
+// Index first, so an interrupted delete leaves an orphan record rather than a dangling entry.
+// False when a record stays behind: it holds heart-rate data the runner asked to remove.
+export function deleteRuns(
+  storage: Pick<PlanStorage, 'getItem' | 'setItem'> & { removeItem(key: string): boolean },
+  ids: readonly string[],
+): boolean {
   const existing = loadIds(storage);
   if (existing === undefined) return false;
   const gone = new Set(ids);
   const kept = existing.filter((id) => !gone.has(id));
   if (!storage.setItem(RUNS_KEY, JSON.stringify(kept))) return false;
-  for (const id of gone) storage.removeItem(runKey(id));
-  return true;
+  let removed = true;
+  for (const id of gone) removed = storage.removeItem(runKey(id)) && removed;
+  return removed;
 }

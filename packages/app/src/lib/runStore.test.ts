@@ -13,7 +13,7 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
       data.set(k, v);
       return true;
     },
-    removeItem: (k: string) => void data.delete(k),
+    removeItem: (k: string): boolean => data.delete(k) || true,
   };
 };
 
@@ -75,6 +75,15 @@ describe('run store', () => {
     storage.data.delete(runKey(base.id));
     expect(loadRuns(storage)).toEqual({ runs: [], dropped: 1, indexReadable: true });
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('deleteRuns reports a record it could not remove, after updating the index', () => {
+    const storage = memoryStorage();
+    saveRuns(storage, [run('a', '2026-12-10T07:30:00.000Z'), run('b', '2026-12-11T07:30:00.000Z')]);
+    storage.removeItem = (k: string) => k !== runKey('a') && storage.data.delete(k);
+    expect(deleteRuns(storage, ['a', 'b'])).toBe(false);
+    expect(JSON.parse(storage.data.get(RUNS_KEY) ?? 'null')).toEqual([]);
+    expect(storage.data.has(runKey('b'))).toBe(false);
   });
 
   it('deleteRuns removes the run and its index entry', () => {
