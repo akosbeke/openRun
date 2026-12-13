@@ -21,15 +21,17 @@ export function importRun(
   let target = plan;
   let id = session.id;
   let movedFrom: IsoDate | undefined;
+  let date = run.date;
   if (run.date !== session.date) {
     try {
       target = moveSession(plan, session.id, run.date).proposed;
+      id = relocated(session, run.date).id;
+      movedFrom = session.date;
     } catch (e) {
-      if (e instanceof InvalidRequestError) return { kind: 'skipped', reason: 'cannotMove' };
-      throw e;
+      if (!(e instanceof InvalidRequestError)) throw e;
+      // The day cannot take the session (another week, a race): the run still counts, on its day
+      date = session.date;
     }
-    id = relocated(session, run.date).id;
-    movedFrom = session.date;
   }
 
   const moved = runById(target, id);
@@ -39,7 +41,7 @@ export function importRun(
       : undefined;
   const entry: SessionLog = {
     sessionId: id,
-    date: run.date,
+    date,
     status: 'done',
     where: 'outdoors',
     ...(run.effort !== undefined && { effort: run.effort }),
@@ -47,7 +49,8 @@ export function importRun(
   };
   return {
     kind: 'logged',
-    plan: logSession(target, entry, today),
+    // A run done before its planned day is logged on that day, even when it is after today
+    plan: logSession(target, entry, date > today ? date : today),
     sessionId: id,
     ...(movedFrom !== undefined && { movedFrom }),
   };

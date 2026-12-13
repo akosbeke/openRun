@@ -158,11 +158,31 @@ describe('importRun', () => {
     expect(logFor(result.plan, result.sessionId)).toMatchObject({ date: early, status: 'done' });
   });
 
-  it('skips a run whose day cannot take the session', () => {
-    const run = found(easy, { date: addDays(easy.date, 21) });
-    expect(importRun(plan, outdoor(easy), run, today)).toEqual({
-      kind: 'skipped',
-      reason: 'cannotMove',
+  it('logs a run on its planned day when that day is weeks behind', () => {
+    const late = addDays(easy.date, 21) as IsoDate;
+    const result = importRun(plan, outdoor(easy), found(easy, { date: late }), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.sessionId).toBe(easy.id);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(logFor(result.plan, easy.id)).toMatchObject({ date: easy.date, status: 'done' });
+  });
+
+  it('logs a Monday run done the Sunday before on its Monday, though that is after today', () => {
+    const monday = runs.find((s) => s.date === mondayOf(s.date)) as RunSession;
+    const sunday = addDays(monday.date, -1) as IsoDate;
+    const result = importRun(
+      plan,
+      outdoor(monday),
+      found(monday, { date: sunday, effort: 5 }),
+      sunday,
+    );
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.sessionId).toBe(monday.id);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(logFor(result.plan, monday.id)).toMatchObject({
+      date: monday.date,
+      status: 'done',
+      effort: 5,
     });
   });
 });

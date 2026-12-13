@@ -434,4 +434,4 @@ export type RunImport =
       readonly movedFrom?: IsoDate;
     }
   | { readonly kind: 'treadmill'; readonly sessionId: string }
-  | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' | 'cannotMove' };
+  | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' };
