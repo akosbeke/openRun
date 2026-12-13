@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { logFor, logSession } from '@openrun/engine';
+import { logFor, logSession, watchSchedule } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -8,6 +8,7 @@ import { LEGACY_KEY, PLAN_KEY, newPlanState, savePlan } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
+import { IMPORT_KEY } from './lib/import/importState';
 import { writeStorage } from './lib/storage';
 import { INDOOR_KEY } from './lib/watch/indoor';
 
@@ -180,6 +181,43 @@ describe('App', () => {
     await waitFor(() => expect(runImport.finished).toHaveBeenCalledTimes(2));
     await act(() => Promise.resolve());
     expect(watchPlugin.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send a treadmill run still waiting for its speeds to the watch', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    const [pending, other] = watchSchedule(fixturePlans.benchmark, '2026-12-11', []);
+    if (!pending || !other) throw new Error('expected two workouts to send');
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ sessionId: pending.sessionId, date: pending.date }],
+      }),
+    );
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      state: { fromWatch: [], treadmill: [{ sessionId: pending.sessionId, date: pending.date }] },
+    }));
+    render(<App />);
+    await waitFor(() => expect(watchPlugin.replaceAll).toHaveBeenCalled());
+    for (const [{ workouts }] of watchPlugin.replaceAll.mock.calls as [
+      { workouts: { sessionId: string }[] },
+    ][]) {
+      const sent = workouts.map((w) => w.sessionId);
+      expect(sent).not.toContain(pending.sessionId);
+      expect(sent).toContain(other.sessionId);
+    }
   });
 
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {

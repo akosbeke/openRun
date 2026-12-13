@@ -433,6 +433,39 @@ describe('importPass', () => {
     ]);
   });
 
+  it('notifies a pace suggestion that a later watch rating brings up', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2' });
+    await t.pass();
+    expect(paceCheck(t.plan, TODAY)?.suggestion).toBeUndefined();
+
+    t.findNothing();
+    t.ratings.set('w2', 3);
+    const result = await t.pass();
+    expect(paceCheck(result.plan, TODAY)?.suggestion?.direction).toBe('up');
+    expect(result.notices).toEqual([
+      {
+        id: `run-${second.id}`,
+        title: 'New pace suggestion',
+        body: 'Your recent runs suggest faster paces. Have a look.',
+        route: `#/today?date=${TODAY}`,
+      },
+    ]);
+  });
+
+  it('posts nothing for a later watch rating that changes no verdict', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2' });
+    await t.pass();
+
+    t.findNothing();
+    t.ratings.set('w2', 6);
+    const result = await t.pass();
+    expect(logFor(result.plan, second.id)?.effort).toBe(6);
+    expect(paceCheck(result.plan, TODAY)?.suggestion).toBeUndefined();
+    expect(result.notices).toEqual([]);
+  });
+
   it('reports a run whose session is gone or cannot move as handled', async () => {
     const t = setup();
     const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
