@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { capacitorBackend, createFileStorage, type FileBackend } from './fileStorage';
+import {
+  UnsavedFilesError,
+  capacitorBackend,
+  createFileStorage,
+  type FileBackend,
+} from './fileStorage';
 
 const fs = vi.hoisted(() => ({ readdir: vi.fn(), mkdir: vi.fn() }));
 vi.mock('@capacitor/filesystem', () => ({
@@ -122,6 +127,41 @@ describe('file storage', () => {
     expect(storage.removeItem('never-saved')).toBe(true);
     await new Promise((r) => setTimeout(r, 10));
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('flush resolves once every queued write is on disk', async () => {
+    const { files, backend } = fakeBackend();
+    const write = backend.write;
+    backend.write = async (name, data) => {
+      await new Promise((r) => setTimeout(r, 20));
+      return write(name, data);
+    };
+    const storage = await createFileStorage(backend);
+    storage.setItem('a', '1');
+    storage.setItem('b', '2');
+    await storage.flush();
+    expect(files.get('a.json')).toBe('1');
+    expect(files.get('b.json')).toBe('2');
+  });
+
+  it('flush rejects while the latest write of a key failed, and the failure is still reported', async () => {
+    const { files, backend } = fakeBackend();
+    const write = backend.write;
+    let fail = true;
+    backend.write = async (name, data) => {
+      if (fail) throw new Error('disk full');
+      return write(name, data);
+    };
+    const storage = await createFileStorage(backend);
+    const listener = vi.fn();
+    storage.onWriteError(listener);
+    storage.setItem('k', 'v');
+    await expect(storage.flush()).rejects.toBeInstanceOf(UnsavedFilesError);
+    expect(listener).toHaveBeenCalledOnce();
+    fail = false;
+    storage.setItem('k', 'w');
+    await storage.flush();
+    expect(files.get('k.json')).toBe('w');
   });
 
   it('keeps writing after a failed write', async () => {

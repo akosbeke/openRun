@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
 import { logFor } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { localToday } from '../dates';
-import { readWriteStorage } from '../storage';
+import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
 import { loadImportState, saveImportState } from './importState';
 import type { ImportState } from './importState';
@@ -17,6 +18,17 @@ type Options = {
   // Reports whether the plan was kept
   save: (plan: Plan, moved: PassResult['moved']) => boolean;
 };
+
+const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
+
+// Returns the cleanup; a listener that cannot be added or removed is logged
+function listen(add: () => Promise<PluginListenerHandle>): () => void {
+  const handle = add().catch((e: unknown) => {
+    listenerFailed(e);
+    return undefined;
+  });
+  return () => void handle.then((h) => h?.remove()).catch(listenerFailed);
+}
 
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
 export function useRunImport({ plan, enabled, save }: Options): {
@@ -51,12 +63,20 @@ export function useRunImport({ plan, enabled, save }: Options): {
       again.current = true;
       return;
     }
-    const kept = saveRef.current(result.plan, result.moved);
-    current.current = result.plan;
-    // Unacknowledged runs come back on a later pass, once the plan can be saved
-    if (!kept) throw new Error('The imported runs were not saved');
+    if (result.plan !== start || result.moved.length > 0) {
+      const kept = saveRef.current(result.plan, result.moved);
+      current.current = result.plan;
+      // Unacknowledged runs come back on a later pass, once the plan can be saved
+      if (!kept) throw new Error('The imported runs were not saved');
+    }
     saveImportState(readWriteStorage, result.state);
-    setTreadmill(result.state.treadmill);
+    // Same content keeps the same list, so the watch sync does not run again for nothing
+    setTreadmill((prev) =>
+      JSON.stringify(prev) === JSON.stringify(result.state.treadmill)
+        ? prev
+        : result.state.treadmill,
+    );
+    await flushStorage();
     forgetSent(readWriteStorage, result.handledPlanIds);
     // A notification that cannot be posted must not hold back the acknowledgement
     for (const notice of result.notices) {
@@ -97,19 +117,20 @@ export function useRunImport({ plan, enabled, save }: Options): {
       if (document.visibilityState === 'visible') void run();
     };
     document.addEventListener('visibilitychange', onVisible);
-    const handle = RunImport.addListener('runsChanged', () => void run());
+    const stop = listen(() => RunImport.addListener('runsChanged', () => void run()));
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
-      void handle.then((h) => h.remove());
+      stop();
     };
   }, [active, run]);
 
   useEffect(() => {
     if (!native) return;
-    const handle = RunImport.addListener('notificationTap', ({ route }) => {
-      window.location.hash = route;
-    });
-    return () => void handle.then((h) => h.remove());
+    return listen(() =>
+      RunImport.addListener('notificationTap', ({ route }) => {
+        window.location.hash = route;
+      }),
+    );
   }, [native]);
 
   const pendingTreadmill = useMemo(

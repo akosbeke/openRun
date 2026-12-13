@@ -93,6 +93,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   native.on = false;
+  vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -149,6 +150,36 @@ describe('App', () => {
     };
     expect(logFor(stored.plan, run.id)).toBeDefined();
     expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+  });
+
+  it('sends nothing to the watch again after a pass that imported nothing', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    const listeners = new Map<string, () => void>();
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockImplementation(async (event: string, fn: () => void) => {
+      listeners.set(event, fn);
+      return { remove: async () => undefined };
+    });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    render(<App />);
+    await waitFor(() => expect(runImport.finished).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(watchPlugin.replaceAll).toHaveBeenCalledTimes(1));
+    act(() => listeners.get('runsChanged')?.());
+    await waitFor(() => expect(runImport.finished).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(watchPlugin.replaceAll).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {

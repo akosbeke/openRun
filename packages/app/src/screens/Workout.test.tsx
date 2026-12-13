@@ -309,7 +309,7 @@ describe('Workout logging', () => {
     ).toBe('true');
   });
 
-  it('opens the log on the treadmill with the watch effort for a pending treadmill run', () => {
+  it('starts the log of a pending treadmill run on the treadmill with the watch effort', () => {
     render(
       <Workout
         plan={benchmark}
@@ -319,6 +319,8 @@ describe('Workout logging', () => {
         pendingTreadmill={[{ sessionId: CRUISE, date: '2026-11-26', effort: 8 }]}
       />,
     );
+    expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     const pressed = (group: string, name: string) =>
       within(within(dialog).getByRole('group', { name: group }))

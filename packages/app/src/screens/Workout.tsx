@@ -129,10 +129,9 @@ function Log({
   update: Update;
   pending: Pending | undefined;
 }) {
-  const log = logFor(plan, run.id);
-  // A treadmill run the watch recorded opens straight into its log
-  const [open, setOpen] = useState(pending !== undefined && log === undefined);
+  const [open, setOpen] = useState(false);
   if (today < run.date) return null;
+  const log = logFor(plan, run.id);
   return (
     <>
       {log && <p className="body">{formatLog(log)}</p>}
@@ -199,7 +198,6 @@ function RunPage({
       )}
       <Why texts={allWhy(run)} />
       <Log
-        key={run.id}
         run={run}
         plan={plan}
         today={move.today}

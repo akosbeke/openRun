@@ -23,6 +23,11 @@ vi.mock('@capacitor/core', async (importOriginal) => {
 });
 const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./runImport', () => ({ importPass }));
+const flushStorage = vi.hoisted(() => vi.fn());
+vi.mock('../storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../storage')>()),
+  flushStorage,
+}));
 
 const plan = fixturePlans.benchmark;
 const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run') as RunSession;
@@ -35,7 +40,8 @@ const result = (over: Partial<PassResult> = {}): PassResult => ({
   notices: [{ id: `run-${run.id}`, title: 'How did it feel?', body: 'Add it.', route: '#/today' }],
   handledWorkoutIds: ['w1'],
   handledPlanIds: ['p1'],
-  state: { fromWatch: [], treadmill },
+  // A fresh copy each pass, as a pass reads the list back from storage
+  state: { fromWatch: [], treadmill: treadmill.map((t) => ({ ...t })) },
   ...over,
 });
 
@@ -45,6 +51,7 @@ beforeEach(() => {
   localStorage.clear();
   listeners.clear();
   importPass.mockResolvedValue(result());
+  flushStorage.mockResolvedValue(undefined);
   plugin.notify.mockResolvedValue(undefined);
   plugin.markHandled.mockResolvedValue(undefined);
   plugin.finished.mockResolvedValue(undefined);
@@ -85,13 +92,15 @@ describe('useRunImport', () => {
   it('marks runs handled only after saving', async () => {
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    const [saved, notified, handled, finished] = [
+    const [saved, flushed, notified, handled, finished] = [
       save,
+      flushStorage,
       plugin.notify,
       plugin.markHandled,
       plugin.finished,
     ].map((fn) => fn.mock.invocationCallOrder[0] ?? Infinity);
-    expect(saved).toBeLessThan(notified ?? 0);
+    expect(saved).toBeLessThan(flushed ?? 0);
+    expect(flushed).toBeLessThan(notified ?? 0);
     expect(notified).toBeLessThan(handled ?? 0);
     expect(handled).toBeLessThan(finished ?? 0);
   });
@@ -105,6 +114,62 @@ describe('useRunImport', () => {
     expect(error).toHaveBeenCalledOnce();
     expect(localStorage.getItem(IMPORT_KEY)).toBeNull();
     expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it('leaves the runs unhandled until the saved plan is on disk', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    flushStorage.mockRejectedValue(new Error('disk full'));
+    const { save } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
+    expect(plugin.notify).not.toHaveBeenCalled();
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it('saves no plan when the pass logged nothing, but still acknowledges the runs', async () => {
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) =>
+      result({ plan: start, moved: [], notices: [], state: { fromWatch: [], treadmill: [] } }),
+    );
+    const { save } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(save).not.toHaveBeenCalled();
+    expect(localStorage.getItem(IMPORT_KEY)).not.toBeNull();
+    expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+  });
+
+  it('keeps the pending treadmill list when a pass leaves it unchanged', async () => {
+    importPass.mockImplementation(async () => result());
+    const { result: hook } = mount();
+    await waitFor(() => expect(hook.current.pendingTreadmill).toEqual(treadmill));
+    const first = hook.current.pendingTreadmill;
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(importPass).toHaveBeenCalledTimes(2);
+    expect(hook.current.pendingTreadmill).toBe(first);
+  });
+
+  it('drops a pass whose plan the runner changed meanwhile and passes again from the new plan', async () => {
+    let release: () => void = () => undefined;
+    importPass.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(result()))),
+    );
+    const save = vi.fn(() => true);
+    const edited: Plan = { ...plan, warnings: [...plan.warnings] };
+    const { rerender } = renderHook(
+      ({ p }: { p: Plan }) => useRunImport({ plan: p, enabled: true, save }),
+      { initialProps: { p: plan } },
+    );
+    await waitFor(() => expect(importPass).toHaveBeenCalledTimes(1));
+    rerender({ p: edited });
+    release();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass).toHaveBeenCalledTimes(2);
+    expect(importPass.mock.calls[1]?.[1]).toBe(edited);
+    expect(save).toHaveBeenCalledOnce();
+    expect(plugin.markHandled).toHaveBeenCalledOnce();
   });
 
   it('calls finished after a failing pass', async () => {
