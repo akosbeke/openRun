@@ -69,7 +69,9 @@ export function useRunImport({ plan, enabled, save }: Options): {
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
     }
-    saveImportState(readWriteStorage, result.state);
+    if (!saveImportState(readWriteStorage, result.state)) {
+      throw new Error('The import state was not saved');
+    }
     // Same content keeps the same list, so the watch sync does not run again for nothing
     setTreadmill((prev) =>
       JSON.stringify(prev) === JSON.stringify(result.state.treadmill)

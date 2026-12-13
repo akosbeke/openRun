@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Plan, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
+import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
 import { IMPORT_KEY } from './importState';
 import type { ImportState } from './importState';
@@ -124,6 +125,28 @@ describe('useRunImport', () => {
     expect(save).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
     expect(plugin.notify).not.toHaveBeenCalled();
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it('never acknowledges a run while storage refuses every save, even on a later pass', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // As file storage does once a stored file could not be read
+    vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
+    // The second pass sees the log already in the plan pass 1 put in memory
+    importPass
+      .mockResolvedValueOnce(result())
+      .mockImplementationOnce(async (_deps: unknown, start: Plan) =>
+        result({ plan: start, moved: [], notices: [] }),
+      );
+    const save = vi.fn(() => false);
+    renderHook(() => useRunImport({ plan, enabled: true, save }));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass).toHaveBeenCalledTimes(2);
+    expect(importPass.mock.calls[1]?.[1]).toBe(imported);
+    expect(error).toHaveBeenCalledTimes(2);
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 

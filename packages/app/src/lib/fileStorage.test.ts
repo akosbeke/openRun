@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ReadOnlyStorageError,
   UnsavedFilesError,
   capacitorBackend,
   createFileStorage,
@@ -162,6 +163,18 @@ describe('file storage', () => {
     storage.setItem('k', 'w');
     await storage.flush();
     expect(files.get('k.json')).toBe('w');
+  });
+
+  it('flush rejects while storage is read-only, as no change can reach the disk', async () => {
+    const { backend } = fakeBackend({ 'bad.json': 'x' });
+    backend.read = async () => {
+      throw new Error('corrupt');
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const storage = await createFileStorage(backend);
+    expect(storage.setItem('k', 'v')).toBe(false);
+    await expect(storage.flush()).rejects.toBeInstanceOf(ReadOnlyStorageError);
+    error.mockRestore();
   });
 
   it('keeps writing after a failed write', async () => {

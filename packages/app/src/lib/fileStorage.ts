@@ -13,6 +13,7 @@ export interface FileStorage {
   removeItem(key: string): boolean;
   onWriteError(listener: (e: unknown) => void): () => void;
   // Resolves once every queued write has settled; rejects while a key's latest write failed
+  // or while storage is read-only
   flush(): Promise<void>;
 }
 
@@ -20,6 +21,13 @@ export class UnsavedFilesError extends Error {
   override readonly name = 'UnsavedFilesError';
   constructor(readonly keys: readonly string[]) {
     super(`Not saved to disk: ${keys.join(', ')}`);
+  }
+}
+
+export class ReadOnlyStorageError extends Error {
+  override readonly name = 'ReadOnlyStorageError';
+  constructor() {
+    super('Stored files could not be read, so no change is saved to disk');
   }
 }
 
@@ -90,6 +98,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
       return () => void listeners.delete(listener);
     },
     async flush() {
+      if (readOnly) throw new ReadOnlyStorageError();
       await Promise.all(queues.values());
       if (failed.size > 0) throw new UnsavedFilesError([...failed]);
     },
