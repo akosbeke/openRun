@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { averagePaceS, hrSummary, kmSplits, repResults, timeInZones } from '@openrun/engine';
 import type {
   IsoDate,
@@ -72,7 +72,7 @@ function Reps({ planned }: { planned: RunPlanned }) {
   );
 }
 
-function Zones({
+function ZonesSection({
   run,
   zones,
   date,
@@ -202,7 +202,7 @@ export function RunScreen({
           />
         </Section>
       )}
-      {hr && <Zones run={run} zones={zones} date={date} />}
+      {hr && <ZonesSection run={run} zones={zones} date={date} />}
       <dl className="run-source">
         <dt>Source</dt>
         <dd>Apple Health</dd>
@@ -210,4 +210,22 @@ export function RunScreen({
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
   );
+}
+
+export function RunRoute({
+  run,
+  date,
+  ...rest
+}: Omit<ComponentProps<typeof RunScreen>, 'run'> & { run: RunRecord | undefined }) {
+  if (run === undefined) {
+    return (
+      <div className="workout">
+        <p className="body">This run is no longer here.</p>
+        <a className="today-link" href={toHash({ name: 'activity' }, date)}>
+          Activity
+        </a>
+      </div>
+    );
+  }
+  return <RunScreen run={run} date={date} {...rest} />;
 }

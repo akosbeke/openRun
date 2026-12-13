@@ -1,7 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentProps } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { RunImport } from '@openrun/capacitor-watch';
 import {
   InvalidRequestError,
   checkRunRecord,
@@ -10,7 +7,7 @@ import {
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
-import type { HrSetting, IsoDate, Plan, Proposal, RunRecord } from '@openrun/engine';
+import type { HrSetting, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -35,13 +32,14 @@ import { toHash } from './lib/route';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Activity } from './screens/Activity';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
-import { RunScreen } from './screens/RunScreen';
+import { RunRoute } from './screens/RunScreen';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
@@ -57,30 +55,6 @@ type Pending = {
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
-
-// The birth date in Health, read on the phone the first time it is wanted; one that gives no
-// valid age is dropped
-function useHealthBirthDate(wanted: boolean): IsoDate | undefined {
-  const [birthDate, setBirthDate] = useState<IsoDate>();
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!wanted || asked.current || !Capacitor.isNativePlatform()) return;
-    asked.current = true;
-    RunImport.birthDate()
-      .then(({ birthDate: found }) => {
-        if (found === undefined) return;
-        try {
-          resolveZones({}, found, localToday(new Date()));
-          setBirthDate(found);
-        } catch (e) {
-          if (!(e instanceof InvalidRequestError)) throw e;
-          console.warn(`Ignoring the Health birth date: ${e.message}`);
-        }
-      })
-      .catch((e: unknown) => console.error('Could not read the birth date from Health', e));
-  }, [wanted]);
-  return birthDate;
-}
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in progress
 function loadInitial(): LoadedPlan {
@@ -359,22 +333,4 @@ export function App() {
       )}
     </>
   );
-}
-
-function RunRoute({
-  run,
-  date,
-  ...rest
-}: Omit<ComponentProps<typeof RunScreen>, 'run'> & { run: RunRecord | undefined }) {
-  if (run === undefined) {
-    return (
-      <div className="workout">
-        <p className="body">This run is no longer here.</p>
-        <a className="today-link" href={toHash({ name: 'activity' }, date)}>
-          Activity
-        </a>
-      </div>
-    );
-  }
-  return <RunScreen run={run} date={date} {...rest} />;
 }
