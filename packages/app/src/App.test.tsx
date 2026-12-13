@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { logFor, logSession, watchSchedule } from '@openrun/engine';
+import { logFor, logSession, moveSession, watchSchedule } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -137,7 +137,7 @@ describe('App', () => {
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
     importPass.mockResolvedValue({
       plan: imported,
-      moved: [{ sessionId: run.id, from: '2026-11-23' }],
+      moved: [{ sessionId: run.id, from: '2026-11-23', fromId: run.id }],
       notices: [],
       handledWorkoutIds: ['w1'],
       handledPlanIds: [],
@@ -151,6 +151,56 @@ describe('App', () => {
     };
     expect(logFor(stored.plan, run.id)).toBeDefined();
     expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+  });
+
+  it('undoing an imported move keeps the run logged', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    const { benchmark } = fixturePlans;
+    const all = benchmark.weeks.flatMap((w) => w.sessions);
+    const run = all.find((s) => s.kind === 'run');
+    if (run?.kind !== 'run') throw new Error('expected a run');
+    const taken = new Set(all.map((s) => s.date));
+    const day = [1, 2, 3, 4, 5, 6]
+      .map((n) => new Date(Date.parse(`${run.date}T00:00:00Z`) + n * 86_400_000))
+      .map((d) => d.toISOString().slice(0, 10))
+      .find((d) => !taken.has(d));
+    if (day === undefined) throw new Error('no free day');
+    const moved = moveSession(benchmark, run.id, day).proposed;
+    const newRun = moved.weeks.flatMap((w) => w.sessions).find((s) => s.date === day);
+    if (newRun?.kind !== 'run') throw new Error('expected the moved run');
+    const imported = logSession(
+      moved,
+      { sessionId: newRun.id, date: day, status: 'done', where: 'outdoors' },
+      '2026-12-11',
+    );
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockResolvedValueOnce({
+      plan: imported,
+      moved: [{ sessionId: newRun.id, from: run.date, fromId: run.id }],
+      notices: [],
+      handledWorkoutIds: ['w1'],
+      handledPlanIds: [],
+      state: { fromWatch: [], treadmill: [] },
+    });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    window.location.hash = '#/plan?date=2026-12-01';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, run.id)).toMatchObject({ date: run.date, status: 'done' });
   });
 
   it('sends nothing to the watch again after a pass that imported nothing', async () => {
