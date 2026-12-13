@@ -57,7 +57,8 @@ export function countsForPaceCheck(session: RunSession): boolean {
 }
 
 // What a log of `session` must carry beyond its own fields. Outdoors, effort and rep speeds are
-// optional; on the treadmill both are required.
+// optional. Otherwise effort is required, and rep speeds are required once `where` is set (the
+// treadmill).
 function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
   const counted = entry.status === 'done' && countsForPaceCheck(session);
   const reps = counted && entry.where !== undefined ? pacedReps(session).length : 0;
