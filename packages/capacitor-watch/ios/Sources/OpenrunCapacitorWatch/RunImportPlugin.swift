@@ -194,15 +194,12 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("workoutIds must be an array of workout ids", "failed")
         }
         run(call, needsHealth: true) {
-            var efforts: [JSObject] = []
-            for id in ids {
-                var item: JSObject = ["workoutId": id.uuidString]
-                if let effort = try await Self.effort(of: id) {
-                    item["effort"] = effort
-                }
-                efforts.append(item)
-            }
-            return ["efforts": efforts]
+            let efforts = await lookUpEfforts(ids, effort: Self.effort(of:))
+            return ["efforts": efforts.map { item -> JSObject in
+                var object: JSObject = ["workoutId": item.workoutId.uuidString]
+                if let effort = item.effort { object["effort"] = effort }
+                return object
+            }]
         }
     }
 
@@ -338,4 +335,20 @@ private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegat
         }
         completionHandler()
     }
+}
+
+// A failed lookup leaves out only that workout's effort, so one bad rating cannot fail the others.
+func lookUpEfforts(
+    _ ids: [UUID], effort: (UUID) async throws -> Double?
+) async -> [(workoutId: UUID, effort: Double?)] {
+    var efforts: [(workoutId: UUID, effort: Double?)] = []
+    for id in ids {
+        do {
+            efforts.append((id, try await effort(id)))
+        } catch {
+            NSLog("RunImport: effort of workout \(id) not read: \(error.localizedDescription)")
+            efforts.append((id, nil))
+        }
+    }
+    return efforts
 }
