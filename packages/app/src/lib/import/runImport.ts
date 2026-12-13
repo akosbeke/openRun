@@ -1,5 +1,6 @@
 import {
   InvalidRequestError,
+  checkRunRecord,
   countsForPaceCheck,
   deepEqual,
   importRun,
@@ -7,10 +8,19 @@ import {
   logSession,
   paceCheck,
   plannedId,
+  plannedSnapshot,
   runByPlannedId,
 } from '@openrun/engine';
-import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
-import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
+import type {
+  IsoDate,
+  Plan,
+  RunImport,
+  RunPlanned,
+  RunRecord,
+  RunSession,
+  SessionLog,
+} from '@openrun/engine';
+import type { NativeFoundRun, Notice, RunImportPlugin } from '@openrun/capacitor-watch';
 import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
@@ -24,6 +34,8 @@ export type PassResult = {
   notices: Notice[];
   handledWorkoutIds: string[];
   handledPlanIds: string[];
+  // One per acknowledged run the watch could read, logged or not
+  records: RunRecord[];
   // The sent record is unreadable and found runs were held back for it
   waiting: boolean;
   // Workouts the watch could not read; they come back on a later pass
@@ -52,6 +64,35 @@ function logOf(plan: Plan, sessionId: string): SessionLog {
   return log;
 }
 
+// undefined, with a warning, when the watch's data fails the engine's checks
+function recordOf(
+  run: NativeFoundRun,
+  date: IsoDate,
+  planned: RunPlanned | undefined,
+): RunRecord | undefined {
+  try {
+    return checkRunRecord({
+      id: run.workoutId,
+      source: 'appleWatch',
+      start: run.start,
+      end: run.end,
+      date,
+      location: run.indoor ? 'indoor' : 'outdoor',
+      distanceM: run.distanceM,
+      movingS: run.movingS,
+      elapsedS: run.elapsedS,
+      ...(run.effort !== undefined && { effort: run.effort }),
+      ...(run.steps.length > 0 && { steps: run.steps }),
+      ...(planned !== undefined && { planned }),
+      track: run.track,
+    });
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    console.warn(`Keeping no record of the run ${run.workoutId}: ${e.message}`);
+    return undefined;
+  }
+}
+
 const workoutRoute = (sessionId: string, date: IsoDate) =>
   toHash({ name: 'workout', id: sessionId }, date);
 
@@ -71,6 +112,11 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const moved: PassResult['moved'] = [];
   const handledWorkoutIds: string[] = [];
   const handledPlanIds = new Set<string>();
+  const records: RunRecord[] = [];
+  const record = (run: NativeFoundRun, date: IsoDate, planned?: RunPlanned) => {
+    const made = recordOf(run, date, planned);
+    if (made !== undefined) records.push(made);
+  };
   const imported: { sessionId: string; date: IsoDate }[] = [];
   const newTreadmill: { sessionId: string; date: IsoDate }[] = [];
   // Runs the pass could not log, by workout id, with the day they were run
@@ -87,18 +133,19 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
   }
   for (const run of runs) {
-    // A run started in the Workout app has no planned session to log
-    if (run.planId === undefined) {
-      handledWorkoutIds.push(run.workoutId);
-      continue;
-    }
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
-      unlogged.push({ workoutId: run.workoutId, date: today });
+      if (run.planId !== undefined) unlogged.push({ workoutId: run.workoutId, date: today });
       continue;
     }
     const date = localToday(new Date(run.end));
+    // A run started in the Workout app has no planned session to log
+    if (run.planId === undefined) {
+      handledWorkoutIds.push(run.workoutId);
+      record(run, date);
+      continue;
+    }
     const entry = sent[run.planId];
     if (entry === undefined) {
       // Without the record the run may still match a sent workout: keep it for a later pass
@@ -109,6 +156,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       console.warn(`No sent workout for the run ${run.workoutId} (plan id ${run.planId})`);
       handledWorkoutIds.push(run.workoutId);
       unlogged.push({ workoutId: run.workoutId, date });
+      record(run, date);
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
@@ -133,14 +181,24 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       // Acked anyway, so data the engine rejects cannot stop every later pass
       console.warn(`Skipping the run ${run.workoutId}: ${e.message}`);
       unlogged.push({ workoutId: run.workoutId, date });
+      record(run, date);
       continue;
     }
     if (result.kind === 'skipped' && result.reason === 'gone') {
       unlogged.push({ workoutId: run.workoutId, date });
+      record(run, date);
+    }
+    if (result.kind === 'skipped' && result.reason === 'alreadyLogged') {
+      const session = runByPlannedId(plan, entry.plannedId);
+      if (session === undefined) {
+        throw new ImportInvariantError(`No run ${entry.plannedId} for an already logged run`);
+      }
+      record(run, date, plannedSnapshot(session, logFor(plan, session.id)));
     }
     if (result.kind === 'logged') {
       const { sessionId } = result;
       plan = result.plan;
+      record(run, date, plannedSnapshot(runAt(plan, sessionId), logOf(plan, sessionId)));
       if (result.movedFrom !== undefined) moved.push({ sessionId });
       const planned = plannedId(runAt(plan, sessionId));
       fromWatch = fromWatch.filter((f) => f.plannedId !== planned);
@@ -153,7 +211,10 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       imported.push({ sessionId, date });
       logged.push(sessionId);
     } else if (result.kind === 'treadmill') {
-      const planned = plannedId(runAt(plan, result.sessionId));
+      const session = runAt(plan, result.sessionId);
+      // The speeds come later, when the runner enters them
+      record(run, date, { ...plannedSnapshot(session, undefined), where: 'treadmill' });
+      const planned = plannedId(session);
       if (!treadmill.some((t) => t.plannedId === planned)) {
         treadmill.push({
           plannedId: planned,
@@ -246,6 +307,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     notices: [...notices.values()],
     handledWorkoutIds,
     handledPlanIds: [...handledPlanIds],
+    records,
     waiting,
     failed,
     state: pruneImportState({ fromWatch, treadmill }, plan, today),

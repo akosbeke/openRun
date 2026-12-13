@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Plan, Proposal } from '@openrun/engine';
+import type { Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -18,6 +18,7 @@ import {
   updatePlan,
 } from './lib/planStore';
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
+import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
@@ -57,6 +58,9 @@ export function App() {
   // A write that failed after store() returned; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
+  // indexReadable false: the stored run list is unreadable and no run can be saved
+  const [{ runs }, setRuns] = useState(() => loadRuns(readWriteStorage));
+  const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
@@ -72,11 +76,32 @@ export function App() {
     const label = `Moved ${session.name} to the day you ran it`;
     return store(recordChange(loadedPlan, plan, label, new Date()));
   };
+  const saveRunRecords = (records: readonly RunRecord[]): boolean => {
+    if (!saveRuns(readWriteStorage, records)) return false;
+    const ids = new Set(records.map((r) => r.id));
+    setRuns((prev) => ({
+      ...prev,
+      runs: [...prev.runs.filter((r) => !ids.has(r.id)), ...records].sort(
+        (a, b) => Date.parse(b.end) - Date.parse(a.end),
+      ),
+    }));
+    return true;
+  };
+  const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
+    if (loadedPlan === undefined) throw new Error('No plan to unlink the removed runs from');
+    if (!deleteRuns(readWriteStorage, ids)) return false;
+    const gone = new Set(ids);
+    setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
+    return store(updatePlan(loadedPlan, plan));
+  };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({
     plan: loadedPlan?.plan,
     enabled: !isWatchOff(),
     save: saveImport,
+    runIds,
+    saveRuns: saveRunRecords,
+    removeRuns,
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);

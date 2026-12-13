@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { logFor, logSession, moveSession, watchSchedule } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import type { Plan, RunRecord } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { FIXTURES } from './lib/planSource';
@@ -9,6 +9,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { IMPORT_KEY } from './lib/import/importState';
+import { RUNS_KEY, runKey } from './lib/runStore';
 import { writeStorage } from './lib/storage';
 import { INDOOR_KEY } from './lib/watch/indoor';
 
@@ -30,6 +31,8 @@ const runImport = vi.hoisted(() => ({
   setEnabled: vi.fn(),
   notify: vi.fn(),
   markHandled: vi.fn(),
+  deletedRuns: vi.fn(),
+  confirmDeleted: vi.fn(),
   finished: vi.fn(),
   addListener: vi.fn(),
 }));
@@ -91,6 +94,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-11T12:00:00'));
   localStorage.clear();
   window.location.hash = '';
+  runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
+  runImport.confirmDeleted.mockResolvedValue(undefined);
 });
 afterEach(() => {
   native.on = false;
@@ -141,6 +146,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: ['w1'],
       handledPlanIds: [],
+      records: [],
       state: { fromWatch: [], treadmill: [] },
     });
     render(<App />);
@@ -151,6 +157,94 @@ describe('App', () => {
     };
     expect(logFor(stored.plan, run.id)).toBeDefined();
     expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+  });
+
+  it('keeps the run records an import pass makes', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    const record: RunRecord = {
+      id: 'w1',
+      source: 'appleWatch',
+      start: '2026-12-10T10:00:00.000Z',
+      end: '2026-12-10T10:30:00.000Z',
+      date: '2026-12-10',
+      location: 'outdoor',
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+      track: [],
+    };
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: ['w1'],
+      handledPlanIds: [],
+      records: [record],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    render(<App />);
+    await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
+    expect(JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null')).toEqual(record);
+  });
+
+  it('removes a run deleted from Health and unlinks its log', async () => {
+    native.on = true;
+    const { benchmark } = fixturePlans;
+    const run = benchmark.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (run?.kind !== 'run') throw new Error('expected a run');
+    const linked = logSession(
+      benchmark,
+      { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', runId: 'w1' },
+      '2026-12-11',
+    );
+    savePlan(writeStorage, newPlanState(linked));
+    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
+    localStorage.setItem(
+      runKey('w1'),
+      JSON.stringify({
+        id: 'w1',
+        source: 'appleWatch',
+        start: '2026-12-10T10:00:00.000Z',
+        end: '2026-12-10T10:30:00.000Z',
+        date: '2026-12-10',
+        location: 'outdoor',
+        distanceM: 5000,
+        movingS: 1800,
+        elapsedS: 1800,
+        track: [],
+      }),
+    );
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    runImport.deletedRuns.mockResolvedValue({ workoutIds: ['w1'], anchor: 'a1' });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      records: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    render(<App />);
+    await waitFor(() => expect(runImport.confirmDeleted).toHaveBeenCalledWith({ anchor: 'a1' }));
+    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual([]);
+    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, run.id)).toMatchObject({ status: 'done' });
+    expect(logFor(stored.plan, run.id)).not.toHaveProperty('runId');
   });
 
   it('undoing an imported move keeps the run logged', async () => {
@@ -186,6 +280,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: ['w1'],
       handledPlanIds: [],
+      records: [],
       state: { fromWatch: [], treadmill: [] },
     });
     importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
@@ -194,6 +289,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: [],
       handledPlanIds: [],
+      records: [],
       state: { fromWatch: [], treadmill: [] },
     }));
     window.location.hash = '#/plan?date=2026-12-01';
@@ -222,6 +318,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: [],
       handledPlanIds: [],
+      records: [],
       state: { fromWatch: [], treadmill: [] },
     }));
     render(<App />);
@@ -257,6 +354,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: [],
       handledPlanIds: [],
+      records: [],
       state: { fromWatch: [], treadmill: [{ plannedId: pending.sessionId, date: pending.date }] },
     }));
     render(<App />);
