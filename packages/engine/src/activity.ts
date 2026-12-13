@@ -1,5 +1,7 @@
 import { InvalidRequestError } from './errors.js';
+import { pacedReps } from './log.js';
 import { isoDate } from './operations.js';
+import { repVerdict } from './pacecheck.js';
 import { checkedSteps } from './recording.js';
 import {
   EFFORT_RANGE,
@@ -7,8 +9,20 @@ import {
   MAX_RECORDED_STEPS,
   MAX_RUN_ID_LENGTH,
   MAX_TRACK_POINTS,
+  OUTDOOR_REP_TOLERANCE_KPH,
+  REP_TOLERANCE_KPH,
 } from './tables.js';
-import type { PlannedRep, RunPlanned, RunRecord, Split, TrackPoint, ZoneLimits } from './types.js';
+import type {
+  PlannedRep,
+  RepResult,
+  RunPlanned,
+  RunRecord,
+  RunSession,
+  SessionLog,
+  Split,
+  TrackPoint,
+  ZoneLimits,
+} from './types.js';
 import { array, int, num, object, oneOf } from './validate.js';
 
 function fail(field: string, message: string): never {
@@ -177,4 +191,44 @@ export function timeInZones(
     seconds[index] = (seconds[index] ?? 0) + point.t - (track[i - 1] as TrackPoint).t;
   }
   return seconds;
+}
+
+export function plannedSnapshot(session: RunSession, log: SessionLog | undefined): RunPlanned {
+  return {
+    sessionName: session.name,
+    where: log?.where ?? 'outdoors',
+    reps: pacedReps(session).map((rep, i): PlannedRep => ({
+      band: rep.band,
+      ...(log?.repKph?.[i] !== undefined && { kph: log.repKph[i] }),
+    })),
+  };
+}
+
+export function withRepKph(
+  record: RunRecord,
+  repKph: readonly number[],
+  where: 'treadmill' | 'outdoors',
+): RunRecord {
+  const { planned } = record;
+  if (!planned) fail('repKph', 'the run has no planned snapshot');
+  if (repKph.length !== planned.reps.length) {
+    fail('repKph', `must have ${planned.reps.length} speeds, one per paced rep`);
+  }
+  return {
+    ...record,
+    planned: {
+      ...planned,
+      where,
+      reps: planned.reps.map((r, i) => ({ ...r, kph: repKph[i] as number })),
+    },
+  };
+}
+
+export function repResults(planned: RunPlanned): RepResult[] {
+  const tolerance = planned.where === 'treadmill' ? REP_TOLERANCE_KPH : OUTDOOR_REP_TOLERANCE_KPH;
+  return planned.reps.map((r) =>
+    r.kph === undefined
+      ? { band: r.band }
+      : { ...r, verdict: repVerdict(r.kph, r.band, tolerance) },
+  );
 }

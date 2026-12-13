@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { checkRunRecord, hrSummary, kmSplits, timeInZones } from './activity.js';
+import {
+  checkRunRecord,
+  hrSummary,
+  kmSplits,
+  plannedSnapshot,
+  repResults,
+  timeInZones,
+  withRepKph,
+} from './activity.js';
 import { InvalidRequestError } from './errors.js';
-import type { RunRecord, TrackPoint } from './types.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { generatePlan } from './generate.js';
+import { pacedReps } from './log.js';
+import type { RunPlanned, RunRecord, RunSession, SessionLog, TrackPoint } from './types.js';
 
 const record: RunRecord = {
   id: 'run-1',
@@ -200,5 +211,90 @@ describe('timeInZones', () => {
       { t: 5, d: 10, hr: 129 },
     ];
     expect(timeInZones(track, limits)).toEqual([5, 0, 0, 0, 0]);
+  });
+});
+
+const quality = generatePlan(benchmarkRequest())
+  .weeks.flatMap((w) => w.sessions)
+  .find(
+    (s): s is RunSession => s.kind === 'run' && s.quality && pacedReps(s).length > 0,
+  ) as RunSession;
+const repCount = pacedReps(quality).length;
+const doneLog = (patch: Partial<SessionLog> = {}): SessionLog => ({
+  sessionId: quality.id,
+  date: quality.date,
+  status: 'done',
+  ...patch,
+});
+
+describe('plannedSnapshot', () => {
+  it('snapshots the session name and one rep per paced rep, with logged speeds', () => {
+    const repKph = pacedReps(quality).map((r) => r.plannedKph);
+    const planned = plannedSnapshot(quality, doneLog({ where: 'outdoors', repKph }));
+    expect(planned.sessionName).toBe(quality.name);
+    expect(planned.where).toBe('outdoors');
+    expect(planned.reps.map((r) => r.kph)).toEqual(repKph);
+    expect(planned.reps.map((r) => r.band)).toEqual(pacedReps(quality).map((r) => r.band));
+  });
+
+  it('snapshots a treadmill run without speeds', () => {
+    const planned = plannedSnapshot(quality, doneLog({ where: 'treadmill' }));
+    expect(planned.where).toBe('treadmill');
+    expect(planned.reps).toHaveLength(repCount);
+    expect(planned.reps.every((r) => !('kph' in r))).toBe(true);
+  });
+
+  it('defaults to outdoors without a log', () => {
+    expect(plannedSnapshot(quality, undefined).where).toBe('outdoors');
+  });
+});
+
+describe('withRepKph', () => {
+  const withPlan: RunRecord = { ...record, planned: plannedSnapshot(quality, undefined) };
+  const speeds = Array.from({ length: repCount }, (_, i) => 10 + i);
+
+  it('fills the speeds and where', () => {
+    const filled = withRepKph(withPlan, speeds, 'treadmill');
+    expect(filled.planned?.where).toBe('treadmill');
+    expect(filled.planned?.reps.map((r) => r.kph)).toEqual(speeds);
+    expect(checkRunRecord(filled)).toEqual(filled);
+  });
+
+  it('throws when the count differs from the snapshot', () => {
+    expect(field(() => withRepKph(withPlan, [...speeds, 12], 'treadmill'))).toBe('repKph');
+  });
+
+  it('throws for a record without a snapshot', () => {
+    expect(
+      field(() =>
+        withRepKph({ ...record, planned: undefined } as unknown as RunRecord, [11], 'treadmill'),
+      ),
+    ).toBe('repKph');
+  });
+});
+
+describe('repResults', () => {
+  const band = { minKph: 11, maxKph: 11.6 };
+  const planned = (
+    kph: number | undefined,
+    where: RunPlanned['where'] = 'outdoors',
+  ): RunPlanned => ({
+    sessionName: 'Tempo',
+    where,
+    reps: [kph === undefined ? { band } : { band, kph }],
+  });
+
+  it('judges outdoor reps with the 0.3 km/h tolerance', () => {
+    expect(repResults(planned(11.85))[0]?.verdict).toBe('inBand');
+    expect(repResults(planned(12.0))[0]?.verdict).toBe('fast');
+  });
+
+  it('judges treadmill reps with the tight tolerance', () => {
+    expect(repResults(planned(11.85, 'treadmill'))[0]?.verdict).toBe('fast');
+  });
+
+  it('leaves out the verdict when a rep has no speed', () => {
+    const [r] = repResults(planned(undefined));
+    expect(r).toEqual({ band });
   });
 });

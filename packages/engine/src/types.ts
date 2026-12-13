@@ -435,6 +435,11 @@ export interface RunPlanned {
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
 }
+export interface RepResult {
+  readonly band: PacedRep['band'];
+  readonly kph?: number;
+  readonly verdict?: RepVerdict; // absent when the rep has no speed
+}
 export interface RunRecord {
   readonly id: string;
   readonly source: 'appleWatch';
