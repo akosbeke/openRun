@@ -21,13 +21,17 @@ test.describe('Activity', () => {
     await expect(page.getByRole('row', { name: /^Rep 1/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Splits' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Set your max heart rate' }).click();
+    const setMax = page.getByRole('link', { name: 'Set your max heart rate' });
+    await expect(setMax).toBeVisible();
+    await setMax.click();
     await expect(page).toHaveURL(/#\/zones/);
     await page.getByLabel('Max heart rate').fill('198');
     await page.getByRole('link', { name: 'Run', exact: true }).click();
 
     await expect(
-      page.getByRole('img', { name: /^Zone 1 \d+ percent, .*Zone 5 \d+ percent$/ }),
+      page.getByRole('img', {
+        name: /^Zone 1 \d+ percent, Zone 2 \d+ percent, Zone 3 \d+ percent, Zone 4 \d+ percent, Zone 5 \d+ percent$/,
+      }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit zones' })).toBeVisible();
 
@@ -40,5 +44,8 @@ test.describe('Activity', () => {
     await expect(page).toHaveURL(/#\/activity/);
     await expect(page.getByText('No runs yet.')).toBeVisible();
     await expect(page.getByRole('link', { name: /Tempo 2-1-1/ })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText('No runs yet.')).toBeVisible();
   });
 });
