@@ -44,7 +44,11 @@ const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined
 // First item per session wins
 const firstPerSession = <T extends { sessionId: string }>(list: T[]): T[] => {
   const seen = new Set<string>();
-  return list.filter((i) => !seen.has(i.sessionId) && !!seen.add(i.sessionId));
+  return list.filter((i) => {
+    if (seen.has(i.sessionId)) return false;
+    seen.add(i.sessionId);
+    return true;
+  });
 };
 
 const items = <T extends { sessionId: string }>(v: unknown, read: (x: unknown) => T | undefined) =>
