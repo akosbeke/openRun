@@ -6,6 +6,8 @@ final class ObserverGate {
     private let timeout: TimeInterval
     private let lock = NSLock()
     private var pending: [UUID: () -> Void] = [:]
+    // Handlers pending when a pass started: only those may be released when the passes finish.
+    private var claimed: Set<UUID> = []
 
     init(timeout: TimeInterval = 25) {
         self.timeout = timeout
@@ -19,15 +21,33 @@ final class ObserverGate {
         }
     }
 
+    func claim() {
+        lock.withLock { claimed.formUnion(pending.keys) }
+    }
+
+    func finishClaimed() {
+        let handlers = lock.withLock {
+            defer { claimed.removeAll() }
+            return claimed.compactMap { pending.removeValue(forKey: $0) }
+        }
+        handlers.forEach { $0() }
+    }
+
     func finishAll() {
         let handlers = lock.withLock {
-            defer { pending.removeAll() }
+            defer {
+                pending.removeAll()
+                claimed.removeAll()
+            }
             return Array(pending.values)
         }
         handlers.forEach { $0() }
     }
 
     private func take(_ id: UUID) -> (() -> Void)? {
-        lock.withLock { pending.removeValue(forKey: id) }
+        lock.withLock {
+            claimed.remove(id)
+            return pending.removeValue(forKey: id)
+        }
     }
 }

@@ -33,7 +33,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     // Main-queue state: the observer queries by type and events raised before the plugin loaded.
     private static var observers: [String: HKObserverQuery] = [:]
     private static weak var loaded: RunImportPlugin?
-    private static var unsent: [(event: String, data: JSObject)] = []
+    private static var unsent = PendingEvents()
 
     // Call on every launch from didFinishLaunching: background delivery needs the observer
     // queries registered before launch finishes, so they are registered right here.
@@ -96,15 +96,14 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             if let loaded {
                 loaded.notifyListeners(event, data: data, retainUntilConsumed: true)
             } else {
-                unsent.append((event, data))
+                unsent.append(event, data)
             }
         }
     }
 
     override public func load() {
         Self.loaded = self
-        Self.unsent.forEach { notifyListeners($0.event, data: $0.data, retainUntilConsumed: true) }
-        Self.unsent = []
+        Self.unsent.drain().forEach { notifyListeners($0.event, data: $0.data, retainUntilConsumed: true) }
     }
 
     @objc func status(_ call: CAPPluginCall) {
@@ -136,6 +135,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func foundRuns(_ call: CAPPluginCall) {
+        Self.gate.claim()
         run(call, needsHealth: true) {
             guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject]()] }
             let handled = try RunImportStore.shared.handledIds()
@@ -249,7 +249,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func finished(_ call: CAPPluginCall) {
-        Self.gate.finishAll()
+        Self.gate.finishClaimed()
         call.resolve()
     }
 
