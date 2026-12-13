@@ -76,10 +76,17 @@ describe('createWatchSync', () => {
     const { watch, stored } = setup();
     await watch.sync(plan, TODAY, [], []);
     const sent = watchSchedule(plan, TODAY, []);
-    const record = stored(SENT_KEY) as Record<string, { sessionId: string; workout: WatchWorkout }>;
+    const record = stored(SENT_KEY) as Record<
+      string,
+      { sessionId: string; plannedId: string; workout: WatchWorkout }
+    >;
     expect(Object.keys(record)).toHaveLength(sent.length);
     sent.forEach((workout, i) => {
-      expect(record[`p${i}`]).toEqual({ sessionId: workout.sessionId, workout });
+      expect(record[`p${i}`]).toEqual({
+        sessionId: workout.sessionId,
+        plannedId: workout.sessionId,
+        workout,
+      });
     });
   });
 
@@ -156,6 +163,33 @@ describe('createWatchSync', () => {
     expect(after.filter((w) => w.date === run.date && w.name === run.name)).toEqual([]);
     expect(after.filter((w) => w.date === toDate && w.name === run.name)).toHaveLength(1);
     expect(new Set(after.map((w) => w.sessionId)).size).toBe(after.length);
+  });
+
+  it('records a moved session under its planned id', async () => {
+    const [run] = plan.weeks.flatMap((w) =>
+      w.sessions.filter(
+        (s): s is RunSession =>
+          s.kind === 'run' &&
+          s.date >= TODAY &&
+          addDays(s.date, 1) <= addDays(w.startDate, 6) &&
+          !w.sessions.some((o) => o.date === addDays(s.date, 1)),
+      ),
+    );
+    if (!run) throw new Error('expected a run that can move a day');
+    const toDate: IsoDate = addDays(run.date, 1);
+    const moved: Plan = moveSession(plan, run.id, toDate).proposed;
+    const { watch, stored } = setup();
+
+    await watch.sync(moved, run.date, [], []);
+
+    const record = Object.values(
+      stored(SENT_KEY) as Record<string, { sessionId: string; plannedId: string }>,
+    );
+    const entry = record.find((e) => e.plannedId === run.id);
+    expect(entry).toBeDefined();
+    expect(entry?.sessionId).not.toBe(run.id);
+    expect(entry?.sessionId.startsWith(toDate)).toBe(true);
+    expect(record.every((e) => e.plannedId.length > 0)).toBe(true);
   });
 
   it('runs only the newest request when several arrive during a sync', async () => {

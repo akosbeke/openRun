@@ -10,6 +10,7 @@ import {
   diffPlans,
   extendPlan,
   moveSession,
+  plannedId,
   recalibrate,
   regenerateFrom,
   repeatWeek,
@@ -841,6 +842,33 @@ describe('moveSession', () => {
       (s) => s.kind === 'run' && s.date === addDays(to, 7),
     );
     expect(copy).toMatchObject({ movedFrom: addDays(run.date, 7) });
+  });
+});
+
+describe('plannedId', () => {
+  const sessions = (plan: Plan): Session[] => plan.weeks.flatMap((w) => w.sessions);
+  const runOn = (plan: Plan, date: string): Session => {
+    const found = sessions(plan).find((s) => s.kind === 'run' && s.date === date);
+    if (!found) throw new Error(`no run on ${date}`);
+    return found;
+  };
+
+  it('is the id of a session that has not moved', () => {
+    const run = runOn(benchPlan, '2026-12-03');
+    expect(plannedId(run)).toBe(run.id);
+  });
+
+  it('is the id of a race', () => {
+    const race = sessions(benchPlan).find((s) => s.kind === 'race') as Session;
+    expect(plannedId(race)).toBe(race.id);
+  });
+
+  it('keeps the id on the planned day for a moved and a swapped-back run', () => {
+    const thursday = runOn(benchPlan, '2026-12-03');
+    const saturday = runOn(benchPlan, '2026-12-05');
+    const { proposed } = moveSession(benchPlan, thursday.id, '2026-12-05');
+    expect(plannedId(runOn(proposed, '2026-12-05'))).toBe(thursday.id);
+    expect(plannedId(runOn(proposed, '2026-12-03'))).toBe(saturday.id);
   });
 });
 

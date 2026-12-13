@@ -8,6 +8,7 @@ import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import {
   carryLog,
+  carryLogByPlan,
   checkLog,
   countsForPaceCheck,
   logFor,
@@ -16,7 +17,7 @@ import {
   pruneLog,
   readableLog,
 } from './log.js';
-import { moveSession, regenerateFrom, repeatWeek } from './operations.js';
+import { moveSession, plannedId, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
 import type { Plan, RunSession, Session, SessionLog, TemplateId } from './types.js';
 
@@ -410,6 +411,78 @@ describe('pruneLog', () => {
     const onOther = carryLog(other, logged);
     expect(onOther).not.toHaveProperty('log');
     expect(onOther).not.toHaveProperty('paceDismissed');
+  });
+});
+
+describe('carryLogByPlan', () => {
+  // The first two runs of a week, and the plan with the later one moved onto the earlier's day:
+  // the earlier swaps back to the later's day and takes its id
+  const week = plan.weeks[1];
+  if (!week) throw new Error('fixture plan has one week');
+  const [a, b] = runsOf({ ...plan, weeks: [week] }) as [RunSession, RunSession];
+  const swapped = moveSession(plan, b.id, a.date).proposed;
+  const onDay = (p: Plan, date: string): RunSession => {
+    const s = runsOf(p).find((r) => r.date === date);
+    if (!s) throw new Error(`no run on ${date}`);
+    return s;
+  };
+  const movedB = onDay(swapped, a.date);
+  const backA = onDay(swapped, b.date);
+  const done = (s: RunSession, effort: number): SessionLog => ({
+    sessionId: s.id,
+    date: s.date,
+    status: 'done',
+    where: 'outdoors',
+    effort,
+  });
+  const bothLogged = logSession(
+    logSession(swapped, done(movedB, 6), movedB.date),
+    done(backA, 4),
+    backA.date,
+  );
+
+  it('the swap gave the run back the other id', () => {
+    expect(backA.id).toBe(b.id);
+    expect(plannedId(backA)).toBe(a.id);
+    expect(plannedId(movedB)).toBe(b.id);
+  });
+
+  it('carries each log to the session with the same planned id, on its date', () => {
+    const carried = carryLogByPlan(plan, bothLogged);
+    expect(logFor(carried, a.id)).toEqual(done(a, 4));
+    expect(logFor(carried, b.id)).toEqual(done(b, 6));
+    expect(carried.log).toHaveLength(2);
+    expect(() => checkLog(carried)).not.toThrow();
+  });
+
+  it('carries a log onto a later day', () => {
+    const logged = logSession(swapped, done(movedB, 6), movedB.date);
+    const carried = carryLogByPlan(plan, logged);
+    expect(b.date > movedB.date).toBe(true);
+    expect(carried.log).toEqual([done(b, 6)]);
+  });
+
+  it('carries a log onto a moved session', () => {
+    const carried = carryLogByPlan(swapped, logSession(plan, done(a, 4), a.date));
+    expect(carried.log).toEqual([done(backA, 4)]);
+  });
+
+  it('the pace dismissal follows its session', () => {
+    const carried = carryLogByPlan(plan, { ...bothLogged, paceDismissed: dismissalOf(backA.id) });
+    expect(carried.paceDismissed).toEqual(dismissalOf(a.id));
+  });
+
+  it('drops a log whose session is not in the target, and its dismissal', () => {
+    const other = generatePlan(RUNNERS.beginner5k as typeof plan.request);
+    const carried = carryLogByPlan(other, { ...bothLogged, paceDismissed: dismissalOf(b.id) });
+    expect(carried).not.toHaveProperty('log');
+    expect(carried).not.toHaveProperty('paceDismissed');
+  });
+
+  it('drops a log the target session does not accept', () => {
+    const logged = logSession(plan, treadmill(run), run.date);
+    const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
+    expect(logFor(carryLogByPlan(proposed, logged), run.id)).toBeUndefined();
   });
 });
 

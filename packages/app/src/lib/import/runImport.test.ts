@@ -2,14 +2,16 @@ import {
   countsForPaceCheck,
   logFor,
   logSession,
+  moveSession,
   pacedReps,
+  plannedId,
   paceCheck,
   watchWorkout,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openrun/engine';
 import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
-import { addDays } from '../dates';
+import { addDays, findSession } from '../dates';
 import { fixturePlans } from '../../test/plans';
 import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
@@ -69,6 +71,8 @@ function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
 }
 
 type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
+  // An entry stored before sent entries carried the planned id
+  legacy: boolean;
   workout: WatchWorkout;
   date: IsoDate;
   end: string;
@@ -80,9 +84,14 @@ function setup(start: Plan = plan) {
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
   let failed = 0;
+  let unreadable: { workoutId: string; end: string }[] = [];
   const ratings = new Map<string, number>();
   const plugin = {
-    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found, failed })),
+    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
+      runs: found,
+      failed,
+      unreadable,
+    })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
       efforts: workoutIds.map((workoutId) => {
         const effort = ratings.get(workoutId);
@@ -99,10 +108,16 @@ function setup(start: Plan = plan) {
     // Sends each run's workout under its plan ids and has the watch find it
     finds(...list: Run[]) {
       const sent: Record<string, unknown> = JSON.parse(storage.getItem(SENT_KEY) ?? '{}');
-      found = list.map(({ session, workoutId, planIds, ...run }) => {
+      found = list.map(({ session, workoutId, planIds, legacy, ...run }) => {
         const workout = run.workout ?? watchWorkout(session, 'outdoor');
         const ids = planIds ?? [`plan-${workoutId}`];
-        for (const id of ids) sent[id] = { sessionId: session.id, workout };
+        for (const id of ids) {
+          sent[id] = {
+            sessionId: session.id,
+            ...(legacy !== true && { plannedId: plannedId(session) }),
+            workout,
+          };
+        }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
         return {
           workoutId,
@@ -120,6 +135,10 @@ function setup(start: Plan = plan) {
     // Workouts the watch skipped this pass because their plan could not be read
     failsToRead(count: number) {
       failed = count;
+    },
+    // Workouts the watch gave up on: their plan was still unreadable a day after they ended
+    givesUpOn(...list: { workoutId: string; end: string }[]) {
+      unreadable = list;
     },
     // Runs a pass and keeps what the app would save
     async pass() {
@@ -159,6 +178,90 @@ const handLogged = (p: Plan, ...logs: SessionLog[]) =>
   logs.reduce((acc, l) => logSession(acc, l, TODAY), p);
 
 describe('importPass', () => {
+  it('logs both runs of a swapped pair found in one pass on their own sessions', async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    for (const order of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const t = setup();
+      const [x, y] = order;
+      const other = (s: RunSession) => (s === a ? b : a);
+      t.finds(
+        { session: x, workoutId: `w-${x.id}`, date: other(x).date },
+        { session: y, workoutId: `w-${y.id}`, date: other(y).date },
+      );
+      const result = await t.pass();
+      expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+      const dates = result.state.fromWatch.map((f) => f.date).sort();
+      expect(dates).toEqual([a.date, b.date].sort());
+      expect(result.state.fromWatch).toHaveLength(2);
+      const planned = result.state.fromWatch.map((f) => {
+        const s = findSession(result.plan, f.sessionId);
+        return s && plannedId(s);
+      });
+      expect(planned.sort()).toEqual([a.id, b.id].sort());
+    }
+  });
+
+  it('logs both legacy entries of a swapped pair found in one pass on their own sessions', async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const t = setup();
+    t.finds(
+      { session: a, workoutId: 'wa', date: b.date, legacy: true },
+      { session: b, workoutId: 'wb', date: a.date, legacy: true },
+    );
+    const result = await t.pass();
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+    expect(result.state.fromWatch).toHaveLength(2);
+    const planned = result.state.fromWatch.map((f) => {
+      const s = findSession(result.plan, f.sessionId);
+      return s && plannedId(s);
+    });
+    expect(planned.sort()).toEqual([a.id, b.id].sort());
+  });
+
+  it("forgets only the sent plan ids of the run's own planned session", async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const t = setup();
+    t.finds({ session: a, workoutId: 'wa', planIds: ['pa'] });
+    // After a swap another entry can share the session id but belong to another planned session
+    const sent = JSON.parse(t.storage.getItem(SENT_KEY) ?? '{}');
+    sent['pb'] = { ...sent['pa'], plannedId: plannedId(b) };
+    t.storage.setItem(SENT_KEY, JSON.stringify(sent));
+    const result = await t.pass();
+    expect(result.handledPlanIds).toEqual(['pa']);
+  });
+
+  it('logs a legacy sent entry on the session now at its recorded id', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', legacy: true });
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done' });
+  });
+
+  it('logs a legacy sent entry of a session moved before sending on that same session', async () => {
+    const early = addDays(midweek.date, -1) as IsoDate;
+    const moved = moveSession(plan, midweek.id, early).proposed;
+    const session = moved.weeks
+      .flatMap((w) => w.sessions)
+      .find(
+        (s): s is RunSession => s.kind === 'run' && s.date === early && plannedId(s) === midweek.id,
+      );
+    if (!session) throw new Error('expected the moved session');
+    const t = setup(moved);
+    t.finds({ session, workoutId: 'w1', date: early, legacy: true });
+    const result = await t.pass();
+    expect(logFor(result.plan, session.id)).toMatchObject({ date: early, status: 'done' });
+    expect(result.moved).toEqual([]);
+    const logged = findSession(result.plan, session.id);
+    expect(logged && plannedId(logged)).toBe(midweek.id);
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+  });
+
   it('logs a found run and reports its workout and plan id as handled', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', effort: 6, planIds: ['p1', 'p2'] });
@@ -282,6 +385,25 @@ describe('importPass', () => {
     expect(result.failed).toBe(2);
     expect(logFor(result.plan, first.id)).toBeDefined();
     expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('acks a workout the watch gave up on and reports it on the day it ended', async () => {
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: endOn(first.date) });
+    const result = await t.pass();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.failed).toBe(0);
+  });
+
+  it('acks a workout the watch gave up on with an invalid end and reports it today', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: 'not a date' });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', TODAY)]);
   });
 
   it('reports no failure when the watch read every workout', async () => {
@@ -514,7 +636,7 @@ describe('importPass', () => {
     const result = await t.pass();
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
-    expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date, fromId: midweek.id }]);
+    expect(result.moved).toEqual([{ sessionId: movedId }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
       { sessionId: movedId, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
@@ -631,8 +753,8 @@ describe('importPass', () => {
 
   it('tells the runner about a run whose session is gone and marks it handled', async () => {
     const t = setup();
-    const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
-    t.finds({ session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] });
+    const gone = { ...first, id: '2000-01-01-run-0' };
+    t.finds({ session: gone, workoutId: 'w1', planIds: ['p1', 'p2'] });
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.notices).toEqual([unlogged('w1', first.date)]);

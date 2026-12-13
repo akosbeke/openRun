@@ -19,12 +19,14 @@ export {
   diffPlans,
   extendPlan,
   moveSession,
+  plannedId,
   recalibrate,
   regenerateFrom,
   repeatWeek,
 } from './operations.js';
 export {
   carryLog,
+  carryLogByPlan,
   countsForPaceCheck,
   logFor,
   logSession,

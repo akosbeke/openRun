@@ -6,6 +6,7 @@ import {
   logFor,
   logSession,
   paceCheck,
+  plannedId,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
@@ -13,12 +14,13 @@ import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { readSent } from '../watch/sync';
+import type { SentEntry } from '../watch/sync';
 import { loadImportState, pruneImportState } from './importState';
 import type { ImportState } from './importState';
 
 export type PassResult = {
   plan: Plan;
-  moved: { sessionId: string; from: IsoDate; fromId: string }[];
+  moved: { sessionId: string }[];
   notices: Notice[];
   handledWorkoutIds: string[];
   handledPlanIds: string[];
@@ -42,6 +44,13 @@ function runAt(plan: Plan, id: string): RunSession {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new ImportInvariantError(`No run ${id} after the import`);
   return session;
+}
+
+// An entry stored before the planned id was recorded resolves through the session now at its id in the plan the pass started from
+function plannedIdOf(plan: Plan, { sessionId, plannedId: stored }: SentEntry): string {
+  if (stored !== undefined) return stored;
+  const session = findSession(plan, sessionId);
+  return session === undefined ? sessionId : plannedId(session);
 }
 
 function logOf(plan: Plan, sessionId: string): SessionLog {
@@ -77,7 +86,13 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const logged: string[] = [];
   let waiting = false;
 
-  const { runs, failed } = await deps.plugin.foundRuns();
+  const { runs, failed, unreadable } = await deps.plugin.foundRuns();
+  for (const { workoutId, end } of unreadable) {
+    console.warn(`Giving up on the workout ${workoutId}: its plan stayed unreadable`);
+    handledWorkoutIds.push(workoutId);
+    const ended = Date.parse(end);
+    unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
+  }
   for (const run of runs) {
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
@@ -99,14 +114,15 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
+    const plannedId = plannedIdOf(start, entry);
     for (const [planId, other] of Object.entries(sent)) {
-      if (other.sessionId === entry.sessionId) handledPlanIds.add(planId);
+      if (plannedIdOf(start, other) === plannedId) handledPlanIds.add(planId);
     }
     let result: RunImport;
     try {
       result = importRun(
         plan,
-        entry.workout,
+        { plannedId, workout: entry.workout },
         { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
         today,
       );
@@ -123,9 +139,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     if (result.kind === 'logged') {
       const { sessionId } = result;
       plan = result.plan;
-      if (result.movedFrom !== undefined) {
-        moved.push({ sessionId, from: result.movedFrom.date, fromId: result.movedFrom.sessionId });
-      }
+      if (result.movedFrom !== undefined) moved.push({ sessionId });
       fromWatch = fromWatch.filter((f) => f.sessionId !== sessionId);
       fromWatch.push({ sessionId, workoutId: run.workoutId, date, entry: logOf(plan, sessionId) });
       imported.push({ sessionId, date });

@@ -1,6 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
-import { checkedInput, isoDate } from './operations.js';
+import { checkedInput, isoDate, plannedId } from './operations.js';
 import { EFFORT_RANGE, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
 import type {
   IsoDate,
@@ -78,6 +78,9 @@ const fits = (session: RunSession, entry: SessionLog): boolean => {
     (given === need.reps || (need.repsOptional && given === 0))
   );
 };
+
+const runsOf = (plan: Plan): RunSession[] =>
+  plan.weeks.flatMap((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'));
 
 export function runById(plan: Plan, id: string): RunSession | undefined {
   for (const w of plan.weeks) {
@@ -196,6 +199,37 @@ export function pruneLog(plan: Plan): Plan {
 
 export function carryLog(target: Plan, from: Plan): Plan {
   return pruneLog(withLog(target, from.log ?? [], from.paceDismissed));
+}
+
+// Carries each log of `from` to the session of `target` with the same planned id, on its date,
+// as a move hands a session's id to the run it swaps with; drops the entries `target` rejects
+export function carryLogByPlan(target: Plan, from: Plan): Plan {
+  const byPlanned = new Map(runsOf(target).map((s) => [plannedId(s), s]));
+  const fromRuns = new Map(runsOf(from).map((s) => [s.id, s]));
+  const newIds = new Map<string, string>();
+  const log = (from.log ?? []).flatMap((entry): SessionLog[] => {
+    const source = fromRuns.get(entry.sessionId);
+    const session = source && byPlanned.get(plannedId(source));
+    if (!session) return [];
+    try {
+      // Every rule but today's: a run done before its planned day is logged on that day
+      const carried = validEntry(
+        target,
+        { ...entry, sessionId: session.id, date: session.date },
+        'entry',
+      );
+      newIds.set(entry.sessionId, session.id);
+      return [carried];
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      return [];
+    }
+  });
+  const dismissed = from.paceDismissed;
+  const dismissedId = dismissed && newIds.get(dismissed.sessionId);
+  const carriedDismissal =
+    dismissed && dismissedId !== undefined ? { ...dismissed, sessionId: dismissedId } : undefined;
+  return withLog(target, log.sort(byDate), carriedDismissal);
 }
 
 // Keeps the entries checkLog would accept, the first one per session; a log that is not an array

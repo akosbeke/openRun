@@ -42,8 +42,13 @@ export interface RunImportPlugin {
   requestAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
   // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
-  // counts the workouts skipped this pass because their plan could not be read
-  foundRuns(): Promise<{ runs: NativeFoundRun[]; failed: number }>;
+  // counts the workouts skipped this pass because their plan could not be read; unreadable lists
+  // workouts whose plan is still unreadable a day after they ended, for the app to give up on
+  foundRuns(): Promise<{
+    runs: NativeFoundRun[];
+    failed: number;
+    unreadable: { workoutId: string; end: string }[];
+  }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
   efforts(options: {
     workoutIds: string[];

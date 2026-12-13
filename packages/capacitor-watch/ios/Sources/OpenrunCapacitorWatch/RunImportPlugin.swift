@@ -137,7 +137,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func foundRuns(_ call: CAPPluginCall) {
         Self.gate.claim()
         run(call, needsHealth: true) {
-            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject](), "failed": 0] }
+            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject](), "failed": 0, "unreadable": [JSObject]()] }
             let handled = try RunImportStore.shared.handledIds()
             let handledBefore = try RunImportStore.shared.handledBefore()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
@@ -151,6 +151,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
             var runs: [JSObject] = []
             var failed = 0
+            var unreadable: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
                 let plan: WorkoutPlan
@@ -160,10 +161,18 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .notFromPlan:
                     continue
                 case .failed(let error):
-                    // Not acked, so the workout is tried again on a later pass.
                     let nsError = error as NSError
                     NSLog("RunImport: plan of workout \(workout.uuid) not read: \(nsError.domain) \(nsError.code)")
-                    failed += 1
+                    switch failedLookupDecision(workoutEnd: workout.endDate, now: Date()) {
+                    case .retry:
+                        // Not acked, so the workout is tried again on a later pass.
+                        failed += 1
+                    case .giveUp:
+                        unreadable.append([
+                            "workoutId": workout.uuid.uuidString,
+                            "end": ISO8601DateFormatter().string(from: workout.endDate)
+                        ])
+                    }
                     continue
                 }
                 let steps: [JSObject]
@@ -193,7 +202,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 runs.append(run)
             }
-            return ["runs": runs, "failed": failed]
+            return ["runs": runs, "failed": failed, "unreadable": unreadable]
         }
     }
 
@@ -379,6 +388,18 @@ let unfinishedStepGrace: TimeInterval = 60 * 60
 func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead {
     guard read == .notYet, now.timeIntervalSince(workoutEnd) > unfinishedStepGrace else { return read }
     return .unreadable
+}
+
+enum FailedLookupDecision: Equatable {
+    case retry
+    case giveUp
+}
+
+let unreadableGiveUp: TimeInterval = 24 * 60 * 60
+
+// A plan unreadable a day after the workout ended is not coming back; the app drops the run.
+func failedLookupDecision(workoutEnd: Date, now: Date) -> FailedLookupDecision {
+    now.timeIntervalSince(workoutEnd) > unreadableGiveUp ? .giveUp : .retry
 }
 
 // WorkoutKit's import error for a workout not started from a scheduled plan (seen on device).
