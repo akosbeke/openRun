@@ -15,18 +15,19 @@ export function importRun(
   const session = runById(plan, sent.sessionId);
   if (!session || session.date !== sent.date) return { kind: 'skipped', reason: 'gone' };
   if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
-  if (sent.location === 'indoor') return { kind: 'treadmill', sessionId: session.id };
+  if (sent.location === 'indoor')
+    return { kind: 'treadmill', sessionId: session.id, date: run.date };
 
   const changed = !deepEqual(watchWorkout(session, 'outdoor'), sent);
   let target = plan;
   let id = session.id;
-  let movedFrom: IsoDate | undefined;
+  let movedFrom: { sessionId: string; date: IsoDate } | undefined;
   let date = run.date;
   if (run.date !== session.date) {
     try {
       target = moveSession(plan, session.id, run.date).proposed;
       id = relocated(session, run.date).id;
-      movedFrom = session.date;
+      movedFrom = { sessionId: session.id, date: session.date };
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       // The day cannot take the session (another week, a race): the run still counts, on its day

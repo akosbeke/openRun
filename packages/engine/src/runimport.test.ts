@@ -139,11 +139,19 @@ describe('importRun', () => {
     });
   });
 
+  it('reports the run date of a treadmill run', () => {
+    const early = addDays(quality.date, -1) as IsoDate;
+    expect(
+      importRun(plan, watchWorkout(quality, 'treadmill'), found(quality, { date: early }), today),
+    ).toEqual({ kind: 'treadmill', sessionId: quality.id, date: early });
+  });
+
   it('returns treadmill for a workout sent indoors', () => {
     const sent = watchWorkout(quality, 'treadmill');
     expect(importRun(plan, sent, found(quality), today)).toEqual({
       kind: 'treadmill',
       sessionId: quality.id,
+      date: quality.date,
     });
   });
 
@@ -154,7 +162,7 @@ describe('importRun', () => {
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     expect(mondayOf(early)).toBe(mondayOf(midweek.date));
     expect(result.sessionId).toBe(`${early}-run-${slot}`);
-    expect(result.movedFrom).toBe(midweek.date);
+    expect(result.movedFrom).toEqual({ sessionId: midweek.id, date: midweek.date });
     expect(logFor(result.plan, result.sessionId)).toMatchObject({ date: early, status: 'done' });
   });
 

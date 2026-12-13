@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { logFor } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useRunImport } from './lib/import/useRunImport';
 import type { Loaded } from './lib/planSource';
@@ -66,12 +68,22 @@ export function App() {
     const first = moved[0];
     if (first === undefined) return store(updatePlan(loadedPlan, plan));
     const session = findSession(plan, first.sessionId);
-    if (session?.kind !== 'run') throw new Error(`No run ${first.sessionId} after the import`);
+    if (session?.kind !== 'run')
+      throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
-    return store(recordChange(loadedPlan, plan, label, new Date()));
+    // The moved session has a new id, so undo needs each log back under the original one, and
+    // drops the log under the new id, which a swapped-back run may own before the move
+    const restoreLogs = moved.map((m) => {
+      const log = logFor(plan, m.sessionId);
+      if (log === undefined)
+        throw new ImportInvariantError(`No log for ${m.sessionId} after the import`);
+      return { ...log, sessionId: m.fromId, date: m.from };
+    });
+    const dropLogIds = moved.map((m) => m.sessionId);
+    return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs, dropLogIds));
   };
   // The watch state re-renders App whenever the loop is turned off or on
-  const { pendingTreadmill } = useRunImport({
+  const { pendingTreadmill, importFailedAt } = useRunImport({
     plan: loadedPlan?.plan,
     enabled: !isWatchOff(),
     save: saveImport,
@@ -153,7 +165,7 @@ export function App() {
     setIndoor(next);
   };
 
-  const undo = (id: string) => store(undoTo(loadedPlan, id));
+  const undo = (id: string) => store(undoTo(loadedPlan, id, localToday(new Date())));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
@@ -176,6 +188,7 @@ export function App() {
             update={update}
             watch={watch}
             onTurnOn={turnOn}
+            {...(importFailedAt !== undefined && { importFailedAt })}
           />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}

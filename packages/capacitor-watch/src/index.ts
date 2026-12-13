@@ -31,16 +31,24 @@ export interface RunImportStatus {
   available: boolean;
   asked: boolean;
 }
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  route: string;
+}
 export interface RunImportPlugin {
   status(): Promise<RunImportStatus>;
   requestAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
-  foundRuns(): Promise<{ runs: NativeFoundRun[] }>;
+  // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
+  // counts the workouts skipped this pass because their plan could not be read
+  foundRuns(): Promise<{ runs: NativeFoundRun[]; failed: number }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
   efforts(options: {
     workoutIds: string[];
   }): Promise<{ efforts: { workoutId: string; effort?: number }[] }>;
-  notify(options: { id: string; title: string; body: string; route: string }): Promise<void>;
+  notify(options: Notice): Promise<void>;
   finished(): Promise<void>;
   addListener(event: 'runsChanged', listener: () => void): Promise<PluginListenerHandle>;
   addListener(

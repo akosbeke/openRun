@@ -25,12 +25,12 @@ final class RunMappingTests: XCTestCase {
 
     func testSubtractsPausesInsideAStep() throws {
         let recorded = try recordedSteps([step("0.0.0", from: 0, for: 300)], pauses: [pause(from: 100, for: 60)])
-        XCTAssertEqual(recorded[0].durationS, 240)
+        XCTAssertEqual(recorded, [RecordedStep(durationS: 240, distanceM: 100)])
     }
 
     func testIgnoresPausesOutsideAStep() throws {
         let recorded = try recordedSteps([step("0.0.0", from: 0, for: 300)], pauses: [pause(from: 400, for: 60)])
-        XCTAssertEqual(recorded[0].durationS, 300)
+        XCTAssertEqual(recorded, [RecordedStep(durationS: 300, distanceM: 100)])
     }
 
     func testRejectsAMalformedKeyPath() {

@@ -1,4 +1,4 @@
-import { logFor } from '@openrun/engine';
+import { EFFORT_RANGE, logFor } from '@openrun/engine';
 import type { IsoDate, Plan, SessionLog } from '@openrun/engine';
 import { addDays, isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
@@ -11,7 +11,7 @@ export type ImportState = {
   // the entry the import last wrote
   fromWatch: { sessionId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
   // Treadmill runs waiting for the speeds the runner typed
-  treadmill: { sessionId: string; date: IsoDate; effort?: number }[];
+  treadmill: { sessionId: string; date: IsoDate; workoutId?: string; effort?: number }[];
 };
 
 const empty = (): ImportState => ({ fromWatch: [], treadmill: [] });
@@ -25,15 +25,34 @@ const isItem = (v: unknown): v is Record<string, unknown> & { sessionId: string;
   typeof v.date === 'string' &&
   isValidIsoDate(v.date);
 
-const isTreadmill = (v: unknown): v is ImportState['treadmill'][number] =>
-  isItem(v) && (v.effort === undefined || typeof v.effort === 'number');
+const isEffort = (v: unknown): v is number =>
+  Number.isInteger(v) && (v as number) >= EFFORT_RANGE.min && (v as number) <= EFFORT_RANGE.max;
+
+// A bad effort only loses the rating; the run still waits for its speeds
+const treadmillItem = (v: unknown): ImportState['treadmill'][number] | undefined => {
+  if (!isItem(v) || (v.workoutId !== undefined && typeof v.workoutId !== 'string')) return;
+  const { effort, ...rest } = v;
+  return { ...(rest as ImportState['treadmill'][number]), ...(isEffort(effort) && { effort }) };
+};
 
 // The entry is only ever compared with the plan's log, so its shape needs no deeper check
-const isFromWatch = (v: unknown): v is ImportState['fromWatch'][number] =>
-  isItem(v) && typeof v.workoutId === 'string' && isRecord(v.entry);
+const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined =>
+  isItem(v) && typeof v.workoutId === 'string' && isRecord(v.entry)
+    ? (v as ImportState['fromWatch'][number])
+    : undefined;
 
-const items = <T>(v: unknown, is: (x: unknown) => x is T): T[] =>
-  Array.isArray(v) ? v.filter(is) : [];
+// First item per session wins
+const firstPerSession = <T extends { sessionId: string }>(list: T[]): T[] => {
+  const seen = new Set<string>();
+  return list.filter((i) => {
+    if (seen.has(i.sessionId)) return false;
+    seen.add(i.sessionId);
+    return true;
+  });
+};
+
+const items = <T extends { sessionId: string }>(v: unknown, read: (x: unknown) => T | undefined) =>
+  firstPerSession(Array.isArray(v) ? v.flatMap((x) => read(x) ?? []) : []);
 
 export function loadImportState(storage: Pick<PlanStorage, 'getItem'>): ImportState {
   const stored = storage.getItem(IMPORT_KEY);
@@ -48,8 +67,8 @@ export function loadImportState(storage: Pick<PlanStorage, 'getItem'>): ImportSt
   }
   if (!isRecord(parsed)) return empty();
   return {
-    fromWatch: items(parsed.fromWatch, isFromWatch),
-    treadmill: items(parsed.treadmill, isTreadmill),
+    fromWatch: items(parsed.fromWatch, fromWatchItem),
+    treadmill: items(parsed.treadmill, treadmillItem),
   };
 }
 

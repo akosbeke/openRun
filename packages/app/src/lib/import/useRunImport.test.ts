@@ -4,7 +4,9 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
+import { PLAN_KEY } from '../planStore';
 import { IMPORT_KEY } from './importState';
+import { IMPORT_FAILED_KEY } from './importStatus';
 import type { ImportState } from './importState';
 import type { PassResult } from './runImport';
 import { useRunImport } from './useRunImport';
@@ -37,10 +39,12 @@ const treadmill: ImportState['treadmill'] = [{ sessionId: run.id, date: run.date
 
 const result = (over: Partial<PassResult> = {}): PassResult => ({
   plan: imported,
-  moved: [{ sessionId: run.id, from: '2026-12-01' }],
+  moved: [{ sessionId: run.id, from: '2026-12-01', fromId: '2026-12-01-run-a' }],
   notices: [{ id: `run-${run.id}`, title: 'How did it feel?', body: 'Add it.', route: '#/today' }],
   handledWorkoutIds: ['w1'],
   handledPlanIds: ['p1'],
+  waiting: false,
+  failed: 0,
   // A fresh copy each pass, as a pass reads the list back from storage
   state: { fromWatch: [], treadmill: treadmill.map((t) => ({ ...t })) },
   ...over,
@@ -93,17 +97,44 @@ describe('useRunImport', () => {
   it('marks runs handled only after saving', async () => {
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    const [saved, flushed, notified, handled, finished] = [
+    const [saved, notified, handled, finished] = [
       save,
-      flushStorage,
       plugin.notify,
       plugin.markHandled,
       plugin.finished,
     ].map((fn) => fn.mock.invocationCallOrder[0] ?? Infinity);
+    const flushed = flushStorage.mock.invocationCallOrder.at(-1);
     expect(saved).toBeLessThan(flushed ?? 0);
     expect(flushed).toBeLessThan(notified ?? 0);
     expect(notified).toBeLessThan(handled ?? 0);
     expect(handled).toBeLessThan(finished ?? 0);
+  });
+
+  it('saves the import state before the plan', async () => {
+    const setItem = vi.spyOn(readWriteStorage, 'setItem');
+    const save = vi.fn(() => readWriteStorage.setItem(PLAN_KEY, '{}'));
+    renderHook(() => useRunImport({ plan, enabled: true, save }));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    const keys = setItem.mock.calls.map(([key]) => key);
+    expect(keys.indexOf(IMPORT_KEY)).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf(IMPORT_KEY)).toBeLessThan(keys.indexOf(PLAN_KEY));
+    setItem.mockRestore();
+  });
+
+  it('has the import state on disk before it saves the plan', async () => {
+    const { save } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    const importFlush = flushStorage.mock.calls.findIndex(([keys]) => keys?.length === 1);
+    expect(flushStorage.mock.calls[importFlush]?.[0]).toEqual([IMPORT_KEY]);
+    expect(flushStorage.mock.invocationCallOrder[importFlush]).toBeLessThan(
+      save.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('flushes only the plan and import state before the ack', async () => {
+    mount();
+    await waitFor(() => expect(plugin.markHandled).toHaveBeenCalledOnce());
+    expect(flushStorage).toHaveBeenCalledWith([PLAN_KEY, IMPORT_KEY]);
   });
 
   it('leaves the runs unhandled when the plan cannot be saved', async () => {
@@ -113,13 +144,13 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(IMPORT_KEY)).toBeNull();
+    expect(localStorage.getItem(IMPORT_KEY)).not.toBeNull();
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
   it('leaves the runs unhandled until the saved plan is on disk', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    flushStorage.mockRejectedValue(new Error('disk full'));
+    flushStorage.mockResolvedValueOnce(undefined).mockRejectedValue(new Error('disk full'));
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
@@ -142,12 +173,6 @@ describe('useRunImport', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // As file storage does once a stored file could not be read
     vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
-    // The second pass sees the log already in the plan pass 1 put in memory
-    importPass
-      .mockResolvedValueOnce(result())
-      .mockImplementationOnce(async (_deps: unknown, start: Plan) =>
-        result({ plan: start, moved: [], notices: [] }),
-      );
     const save = vi.fn(() => false);
     renderHook(() => useRunImport({ plan, enabled: true, save }));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -155,9 +180,72 @@ describe('useRunImport', () => {
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
     expect(importPass).toHaveBeenCalledTimes(2);
-    expect(importPass.mock.calls[1]?.[1]).toBe(imported);
+    expect(importPass.mock.calls[1]?.[1]).toBe(plan);
+    expect(save).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(2);
     expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it('a failed pass records the failure', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importPass.mockRejectedValue(new Error('boom'));
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    await waitFor(() => expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull());
+    await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+    expect(hook.current.importFailedAt).toBe(
+      JSON.parse(localStorage.getItem(IMPORT_FAILED_KEY) ?? '{}').at,
+    );
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('shows a failure that storage cannot keep', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBeNull();
+    expect(hook.current.importFailedAt).toBeDefined();
+    setItem.mockRestore();
+  });
+
+  it('a successful pass clears it', async () => {
+    localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-13T13:02:00.000Z' }));
+    const { result: hook } = mount();
+    expect(hook.current.importFailedAt).toBe('2026-12-13T13:02:00.000Z');
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    await waitFor(() => expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBeNull());
+    await waitFor(() => expect(hook.current.importFailedAt).toBeUndefined());
+  });
+
+  it('a pass that waits on an unreadable sent record records the failure', async () => {
+    importPass.mockResolvedValue(result({ waiting: true }));
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    await waitFor(() => expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull());
+    await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+  });
+
+  it('a pass that skipped a workout it could not read records the failure and keeps the others', async () => {
+    importPass.mockResolvedValue(result({ failed: 1 }));
+    const { save, result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledWith(imported, result().moved);
+    expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull();
+    await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+  });
+
+  it('a locked phone does not count as a failure', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const previous = JSON.stringify({ at: '2026-12-13T13:02:00.000Z' });
+    localStorage.setItem(IMPORT_FAILED_KEY, previous);
+    importPass.mockRejectedValue({ code: 'locked' });
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBe(previous);
+    expect(hook.current.importFailedAt).toBe('2026-12-13T13:02:00.000Z');
+    expect(info).toHaveBeenCalledOnce();
   });
 
   it('saves no plan when the pass logged nothing, but still acknowledges the runs', async () => {
@@ -222,6 +310,14 @@ describe('useRunImport', () => {
     await act(() => Promise.resolve());
     expect(importPass).not.toHaveBeenCalled();
     expect(listeners.has('runsChanged')).toBe(false);
+  });
+
+  it('hides a stored failure while the loop is off and keeps it stored', async () => {
+    const previous = JSON.stringify({ at: '2026-12-13T13:02:00.000Z' });
+    localStorage.setItem(IMPORT_FAILED_KEY, previous);
+    const { result: hook } = mount(false);
+    expect(hook.current.importFailedAt).toBeUndefined();
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBe(previous);
   });
 
   it('runs again when the watch finds runs or the app comes back', async () => {

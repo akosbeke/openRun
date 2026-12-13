@@ -33,7 +33,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     // Main-queue state: the observer queries by type and events raised before the plugin loaded.
     private static var observers: [String: HKObserverQuery] = [:]
     private static weak var loaded: RunImportPlugin?
-    private static var unsent: [(event: String, data: JSObject)] = []
+    private static var unsent = PendingEvents()
 
     // Call on every launch from didFinishLaunching: background delivery needs the observer
     // queries registered before launch finishes, so they are registered right here.
@@ -96,15 +96,14 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             if let loaded {
                 loaded.notifyListeners(event, data: data, retainUntilConsumed: true)
             } else {
-                unsent.append((event, data))
+                unsent.append(event, data)
             }
         }
     }
 
     override public func load() {
         Self.loaded = self
-        Self.unsent.forEach { notifyListeners($0.event, data: $0.data, retainUntilConsumed: true) }
-        Self.unsent = []
+        Self.unsent.drain().forEach { notifyListeners($0.event, data: $0.data, retainUntilConsumed: true) }
     }
 
     @objc func status(_ call: CAPPluginCall) {
@@ -136,9 +135,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func foundRuns(_ call: CAPPluginCall) {
+        Self.gate.claim()
         run(call, needsHealth: true) {
-            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject]()] }
+            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject](), "failed": 0] }
             let handled = try RunImportStore.shared.handledIds()
+            let handledBefore = try RunImportStore.shared.handledBefore()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForSamples(withStart: cutoff, end: nil),
@@ -149,14 +150,38 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             ).result(for: Self.healthStore)
 
             var runs: [JSObject] = []
+            var failed = 0
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
-                // A workout not started from a scheduled plan throws (WorkoutKit ImportError).
-                guard let plan = try? await workout.workoutPlan else { continue }
+                if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
+                let plan: WorkoutPlan
+                switch try await lookUpPlan({ try await workout.workoutPlan }) {
+                case .found(let found):
+                    plan = found
+                case .notFromPlan:
+                    continue
+                case .failed(let error):
+                    // Not acked, so the workout is tried again on a later pass.
+                    let nsError = error as NSError
+                    NSLog("RunImport: plan of workout \(workout.uuid) not read: \(nsError.domain) \(nsError.code)")
+                    failed += 1
+                    continue
+                }
+                let steps: [JSObject]
+                switch stepsDecision(Self.steps(of: workout), workoutEnd: workout.endDate, now: Date()) {
+                case .notYet:
+                    // Not acked, so the run comes back on a later pass.
+                    continue
+                case .unreadable:
+                    // Sent without steps, which the engine treats as no match.
+                    steps = []
+                case .read(let recorded):
+                    steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+                }
                 var run: JSObject = [
                     "workoutId": workout.uuid.uuidString,
                     "planId": plan.id.uuidString,
                     "end": ISO8601DateFormatter().string(from: workout.endDate),
-                    "steps": Self.steps(of: workout)
+                    "steps": steps
                 ]
                 do {
                     if let effort = try await Self.effort(of: workout.uuid) {
@@ -168,7 +193,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 runs.append(run)
             }
-            return ["runs": runs]
+            return ["runs": runs, "failed": failed]
         }
     }
 
@@ -210,19 +235,24 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("id, title, body and route must be strings", "failed")
         }
         run(call) {
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
-            content.userInfo = ["route": route]
             try await UNUserNotificationCenter.current()
-                .add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+                .add(Self.notification(id: id, title: title, body: body, route: route))
             return [:]
         }
     }
 
+    // A tap opens the route in the web app.
+    fileprivate static func notification(id: String, title: String, body: String, route: String) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.userInfo = ["route": route]
+        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
+    }
+
     @objc func finished(_ call: CAPPluginCall) {
-        Self.gate.finishAll()
+        Self.gate.finishClaimed()
         call.resolve()
     }
 
@@ -234,7 +264,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 call.resolve(try await body())
             } catch {
-                call.reject(error.localizedDescription, "failed", error)
+                call.reject(error.localizedDescription, isLocked(error) ? "locked" : "failed", error)
             }
         }
     }
@@ -251,8 +281,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         return ids.count == raw.count ? ids : nil
     }
 
-    // Steps that cannot be mapped come back empty, which the engine treats as no match.
-    private static func steps(of workout: HKWorkout) -> [JSObject] {
+    private static func steps(of workout: HKWorkout) -> StepsRead {
         let distance = HKQuantityType(.distanceWalkingRunning)
         do {
             let samples = try workout.workoutActivities.map { activity in
@@ -264,11 +293,13 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                     keyPath: keyPath, start: activity.startDate, end: end,
                     distanceM: activity.statistics(for: distance)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0)
             }
-            return try recordedSteps(samples, pauses: pauses(of: workout))
-                .map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+            return .read(try recordedSteps(samples, pauses: pauses(of: workout)))
+        } catch RunReadError.unfinishedStep {
+            NSLog("RunImport: workout \(workout.uuid) still has an unfinished step; trying later")
+            return .notYet
         } catch {
             NSLog("RunImport: steps of workout \(workout.uuid) not read: \(error)")
-            return []
+            return .unreadable
         }
     }
 
@@ -316,6 +347,86 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             healthStore.execute(query)
         }
     }
+}
+
+extension RunImportStore {
+    // Not Library/openrun: the web app loads every file in that folder as its own storage.
+    static let shared = RunImportStore(
+        directory: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("openrun-native", isDirectory: true),
+        onRecover: { before in
+            NSLog("RunImport: the import state file was unreadable; moved aside and started over")
+            let notice = recoveryNotice(before: before, timeZone: .current)
+            let request = RunImportPlugin.notification(
+                id: "import-recovered", title: notice.title, body: notice.body, route: "#/today")
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error {
+                    NSLog("RunImport: recovery notice not posted: \(error.localizedDescription)")
+                }
+            }
+        })
+}
+
+enum StepsRead: Equatable {
+    case read([RecordedStep])
+    case unreadable
+    case notYet
+}
+
+let unfinishedStepGrace: TimeInterval = 60 * 60
+
+// A saved workout does not change, so a step still unfinished after the grace never will be.
+func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead {
+    guard read == .notYet, now.timeIntervalSince(workoutEnd) > unfinishedStepGrace else { return read }
+    return .unreadable
+}
+
+// WorkoutKit's import error for a workout not started from a scheduled plan (seen on device).
+func isNotFromPlan(_ error: Error) -> Bool {
+    let error = error as NSError
+    return error.domain == "WorkoutKit.ImportError" && error.code == 3
+}
+
+enum PlanLookup<Plan> {
+    case found(Plan)
+    case notFromPlan
+    case failed(Error)
+}
+
+// One workout whose plan cannot be read must not fail the pass; a locked phone still does.
+func lookUpPlan<Plan>(_ read: () async throws -> Plan?) async throws -> PlanLookup<Plan> {
+    do {
+        guard let plan = try await read() else { return .notFromPlan }
+        return .found(plan)
+    } catch where isNotFromPlan(error) {
+        return .notFromPlan
+    } catch where isLocked(error) {
+        throw error
+    } catch {
+        return .failed(error)
+    }
+}
+
+// HealthKit's protected data is unavailable while the phone is locked.
+func isLocked(_ error: Error) -> Bool {
+    (error as? HKError)?.code == .errorDatabaseInaccessible
+}
+
+func endedBeforeRecovery(_ end: Date, handledBefore: Date?) -> Bool {
+    guard let handledBefore else { return false }
+    return end < handledBefore
+}
+
+func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {
+    func format(_ pattern: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: before)
+    }
+    return ("Check your run log",
+            "openRun may have missed runs before \(format("HH:mm")) on \(format("EEEE d MMMM")). Check your log.")
 }
 
 private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {

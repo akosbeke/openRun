@@ -11,7 +11,7 @@ import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans } from '../../test/plans';
-import { SENT_KEY } from '../watch/sync';
+import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
 import type { ImportState } from './importState';
 import { importPass } from './runImport';
@@ -71,6 +71,7 @@ function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
 type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
   workout: WatchWorkout;
   date: IsoDate;
+  end: string;
   effort: number;
   offsetKph: number;
 }>;
@@ -78,9 +79,10 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
 function setup(start: Plan = plan) {
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
+  let failed = 0;
   const ratings = new Map<string, number>();
   const plugin = {
-    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found })),
+    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found, failed })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
       efforts: workoutIds.map((workoutId) => {
         const effort = ratings.get(workoutId);
@@ -105,7 +107,7 @@ function setup(start: Plan = plan) {
         return {
           workoutId,
           planId: ids[0] ?? '',
-          end: endOn(run.date ?? session.date),
+          end: run.end ?? endOn(run.date ?? session.date),
           steps: recorded(session, workout, run.offsetKph),
           ...(run.effort !== undefined && { effort: run.effort }),
         };
@@ -114,6 +116,10 @@ function setup(start: Plan = plan) {
     },
     findNothing() {
       found = [];
+    },
+    // Workouts the watch skipped this pass because their plan could not be read
+    failsToRead(count: number) {
+      failed = count;
     },
     // Runs a pass and keeps what the app would save
     async pass() {
@@ -225,6 +231,71 @@ describe('importPass', () => {
     warn.mockRestore();
   });
 
+  it('reports waiting when the sent record is unreadable and runs are held', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.storage.setItem(SENT_KEY, 'not json');
+    expect((await t.pass()).waiting).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('after the watch sync rewrites an unreadable sent record, its runs are reported as not logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.storage.setItem(SENT_KEY, '{');
+    const held = await t.pass();
+    expect(held.handledWorkoutIds).toEqual([]);
+    expect(held.waiting).toBe(true);
+
+    const replaceAll = vi.fn(async () => ({ scheduled: [] }));
+    const watch = createWatchSync({
+      plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
+      storage: t.storage,
+      now: () => new Date(),
+    });
+    await watch.sync(plan, TODAY, [], []);
+    expect(replaceAll).toHaveBeenCalledOnce();
+
+    const next = await t.pass();
+    expect(next.waiting).toBe(false);
+    expect(next.handledWorkoutIds).toEqual(['w1']);
+    expect(next.notices).toEqual([unlogged('w1', first.date)]);
+    warn.mockRestore();
+  });
+
+  it('does not report waiting when the sent record is unreadable but no run is found', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.findNothing();
+    t.storage.setItem(SENT_KEY, 'not json');
+    expect((await t.pass()).waiting).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('reports the workouts the watch could not read and still logs the runs it found', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.failsToRead(2);
+    const result = await t.pass();
+    expect(result.failed).toBe(2);
+    expect(logFor(result.plan, first.id)).toBeDefined();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('reports no failure when the watch read every workout', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    expect((await t.pass()).failed).toBe(0);
+  });
+
+  it('does not report waiting when the sent record is readable', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    expect((await t.pass()).waiting).toBe(false);
+  });
+
   it('notifies a new pace suggestion instead of the effort question', async () => {
     const t = setup(handLogged(plan, fastLog(first)));
     expect(paceCheck(t.plan, TODAY)?.suggestion).toBeUndefined();
@@ -278,7 +349,9 @@ describe('importPass', () => {
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.handledPlanIds).toEqual(['plan-w1']);
-    expect(result.state.treadmill).toEqual([{ sessionId: first.id, date: first.date, effort: 6 }]);
+    expect(result.state.treadmill).toEqual([
+      { sessionId: first.id, date: first.date, workoutId: 'w1', effort: 6 },
+    ]);
     expect(result.notices).toEqual([
       {
         id: `run-${first.id}`,
@@ -292,6 +365,88 @@ describe('importPass', () => {
     const again = await t.pass();
     expect(again.notices).toEqual([]);
     expect(again.state.treadmill).toEqual(result.state.treadmill);
+  });
+
+  it('a pending treadmill run uses the run date', async () => {
+    const t = setup();
+    const day = addDays(first.date, 1);
+    t.finds({
+      session: first,
+      workoutId: 'w1',
+      workout: watchWorkout(first, 'treadmill'),
+      date: day,
+    });
+    const result = await t.pass();
+    expect(result.state.treadmill).toEqual([{ sessionId: first.id, date: day, workoutId: 'w1' }]);
+    expect(result.notices[0]?.route).toBe(`#/workout/${encodeURIComponent(first.id)}?date=${day}`);
+  });
+
+  it('refreshes the effort of a pending treadmill run', async () => {
+    const t = setup();
+    saveImportState(t.storage, {
+      fromWatch: [],
+      treadmill: [{ sessionId: first.id, date: first.date, workoutId: 'w2', effort: 5 }],
+    });
+    t.findNothing();
+    t.ratings.set('w2', 7);
+    const result = await t.pass();
+    expect(result.state.treadmill).toEqual([
+      { sessionId: first.id, date: first.date, workoutId: 'w2', effort: 7 },
+    ]);
+    expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w2'] });
+  });
+
+  it('asks for the efforts of Watch and treadmill runs together', async () => {
+    const t = setup();
+    t.finds({ session: second, workoutId: 'w1' });
+    await t.pass();
+    saveImportState(t.storage, {
+      ...(t.state as ImportState),
+      treadmill: [{ sessionId: first.id, date: first.date, workoutId: 'w2' }],
+    });
+    await t.pass();
+    expect(t.plugin.efforts).toHaveBeenLastCalledWith({ workoutIds: ['w1', 'w2'] });
+  });
+
+  it('a run with an invalid end is acked and reported as not logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', end: 'not a date' });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', TODAY)]);
+    expect(logFor(result.plan, first.id)).toBeUndefined();
+  });
+
+  it('a changed nested field in the log ends Watch ownership', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const entry = logFor(t.plan, first.id) as SessionLog;
+    const repKph = (entry.repKph ?? []).map((k, i) => (i === 0 ? k + 0.1 : k));
+    t.plan = logSession(t.plan, { ...entry, repKph }, TODAY);
+    t.findNothing();
+    t.ratings.set('w1', 8);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).not.toHaveProperty('effort');
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('key order alone does not end Watch ownership', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const [item] = (t.state as ImportState).fromWatch;
+    const entry = Object.fromEntries(Object.entries(item?.entry ?? {}).reverse());
+    saveImportState(t.storage, {
+      fromWatch: [{ ...(item as object), entry } as never],
+      treadmill: [],
+    });
+    t.findNothing();
+    t.ratings.set('w1', 8);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)?.effort).toBe(8);
   });
 
   it('fills a later watch rating into an imported log', async () => {
@@ -359,7 +514,7 @@ describe('importPass', () => {
     const result = await t.pass();
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
-    expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date }]);
+    expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date, fromId: midweek.id }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
       { sessionId: movedId, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
