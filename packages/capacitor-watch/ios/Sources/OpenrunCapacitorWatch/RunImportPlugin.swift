@@ -164,11 +164,12 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 guard let plan else { continue }
                 let steps: [JSObject]
-                switch Self.steps(of: workout) {
+                switch stepsDecision(Self.steps(of: workout), workoutEnd: workout.endDate, now: Date()) {
                 case .notYet:
                     // Not acked, so the run comes back on a later pass.
                     continue
                 case .unreadable:
+                    // Sent without steps, which the engine treats as no match.
                     steps = []
                 case .read(let recorded):
                     steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
@@ -363,11 +364,18 @@ extension RunImportStore {
         })
 }
 
-// Steps that cannot be mapped are sent empty, which the engine treats as no match.
-enum StepsRead {
+enum StepsRead: Equatable {
     case read([RecordedStep])
     case unreadable
     case notYet
+}
+
+let unfinishedStepGrace: TimeInterval = 60 * 60
+
+// A saved workout does not change, so a step still unfinished after the grace never will be.
+func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead {
+    guard read == .notYet, now.timeIntervalSince(workoutEnd) > unfinishedStepGrace else { return read }
+    return .unreadable
 }
 
 // WorkoutKit's import error for a workout not started from a scheduled plan (seen on device).
