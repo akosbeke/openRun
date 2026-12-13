@@ -169,12 +169,8 @@ export function newPlanState(plan: Plan): PlanState {
   return { plan, history: [] };
 }
 
-export function applyProposal(
-  state: PlanState,
-  proposal: Proposal,
-  label: string,
-  now: Date,
-): PlanState {
+// A change the runner can undo; the plan is kept as given, log included
+export function recordChange(state: PlanState, plan: Plan, label: string, now: Date): PlanState {
   const entry: HistoryEntry = {
     // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
     id: `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -182,10 +178,16 @@ export function applyProposal(
     appliedAt: now.toISOString(),
     before: state.plan,
   };
-  return {
-    plan: carryLog(proposal.proposed, state.plan),
-    history: [entry, ...state.history].slice(0, MAX_HISTORY),
-  };
+  return { plan, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
+}
+
+export function applyProposal(
+  state: PlanState,
+  proposal: Proposal,
+  label: string,
+  now: Date,
+): PlanState {
+  return recordChange(state, carryLog(proposal.proposed, state.plan), label, now);
 }
 
 export function undoTo(state: PlanState, entryId: string): PlanState {

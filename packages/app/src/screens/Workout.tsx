@@ -20,6 +20,7 @@ import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
+import type { ImportState } from '../lib/import/importState';
 import { formatDate, formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -71,8 +72,15 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
 
 type Update = (plan: Plan) => void;
 
-// indoor holds the ids of the sessions run on a treadmill
-type Indoor = { indoor: readonly string[]; setTreadmill: (sessionId: string, on: boolean) => void };
+// indoor holds the ids of the sessions run on a treadmill; pendingTreadmill the treadmill runs
+// the watch recorded that wait for their speeds
+type Indoor = {
+  indoor: readonly string[];
+  setTreadmill: (sessionId: string, on: boolean) => void;
+  pendingTreadmill: ImportState['treadmill'];
+};
+
+type Pending = ImportState['treadmill'][number];
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
@@ -114,10 +122,17 @@ function Log({
   today,
   mode,
   update,
-}: Pick<MoveProps, 'plan' | 'today'> & { run: RunSession; mode: Mode; update: Update }) {
-  const [open, setOpen] = useState(false);
-  if (today < run.date) return null;
+  pending,
+}: Pick<MoveProps, 'plan' | 'today'> & {
+  run: RunSession;
+  mode: Mode;
+  update: Update;
+  pending: Pending | undefined;
+}) {
   const log = logFor(plan, run.id);
+  // A treadmill run the watch recorded opens straight into its log
+  const [open, setOpen] = useState(pending !== undefined && log === undefined);
+  if (today < run.date) return null;
   return (
     <>
       {log && <p className="body">{formatLog(log)}</p>}
@@ -129,7 +144,8 @@ function Log({
           plan={plan}
           run={run}
           today={today}
-          initialWhere={mode === 'treadmill' ? 'treadmill' : 'outdoors'}
+          initialWhere={pending || mode === 'treadmill' ? 'treadmill' : 'outdoors'}
+          {...(pending?.effort !== undefined && { initialEffort: pending.effort })}
           onSave={update}
           onClose={() => setOpen(false)}
         />
@@ -145,6 +161,7 @@ function RunPage({
   update,
   indoor,
   setTreadmill,
+  pendingTreadmill,
   watch,
   onTurnOn,
   ...move
@@ -181,7 +198,15 @@ function RunPage({
         <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
       )}
       <Why texts={allWhy(run)} />
-      <Log run={run} plan={plan} today={move.today} mode={mode} update={update} />
+      <Log
+        key={run.id}
+        run={run}
+        plan={plan}
+        today={move.today}
+        mode={mode}
+        update={update}
+        pending={pendingTreadmill.find((t) => t.sessionId === run.id)}
+      />
       <Move session={run} {...move} />
       {run.templateId === 'time-trial-5k' && (
         <AddResult
@@ -253,6 +278,7 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
   update,
   indoor,
   setTreadmill,
+  pendingTreadmill,
   watch,
   onTurnOn,
   ...move
@@ -267,6 +293,7 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
           update={update}
           indoor={indoor}
           setTreadmill={setTreadmill}
+          pendingTreadmill={pendingTreadmill}
           watch={watch}
           onTurnOn={onTurnOn}
           {...move}

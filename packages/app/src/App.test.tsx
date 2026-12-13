@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { logFor, logSession } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -23,11 +24,22 @@ const watchPlugin = vi.hoisted(() => ({
   requestAuthorization: vi.fn(),
   replaceAll: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin }));
+const runImport = vi.hoisted(() => ({
+  status: vi.fn(),
+  setEnabled: vi.fn(),
+  notify: vi.fn(),
+  markHandled: vi.fn(),
+  finished: vi.fn(),
+  addListener: vi.fn(),
+}));
+vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin, RunImport: runImport }));
+const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => false } };
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
 });
+const importPass = vi.hoisted(() => vi.fn());
+vi.mock('./lib/import/runImport', () => ({ importPass }));
 import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -80,6 +92,7 @@ beforeEach(() => {
   window.location.hash = '';
 });
 afterEach(() => {
+  native.on = false;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -101,6 +114,41 @@ describe('App', () => {
     expect(watchPlugin.status).not.toHaveBeenCalled();
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
     expect(watchPlugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('logs a watch run moved to the day it was run as a change that can be undone', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    const { benchmark } = fixturePlans;
+    const run = benchmark.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (run?.kind !== 'run') throw new Error('expected a run');
+    const imported = logSession(
+      benchmark,
+      { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors' },
+      '2026-12-11',
+    );
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockResolvedValue({
+      plan: imported,
+      moved: [{ sessionId: run.id, from: '2026-11-23' }],
+      notices: [],
+      handledWorkoutIds: ['w1'],
+      handledPlanIds: [],
+      state: { fromWatch: [], treadmill: [] },
+    });
+    render(<App />);
+    await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
+      plan: Plan;
+      history: { label: string }[];
+    };
+    expect(logFor(stored.plan, run.id)).toBeDefined();
+    expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
   });
 
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {

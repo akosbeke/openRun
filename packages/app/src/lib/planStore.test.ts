@@ -18,6 +18,7 @@ import {
   applyProposal,
   loadPlan,
   newPlanState,
+  recordChange,
   savePlan,
   undoTo,
   updatePlan,
@@ -363,6 +364,23 @@ describe('applyProposal and the log', () => {
     const { logged, id } = withRunLogged(benchmark);
     const state = applyProposal(newPlanState(logged), proposalTo(logged, benchmark), 'x', NOW);
     expect(logFor(state.plan, id)).toBeDefined();
+  });
+});
+
+describe('recordChange', () => {
+  it('recordChange keeps the given plan and adds an undo entry', () => {
+    const once = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, marathon),
+      'first',
+      NOW,
+    );
+    const { logged } = withRunLogged(marathon);
+    const recorded = recordChange(once, logged, 'Moved a run', NOW);
+    expect(recorded.plan).toBe(logged);
+    expect(recorded.history.map((e) => e.label)).toEqual(['Moved a run', 'first']);
+    expect(recorded.history[0]?.before).toBe(once.plan);
+    expect(recorded.history[0]?.appliedAt).toBe(NOW.toISOString());
   });
 });
 
