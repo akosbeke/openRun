@@ -1,5 +1,12 @@
-import { countsForPaceCheck, importRun, logFor, logSession, paceCheck } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  countsForPaceCheck,
+  importRun,
+  logFor,
+  logSession,
+  paceCheck,
+} from '@openrun/engine';
+import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
 import type { RunImportPlugin } from '@openrun/capacitor-watch';
 import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
@@ -26,6 +33,18 @@ function runAt(plan: Plan, id: string): RunSession {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new Error(`No run ${id} after the import`);
   return session;
+}
+
+// Key order may differ after a storage round trip, so compare field by field
+function sameLog(a: SessionLog, b: SessionLog): boolean {
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+  return JSON.stringify(a, keys) === JSON.stringify(b, keys);
+}
+
+function logOf(plan: Plan, sessionId: string): SessionLog {
+  const log = logFor(plan, sessionId);
+  if (log === undefined) throw new Error(`No log for ${sessionId} after the import`);
+  return log;
 }
 
 const workoutRoute = (sessionId: string, date: IsoDate) =>
@@ -56,23 +75,26 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (other.sessionId === entry.sessionId) handledPlanIds.add(planId);
     }
     const date = localToday(new Date(run.end));
-    const result = importRun(
-      plan,
-      entry.workout,
-      { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
-      today,
-    );
+    let result: RunImport;
+    try {
+      result = importRun(
+        plan,
+        entry.workout,
+        { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
+        today,
+      );
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      // Acked anyway, so data the engine rejects cannot stop every later pass
+      console.warn(`Skipping the run ${run.workoutId}: ${e.message}`);
+      continue;
+    }
     if (result.kind === 'logged') {
       const { sessionId } = result;
       plan = result.plan;
       if (result.movedFrom !== undefined) moved.push({ sessionId, from: result.movedFrom });
       fromWatch = fromWatch.filter((f) => f.sessionId !== sessionId);
-      fromWatch.push({
-        sessionId,
-        workoutId: run.workoutId,
-        date,
-        ...(run.effort !== undefined && { effort: run.effort }),
-      });
+      fromWatch.push({ sessionId, workoutId: run.workoutId, date, entry: logOf(plan, sessionId) });
       imported.push({ sessionId, date });
       logged.push(sessionId);
     } else if (
@@ -91,13 +113,19 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     });
     fromWatch = fromWatch.flatMap((item) => {
       const log = logFor(plan, item.sessionId);
-      // The runner changed the effort in openRun, or the log is gone: the Watch no longer owns it
-      if (log === undefined || log.effort !== item.effort) return [];
+      // The runner changed or removed the log the import wrote: the Watch no longer owns it
+      if (log === undefined || !sameLog(log, item.entry)) return [];
       const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
-      if (rating === undefined || rating === item.effort) return [item];
-      plan = logSession(plan, { ...log, effort: rating }, today);
+      if (rating === undefined || rating === log.effort) return [item];
+      try {
+        plan = logSession(plan, { ...log, effort: rating }, today);
+      } catch (e) {
+        if (!(e instanceof InvalidRequestError)) throw e;
+        console.warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);
+        return [item];
+      }
       logged.push(item.sessionId);
-      return [{ ...item, effort: rating }];
+      return [{ ...item, entry: logOf(plan, item.sessionId) }];
     });
   }
 

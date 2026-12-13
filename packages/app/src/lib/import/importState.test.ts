@@ -1,5 +1,5 @@
 import { logSession } from '@openrun/engine';
-import type { RunSession } from '@openrun/engine';
+import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans } from '../../test/plans';
@@ -9,6 +9,13 @@ import type { ImportState } from './importState';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+
+const entryOn = (sessionId: string, date: IsoDate): SessionLog => ({
+  sessionId,
+  date,
+  status: 'done',
+  where: 'outdoors',
+});
 
 function memoryStorage() {
   const items = new Map<string, string>();
@@ -25,8 +32,9 @@ describe('importState', () => {
   it('stores and loads the import bookkeeping', () => {
     const storage = memoryStorage();
     expect(loadImportState(storage)).toEqual({ fromWatch: [], treadmill: [] });
+    const entry = { sessionId: 's1', date: '2026-12-01', status: 'done', effort: 7 } as const;
     const state: ImportState = {
-      fromWatch: [{ sessionId: 's1', workoutId: 'w1', date: '2026-12-01', effort: 7 }],
+      fromWatch: [{ sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry }],
       treadmill: [{ sessionId: 's2', date: '2026-12-02', effort: 6 }],
     };
     expect(saveImportState(storage, state)).toBe(true);
@@ -45,15 +53,21 @@ describe('importState', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [
-          { sessionId: 's1', workoutId: 'w1', date: '2026-12-01' },
-          { sessionId: 's2', date: '2026-12-01' },
-          { sessionId: 's3', workoutId: 'w3', date: '2026-12-01', effort: '7' },
+          { sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
+          { sessionId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
+          { sessionId: 's3', workoutId: 'w3', date: '2026-12-01' },
         ],
-        treadmill: [{ sessionId: 's4', date: 'soon' }, 'x'],
+        treadmill: [
+          { sessionId: 's4', date: 'soon' },
+          { sessionId: 's5', date: '2026-12-01', effort: '7' },
+          'x',
+        ],
       }),
     );
     expect(loadImportState(storage)).toEqual({
-      fromWatch: [{ sessionId: 's1', workoutId: 'w1', date: '2026-12-01' }],
+      fromWatch: [
+        { sessionId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
+      ],
       treadmill: [],
     });
   });
@@ -70,8 +84,8 @@ describe('importState', () => {
     const kept = addDays(today, -IMPORT_KEEP_DAYS);
     const state: ImportState = {
       fromWatch: [
-        { sessionId: 'old', workoutId: 'w1', date: old },
-        { sessionId: 'kept', workoutId: 'w2', date: kept },
+        { sessionId: 'old', workoutId: 'w1', date: old, entry: entryOn('old', old) },
+        { sessionId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) },
       ],
       treadmill: [
         { sessionId: logged.id, date: logged.date },
@@ -80,7 +94,7 @@ describe('importState', () => {
       ],
     };
     expect(pruneImportState(state, withLog, today)).toEqual({
-      fromWatch: [{ sessionId: 'kept', workoutId: 'w2', date: kept }],
+      fromWatch: [{ sessionId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) }],
       treadmill: [{ sessionId: pending.id, date: pending.date, effort: 6 }],
     });
   });

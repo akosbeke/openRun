@@ -160,7 +160,12 @@ describe('importPass', () => {
     expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
     expect(result.moved).toEqual([]);
     expect(result.state.fromWatch).toEqual([
-      { sessionId: first.id, workoutId: 'w1', date: first.date, effort: 6 },
+      {
+        sessionId: first.id,
+        workoutId: 'w1',
+        date: first.date,
+        entry: logFor(result.plan, first.id),
+      },
     ]);
   });
 
@@ -277,7 +282,12 @@ describe('importPass', () => {
       repKph: pacedReps(first).map((r) => r.plannedKph),
     });
     expect(rated.state.fromWatch).toEqual([
-      { sessionId: first.id, workoutId: 'w1', date: first.date, effort: 7 },
+      {
+        sessionId: first.id,
+        workoutId: 'w1',
+        date: first.date,
+        entry: logFor(rated.plan, first.id),
+      },
     ]);
 
     t.ratings.set('w1', 8);
@@ -326,7 +336,95 @@ describe('importPass', () => {
     expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
-      { sessionId: movedId, workoutId: 'w1', date: early, effort: 4 },
+      { sessionId: movedId, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
     ]);
+  });
+
+  it('never fills a rating into a log the runner replaced', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const hand: SessionLog = {
+      sessionId: first.id,
+      date: first.date,
+      status: 'done',
+      where: 'outdoors',
+    };
+    t.plan = logSession(t.plan, hand, TODAY);
+
+    t.findNothing();
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toEqual(hand);
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('never fills a rating into a log the runner marked skipped', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w1' });
+    await t.pass();
+    const skipped: SessionLog = {
+      sessionId: easy.id,
+      date: easy.date,
+      status: 'skipped',
+      skipReason: 'ill',
+    };
+    t.plan = logSession(t.plan, skipped, TODAY);
+
+    t.findNothing();
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toEqual(skipped);
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('skips and acks a run with malformed data', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds(
+      { session: first, workoutId: 'w1', effort: 11, planIds: ['p1', 'p2'] },
+      { session: easy, workoutId: 'w2' },
+    );
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)).toBeUndefined();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done' });
+    expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
+    expect(result.handledPlanIds).toEqual(expect.arrayContaining(['p1', 'p2', 'plan-w2']));
+  });
+
+  it('notifies a suggestion that changed direction', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2', offsetKph: 1 });
+    await t.pass();
+    expect(paceCheck(t.plan, TODAY)?.suggestion?.direction).toBe('up');
+
+    t.finds({ session: third, workoutId: 'w3', effort: 10 });
+    t.ratings.set('w2', 10);
+    const result = await t.pass();
+    expect(paceCheck(result.plan, TODAY)?.suggestion?.direction).toBe('down');
+    expect(result.notices).toEqual([
+      {
+        id: `run-${second.id}`,
+        title: 'New pace suggestion',
+        body: 'Your recent runs suggest slower paces. Have a look.',
+        route: `#/today?date=${TODAY}`,
+      },
+    ]);
+  });
+
+  it('reports a run whose session is gone or cannot move as handled', async () => {
+    const t = setup();
+    const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
+    t.finds(
+      { session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] },
+      { session: easy, workoutId: 'w2', date: addDays(easy.date, 7) },
+    );
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
+    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2', 'plan-w2']);
   });
 });

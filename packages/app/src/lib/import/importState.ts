@@ -1,5 +1,5 @@
 import { logFor } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { IsoDate, Plan, SessionLog } from '@openrun/engine';
 import { addDays, isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { IMPORT_KEEP_DAYS } from '../watch/sync';
@@ -7,8 +7,9 @@ import { IMPORT_KEEP_DAYS } from '../watch/sync';
 export const IMPORT_KEY = 'openrun.import';
 
 export type ImportState = {
-  // Imported logs whose effort the Watch rating still sets; effort is the last rating written
-  fromWatch: { sessionId: string; workoutId: string; date: IsoDate; effort?: number }[];
+  // Imported logs whose effort the Watch rating still sets, while the log equals `entry`,
+  // the entry the import last wrote
+  fromWatch: { sessionId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
   // Treadmill runs waiting for the speeds the runner typed
   treadmill: { sessionId: string; date: IsoDate; effort?: number }[];
 };
@@ -18,15 +19,18 @@ const empty = (): ImportState => ({ fromWatch: [], treadmill: [] });
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const isItem = (v: unknown): v is { sessionId: string; date: IsoDate; effort?: number } =>
+const isItem = (v: unknown): v is Record<string, unknown> & { sessionId: string; date: IsoDate } =>
   isRecord(v) &&
   typeof v.sessionId === 'string' &&
   typeof v.date === 'string' &&
-  isValidIsoDate(v.date) &&
-  (v.effort === undefined || typeof v.effort === 'number');
+  isValidIsoDate(v.date);
 
+const isTreadmill = (v: unknown): v is ImportState['treadmill'][number] =>
+  isItem(v) && (v.effort === undefined || typeof v.effort === 'number');
+
+// The entry is only ever compared with the plan's log, so its shape needs no deeper check
 const isFromWatch = (v: unknown): v is ImportState['fromWatch'][number] =>
-  isItem(v) && typeof (v as Record<string, unknown>).workoutId === 'string';
+  isItem(v) && typeof v.workoutId === 'string' && isRecord(v.entry);
 
 const items = <T>(v: unknown, is: (x: unknown) => x is T): T[] =>
   Array.isArray(v) ? v.filter(is) : [];
@@ -45,7 +49,7 @@ export function loadImportState(storage: Pick<PlanStorage, 'getItem'>): ImportSt
   if (!isRecord(parsed)) return empty();
   return {
     fromWatch: items(parsed.fromWatch, isFromWatch),
-    treadmill: items(parsed.treadmill, isItem),
+    treadmill: items(parsed.treadmill, isTreadmill),
   };
 }
 
