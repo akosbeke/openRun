@@ -118,6 +118,16 @@ describe('importRun', () => {
     expect(logFor(result.plan, quality.id)).not.toHaveProperty('repKph');
   });
 
+  it('logs a session renamed only without rep speeds', () => {
+    const renamed = {
+      ...sentOf(quality),
+      workout: { ...sentOf(quality).workout, name: 'Renamed' },
+    };
+    const result = importRun(plan, renamed, found(quality, { effort: 7 }), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(logFor(result.plan, quality.id)).not.toHaveProperty('repKph');
+  });
+
   it('skips a run whose session is gone', () => {
     const sent = { ...sentOf(quality), plannedId: '2000-01-01-run-0' };
     expect(importRun(plan, sent, found(quality), today)).toEqual({

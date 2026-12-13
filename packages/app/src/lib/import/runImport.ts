@@ -114,14 +114,15 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
+    const plannedId = plannedIdOf(start, entry);
     for (const [planId, other] of Object.entries(sent)) {
-      if (other.sessionId === entry.sessionId) handledPlanIds.add(planId);
+      if (plannedIdOf(start, other) === plannedId) handledPlanIds.add(planId);
     }
     let result: RunImport;
     try {
       result = importRun(
         plan,
-        { plannedId: plannedIdOf(start, entry), workout: entry.workout },
+        { plannedId, workout: entry.workout },
         { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
         today,
       );

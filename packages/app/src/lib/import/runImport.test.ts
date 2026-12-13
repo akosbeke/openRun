@@ -197,6 +197,11 @@ describe('importPass', () => {
       const dates = result.state.fromWatch.map((f) => f.date).sort();
       expect(dates).toEqual([a.date, b.date].sort());
       expect(result.state.fromWatch).toHaveLength(2);
+      const planned = result.state.fromWatch.map((f) => {
+        const s = findSession(result.plan, f.sessionId);
+        return s && plannedId(s);
+      });
+      expect(planned.sort()).toEqual([a.id, b.id].sort());
     }
   });
 
@@ -216,6 +221,19 @@ describe('importPass', () => {
       return s && plannedId(s);
     });
     expect(planned.sort()).toEqual([a.id, b.id].sort());
+  });
+
+  it("forgets only the sent plan ids of the run's own planned session", async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const t = setup();
+    t.finds({ session: a, workoutId: 'wa', planIds: ['pa'] });
+    // After a swap another entry can share the session id but belong to another planned session
+    const sent = JSON.parse(t.storage.getItem(SENT_KEY) ?? '{}');
+    sent['pb'] = { ...sent['pa'], plannedId: plannedId(b) };
+    t.storage.setItem(SENT_KEY, JSON.stringify(sent));
+    const result = await t.pass();
+    expect(result.handledPlanIds).toEqual(['pa']);
   });
 
   it('logs a legacy sent entry on the session now at its recorded id', async () => {
