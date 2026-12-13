@@ -1,4 +1,4 @@
-import { moveSession, plannedId, watchSchedule } from '@openrun/engine';
+import { moveSession, watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
@@ -186,10 +186,10 @@ describe('createWatchSync', () => {
       stored(SENT_KEY) as Record<string, { sessionId: string; plannedId: string }>,
     );
     const entry = record.find((e) => e.plannedId === run.id);
+    expect(entry).toBeDefined();
     expect(entry?.sessionId).not.toBe(run.id);
     expect(entry?.sessionId.startsWith(toDate)).toBe(true);
     expect(record.every((e) => e.plannedId.length > 0)).toBe(true);
-    expect(plannedId(run)).toBe(run.id);
   });
 
   it('runs only the newest request when several arrive during a sync', async () => {

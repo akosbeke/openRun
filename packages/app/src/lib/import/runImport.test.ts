@@ -11,7 +11,7 @@ import {
 import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openrun/engine';
 import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
-import { addDays } from '../dates';
+import { addDays, findSession } from '../dates';
 import { fixturePlans } from '../../test/plans';
 import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
@@ -191,6 +191,24 @@ describe('importPass', () => {
     }
   });
 
+  it('logs both legacy entries of a swapped pair found in one pass on their own sessions', async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const t = setup();
+    t.finds(
+      { session: a, workoutId: 'wa', date: b.date, legacy: true },
+      { session: b, workoutId: 'wb', date: a.date, legacy: true },
+    );
+    const result = await t.pass();
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+    expect(result.state.fromWatch).toHaveLength(2);
+    const planned = result.state.fromWatch.map((f) => {
+      const s = findSession(result.plan, f.sessionId);
+      return s && plannedId(s);
+    });
+    expect(planned.sort()).toEqual([a.id, b.id].sort());
+  });
+
   it('logs a legacy sent entry on the session now at its recorded id', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', legacy: true });
@@ -211,6 +229,9 @@ describe('importPass', () => {
     t.finds({ session, workoutId: 'w1', date: early, legacy: true });
     const result = await t.pass();
     expect(logFor(result.plan, session.id)).toMatchObject({ date: early, status: 'done' });
+    expect(result.moved).toEqual([]);
+    const logged = findSession(result.plan, session.id);
+    expect(logged && plannedId(logged)).toBe(midweek.id);
     expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
   });
 

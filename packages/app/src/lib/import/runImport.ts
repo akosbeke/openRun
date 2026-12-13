@@ -46,7 +46,7 @@ function runAt(plan: Plan, id: string): RunSession {
   return session;
 }
 
-// An entry stored before the planned id was recorded resolves through the session now at its id
+// An entry stored before the planned id was recorded resolves through the session now at its id in the plan the pass started from
 function plannedIdOf(plan: Plan, { sessionId, plannedId: stored }: SentEntry): string {
   if (stored !== undefined) return stored;
   const session = findSession(plan, sessionId);
@@ -115,7 +115,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     try {
       result = importRun(
         plan,
-        { plannedId: plannedIdOf(plan, entry), workout: entry.workout },
+        { plannedId: plannedIdOf(start, entry), workout: entry.workout },
         { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
         today,
       );
