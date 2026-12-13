@@ -1,0 +1,6 @@
+// Signing for device builds. Each developer puts their own values in
+// Signing.local.xcconfig next to this file (git-ignored), for example:
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = org.openrun.app.yourname
+PRODUCT_BUNDLE_IDENTIFIER = org.openrun.app
+#include? "Signing.local.xcconfig"
