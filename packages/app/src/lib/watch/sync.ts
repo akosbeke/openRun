@@ -37,19 +37,25 @@ export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: Sy
   storage.setItem(SYNC_KEY, JSON.stringify(result));
 }
 
-export function loadSent(storage: Storage): Sent {
+// `readable` is false when a record is stored but cannot be read; `sent` is then empty
+export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   const stored = storage.getItem(SENT_KEY);
-  if (stored === null) return {};
+  if (stored === null) return { sent: {}, readable: true };
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      return parsed as Sent;
+      return { sent: parsed as Sent, readable: true };
     }
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
   }
-  console.warn('Ignoring the unreadable record of workouts sent to the watch');
-  return {};
+  return { sent: {}, readable: false };
+}
+
+export function loadSent(storage: Storage): Sent {
+  const { sent, readable } = readSent(storage);
+  if (!readable) console.warn('Ignoring the unreadable record of workouts sent to the watch');
+  return sent;
 }
 
 export function forgetSent(storage: Storage, planIds: readonly string[]): void {

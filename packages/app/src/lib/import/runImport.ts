@@ -11,7 +11,7 @@ import type { RunImportPlugin } from '@openrun/capacitor-watch';
 import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
-import { loadSent } from '../watch/sync';
+import { readSent } from '../watch/sync';
 import { loadImportState, pruneImportState } from './importState';
 import type { ImportState } from './importState';
 
@@ -53,7 +53,12 @@ const workoutRoute = (sessionId: string, date: IsoDate) =>
 // Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
 // Saves nothing: the caller saves the result before it acknowledges the handled runs.
 export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promise<PassResult> {
-  const sent = loadSent(deps.storage);
+  const { sent, readable } = readSent(deps.storage);
+  if (!readable) {
+    console.warn(
+      'The record of workouts sent to the watch is unreadable; runs wait for a later pass',
+    );
+  }
   const stored = loadImportState(deps.storage);
   let fromWatch = [...stored.fromWatch];
   const treadmill = [...stored.treadmill];
@@ -68,9 +73,16 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
 
   const { runs } = await deps.plugin.foundRuns();
   for (const run of runs) {
-    handledWorkoutIds.push(run.workoutId);
     const entry = sent[run.planId];
-    if (entry === undefined) continue;
+    if (entry === undefined) {
+      // Without the record the run may still match a sent workout: keep it for a later pass
+      if (!readable) continue;
+      // Acked anyway, as its entry may have been forgotten after an earlier import
+      console.warn(`No sent workout for the run ${run.workoutId} (plan id ${run.planId})`);
+      handledWorkoutIds.push(run.workoutId);
+      continue;
+    }
+    handledWorkoutIds.push(run.workoutId);
     for (const [planId, other] of Object.entries(sent)) {
       if (other.sessionId === entry.sessionId) handledPlanIds.add(planId);
     }

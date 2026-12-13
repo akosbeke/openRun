@@ -188,15 +188,34 @@ describe('importPass', () => {
     expect(again.state.fromWatch).toHaveLength(1);
   });
 
-  it('ignores a found run with no sent entry but marks it handled', async () => {
+  it('ignores a found run with no sent entry but marks it handled and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
-    t.finds({ session: first, workoutId: 'w1' });
+    t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
     t.storage.setItem(SENT_KEY, '{}');
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.handledPlanIds).toEqual([]);
     expect(result.notices).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('w1'));
+    expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('p1'));
+    warn.mockRestore();
+  });
+
+  it('leaves found runs unhandled while the record of sent workouts is unreadable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' }, { session: easy, workoutId: 'w2' });
+    t.storage.setItem(SENT_KEY, 'not json');
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.handledWorkoutIds).toEqual([]);
+    expect(result.handledPlanIds).toEqual([]);
+    expect(result.notices).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
   it('notifies a new pace suggestion instead of the effort question', async () => {
