@@ -199,6 +199,16 @@ describe('useRunImport', () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
+  it('shows a failure that storage cannot keep', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const setItem = vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBeNull();
+    expect(hook.current.importFailedAt).toBeDefined();
+    setItem.mockRestore();
+  });
+
   it('a successful pass clears it', async () => {
     localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-13T13:02:00.000Z' }));
     const { result: hook } = mount();

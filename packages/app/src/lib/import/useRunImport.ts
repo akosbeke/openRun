@@ -61,16 +61,17 @@ export function useRunImport({ plan, enabled, save }: Options): {
   const busy = useRef(false);
   const again = useRef(false);
 
-  // Saves before it acknowledges, so a run is only marked handled once its log is kept
-  const pass = useCallback(async () => {
+  // Saves before it acknowledges, so a run is only marked handled once its log is kept.
+  // Reports whether the pass failed; undefined when it ran no import.
+  const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
-    if (start === undefined) return;
+    if (start === undefined) return undefined;
     const today = localToday(new Date());
     const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, start, today);
     // The runner changed the plan meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
       again.current = true;
-      return;
+      return undefined;
     }
     // First, and on disk before the plan is written (each key has its own write queue): a crash
     // between the saves leaves a log the plan lacks, and the unacked run comes back and
@@ -102,8 +103,7 @@ export function useRunImport({ plan, enabled, save }: Options): {
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);
-    if (result.waiting || result.failed > 0) saveImportFailure(readWriteStorage, new Date());
-    else clearImportFailure(readWriteStorage);
+    return result.waiting || result.failed > 0;
   }, []);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
@@ -117,16 +117,24 @@ export function useRunImport({ plan, enabled, save }: Options): {
     try {
       do {
         again.current = false;
-        await pass().catch((e: unknown) => {
+        const failed = await pass().catch((e: unknown) => {
           // A locked phone cannot be read; the next pass after unlocking is not a retry of a failure
           if (isLockedError(e)) {
             console.info('Run import waits for the phone to unlock');
-            return;
+            return undefined;
           }
           console.error('Run import failed', e);
-          saveImportFailure(readWriteStorage, new Date());
+          return true;
         });
-        setImportFailedAt(loadImportFailure(readWriteStorage));
+        // Shown even when storage cannot keep it
+        if (failed === true) {
+          const at = new Date();
+          saveImportFailure(readWriteStorage, at);
+          setImportFailedAt(at.toISOString());
+        } else if (failed === false) {
+          clearImportFailure(readWriteStorage);
+          setImportFailedAt(undefined);
+        }
       } while (again.current);
     } finally {
       busy.current = false;
