@@ -107,6 +107,29 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertThrowsError(try RunImportStore(directory: directory).enabled())
     }
 
+    func testAFailedRecoveryKeepsTheBrokenFileAndIsRetried() throws {
+        struct DiskFull: Error {}
+        try writeFile("{")
+        var reported: [Date] = []
+        let failing = RunImportStore(
+            directory: directory, now: { t0 }, onRecover: { reported.append($0) }, writeData: { _, _ in throw DiskFull() })
+        XCTAssertThrowsError(try failing.enabled())
+        let original = try String(contentsOf: directory.appendingPathComponent("run-import.json"), encoding: .utf8)
+        XCTAssertEqual(original, "{")
+        XCTAssertEqual(reported, [])
+
+        let store = RunImportStore(directory: directory, now: { t0 }, onRecover: { reported.append($0) })
+        XCTAssertEqual(try store.handledBefore(), t0)
+        XCTAssertEqual(try store.handledBefore(), t0)
+        XCTAssertEqual(reported, [t0])
+    }
+
+    func testOnlyWorkoutsEndingBeforeTheRecoveryAreSkipped() {
+        XCTAssertTrue(endedBeforeRecovery(t0.addingTimeInterval(-1), handledBefore: t0))
+        XCTAssertFalse(endedBeforeRecovery(t0, handledBefore: t0))
+        XCTAssertFalse(endedBeforeRecovery(t0.addingTimeInterval(-day), handledBefore: nil))
+    }
+
     func testRecoveryNoticeNamesTheTimeAndDay() {
         // 2026-12-13 13:02 UTC is 14:02 in Berlin.
         let notice = recoveryNotice(

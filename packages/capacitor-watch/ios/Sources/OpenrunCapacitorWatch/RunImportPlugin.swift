@@ -151,7 +151,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
             var runs: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
-                if let handledBefore, workout.endDate < handledBefore { continue }
+                if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
                 // A workout not started from a scheduled plan throws (WorkoutKit ImportError).
                 guard let plan = try? await workout.workoutPlan else { continue }
                 var run: JSObject = [
@@ -341,6 +341,11 @@ extension RunImportStore {
                 }
             }
         })
+}
+
+func endedBeforeRecovery(_ end: Date, handledBefore: Date?) -> Bool {
+    guard let handledBefore else { return false }
+    return end < handledBefore
 }
 
 func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {

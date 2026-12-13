@@ -16,14 +16,19 @@ final class RunImportStore {
     private let corruptFile: URL
     private let now: () -> Date
     private let onRecover: (Date) -> Void
+    private let writeData: (Data, URL) throws -> Void
     private let lock = NSLock()
     private var recovered: Date?
 
-    init(directory: URL, now: @escaping () -> Date = Date.init, onRecover: @escaping (Date) -> Void = { _ in }) {
+    init(
+        directory: URL, now: @escaping () -> Date = Date.init, onRecover: @escaping (Date) -> Void = { _ in },
+        writeData: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
+    ) {
         file = directory.appendingPathComponent("run-import.json")
         corruptFile = directory.appendingPathComponent("run-import.corrupt.json")
         self.now = now
         self.onRecover = onRecover
+        self.writeData = writeData
     }
 
     func enabled() throws -> Bool {
@@ -83,7 +88,8 @@ final class RunImportStore {
         if FileManager.default.fileExists(atPath: corruptFile.path) {
             try FileManager.default.removeItem(at: corruptFile)
         }
-        try FileManager.default.moveItem(at: file, to: corruptFile)
+        // Copied, not moved: if the write below fails, the broken file stays and the next read retries.
+        try FileManager.default.copyItem(at: file, to: corruptFile)
         let at = now()
         let state = State(enabled: true, handled: [:], handledBefore: at)
         try write(state)
@@ -95,6 +101,6 @@ final class RunImportStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(state).write(to: file, options: .atomic)
+        try writeData(encoder.encode(state), file)
     }
 }
