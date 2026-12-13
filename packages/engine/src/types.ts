@@ -419,3 +419,19 @@ export interface WatchWorkout {
   readonly blocks: readonly { readonly repeat: number; readonly steps: readonly WatchStep[] }[];
   readonly cooldown?: WatchStep;
 }
+
+// date is the local date the run ended
+export interface FoundRun {
+  readonly date: IsoDate;
+  readonly steps: readonly RecordedStep[];
+  readonly effort?: number;
+}
+export type RunImport =
+  | {
+      readonly kind: 'logged';
+      readonly plan: Plan;
+      readonly sessionId: string; // after any move
+      readonly movedFrom?: IsoDate;
+    }
+  | { readonly kind: 'treadmill'; readonly sessionId: string }
+  | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' };

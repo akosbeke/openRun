@@ -56,14 +56,15 @@ export function countsForPaceCheck(session: RunSession): boolean {
   );
 }
 
-// What a log of `session` must carry beyond its own fields. Outdoor rep speeds are optional and
-// replace the effort; treadmill ones are required.
-function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>, hasReps: boolean) {
+// What a log of `session` must carry beyond its own fields. Outdoors, effort and rep speeds are
+// optional. Otherwise effort is required, and rep speeds are required once `where` is set (the
+// treadmill).
+function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
   const counted = entry.status === 'done' && countsForPaceCheck(session);
   const reps = counted && entry.where !== undefined ? pacedReps(session).length : 0;
   const repsOptional = entry.where === 'outdoors';
   return {
-    effort: counted && !(repsOptional && hasReps),
+    effort: counted && !repsOptional,
     reps,
     repsOptional,
   };
@@ -71,7 +72,7 @@ function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>,
 
 const fits = (session: RunSession, entry: SessionLog): boolean => {
   const given = entry.repKph?.length ?? 0;
-  const need = needs(session, entry, given > 0);
+  const need = needs(session, entry);
   return (
     (entry.effort !== undefined || !need.effort) &&
     (given === need.reps || (need.repsOptional && given === 0))
@@ -126,11 +127,7 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     countsForPaceCheck(session)
   )
     fail(`${path}.where`, 'is required with rep speeds');
-  const need = needs(
-    session,
-    { status, ...(where !== undefined && { where }) },
-    e.repKph !== undefined,
-  );
+  const need = needs(session, { status, ...(where !== undefined && { where }) });
   if (e.effort === undefined && need.effort) fail(`${path}.effort`, 'is required for this run');
   const effort =
     e.effort === undefined

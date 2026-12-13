@@ -31,6 +31,7 @@ const props = {
   update: vi.fn(),
   indoor: [],
   setTreadmill: vi.fn(),
+  pendingTreadmill: [],
   watch: { kind: 'idle' } as WatchState,
   onTurnOn: vi.fn(),
 };
@@ -306,6 +307,27 @@ describe('Workout logging', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Treadmill' }).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('starts the log of a pending treadmill run on the treadmill with the watch effort', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        pendingTreadmill={[{ sessionId: CRUISE, date: '2026-11-26', effort: 8 }]}
+      />,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    const pressed = (group: string, name: string) =>
+      within(within(dialog).getByRole('group', { name: group }))
+        .getByRole('button', { name })
+        .getAttribute('aria-pressed');
+    expect(pressed('Where you ran', 'Treadmill')).toBe('true');
+    expect(pressed('Effort', '8')).toBe('true');
   });
 
   it('saves the log through update', () => {

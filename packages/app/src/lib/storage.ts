@@ -12,6 +12,11 @@ export function onStorageWriteError(listener: (e: unknown) => void): () => void 
   return fileStorage?.onWriteError(listener) ?? (() => undefined);
 }
 
+// Resolves once every change is on disk; web storage writes synchronously
+export function flushStorage(): Promise<void> {
+  return fileStorage?.flush() ?? Promise.resolve();
+}
+
 const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 

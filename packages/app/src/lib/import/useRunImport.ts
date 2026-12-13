@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
+import { RunImport } from '@openrun/capacitor-watch';
+import { logFor } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
+import { localToday } from '../dates';
+import { flushStorage, readWriteStorage } from '../storage';
+import { forgetSent } from '../watch/sync';
+import { loadImportState, saveImportState } from './importState';
+import type { ImportState } from './importState';
+import { importPass } from './runImport';
+import type { PassResult } from './runImport';
+
+type Options = {
+  plan: Plan | undefined;
+  enabled: boolean;
+  // Reports whether the plan was kept
+  save: (plan: Plan, moved: PassResult['moved']) => boolean;
+};
+
+const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
+
+// Returns the cleanup; a listener that cannot be added or removed is logged
+function listen(add: () => Promise<PluginListenerHandle>): () => void {
+  const handle = add().catch((e: unknown) => {
+    listenerFailed(e);
+    return undefined;
+  });
+  return () => void handle.then((h) => h?.remove()).catch(listenerFailed);
+}
+
+// Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
+export function useRunImport({ plan, enabled, save }: Options): {
+  pendingTreadmill: ImportState['treadmill'];
+} {
+  const native = Capacitor.isNativePlatform();
+  const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
+
+  // The plan a pass starts from: the newest given, or the one the last pass saved before the
+  // app re-rendered with it
+  const current = useRef(plan);
+  const given = useRef(plan);
+  if (given.current !== plan) {
+    given.current = plan;
+    current.current = plan;
+  }
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // True while a pass runs; `again` asks for one more pass once it ends
+  const busy = useRef(false);
+  const again = useRef(false);
+
+  // Saves before it acknowledges, so a run is only marked handled once its log is kept
+  const pass = useCallback(async () => {
+    const start = current.current;
+    if (start === undefined) return;
+    const today = localToday(new Date());
+    const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, start, today);
+    // The runner changed the plan meanwhile: this result would undo that, so pass again
+    if (current.current !== start) {
+      again.current = true;
+      return;
+    }
+    if (result.plan !== start || result.moved.length > 0) {
+      const kept = saveRef.current(result.plan, result.moved);
+      current.current = result.plan;
+      // Unacknowledged runs come back on a later pass, once the plan can be saved
+      if (!kept) throw new Error('The imported runs were not saved');
+    }
+    if (!saveImportState(readWriteStorage, result.state)) {
+      throw new Error('The import state was not saved');
+    }
+    // Same content keeps the same list, so the watch sync does not run again for nothing
+    setTreadmill((prev) =>
+      JSON.stringify(prev) === JSON.stringify(result.state.treadmill)
+        ? prev
+        : result.state.treadmill,
+    );
+    await flushStorage();
+    // A notification that cannot be posted must not hold back the acknowledgement
+    for (const notice of result.notices) {
+      await RunImport.notify(notice).catch((e: unknown) =>
+        console.error('Could not post a run notification', e),
+      );
+    }
+    await RunImport.markHandled({ workoutIds: result.handledWorkoutIds });
+    // Only after the ack: a run that comes back must still find its sent workout, or the next
+    // pass would report a logged run as one it could not log
+    forgetSent(readWriteStorage, result.handledPlanIds);
+  }, []);
+
+  // One pass at a time; requests made meanwhile run one more pass. finished() releases
+  // the background time HealthKit gave the app, also after a failure.
+  const run = useCallback(async () => {
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
+    try {
+      do {
+        again.current = false;
+        await pass().catch((e: unknown) => console.error('Run import failed', e));
+      } while (again.current);
+    } finally {
+      busy.current = false;
+      await RunImport.finished().catch((e: unknown) =>
+        console.error('Could not end the run import', e),
+      );
+    }
+  }, [pass]);
+
+  const active = native && enabled;
+
+  useEffect(() => {
+    if (!active) return;
+    void run();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const stop = listen(() => RunImport.addListener('runsChanged', () => void run()));
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      stop();
+    };
+  }, [active, run]);
+
+  useEffect(() => {
+    if (!native) return;
+    return listen(() =>
+      RunImport.addListener('notificationTap', ({ route }) => {
+        window.location.hash = route;
+      }),
+    );
+  }, [native]);
+
+  const pendingTreadmill = useMemo(
+    () => (plan === undefined ? [] : treadmill.filter((t) => !logFor(plan, t.sessionId))),
+    [plan, treadmill],
+  );
+  return { pendingTreadmill };
+}

@@ -70,6 +70,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
             propose={vi.fn()}
             go={go}
             indoor={[]}
+            pendingTreadmill={[]}
             setTreadmill={vi.fn()}
             update={vi.fn()}
             watch={{ kind: 'idle' }}

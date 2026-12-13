@@ -1,0 +1,497 @@
+import {
+  countsForPaceCheck,
+  logFor,
+  logSession,
+  pacedReps,
+  paceCheck,
+  watchWorkout,
+} from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openrun/engine';
+import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
+import { vi } from 'vitest';
+import { addDays } from '../dates';
+import { fixturePlans } from '../../test/plans';
+import { SENT_KEY } from '../watch/sync';
+import { saveImportState } from './importState';
+import type { ImportState } from './importState';
+import { importPass } from './runImport';
+
+const plan = fixturePlans.benchmark;
+const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+const counted = runs.filter(countsForPaceCheck);
+const [first, second, third] = counted as [RunSession, RunSession, RunSession];
+const TODAY = addDays(third.date, 1);
+const easy = runs.find((s) => !countsForPaceCheck(s) && s.date < TODAY) as RunSession;
+// An easy run that is not the first day of its week, so it can move a day early
+const midweek = runs.find(
+  (s) =>
+    !countsForPaceCheck(s) && s.date < TODAY && new Date(`${s.date}T00:00:00Z`).getUTCDay() !== 1,
+) as RunSession;
+
+function memoryStorage() {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, value);
+      return true;
+    },
+  };
+}
+
+// Noon on the local date, as HealthKit reports the end of a workout
+function endOn(date: IsoDate): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, 12).toISOString();
+}
+
+// Steps as the watch records them: paced reps at the planned speed plus `offsetKph`,
+// everything else at 6 km/h
+function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
+  const reps = pacedReps(session);
+  let rep = 0;
+  const steps = [
+    ...(workout.warmup ? [workout.warmup] : []),
+    ...workout.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
+    ...(workout.cooldown ? [workout.cooldown] : []),
+  ];
+  return steps.map((step) => {
+    const kph = step.speedAlert ? (reps[rep++]?.plannedKph ?? 0) + offsetKph : 6;
+    const mps = kph / 3.6;
+    if (step.goal.type === 'time') {
+      return { durationS: step.goal.seconds, distanceM: mps * step.goal.seconds };
+    }
+    if (step.goal.type === 'distance') {
+      return { durationS: step.goal.metres / mps, distanceM: step.goal.metres };
+    }
+    return { durationS: 300, distanceM: mps * 300 };
+  });
+}
+
+type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
+  workout: WatchWorkout;
+  date: IsoDate;
+  effort: number;
+  offsetKph: number;
+}>;
+
+function setup(start: Plan = plan) {
+  const storage = memoryStorage();
+  let found: NativeFoundRun[] = [];
+  const ratings = new Map<string, number>();
+  const plugin = {
+    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found })),
+    efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
+      efforts: workoutIds.map((workoutId) => {
+        const effort = ratings.get(workoutId);
+        return effort === undefined ? { workoutId } : { workoutId, effort };
+      }),
+    })),
+  };
+  let current = start;
+  let state: ImportState | undefined;
+  return {
+    storage,
+    plugin,
+    ratings,
+    // Sends each run's workout under its plan ids and has the watch find it
+    finds(...list: Run[]) {
+      const sent: Record<string, unknown> = JSON.parse(storage.getItem(SENT_KEY) ?? '{}');
+      found = list.map(({ session, workoutId, planIds, ...run }) => {
+        const workout = run.workout ?? watchWorkout(session, 'outdoor');
+        const ids = planIds ?? [`plan-${workoutId}`];
+        for (const id of ids) sent[id] = { sessionId: session.id, workout };
+        if (run.effort !== undefined) ratings.set(workoutId, run.effort);
+        return {
+          workoutId,
+          planId: ids[0] ?? '',
+          end: endOn(run.date ?? session.date),
+          steps: recorded(session, workout, run.offsetKph),
+          ...(run.effort !== undefined && { effort: run.effort }),
+        };
+      });
+      storage.setItem(SENT_KEY, JSON.stringify(sent));
+    },
+    findNothing() {
+      found = [];
+    },
+    // Runs a pass and keeps what the app would save
+    async pass() {
+      const result = await importPass({ plugin, storage }, current, TODAY);
+      current = result.plan;
+      state = result.state;
+      saveImportState(storage, result.state);
+      return result;
+    },
+    get plan() {
+      return current;
+    },
+    set plan(p: Plan) {
+      current = p;
+    },
+    get state() {
+      return state;
+    },
+  };
+}
+
+const unlogged = (workoutId: string, date: IsoDate) => ({
+  id: `unlogged-${workoutId}`,
+  title: "Couldn't log your run",
+  body: "openRun couldn't fit it into your plan. Log it by hand.",
+  route: `#/plan?date=${date}`,
+});
+
+const fastLog = (s: RunSession): SessionLog => ({
+  sessionId: s.id,
+  date: s.date,
+  status: 'done',
+  where: 'outdoors',
+  repKph: pacedReps(s).map((r) => Math.round((r.plannedKph + 1) * 10) / 10),
+});
+const handLogged = (p: Plan, ...logs: SessionLog[]) =>
+  logs.reduce((acc, l) => logSession(acc, l, TODAY), p);
+
+describe('importPass', () => {
+  it('logs a found run and reports its workout and plan id as handled', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6, planIds: ['p1', 'p2'] });
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toMatchObject({
+      status: 'done',
+      where: 'outdoors',
+      effort: 6,
+      repKph: pacedReps(first).map((r) => r.plannedKph),
+    });
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+    expect(result.moved).toEqual([]);
+    expect(result.state.fromWatch).toEqual([
+      {
+        sessionId: first.id,
+        workoutId: 'w1',
+        date: first.date,
+        entry: logFor(result.plan, first.id),
+      },
+    ]);
+  });
+
+  it('a run handled in one pass is not logged or notified again', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    const once = await t.pass();
+    expect(once.notices).toHaveLength(1);
+
+    t.findNothing();
+    const filtered = await t.pass();
+    expect(filtered.notices).toEqual([]);
+    expect(filtered.plan).toBe(once.plan);
+
+    t.finds({ session: first, workoutId: 'w1' });
+    const again = await t.pass();
+    expect(again.notices).toEqual([]);
+    expect(again.plan).toBe(once.plan);
+    expect(again.handledWorkoutIds).toEqual(['w1']);
+    expect(again.state.fromWatch).toHaveLength(1);
+  });
+
+  it('tells the runner about a found run with no sent entry, marks it handled and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
+    t.storage.setItem(SENT_KEY, '{}');
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.handledPlanIds).toEqual([]);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('w1'));
+    expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('p1'));
+    warn.mockRestore();
+  });
+
+  it('leaves found runs unhandled while the record of sent workouts is unreadable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' }, { session: easy, workoutId: 'w2' });
+    t.storage.setItem(SENT_KEY, 'not json');
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.handledWorkoutIds).toEqual([]);
+    expect(result.handledPlanIds).toEqual([]);
+    expect(result.notices).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('notifies a new pace suggestion instead of the effort question', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    expect(paceCheck(t.plan, TODAY)?.suggestion).toBeUndefined();
+    t.finds({ session: second, workoutId: 'w2', offsetKph: 1 });
+    const result = await t.pass();
+    expect(paceCheck(result.plan, TODAY)?.suggestion?.direction).toBe('up');
+    expect(result.notices).toEqual([
+      {
+        id: `run-${second.id}`,
+        title: 'New pace suggestion',
+        body: 'Your recent runs suggest faster paces. Have a look.',
+        route: `#/today?date=${TODAY}`,
+      },
+    ]);
+  });
+
+  it('does not notify a suggestion that was already there before the pass', async () => {
+    const t = setup(handLogged(plan, fastLog(first), fastLog(second)));
+    expect(paceCheck(t.plan, TODAY)?.suggestion?.direction).toBe('up');
+    t.finds({ session: third, workoutId: 'w3', offsetKph: 1 });
+    const result = await t.pass();
+    expect(result.notices.map((n) => n.title)).toEqual(['How did it feel?']);
+  });
+
+  it('asks for effort when a counted run has none', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(result.notices).toEqual([
+      {
+        id: `run-${first.id}`,
+        title: 'How did it feel?',
+        body: `Add the effort for ${first.name}.`,
+        route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
+      },
+    ]);
+  });
+
+  it('posts nothing for an easy run', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done', where: 'outdoors' });
+    expect(result.notices).toEqual([]);
+  });
+
+  it('keeps a treadmill run pending with its watch effort and notifies once', async () => {
+    const t = setup();
+    const indoor = watchWorkout(first, 'treadmill');
+    t.finds({ session: first, workoutId: 'w1', workout: indoor, effort: 6 });
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.handledPlanIds).toEqual(['plan-w1']);
+    expect(result.state.treadmill).toEqual([{ sessionId: first.id, date: first.date, effort: 6 }]);
+    expect(result.notices).toEqual([
+      {
+        id: `run-${first.id}`,
+        title: 'Log your treadmill run',
+        body: `Add the speeds you ran for ${first.name}.`,
+        route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
+      },
+    ]);
+
+    t.finds({ session: first, workoutId: 'w1', workout: indoor, effort: 6 });
+    const again = await t.pass();
+    expect(again.notices).toEqual([]);
+    expect(again.state.treadmill).toEqual(result.state.treadmill);
+  });
+
+  it('fills a later watch rating into an imported log', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    expect(logFor(t.plan, first.id)).not.toHaveProperty('effort');
+
+    t.findNothing();
+    t.ratings.set('w1', 7);
+    const rated = await t.pass();
+    expect(logFor(rated.plan, first.id)).toMatchObject({
+      effort: 7,
+      repKph: pacedReps(first).map((r) => r.plannedKph),
+    });
+    expect(rated.state.fromWatch).toEqual([
+      {
+        sessionId: first.id,
+        workoutId: 'w1',
+        date: first.date,
+        entry: logFor(rated.plan, first.id),
+      },
+    ]);
+
+    t.ratings.set('w1', 8);
+    const changed = await t.pass();
+    expect(logFor(changed.plan, first.id)?.effort).toBe(8);
+  });
+
+  it('leaves effort alone once the runner changed it in openRun', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 7 });
+    await t.pass();
+    const entry = logFor(t.plan, first.id) as SessionLog;
+    t.plan = logSession(t.plan, { ...entry, effort: 5 }, TODAY);
+
+    t.findNothing();
+    t.ratings.set('w1', 8);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)?.effort).toBe(5);
+    expect(result.state.fromWatch).toEqual([]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('never fills effort into a hand-logged entry', async () => {
+    const hand: SessionLog = {
+      sessionId: easy.id,
+      date: easy.date,
+      status: 'done',
+      where: 'outdoors',
+    };
+    const t = setup(handLogged(plan, hand));
+    t.finds({ session: easy, workoutId: 'w1', effort: 7 });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toEqual(hand);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.state.fromWatch).toEqual([]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('reports a moved session', async () => {
+    const t = setup();
+    const early = addDays(midweek.date, -1);
+    t.finds({ session: midweek, workoutId: 'w1', date: early, effort: 4 });
+    const result = await t.pass();
+    const slot = midweek.id.slice(`${midweek.date}-run-`.length);
+    const movedId = `${early}-run-${slot}`;
+    expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date }]);
+    expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
+    expect(result.state.fromWatch).toEqual([
+      { sessionId: movedId, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
+    ]);
+  });
+
+  it('never fills a rating into a log the runner replaced', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const hand: SessionLog = {
+      sessionId: first.id,
+      date: first.date,
+      status: 'done',
+      where: 'outdoors',
+    };
+    t.plan = logSession(t.plan, hand, TODAY);
+
+    t.findNothing();
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toEqual(hand);
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('never fills a rating into a log the runner marked skipped', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w1' });
+    await t.pass();
+    const skipped: SessionLog = {
+      sessionId: easy.id,
+      date: easy.date,
+      status: 'skipped',
+      skipReason: 'ill',
+    };
+    t.plan = logSession(t.plan, skipped, TODAY);
+
+    t.findNothing();
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toEqual(skipped);
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('acks a run with malformed data and tells the runner it was not logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds(
+      { session: first, workoutId: 'w1', effort: 11, planIds: ['p1', 'p2'] },
+      { session: easy, workoutId: 'w2' },
+    );
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)).toBeUndefined();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done' });
+    expect(result.notices).toContainEqual(unlogged('w1', first.date));
+    expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
+    expect(result.handledPlanIds).toEqual(expect.arrayContaining(['p1', 'p2', 'plan-w2']));
+  });
+
+  it('notifies a suggestion that changed direction', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2', offsetKph: 1 });
+    await t.pass();
+    expect(paceCheck(t.plan, TODAY)?.suggestion?.direction).toBe('up');
+
+    t.finds({ session: third, workoutId: 'w3', effort: 10 });
+    t.ratings.set('w2', 10);
+    const result = await t.pass();
+    expect(paceCheck(result.plan, TODAY)?.suggestion?.direction).toBe('down');
+    expect(result.notices).toEqual([
+      {
+        id: `run-${second.id}`,
+        title: 'New pace suggestion',
+        body: 'Your recent runs suggest slower paces. Have a look.',
+        route: `#/today?date=${TODAY}`,
+      },
+    ]);
+  });
+
+  it('notifies a pace suggestion that a later watch rating brings up', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2' });
+    await t.pass();
+    expect(paceCheck(t.plan, TODAY)?.suggestion).toBeUndefined();
+
+    t.findNothing();
+    t.ratings.set('w2', 3);
+    const result = await t.pass();
+    expect(paceCheck(result.plan, TODAY)?.suggestion?.direction).toBe('up');
+    expect(result.notices).toEqual([
+      {
+        id: `run-${second.id}`,
+        title: 'New pace suggestion',
+        body: 'Your recent runs suggest faster paces. Have a look.',
+        route: `#/today?date=${TODAY}`,
+      },
+    ]);
+  });
+
+  it('posts nothing for a later watch rating that changes no verdict', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: second, workoutId: 'w2' });
+    await t.pass();
+
+    t.findNothing();
+    t.ratings.set('w2', 6);
+    const result = await t.pass();
+    expect(logFor(result.plan, second.id)?.effort).toBe(6);
+    expect(paceCheck(result.plan, TODAY)?.suggestion).toBeUndefined();
+    expect(result.notices).toEqual([]);
+  });
+
+  it('tells the runner about a run whose session is gone and marks it handled', async () => {
+    const t = setup();
+    const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
+    t.finds({ session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] });
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+  });
+
+  it('logs a run on its planned day when the day it was run is in another week', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w2', date: addDays(easy.date, 7), effort: 4 });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ date: easy.date, effort: 4 });
+    expect(result.moved).toEqual([]);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w2']);
+  });
+});

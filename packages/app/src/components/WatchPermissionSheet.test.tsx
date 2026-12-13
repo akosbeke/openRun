@@ -3,14 +3,14 @@ import { vi } from 'vitest';
 import { WatchPermissionSheet } from './WatchPermissionSheet';
 
 describe('WatchPermissionSheet', () => {
-  it('explains what is sent and lets the runner continue or decline', () => {
+  it('asks for workouts and run read-back in one sheet', () => {
     const onContinue = vi.fn();
     const onNotNow = vi.fn();
     render(<WatchPermissionSheet onContinue={onContinue} onNotNow={onNotNow} />);
     expect(screen.getByRole('heading', { name: 'Runs on your Apple Watch' })).toBeTruthy();
     expect(
       screen.getByText(
-        'openRun puts your next week of runs on your Apple Watch, with pace alerts on reps.',
+        'openRun puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));

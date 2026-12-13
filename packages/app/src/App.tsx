@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
-import { defaultDate, localToday } from './lib/dates';
+import { defaultDate, findSession, localToday } from './lib/dates';
+import type { PassResult } from './lib/import/runImport';
+import { useRunImport } from './lib/import/useRunImport';
 import type { Loaded } from './lib/planSource';
 import {
   applyProposal,
   loadPlan,
   newPlanState,
+  recordChange,
   savePlan,
   undoTo,
   updatePlan,
@@ -18,7 +21,7 @@ import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
-import { useWatchSync } from './lib/watch/useWatchSync';
+import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -56,7 +59,31 @@ export function App() {
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
-  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(loadedPlan?.plan, indoor);
+
+  // Logs finished watch runs; a move to the day the runner ran it can be undone
+  const saveImport = (plan: Plan, moved: PassResult['moved']): boolean => {
+    if (loadedPlan === undefined) throw new Error('No plan to log the imported runs in');
+    const first = moved[0];
+    if (first === undefined) return store(updatePlan(loadedPlan, plan));
+    const session = findSession(plan, first.sessionId);
+    if (session?.kind !== 'run') throw new Error(`No run ${first.sessionId} after the import`);
+    const label = `Moved ${session.name} to the day you ran it`;
+    return store(recordChange(loadedPlan, plan, label, new Date()));
+  };
+  // The watch state re-renders App whenever the loop is turned off or on
+  const { pendingTreadmill } = useRunImport({
+    plan: loadedPlan?.plan,
+    enabled: !isWatchOff(),
+    save: saveImport,
+  });
+  // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
+  const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
+  const {
+    state: watch,
+    askPermission,
+    notNow,
+    turnOn,
+  } = useWatchSync(loadedPlan?.plan, indoor, skip);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -64,9 +91,12 @@ export function App() {
     if (needsSetup) window.location.replace('#/setup/kind');
   }, [needsSetup]);
 
-  const store = (state: PlanState) => {
-    setUnsaved(!savePlan(writeStorage, state));
+  // Reports whether the plan was saved
+  const store = (state: PlanState): boolean => {
+    const saved = savePlan(writeStorage, state);
+    setUnsaved(!saved);
     setLoaded({ status: 'ok', ...state });
+    return saved;
   };
 
   const selectRequest = (next: Loaded) => {
@@ -172,6 +202,7 @@ export function App() {
             update={update}
             indoor={indoor}
             setTreadmill={setTreadmill}
+            pendingTreadmill={pendingTreadmill}
             watch={watch}
             onTurnOn={turnOn}
           />

@@ -55,14 +55,16 @@ export const LogSheet: FC<{
   run: RunSession;
   today: IsoDate;
   initialWhere: Where;
+  // The Watch rating of a treadmill run waiting for its speeds
+  initialEffort?: number;
   onSave: (plan: Plan) => void;
   onClose: () => void;
-}> = ({ plan, run, today, initialWhere, onSave, onClose }) => {
+}> = ({ plan, run, today, initialWhere, initialEffort, onSave, onClose }) => {
   const saved = logFor(plan, run.id);
   const reps = pacedReps(run);
   const [status, setStatus] = useState(saved?.status ?? 'done');
   const [where, setWhere] = useState<Where>(saved?.where ?? initialWhere);
-  const [effort, setEffort] = useState(saved?.effort);
+  const [effort, setEffort] = useState(saved?.effort ?? initialEffort);
   const [skipReason, setSkipReason] = useState(saved?.skipReason);
   const [repKph, setRepKph] = useState<number[]>(
     saved?.repKph ? [...saved.repKph] : reps.map((r) => r.plannedKph),

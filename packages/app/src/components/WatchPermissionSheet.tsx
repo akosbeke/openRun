@@ -11,7 +11,8 @@ export const WatchPermissionSheet: FC<{ onContinue: () => void; onNotNow: () => 
     <div className="race-time">
       <h2 className="adjust-title">{TITLE}</h2>
       <p className="body">
-        openRun puts your next week of runs on your Apple Watch, with pace alerts on reps.
+        openRun puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads
+        back the runs you finish to log them.
       </p>
       <div className="preview-actions">
         <button type="button" className="preview-apply" onClick={onContinue}>

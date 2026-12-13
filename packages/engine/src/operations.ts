@@ -381,7 +381,7 @@ export function recalibrate(plan: Plan, result: RaceResult, notBefore?: IsoDate)
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
 }
 
-function relocated(s: Session, date: IsoDate): Session {
+export function relocated(s: Session, date: IsoDate): Session {
   const prefix = `${s.date}-${s.kind}-`;
   const suffix = s.id.slice(prefix.length);
   if (!s.id.startsWith(prefix) || !/^\d+$/.test(suffix)) {

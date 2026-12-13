@@ -1,0 +1,200 @@
+import {
+  InvalidRequestError,
+  countsForPaceCheck,
+  importRun,
+  logFor,
+  logSession,
+  paceCheck,
+} from '@openrun/engine';
+import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
+import type { RunImportPlugin } from '@openrun/capacitor-watch';
+import { findSession, localToday } from '../dates';
+import type { PlanStorage } from '../planStore';
+import { toHash } from '../route';
+import { readSent } from '../watch/sync';
+import { loadImportState, pruneImportState } from './importState';
+import type { ImportState } from './importState';
+
+export type Notice = { id: string; title: string; body: string; route: string };
+export type PassResult = {
+  plan: Plan;
+  moved: { sessionId: string; from: IsoDate }[];
+  notices: Notice[];
+  handledWorkoutIds: string[];
+  handledPlanIds: string[];
+  state: ImportState;
+};
+type Deps = {
+  plugin: Pick<RunImportPlugin, 'foundRuns' | 'efforts'>;
+  storage: Pick<PlanStorage, 'getItem' | 'setItem'>;
+};
+
+function runAt(plan: Plan, id: string): RunSession {
+  const session = findSession(plan, id);
+  if (session?.kind !== 'run') throw new Error(`No run ${id} after the import`);
+  return session;
+}
+
+// Key order may differ after a storage round trip, so compare field by field
+function sameLog(a: SessionLog, b: SessionLog): boolean {
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+  return JSON.stringify(a, keys) === JSON.stringify(b, keys);
+}
+
+function logOf(plan: Plan, sessionId: string): SessionLog {
+  const log = logFor(plan, sessionId);
+  if (log === undefined) throw new Error(`No log for ${sessionId} after the import`);
+  return log;
+}
+
+const workoutRoute = (sessionId: string, date: IsoDate) =>
+  toHash({ name: 'workout', id: sessionId }, date);
+
+// Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
+// Saves nothing: the caller saves the result before it acknowledges the handled runs.
+export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promise<PassResult> {
+  const { sent, readable } = readSent(deps.storage);
+  if (!readable) {
+    console.warn(
+      'The record of workouts sent to the watch is unreadable; runs wait for a later pass',
+    );
+  }
+  const stored = loadImportState(deps.storage);
+  let fromWatch = [...stored.fromWatch];
+  const treadmill = [...stored.treadmill];
+  let plan = start;
+  const moved: PassResult['moved'] = [];
+  const handledWorkoutIds: string[] = [];
+  const handledPlanIds = new Set<string>();
+  const imported: { sessionId: string; date: IsoDate }[] = [];
+  const newTreadmill: { sessionId: string; date: IsoDate }[] = [];
+  // Runs the pass could not log, by workout id, with the day they were run
+  const unlogged: { workoutId: string; date: IsoDate }[] = [];
+  // Sessions logged or re-logged in this pass, in order
+  const logged: string[] = [];
+
+  const { runs } = await deps.plugin.foundRuns();
+  for (const run of runs) {
+    const entry = sent[run.planId];
+    if (entry === undefined) {
+      // Without the record the run may still match a sent workout: keep it for a later pass
+      if (!readable) continue;
+      console.warn(`No sent workout for the run ${run.workoutId} (plan id ${run.planId})`);
+      handledWorkoutIds.push(run.workoutId);
+      unlogged.push({ workoutId: run.workoutId, date: localToday(new Date(run.end)) });
+      continue;
+    }
+    handledWorkoutIds.push(run.workoutId);
+    for (const [planId, other] of Object.entries(sent)) {
+      if (other.sessionId === entry.sessionId) handledPlanIds.add(planId);
+    }
+    const date = localToday(new Date(run.end));
+    let result: RunImport;
+    try {
+      result = importRun(
+        plan,
+        entry.workout,
+        { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
+        today,
+      );
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      // Acked anyway, so data the engine rejects cannot stop every later pass
+      console.warn(`Skipping the run ${run.workoutId}: ${e.message}`);
+      unlogged.push({ workoutId: run.workoutId, date });
+      continue;
+    }
+    if (result.kind === 'skipped' && result.reason === 'gone') {
+      unlogged.push({ workoutId: run.workoutId, date });
+    }
+    if (result.kind === 'logged') {
+      const { sessionId } = result;
+      plan = result.plan;
+      if (result.movedFrom !== undefined) moved.push({ sessionId, from: result.movedFrom });
+      fromWatch = fromWatch.filter((f) => f.sessionId !== sessionId);
+      fromWatch.push({ sessionId, workoutId: run.workoutId, date, entry: logOf(plan, sessionId) });
+      imported.push({ sessionId, date });
+      logged.push(sessionId);
+    } else if (
+      result.kind === 'treadmill' &&
+      !treadmill.some((t) => t.sessionId === result.sessionId)
+    ) {
+      const pending = { sessionId: result.sessionId, date: entry.workout.date };
+      treadmill.push({ ...pending, ...(run.effort !== undefined && { effort: run.effort }) });
+      newTreadmill.push(pending);
+    }
+  }
+
+  if (fromWatch.length > 0) {
+    const { efforts } = await deps.plugin.efforts({
+      workoutIds: fromWatch.map((f) => f.workoutId),
+    });
+    fromWatch = fromWatch.flatMap((item) => {
+      const log = logFor(plan, item.sessionId);
+      // The runner changed or removed the log the import wrote: the Watch no longer owns it
+      if (log === undefined || !sameLog(log, item.entry)) return [];
+      const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
+      if (rating === undefined || rating === log.effort) return [item];
+      try {
+        plan = logSession(plan, { ...log, effort: rating }, today);
+      } catch (e) {
+        if (!(e instanceof InvalidRequestError)) throw e;
+        console.warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);
+        return [item];
+      }
+      logged.push(item.sessionId);
+      return [{ ...item, entry: logOf(plan, item.sessionId) }];
+    });
+  }
+
+  const notices = new Map<string, Notice>();
+  const notice = (sessionId: string, title: string, body: string, route: string) =>
+    notices.set(sessionId, { id: `run-${sessionId}`, title, body, route });
+  for (const { sessionId, date } of imported) {
+    const session = runAt(plan, sessionId);
+    if (countsForPaceCheck(session) && logFor(plan, sessionId)?.effort === undefined) {
+      notice(
+        sessionId,
+        'How did it feel?',
+        `Add the effort for ${session.name}.`,
+        workoutRoute(sessionId, date),
+      );
+    }
+  }
+  for (const { sessionId, date } of newTreadmill) {
+    notice(
+      sessionId,
+      'Log your treadmill run',
+      `Add the speeds you ran for ${runAt(plan, sessionId).name}.`,
+      workoutRoute(sessionId, date),
+    );
+  }
+  for (const { workoutId, date } of unlogged) {
+    notices.set(`unlogged-${workoutId}`, {
+      id: `unlogged-${workoutId}`,
+      title: "Couldn't log your run",
+      body: "openRun couldn't fit it into your plan. Log it by hand.",
+      route: toHash({ name: 'plan' }, date),
+    });
+  }
+  const before = paceCheck(start, today)?.suggestion;
+  const after = paceCheck(plan, today)?.suggestion;
+  const last = logged.at(-1);
+  if (last !== undefined && after !== undefined && after.direction !== before?.direction) {
+    notice(
+      last,
+      'New pace suggestion',
+      `Your recent runs suggest ${after.direction === 'up' ? 'faster' : 'slower'} paces. Have a look.`,
+      toHash({ name: 'today' }, today),
+    );
+  }
+
+  return {
+    plan,
+    moved,
+    notices: [...notices.values()],
+    handledWorkoutIds,
+    handledPlanIds: [...handledPlanIds],
+    state: pruneImportState({ fromWatch, treadmill }, plan, today),
+  };
+}

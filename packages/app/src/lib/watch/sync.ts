@@ -2,6 +2,7 @@ import { watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import type { PlanStorage } from '../planStore';
+import { addDays } from '../dates';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -16,8 +17,12 @@ export type WatchState =
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };
 
+// How long a sent workout stays recorded, so a run started early can still be imported
+export const IMPORT_KEEP_DAYS = 14;
+
+export type SentEntry = { sessionId: string; workout: WatchWorkout };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
-type Sent = Record<string, { sessionId: string; workout: WatchWorkout }>;
+type Sent = Record<string, SentEntry>;
 
 type Storage = Pick<PlanStorage, 'getItem' | 'setItem'>;
 
@@ -32,23 +37,34 @@ export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: Sy
   storage.setItem(SYNC_KEY, JSON.stringify(result));
 }
 
-function loadSent(storage: Storage): Sent {
+// `readable` is false when a record is stored but cannot be read; `sent` is then empty
+export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   const stored = storage.getItem(SENT_KEY);
-  if (stored === null) return {};
+  if (stored === null) return { sent: {}, readable: true };
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      return parsed as Sent;
+      return { sent: parsed as Sent, readable: true };
     }
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
   }
-  console.warn('Ignoring the unreadable record of workouts sent to the watch');
-  return {};
+  return { sent: {}, readable: false };
 }
 
-// replaceAll just removed every future workout from the watch, so only those up to today
-// can still be recorded
+export function loadSent(storage: Storage): Sent {
+  const { sent, readable } = readSent(storage);
+  if (!readable) console.warn('Ignoring the unreadable record of workouts sent to the watch');
+  return sent;
+}
+
+export function forgetSent(storage: Storage, planIds: readonly string[]): void {
+  const sent = Object.entries(loadSent(storage)).filter(([id]) => !planIds.includes(id));
+  storage.setItem(SENT_KEY, JSON.stringify(Object.fromEntries(sent)));
+}
+
+// A workout started before its date still finishes after replaceAll removed it from the
+// watch, so entries stay until imported or IMPORT_KEEP_DAYS past their date
 function recordSent(
   storage: Storage,
   today: IsoDate,
@@ -56,7 +72,9 @@ function recordSent(
   workouts: readonly WatchWorkout[],
 ): void {
   const sent: Sent = Object.fromEntries(
-    Object.entries(loadSent(storage)).filter(([, { workout }]) => workout.date <= today),
+    Object.entries(loadSent(storage)).filter(
+      ([, { workout }]) => addDays(workout.date, IMPORT_KEEP_DAYS) >= today,
+    ),
   );
   for (const { sessionId, planId } of scheduled) {
     const workout = workouts.find((w) => w.sessionId === sessionId);
@@ -77,8 +95,13 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
   let busy = false;
   let waiting: Waiting | undefined;
 
-  async function run(plan: Plan, today: IsoDate, indoor: readonly string[]): Promise<SyncResult> {
-    const workouts = watchSchedule(plan, today, indoor);
+  async function run(
+    plan: Plan,
+    today: IsoDate,
+    indoor: readonly string[],
+    skip: readonly string[],
+  ): Promise<SyncResult> {
+    const workouts = watchSchedule(plan, today, indoor).filter((w) => !skip.includes(w.sessionId));
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin.replaceAll({ workouts }).then(
       ({ scheduled }) => {
@@ -105,8 +128,13 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
 
   return {
     // One sync at a time; of the requests that wait, only the newest runs
-    sync(plan: Plan, today: IsoDate, indoor: readonly string[]): Promise<SyncResult | undefined> {
-      const start = () => run(plan, today, indoor);
+    sync(
+      plan: Plan,
+      today: IsoDate,
+      indoor: readonly string[],
+      skip: readonly string[],
+    ): Promise<SyncResult | undefined> {
+      const start = () => run(plan, today, indoor, skip);
       if (!busy) return drain(start);
       waiting?.resolve(undefined);
       return new Promise((resolve, reject) => (waiting = { start, resolve, reject }));

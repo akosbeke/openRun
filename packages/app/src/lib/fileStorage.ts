@@ -12,6 +12,23 @@ export interface FileStorage {
   setItem(key: string, value: string): boolean;
   removeItem(key: string): boolean;
   onWriteError(listener: (e: unknown) => void): () => void;
+  // Resolves once every queued write has settled; rejects while a key's latest write failed
+  // or while storage is read-only
+  flush(): Promise<void>;
+}
+
+export class UnsavedFilesError extends Error {
+  override readonly name = 'UnsavedFilesError';
+  constructor(readonly keys: readonly string[]) {
+    super(`Not saved to disk: ${keys.join(', ')}`);
+  }
+}
+
+export class ReadOnlyStorageError extends Error {
+  override readonly name = 'ReadOnlyStorageError';
+  constructor() {
+    super('Stored files could not be read, so no change is saved to disk');
+  }
 }
 
 const EXTENSION = '.json';
@@ -22,6 +39,8 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
   const items = new Map<string, string>();
   const queues = new Map<string, Promise<void>>();
   const listeners = new Set<(e: unknown) => void>();
+  // Keys whose latest write failed, so memory and disk differ
+  const failed = new Set<string>();
 
   // Never write over files we could not read: a save would replace data the user still has
   let readOnly = false;
@@ -50,10 +69,14 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
   );
 
   const enqueue = (key: string, task: () => Promise<void>) => {
-    const next = (queues.get(key) ?? Promise.resolve()).then(task).catch((e: unknown) => {
-      console.warn(`Could not save ${key}.`, e);
-      listeners.forEach((listener) => listener(e));
-    });
+    const next = (queues.get(key) ?? Promise.resolve()).then(task).then(
+      () => void failed.delete(key),
+      (e: unknown) => {
+        failed.add(key);
+        console.warn(`Could not save ${key}.`, e);
+        listeners.forEach((listener) => listener(e));
+      },
+    );
     queues.set(key, next);
   };
 
@@ -73,6 +96,11 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
     onWriteError(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    async flush() {
+      if (readOnly) throw new ReadOnlyStorageError();
+      await Promise.all(queues.values());
+      if (failed.size > 0) throw new UnsavedFilesError([...failed]);
     },
   };
 }

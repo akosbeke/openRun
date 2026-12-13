@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { WatchWorkout } from '@openrun/engine';
 
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
@@ -19,3 +19,34 @@ export interface WatchSchedulerPlugin {
 }
 
 export const WatchScheduler = registerPlugin<WatchSchedulerPlugin>('WatchScheduler');
+
+export interface NativeFoundRun {
+  workoutId: string;
+  planId: string;
+  end: string;
+  steps: { durationS: number; distanceM: number }[];
+  effort?: number;
+}
+export interface RunImportStatus {
+  available: boolean;
+  asked: boolean;
+}
+export interface RunImportPlugin {
+  status(): Promise<RunImportStatus>;
+  requestAuthorization(): Promise<RunImportStatus>;
+  setEnabled(options: { enabled: boolean }): Promise<void>;
+  foundRuns(): Promise<{ runs: NativeFoundRun[] }>;
+  markHandled(options: { workoutIds: string[] }): Promise<void>;
+  efforts(options: {
+    workoutIds: string[];
+  }): Promise<{ efforts: { workoutId: string; effort?: number }[] }>;
+  notify(options: { id: string; title: string; body: string; route: string }): Promise<void>;
+  finished(): Promise<void>;
+  addListener(event: 'runsChanged', listener: () => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: 'notificationTap',
+    listener: (data: { route: string }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const RunImport = registerPlugin<RunImportPlugin>('RunImport');

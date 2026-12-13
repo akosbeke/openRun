@@ -338,4 +338,27 @@ describe('LogSheet', () => {
       effort: 6,
     });
   });
+
+  it('starts from the watch effort for a pending treadmill run', () => {
+    const onSave = vi.fn<(plan: Plan) => void>();
+    render(
+      <LogSheet
+        plan={benchmark}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        initialEffort={7}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    const effort = within(dialog).getByRole('group', { name: 'Effort' });
+    expect(within(effort).getByRole('button', { name: '7' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toMatchObject({ where: 'treadmill', effort: 7 });
+  });
 });

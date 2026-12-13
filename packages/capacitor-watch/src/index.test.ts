@@ -6,8 +6,9 @@ vi.mock('@capacitor/core', () => ({
   },
 }));
 
-it('registers the native plugin under the name WatchScheduler', async () => {
-  const { WatchScheduler } = await import('./index');
+it('registers RunImport next to WatchScheduler', async () => {
+  const { WatchScheduler, RunImport } = await import('./index');
   expect(WatchScheduler).toBeDefined();
-  expect(registered).toEqual(['WatchScheduler']);
+  expect(RunImport).toBeDefined();
+  expect(registered).toEqual(['WatchScheduler', 'RunImport']);
 });
