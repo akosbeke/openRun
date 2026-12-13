@@ -1,8 +1,8 @@
-import { watchSchedule } from '@openrun/engine';
+import { plannedId, watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import type { PlanStorage } from '../planStore';
-import { addDays } from '../dates';
+import { addDays, findSession } from '../dates';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -20,7 +20,8 @@ export type WatchState =
 // How long a sent workout stays recorded, so a run started early can still be imported
 export const IMPORT_KEEP_DAYS = 14;
 
-export type SentEntry = { sessionId: string; workout: WatchWorkout };
+// `plannedId` is missing on an entry stored before it was recorded
+export type SentEntry = { sessionId: string; plannedId?: string; workout: WatchWorkout };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
 type Sent = Record<string, SentEntry>;
 
@@ -67,6 +68,7 @@ export function forgetSent(storage: Storage, planIds: readonly string[]): void {
 // watch, so entries stay until imported or IMPORT_KEEP_DAYS past their date
 function recordSent(
   storage: Storage,
+  plan: Plan,
   today: IsoDate,
   scheduled: readonly ScheduledWorkout[],
   workouts: readonly WatchWorkout[],
@@ -79,7 +81,9 @@ function recordSent(
   for (const { sessionId, planId } of scheduled) {
     const workout = workouts.find((w) => w.sessionId === sessionId);
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    sent[planId] = { sessionId, workout };
+    const session = findSession(plan, sessionId);
+    if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
+    sent[planId] = { sessionId, plannedId: plannedId(session), workout };
   }
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }
@@ -105,7 +109,7 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin.replaceAll({ workouts }).then(
       ({ scheduled }) => {
-        recordSent(storage, today, scheduled, workouts);
+        recordSent(storage, plan, today, scheduled, workouts);
         return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
       },
       (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),

@@ -2,7 +2,9 @@ import {
   countsForPaceCheck,
   logFor,
   logSession,
+  moveSession,
   pacedReps,
+  plannedId,
   paceCheck,
   watchWorkout,
 } from '@openrun/engine';
@@ -69,6 +71,8 @@ function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
 }
 
 type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
+  // An entry stored before sent entries carried the planned id
+  legacy: boolean;
   workout: WatchWorkout;
   date: IsoDate;
   end: string;
@@ -99,10 +103,16 @@ function setup(start: Plan = plan) {
     // Sends each run's workout under its plan ids and has the watch find it
     finds(...list: Run[]) {
       const sent: Record<string, unknown> = JSON.parse(storage.getItem(SENT_KEY) ?? '{}');
-      found = list.map(({ session, workoutId, planIds, ...run }) => {
+      found = list.map(({ session, workoutId, planIds, legacy, ...run }) => {
         const workout = run.workout ?? watchWorkout(session, 'outdoor');
         const ids = planIds ?? [`plan-${workoutId}`];
-        for (const id of ids) sent[id] = { sessionId: session.id, workout };
+        for (const id of ids) {
+          sent[id] = {
+            sessionId: session.id,
+            ...(legacy !== true && { plannedId: plannedId(session) }),
+            workout,
+          };
+        }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
         return {
           workoutId,
@@ -159,6 +169,51 @@ const handLogged = (p: Plan, ...logs: SessionLog[]) =>
   logs.reduce((acc, l) => logSession(acc, l, TODAY), p);
 
 describe('importPass', () => {
+  it('logs both runs of a swapped pair found in one pass on their own sessions', async () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    for (const order of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const t = setup();
+      const [x, y] = order;
+      const other = (s: RunSession) => (s === a ? b : a);
+      t.finds(
+        { session: x, workoutId: `w-${x.id}`, date: other(x).date },
+        { session: y, workoutId: `w-${y.id}`, date: other(y).date },
+      );
+      const result = await t.pass();
+      expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+      const dates = result.state.fromWatch.map((f) => f.date).sort();
+      expect(dates).toEqual([a.date, b.date].sort());
+      expect(result.state.fromWatch).toHaveLength(2);
+    }
+  });
+
+  it('logs a legacy sent entry on the session now at its recorded id', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', legacy: true });
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done' });
+  });
+
+  it('logs a legacy sent entry of a session moved before sending on that same session', async () => {
+    const early = addDays(midweek.date, -1) as IsoDate;
+    const moved = moveSession(plan, midweek.id, early).proposed;
+    const session = moved.weeks
+      .flatMap((w) => w.sessions)
+      .find(
+        (s): s is RunSession => s.kind === 'run' && s.date === early && plannedId(s) === midweek.id,
+      );
+    if (!session) throw new Error('expected the moved session');
+    const t = setup(moved);
+    t.finds({ session, workoutId: 'w1', date: early, legacy: true });
+    const result = await t.pass();
+    expect(logFor(result.plan, session.id)).toMatchObject({ date: early, status: 'done' });
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged-'))).toEqual([]);
+  });
+
   it('logs a found run and reports its workout and plan id as handled', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', effort: 6, planIds: ['p1', 'p2'] });
