@@ -28,7 +28,20 @@ async function importRun(planned: RunSession, end: string) {
   ]);
   const plugin = {
     foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
-      runs: [{ workoutId: 'w1', planId: 'p1', end, steps: [] }],
+      runs: [
+        {
+          workoutId: 'w1',
+          planId: 'p1',
+          start: end,
+          end,
+          indoor: false,
+          distanceM: 0,
+          movingS: 0,
+          elapsedS: 0,
+          steps: [],
+          track: [],
+        },
+      ],
       failed: 0,
       unreadable: [],
     })),

@@ -81,6 +81,16 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
   offsetKph: number;
 }>;
 
+// The fields the import does not read yet
+const trackless = {
+  start: '2026-01-01T00:00:00Z',
+  indoor: false,
+  distanceM: 0,
+  movingS: 0,
+  elapsedS: 0,
+  track: [],
+};
+
 function setup(start: Plan = plan) {
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
@@ -120,6 +130,7 @@ function setup(start: Plan = plan) {
         }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
         return {
+          ...trackless,
           workoutId,
           planId: ids[0] ?? '',
           end: run.end ?? endOn(run.date ?? session.date),
@@ -128,6 +139,10 @@ function setup(start: Plan = plan) {
         };
       });
       storage.setItem(SENT_KEY, JSON.stringify(sent));
+    },
+    // A run started in the Workout app: no plan id and no sent entry
+    findsUnplanned(workoutId: string, end: string) {
+      found = [{ ...trackless, workoutId, end, steps: [] }];
     },
     findNothing() {
       found = [];
@@ -504,6 +519,15 @@ describe('importPass', () => {
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.notices).toEqual([unlogged('w1', TODAY)]);
     expect(logFor(result.plan, first.id)).toBeUndefined();
+  });
+
+  it('a run without a plan id is acknowledged and logs nothing', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date));
+    const result = await t.pass();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.plan).toBe(plan);
   });
 
   it('a changed nested field in the log ends Watch ownership', async () => {

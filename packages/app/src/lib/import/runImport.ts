@@ -87,6 +87,11 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
   }
   for (const run of runs) {
+    // A run started in the Workout app has no planned session to log
+    if (run.planId === undefined) {
+      handledWorkoutIds.push(run.workoutId);
+      continue;
+    }
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
