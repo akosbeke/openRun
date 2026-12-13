@@ -115,7 +115,12 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       result = importRun(
         plan,
         { plannedId: entry.plannedId, workout: entry.workout },
-        { date, steps: run.steps, ...(run.effort !== undefined && { effort: run.effort }) },
+        {
+          runId: run.workoutId,
+          date,
+          steps: run.steps,
+          ...(run.effort !== undefined && { effort: run.effort }),
+        },
         today,
       );
     } catch (e) {

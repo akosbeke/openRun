@@ -35,6 +35,7 @@ export {
   pruneLog,
   readableLog,
   runByPlannedId,
+  unlinkRun,
 } from './log.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';

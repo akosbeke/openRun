@@ -356,6 +356,7 @@ export interface SessionLog {
   readonly where?: 'treadmill' | 'outdoors'; // only when done
   readonly effort?: number; // RPE 1-10
   readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
+  readonly runId?: string; // the recorded run behind a done log
 }
 export interface PacedRep {
   readonly goal: StepGoal;
@@ -469,6 +470,7 @@ export interface SentWorkout {
 
 // date is the local date the run ended
 export interface FoundRun {
+  readonly runId: string;
   readonly date: IsoDate;
   readonly steps: readonly RecordedStep[];
   readonly effort?: number;

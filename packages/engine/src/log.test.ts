@@ -17,6 +17,7 @@ import {
   pruneLog,
   readableLog,
   runByPlannedId,
+  unlinkRun,
 } from './log.js';
 import { moveSession, plannedId, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
@@ -117,6 +118,11 @@ describe('logSession', () => {
     expect(logFor(second, run.id)).toEqual(treadmill(run, { effort: 8 }));
   });
 
+  it('keeps the run id of a done log', () => {
+    const entry: SessionLog = { ...treadmill(run), where: 'outdoors', runId: 'W1' };
+    expect(logFor(logSession(plan, entry, run.date), run.id)?.runId).toBe('W1');
+  });
+
   it('logSession stores outdoor rep speeds without an effort', () => {
     const entry: SessionLog = {
       sessionId: run.id,
@@ -197,6 +203,8 @@ describe('logSession', () => {
         'entry.repKph',
         easy.date,
       ));
+    it('a run id on a skipped log', () => reject({ ...skipped(run), runId: 'W1' }, 'entry.runId'));
+    it('an empty run id', () => reject({ ...outdoors, runId: '' }, 'entry.runId'));
     it('skipReason on a done log', () =>
       reject({ ...outdoors, skipReason: 'ill' }, 'entry.skipReason'));
     it('a skipped log without a reason', () =>
@@ -660,5 +668,23 @@ describe('readableLog', () => {
 
   it('treats a log that is not an array as one unreadable entry', () => {
     expect(readableLog(withRaw({ sessionId: run.id }))).toEqual({ plan, dropped: 1 });
+  });
+});
+
+describe('unlinkRun', () => {
+  const linked = logSession(
+    plan,
+    { sessionId: easy.id, date: easy.date, status: 'done', runId: 'W1' },
+    easy.date,
+  );
+
+  it('removes the run id and keeps the log done', () => {
+    const entry = logFor(unlinkRun(linked, 'W1'), easy.id);
+    expect(entry?.status).toBe('done');
+    expect(entry).not.toHaveProperty('runId');
+  });
+
+  it('returns the same plan when no log has the run', () => {
+    expect(unlinkRun(linked, 'W2')).toBe(linked);
   });
 });

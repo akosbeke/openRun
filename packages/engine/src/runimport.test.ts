@@ -36,6 +36,7 @@ function recorded(session: RunSession): FoundRun['steps'] {
 }
 
 const found = (session: RunSession, over: Partial<FoundRun> = {}): FoundRun => ({
+  runId: 'W1',
   date: session.date,
   steps: recorded(session),
   ...over,
@@ -61,7 +62,15 @@ describe('importRun', () => {
       where: 'outdoors',
       effort: 7,
       repKph: match.repKph,
+      runId: run.runId,
     });
+  });
+
+  it('writes the run id into the log it creates', () => {
+    const run = found(quality);
+    const result = importRun(plan, sentOf(quality), run, today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(logFor(result.plan, quality.id)?.runId).toBe(run.runId);
   });
 
   it('logs a matching run without effort when the watch has no rating', () => {
@@ -82,6 +91,7 @@ describe('importRun', () => {
       status: 'done',
       where: 'outdoors',
       effort: 6,
+      runId: 'W1',
     });
   });
 
@@ -94,6 +104,7 @@ describe('importRun', () => {
       date: quality.date,
       status: 'done',
       where: 'outdoors',
+      runId: 'W1',
     });
   });
 
@@ -105,6 +116,7 @@ describe('importRun', () => {
       date: easy.date,
       status: 'done',
       where: 'outdoors',
+      runId: 'W1',
     });
   });
 

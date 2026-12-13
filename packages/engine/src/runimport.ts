@@ -43,6 +43,7 @@ export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: I
     date,
     status: 'done',
     where: 'outdoors',
+    runId: run.runId,
     ...(run.effort !== undefined && { effort: run.effort }),
     ...(match && 'repKph' in match && { repKph: match.repKph }),
   };
