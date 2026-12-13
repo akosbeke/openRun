@@ -103,6 +103,14 @@ describe('skipSuggestion', () => {
     expect(skipSuggestion(skip(dismissed, TUE, 'noTime', today), today)).toBeUndefined();
   });
 
+  it('a newer body skip suggests again after an older one was dismissed', () => {
+    const dismissed = dismissSkipSuggestion(skip(plan, TUE, 'tiredOrSore', THU), THU);
+    expect(skipSuggestion(skip(dismissed, THU, 'ill', THU), THU)).toMatchObject({
+      sessionId: runOn(plan, THU),
+      kind: 'away',
+    });
+  });
+
   it('an easing recorded over today but ending before the prefill start hides the suggestion', () => {
     const eased = easeOff(plan, { start: TUE, days: 3 }, TUE).proposed;
     expect(skipSuggestion(skip(eased, THU, 'ill', THU), THU)).toBeUndefined();

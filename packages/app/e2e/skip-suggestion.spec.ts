@@ -4,7 +4,6 @@ import { createRacePlan } from './helpers';
 
 type Run = { id: string; date: string };
 
-// The first run session of the stored plan
 async function firstRun(page: Page): Promise<Run> {
   return page.evaluate(() => {
     const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
@@ -14,7 +13,6 @@ async function firstRun(page: Page): Promise<Run> {
   });
 }
 
-// Logs the run as skipped and opens Today on that day
 async function skipRun(page: Page, run: Run, reason: string) {
   await page.clock.setFixedTime(new Date(`${run.date}T12:00:00`));
   await page.goto(`/#/workout/${encodeURIComponent(run.id)}?date=${run.date}`);
