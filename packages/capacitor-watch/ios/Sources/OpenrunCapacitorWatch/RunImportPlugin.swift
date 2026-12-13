@@ -217,9 +217,15 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 } catch where isLocked(error) {
                     throw error
                 } catch {
-                    // A failed track read must not hold back the run.
                     NSLog("RunImport: track of workout \(workout.uuid) not read: \(error.localizedDescription)")
-                    run["track"] = [JSObject]()
+                    switch failedLookupDecision(workoutEnd: workout.endDate, now: Date()) {
+                    case .retry:
+                        // Not acked, so the workout is tried again on a later pass.
+                        failed += 1
+                        continue
+                    case .giveUp:
+                        run["track"] = [JSObject]()
+                    }
                 }
                 do {
                     if let effort = try await Self.effort(of: workout.uuid) {
