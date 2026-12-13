@@ -36,3 +36,13 @@ it('describes a Workout-app run without a plan id, with its track', () => {
     birthDate?: string;
   }>();
 });
+
+it('reports deleted workouts with an anchor the app confirms', () => {
+  expectTypeOf<RunImportPlugin['deletedRuns']>().returns.resolves.toEqualTypeOf<{
+    workoutIds: string[];
+    anchor: string;
+  }>();
+  expectTypeOf<RunImportPlugin['confirmDeleted']>().parameters.toEqualTypeOf<
+    [{ anchor: string }]
+  >();
+});

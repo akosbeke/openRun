@@ -18,6 +18,8 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "markHandled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deletedRuns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "confirmDeleted", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "efforts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "birthDate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notify", returnType: CAPPluginReturnPromise),
@@ -247,6 +249,50 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             try RunImportStore.shared.markHandled(
                 Dictionary(uniqueKeysWithValues: ids.map { ($0.uuidString, ends[$0] ?? now) }), now: now)
             return [:]
+        }
+    }
+
+    // Deletions come only from HealthKit's deleted objects, never from a workout missing from a
+    // read: a denied read returns nothing. The anchor is stored only once the app confirms it
+    // removed the runs, so a pass that fails half way is reported again.
+    @objc func deletedRuns(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            let result = try await HKAnchoredObjectQueryDescriptor(
+                predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))],
+                anchor: try Self.storedDeletionAnchor()
+            ).result(for: Self.healthStore)
+            let anchor = try NSKeyedArchiver.archivedData(withRootObject: result.newAnchor, requiringSecureCoding: true)
+            return [
+                "workoutIds": result.deletedObjects.map { $0.uuid.uuidString },
+                "anchor": anchor.base64EncodedString()
+            ]
+        }
+    }
+
+    @objc func confirmDeleted(_ call: CAPPluginCall) {
+        guard let anchor = call.getString("anchor").flatMap({ Data(base64Encoded: $0) }),
+              (try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: anchor)) != nil
+        else {
+            return call.reject("anchor must be an anchor returned by deletedRuns", "failed")
+        }
+        run(call, needsHealth: true) {
+            try RunImportStore.shared.setDeletionAnchor(anchor)
+            return [:]
+        }
+    }
+
+    // An undecodable stored anchor starts over: the first query reports no deletions.
+    private static func storedDeletionAnchor() throws -> HKQueryAnchor? {
+        guard let data = try RunImportStore.shared.deletionAnchor() else { return nil }
+        do {
+            guard let anchor = try NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data) else {
+                NSLog("RunImport: stored deletion anchor not decoded; starting over")
+                return nil
+            }
+            return anchor
+        } catch {
+            NSLog("RunImport: stored deletion anchor not decoded; starting over: \(error.localizedDescription)")
+            return nil
         }
     }
 

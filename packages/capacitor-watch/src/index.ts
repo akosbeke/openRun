@@ -63,6 +63,11 @@ export interface RunImportPlugin {
     unreadable: { workoutId: string; end: string }[];
   }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
+  // Running workouts deleted from Health since the last confirmed anchor; pass the anchor to
+  // confirmDeleted once those runs are removed, or they are reported again
+  deletedRuns(): Promise<{ workoutIds: string[]; anchor: string }>;
+  // Rejects when the anchor did not come from deletedRuns
+  confirmDeleted(options: { anchor: string }): Promise<void>;
   efforts(options: {
     workoutIds: string[];
   }): Promise<{ efforts: { workoutId: string; effort?: number }[] }>;

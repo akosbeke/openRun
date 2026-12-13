@@ -2,14 +2,16 @@ import Foundation
 
 let importKeepDays = 14
 
-// Run import bookkeeping kept natively: the on/off switch and the workouts the web app handled,
-// each with its end date so it can be dropped once outside the import window.
+// Run import bookkeeping kept natively: the on/off switch, the workouts the web app handled,
+// each with its end date so it can be dropped once outside the import window, and the
+// HealthKit anchor up to which the app has removed deleted workouts.
 final class RunImportStore {
     private struct State: Codable {
         var enabled = true
         var handled: [String: Date] = [:]
         // Set when a broken file was replaced: workouts that ended earlier count as handled.
         var handledBefore: Date?
+        var deletionAnchor: Data?
     }
 
     let file: URL
@@ -49,6 +51,18 @@ final class RunImportStore {
 
     func handledBefore() throws -> Date? {
         try locked { try read().handledBefore }
+    }
+
+    func deletionAnchor() throws -> Data? {
+        try locked { try read().deletionAnchor }
+    }
+
+    func setDeletionAnchor(_ anchor: Data) throws {
+        try locked {
+            var state = try read()
+            state.deletionAnchor = anchor
+            try write(state)
+        }
     }
 
     func markHandled(_ ended: [String: Date], now: Date = Date()) throws {
