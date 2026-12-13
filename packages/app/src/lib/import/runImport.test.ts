@@ -652,7 +652,8 @@ describe('importPass', () => {
     const t = setup(handLogged(plan, hand));
     t.finds({ session: easy, workoutId: 'w1', effort: 7 });
     const result = await t.pass();
-    expect(logFor(result.plan, easy.id)).toEqual(hand);
+    // Linked to its run, with no effort filled in
+    expect(logFor(result.plan, easy.id)).toEqual({ ...hand, runId: 'w1' });
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.state.fromWatch).toEqual([]);
     expect(result.notices).toEqual([]);
@@ -931,8 +932,35 @@ describe('importPass run records', () => {
     const t = setup(handLogged(plan, fastLog(first)));
     t.finds({ session: first, workoutId: 'w1' });
     const result = await t.pass();
-    expect(result.plan).toBe(t.plan);
     expect(result.records[0]?.planned).toEqual(plannedSnapshot(first, fastLog(first)));
+  });
+
+  it('links an already logged run to its record', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toEqual({ ...fastLog(first), runId: 'w1' });
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('never relinks a log that already names another run', async () => {
+    const start = handLogged(plan, { ...fastLog(first), runId: 'w0' });
+    const t = setup(start);
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(result.plan).toBe(start);
+    expect(logFor(result.plan, first.id)?.runId).toBe('w0');
+  });
+
+  it('links no log to a run whose record could not be kept', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const start = handLogged(plan, fastLog(first));
+    const t = setup(start);
+    t.finds({ session: first, workoutId: 'w1', native: { start: '2099-01-01T00:00:00Z' } });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records).toEqual([]);
+    expect(logFor(result.plan, first.id)?.runId).toBeUndefined();
   });
 
   it('acknowledges a run whose record is invalid without a record', async () => {

@@ -169,9 +169,11 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const handledWorkoutIds: string[] = [];
   const handledPlanIds = new Set<string>();
   const records: RunRecord[] = [];
+  // Reports whether a record was made
   const record = (run: NativeFoundRun, date: IsoDate, planned?: RunPlanned) => {
     const made = recordOf(run, date, planned);
     if (made !== undefined) records.push(made);
+    return made !== undefined;
   };
   const imported: { sessionId: string; date: IsoDate }[] = [];
   const newTreadmill: { sessionId: string; date: IsoDate }[] = [];
@@ -250,7 +252,23 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (session === undefined) {
         throw new ImportInvariantError(`No run ${entry.plannedId} for an already logged run`);
       }
-      record(run, date, plannedSnapshot(session, logFor(plan, session.id)));
+      const log = logFor(plan, session.id);
+      const kept = record(run, date, plannedSnapshot(session, log));
+      // A log written by hand, or before records, gets its run so the run can be opened
+      if (kept && log?.status === 'done' && log.runId === undefined) {
+        try {
+          plan = logSession(
+            plan,
+            { ...log, runId: run.workoutId },
+            log.date > today ? log.date : today,
+          );
+        } catch (e) {
+          if (!(e instanceof InvalidRequestError)) throw e;
+          console.warn(
+            `Leaving the log of ${session.id} unlinked from ${run.workoutId}: ${e.message}`,
+          );
+        }
+      }
     }
     if (result.kind === 'logged') {
       const { sessionId } = result;
