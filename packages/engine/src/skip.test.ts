@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goAway } from './adjust.js';
+import { easeOff, goAway } from './adjust.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
@@ -102,6 +102,20 @@ describe('skipSuggestion', () => {
     const applied = goAway(skipped, suggestion.trip, TUE).proposed;
     expect(skipSuggestion(applied, TUE)).toBeUndefined();
     expect(skipSuggestion(skipped, TUE)).toEqual(suggestion);
+  });
+
+  it('applying the trip suggested by an ill skip of today’s run hides the suggestion', () => {
+    const skipped = skip(plan, THU, 'ill', THU);
+    const suggestion = skipSuggestion(skipped, THU);
+    if (suggestion?.kind !== 'away') throw new Error('expected an away suggestion');
+    expect(skipSuggestion(goAway(skipped, suggestion.trip, THU).proposed, THU)).toBeUndefined();
+  });
+
+  it('applying the easing suggested by a tired or sore skip of today’s run hides the suggestion', () => {
+    const skipped = skip(plan, THU, 'tiredOrSore', THU);
+    const suggestion = skipSuggestion(skipped, THU);
+    if (suggestion?.kind !== 'easing') throw new Error('expected an easing suggestion');
+    expect(skipSuggestion(easeOff(skipped, suggestion.window, THU).proposed, THU)).toBeUndefined();
   });
 
   it('an ill skip whose trip would include race day suggests nothing', () => {

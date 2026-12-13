@@ -10,11 +10,14 @@ const BODY_REASONS: readonly SkipReason[] = ['ill', 'injured', 'tiredOrSore'];
 const isBodySkip = (l: SessionLog): l is SessionLog & { skipReason: BodyReason } =>
   l.status === 'skipped' && l.skipReason !== undefined && BODY_REASONS.includes(l.skipReason);
 
-function adjusted(plan: Plan, today: IsoDate): boolean {
+// A recorded trip (with its return ramp) or easing covers one of the days
+function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
   return (plan.adjustments ?? []).some((r) =>
-    r.kind === 'away'
-      ? r.trip.start <= today && today <= tripReach(plan, r.trip)
-      : r.kind === 'easing' && r.window.start <= today && today <= easingEnd(r.window),
+    days.some((d) =>
+      r.kind === 'away'
+        ? r.trip.start <= d && d <= tripReach(plan, r.trip)
+        : r.kind === 'easing' && r.window.start <= d && d <= easingEnd(r.window),
+    ),
   );
 }
 
@@ -32,10 +35,11 @@ export function skipSuggestion(plan: Plan, today: IsoDate): SkipSuggestion | und
   if (dismissed?.sessionId === skipped.sessionId && dismissed.reason === skipped.skipReason) {
     return undefined;
   }
-  if (adjusted(plan, today)) return undefined;
-
   const dayAfter = addDays(skipped.date, 1);
   const start = dayAfter > today ? dayAfter : today;
+  // Once the change is applied it covers today or the prefill's start
+  if (adjusted(plan, [today, start])) return undefined;
+
   const { sessionId, skipReason: reason } = skipped;
   const suggestion: SkipSuggestion =
     reason === 'tiredOrSore'
