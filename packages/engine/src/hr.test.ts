@@ -153,6 +153,22 @@ describe('setting edits', () => {
     expect(setZoneLimits(set, undefined)).toEqual({ maxHr: 190 });
   });
 
+  it('setBirthDate drops edited limits when the max comes from age', () => {
+    const limits = [120, 150, 170, 180] as const;
+    expect(setBirthDate({ birthDate: '1990-06-15', limits }, '1985-01-01', today)).toEqual({
+      birthDate: '1985-01-01',
+    });
+  });
+
+  it('setBirthDate keeps edited limits when the max is set', () => {
+    const limits = [120, 150, 170, 180] as const;
+    expect(setBirthDate({ maxHr: 190, limits }, '1985-01-01', today)).toEqual({
+      maxHr: 190,
+      birthDate: '1985-01-01',
+      limits,
+    });
+  });
+
   it('setBirthDate checks the age', () => {
     expect(setBirthDate({}, '1990-06-15', today)).toEqual({ birthDate: '1990-06-15' });
     expect(() => setBirthDate({}, '2026-01-01', today)).toThrow(InvalidRequestError);

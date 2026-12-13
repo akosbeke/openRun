@@ -173,5 +173,7 @@ export function setBirthDate(
   birthDate: IsoDate | undefined,
   today: IsoDate,
 ): HrSetting {
-  return checkSetting({ ...setting, birthDate }, today);
+  // An age-derived max moves with the birth date, so edited limits would go stale.
+  const limits = setting.maxHr === undefined ? undefined : setting.limits;
+  return checkSetting({ ...setting, birthDate, limits }, today);
 }
