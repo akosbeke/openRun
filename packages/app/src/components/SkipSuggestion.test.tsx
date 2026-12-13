@@ -43,14 +43,13 @@ describe('SkipSuggestion', () => {
 
   it('offers easing after a tired or sore skip and opens the sheet prefilled', () => {
     const plan = skipped('tiredOrSore');
-    const run = sessionsOn(plan, THU).find((s) => s.kind === 'run');
     const { propose } = show(plan);
-    expect(screen.getByText(`Skipped Thursday’s ${run?.name} · tired or sore`)).toBeTruthy();
+    expect(screen.getByText('Skipped Thursday’s Continuous tempo · tired or sore')).toBeTruthy();
     expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ease off' }));
     expect(screen.getByRole('heading', { name: 'Not feeling 100%' })).toBeTruthy();
     expect((screen.getByLabelText('Starting') as HTMLInputElement).value).toBe('2026-12-11');
-    expect(screen.getByText('5')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('5');
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
     expect(propose).toHaveBeenCalledWith(
       easeOff(plan, { start: '2026-12-11', days: 5 }, THU),
@@ -79,6 +78,6 @@ describe('SkipSuggestion', () => {
     const { update } = show(plan);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(update).toHaveBeenCalledWith(dismissSkipSuggestion(plan, THU));
-    expect(skipSuggestion(plan, THU)).toBeDefined();
+    expect(skipSuggestion(update.mock.calls[0][0], THU)).toBeUndefined();
   });
 });

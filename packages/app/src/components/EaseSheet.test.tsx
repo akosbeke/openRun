@@ -32,12 +32,12 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 describe('EaseSheet', () => {
   it('starts from the given window and proposes exactly that window', () => {
-    const window: EaseWindow = { start: '2026-12-14', days: 7 };
-    const { propose } = show(window);
+    const ease: EaseWindow = { start: '2026-12-14', days: 7 };
+    const { propose } = show(ease);
     expect((screen.getByLabelText('Starting') as HTMLInputElement).value).toBe('2026-12-14');
     expect(days()).toBe('7');
     press('Preview change');
-    expect(easeOff).toHaveBeenLastCalledWith(fixturePlans.benchmark, window, TODAY);
+    expect(easeOff).toHaveBeenLastCalledWith(fixturePlans.benchmark, ease, TODAY);
     expect(propose).toHaveBeenCalledOnce();
   });
 

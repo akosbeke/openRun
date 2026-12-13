@@ -61,7 +61,7 @@ test.describe('skip suggestion', () => {
     await expect(card).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('.today-day')).toBeVisible();
     await expect(page.locator('.pace-suggestion')).toHaveCount(0);
   });
 });
