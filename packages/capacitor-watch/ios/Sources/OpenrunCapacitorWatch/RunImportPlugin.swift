@@ -30,44 +30,50 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let readTypes: Set<HKObjectType> = [.workoutType(), effortType]
     private static let notificationRelay = NotificationRelay()
 
-    // Main-queue state: the observer queries and events raised before the plugin loaded.
-    private static var observers: [HKObserverQuery] = []
+    // Main-queue state: the observer queries by type and events raised before the plugin loaded.
+    private static var observers: [String: HKObserverQuery] = [:]
     private static weak var loaded: RunImportPlugin?
     private static var unsent: [(event: String, data: JSObject)] = []
 
-    // Call on every launch from didFinishLaunching (Apple's rule for background delivery). A query
-    // made before HealthKit authorization silently returns nothing, so it waits for that.
+    // Call on every launch from didFinishLaunching: background delivery needs the observer
+    // queries registered before launch finishes, so they are registered right here.
     public static func startObserving() {
         UNUserNotificationCenter.current().delegate = notificationRelay
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        Task {
-            do {
-                guard try RunImportStore.shared.enabled(),
-                      try await healthStore.statusForAuthorizationRequest(toShare: [], read: readTypes) == .unnecessary
-                else { return }
-            } catch {
-                return CAPLog.print("RunImport: could not start observing: \(error.localizedDescription)")
-            }
-            await MainActor.run { observe() }
+        if Thread.isMainThread {
+            observe()
+        } else {
+            DispatchQueue.main.async { observe() }
         }
     }
 
     private static func observe() {
-        guard observers.isEmpty else { return }
-        for type in observedTypes {
-            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+        do {
+            guard try RunImportStore.shared.enabled() else { return }
+        } catch {
+            return NSLog("RunImport: could not read the import switch: \(error.localizedDescription)")
+        }
+        for type in observedTypes where observers[type.identifier] == nil {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { query, completion, error in
                 if let error {
-                    CAPLog.print("RunImport: observer for \(type.identifier) failed: \(error.localizedDescription)")
-                    return completion()
+                    // Before authorization the query fails; drop it so authorizing registers it again.
+                    NSLog("RunImport: observer for \(type.identifier) failed: \(error.localizedDescription)")
+                    completion()
+                    return DispatchQueue.main.async {
+                        if observers[type.identifier] === query {
+                            healthStore.stop(query)
+                            observers[type.identifier] = nil
+                        }
+                    }
                 }
                 gate.add(completion)
                 emit("runsChanged", [:])
             }
-            observers.append(query)
+            observers[type.identifier] = query
             healthStore.execute(query)
             healthStore.enableBackgroundDelivery(for: type, frequency: .immediate) { _, error in
                 if let error {
-                    CAPLog.print("RunImport: background delivery for \(type.identifier) failed: \(error.localizedDescription)")
+                    NSLog("RunImport: background delivery for \(type.identifier) failed: \(error.localizedDescription)")
                 }
             }
         }
@@ -75,8 +81,8 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func stopObserving() async throws {
         await MainActor.run {
-            observers.forEach { healthStore.stop($0) }
-            observers = []
+            observers.values.forEach { healthStore.stop($0) }
+            observers = [:]
         }
         gate.finishAll()
         for type in observedTypes {
@@ -152,8 +158,13 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                     "end": ISO8601DateFormatter().string(from: workout.endDate),
                     "steps": Self.steps(of: workout)
                 ]
-                if let effort = try await Self.effort(of: workout.uuid) {
-                    run["effort"] = effort
+                do {
+                    if let effort = try await Self.effort(of: workout.uuid) {
+                        run["effort"] = effort
+                    }
+                } catch {
+                    // A failed rating lookup must not hold back the run.
+                    NSLog("RunImport: effort of workout \(workout.uuid) not read: \(error.localizedDescription)")
                 }
                 runs.append(run)
             }
@@ -259,7 +270,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return try recordedSteps(samples, pauses: pauses(of: workout))
                 .map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
         } catch {
-            CAPLog.print("RunImport: steps of workout \(workout.uuid) not read: \(error)")
+            NSLog("RunImport: steps of workout \(workout.uuid) not read: \(error)")
             return []
         }
     }

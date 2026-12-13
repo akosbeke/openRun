@@ -36,4 +36,9 @@ final class RunImportStoreTests: XCTestCase {
         try store.setEnabled(false)
         XCTAssertEqual(try store.handledIds(), ["a"])
     }
+
+    func testSharedStoreLivesOutsideTheWebStorageFolder() {
+        let path = RunImportStore.shared.file.path
+        XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)
+    }
 }

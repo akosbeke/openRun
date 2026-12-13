@@ -10,11 +10,12 @@ final class RunImportStore {
         var handled: [String: Date] = [:]
     }
 
+    // Not Library/openrun: the web app loads every file in that folder as its own storage.
     static let shared = RunImportStore(
         directory: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("openrun", isDirectory: true))
+            .appendingPathComponent("openrun-native", isDirectory: true))
 
-    private let file: URL
+    let file: URL
     private let lock = NSLock()
 
     init(directory: URL) {
