@@ -41,4 +41,77 @@ final class RunImportStoreTests: XCTestCase {
         let path = RunImportStore.shared.file.path
         XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)
     }
+
+    private func writeFile(_ text: String) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: directory.appendingPathComponent("run-import.json"))
+    }
+
+    func testACorruptFileIsMovedAsideAndTheImportStaysOn() throws {
+        try writeFile("not json")
+        let store = RunImportStore(directory: directory, now: { t0 })
+        XCTAssertTrue(try store.enabled())
+        let aside = try String(contentsOf: directory.appendingPathComponent("run-import.corrupt.json"), encoding: .utf8)
+        XCTAssertEqual(aside, "not json")
+        XCTAssertTrue(try RunImportStore(directory: directory).enabled())
+    }
+
+    func testACorruptFileReplacesAnOlderOneMovedAside() throws {
+        try writeFile("older")
+        _ = try RunImportStore(directory: directory).enabled()
+        try writeFile("newer")
+        _ = try RunImportStore(directory: directory).enabled()
+        let aside = try String(contentsOf: directory.appendingPathComponent("run-import.corrupt.json"), encoding: .utf8)
+        XCTAssertEqual(aside, "newer")
+    }
+
+    func testWorkoutsEndingBeforeTheRecoveryCountAsHandled() throws {
+        try writeFile("{")
+        XCTAssertEqual(try RunImportStore(directory: directory, now: { t0 }).handledBefore(), t0)
+        XCTAssertEqual(try RunImportStore(directory: directory).handledBefore(), t0)
+    }
+
+    func testRecoveryIsReportedOnce() throws {
+        try writeFile("{\"enabled\": 1}")
+        var reported: [Date] = []
+        let store = RunImportStore(directory: directory, now: { t0 }, onRecover: { reported.append($0) })
+        XCTAssertTrue(try store.enabled())
+        XCTAssertEqual(try store.handledIds(), [])
+        XCTAssertEqual(reported, [t0])
+    }
+
+    func testRecoveryReportMayUseTheStore() throws {
+        try writeFile("{")
+        var store: RunImportStore!
+        var enabledWhenReported: Bool?
+        store = RunImportStore(directory: directory, now: { t0 }, onRecover: { _ in
+            enabledWhenReported = try? store.enabled()
+        })
+        _ = try store.enabled()
+        XCTAssertEqual(enabledWhenReported, true)
+    }
+
+    func testAnExistingFileWithoutHandledBeforeStillLoads() throws {
+        try writeFile("{\"enabled\": false, \"handled\": {\"a\": \"2001-09-09T01:46:40Z\"}}")
+        var reported = false
+        let store = RunImportStore(directory: directory, onRecover: { _ in reported = true })
+        XCTAssertFalse(try store.enabled())
+        XCTAssertEqual(try store.handledIds(), ["a"])
+        XCTAssertNil(try store.handledBefore())
+        XCTAssertFalse(reported)
+    }
+
+    func testAnUnreadableFileStillThrows() throws {
+        try FileManager.default.createDirectory(
+            at: directory.appendingPathComponent("run-import.json"), withIntermediateDirectories: true)
+        XCTAssertThrowsError(try RunImportStore(directory: directory).enabled())
+    }
+
+    func testRecoveryNoticeNamesTheTimeAndDay() {
+        // 2026-12-13 13:02 UTC is 14:02 in Berlin.
+        let notice = recoveryNotice(
+            before: Date(timeIntervalSince1970: 1_797_166_920), timeZone: TimeZone(identifier: "Europe/Berlin")!)
+        XCTAssertEqual(notice.title, "Check your run log")
+        XCTAssertEqual(notice.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
+    }
 }

@@ -139,6 +139,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         run(call, needsHealth: true) {
             guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject]()] }
             let handled = try RunImportStore.shared.handledIds()
+            let handledBefore = try RunImportStore.shared.handledBefore()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForSamples(withStart: cutoff, end: nil),
@@ -150,6 +151,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
             var runs: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
+                if let handledBefore, workout.endDate < handledBefore { continue }
                 // A workout not started from a scheduled plan throws (WorkoutKit ImportError).
                 guard let plan = try? await workout.workoutPlan else { continue }
                 var run: JSObject = [
@@ -210,15 +212,20 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("id, title, body and route must be strings", "failed")
         }
         run(call) {
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
-            content.userInfo = ["route": route]
             try await UNUserNotificationCenter.current()
-                .add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+                .add(Self.notification(id: id, title: title, body: body, route: route))
             return [:]
         }
+    }
+
+    // A tap opens the route in the web app.
+    fileprivate static func notification(id: String, title: String, body: String, route: String) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.userInfo = ["route": route]
+        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
     }
 
     @objc func finished(_ call: CAPPluginCall) {
@@ -316,6 +323,36 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             healthStore.execute(query)
         }
     }
+}
+
+extension RunImportStore {
+    // Not Library/openrun: the web app loads every file in that folder as its own storage.
+    static let shared = RunImportStore(
+        directory: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("openrun-native", isDirectory: true),
+        onRecover: { before in
+            NSLog("RunImport: the import state file was unreadable; moved aside and started over")
+            let notice = recoveryNotice(before: before, timeZone: .current)
+            let request = RunImportPlugin.notification(
+                id: "import-recovered", title: notice.title, body: notice.body, route: "#/today")
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error {
+                    NSLog("RunImport: recovery notice not posted: \(error.localizedDescription)")
+                }
+            }
+        })
+}
+
+func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {
+    func format(_ pattern: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: before)
+    }
+    return ("Check your run log",
+            "openRun may have missed runs before \(format("HH:mm")) on \(format("EEEE d MMMM")). Check your log.")
 }
 
 private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {
