@@ -54,6 +54,48 @@ describe('importState', () => {
     expect(loadImportState(storage).treadmill).toEqual([]);
   });
 
+  it('keeps the first item per session', () => {
+    const storage = memoryStorage();
+    const entry = entryOn('s1', '2026-12-01');
+    const watch = { sessionId: 's1', date: '2026-12-01', entry };
+    storage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [
+          { ...watch, workoutId: 'w1' },
+          { ...watch, workoutId: 'w2' },
+        ],
+        treadmill: [
+          { sessionId: 's2', date: '2026-12-02', workoutId: 'a' },
+          { sessionId: 's2', date: '2026-12-02', workoutId: 'b' },
+        ],
+      }),
+    );
+    const state = loadImportState(storage);
+    expect(state.fromWatch.map((i) => i.workoutId)).toEqual(['w1']);
+    expect(state.treadmill.map((i) => i.workoutId)).toEqual(['a']);
+  });
+
+  it('drops an effort outside 1–10 or not an integer', () => {
+    const storage = memoryStorage();
+    const efforts = [0, 11, 6.5, '7', 5];
+    storage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: efforts.map((effort, i) => ({ sessionId: `s${i}`, date: '2026-12-01', effort })),
+      }),
+    );
+    expect(loadImportState(storage).treadmill.map((i) => i.effort)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      5,
+    ]);
+    expect(loadImportState(storage).treadmill).toHaveLength(5);
+  });
+
   it('loads nothing from an unreadable value and drops malformed items', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage();
@@ -69,11 +111,7 @@ describe('importState', () => {
           { sessionId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
           { sessionId: 's3', workoutId: 'w3', date: '2026-12-01' },
         ],
-        treadmill: [
-          { sessionId: 's4', date: 'soon' },
-          { sessionId: 's5', date: '2026-12-01', effort: '7' },
-          'x',
-        ],
+        treadmill: [{ sessionId: 's4', date: 'soon' }, 'x'],
       }),
     );
     expect(loadImportState(storage)).toEqual({

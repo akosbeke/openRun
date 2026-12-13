@@ -5,9 +5,10 @@ import { RunImport } from '@openrun/capacitor-watch';
 import { logFor } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { localToday } from '../dates';
+import { PLAN_KEY } from '../planStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
-import { loadImportState, saveImportState } from './importState';
+import { IMPORT_KEY, loadImportState, saveImportState } from './importState';
 import type { ImportState } from './importState';
 import { importPass } from './runImport';
 import type { PassResult } from './runImport';
@@ -63,14 +64,16 @@ export function useRunImport({ plan, enabled, save }: Options): {
       again.current = true;
       return;
     }
+    // First: a crash between the saves leaves a log the plan lacks, and the unacked run comes
+    // back and rewrites it
+    if (!saveImportState(readWriteStorage, result.state)) {
+      throw new Error('The import state was not saved');
+    }
     if (result.plan !== start || result.moved.length > 0) {
       const kept = saveRef.current(result.plan, result.moved);
       current.current = result.plan;
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
-    }
-    if (!saveImportState(readWriteStorage, result.state)) {
-      throw new Error('The import state was not saved');
     }
     // Same content keeps the same list, so the watch sync does not run again for nothing
     setTreadmill((prev) =>
@@ -78,7 +81,7 @@ export function useRunImport({ plan, enabled, save }: Options): {
         ? prev
         : result.state.treadmill,
     );
-    await flushStorage();
+    await flushStorage([PLAN_KEY, IMPORT_KEY]);
     // A notification that cannot be posted must not hold back the acknowledgement
     for (const notice of result.notices) {
       await RunImport.notify(notice).catch((e: unknown) =>

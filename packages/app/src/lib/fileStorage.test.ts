@@ -165,6 +165,34 @@ describe('file storage', () => {
     expect(files.get('k.json')).toBe('w');
   });
 
+  it("flush of given keys ignores another key's failed write", async () => {
+    const { files, backend } = fakeBackend();
+    const write = backend.write;
+    backend.write = async (name, data) => {
+      if (name === 'bad.json') throw new Error('disk full');
+      return write(name, data);
+    };
+    const storage = await createFileStorage(backend);
+    storage.setItem('bad', 'x');
+    storage.setItem('good', 'y');
+    await storage.flush(['good']);
+    expect(files.get('good.json')).toBe('y');
+    await expect(storage.flush()).rejects.toBeInstanceOf(UnsavedFilesError);
+  });
+
+  it('flush of given keys rejects when one of them failed', async () => {
+    const { backend } = fakeBackend();
+    const write = backend.write;
+    backend.write = async (name, data) => {
+      if (name === 'bad.json') throw new Error('disk full');
+      return write(name, data);
+    };
+    const storage = await createFileStorage(backend);
+    storage.setItem('bad', 'x');
+    storage.setItem('good', 'y');
+    await expect(storage.flush(['good', 'bad'])).rejects.toMatchObject({ keys: ['bad'] });
+  });
+
   it('flush rejects while storage is read-only, as no change can reach the disk', async () => {
     const { backend } = fakeBackend({ 'bad.json': 'x' });
     backend.read = async () => {

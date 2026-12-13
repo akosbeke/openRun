@@ -13,8 +13,8 @@ export interface FileStorage {
   removeItem(key: string): boolean;
   onWriteError(listener: (e: unknown) => void): () => void;
   // Resolves once every queued write has settled; rejects while a key's latest write failed
-  // or while storage is read-only
-  flush(): Promise<void>;
+  // or while storage is read-only. With keys, only those keys count.
+  flush(keys?: readonly string[]): Promise<void>;
 }
 
 export class UnsavedFilesError extends Error {
@@ -97,10 +97,12 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    async flush() {
+    async flush(keys) {
       if (readOnly) throw new ReadOnlyStorageError();
-      await Promise.all(queues.values());
-      if (failed.size > 0) throw new UnsavedFilesError([...failed]);
+      const wanted = (key: string) => keys === undefined || keys.includes(key);
+      await Promise.all([...queues].filter(([key]) => wanted(key)).map(([, queue]) => queue));
+      const unsaved = [...failed].filter(wanted);
+      if (unsaved.length > 0) throw new UnsavedFilesError(unsaved);
     },
   };
 }

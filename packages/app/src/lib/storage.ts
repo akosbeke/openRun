@@ -12,9 +12,10 @@ export function onStorageWriteError(listener: (e: unknown) => void): () => void 
   return fileStorage?.onWriteError(listener) ?? (() => undefined);
 }
 
-// Resolves once every change is on disk; web storage writes synchronously
-export function flushStorage(): Promise<void> {
-  return fileStorage?.flush() ?? Promise.resolve();
+// Resolves once every change (or only those of the given keys) is on disk; web storage writes
+// synchronously
+export function flushStorage(keys?: readonly string[]): Promise<void> {
+  return fileStorage?.flush(keys) ?? Promise.resolve();
 }
 
 const isStorageDenied = (e: unknown) =>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
+import { PLAN_KEY } from '../planStore';
 import { IMPORT_KEY } from './importState';
 import type { ImportState } from './importState';
 import type { PassResult } from './runImport';
@@ -106,6 +107,23 @@ describe('useRunImport', () => {
     expect(handled).toBeLessThan(finished ?? 0);
   });
 
+  it('saves the import state before the plan', async () => {
+    const setItem = vi.spyOn(readWriteStorage, 'setItem');
+    const save = vi.fn(() => readWriteStorage.setItem(PLAN_KEY, '{}'));
+    renderHook(() => useRunImport({ plan, enabled: true, save }));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    const keys = setItem.mock.calls.map(([key]) => key);
+    expect(keys.indexOf(IMPORT_KEY)).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf(IMPORT_KEY)).toBeLessThan(keys.indexOf(PLAN_KEY));
+    setItem.mockRestore();
+  });
+
+  it('acks although another key failed to save', async () => {
+    mount();
+    await waitFor(() => expect(plugin.markHandled).toHaveBeenCalledOnce());
+    expect(flushStorage).toHaveBeenCalledWith([PLAN_KEY, IMPORT_KEY]);
+  });
+
   it('leaves the runs unhandled when the plan cannot be saved', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const save = vi.fn(() => false);
@@ -113,7 +131,6 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(IMPORT_KEY)).toBeNull();
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
@@ -142,12 +159,6 @@ describe('useRunImport', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // As file storage does once a stored file could not be read
     vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
-    // The second pass sees the log already in the plan pass 1 put in memory
-    importPass
-      .mockResolvedValueOnce(result())
-      .mockImplementationOnce(async (_deps: unknown, start: Plan) =>
-        result({ plan: start, moved: [], notices: [] }),
-      );
     const save = vi.fn(() => false);
     renderHook(() => useRunImport({ plan, enabled: true, save }));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -155,7 +166,8 @@ describe('useRunImport', () => {
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
     expect(importPass).toHaveBeenCalledTimes(2);
-    expect(importPass.mock.calls[1]?.[1]).toBe(imported);
+    expect(importPass.mock.calls[1]?.[1]).toBe(plan);
+    expect(save).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(2);
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
