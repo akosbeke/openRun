@@ -81,6 +81,18 @@ describe('importRun', () => {
     });
   });
 
+  it('logs a non-matching quality run without effort when the watch has no rating', () => {
+    const run = found(quality, { steps: recorded(quality).slice(1) });
+    const result = importRun(plan, outdoor(quality), run, today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(logFor(result.plan, quality.id)).toEqual({
+      sessionId: quality.id,
+      date: quality.date,
+      status: 'done',
+      where: 'outdoors',
+    });
+  });
+
   it('logs an easy run as done without rep speeds', () => {
     const result = importRun(plan, outdoor(easy), found(easy), today);
     if (result.kind !== 'logged') throw new Error('not logged');

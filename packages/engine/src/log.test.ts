@@ -136,11 +136,11 @@ describe('logSession', () => {
     };
     const reject = (entry: unknown, field: string, today = run.date): void =>
       expectField(() => logSession(plan, entry as SessionLog, today), field);
-    const noEffort = { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors' };
     const reps = pacedReps(run).map((r) => r.plannedKph);
     const withFirst = (v: number): SessionLog => treadmill(run, { repKph: [v, ...reps.slice(1)] });
 
-    it('effort missing on a done counted session', () => reject(noEffort, 'entry.effort'));
+    it('effort missing on a counted treadmill log', () =>
+      reject({ ...treadmill(run), effort: undefined }, 'entry.effort'));
     it('effort 0', () => reject({ ...outdoors, effort: 0 }, 'entry.effort'));
     it('effort 11', () => reject({ ...outdoors, effort: 11 }, 'entry.effort'));
     it('effort 6.5', () => reject({ ...outdoors, effort: 6.5 }, 'entry.effort'));
@@ -213,6 +213,16 @@ describe('logSession', () => {
         'entry.sessionId',
       );
     });
+  });
+
+  it('accepts a done outdoor log without effort', () => {
+    const entry: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'done',
+      where: 'outdoors',
+    };
+    expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
   });
 
   it('effort is optional on easy and outdoor logs of uncounted sessions', () => {
