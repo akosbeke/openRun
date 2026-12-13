@@ -1,0 +1,23 @@
+import { InvalidRequestError, checkHrSetting } from '@openrun/engine';
+import type { HrSetting, IsoDate } from '@openrun/engine';
+import type { PlanStorage } from './planStore';
+
+export const HR_KEY = 'openrun.hr';
+
+export function loadHrSetting(storage: Pick<PlanStorage, 'getItem'>, today: IsoDate): HrSetting {
+  const stored = storage.getItem(HR_KEY);
+  if (stored === null) return {};
+  try {
+    return checkHrSetting(JSON.parse(stored), today);
+  } catch (e) {
+    if (e instanceof InvalidRequestError || e instanceof SyntaxError) {
+      console.warn(`Ignoring the saved heart-rate setting: ${e.message}`);
+      return {};
+    }
+    throw e;
+  }
+}
+
+export function saveHrSetting(storage: Pick<PlanStorage, 'setItem'>, setting: HrSetting): boolean {
+  return storage.setItem(HR_KEY, JSON.stringify(setting));
+}

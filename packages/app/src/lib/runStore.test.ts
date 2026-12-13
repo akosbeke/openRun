@@ -1,0 +1,88 @@
+import { checkRunRecord } from '@openrun/engine';
+import type { RunRecord } from '@openrun/engine';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import runJson from '../test/fixtures/run.json';
+import { RUNS_KEY, deleteRuns, loadRuns, runKey, saveRuns } from './runStore';
+
+const memoryStorage = (entries: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => void data.delete(k),
+  };
+};
+
+const base = checkRunRecord(runJson);
+const run = (id: string, end: string): RunRecord => ({
+  ...base,
+  id,
+  start: end.replace('T07:30', 'T07:00'),
+  end,
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('run fixture', () => {
+  it('is a valid run record', () => {
+    expect(() => checkRunRecord(runJson)).not.toThrow();
+  });
+});
+
+describe('run store', () => {
+  it('saves a run and loads it back', () => {
+    const storage = memoryStorage();
+    expect(saveRuns(storage, [base])).toBe(true);
+    expect(loadRuns(storage)).toEqual({ runs: [base], dropped: 0 });
+  });
+
+  it('lists runs newest first', () => {
+    const storage = memoryStorage();
+    const older = run('a', '2026-12-09T07:30:00.000Z');
+    const newer = run('b', '2026-12-10T07:30:00.000Z');
+    saveRuns(storage, [older, newer]);
+    expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
+  it('saving the same id again replaces it', () => {
+    const storage = memoryStorage();
+    saveRuns(storage, [base]);
+    saveRuns(storage, [{ ...base, effort: 3 }]);
+    const { runs } = loadRuns(storage);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.effort).toBe(3);
+  });
+
+  it('drops a corrupt run with a warning and loads the rest', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const storage = memoryStorage();
+    saveRuns(storage, [run('a', '2026-12-09T07:30:00.000Z'), run('b', '2026-12-10T07:30:00.000Z')]);
+    storage.data.set(runKey('a'), '{"id":"a"}');
+    const loaded = loadRuns(storage);
+    expect(loaded.runs.map((r) => r.id)).toEqual(['b']);
+    expect(loaded.dropped).toBe(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('drops an index entry whose run is missing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const storage = memoryStorage();
+    saveRuns(storage, [base]);
+    storage.data.delete(runKey(base.id));
+    expect(loadRuns(storage)).toEqual({ runs: [], dropped: 1 });
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('deleteRuns removes the run and its index entry', () => {
+    const storage = memoryStorage();
+    saveRuns(storage, [run('a', '2026-12-09T07:30:00.000Z'), run('b', '2026-12-10T07:30:00.000Z')]);
+    expect(deleteRuns(storage, ['a'])).toBe(true);
+    expect(storage.data.has(runKey('a'))).toBe(false);
+    expect(JSON.parse(storage.data.get(RUNS_KEY) as string)).toEqual(['b']);
+    expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b']);
+  });
+});
