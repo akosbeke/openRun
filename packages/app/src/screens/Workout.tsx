@@ -20,7 +20,7 @@ import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
-import type { ImportState } from '../lib/import/importState';
+import type { PendingTreadmill } from '../lib/import/importState';
 import { formatDate, formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -77,10 +77,8 @@ type Update = (plan: Plan) => void;
 type Indoor = {
   indoor: readonly string[];
   setTreadmill: (sessionId: string, on: boolean) => void;
-  pendingTreadmill: ImportState['treadmill'];
+  pendingTreadmill: PendingTreadmill[];
 };
-
-type Pending = ImportState['treadmill'][number];
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
@@ -127,7 +125,7 @@ function Log({
   run: RunSession;
   mode: Mode;
   update: Update;
-  pending: Pending | undefined;
+  pending: PendingTreadmill | undefined;
 }) {
   const [open, setOpen] = useState(false);
   if (today < run.date) return null;

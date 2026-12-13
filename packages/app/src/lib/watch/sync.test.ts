@@ -76,14 +76,10 @@ describe('createWatchSync', () => {
     const { watch, stored } = setup();
     await watch.sync(plan, TODAY, [], []);
     const sent = watchSchedule(plan, TODAY, []);
-    const record = stored(SENT_KEY) as Record<
-      string,
-      { sessionId: string; plannedId: string; workout: WatchWorkout }
-    >;
+    const record = stored(SENT_KEY) as Record<string, { plannedId: string; workout: WatchWorkout }>;
     expect(Object.keys(record)).toHaveLength(sent.length);
     sent.forEach((workout, i) => {
       expect(record[`p${i}`]).toEqual({
-        sessionId: workout.sessionId,
         plannedId: workout.sessionId,
         workout,
       });
@@ -183,12 +179,12 @@ describe('createWatchSync', () => {
     await watch.sync(moved, run.date, [], []);
 
     const record = Object.values(
-      stored(SENT_KEY) as Record<string, { sessionId: string; plannedId: string }>,
+      stored(SENT_KEY) as Record<string, { plannedId: string; workout: WatchWorkout }>,
     );
     const entry = record.find((e) => e.plannedId === run.id);
     expect(entry).toBeDefined();
-    expect(entry?.sessionId).not.toBe(run.id);
-    expect(entry?.sessionId.startsWith(toDate)).toBe(true);
+    expect(entry?.workout.sessionId).not.toBe(run.id);
+    expect(entry?.workout.date).toBe(toDate);
     expect(record.every((e) => e.plannedId.length > 0)).toBe(true);
   });
 

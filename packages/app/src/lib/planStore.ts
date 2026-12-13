@@ -111,7 +111,6 @@ function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
     const read = readableLog(e.before);
     if (!checked(read.plan).ok) return [];
     logDropped += read.dropped;
-    // Fields of older versions, such as restoreLogs, are left behind
     return [{ id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan }];
   });
   warnLogDropped(logDropped);

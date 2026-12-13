@@ -34,6 +34,7 @@ export {
   plannedKph,
   pruneLog,
   readableLog,
+  runByPlannedId,
 } from './log.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';

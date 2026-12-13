@@ -242,7 +242,7 @@ describe('App', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ sessionId: pending.sessionId, date: pending.date }],
+        treadmill: [{ plannedId: pending.sessionId, date: pending.date }],
       }),
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
@@ -257,7 +257,7 @@ describe('App', () => {
       notices: [],
       handledWorkoutIds: [],
       handledPlanIds: [],
-      state: { fromWatch: [], treadmill: [{ sessionId: pending.sessionId, date: pending.date }] },
+      state: { fromWatch: [], treadmill: [{ plannedId: pending.sessionId, date: pending.date }] },
     }));
     render(<App />);
     await waitFor(() => expect(watchPlugin.replaceAll).toHaveBeenCalled());
