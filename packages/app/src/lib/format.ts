@@ -127,7 +127,7 @@ export function formatDateRange(start: IsoDate, end: IsoDate): string {
     : `${first}–${last}`;
 }
 
-const SKIP_WORDS: Record<SkipReason, string> = {
+export const SKIP_WORDS: Record<SkipReason, string> = {
   ill: 'ill',
   injured: 'injured',
   noTime: 'no time',

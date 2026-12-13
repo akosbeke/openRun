@@ -17,7 +17,13 @@ const show = (plan: Plan = fixturePlans.benchmark, initial?: Trip) => {
   const propose = vi.fn();
   const onClose = vi.fn();
   render(
-    <AwaySheet plan={plan} today={TODAY} initial={initial} propose={propose} onClose={onClose} />,
+    <AwaySheet
+      plan={plan}
+      today={TODAY}
+      {...(initial && { initial })}
+      propose={propose}
+      onClose={onClose}
+    />,
   );
   return { propose, onClose };
 };

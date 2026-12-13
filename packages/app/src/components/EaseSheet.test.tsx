@@ -19,7 +19,7 @@ const show = (initial?: EaseWindow) => {
     <EaseSheet
       plan={fixturePlans.benchmark}
       today={TODAY}
-      initial={initial}
+      {...(initial && { initial })}
       propose={propose}
       onClose={onClose}
     />,
