@@ -714,16 +714,22 @@ describe('importPass', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
     t.finds(
-      { session: first, workoutId: 'w1', effort: 11, planIds: ['p1', 'p2'] },
+      {
+        session: first,
+        workoutId: 'w1',
+        planIds: ['p1', 'p2'],
+        native: { steps: [{ durationS: -1, distanceM: 0 }] },
+      },
       { session: easy, workoutId: 'w2' },
     );
     const result = await t.pass();
-    // Once for the log, once for the record
+    // Once for the log, once for the record kept without its steps
     expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
     expect(logFor(result.plan, first.id)).toBeUndefined();
     expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done' });
-    expect(result.records.map((r) => r.id)).toEqual(['w2']);
+    expect(result.records.map((r) => r.id)).toEqual(['w1', 'w2']);
+    expect(result.records[0]?.steps).toBeUndefined();
     expect(result.notices).toContainEqual(unlogged('w1', first.date));
     expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
     expect(result.handledPlanIds).toEqual(expect.arrayContaining(['p1', 'p2', 'plan-w2']));
@@ -939,6 +945,63 @@ describe('importPass run records', () => {
     warn.mockRestore();
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.records).toEqual([]);
+  });
+
+  it('rounds a fractional effort half up for the record and the log', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6.5 });
+    const result = await t.pass();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)?.effort).toBe(7);
+    expect(result.records[0]?.effort).toBe(7);
+  });
+
+  it('keeps the run and its log without an effort outside 1 to 10', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 11 });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done', runId: 'w1' });
+    expect(logFor(result.plan, first.id)?.effort).toBeUndefined();
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.effort).toBeUndefined();
+    expect(result.notices).not.toContainEqual(unlogged('w1', first.date));
+  });
+
+  it('keeps a track point without its heart rate when the rate is implausible', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    const track = [
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15, hr: 260 },
+      { t: 10, d: 31, hr: 130 },
+    ];
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, track });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records[0]?.track).toEqual([
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15 },
+      { t: 10, d: 31, hr: 130 },
+    ]);
+  });
+
+  it('keeps the record without its track when the track is invalid', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    const track = [
+      { t: 5, d: 0 },
+      { t: 0, d: 10 },
+    ];
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, track });
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w1', distanceM: 5000, track: [] });
   });
 
   // A found run with no sent entry

@@ -1,4 +1,6 @@
 import {
+  EFFORT_RANGE,
+  HR_SAMPLE_RANGE,
   InvalidRequestError,
   checkRunRecord,
   countsForPaceCheck,
@@ -20,7 +22,12 @@ import type {
   RunSession,
   SessionLog,
 } from '@openrun/engine';
-import type { NativeFoundRun, Notice, RunImportPlugin } from '@openrun/capacitor-watch';
+import type {
+  NativeFoundRun,
+  NativeTrackPoint,
+  Notice,
+  RunImportPlugin,
+} from '@openrun/capacitor-watch';
 import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
@@ -64,33 +71,82 @@ function logOf(plan: Plan, sessionId: string): SessionLog {
   return log;
 }
 
-// undefined, with a warning, when the watch's data fails the engine's checks
+const inRange = (v: number, range: { min: number; max: number }) =>
+  v >= range.min && v <= range.max;
+
+// A Watch rating as the log takes it: whole, from 1 to 10; undefined otherwise
+function effortOf(rating: number | undefined): number | undefined {
+  if (rating === undefined) return undefined;
+  const whole = Math.round(rating);
+  return inRange(whole, EFFORT_RANGE) ? whole : undefined;
+}
+
+// Fixes values the engine would reject so one bad field does not lose the run: the effort is
+// rounded (half up) or dropped, and a heart rate outside the plausible range leaves its point
+function normalised(run: NativeFoundRun): NativeFoundRun {
+  const { effort: rating, ...rest } = run;
+  const effort = effortOf(rating);
+  if (rating !== undefined && effort === undefined) {
+    console.warn(`Dropping the effort ${rating} of the run ${run.workoutId}`);
+  }
+  const implausible = (p: NativeTrackPoint) =>
+    p.hr !== undefined && !inRange(p.hr, HR_SAMPLE_RANGE);
+  const dropped = run.track.filter(implausible).length;
+  if (dropped > 0) console.warn(`Dropping ${dropped} heart rates of the run ${run.workoutId}`);
+  return {
+    ...rest,
+    ...(effort !== undefined && { effort }),
+    track: run.track.map((p) => (implausible(p) ? { t: p.t, d: p.d } : p)),
+  };
+}
+
+const isIn = (field: string, key: string) =>
+  field === key || field.startsWith(`${key}[`) || field.startsWith(`${key}.`);
+
+// The record with as much of the watch's data as the engine accepts: a record rejected for its
+// track is kept without it, one rejected for its steps or snapshot without both. undefined, with
+// a warning, when the core (id, times, distance) fails.
 function recordOf(
   run: NativeFoundRun,
   date: IsoDate,
   planned: RunPlanned | undefined,
 ): RunRecord | undefined {
-  try {
-    return checkRunRecord({
-      id: run.workoutId,
-      source: 'appleWatch',
-      start: run.start,
-      end: run.end,
-      date,
-      location: run.indoor ? 'indoor' : 'outdoor',
-      distanceM: run.distanceM,
-      movingS: run.movingS,
-      elapsedS: run.elapsedS,
-      ...(run.effort !== undefined && { effort: run.effort }),
-      ...(run.steps.length > 0 && { steps: run.steps }),
-      ...(planned !== undefined && { planned }),
-      track: run.track,
-    });
-  } catch (e) {
-    if (!(e instanceof InvalidRequestError)) throw e;
-    console.warn(`Keeping no record of the run ${run.workoutId}: ${e.message}`);
-    return undefined;
+  const core = {
+    id: run.workoutId,
+    source: 'appleWatch',
+    start: run.start,
+    end: run.end,
+    date,
+    location: run.indoor ? 'indoor' : 'outdoor',
+    distanceM: run.distanceM,
+    movingS: run.movingS,
+    elapsedS: run.elapsedS,
+    ...(run.effort !== undefined && { effort: run.effort }),
+  };
+  let extras = {
+    ...(run.steps.length > 0 && { steps: run.steps }),
+    ...(planned !== undefined && { planned }),
+  };
+  let track = run.track;
+  // At most one retry each for the track and for the steps
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      return checkRunRecord({ ...core, ...extras, track });
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      if (isIn(e.field, 'run.track')) {
+        console.warn(`Keeping the run ${run.workoutId} without its track: ${e.message}`);
+        track = [];
+      } else if (isIn(e.field, 'run.steps') || isIn(e.field, 'run.planned')) {
+        console.warn(`Keeping the run ${run.workoutId} without its steps: ${e.message}`);
+        extras = {};
+      } else {
+        console.warn(`Keeping no record of the run ${run.workoutId}: ${e.message}`);
+        return undefined;
+      }
+    }
   }
+  throw new ImportInvariantError(`The record of ${run.workoutId} stayed invalid`);
 }
 
 const workoutRoute = (sessionId: string, date: IsoDate) =>
@@ -132,7 +188,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     const ended = Date.parse(end);
     unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
   }
-  for (const run of runs) {
+  for (const found of runs) {
+    const run = normalised(found);
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
@@ -231,8 +288,10 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
   if (workoutIds.length > 0) {
     const { efforts } = await deps.plugin.efforts({ workoutIds });
+    const ratingOf = (workoutId: string | undefined) =>
+      effortOf(efforts.find((e) => e.workoutId === workoutId)?.effort);
     for (const [i, item] of treadmill.entries()) {
-      const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
+      const rating = ratingOf(item.workoutId);
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };
     }
     fromWatch = fromWatch.flatMap((item) => {
@@ -244,7 +303,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
         log !== undefined &&
         deepEqual({ ...log, sessionId: item.entry.sessionId, date: item.entry.date }, item.entry);
       if (session === undefined || log === undefined || !unchanged) return [];
-      const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
+      const rating = ratingOf(item.workoutId);
       if (rating === undefined || rating === log.effort) return [item];
       try {
         // Undo can leave the log of a run done early on its later planned day

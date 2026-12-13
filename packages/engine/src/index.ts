@@ -61,7 +61,15 @@ export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
-export { EFFORT_RANGE, STRENGTH_MINUTES, WATCH_DAYS } from './tables.js';
+export {
+  EFFORT_RANGE,
+  HR_SAMPLE_RANGE,
+  MAX_HR_AGE_BASE,
+  MAX_HR_RANGE,
+  STRENGTH_MINUTES,
+  WATCH_DAYS,
+  ZONE_LIMIT_RANGE,
+} from './tables.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,
