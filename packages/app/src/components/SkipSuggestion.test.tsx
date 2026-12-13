@@ -78,6 +78,7 @@ describe('SkipSuggestion', () => {
     const { update } = show(plan);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(update).toHaveBeenCalledWith(dismissSkipSuggestion(plan, THU));
-    expect(skipSuggestion(update.mock.calls[0][0], THU)).toBeUndefined();
+    const [dismissed] = update.mock.calls[0] as [Plan];
+    expect(skipSuggestion(dismissed, THU)).toBeUndefined();
   });
 });
