@@ -1156,6 +1156,16 @@ describe('App run screen', () => {
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
+  it('says on Activity how many saved runs could not be read', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
+    localStorage.setItem(runKey('w1'), 'not json');
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText("1 saved run couldn't be read.")).toBeTruthy();
+    expect(screen.queryByText('No runs yet.')).toBeNull();
+  });
+
   it('keeps the run screen when the run cannot be deleted', async () => {
     savePlan(writeStorage, newPlanState(linkedPlan()));
     storeRun(record(true));

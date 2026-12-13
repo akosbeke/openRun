@@ -17,7 +17,7 @@ delete (easy as { planned?: unknown }).planned;
 
 describe('Activity', () => {
   it('lists runs newest first with name, distance, time and pace', () => {
-    render(<Activity runs={[tempo, easy]} date="2026-12-13" indexReadable />);
+    render(<Activity runs={[tempo, easy]} date="2026-12-13" indexReadable dropped={0} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     const first = within(rows[0] ?? document.body);
@@ -30,34 +30,48 @@ describe('Activity', () => {
   });
 
   it('names a run without a snapshot "Run"', () => {
-    render(<Activity runs={[easy]} date="2026-12-13" indexReadable />);
+    render(<Activity runs={[easy]} date="2026-12-13" indexReadable dropped={0} />);
     expect(screen.getByText('Run')).toBeTruthy();
     expect(screen.getByText('5:00 /km')).toBeTruthy();
   });
 
   it('shows a dash instead of a pace for a run without distance', () => {
-    render(<Activity runs={[{ ...easy, distanceM: 0 }]} date="2026-12-13" indexReadable />);
+    render(
+      <Activity runs={[{ ...easy, distanceM: 0 }]} date="2026-12-13" indexReadable dropped={0} />,
+    );
     expect(screen.getByText('–')).toBeTruthy();
     expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
   });
 
   it('links each row to its run screen', () => {
-    render(<Activity runs={[tempo]} date="2026-12-13" indexReadable />);
+    render(<Activity runs={[tempo]} date="2026-12-13" indexReadable dropped={0} />);
     expect(screen.getByRole('link').getAttribute('href')).toBe(
       '#/run/run-2026-12-10-tempo?date=2026-12-13',
     );
   });
 
   it('shows the empty state without runs', () => {
-    render(<Activity runs={[]} date="2026-12-13" indexReadable />);
+    render(<Activity runs={[]} date="2026-12-13" indexReadable dropped={0} />);
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
   it('says saved runs could not be read instead of the empty state', () => {
-    render(<Activity runs={[]} date="2026-12-13" indexReadable={false} />);
+    render(<Activity runs={[]} date="2026-12-13" indexReadable={false} dropped={0} />);
     expect(
       screen.getByText("Your saved runs couldn't be read, so new runs aren't being saved."),
     ).toBeTruthy();
     expect(screen.queryByText('No runs yet.')).toBeNull();
+  });
+
+  it('counts saved runs that could not be read instead of the empty state', () => {
+    render(<Activity runs={[]} date="2026-12-13" indexReadable dropped={2} />);
+    expect(screen.getByText("2 saved runs couldn't be read.")).toBeTruthy();
+    expect(screen.queryByText('No runs yet.')).toBeNull();
+  });
+
+  it('names one saved run that could not be read next to the readable runs', () => {
+    render(<Activity runs={[tempo]} date="2026-12-13" indexReadable dropped={1} />);
+    expect(screen.getByText("1 saved run couldn't be read.")).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 });

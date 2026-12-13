@@ -36,7 +36,8 @@ export const Activity: FC<{
   runs: readonly RunRecord[];
   date: IsoDate;
   indexReadable: boolean;
-}> = ({ runs, date, indexReadable }) => (
+  dropped: number;
+}> = ({ runs, date, indexReadable, dropped }) => (
   <div className="activity">
     <h1 className="title">Activity</h1>
     {!indexReadable && (
@@ -44,7 +45,14 @@ export const Activity: FC<{
         {UNREADABLE_NOTICE}
       </p>
     )}
-    {runs.length === 0 && indexReadable && <p className="body">No runs yet.</p>}
+    {dropped > 0 && (
+      <p role="status" className="setup-notice">
+        {dropped === 1
+          ? "1 saved run couldn't be read."
+          : `${dropped} saved runs couldn't be read.`}
+      </p>
+    )}
+    {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
     {runs.length > 0 && (
       <ul className="activity-list">
         {runs.map((run) => (

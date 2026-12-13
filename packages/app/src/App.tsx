@@ -73,7 +73,7 @@ export function App() {
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
   // indexReadable false: the stored run list is unreadable and no run can be saved
-  const [{ runs, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
+  const [{ runs, dropped, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   // Held in state so the run screen shows new zones as soon as they are saved
   const [hrSetting, setHrSetting] = useState(() =>
@@ -273,7 +273,7 @@ export function App() {
           />
         )}
         {route.name === 'activity' && (
-          <Activity runs={runs} date={date} indexReadable={indexReadable} />
+          <Activity runs={runs} date={date} indexReadable={indexReadable} dropped={dropped} />
         )}
         {route.name === 'run' && (
           <RunRoute
