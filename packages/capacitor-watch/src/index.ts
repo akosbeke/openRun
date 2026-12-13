@@ -31,6 +31,12 @@ export interface RunImportStatus {
   available: boolean;
   asked: boolean;
 }
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  route: string;
+}
 export interface RunImportPlugin {
   status(): Promise<RunImportStatus>;
   requestAuthorization(): Promise<RunImportStatus>;
@@ -40,7 +46,7 @@ export interface RunImportPlugin {
   efforts(options: {
     workoutIds: string[];
   }): Promise<{ efforts: { workoutId: string; effort?: number }[] }>;
-  notify(options: { id: string; title: string; body: string; route: string }): Promise<void>;
+  notify(options: Notice): Promise<void>;
   finished(): Promise<void>;
   addListener(event: 'runsChanged', listener: () => void): Promise<PluginListenerHandle>;
   addListener(

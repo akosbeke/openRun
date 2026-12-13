@@ -71,6 +71,7 @@ function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
 type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Partial<{
   workout: WatchWorkout;
   date: IsoDate;
+  end: string;
   effort: number;
   offsetKph: number;
 }>;
@@ -105,7 +106,7 @@ function setup(start: Plan = plan) {
         return {
           workoutId,
           planId: ids[0] ?? '',
-          end: endOn(run.date ?? session.date),
+          end: run.end ?? endOn(run.date ?? session.date),
           steps: recorded(session, workout, run.offsetKph),
           ...(run.effort !== undefined && { effort: run.effort }),
         };
@@ -278,7 +279,9 @@ describe('importPass', () => {
     const result = await t.pass();
     expect(result.plan).toBe(plan);
     expect(result.handledPlanIds).toEqual(['plan-w1']);
-    expect(result.state.treadmill).toEqual([{ sessionId: first.id, date: first.date, effort: 6 }]);
+    expect(result.state.treadmill).toEqual([
+      { sessionId: first.id, date: first.date, workoutId: 'w1', effort: 6 },
+    ]);
     expect(result.notices).toEqual([
       {
         id: `run-${first.id}`,
@@ -292,6 +295,88 @@ describe('importPass', () => {
     const again = await t.pass();
     expect(again.notices).toEqual([]);
     expect(again.state.treadmill).toEqual(result.state.treadmill);
+  });
+
+  it('a pending treadmill run uses the run date', async () => {
+    const t = setup();
+    const day = addDays(first.date, 1);
+    t.finds({
+      session: first,
+      workoutId: 'w1',
+      workout: watchWorkout(first, 'treadmill'),
+      date: day,
+    });
+    const result = await t.pass();
+    expect(result.state.treadmill).toEqual([{ sessionId: first.id, date: day, workoutId: 'w1' }]);
+    expect(result.notices[0]?.route).toBe(`#/workout/${encodeURIComponent(first.id)}?date=${day}`);
+  });
+
+  it('refreshes the effort of a pending treadmill run', async () => {
+    const t = setup();
+    saveImportState(t.storage, {
+      fromWatch: [],
+      treadmill: [{ sessionId: first.id, date: first.date, workoutId: 'w2', effort: 5 }],
+    });
+    t.findNothing();
+    t.ratings.set('w2', 7);
+    const result = await t.pass();
+    expect(result.state.treadmill).toEqual([
+      { sessionId: first.id, date: first.date, workoutId: 'w2', effort: 7 },
+    ]);
+    expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w2'] });
+  });
+
+  it('asks for the efforts of Watch and treadmill runs together', async () => {
+    const t = setup();
+    t.finds({ session: second, workoutId: 'w1' });
+    await t.pass();
+    saveImportState(t.storage, {
+      ...(t.state as ImportState),
+      treadmill: [{ sessionId: first.id, date: first.date, workoutId: 'w2' }],
+    });
+    await t.pass();
+    expect(t.plugin.efforts).toHaveBeenLastCalledWith({ workoutIds: ['w1', 'w2'] });
+  });
+
+  it('a run with an invalid end is acked and reported as not logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', end: 'not a date' });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', TODAY)]);
+    expect(logFor(result.plan, first.id)).toBeUndefined();
+  });
+
+  it('a changed nested field in the log ends Watch ownership', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const entry = logFor(t.plan, first.id) as SessionLog;
+    const repKph = (entry.repKph ?? []).map((k, i) => (i === 0 ? k + 0.1 : k));
+    t.plan = logSession(t.plan, { ...entry, repKph }, TODAY);
+    t.findNothing();
+    t.ratings.set('w1', 8);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).not.toHaveProperty('effort');
+    expect(result.state.fromWatch).toEqual([]);
+  });
+
+  it('key order alone does not end Watch ownership', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    const [item] = (t.state as ImportState).fromWatch;
+    const entry = Object.fromEntries(Object.entries(item?.entry ?? {}).reverse());
+    saveImportState(t.storage, {
+      fromWatch: [{ ...(item as object), entry } as never],
+      treadmill: [],
+    });
+    t.findNothing();
+    t.ratings.set('w1', 8);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)?.effort).toBe(8);
   });
 
   it('fills a later watch rating into an imported log', async () => {

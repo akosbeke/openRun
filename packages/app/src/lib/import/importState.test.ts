@@ -42,6 +42,18 @@ describe('importState', () => {
     expect(loadImportState(storage)).toEqual(state);
   });
 
+  it("keeps a treadmill item's workoutId", () => {
+    const storage = memoryStorage();
+    const item = { sessionId: 's2', date: '2026-12-02', workoutId: 'w2' };
+    storage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
+    expect(loadImportState(storage).treadmill).toEqual([item]);
+    storage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({ fromWatch: [], treadmill: [{ ...item, workoutId: 4 }] }),
+    );
+    expect(loadImportState(storage).treadmill).toEqual([]);
+  });
+
   it('loads nothing from an unreadable value and drops malformed items', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage();

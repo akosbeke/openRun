@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PlanInvariantError, logFor } from '@openrun/engine';
+import { logFor } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useRunImport } from './lib/import/useRunImport';
 import type { Loaded } from './lib/planSource';
@@ -67,15 +68,14 @@ export function App() {
     const first = moved[0];
     if (first === undefined) return store(updatePlan(loadedPlan, plan));
     const session = findSession(plan, first.sessionId);
-    if (session?.kind !== 'run') throw new Error(`No run ${first.sessionId} after the import`);
+    if (session?.kind !== 'run')
+      throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
     // The moved session has a new id, so undo needs each log back under the original one
     const restoreLogs = moved.map((m) => {
       const log = logFor(plan, m.sessionId);
-      if (log === undefined) {
-        const week = plan.weeks.findIndex((w) => w.sessions.some((x) => x.id === m.sessionId));
-        throw new PlanInvariantError('imported-log', week, `no log for ${m.sessionId}`);
-      }
+      if (log === undefined)
+        throw new ImportInvariantError(`No log for ${m.sessionId} after the import`);
       return { ...log, sessionId: m.fromId, date: m.from };
     });
     return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs));

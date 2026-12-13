@@ -11,7 +11,7 @@ export type ImportState = {
   // the entry the import last wrote
   fromWatch: { sessionId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
   // Treadmill runs waiting for the speeds the runner typed
-  treadmill: { sessionId: string; date: IsoDate; effort?: number }[];
+  treadmill: { sessionId: string; date: IsoDate; workoutId?: string; effort?: number }[];
 };
 
 const empty = (): ImportState => ({ fromWatch: [], treadmill: [] });
@@ -26,7 +26,9 @@ const isItem = (v: unknown): v is Record<string, unknown> & { sessionId: string;
   isValidIsoDate(v.date);
 
 const isTreadmill = (v: unknown): v is ImportState['treadmill'][number] =>
-  isItem(v) && (v.effort === undefined || typeof v.effort === 'number');
+  isItem(v) &&
+  (v.workoutId === undefined || typeof v.workoutId === 'string') &&
+  (v.effort === undefined || typeof v.effort === 'number');
 
 // The entry is only ever compared with the plan's log, so its shape needs no deeper check
 const isFromWatch = (v: unknown): v is ImportState['fromWatch'][number] =>
