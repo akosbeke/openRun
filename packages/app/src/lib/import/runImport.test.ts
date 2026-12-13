@@ -79,9 +79,10 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
 function setup(start: Plan = plan) {
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
+  let failed = 0;
   const ratings = new Map<string, number>();
   const plugin = {
-    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found })),
+    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found, failed })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
       efforts: workoutIds.map((workoutId) => {
         const effort = ratings.get(workoutId);
@@ -115,6 +116,10 @@ function setup(start: Plan = plan) {
     },
     findNothing() {
       found = [];
+    },
+    // Workouts the watch skipped this pass because their plan could not be read
+    failsToRead(count: number) {
+      failed = count;
     },
     // Runs a pass and keeps what the app would save
     async pass() {
@@ -267,6 +272,22 @@ describe('importPass', () => {
     t.storage.setItem(SENT_KEY, 'not json');
     expect((await t.pass()).waiting).toBe(false);
     warn.mockRestore();
+  });
+
+  it('reports the workouts the watch could not read and still logs the runs it found', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.failsToRead(2);
+    const result = await t.pass();
+    expect(result.failed).toBe(2);
+    expect(logFor(result.plan, first.id)).toBeDefined();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('reports no failure when the watch read every workout', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    expect((await t.pass()).failed).toBe(0);
   });
 
   it('does not report waiting when the sent record is readable', async () => {

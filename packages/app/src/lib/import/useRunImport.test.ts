@@ -44,6 +44,7 @@ const result = (over: Partial<PassResult> = {}): PassResult => ({
   handledWorkoutIds: ['w1'],
   handledPlanIds: ['p1'],
   waiting: false,
+  failed: 0,
   // A fresh copy each pass, as a pass reads the list back from storage
   state: { fromWatch: [], treadmill: treadmill.map((t) => ({ ...t })) },
   ...over,
@@ -212,6 +213,16 @@ describe('useRunImport', () => {
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     await waitFor(() => expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull());
+    await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+  });
+
+  it('a pass that skipped a workout it could not read records the failure and keeps the others', async () => {
+    importPass.mockResolvedValue(result({ failed: 1 }));
+    const { save, result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledWith(imported, result().moved);
+    expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull();
     await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
   });
 

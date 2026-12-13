@@ -41,8 +41,9 @@ export interface RunImportPlugin {
   status(): Promise<RunImportStatus>;
   requestAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
-  // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read
-  foundRuns(): Promise<{ runs: NativeFoundRun[] }>;
+  // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
+  // counts the workouts skipped this pass because their plan could not be read
+  foundRuns(): Promise<{ runs: NativeFoundRun[]; failed: number }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
   efforts(options: {
     workoutIds: string[];

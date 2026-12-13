@@ -24,6 +24,8 @@ export type PassResult = {
   handledPlanIds: string[];
   // The sent record is unreadable and found runs were held back for it
   waiting: boolean;
+  // Workouts the watch could not read; they come back on a later pass
+  failed: number;
   state: ImportState;
 };
 type Deps = {
@@ -75,7 +77,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const logged: string[] = [];
   let waiting = false;
 
-  const { runs } = await deps.plugin.foundRuns();
+  const { runs, failed } = await deps.plugin.foundRuns();
   for (const run of runs) {
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
@@ -217,6 +219,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     handledWorkoutIds,
     handledPlanIds: [...handledPlanIds],
     waiting,
+    failed,
     state: pruneImportState({ fromWatch, treadmill }, plan, today),
   };
 }

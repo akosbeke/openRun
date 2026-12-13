@@ -102,7 +102,7 @@ export function useRunImport({ plan, enabled, save }: Options): {
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);
-    if (result.waiting) saveImportFailure(readWriteStorage, new Date());
+    if (result.waiting || result.failed > 0) saveImportFailure(readWriteStorage, new Date());
     else clearImportFailure(readWriteStorage);
   }, []);
 

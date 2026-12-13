@@ -137,7 +137,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func foundRuns(_ call: CAPPluginCall) {
         Self.gate.claim()
         run(call, needsHealth: true) {
-            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject]()] }
+            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject](), "failed": 0] }
             let handled = try RunImportStore.shared.handledIds()
             let handledBefore = try RunImportStore.shared.handledBefore()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
@@ -150,19 +150,22 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             ).result(for: Self.healthStore)
 
             var runs: [JSObject] = []
+            var failed = 0
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                let plan: WorkoutPlan?
-                do {
-                    plan = try await workout.workoutPlan
-                } catch where isNotFromPlan(error) {
+                let plan: WorkoutPlan
+                switch try await lookUpPlan({ try await workout.workoutPlan }) {
+                case .found(let found):
+                    plan = found
+                case .notFromPlan:
                     continue
-                } catch {
+                case .failed(let error):
+                    // Not acked, so the workout is tried again on a later pass.
                     let nsError = error as NSError
                     NSLog("RunImport: plan of workout \(workout.uuid) not read: \(nsError.domain) \(nsError.code)")
-                    throw error
+                    failed += 1
+                    continue
                 }
-                guard let plan else { continue }
                 let steps: [JSObject]
                 switch stepsDecision(Self.steps(of: workout), workoutEnd: workout.endDate, now: Date()) {
                 case .notYet:
@@ -190,7 +193,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 runs.append(run)
             }
-            return ["runs": runs]
+            return ["runs": runs, "failed": failed]
         }
     }
 
@@ -382,6 +385,26 @@ func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead 
 func isNotFromPlan(_ error: Error) -> Bool {
     let error = error as NSError
     return error.domain == "WorkoutKit.ImportError" && error.code == 3
+}
+
+enum PlanLookup<Plan> {
+    case found(Plan)
+    case notFromPlan
+    case failed(Error)
+}
+
+// One workout whose plan cannot be read must not fail the pass; a locked phone still does.
+func lookUpPlan<Plan>(_ read: () async throws -> Plan?) async throws -> PlanLookup<Plan> {
+    do {
+        guard let plan = try await read() else { return .notFromPlan }
+        return .found(plan)
+    } catch where isNotFromPlan(error) {
+        return .notFromPlan
+    } catch where isLocked(error) {
+        throw error
+    } catch {
+        return .failed(error)
+    }
 }
 
 // HealthKit's protected data is unavailable while the phone is locked.
