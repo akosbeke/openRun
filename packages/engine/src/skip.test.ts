@@ -95,6 +95,19 @@ describe('skipSuggestion', () => {
     expect(skipSuggestion(skip(dismissed, MON, 'ill', TUE), TUE)?.kind).toBe('away');
   });
 
+  it('a dismissed skip does not bring an older body skip back when it is re-logged for no time', () => {
+    const today = addDays(TUE, 1);
+    const skipped = skip(skip(plan, MON, 'ill', today), TUE, 'ill', today);
+    const dismissed = dismissSkipSuggestion(skipped, today);
+    expect(dismissed.skipDismissed?.sessionId).toBe(runOn(plan, TUE));
+    expect(skipSuggestion(skip(dismissed, TUE, 'noTime', today), today)).toBeUndefined();
+  });
+
+  it('an easing recorded over today but ending before the prefill start hides the suggestion', () => {
+    const eased = easeOff(plan, { start: TUE, days: 3 }, TUE).proposed;
+    expect(skipSuggestion(skip(eased, THU, 'ill', THU), THU)).toBeUndefined();
+  });
+
   it('applying the suggested trip hides the suggestion, and undo brings it back', () => {
     const skipped = skip(plan, MON, 'injured', TUE);
     const suggestion = skipSuggestion(skipped, TUE);
@@ -119,7 +132,8 @@ describe('skipSuggestion', () => {
   });
 
   it('an ill skip whose trip would include race day suggests nothing', () => {
-    const race = '2027-01-24';
+    const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race')?.date;
+    if (!race) throw new Error('fixture plan has no race session');
     const lastRun = addDays(race, -3);
     expect(skipSuggestion(skip(plan, lastRun, 'ill', lastRun), lastRun)).toBeUndefined();
   });
@@ -138,6 +152,14 @@ describe('skipSuggestion', () => {
     const base = generatePlan(request);
     const last = lastDay(base);
     expect(skipSuggestion(skip(base, last, 'ill', last), last)).toBeUndefined();
+  });
+});
+
+describe('skipSuggestion input', () => {
+  it('rejects an invalid today', () => {
+    expect(() => skipSuggestion(plan, undefined as unknown as IsoDate)).toThrow(
+      InvalidRequestError,
+    );
   });
 });
 

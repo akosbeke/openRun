@@ -1,6 +1,7 @@
 import { easeOff, easingEnd, goAway, tripReach } from './adjust.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import { checkedInput, isoDate } from './operations.js';
 import { SKIP_AWAY_DAYS, SKIP_EASE_DAYS, SKIP_WINDOW_DAYS } from './tables.js';
 import type { IsoDate, Plan, SessionLog, SkipReason, SkipSuggestion } from './types.js';
 
@@ -23,15 +24,25 @@ function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
 
 // The newest body-related skip of the last few days offers a prefilled trip or easing
 export function skipSuggestion(plan: Plan, today: IsoDate): SkipSuggestion | undefined {
+  checkedInput(plan);
+  isoDate(today, 'today');
   const log = plan.log ?? [];
   const from = addDays(today, -(SKIP_WINDOW_DAYS - 1));
+  const dismissed = plan.skipDismissed;
+  const dismissedDate = log.find((l) => l.sessionId === dismissed?.sessionId)?.date;
+  // A dismissal also covers the older skips before it
   const skipped = log
     .filter(isBodySkip)
     .filter((l) => from <= l.date && l.date <= today)
+    .filter(
+      (l) =>
+        dismissedDate === undefined ||
+        l.date > dismissedDate ||
+        l.sessionId === dismissed?.sessionId,
+    )
     .at(-1);
   if (!skipped) return undefined;
   if (log.some((l) => l.status === 'done' && l.date > skipped.date)) return undefined;
-  const dismissed = plan.skipDismissed;
   if (dismissed?.sessionId === skipped.sessionId && dismissed.reason === skipped.skipReason) {
     return undefined;
   }
