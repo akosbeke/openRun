@@ -35,6 +35,12 @@ describe('Activity', () => {
     expect(screen.getByText('5:00 /km')).toBeTruthy();
   });
 
+  it('shows a dash instead of a pace for a run without distance', () => {
+    render(<Activity runs={[{ ...easy, distanceM: 0 }]} date="2026-12-13" indexReadable />);
+    expect(screen.getByText('–')).toBeTruthy();
+    expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+  });
+
   it('links each row to its run screen', () => {
     render(<Activity runs={[tempo]} date="2026-12-13" indexReadable />);
     expect(screen.getByRole('link').getAttribute('href')).toBe(

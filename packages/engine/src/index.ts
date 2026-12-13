@@ -47,6 +47,7 @@ export {
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
 export {
+  averagePaceS,
   checkRunRecord,
   hrSummary,
   kmSplits,

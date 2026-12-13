@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  averagePaceS,
   checkRunRecord,
   hrSummary,
   kmSplits,
@@ -296,5 +297,17 @@ describe('repResults', () => {
   it('leaves out the verdict when a rep has no speed', () => {
     const [r] = repResults(planned(undefined));
     expect(r).toEqual({ band });
+  });
+});
+
+describe('averagePaceS', () => {
+  it('average pace of 5000 m in 1500 s is 300', () => {
+    expect(averagePaceS({ distanceM: 5000, movingS: 1500 })).toBe(300);
+  });
+  it('no average pace under 10 m', () => {
+    expect(averagePaceS({ distanceM: 9, movingS: 60 })).toBeUndefined();
+  });
+  it('no average pace without moving time', () => {
+    expect(averagePaceS({ distanceM: 5000, movingS: 0 })).toBeUndefined();
   });
 });

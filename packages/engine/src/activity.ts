@@ -232,3 +232,9 @@ export function repResults(planned: RunPlanned): RepResult[] {
       : { ...r, verdict: repVerdict(r.kph, r.band, tolerance) },
   );
 }
+
+// Rounded seconds per km; undefined when the run is too short or has no moving time
+export function averagePaceS(run: Pick<RunRecord, 'distanceM' | 'movingS'>): number | undefined {
+  if (run.distanceM < 10 || run.movingS <= 0) return undefined;
+  return Math.round(run.movingS / (run.distanceM / 1000));
+}

@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { averagePaceS } from '@openrun/engine';
 import type { IsoDate, RunRecord } from '@openrun/engine';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -6,7 +7,7 @@ import { toHash } from '../lib/route';
 const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
 
 function Row({ run, date }: { run: RunRecord; date: IsoDate }) {
-  const pace = run.movingS / (run.distanceM / 1000);
+  const pace = averagePaceS(run);
   return (
     <li>
       <a className="activity-row" href={toHash({ name: 'run', id: run.id }, date)}>
@@ -21,7 +22,9 @@ function Row({ run, date }: { run: RunRecord; date: IsoDate }) {
           <span className="activity-sub">
             <span className="activity-num">{formatRaceTime(run.movingS)}</span>
             {' · '}
-            <span className="activity-num">{formatPace(pace)} /km</span>
+            <span className="activity-num">
+              {pace === undefined ? '–' : `${formatPace(pace)} /km`}
+            </span>
           </span>
         </span>
       </a>
