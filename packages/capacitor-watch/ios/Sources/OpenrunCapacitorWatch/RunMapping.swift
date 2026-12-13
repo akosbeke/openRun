@@ -12,20 +12,25 @@ struct Pause {
     let end: Date
 }
 
+struct RecordedStep: Equatable {
+    let durationS: Double
+    let distanceM: Double
+}
+
 enum RunMappingError: Error {
     case badKeyPath(String)
 }
 
 // WOIntervalStepKeyPath is "section.iteration.step". Sections run warm-up, blocks, cool-down,
 // so numeric order is planned order. Pauses are removed from each step's duration.
-func recordedSteps(_ steps: [StepSample], pauses: [Pause]) throws -> [(durationS: Double, distanceM: Double)] {
+func recordedSteps(_ steps: [StepSample], pauses: [Pause]) throws -> [RecordedStep] {
     let ordered = try steps.map { (try keyPathOrder($0.keyPath), $0) }
         .sorted { $0.0.lexicographicallyPrecedes($1.0) }
     return ordered.map { _, step in
         let paused = pauses.reduce(0.0) { total, pause in
             total + max(0, min(step.end, pause.end).timeIntervalSince(max(step.start, pause.start)))
         }
-        return (step.end.timeIntervalSince(step.start) - paused, step.distanceM)
+        return RecordedStep(durationS: step.end.timeIntervalSince(step.start) - paused, distanceM: step.distanceM)
     }
 }
 

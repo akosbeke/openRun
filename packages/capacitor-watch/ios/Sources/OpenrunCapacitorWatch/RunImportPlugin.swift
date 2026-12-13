@@ -152,13 +152,32 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             var runs: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                // A workout not started from a scheduled plan throws (WorkoutKit ImportError).
-                guard let plan = try? await workout.workoutPlan else { continue }
+                let plan: WorkoutPlan?
+                do {
+                    plan = try await workout.workoutPlan
+                } catch where isNotFromPlan(error) {
+                    continue
+                } catch {
+                    let nsError = error as NSError
+                    NSLog("RunImport: plan of workout \(workout.uuid) not read: \(nsError.domain) \(nsError.code)")
+                    throw error
+                }
+                guard let plan else { continue }
+                let steps: [JSObject]
+                switch Self.steps(of: workout) {
+                case .notYet:
+                    // Not acked, so the run comes back on a later pass.
+                    continue
+                case .unreadable:
+                    steps = []
+                case .read(let recorded):
+                    steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+                }
                 var run: JSObject = [
                     "workoutId": workout.uuid.uuidString,
                     "planId": plan.id.uuidString,
                     "end": ISO8601DateFormatter().string(from: workout.endDate),
-                    "steps": Self.steps(of: workout)
+                    "steps": steps
                 ]
                 do {
                     if let effort = try await Self.effort(of: workout.uuid) {
@@ -241,7 +260,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 call.resolve(try await body())
             } catch {
-                call.reject(error.localizedDescription, "failed", error)
+                call.reject(error.localizedDescription, isLocked(error) ? "locked" : "failed", error)
             }
         }
     }
@@ -258,8 +277,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         return ids.count == raw.count ? ids : nil
     }
 
-    // Steps that cannot be mapped come back empty, which the engine treats as no match.
-    private static func steps(of workout: HKWorkout) -> [JSObject] {
+    private static func steps(of workout: HKWorkout) -> StepsRead {
         let distance = HKQuantityType(.distanceWalkingRunning)
         do {
             let samples = try workout.workoutActivities.map { activity in
@@ -271,11 +289,13 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                     keyPath: keyPath, start: activity.startDate, end: end,
                     distanceM: activity.statistics(for: distance)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0)
             }
-            return try recordedSteps(samples, pauses: pauses(of: workout))
-                .map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+            return .read(try recordedSteps(samples, pauses: pauses(of: workout)))
+        } catch RunReadError.unfinishedStep {
+            NSLog("RunImport: workout \(workout.uuid) still has an unfinished step; trying later")
+            return .notYet
         } catch {
             NSLog("RunImport: steps of workout \(workout.uuid) not read: \(error)")
-            return []
+            return .unreadable
         }
     }
 
@@ -341,6 +361,24 @@ extension RunImportStore {
                 }
             }
         })
+}
+
+// Steps that cannot be mapped are sent empty, which the engine treats as no match.
+enum StepsRead {
+    case read([RecordedStep])
+    case unreadable
+    case notYet
+}
+
+// WorkoutKit's import error for a workout not started from a scheduled plan (seen on device).
+func isNotFromPlan(_ error: Error) -> Bool {
+    let error = error as NSError
+    return error.domain == "WorkoutKit.ImportError" && error.code == 3
+}
+
+// HealthKit's protected data is unavailable while the phone is locked.
+func isLocked(_ error: Error) -> Bool {
+    (error as? HKError)?.code == .errorDatabaseInaccessible
 }
 
 func endedBeforeRecovery(_ end: Date, handledBefore: Date?) -> Bool {
