@@ -111,10 +111,12 @@ export function App() {
   };
   const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
     if (loadedPlan === undefined) throw new Error('No plan to unlink the removed runs from');
+    // Plan first, so a failed save leaves the records in place to delete again
+    if (!store(updatePlan(loadedPlan, plan))) return false;
     if (!deleteRuns(readWriteStorage, ids)) return false;
     const gone = new Set(ids);
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
-    return store(updatePlan(loadedPlan, plan));
+    return true;
   };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({

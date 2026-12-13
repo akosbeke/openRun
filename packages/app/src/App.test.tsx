@@ -1178,6 +1178,34 @@ describe('App run screen', () => {
       "Couldn't delete the run on this device.",
     );
     expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
+    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
+
+    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+  });
+
+  it('keeps the run when the unlinked plan cannot be saved', async () => {
+    savePlan(writeStorage, newPlanState(linkedPlan()));
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const setItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === PLAN_KEY) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Couldn't delete the run on this device.",
+    );
+    expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
+    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
   });
 
   it('works out the zones from the birth date in Health', async () => {
