@@ -179,6 +179,26 @@ describe('kmSplits', () => {
   it('returns no splits for an empty track', () => {
     expect(kmSplits([])).toEqual([]);
   });
+
+  it('splits one sample pair that crosses two km boundaries', () => {
+    expect(
+      kmSplits([
+        { t: 0, d: 0 },
+        { t: 600, d: 2400 },
+      ]),
+    ).toEqual([
+      { km: 1, distanceM: 1000, movingS: 250, paceS: 250 },
+      { km: 2, distanceM: 1000, movingS: 250, paceS: 250, deltaS: 0 },
+      { km: 3, distanceM: 400, movingS: 100, paceS: 250, deltaS: 0 },
+    ]);
+  });
+
+  it('adds no remainder for a track ending exactly on a km', () => {
+    expect(kmSplits(steady(2, 300))).toEqual([
+      { km: 1, distanceM: 1000, movingS: 300, paceS: 300 },
+      { km: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
+    ]);
+  });
 });
 
 describe('hrSummary', () => {
