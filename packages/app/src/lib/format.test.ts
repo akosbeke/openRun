@@ -4,6 +4,7 @@ import {
   formatDateRange,
   formatDuration,
   formatKm,
+  formatLog,
   formatPace,
   formatPaceCeiling,
   formatPaceRange,
@@ -184,5 +185,18 @@ describe('formatDateRange', () => {
 
   it('names a single day once', () => {
     expect(formatDateRange('2026-12-23', '2026-12-23')).toBe('23 Dec');
+  });
+});
+
+describe('formatLog', () => {
+  it('names a skip for being tired or sore', () => {
+    expect(
+      formatLog({
+        sessionId: '2026-11-26-run-1',
+        date: '2026-11-26',
+        status: 'skipped',
+        skipReason: 'tiredOrSore',
+      }),
+    ).toBe('Skipped · tired or sore');
   });
 });

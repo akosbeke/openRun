@@ -131,6 +131,7 @@ const SKIP_WORDS: Record<SkipReason, string> = {
   ill: 'ill',
   injured: 'injured',
   noTime: 'no time',
+  tiredOrSore: 'tired or sore',
   other: 'other',
 };
 

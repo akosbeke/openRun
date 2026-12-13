@@ -15,7 +15,7 @@ import type {
 import { array, date, int, num, object, oneOf } from './validate.js';
 
 const ENTRY_FIELDS = ['sessionId', 'date', 'status', 'skipReason', 'where', 'effort', 'repKph'];
-const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'other'];
+const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'tiredOrSore', 'other'];
 
 function fail(field: string, message: string): never {
   throw new InvalidRequestError(field, message);

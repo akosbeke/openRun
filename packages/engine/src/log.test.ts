@@ -128,6 +128,16 @@ describe('logSession', () => {
     );
   });
 
+  it('accepts a skip for being tired or sore', () => {
+    const entry: SessionLog = {
+      sessionId: run.id,
+      date: run.date,
+      status: 'skipped',
+      skipReason: 'tiredOrSore',
+    };
+    expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
+  });
+
   describe('logSession rejects', () => {
     const outdoors: SessionLog = {
       sessionId: run.id,

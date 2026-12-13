@@ -335,7 +335,7 @@ export interface PaceDismissal {
   readonly sessionId: string; // a logged session
   readonly direction: 'up' | 'down';
 }
-export type SkipReason = 'ill' | 'injured' | 'noTime' | 'other';
+export type SkipReason = 'ill' | 'injured' | 'noTime' | 'tiredOrSore' | 'other';
 export interface SessionLog {
   readonly sessionId: string;
   readonly date: IsoDate;
