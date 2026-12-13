@@ -103,6 +103,10 @@ export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
     if (start === undefined) return undefined;
+    // Until the runner answers the Health prompt the new read types (tracks, heart rate) read as
+    // empty, and a run imported then would keep an empty track for good. Authorizing starts the
+    // observers, whose first runsChanged runs the pass.
+    if (!(await RunImport.status()).asked) return undefined;
     const today = localToday(new Date());
     const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, start, today);
     // The runner changed the plan meanwhile: this result would undo that, so pass again

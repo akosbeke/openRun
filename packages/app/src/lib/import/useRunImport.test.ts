@@ -13,6 +13,7 @@ import type { PassResult } from './runImport';
 import { useRunImport } from './useRunImport';
 
 const plugin = vi.hoisted(() => ({
+  status: vi.fn(),
   foundRuns: vi.fn(),
   efforts: vi.fn(),
   notify: vi.fn(),
@@ -78,6 +79,7 @@ beforeEach(() => {
   localStorage.clear();
   listeners.clear();
   importPass.mockResolvedValue(result());
+  plugin.status.mockResolvedValue({ available: true, asked: true });
   flushStorage.mockResolvedValue(undefined);
   plugin.notify.mockResolvedValue(undefined);
   plugin.markHandled.mockResolvedValue(undefined);
@@ -346,6 +348,25 @@ describe('useRunImport', () => {
     expect(error).toHaveBeenCalledOnce();
     expect(save).not.toHaveBeenCalled();
     expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it('does not import while Health has not been asked for the new types', async () => {
+    plugin.status.mockResolvedValue({ available: true, asked: false });
+    const { save, result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+    expect(plugin.deletedRuns).not.toHaveBeenCalled();
+    expect(hook.current.importFailedAt).toBeUndefined();
+
+    // Answered: the next trigger imports
+    plugin.status.mockResolvedValue({ available: true, asked: true });
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass).toHaveBeenCalledOnce();
+    expect(plugin.markHandled).toHaveBeenCalledOnce();
   });
 
   it('runs no pass while the loop is off', async () => {
