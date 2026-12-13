@@ -26,6 +26,7 @@ export {
 } from './operations.js';
 export {
   carryLog,
+  carryLogByPlan,
   countsForPaceCheck,
   logFor,
   logSession,

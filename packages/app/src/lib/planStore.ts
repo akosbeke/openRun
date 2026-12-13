@@ -2,13 +2,12 @@ import {
   InvalidRequestError,
   PlanInvariantError,
   carryLog,
+  carryLogByPlan,
   checkPlan,
-  logFor,
-  logSession,
   readableLog,
   validateRequest,
 } from '@openrun/engine';
-import type { IsoDate, Plan, PlanRequest, Proposal, SessionLog } from '@openrun/engine';
+import type { Plan, PlanRequest, Proposal } from '@openrun/engine';
 import { generateFromJson } from './planSource';
 
 export const PLAN_KEY = 'openrun.plan';
@@ -21,10 +20,6 @@ export type HistoryEntry = {
   readonly label: string;
   readonly appliedAt: string;
   readonly before: Plan;
-  // Logs that undo puts back on their planned day, as a moved session's id changes
-  readonly restoreLogs?: readonly SessionLog[];
-  // Ids the moved sessions took; undo drops their logs, as another session may own the id before
-  readonly dropLogIds?: readonly string[];
 };
 
 // History is newest first
@@ -67,19 +62,12 @@ const isPlan = (v: unknown): v is Plan =>
   Array.isArray(v.phases) &&
   Array.isArray(v.warnings);
 
-const isLogRecord = (v: unknown) =>
-  isRecord(v) && typeof v.sessionId === 'string' && typeof v.date === 'string';
-
 const isEntry = (v: unknown): v is HistoryEntry =>
   isRecord(v) &&
   typeof v.id === 'string' &&
   typeof v.label === 'string' &&
   typeof v.appliedAt === 'string' &&
-  isPlan(v.before) &&
-  (v.restoreLogs === undefined ||
-    (Array.isArray(v.restoreLogs) && v.restoreLogs.every(isLogRecord))) &&
-  (v.dropLogIds === undefined ||
-    (Array.isArray(v.dropLogIds) && v.dropLogIds.every((id) => typeof id === 'string')));
+  isPlan(v.before);
 
 function invalid(message: string, request?: PlanRequest): LoadedPlan {
   console.warn(`Ignoring the saved plan: ${message}`);
@@ -123,7 +111,8 @@ function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
     const read = readableLog(e.before);
     if (!checked(read.plan).ok) return [];
     logDropped += read.dropped;
-    return [{ ...e, before: read.plan }];
+    // Fields of older versions, such as restoreLogs, are left behind
+    return [{ id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan }];
   });
   warnLogDropped(logDropped);
   const dropped = entries.length - usable.length;
@@ -183,22 +172,13 @@ export function newPlanState(plan: Plan): PlanState {
 }
 
 // A change the runner can undo; the plan is kept as given, log included
-export function recordChange(
-  state: PlanState,
-  plan: Plan,
-  label: string,
-  now: Date,
-  restoreLogs: readonly SessionLog[] = [],
-  dropLogIds: readonly string[] = [],
-): PlanState {
+export function recordChange(state: PlanState, plan: Plan, label: string, now: Date): PlanState {
   const entry: HistoryEntry = {
     // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
     id: `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     label,
     appliedAt: now.toISOString(),
     before: state.plan,
-    ...(restoreLogs.length > 0 && { restoreLogs }),
-    ...(dropLogIds.length > 0 && { dropLogIds }),
   };
   return { plan, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
 }
@@ -212,28 +192,13 @@ export function applyProposal(
   return recordChange(state, carryLog(proposal.proposed, state.plan), label, now);
 }
 
-export function undoTo(state: PlanState, entryId: string, today: IsoDate): PlanState {
+// The logs follow their sessions by planned identity, as a move hands a session's id to the run
+// it swaps with
+export function undoTo(state: PlanState, entryId: string): PlanState {
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  const undoneEntries = state.history.slice(0, i + 1);
-  const dropped = new Set(undoneEntries.flatMap((e) => e.dropLogIds ?? []));
-  const kept = (state.plan.log ?? []).filter((l) => !dropped.has(l.sessionId));
-  let plan = carryLog(entry.before, { ...state.plan, log: kept });
-  // Oldest first; the logs of the skipped newer entries come back too
-  for (const undone of [...undoneEntries].reverse()) {
-    for (const log of undone.restoreLogs ?? []) {
-      if (logFor(plan, log.sessionId) !== undefined) continue;
-      try {
-        // A log may be dated after today when the run was done before its planned day
-        plan = logSession(plan, log, log.date > today ? log.date : today);
-      } catch (e) {
-        if (!(e instanceof InvalidRequestError)) throw e;
-        console.warn(`Could not restore the log of ${log.sessionId}: ${e.message}`);
-      }
-    }
-  }
-  return { plan, history: state.history.slice(i + 1) };
+  return { plan: carryLogByPlan(entry.before, state.plan), history: state.history.slice(i + 1) };
 }
 
 export function updatePlan(state: PlanState, plan: Plan): PlanState {

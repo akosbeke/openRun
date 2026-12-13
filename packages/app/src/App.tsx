@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { logFor } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
@@ -71,16 +70,7 @@ export function App() {
     if (session?.kind !== 'run')
       throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
-    // The moved session has a new id, so undo needs each log back under the original one, and
-    // drops the log under the new id, which a swapped-back run may own before the move
-    const restoreLogs = moved.map((m) => {
-      const log = logFor(plan, m.sessionId);
-      if (log === undefined)
-        throw new ImportInvariantError(`No log for ${m.sessionId} after the import`);
-      return { ...log, sessionId: m.fromId, date: m.from };
-    });
-    const dropLogIds = moved.map((m) => m.sessionId);
-    return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs, dropLogIds));
+    return store(recordChange(loadedPlan, plan, label, new Date()));
   };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({
@@ -165,7 +155,7 @@ export function App() {
     setIndoor(next);
   };
 
-  const undo = (id: string) => store(undoTo(loadedPlan, id, localToday(new Date())));
+  const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
   const active = route.name === 'today' || route.name === 'plan' ? route.name : null;

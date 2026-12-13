@@ -590,7 +590,7 @@ describe('importPass', () => {
     const result = await t.pass();
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
-    expect(result.moved).toEqual([{ sessionId: movedId, from: midweek.date, fromId: midweek.id }]);
+    expect(result.moved).toEqual([{ sessionId: movedId }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
       { sessionId: movedId, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },

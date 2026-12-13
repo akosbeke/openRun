@@ -137,7 +137,7 @@ describe('App', () => {
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
     importPass.mockResolvedValue({
       plan: imported,
-      moved: [{ sessionId: run.id, from: '2026-11-23', fromId: run.id }],
+      moved: [{ sessionId: run.id }],
       notices: [],
       handledWorkoutIds: ['w1'],
       handledPlanIds: [],
@@ -147,12 +147,10 @@ describe('App', () => {
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string; dropLogIds?: string[] }[];
+      history: { label: string }[];
     };
     expect(logFor(stored.plan, run.id)).toBeDefined();
     expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
-    // The moved id may belong to a swapped-back run before the move, so undo drops its log
-    expect(stored.history[0]?.dropLogIds).toEqual([run.id]);
   });
 
   it('undoing an imported move keeps the run logged', async () => {
@@ -184,7 +182,7 @@ describe('App', () => {
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
     importPass.mockResolvedValueOnce({
       plan: imported,
-      moved: [{ sessionId: newRun.id, from: run.date, fromId: run.id }],
+      moved: [{ sessionId: newRun.id }],
       notices: [],
       handledWorkoutIds: ['w1'],
       handledPlanIds: [],

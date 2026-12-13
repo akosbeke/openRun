@@ -20,7 +20,7 @@ import type { ImportState } from './importState';
 
 export type PassResult = {
   plan: Plan;
-  moved: { sessionId: string; from: IsoDate; fromId: string }[];
+  moved: { sessionId: string }[];
   notices: Notice[];
   handledWorkoutIds: string[];
   handledPlanIds: string[];
@@ -132,9 +132,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     if (result.kind === 'logged') {
       const { sessionId } = result;
       plan = result.plan;
-      if (result.movedFrom !== undefined) {
-        moved.push({ sessionId, from: result.movedFrom.date, fromId: result.movedFrom.sessionId });
-      }
+      if (result.movedFrom !== undefined) moved.push({ sessionId });
       fromWatch = fromWatch.filter((f) => f.sessionId !== sessionId);
       fromWatch.push({ sessionId, workoutId: run.workoutId, date, entry: logOf(plan, sessionId) });
       imported.push({ sessionId, date });
