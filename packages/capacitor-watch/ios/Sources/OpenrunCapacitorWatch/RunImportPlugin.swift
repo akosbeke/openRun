@@ -1,0 +1,330 @@
+import Capacitor
+import Foundation
+import HealthKit
+import UserNotifications
+import WorkoutKit
+
+enum RunReadError: Error {
+    case unfinishedStep
+}
+
+@objc(RunImportPlugin)
+public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "RunImportPlugin"
+    public let jsName = "RunImport"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "markHandled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "efforts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notify", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finished", returnType: CAPPluginReturnPromise)
+    ]
+
+    private static let healthStore = HKHealthStore()
+    private static let gate = ObserverGate()
+    private static let effortType = HKQuantityType(.workoutEffortScore)
+    private static let observedTypes: [HKSampleType] = [.workoutType(), effortType]
+    private static let readTypes: Set<HKObjectType> = [.workoutType(), effortType]
+    private static let notificationRelay = NotificationRelay()
+
+    // Main-queue state: the observer queries and events raised before the plugin loaded.
+    private static var observers: [HKObserverQuery] = []
+    private static weak var loaded: RunImportPlugin?
+    private static var unsent: [(event: String, data: JSObject)] = []
+
+    // Call on every launch from didFinishLaunching (Apple's rule for background delivery). A query
+    // made before HealthKit authorization silently returns nothing, so it waits for that.
+    public static func startObserving() {
+        UNUserNotificationCenter.current().delegate = notificationRelay
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        Task {
+            do {
+                guard try RunImportStore.shared.enabled(),
+                      try await healthStore.statusForAuthorizationRequest(toShare: [], read: readTypes) == .unnecessary
+                else { return }
+            } catch {
+                return CAPLog.print("RunImport: could not start observing: \(error.localizedDescription)")
+            }
+            await MainActor.run { observe() }
+        }
+    }
+
+    private static func observe() {
+        guard observers.isEmpty else { return }
+        for type in observedTypes {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+                if let error {
+                    CAPLog.print("RunImport: observer for \(type.identifier) failed: \(error.localizedDescription)")
+                    return completion()
+                }
+                gate.add(completion)
+                emit("runsChanged", [:])
+            }
+            observers.append(query)
+            healthStore.execute(query)
+            healthStore.enableBackgroundDelivery(for: type, frequency: .immediate) { _, error in
+                if let error {
+                    CAPLog.print("RunImport: background delivery for \(type.identifier) failed: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private static func stopObserving() async throws {
+        await MainActor.run {
+            observers.forEach { healthStore.stop($0) }
+            observers = []
+        }
+        gate.finishAll()
+        for type in observedTypes {
+            try await healthStore.disableBackgroundDelivery(for: type)
+        }
+    }
+
+    // Events are retained until the web app listens; before the plugin loads they wait here.
+    fileprivate static func emit(_ event: String, _ data: JSObject) {
+        DispatchQueue.main.async {
+            if let loaded {
+                loaded.notifyListeners(event, data: data, retainUntilConsumed: true)
+            } else {
+                unsent.append((event, data))
+            }
+        }
+    }
+
+    override public func load() {
+        Self.loaded = self
+        Self.unsent.forEach { notifyListeners($0.event, data: $0.data, retainUntilConsumed: true) }
+        Self.unsent = []
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        run(call) { try await Self.status() }
+    }
+
+    @objc func requestAuthorization(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            try await Self.healthStore.requestAuthorization(toShare: [], read: Self.readTypes)
+            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            Self.startObserving()
+            return try await Self.status()
+        }
+    }
+
+    @objc func setEnabled(_ call: CAPPluginCall) {
+        guard let enabled = call.getBool("enabled") else {
+            return call.reject("enabled must be true or false", "failed")
+        }
+        run(call, needsHealth: true) {
+            try RunImportStore.shared.setEnabled(enabled)
+            if enabled {
+                Self.startObserving()
+            } else {
+                try await Self.stopObserving()
+            }
+            return [:]
+        }
+    }
+
+    @objc func foundRuns(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject]()] }
+            let handled = try RunImportStore.shared.handledIds()
+            let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForSamples(withStart: cutoff, end: nil),
+                HKQuery.predicateForWorkouts(with: .running)
+            ])
+            let workouts = try await HKSampleQueryDescriptor(
+                predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.endDate)]
+            ).result(for: Self.healthStore)
+
+            var runs: [JSObject] = []
+            for workout in workouts where !handled.contains(workout.uuid.uuidString) {
+                // A workout not started from a scheduled plan throws (WorkoutKit ImportError).
+                guard let plan = try? await workout.workoutPlan else { continue }
+                var run: JSObject = [
+                    "workoutId": workout.uuid.uuidString,
+                    "planId": plan.id.uuidString,
+                    "end": ISO8601DateFormatter().string(from: workout.endDate),
+                    "steps": Self.steps(of: workout)
+                ]
+                if let effort = try await Self.effort(of: workout.uuid) {
+                    run["effort"] = effort
+                }
+                runs.append(run)
+            }
+            return ["runs": runs]
+        }
+    }
+
+    @objc func markHandled(_ call: CAPPluginCall) {
+        guard let ids = Self.workoutIds(call) else {
+            return call.reject("workoutIds must be an array of workout ids", "failed")
+        }
+        run(call, needsHealth: true) {
+            let predicate = HKQuery.predicateForObjects(with: Set(ids))
+            let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
+                .result(for: Self.healthStore)
+            let ends = Dictionary(uniqueKeysWithValues: workouts.map { ($0.uuid, $0.endDate) })
+            // A workout no longer in HealthKit cannot come back; now keeps it at least as long.
+            let now = Date()
+            try RunImportStore.shared.markHandled(
+                Dictionary(uniqueKeysWithValues: ids.map { ($0.uuidString, ends[$0] ?? now) }), now: now)
+            return [:]
+        }
+    }
+
+    @objc func efforts(_ call: CAPPluginCall) {
+        guard let ids = Self.workoutIds(call) else {
+            return call.reject("workoutIds must be an array of workout ids", "failed")
+        }
+        run(call, needsHealth: true) {
+            var efforts: [JSObject] = []
+            for id in ids {
+                var item: JSObject = ["workoutId": id.uuidString]
+                if let effort = try await Self.effort(of: id) {
+                    item["effort"] = effort
+                }
+                efforts.append(item)
+            }
+            return ["efforts": efforts]
+        }
+    }
+
+    @objc func notify(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let title = call.getString("title"),
+              let body = call.getString("body"), let route = call.getString("route")
+        else {
+            return call.reject("id, title, body and route must be strings", "failed")
+        }
+        run(call) {
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            content.userInfo = ["route": route]
+            try await UNUserNotificationCenter.current()
+                .add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+            return [:]
+        }
+    }
+
+    @objc func finished(_ call: CAPPluginCall) {
+        Self.gate.finishAll()
+        call.resolve()
+    }
+
+    private func run(_ call: CAPPluginCall, needsHealth: Bool = false, _ body: @escaping () async throws -> JSObject) {
+        if needsHealth && !HKHealthStore.isHealthDataAvailable() {
+            return call.reject("health data is not available on this device", "unavailable")
+        }
+        Task {
+            do {
+                call.resolve(try await body())
+            } catch {
+                call.reject(error.localizedDescription, "failed", error)
+            }
+        }
+    }
+
+    private static func status() async throws -> JSObject {
+        guard HKHealthStore.isHealthDataAvailable() else { return ["available": false, "asked": false] }
+        let request = try await healthStore.statusForAuthorizationRequest(toShare: [], read: readTypes)
+        return ["available": true, "asked": request == .unnecessary]
+    }
+
+    private static func workoutIds(_ call: CAPPluginCall) -> [UUID]? {
+        guard let raw = call.getArray("workoutIds", String.self) else { return nil }
+        let ids = raw.compactMap(UUID.init(uuidString:))
+        return ids.count == raw.count ? ids : nil
+    }
+
+    // Steps that cannot be mapped come back empty, which the engine treats as no match.
+    private static func steps(of workout: HKWorkout) -> [JSObject] {
+        let distance = HKQuantityType(.distanceWalkingRunning)
+        do {
+            let samples = try workout.workoutActivities.map { activity in
+                guard let keyPath = activity.metadata?["WOIntervalStepKeyPath"] as? String else {
+                    throw RunMappingError.badKeyPath("missing")
+                }
+                guard let end = activity.endDate else { throw RunReadError.unfinishedStep }
+                return StepSample(
+                    keyPath: keyPath, start: activity.startDate, end: end,
+                    distanceM: activity.statistics(for: distance)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0)
+            }
+            return try recordedSteps(samples, pauses: pauses(of: workout))
+                .map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+        } catch {
+            CAPLog.print("RunImport: steps of workout \(workout.uuid) not read: \(error)")
+            return []
+        }
+    }
+
+    private static func pauses(of workout: HKWorkout) -> [Pause] {
+        var pauses: [Pause] = []
+        var pausedSince: Date?
+        for event in (workout.workoutEvents ?? []).sorted(by: { $0.dateInterval.start < $1.dateInterval.start }) {
+            switch event.type {
+            case .pause, .motionPaused:
+                if pausedSince == nil { pausedSince = event.dateInterval.start }
+            case .resume, .motionResumed:
+                if let since = pausedSince {
+                    pauses.append(Pause(start: since, end: event.dateInterval.start))
+                    pausedSince = nil
+                }
+            default:
+                break
+            }
+        }
+        if let since = pausedSince {
+            pauses.append(Pause(start: since, end: workout.endDate))
+        }
+        return pauses
+    }
+
+    // The runner's own Workout Effort rating; the latest one wins when it was changed.
+    private static func effort(of workoutId: UUID) async throws -> Double? {
+        try await withCheckedThrowingContinuation { continuation in
+            var answered = false
+            let query = HKWorkoutEffortRelationshipQuery(
+                predicate: HKQuery.predicateForObject(with: workoutId), anchor: nil, options: .default
+            ) { query, relationships, _, error in
+                // A long-running query: only its first (initial) result is wanted.
+                guard !answered else { return }
+                answered = true
+                healthStore.stop(query)
+                if let error { return continuation.resume(throwing: error) }
+                let rating = (relationships ?? [])
+                    .flatMap { $0.samples ?? [] }
+                    .compactMap { $0 as? HKQuantitySample }
+                    .filter { $0.quantityType == effortType }
+                    .max { $0.endDate < $1.endDate }
+                continuation.resume(returning: rating?.quantity.doubleValue(for: .appleEffortScore()))
+            }
+            healthStore.execute(query)
+        }
+    }
+}
+
+private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if let route = response.notification.request.content.userInfo["route"] as? String {
+            RunImportPlugin.emit("notificationTap", ["route": route])
+        }
+        completionHandler()
+    }
+}

@@ -1,8 +1,10 @@
 import UIKit
 import Capacitor
+import OpenrunCapacitorWatch
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        RunImportPlugin.startObserving()
         return true
     }
 
