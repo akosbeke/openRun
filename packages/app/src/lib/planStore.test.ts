@@ -533,7 +533,7 @@ describe('undoTo', () => {
     expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date, 6));
   });
 
-  it('carries the logs of skipped newer entries', () => {
+  it('carries the current logs by planned session when undoing across several entries', () => {
     const { logged, originalId, plannedDate } = withRunMovedAndLogged(benchmark);
     let state = recordChange(newPlanState(benchmark), marathon, 'older', NOW);
     state = recordChange(state, benchmark, 'back', NOW);
