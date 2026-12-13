@@ -416,6 +416,16 @@ export interface TrackPoint {
   readonly d: number; // cumulative metres
   readonly hr?: number; // bpm
 }
+export interface Split {
+  readonly km: number; // 1-based; the last split may be a partial km
+  readonly distanceM: number;
+  readonly movingS: number;
+  readonly paceS: number; // seconds per km
+  readonly deltaS?: number; // seconds per km faster than the previous km (negative: slower)
+  readonly avgHr?: number;
+}
+// Upper bpm of zones 1-4; zone 5 is above the last.
+export type ZoneLimits = readonly [number, number, number, number];
 export interface PlannedRep {
   readonly band: PacedRep['band'];
   readonly kph?: number; // absent until known (treadmill speeds not yet entered)

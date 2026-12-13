@@ -8,7 +8,7 @@ import {
   MAX_RUN_ID_LENGTH,
   MAX_TRACK_POINTS,
 } from './tables.js';
-import type { PlannedRep, RunPlanned, RunRecord, TrackPoint } from './types.js';
+import type { PlannedRep, RunPlanned, RunRecord, Split, TrackPoint, ZoneLimits } from './types.js';
 import { array, int, num, object, oneOf } from './validate.js';
 
 function fail(field: string, message: string): never {
@@ -107,4 +107,74 @@ export function checkRunRecord(v: unknown): RunRecord {
     ...(planned !== undefined && { planned }),
     track: checkedTrack(r.track),
   };
+}
+
+const MIN_REMAINDER_M = 10;
+
+function meanHr(points: readonly TrackPoint[], after: number, upTo: number): number | undefined {
+  const hrs = points
+    .filter((p) => p.t > after && p.t <= upTo && p.hr !== undefined)
+    .map((p) => p.hr as number);
+  return hrs.length === 0 ? undefined : Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length);
+}
+
+export function kmSplits(track: readonly TrackPoint[]): Split[] {
+  const last = track[track.length - 1];
+  if (!last) return [];
+  // Time at each full-km boundary, interpolated between the points around it.
+  const boundaries: number[] = [];
+  for (let i = 1; i < track.length && boundaries.length < Math.floor(last.d / 1000); i++) {
+    const a = track[i - 1] as TrackPoint;
+    const b = track[i] as TrackPoint;
+    const target = (boundaries.length + 1) * 1000;
+    if (b.d < target) continue;
+    boundaries.push(a.t + ((b.t - a.t) * (target - a.d)) / (b.d - a.d));
+    i--; // the same pair may cross more than one boundary
+  }
+  const edges = [{ t: -Infinity, at: 0 }, ...boundaries.map((t, i) => ({ t, at: (i + 1) * 1000 }))];
+  const remainderM = last.d - boundaries.length * 1000;
+  if (remainderM >= MIN_REMAINDER_M) edges.push({ t: last.t, at: last.d });
+  const splits: Split[] = [];
+  for (let k = 1; k < edges.length; k++) {
+    const from = edges[k - 1] as (typeof edges)[number];
+    const to = edges[k] as (typeof edges)[number];
+    const distanceM = to.at - from.at;
+    const movingS = to.t - (k === 1 ? 0 : from.t);
+    const paceS = Math.round(movingS / (distanceM / 1000));
+    const previous = splits[k - 2];
+    const avgHr = meanHr(track, from.t, to.t);
+    splits.push({
+      km: k,
+      distanceM,
+      movingS,
+      paceS,
+      ...(previous && { deltaS: previous.paceS - paceS }),
+      ...(avgHr !== undefined && { avgHr }),
+    });
+  }
+  return splits;
+}
+
+export function hrSummary(track: readonly TrackPoint[]): { avg: number; max: number } | undefined {
+  const hrs = track.flatMap((p) => (p.hr === undefined ? [] : [p.hr]));
+  if (hrs.length === 0) return undefined;
+  return {
+    avg: Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length),
+    max: Math.max(...hrs),
+  };
+}
+
+export function timeInZones(
+  track: readonly TrackPoint[],
+  limits: ZoneLimits,
+): [number, number, number, number, number] {
+  const seconds: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  for (let i = 1; i < track.length; i++) {
+    const point = track[i] as TrackPoint;
+    if (point.hr === undefined) continue;
+    const zone = limits.findIndex((upper) => (point.hr as number) <= upper);
+    const index = zone === -1 ? 4 : zone;
+    seconds[index] = (seconds[index] ?? 0) + point.t - (track[i - 1] as TrackPoint).t;
+  }
+  return seconds;
 }

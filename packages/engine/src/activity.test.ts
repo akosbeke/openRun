@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkRunRecord } from './activity.js';
+import { checkRunRecord, hrSummary, kmSplits, timeInZones } from './activity.js';
 import { InvalidRequestError } from './errors.js';
-import type { RunRecord } from './types.js';
+import type { RunRecord, TrackPoint } from './types.js';
 
 const record: RunRecord = {
   id: 'run-1',
@@ -94,5 +94,111 @@ describe('checkRunRecord', () => {
   it('rejects an empty or over-100-character id', () => {
     expect(field(check({ id: '' }))).toBe('run.id');
     expect(field(check({ id: 'x'.repeat(101) }))).toBe('run.id');
+  });
+});
+
+// Points every 5 s at a constant pace, optionally with a constant heart rate.
+function steady(km: number, paceS: number, hr?: number, from?: TrackPoint): TrackPoint[] {
+  const t0 = from?.t ?? 0;
+  const d0 = from?.d ?? 0;
+  const total = km * paceS;
+  const points: TrackPoint[] = from ? [] : [{ t: 0, d: 0, ...(hr !== undefined && { hr }) }];
+  for (let s = 5; s <= total; s += 5) {
+    points.push({ t: t0 + s, d: d0 + (s / paceS) * 1000, ...(hr !== undefined && { hr }) });
+  }
+  return points;
+}
+
+describe('kmSplits', () => {
+  it('splits a steady 2.5 km run into two full km and a 500 m remainder', () => {
+    expect(kmSplits(steady(2.5, 300))).toEqual([
+      { km: 1, distanceM: 1000, movingS: 300, paceS: 300 },
+      { km: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
+      { km: 3, distanceM: 500, movingS: 150, paceS: 300, deltaS: 0 },
+    ]);
+  });
+
+  it('marks a faster km with a positive delta', () => {
+    const first = steady(1, 360);
+    const track = [...first, ...steady(1, 315, undefined, first[first.length - 1])];
+    const splits = kmSplits(track);
+    expect(splits[0]?.paceS).toBe(360);
+    expect(splits[1]?.paceS).toBe(315);
+    expect(splits[1]?.deltaS).toBe(45);
+  });
+
+  it('interpolates the time at each km boundary', () => {
+    const splits = kmSplits([
+      { t: 0, d: 0 },
+      { t: 200, d: 800 },
+      { t: 400, d: 1200 },
+      { t: 700, d: 2000 },
+    ]);
+    // 1000 m is reached at t = 200 + 200 * (200 / 400) = 300
+    expect(splits.map((s) => s.movingS)).toEqual([300, 400]);
+  });
+
+  it('leaves out a remainder under 10 m', () => {
+    const splits = kmSplits([
+      { t: 0, d: 0 },
+      { t: 300, d: 1000 },
+      { t: 303, d: 1009 },
+    ]);
+    expect(splits).toHaveLength(1);
+  });
+
+  it('averages the heart rate within each km', () => {
+    const track = [
+      { t: 0, d: 0, hr: 100 },
+      { t: 150, d: 500, hr: 140 },
+      { t: 300, d: 1000, hr: 150 },
+      { t: 450, d: 1500, hr: 160 },
+      { t: 600, d: 2000, hr: 171 },
+    ];
+    expect(kmSplits(track).map((s) => s.avgHr)).toEqual([130, 166]);
+  });
+
+  it('omits avgHr when a km has no heart rate', () => {
+    const [split] = kmSplits(steady(1, 300));
+    expect(split).toBeDefined();
+    expect(split).not.toHaveProperty('avgHr');
+  });
+
+  it('returns no splits for an empty track', () => {
+    expect(kmSplits([])).toEqual([]);
+  });
+});
+
+describe('hrSummary', () => {
+  it('returns undefined without heart rate', () => {
+    expect(hrSummary(steady(1, 300))).toBeUndefined();
+    expect(hrSummary([])).toBeUndefined();
+  });
+
+  it('rounds the average and takes the max', () => {
+    const track = [140, 150, 165].map((hr, i) => ({ t: i * 5, d: i * 10, hr }));
+    expect(hrSummary(track)).toEqual({ avg: 152, max: 165 });
+  });
+});
+
+describe('timeInZones', () => {
+  const limits = [129, 160, 176, 192] as const;
+
+  it('assigns each interval to the zone of its later point', () => {
+    const track = [120, 150, 170, 195].map((hr, i) => ({ t: i * 5, d: i * 10, hr }));
+    expect(timeInZones(track, limits)).toEqual([0, 5, 5, 0, 5]);
+  });
+
+  it('counts nothing for intervals without heart rate', () => {
+    expect(timeInZones(steady(1, 300), limits)).toEqual([0, 0, 0, 0, 0]);
+    expect(timeInZones([], limits)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('keeps a heart rate equal to an upper limit in the lower zone', () => {
+    const track = [
+      { t: 0, d: 0, hr: 129 },
+      { t: 5, d: 10, hr: 129 },
+    ];
+    expect(timeInZones(track, limits)).toEqual([5, 0, 0, 0, 0]);
   });
 });
