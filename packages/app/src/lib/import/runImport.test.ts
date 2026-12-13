@@ -135,6 +135,13 @@ function setup(start: Plan = plan) {
   };
 }
 
+const unlogged = (workoutId: string, date: IsoDate) => ({
+  id: `unlogged-${workoutId}`,
+  title: "Couldn't log your run",
+  body: "openRun couldn't fit it into your plan. Log it by hand.",
+  route: `#/plan?date=${date}`,
+});
+
 const fastLog = (s: RunSession): SessionLog => ({
   sessionId: s.id,
   date: s.date,
@@ -188,7 +195,7 @@ describe('importPass', () => {
     expect(again.state.fromWatch).toHaveLength(1);
   });
 
-  it('ignores a found run with no sent entry but marks it handled and warns', async () => {
+  it('tells the runner about a found run with no sent entry, marks it handled and warns', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
@@ -197,7 +204,7 @@ describe('importPass', () => {
     expect(result.plan).toBe(plan);
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.handledPlanIds).toEqual([]);
-    expect(result.notices).toEqual([]);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('w1'));
     expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('p1'));
@@ -397,7 +404,7 @@ describe('importPass', () => {
     expect(result.state.fromWatch).toEqual([]);
   });
 
-  it('skips and acks a run with malformed data', async () => {
+  it('acks a run with malformed data and tells the runner it was not logged', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
     t.finds(
@@ -409,6 +416,7 @@ describe('importPass', () => {
     warn.mockRestore();
     expect(logFor(result.plan, first.id)).toBeUndefined();
     expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done' });
+    expect(result.notices).toContainEqual(unlogged('w1', first.date));
     expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
     expect(result.handledPlanIds).toEqual(expect.arrayContaining(['p1', 'p2', 'plan-w2']));
   });
@@ -466,17 +474,24 @@ describe('importPass', () => {
     expect(result.notices).toEqual([]);
   });
 
-  it('reports a run whose session is gone or cannot move as handled', async () => {
+  it('tells the runner about a run whose session is gone and marks it handled', async () => {
     const t = setup();
     const gone = { ...watchWorkout(first, 'outdoor'), date: addDays(first.date, 1) };
-    t.finds(
-      { session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] },
-      { session: easy, workoutId: 'w2', date: addDays(easy.date, 7) },
-    );
+    t.finds({ session: first, workoutId: 'w1', workout: gone, planIds: ['p1', 'p2'] });
     const result = await t.pass();
     expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+  });
+
+  it('logs a run on its planned day when the day it was run is in another week', async () => {
+    const t = setup();
+    t.finds({ session: easy, workoutId: 'w2', date: addDays(easy.date, 7), effort: 4 });
+    const result = await t.pass();
+    expect(logFor(result.plan, easy.id)).toMatchObject({ date: easy.date, effort: 4 });
+    expect(result.moved).toEqual([]);
     expect(result.notices).toEqual([]);
-    expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
-    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2', 'plan-w2']);
+    expect(result.handledWorkoutIds).toEqual(['w2']);
   });
 });

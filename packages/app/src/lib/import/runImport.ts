@@ -68,6 +68,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const handledPlanIds = new Set<string>();
   const imported: { sessionId: string; date: IsoDate }[] = [];
   const newTreadmill: { sessionId: string; date: IsoDate }[] = [];
+  // Runs the pass could not log, by workout id, with the day they were run
+  const unlogged: { workoutId: string; date: IsoDate }[] = [];
   // Sessions logged or re-logged in this pass, in order
   const logged: string[] = [];
 
@@ -77,9 +79,9 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     if (entry === undefined) {
       // Without the record the run may still match a sent workout: keep it for a later pass
       if (!readable) continue;
-      // Acked anyway, as its entry may have been forgotten after an earlier import
       console.warn(`No sent workout for the run ${run.workoutId} (plan id ${run.planId})`);
       handledWorkoutIds.push(run.workoutId);
+      unlogged.push({ workoutId: run.workoutId, date: localToday(new Date(run.end)) });
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
@@ -99,7 +101,11 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (!(e instanceof InvalidRequestError)) throw e;
       // Acked anyway, so data the engine rejects cannot stop every later pass
       console.warn(`Skipping the run ${run.workoutId}: ${e.message}`);
+      unlogged.push({ workoutId: run.workoutId, date });
       continue;
+    }
+    if (result.kind === 'skipped' && result.reason === 'gone') {
+      unlogged.push({ workoutId: run.workoutId, date });
     }
     if (result.kind === 'logged') {
       const { sessionId } = result;
@@ -162,6 +168,14 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       `Add the speeds you ran for ${runAt(plan, sessionId).name}.`,
       workoutRoute(sessionId, date),
     );
+  }
+  for (const { workoutId, date } of unlogged) {
+    notices.set(`unlogged-${workoutId}`, {
+      id: `unlogged-${workoutId}`,
+      title: "Couldn't log your run",
+      body: "openRun couldn't fit it into your plan. Log it by hand.",
+      route: toHash({ name: 'plan' }, date),
+    });
   }
   const before = paceCheck(start, today)?.suggestion;
   const after = paceCheck(plan, today)?.suggestion;

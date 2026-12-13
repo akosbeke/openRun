@@ -128,6 +128,16 @@ describe('useRunImport', () => {
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
+  it('keeps the sent workouts of runs it could not mark handled', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    localStorage.setItem(SENT_KEY, JSON.stringify({ p1: {}, p2: {} }));
+    plugin.markHandled.mockRejectedValue(new Error('store locked'));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(error).toHaveBeenCalledOnce();
+    expect(Object.keys(JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}'))).toEqual(['p1', 'p2']);
+  });
+
   it('never acknowledges a run while storage refuses every save, even on a later pass', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // As file storage does once a stored file could not be read

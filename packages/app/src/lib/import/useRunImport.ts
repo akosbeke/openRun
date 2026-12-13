@@ -79,7 +79,6 @@ export function useRunImport({ plan, enabled, save }: Options): {
         : result.state.treadmill,
     );
     await flushStorage();
-    forgetSent(readWriteStorage, result.handledPlanIds);
     // A notification that cannot be posted must not hold back the acknowledgement
     for (const notice of result.notices) {
       await RunImport.notify(notice).catch((e: unknown) =>
@@ -87,6 +86,9 @@ export function useRunImport({ plan, enabled, save }: Options): {
       );
     }
     await RunImport.markHandled({ workoutIds: result.handledWorkoutIds });
+    // Only after the ack: a run that comes back must still find its sent workout, or the next
+    // pass would report a logged run as one it could not log
+    forgetSent(readWriteStorage, result.handledPlanIds);
   }, []);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
