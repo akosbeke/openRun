@@ -45,8 +45,8 @@ const fromWatchItem = (v: unknown): ImportState['fromWatch'][number] | undefined
     ? (v as ImportState['fromWatch'][number])
     : undefined;
 
-// First item per session wins
-const firstPerSession = <T extends { plannedId: string }>(list: T[]): T[] => {
+// First item per planned session wins
+const firstPerPlannedId = <T extends { plannedId: string }>(list: T[]): T[] => {
   const seen = new Set<string>();
   return list.filter((i) => {
     if (seen.has(i.plannedId)) return false;
@@ -56,7 +56,7 @@ const firstPerSession = <T extends { plannedId: string }>(list: T[]): T[] => {
 };
 
 const items = <T extends { plannedId: string }>(v: unknown, read: (x: unknown) => T | undefined) =>
-  firstPerSession(Array.isArray(v) ? v.flatMap((x) => read(x) ?? []) : []);
+  firstPerPlannedId(Array.isArray(v) ? v.flatMap((x) => read(x) ?? []) : []);
 
 export function loadImportState(storage: Pick<PlanStorage, 'getItem'>): ImportState {
   const stored = storage.getItem(IMPORT_KEY);
@@ -87,7 +87,11 @@ export function pruneImportState(state: ImportState, plan: Plan, today: IsoDate)
   const recent = (item: { date: IsoDate }) => addDays(item.date, IMPORT_KEEP_DAYS) >= today;
   return {
     fromWatch: state.fromWatch.filter(recent),
-    treadmill: state.treadmill.filter((t) => recent(t) && pendingTreadmill(plan, [t]).length > 0),
+    // An item whose session is gone stays: an undo can bring the session back
+    treadmill: state.treadmill.filter((t) => {
+      const session = runByPlannedId(plan, t.plannedId);
+      return recent(t) && !(session && logFor(plan, session.id));
+    }),
   };
 }
 

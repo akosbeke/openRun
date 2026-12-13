@@ -176,7 +176,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       const rating = efforts.find((e) => e.workoutId === item.workoutId)?.effort;
       if (rating === undefined || rating === log.effort) return [item];
       try {
-        plan = logSession(plan, { ...log, effort: rating }, today);
+        // Undo can leave the log of a run done early on its later planned day
+        plan = logSession(plan, { ...log, effort: rating }, log.date > today ? log.date : today);
       } catch (e) {
         if (!(e instanceof InvalidRequestError)) throw e;
         console.warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);

@@ -218,7 +218,13 @@ const checkUniqueIds: Check = (plan) => {
     if (seen.has(session.id)) fail('uniqueIds', week.index, `session id ${session.id} is repeated`);
     seen.add(session.id);
     // Imports and undo find a session by its planned id
-    const id = plannedId(session);
+    let id: string;
+    try {
+      id = plannedId(session);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      fail('uniqueIds', week.index, `moved session ${session.id} has no planned id: ${e.message}`);
+    }
     if (planned.has(id)) fail('uniqueIds', week.index, `planned id ${id} is repeated`);
     planned.add(id);
   }

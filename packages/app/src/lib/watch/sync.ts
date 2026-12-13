@@ -20,7 +20,7 @@ export type WatchState =
 // How long a sent workout stays recorded, so a run started early can still be imported
 export const IMPORT_KEEP_DAYS = 14;
 
-export type SentEntry = { sessionId: string; plannedId: string; workout: WatchWorkout };
+export type SentEntry = { plannedId: string; workout: WatchWorkout };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
 type Sent = Record<string, SentEntry>;
 
@@ -86,7 +86,7 @@ function recordSent(
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
     const session = findSession(plan, sessionId);
     if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    sent[planId] = { sessionId, plannedId: plannedId(session), workout };
+    sent[planId] = { plannedId: plannedId(session), workout };
   }
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }

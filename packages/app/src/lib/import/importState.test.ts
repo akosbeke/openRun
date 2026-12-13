@@ -60,7 +60,7 @@ describe('importState', () => {
     expect(loadImportState(storage).treadmill).toEqual([]);
   });
 
-  it('keeps the first item per session', () => {
+  it('keeps the first item per planned session', () => {
     const storage = memoryStorage();
     const entry = entryOn('s1', '2026-12-01');
     const watch = { plannedId: 's1', date: '2026-12-01', entry };
@@ -159,15 +159,12 @@ describe('importState', () => {
     const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
     if (!a || !b) throw new Error('week 2 has fewer than two runs');
     const swapped = moveSession(plan, a.id, b.date).proposed;
+    const movedA = swapped.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date === b.date && s.movedFrom === a.date);
+    if (!movedA) throw new Error('a did not move');
     const pending = pendingTreadmill(swapped, [{ plannedId: a.id, date: a.date, effort: 6 }]);
-    expect(pending).toEqual([
-      {
-        plannedId: a.id,
-        sessionId: expect.stringMatching(new RegExp(`^${b.date}-run-`)),
-        date: a.date,
-        effort: 6,
-      },
-    ]);
+    expect(pending).toEqual([{ plannedId: a.id, sessionId: movedA.id, date: a.date, effort: 6 }]);
   });
 
   it('shows no pending treadmill run for a logged or missing session', () => {
@@ -180,5 +177,11 @@ describe('importState', () => {
     );
     expect(pendingTreadmill(logged, [{ plannedId: a.id, date: a.date }])).toEqual([]);
     expect(pendingTreadmill(plan, [{ plannedId: 'gone', date: a.date }])).toEqual([]);
+  });
+
+  it('keeps a treadmill item whose session is gone, as an undo can bring it back', () => {
+    const today = runs[0]?.date ?? '2026-12-01';
+    const state: ImportState = { fromWatch: [], treadmill: [{ plannedId: 'gone', date: today }] };
+    expect(pruneImportState(state, plan, today)).toEqual(state);
   });
 });

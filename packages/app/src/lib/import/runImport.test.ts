@@ -114,7 +114,6 @@ function setup(start: Plan = plan) {
         const ids = planIds ?? [`plan-${workoutId}`];
         for (const id of ids) {
           sent[id] = {
-            sessionId: session.id,
             ...(legacy !== true && { plannedId: plannedId(session) }),
             workout,
           };
@@ -198,11 +197,11 @@ describe('importPass', () => {
       const dates = result.state.fromWatch.map((f) => f.date).sort();
       expect(dates).toEqual([a.date, b.date].sort());
       expect(result.state.fromWatch).toHaveLength(2);
-      const planned = result.state.fromWatch.map((f) => {
-        const s = runByPlannedId(result.plan, f.plannedId);
-        return s && logFor(result.plan, s.id) && f.plannedId;
-      });
-      expect(planned.sort()).toEqual([a.id, b.id].sort());
+      expect(result.state.fromWatch.map((f) => f.plannedId).sort()).toEqual([a.id, b.id].sort());
+      for (const { plannedId: id } of result.state.fromWatch) {
+        const session = runByPlannedId(result.plan, id);
+        expect(session && logFor(result.plan, session.id)).toBeDefined();
+      }
     }
   });
 
@@ -553,6 +552,24 @@ describe('importPass', () => {
     const rated = await t.pass();
     expect(logFor(rated.plan, b.id)).toMatchObject({ date: b.date, effort: 7 });
     expect(logFor(rated.plan, a.id)).toBeUndefined();
+  });
+
+  it('fills a watch rating into a run done early after its imported move is undone', async () => {
+    const week = plan.weeks.find((w) => w.startDate <= TODAY && TODAY < addDays(w.startDate, 7));
+    const weekRuns = week?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    const a = weekRuns.find((s) => s.date <= TODAY);
+    const b = weekRuns.find((s) => s.date > TODAY);
+    if (!a || !b) throw new Error('expected a run before and after today in its week');
+    const t = setup();
+    t.finds({ session: b, workoutId: 'wb', date: a.date });
+    await t.pass();
+    t.plan = carryLogByPlan(plan, t.plan);
+    expect(logFor(t.plan, b.id)).toMatchObject({ date: b.date });
+
+    t.findNothing();
+    t.ratings.set('wb', 7);
+    const rated = await t.pass();
+    expect(logFor(rated.plan, b.id)).toMatchObject({ date: b.date, effort: 7 });
   });
 
   it('fills a later watch rating into an imported log', async () => {
