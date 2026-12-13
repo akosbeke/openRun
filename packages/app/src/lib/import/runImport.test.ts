@@ -11,7 +11,7 @@ import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans } from '../../test/plans';
-import { SENT_KEY } from '../watch/sync';
+import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
 import type { ImportState } from './importState';
 import { importPass } from './runImport';
@@ -232,6 +232,31 @@ describe('importPass', () => {
     t.finds({ session: first, workoutId: 'w1' });
     t.storage.setItem(SENT_KEY, 'not json');
     expect((await t.pass()).waiting).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('after the watch sync rewrites an unreadable sent record, its runs are reported as not logged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.storage.setItem(SENT_KEY, '{');
+    const held = await t.pass();
+    expect(held.handledWorkoutIds).toEqual([]);
+    expect(held.waiting).toBe(true);
+
+    const replaceAll = vi.fn(async () => ({ scheduled: [] }));
+    const watch = createWatchSync({
+      plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
+      storage: t.storage,
+      now: () => new Date(),
+    });
+    await watch.sync(plan, TODAY, [], []);
+    expect(replaceAll).toHaveBeenCalledOnce();
+
+    const next = await t.pass();
+    expect(next.waiting).toBe(false);
+    expect(next.handledWorkoutIds).toEqual(['w1']);
+    expect(next.notices).toEqual([unlogged('w1', first.date)]);
     warn.mockRestore();
   });
 
