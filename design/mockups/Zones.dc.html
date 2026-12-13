@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Heart rate zones</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+</style>
+</helmet>
+<div style="display: flex; gap: 24px; background: #E3DED4; padding: 24px; width: max-content">
+
+  <!-- A: max HR from the birth date in Health -->
+  <div style="width: 390px; height: 900px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+    <div style="padding: 20px 12px 0 8px; display: flex; align-items: center">
+      <a href="Activity.dc.html" style="display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px; text-decoration: none; font-size: 16px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Run</a>
+    </div>
+    <h1 style="margin: 8px 20px 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">Heart rate zones</h1>
+
+    <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">MAX HEART RATE</div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <div style="font: 500 34px/40px 'IBM Plex Mono', monospace">184<span style="font-size: 15px; color: #5F5B53"> bpm</span></div>
+        <div style="display: flex; gap: 8px">
+          <button style="width: 44px; height: 44px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font-size: 20px">−</button>
+          <button style="width: 44px; height: 44px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font-size: 20px">+</button>
+        </div>
+      </div>
+      <div style="font-size: 14px; color: #5F5B53">From your age (36), birth date from Health. Know your real max? Set it here.</div>
+    </div>
+
+    <div style="padding: 28px 20px 0; display: flex; flex-direction: column">
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; color: #5F5B53; padding-bottom: 6px"><span></span><span>ZONE</span><span>RANGE</span><span style="text-align: right">UP TO</span></div>
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; align-items: center; min-height: 52px; border-top: 1px solid #E3DED4"><span style="width: 4px; height: 20px; background: #93A6B4"></span><span style="font-size: 16px">Zone 1</span><span style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">up to 120</span><input value="120" style="width: 56px; height: 36px; box-sizing: border-box; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 15px 'IBM Plex Mono', monospace; text-align: center; justify-self: end"></div>
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; align-items: center; min-height: 52px; border-top: 1px solid #E3DED4"><span style="width: 4px; height: 20px; background: #5FA88A"></span><span style="font-size: 16px">Zone 2</span><span style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">121–149</span><input value="149" style="width: 56px; height: 36px; box-sizing: border-box; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 15px 'IBM Plex Mono', monospace; text-align: center; justify-self: end"></div>
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; align-items: center; min-height: 52px; border-top: 1px solid #E3DED4"><span style="width: 4px; height: 20px; background: #D4A93A"></span><span style="font-size: 16px">Zone 3</span><span style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">150–164</span><input value="164" style="width: 56px; height: 36px; box-sizing: border-box; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 15px 'IBM Plex Mono', monospace; text-align: center; justify-self: end"></div>
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; align-items: center; min-height: 52px; border-top: 1px solid #E3DED4"><span style="width: 4px; height: 20px; background: #E0703A"></span><span style="font-size: 16px">Zone 4</span><span style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">165–178</span><input value="178" style="width: 56px; height: 36px; box-sizing: border-box; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 500 15px 'IBM Plex Mono', monospace; text-align: center; justify-self: end"></div>
+      <div style="display: grid; grid-template-columns: 14px 1fr 1fr 64px; gap: 10px; align-items: center; min-height: 52px; border-top: 1px solid #E3DED4; border-bottom: 1px solid #E3DED4"><span style="width: 4px; height: 20px; background: #C23B36"></span><span style="font-size: 16px">Zone 5</span><span style="font: 400 14px 'IBM Plex Mono', monospace; color: #5F5B53">179 and up</span><span></span></div>
+      <p style="margin: 12px 0 0; font-size: 13px; line-height: 19px; color: #5F5B53">Zones follow your max heart rate. Change a limit to fit your own; changing max heart rate sets them back.</p>
+    </div>
+
+    <div style="padding: 24px 20px 0">
+      <button style="min-height: 44px; padding: 0; border: none; background: none; font-size: 15px; text-decoration: underline; color: #1C1B18">Back to the default from your age</button>
+    </div>
+  </div>
+
+  <!-- B: Health has no birth date, nothing set yet -->
+  <div style="width: 390px; height: 900px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+    <div style="padding: 20px 12px 0 8px; display: flex; align-items: center">
+      <a href="Activity.dc.html" style="display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px; text-decoration: none; font-size: 16px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Run</a>
+    </div>
+    <h1 style="margin: 8px 20px 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">Heart rate zones</h1>
+
+    <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 14px">
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #5F5B53">Zones come from your max heart rate. Give your birth date and openRun estimates it, or enter the max you know.</p>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">BIRTH DATE</span>
+        <input placeholder="dd / mm / yyyy" style="height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 16px 'IBM Plex Mono', monospace">
+      </label>
+      <div style="text-align: center; font-size: 13px; color: #9A958B">or</div>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: #5F5B53">MAX HEART RATE</span>
+        <input placeholder="bpm" style="height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #E3DED4; border-radius: 6px; background: #FFFFFF; font: 400 16px 'IBM Plex Mono', monospace">
+      </label>
+      <p style="margin: 0; font-size: 13px; line-height: 19px; color: #5F5B53">Stays on this phone. Used only to split your runs into zones.</p>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":852,"height":948}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

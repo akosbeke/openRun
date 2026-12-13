@@ -1111,3 +1111,117 @@ a.plan-row:hover {
 .run-source dd {
   color: var(--ink-2);
 }
+
+.zones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.zones-or {
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.zones-max-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.zones-max-value {
+  font-family: var(--font-num);
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 500;
+}
+
+.zones-unit {
+  flex: 1;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.zones-step {
+  display: flex;
+  gap: var(--space-2);
+  align-self: center;
+}
+
+.zones-step button {
+  width: 44px;
+  height: 44px;
+  font: inherit;
+  font-size: 20px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.zones-step button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.zones-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.zones-table th,
+.zones-table td {
+  min-height: 52px;
+  padding: var(--space-2) 0;
+  text-align: left;
+  font-weight: 400;
+  border-top: 1px solid var(--line);
+}
+
+.zones-table thead th {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border-top: 0;
+}
+
+.zones-table th:last-child,
+.zones-table td:last-child {
+  text-align: right;
+}
+
+.zones-table tbody tr:last-child td,
+.zones-table tbody tr:last-child th {
+  border-bottom: 1px solid var(--line);
+}
+
+.zones-tick {
+  display: inline-block;
+  width: 4px;
+  height: 20px;
+  margin-right: var(--space-3);
+  vertical-align: middle;
+}
+
+.zones-range {
+  font-family: var(--font-num);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.zones-limit {
+  width: 56px;
+  height: 36px;
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}

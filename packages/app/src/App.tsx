@@ -10,12 +10,12 @@ import {
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
-import type { IsoDate, Plan, Proposal, RunRecord } from '@openrun/engine';
+import type { HrSetting, IsoDate, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, findSession, localToday } from './lib/dates';
-import { loadHrSetting } from './lib/hrSetting';
+import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useRunImport } from './lib/import/useRunImport';
@@ -42,6 +42,7 @@ import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
 import { RunScreen } from './screens/RunScreen';
+import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
@@ -100,7 +101,14 @@ export function App() {
   // indexReadable false: the stored run list is unreadable and no run can be saved
   const [{ runs, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
+  // Held in state so the run screen shows new zones as soon as they are saved
+  const [hrSetting, setHrSetting] = useState(() =>
+    loadHrSetting(readStorage, localToday(new Date())),
+  );
   const { route, date: routeDate, go } = useHashRoute();
+  // The run the runner opened zones from, so the way back leads there
+  const lastRunId = useRef<string | undefined>(undefined);
+  if (route.name === 'run') lastRunId.current = route.id;
   const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
@@ -220,6 +228,11 @@ export function App() {
     setIndoor(next);
   };
 
+  const saveZones = (next: HrSetting): boolean => {
+    setHrSetting(next);
+    return saveHrSetting(writeStorage, next);
+  };
+
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
@@ -291,10 +304,23 @@ export function App() {
         {route.name === 'run' && (
           <RunRoute
             run={runs.find((r) => r.id === route.id)}
-            zones={resolveZones(loadHrSetting(readStorage, today), healthBirthDate, today)}
+            zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
             plan={plan}
             onDelete={() => deleteRun(route.id)}
+          />
+        )}
+        {route.name === 'zones' && (
+          <Zones
+            setting={hrSetting}
+            healthBirthDate={healthBirthDate}
+            today={today}
+            onSave={saveZones}
+            back={
+              lastRunId.current === undefined
+                ? { label: 'Activity', href: toHash({ name: 'activity' }, date) }
+                : { label: 'Run', href: toHash({ name: 'run', id: lastRunId.current }, date) }
+            }
           />
         )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
