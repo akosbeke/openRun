@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { easeOff } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { EaseWindow, IsoDate, Plan } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -11,11 +11,12 @@ import { Sheet } from './Sheet';
 export const EaseSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  initial?: EaseWindow;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
-  const [start, setStart] = useState<string>(today);
-  const [days, setDays] = useState(5);
+}> = ({ plan, today, initial, propose, onClose }) => {
+  const [start, setStart] = useState<string>(initial?.start ?? today);
+  const [days, setDays] = useState(initial?.days ?? 5);
   const [error, setError] = useState<string>();
 
   const submit = () => {

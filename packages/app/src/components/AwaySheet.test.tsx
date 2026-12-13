@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { Plan, Proposal } from '@openrun/engine';
+import type { Plan, Proposal, Trip } from '@openrun/engine';
 import { PlanInvariantError, goAway } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -13,10 +13,12 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = (plan: Plan = fixturePlans.benchmark) => {
+const show = (plan: Plan = fixturePlans.benchmark, initial?: Trip) => {
   const propose = vi.fn();
   const onClose = vi.fn();
-  render(<AwaySheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  render(
+    <AwaySheet plan={plan} today={TODAY} initial={initial} propose={propose} onClose={onClose} />,
+  );
   return { propose, onClose };
 };
 
@@ -25,6 +27,19 @@ const type = (label: string, value: string) =>
 const submit = () => screen.getByRole('button', { name: 'Preview change' }) as HTMLButtonElement;
 
 describe('AwaySheet', () => {
+  it('starts from the given trip and proposes exactly that trip', () => {
+    const trip: Trip = { start: '2026-12-23', end: '2026-12-29', running: 'easy' };
+    const { propose } = show(fixturePlans.benchmark, trip);
+    expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-12-23');
+    expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('2026-12-29');
+    expect(
+      (screen.getByRole('radio', { name: 'Yes, easy runs only' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(submit());
+    expect(goAway).toHaveBeenLastCalledWith(fixturePlans.benchmark, trip, TODAY);
+    expect(propose).toHaveBeenCalledOnce();
+  });
+
   it('Preview change stays disabled until From and To are valid and From is not after To', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Going away' })).toBeTruthy();

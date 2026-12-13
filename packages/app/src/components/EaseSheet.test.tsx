@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { Proposal } from '@openrun/engine';
+import type { EaseWindow, Proposal } from '@openrun/engine';
 import { PlanInvariantError, easeOff } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -12,11 +12,17 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = () => {
+const show = (initial?: EaseWindow) => {
   const propose = vi.fn();
   const onClose = vi.fn();
   render(
-    <EaseSheet plan={fixturePlans.benchmark} today={TODAY} propose={propose} onClose={onClose} />,
+    <EaseSheet
+      plan={fixturePlans.benchmark}
+      today={TODAY}
+      initial={initial}
+      propose={propose}
+      onClose={onClose}
+    />,
   );
   return { propose, onClose };
 };
@@ -25,6 +31,16 @@ const days = () => screen.getByRole('status').textContent;
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('EaseSheet', () => {
+  it('starts from the given window and proposes exactly that window', () => {
+    const window: EaseWindow = { start: '2026-12-14', days: 7 };
+    const { propose } = show(window);
+    expect((screen.getByLabelText('Starting') as HTMLInputElement).value).toBe('2026-12-14');
+    expect(days()).toBe('7');
+    press('Preview change');
+    expect(easeOff).toHaveBeenLastCalledWith(fixturePlans.benchmark, window, TODAY);
+    expect(propose).toHaveBeenCalledOnce();
+  });
+
   it('starts today with 5 days', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Not feeling 100%' })).toBeTruthy();
