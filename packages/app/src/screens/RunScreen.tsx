@@ -100,13 +100,11 @@ function Zones({
   );
 }
 
-// The linked log holds the effort the runner last gave; the record keeps the Watch rating
-function effortOf(run: RunRecord, plan: Plan | undefined): number | undefined {
-  const log = plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
-  return log?.effort ?? run.effort;
-}
+const linkedLog = (run: RunRecord, plan: Plan | undefined) =>
+  plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
-function DeleteRun({ onDelete }: { onDelete: () => boolean }) {
+// linked: a done log points at the run, and stays done once the run is gone
+function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => boolean }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const confirm = () => {
@@ -127,7 +125,9 @@ function DeleteRun({ onDelete }: { onDelete: () => boolean }) {
         <Sheet title="Delete run" onClose={() => setOpen(false)}>
           <div className="log">
             <h2 className="adjust-title">Delete this run?</h2>
-            <p className="body">Its track and heart rate are removed. The session stays done.</p>
+            <p className="body">
+              Its track and heart rate are removed.{linked && ' The session stays done.'}
+            </p>
             <div className="preview-actions">
               <button type="button" className="preview-apply" onClick={confirm}>
                 Delete
@@ -160,7 +160,9 @@ export function RunScreen({
   const { planned } = run;
   const pace = averagePaceS(run);
   const hr = hrSummary(run.track);
-  const effort = effortOf(run, plan);
+  const linked = linkedLog(run, plan);
+  // The linked log holds the effort the runner last gave; the record keeps the Watch rating
+  const effort = linked?.effort ?? run.effort;
   const splits = run.location === 'outdoor' ? kmSplits(run.track) : [];
   return (
     <div className="workout run">
@@ -203,9 +205,9 @@ export function RunScreen({
       {hr && <Zones run={run} zones={zones} date={date} />}
       <dl className="run-source">
         <dt>Source</dt>
-        <dd>Apple Watch via Health</dd>
+        <dd>Apple Health</dd>
       </dl>
-      <DeleteRun onDelete={onDelete} />
+      <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
   );
 }

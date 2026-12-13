@@ -57,7 +57,7 @@ describe('RunScreen', () => {
     expect(stat('Time')).toBe('Time27:30');
     expect(stat('Avg pace')).toBe('Avg pace5:30 /km');
     expect(stat('Avg HR')).toBe(`Avg HR${hrSummary(tempo.track)?.avg} bpm`);
-    expect(screen.getByText('Apple Watch via Health')).toBeTruthy();
+    expect(screen.getByText('Apple Health')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
       toHash({ name: 'activity' }, DATE),
     );
@@ -192,13 +192,14 @@ describe('RunScreen', () => {
     expect(screen.queryByText('Effort')).toBeNull();
   });
 
-  it('shows the effort of the log linked to the run over the run’s own', () => {
+  // A plan whose first run has a done log linked to the fixture run
+  const linkedPlan = (): Plan => {
     const { benchmark } = fixturePlans;
     const session = benchmark.weeks
       .flatMap((w) => w.sessions)
       .find((s): s is RunSession => s.kind === 'run');
     if (!session) throw new Error('expected a run');
-    const plan = logSession(
+    return logSession(
       benchmark,
       {
         sessionId: session.id,
@@ -210,8 +211,26 @@ describe('RunScreen', () => {
       },
       DATE,
     );
-    show(tempo, { plan });
+  };
+
+  it('shows the effort of the log linked to the run over the run’s own', () => {
+    show(tempo, { plan: linkedPlan() });
     expect(stat('Effort')).toBe('Effort8 /10');
+  });
+
+  it('says the session stays done when deleting a run a done log links to', () => {
+    show(tempo, { plan: linkedPlan() });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    expect(
+      screen.getByText('Its track and heart rate are removed. The session stays done.'),
+    ).toBeTruthy();
+  });
+
+  it('mentions no session when deleting a run no log links to', () => {
+    show(tempo, { plan: fixturePlans.benchmark });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    expect(screen.getByText('Its track and heart rate are removed.')).toBeTruthy();
+    expect(screen.queryByText(/session stays done/)).toBeNull();
   });
 
   it('deletes the run after confirming in a sheet', () => {
