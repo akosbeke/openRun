@@ -173,5 +173,6 @@ export function useRunImport({ plan, enabled, save }: Options): {
     () => (plan === undefined ? [] : treadmill.filter((t) => !logFor(plan, t.sessionId))),
     [plan, treadmill],
   );
-  return { pendingTreadmill, importFailedAt };
+  // Hidden while off, as no pass runs to update it; kept stored so turning it on shows the truth
+  return { pendingTreadmill, importFailedAt: active ? importFailedAt : undefined };
 }

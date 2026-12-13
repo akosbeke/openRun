@@ -312,6 +312,14 @@ describe('useRunImport', () => {
     expect(listeners.has('runsChanged')).toBe(false);
   });
 
+  it('hides a stored failure while the loop is off and keeps it stored', async () => {
+    const previous = JSON.stringify({ at: '2026-12-13T13:02:00.000Z' });
+    localStorage.setItem(IMPORT_FAILED_KEY, previous);
+    const { result: hook } = mount(false);
+    expect(hook.current.importFailedAt).toBeUndefined();
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBe(previous);
+  });
+
   it('runs again when the watch finds runs or the app comes back', async () => {
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(1));
