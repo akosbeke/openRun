@@ -80,7 +80,7 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 | #   | Stage           | Use                                                                                                                                                        | Gate                                              |
 | --- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | 1   | Requirements    | `superpowers:brainstorming` (link the GitHub issue if one exists)                                                                                          | **User approves the spec**                        |
-| 2   | Workspace       | Feature branch (see Workspace below); `superpowers:using-git-worktrees` only when allowed                                                                  | Clean test baseline recorded                      |
+| 2   | Workspace       | Feature branch (see Workspace below)                                                                                                                       | Clean test baseline recorded                      |
 | 3   | Plan            | `superpowers:writing-plans`                                                                                                                                | **User approves the plan**                        |
 | 4   | Build           | `superpowers:subagent-driven-development` (default) or `superpowers:executing-plans` (small work)                                                          | Each task: TDD green, spec review, quality review |
 | 5   | Test discipline | `superpowers:test-driven-development` inside every task                                                                                                    | Red seen before green                             |
@@ -113,7 +113,7 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 ### Workspace
 
 - Branches: `<type>/<short-description>`, kebab-case, types `feat`, `fix`, `chore`, `docs`, `refactor`, `test` (e.g. `feat/plan-engine-vdot`). With a GitHub issue, put its number first: `feat/12-plan-engine-vdot`.
-- No docker-bound test environment, so worktrees are allowed. Ask once per piece of work whether to use one.
+- Work on a plain feature branch in this checkout. Use a worktree (`superpowers:using-git-worktrees`) only when the work can't be done on a branch here, and say why; don't ask each time.
 
 ## Multi-Agent Use
 
