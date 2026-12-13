@@ -60,6 +60,8 @@ xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swif
 
 Swift tests of the watch plugin: `xcodebuild test -scheme OpenrunCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
 
+Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER` in `packages/app/ios/App/Signing.local.xcconfig` (git-ignored; see `Signing.xcconfig`). Don't set the team in Xcode's Signing tab: Xcode writes it into the shared project file.
+
 ### Constraints (decided, do not revisit without the user)
 
 - **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so openRun stays free to ship on the App Store.
