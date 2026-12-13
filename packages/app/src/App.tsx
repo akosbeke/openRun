@@ -80,7 +80,7 @@ export function App() {
     loadHrSetting(readStorage, localToday(new Date())),
   );
   const { route, date: routeDate, go } = useHashRoute();
-  // The run the runner opened zones from, so the way back leads there
+  // The last run screen opened; the Zones back link returns there.
   const lastRunId = useRef<string | undefined>(undefined);
   if (route.name === 'run') lastRunId.current = route.id;
   const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');

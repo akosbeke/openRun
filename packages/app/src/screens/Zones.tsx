@@ -178,7 +178,7 @@ export function Zones({
                           if (text === current) return;
                           const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
                           const [a, b, c, d] = zones.limits.map((l, j) => (j === i ? value : l));
-                          // A kept edit re-renders the field; a rejected one shows the limit again
+                          // A rejected edit restores the field's last value.
                           if (!change(() => setZoneLimits(setting, [a, b, c, d] as ZoneLimits))) {
                             input.value = current;
                           }

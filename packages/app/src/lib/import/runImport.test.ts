@@ -84,7 +84,7 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
   native: Partial<NativeFoundRun>;
 }>;
 
-// The fields the import does not read yet
+// Defaults for a found run with no track; a test overrides what it needs through `native`.
 const trackless = {
   start: '2026-01-01T00:00:00Z',
   indoor: false,

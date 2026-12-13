@@ -1,7 +1,7 @@
 import type { Split } from '@openrun/engine';
 import { formatPace } from '../lib/format';
 
-// deltaS is the previous pace minus this one; shown as the change in pace, so faster is −
+// Shown as the change in pace, so a faster km is −
 function change(deltaS: number | undefined): string {
   if (deltaS === undefined) return '';
   let sign = '±';

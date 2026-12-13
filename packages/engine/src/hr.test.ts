@@ -205,7 +205,6 @@ describe('checkHrSetting', () => {
     expect(fieldOf({ limits: [120, 150, 170, 230] })).toBeUndefined();
   });
 
-  // A rule between two fields is reported on their parent
   it('rejects a last limit at or above a set max on the setting', () => {
     expect(fieldOf({ maxHr: 180, limits: [120, 150, 170, 180] })).toBe('hr');
   });

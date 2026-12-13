@@ -100,7 +100,7 @@ function checkedLimits(v: unknown, maxHr: number | undefined): ZoneLimits {
   return [a, b, c, d];
 }
 
-// Without a day, a birth date is not checked: the edit does not touch it.
+// Without `today`, the birth date's age is not checked; the edit does not touch it.
 function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) {
     throw new InvalidRequestError('hr', 'hr must be an object');
@@ -180,7 +180,8 @@ export function setBirthDate(
   birthDate: IsoDate | undefined,
   today: IsoDate,
 ): HrSetting {
-  // An age-derived max moves with the birth date, so edited limits would go stale.
+  // An age-derived max moves with the birth date, so edited limits would go stale; they are reset
+  // to the defaults.
   const limits = setting.maxHr === undefined ? undefined : setting.limits;
   return checkSetting({ ...setting, birthDate, limits }, today);
 }

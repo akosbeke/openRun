@@ -42,7 +42,7 @@ export type PassResult = {
   notices: Notice[];
   handledWorkoutIds: string[];
   handledPlanIds: string[];
-  // One per acknowledged run the watch could read, logged or not
+  // At most one per acknowledged run; none when the core fields are invalid.
   records: RunRecord[];
   // The sent record is unreadable and found runs were held back for it
   waiting: boolean;
@@ -83,7 +83,8 @@ function effortOf(rating: number | undefined): number | undefined {
 }
 
 // Fixes values the engine would reject so one bad field does not lose the run: the effort is
-// rounded (half up) or dropped, and a heart rate outside the plausible range leaves its point
+// rounded (half up) or dropped, and a heart rate outside the plausible range keeps the point
+// without its heart rate.
 function normalised(run: NativeFoundRun): NativeFoundRun {
   const { effort: rating, ...rest } = run;
   const effort = effortOf(rating);

@@ -58,7 +58,7 @@ export const LogSheet: FC<{
   initialWhere: Where;
   // The Watch rating of a treadmill run waiting for its speeds
   initialEffort?: number;
-  // The watch run behind a treadmill run waiting for its speeds
+  // The Watch run this log was recorded from.
   runId?: string;
   onSave: (plan: Plan) => void;
   onClose: () => void;

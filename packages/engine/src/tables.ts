@@ -40,7 +40,7 @@ export const MAX_HR_AGE_BASE = 220;
 // Plausible input ranges, enforced when validating requests.
 export const AGE_RANGE = { min: 10, max: 100 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
-// Edited run-zone limits are heart rates between resting and maximum.
+// Plausible bpm for edited zone limits; each must also stay below the max heart rate.
 export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;

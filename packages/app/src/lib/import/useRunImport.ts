@@ -27,9 +27,9 @@ type Options = {
   save: (plan: Plan, moved: PassResult['moved']) => boolean;
   // The ids of the stored run records
   runIds: readonly string[];
-  // Each reports whether everything was kept
+  // Reports whether all the records were kept.
   saveRuns: (records: readonly RunRecord[]) => boolean;
-  // Deletes the records and saves the given plan
+  // Saves the plan and deletes the records; reports whether both were kept.
   removeRuns: (ids: readonly string[], plan: Plan) => boolean;
 };
 
