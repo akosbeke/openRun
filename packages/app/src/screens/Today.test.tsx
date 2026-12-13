@@ -19,7 +19,7 @@ import { Today } from './Today';
 
 const benchmark = fixturePlans.benchmark;
 
-const show = (date: IsoDate, plan: Plan = benchmark) => {
+const show = (date: IsoDate, plan: Plan = benchmark, importFailedAt?: string) => {
   const go = vi.fn();
   render(
     <Today
@@ -31,6 +31,7 @@ const show = (date: IsoDate, plan: Plan = benchmark) => {
       update={vi.fn()}
       watch={{ kind: 'idle' }}
       onTurnOn={vi.fn()}
+      {...(importFailedAt !== undefined && { importFailedAt })}
     />,
   );
   return go;
@@ -353,5 +354,37 @@ describe('Today watch status', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [5]);
     showWatch({ kind: 'denied' }, plan, today);
     expect(screen.queryByText(DENIED)).toBeNull();
+  });
+});
+
+describe('Today import failure line', () => {
+  const at = '2026-12-13T13:02:00Z';
+  const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const line = `Runs couldn't be imported (last tried ${time})`;
+  const restDay = planRange(benchmark).start;
+
+  it('shows the import failure line at the top', () => {
+    const { start } = planRange(benchmark);
+    const day = sessionsOn(benchmark, start).some((s) => s.kind === 'run')
+      ? start
+      : addDays(start, 1);
+    show(day, benchmark, at);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe(line);
+    expect(status.parentElement?.firstElementChild).toBe(status);
+  });
+
+  it('shows it on a rest day too', () => {
+    const rest = Array.from({ length: 14 }, (_, i) => addDays(restDay, i)).find(
+      (d) => sessionsOn(benchmark, d).length === 0,
+    );
+    if (!rest) throw new Error('expected a rest day');
+    show(rest, benchmark, at);
+    expect(screen.getByRole('status').textContent).toBe(line);
+  });
+
+  it('is not shown without importFailedAt', () => {
+    show(restDay);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

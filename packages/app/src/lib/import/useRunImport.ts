@@ -8,6 +8,12 @@ import { localToday } from '../dates';
 import { PLAN_KEY } from '../planStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
+import {
+  clearImportFailure,
+  isLockedError,
+  loadImportFailure,
+  saveImportFailure,
+} from './importStatus';
 import { IMPORT_KEY, loadImportState, saveImportState } from './importState';
 import type { ImportState } from './importState';
 import { importPass } from './runImport';
@@ -34,9 +40,11 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
 export function useRunImport({ plan, enabled, save }: Options): {
   pendingTreadmill: ImportState['treadmill'];
+  importFailedAt: string | undefined;
 } {
   const native = Capacitor.isNativePlatform();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
+  const [importFailedAt, setImportFailedAt] = useState(() => loadImportFailure(readWriteStorage));
 
   // The plan a pass starts from: the newest given, or the one the last pass saved before the
   // app re-rendered with it
@@ -94,6 +102,8 @@ export function useRunImport({ plan, enabled, save }: Options): {
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);
+    if (result.waiting) saveImportFailure(readWriteStorage, new Date());
+    else clearImportFailure(readWriteStorage);
   }, []);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
@@ -107,7 +117,16 @@ export function useRunImport({ plan, enabled, save }: Options): {
     try {
       do {
         again.current = false;
-        await pass().catch((e: unknown) => console.error('Run import failed', e));
+        await pass().catch((e: unknown) => {
+          // A locked phone cannot be read; the next pass after unlocking is not a retry of a failure
+          if (isLockedError(e)) {
+            console.info('Run import waits for the phone to unlock');
+            return;
+          }
+          console.error('Run import failed', e);
+          saveImportFailure(readWriteStorage, new Date());
+        });
+        setImportFailedAt(loadImportFailure(readWriteStorage));
       } while (again.current);
     } finally {
       busy.current = false;
@@ -146,5 +165,5 @@ export function useRunImport({ plan, enabled, save }: Options): {
     () => (plan === undefined ? [] : treadmill.filter((t) => !logFor(plan, t.sessionId))),
     [plan, treadmill],
   );
-  return { pendingTreadmill };
+  return { pendingTreadmill, importFailedAt };
 }

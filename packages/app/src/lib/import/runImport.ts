@@ -22,6 +22,8 @@ export type PassResult = {
   notices: Notice[];
   handledWorkoutIds: string[];
   handledPlanIds: string[];
+  // The sent record is unreadable and found runs were held back for it
+  waiting: boolean;
   state: ImportState;
 };
 type Deps = {
@@ -71,6 +73,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const unlogged: { workoutId: string; date: IsoDate }[] = [];
   // Sessions logged or re-logged in this pass, in order
   const logged: string[] = [];
+  let waiting = false;
 
   const { runs } = await deps.plugin.foundRuns();
   for (const run of runs) {
@@ -84,7 +87,10 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     const entry = sent[run.planId];
     if (entry === undefined) {
       // Without the record the run may still match a sent workout: keep it for a later pass
-      if (!readable) continue;
+      if (!readable) {
+        waiting = true;
+        continue;
+      }
       console.warn(`No sent workout for the run ${run.workoutId} (plan id ${run.planId})`);
       handledWorkoutIds.push(run.workoutId);
       unlogged.push({ workoutId: run.workoutId, date });
@@ -210,6 +216,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     notices: [...notices.values()],
     handledWorkoutIds,
     handledPlanIds: [...handledPlanIds],
+    waiting,
     state: pruneImportState({ fromWatch, treadmill }, plan, today),
   };
 }

@@ -81,7 +81,7 @@ export function App() {
     return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs));
   };
   // The watch state re-renders App whenever the loop is turned off or on
-  const { pendingTreadmill } = useRunImport({
+  const { pendingTreadmill, importFailedAt } = useRunImport({
     plan: loadedPlan?.plan,
     enabled: !isWatchOff(),
     save: saveImport,
@@ -186,6 +186,7 @@ export function App() {
             update={update}
             watch={watch}
             onTurnOn={turnOn}
+            {...(importFailedAt !== undefined && { importFailedAt })}
           />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}

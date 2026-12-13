@@ -226,6 +226,30 @@ describe('importPass', () => {
     warn.mockRestore();
   });
 
+  it('reports waiting when the sent record is unreadable and runs are held', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.storage.setItem(SENT_KEY, 'not json');
+    expect((await t.pass()).waiting).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('does not report waiting when the sent record is unreadable but no run is found', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.findNothing();
+    t.storage.setItem(SENT_KEY, 'not json');
+    expect((await t.pass()).waiting).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('does not report waiting when the sent record is readable', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    expect((await t.pass()).waiting).toBe(false);
+  });
+
   it('notifies a new pace suggestion instead of the effort question', async () => {
     const t = setup(handLogged(plan, fastLog(first)));
     expect(paceCheck(t.plan, TODAY)?.suggestion).toBeUndefined();

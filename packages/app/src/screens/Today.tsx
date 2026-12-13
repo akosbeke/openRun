@@ -167,13 +167,24 @@ export const Today: FC<{
   update: (plan: Plan) => void;
   watch: WatchState;
   onTurnOn: () => void;
-}> = ({ plan, date, today, go, propose, update, watch, onTurnOn }) => {
+  importFailedAt?: string;
+}> = ({ plan, date, today, go, propose, update, watch, onTurnOn, importFailedAt }) => {
   const { start, end } = planRange(plan);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const outside = date < start || date > end;
   return (
     <div className="today">
+      {importFailedAt !== undefined && (
+        <p role="status" className="body">
+          Runs couldn't be imported (last tried{' '}
+          {new Date(importFailedAt).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          )
+        </p>
+      )}
       <header className="today-header">
         <p className="label">{formatDate(date, 'long')}</p>
         <a className="today-plans" href={toHash({ name: 'plans' }, date)}>
