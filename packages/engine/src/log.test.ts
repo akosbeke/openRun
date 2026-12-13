@@ -547,6 +547,20 @@ describe('carryLogByPlan', () => {
     expect(carried.log).toEqual([done(b, 6)]);
   });
 
+  it('keeps the recorded run of a carried log', () => {
+    const logged = logSession(swapped, { ...done(movedB, 6), runId: 'W1' }, movedB.date);
+    expect(logFor(carryLogByPlan(plan, logged), b.id)).toEqual({ ...done(b, 6), runId: 'W1' });
+  });
+
+  it("moving a session keeps the recorded run of another session's log", () => {
+    const logged = logSession(plan, { ...done(a, 5), runId: 'W1' }, a.date);
+    const later = plan.weeks[2];
+    if (!later) throw new Error('fixture plan has three weeks');
+    const [c, d] = runsOf({ ...plan, weeks: [later] }) as [RunSession, RunSession];
+    const moved = moveSession(logged, d.id, c.date).proposed;
+    expect(logFor(moved, a.id)).toEqual({ ...done(a, 5), runId: 'W1' });
+  });
+
   it('carries a log onto a moved session', () => {
     const carried = carryLogByPlan(swapped, logSession(plan, done(a, 4), a.date));
     expect(carried.log).toEqual([done(backA, 4)]);
@@ -613,6 +627,11 @@ describe('readableLog', () => {
     };
     expect(readableLog(logged)).toEqual({ plan: logged, dropped: 0 });
     expect(readableLog(plan)).toEqual({ plan, dropped: 0 });
+  });
+
+  it('keeps the recorded run of an entry', () => {
+    const entry: SessionLog = { ...outdoors(run), runId: 'W1' };
+    expect(readableLog(withRaw([entry])).plan.log).toEqual([entry]);
   });
 
   it('drops entries checkLog rejects and keeps the rest', () => {
