@@ -341,6 +341,13 @@ export interface SkipDismissal {
   readonly reason: SkipReason;
 }
 export type SkipReason = 'ill' | 'injured' | 'noTime' | 'tiredOrSore' | 'other';
+export type SkipSuggestion = {
+  readonly sessionId: string;
+  readonly reason: 'ill' | 'injured' | 'tiredOrSore';
+} & (
+  | { readonly kind: 'away'; readonly trip: Trip }
+  | { readonly kind: 'easing'; readonly window: EaseWindow }
+);
 export interface SessionLog {
   readonly sessionId: string;
   readonly date: IsoDate;

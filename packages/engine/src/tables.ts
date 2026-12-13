@@ -267,6 +267,11 @@ export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;
 export const EASE_HARD_FACTOR = 0.8;
 export const EASE_LONG_FACTOR = 0.75;
+// ≈ Body-related skip suggestion: days after the skip it shows, and the prefilled trip and easing
+// lengths in days.
+export const SKIP_WINDOW_DAYS = 3;
+export const SKIP_AWAY_DAYS = 3;
+export const SKIP_EASE_DAYS = 5;
 // ≈ Tune-up race: how close to the main race and to another tune-up it may be, its shortest
 // distance, the shakeout the day before, the easy run the day after, the recovery days by distance
 // (up to 10K or longer), the share of a hard run or long run kept while recovering, and the range
