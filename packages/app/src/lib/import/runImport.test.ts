@@ -86,7 +86,11 @@ function setup(start: Plan = plan) {
   let failed = 0;
   const ratings = new Map<string, number>();
   const plugin = {
-    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({ runs: found, failed })),
+    foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
+      runs: found,
+      failed,
+      unreadable: [],
+    })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
       efforts: workoutIds.map((workoutId) => {
         const effort = ratings.get(workoutId);

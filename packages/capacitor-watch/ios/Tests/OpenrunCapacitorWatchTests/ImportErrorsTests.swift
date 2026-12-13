@@ -26,6 +26,18 @@ final class ImportErrorsTests: XCTestCase {
         XCTAssertFalse(isLocked(NSError(domain: "WorkoutKit.ImportError", code: 3)))
     }
 
+    func testALookupFailureIsRetriedUpToADayAfterTheWorkoutEnded() {
+        let end = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(failedLookupDecision(workoutEnd: end, now: end.addingTimeInterval(23 * 60 * 60)), .retry)
+        XCTAssertEqual(failedLookupDecision(workoutEnd: end, now: end.addingTimeInterval(unreadableGiveUp)), .retry)
+    }
+
+    func testALookupFailureIsGivenUpOnMoreThanADayAfterTheWorkoutEnded() {
+        let end = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(
+            failedLookupDecision(workoutEnd: end, now: end.addingTimeInterval(unreadableGiveUp + 1)), .giveUp)
+    }
+
     private let end = Date(timeIntervalSince1970: 1_000_000)
     private let steps = [RecordedStep(durationS: 60, distanceM: 200)]
 

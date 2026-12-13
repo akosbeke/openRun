@@ -25,6 +25,7 @@ async function importRun(planned: RunSession, end: string) {
     foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
       runs: [{ workoutId: 'w1', planId: 'p1', end, steps: [] }],
       failed: 0,
+      unreadable: [],
     })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async () => ({ efforts: [] })),
   };
