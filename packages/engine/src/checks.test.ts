@@ -322,6 +322,14 @@ describe('checkPlan', () => {
     expect(error.rule).toBe(rule);
   });
 
+  it('throws the uniqueIds rule when two sessions share a planned id', () => {
+    const plan = buildPlan();
+    const moved = { ...run('2026-12-12', 'easy', 1000), movedFrom: '2026-12-07' };
+    const error = failure(swapSession(plan, 2, '2026-12-12-run-0', moved));
+    expect(error.rule).toBe('uniqueIds');
+    expect(error.message).toContain('planned id 2026-12-07-run-0');
+  });
+
   it.each([{ type: 'legs' }, { intensity: 'hard' }, { minutes: 40 }, { slot: 'C' }])(
     'throws the strengthSession rule for a strength session with %o',
     (over) => {

@@ -16,6 +16,7 @@ import {
   pacedReps,
   pruneLog,
   readableLog,
+  runByPlannedId,
 } from './log.js';
 import { moveSession, plannedId, regenerateFrom, repeatWeek } from './operations.js';
 import { addTuneUp } from './tuneup.js';
@@ -483,6 +484,21 @@ describe('carryLogByPlan', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
     expect(logFor(carryLogByPlan(proposed, logged), run.id)).toBeUndefined();
+  });
+});
+
+describe('runByPlannedId', () => {
+  it('finds each run of a swapped pair by its planned id', () => {
+    const week = plan.weeks[1];
+    if (!week) throw new Error('fixture plan has one week');
+    const [a, b] = runsOf({ ...plan, weeks: [week] }) as [RunSession, RunSession];
+    const swapped = moveSession(plan, b.id, a.date).proposed;
+    expect(runByPlannedId(swapped, a.id)?.date).toBe(b.date);
+    expect(runByPlannedId(swapped, b.id)?.date).toBe(a.date);
+  });
+
+  it('finds no run for an unknown planned id', () => {
+    expect(runByPlannedId(plan, 'nope')).toBeUndefined();
   });
 });
 

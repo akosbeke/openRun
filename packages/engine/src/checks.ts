@@ -2,6 +2,7 @@ import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkLog } from './log.js';
+import { plannedId } from './operations.js';
 import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays } from './records.js';
 import { sessionId } from './steps.js';
@@ -212,9 +213,14 @@ const checkPlannedDuration: Check = (plan) => {
 
 const checkUniqueIds: Check = (plan) => {
   const seen = new Set<string>();
+  const planned = new Set<string>();
   for (const { week, session } of allSessions(plan)) {
     if (seen.has(session.id)) fail('uniqueIds', week.index, `session id ${session.id} is repeated`);
     seen.add(session.id);
+    // Imports and undo find a session by its planned id
+    const id = plannedId(session);
+    if (planned.has(id)) fail('uniqueIds', week.index, `planned id ${id} is repeated`);
+    planned.add(id);
   }
 };
 

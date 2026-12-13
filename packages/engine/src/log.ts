@@ -82,6 +82,13 @@ const fits = (session: RunSession, entry: SessionLog): boolean => {
 const runsOf = (plan: Plan): RunSession[] =>
   plan.weeks.flatMap((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'));
 
+// A move hands a session's id to the run it swaps with; the planned id stays with the run
+export function runByPlannedId(plan: Plan, id: string): RunSession | undefined {
+  return plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s): s is RunSession => s.kind === 'run' && plannedId(s) === id);
+}
+
 export function runById(plan: Plan, id: string): RunSession | undefined {
   for (const w of plan.weeks) {
     const s = w.sessions.find((x) => x.id === id);

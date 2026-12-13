@@ -1,13 +1,12 @@
 import { InvalidRequestError } from './errors.js';
-import { countsForPaceCheck, logFor, logSession, runById } from './log.js';
-import { deepEqual, moveSession, plannedId, relocated } from './operations.js';
+import { countsForPaceCheck, logFor, logSession, runById, runByPlannedId } from './log.js';
+import { deepEqual, moveSession, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import type {
   FoundRun,
   IsoDate,
   Plan,
   RunImport,
-  RunSession,
   SentWorkout,
   SessionLog,
 } from './types.js';
@@ -15,10 +14,7 @@ import { watchWorkout } from './watch.js';
 
 // Decides what to log for a finished run of the workout sent to the watch
 export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: IsoDate): RunImport {
-  // Found by planned id: a move hands a session's id to the run it swapped with
-  const session = plan.weeks
-    .flatMap((w) => w.sessions)
-    .find((s): s is RunSession => s.kind === 'run' && plannedId(s) === sent.plannedId);
+  const session = runByPlannedId(plan, sent.plannedId);
   if (!session) return { kind: 'skipped', reason: 'gone' };
   if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
   if (sent.workout.location === 'indoor')
