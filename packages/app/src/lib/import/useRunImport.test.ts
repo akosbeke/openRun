@@ -236,6 +236,16 @@ describe('useRunImport', () => {
     await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
   });
 
+  it('a pass whose only problem is workouts the watch gave up on clears the failure line', async () => {
+    localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-13T13:02:00.000Z' }));
+    importPass.mockResolvedValue(result({ handledWorkoutIds: ['w1', 'w2'] }));
+    const { result: hook } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1', 'w2'] });
+    expect(localStorage.getItem(IMPORT_FAILED_KEY)).toBeNull();
+    expect(hook.current.importFailedAt).toBeUndefined();
+  });
+
   it('a locked phone does not count as a failure', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const previous = JSON.stringify({ at: '2026-12-13T13:02:00.000Z' });

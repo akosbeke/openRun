@@ -84,12 +84,13 @@ function setup(start: Plan = plan) {
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
   let failed = 0;
+  let unreadable: { workoutId: string; end: string }[] = [];
   const ratings = new Map<string, number>();
   const plugin = {
     foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
       runs: found,
       failed,
-      unreadable: [],
+      unreadable,
     })),
     efforts: vi.fn<RunImportPlugin['efforts']>(async ({ workoutIds }) => ({
       efforts: workoutIds.map((workoutId) => {
@@ -134,6 +135,10 @@ function setup(start: Plan = plan) {
     // Workouts the watch skipped this pass because their plan could not be read
     failsToRead(count: number) {
       failed = count;
+    },
+    // Workouts the watch gave up on: their plan was still unreadable a day after they ended
+    givesUpOn(...list: { workoutId: string; end: string }[]) {
+      unreadable = list;
     },
     // Runs a pass and keeps what the app would save
     async pass() {
@@ -362,6 +367,25 @@ describe('importPass', () => {
     expect(result.failed).toBe(2);
     expect(logFor(result.plan, first.id)).toBeDefined();
     expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('acks a workout the watch gave up on and reports it on the day it ended', async () => {
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: endOn(first.date) });
+    const result = await t.pass();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.failed).toBe(0);
+  });
+
+  it('acks a workout the watch gave up on with an invalid end and reports it today', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: 'not a date' });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', TODAY)]);
   });
 
   it('reports no failure when the watch read every workout', async () => {

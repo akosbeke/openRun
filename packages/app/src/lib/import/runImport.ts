@@ -86,7 +86,13 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const logged: string[] = [];
   let waiting = false;
 
-  const { runs, failed } = await deps.plugin.foundRuns();
+  const { runs, failed, unreadable } = await deps.plugin.foundRuns();
+  for (const { workoutId, end } of unreadable) {
+    console.warn(`Giving up on the workout ${workoutId}: its plan stayed unreadable`);
+    handledWorkoutIds.push(workoutId);
+    const ended = Date.parse(end);
+    unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
+  }
   for (const run of runs) {
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
