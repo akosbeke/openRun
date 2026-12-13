@@ -32,6 +32,7 @@ const props = {
   indoor: [],
   setTreadmill: vi.fn(),
   pendingTreadmill: [],
+  runIds: [],
   watch: { kind: 'idle' } as WatchState,
   onTurnOn: vi.fn(),
 };
@@ -366,6 +367,54 @@ describe('Workout logging', () => {
       />,
     );
     expect(screen.getByText('Skipped · ill')).toBeTruthy();
+  });
+
+  it('a done session with a run offers "View run"', () => {
+    render(
+      <Workout
+        plan={logged({ status: 'done', where: 'outdoors', effort: 6, runId: 'w1' })}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        runIds={['w0', 'w1']}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'View run' }).getAttribute('href')).toBe(
+      toHash({ name: 'run', id: 'w1' }, '2026-12-01'),
+    );
+  });
+
+  it('no link when the run was deleted', () => {
+    render(
+      <Workout
+        plan={logged({ status: 'done', where: 'outdoors', effort: 6, runId: 'w1' })}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        runIds={['w0']}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'View run' })).toBeNull();
+  });
+
+  it('logs a pending treadmill run with the watch run’s id', () => {
+    const update = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        update={update}
+        pendingTreadmill={[
+          { plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 8 },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const [plan] = update.mock.calls[0] as [Plan];
+    expect(logFor(plan, CRUISE)?.runId).toBe('w1');
   });
 
   it('a logged run offers no Move', () => {

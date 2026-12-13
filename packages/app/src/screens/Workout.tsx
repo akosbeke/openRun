@@ -73,11 +73,12 @@ function Page({ session, children }: { session: Session; children: ReactNode }) 
 type Update = (plan: Plan) => void;
 
 // indoor holds the ids of the sessions run on a treadmill; pendingTreadmill the treadmill runs
-// the watch recorded that wait for their speeds
+// the watch recorded that wait for their speeds; runIds the stored run records
 type Indoor = {
   indoor: readonly string[];
   setTreadmill: (sessionId: string, on: boolean) => void;
   pendingTreadmill: PendingTreadmill[];
+  runIds: readonly string[];
 };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
@@ -117,22 +118,31 @@ function Move({
 function Log({
   run,
   plan,
+  date,
   today,
   mode,
   update,
   pending,
-}: Pick<MoveProps, 'plan' | 'today'> & {
+  runIds,
+}: Pick<MoveProps, 'plan' | 'date' | 'today'> & {
   run: RunSession;
   mode: Mode;
   update: Update;
   pending: PendingTreadmill | undefined;
+  runIds: readonly string[];
 }) {
   const [open, setOpen] = useState(false);
   if (today < run.date) return null;
   const log = logFor(plan, run.id);
+  const runId = log?.runId;
   return (
     <>
       {log && <p className="body">{formatLog(log)}</p>}
+      {runId !== undefined && runIds.includes(runId) && (
+        <a className="today-link" href={toHash({ name: 'run', id: runId }, date)}>
+          View run
+        </a>
+      )}
       <button type="button" className="today-link" onClick={() => setOpen(true)}>
         {log ? 'Edit' : 'Log run'}
       </button>
@@ -143,6 +153,7 @@ function Log({
           today={today}
           initialWhere={pending || mode === 'treadmill' ? 'treadmill' : 'outdoors'}
           {...(pending?.effort !== undefined && { initialEffort: pending.effort })}
+          {...(pending?.workoutId !== undefined && { runId: pending.workoutId })}
           onSave={update}
           onClose={() => setOpen(false)}
         />
@@ -159,6 +170,7 @@ function RunPage({
   indoor,
   setTreadmill,
   pendingTreadmill,
+  runIds,
   watch,
   onTurnOn,
   ...move
@@ -198,10 +210,12 @@ function RunPage({
       <Log
         run={run}
         plan={plan}
+        date={move.date}
         today={move.today}
         mode={mode}
         update={update}
         pending={pendingTreadmill.find((t) => t.sessionId === run.id)}
+        runIds={runIds}
       />
       <Move session={run} {...move} />
       {run.templateId === 'time-trial-5k' && (
@@ -275,6 +289,7 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
   indoor,
   setTreadmill,
   pendingTreadmill,
+  runIds,
   watch,
   onTurnOn,
   ...move
@@ -290,6 +305,7 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
           indoor={indoor}
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}
+          runIds={runIds}
           watch={watch}
           onTurnOn={onTurnOn}
           {...move}

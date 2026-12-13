@@ -1,0 +1,211 @@
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { averagePaceS, hrSummary, kmSplits, repResults, timeInZones } from '@openrun/engine';
+import type {
+  IsoDate,
+  Plan,
+  RepResult,
+  ResolvedZones,
+  RunPlanned,
+  RunRecord,
+} from '@openrun/engine';
+import { HrChart } from '../components/HrChart';
+import { Sheet } from '../components/Sheet';
+import { SplitsTable } from '../components/SplitsTable';
+import { StatBlock } from '../components/StatBlock';
+import { ZoneBar } from '../components/ZoneBar';
+import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
+import { toHash } from '../lib/route';
+
+const DELETE_FAILED = "Couldn't delete the run on this device.";
+
+const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
+  inBand: '✓ in range',
+  fast: 'fast',
+  slow: 'slow',
+};
+
+const paceOf = (kph: number) => formatPace(3600 / kph);
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="run-section" aria-labelledby={id}>
+      <h2 id={id} className="run-section-title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Reps({ planned }: { planned: RunPlanned }) {
+  return (
+    <Section title="Plan vs actual">
+      <table className="run-table">
+        <thead>
+          <tr>
+            <th scope="col">Rep</th>
+            <th scope="col">Pace</th>
+            <th scope="col">Target</th>
+            <th scope="col">
+              <span className="visually-hidden">Result</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {repResults(planned).map((rep, i) => (
+            <tr key={i}>
+              <th scope="row">Rep {i + 1}</th>
+              <td>{rep.kph === undefined ? '–' : paceOf(rep.kph)}</td>
+              <td className="run-table-faint">
+                {paceOf(rep.band.maxKph)}–{paceOf(rep.band.minKph)}
+              </td>
+              <td className={`run-verdict run-verdict-${rep.verdict ?? 'none'}`}>
+                {rep.verdict === undefined ? '' : VERDICT_TEXT[rep.verdict]}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  );
+}
+
+function Zones({
+  run,
+  zones,
+  date,
+}: {
+  run: RunRecord;
+  zones: ResolvedZones | undefined;
+  date: IsoDate;
+}) {
+  const href = toHash({ name: 'zones' }, date);
+  return (
+    <Section title="Heart rate zones">
+      {zones === undefined ? (
+        <a className="today-link" href={href}>
+          Set your max heart rate
+        </a>
+      ) : (
+        <>
+          <ZoneBar seconds={timeInZones(run.track, zones.limits)} />
+          <a className="today-link" href={href}>
+            Edit zones
+          </a>
+        </>
+      )}
+    </Section>
+  );
+}
+
+// The linked log holds the effort the runner last gave; the record keeps the Watch rating
+function effortOf(run: RunRecord, plan: Plan | undefined): number | undefined {
+  const log = plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
+  return log?.effort ?? run.effort;
+}
+
+function DeleteRun({ onDelete }: { onDelete: () => boolean }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const confirm = () => {
+    setOpen(false);
+    setFailed(!onDelete());
+  };
+  return (
+    <>
+      {failed && (
+        <p role="alert" className="setup-hint">
+          {DELETE_FAILED}
+        </p>
+      )}
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        Delete run
+      </button>
+      {open && (
+        <Sheet title="Delete run" onClose={() => setOpen(false)}>
+          <div className="log">
+            <h2 className="adjust-title">Delete this run?</h2>
+            <p className="body">Its track and heart rate are removed. The session stays done.</p>
+            <div className="preview-actions">
+              <button type="button" className="preview-apply" onClick={confirm}>
+                Delete
+              </button>
+              <button type="button" className="preview-cancel" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function RunScreen({
+  run,
+  zones,
+  date,
+  plan,
+  onDelete,
+}: {
+  run: RunRecord;
+  zones: ResolvedZones | undefined;
+  date: IsoDate;
+  plan?: Plan;
+  // Reports whether the run was deleted
+  onDelete: () => boolean;
+}) {
+  const { planned } = run;
+  const pace = averagePaceS(run);
+  const hr = hrSummary(run.track);
+  const effort = effortOf(run, plan);
+  const splits = run.location === 'outdoor' ? kmSplits(run.track) : [];
+  return (
+    <div className="workout run">
+      <header className="workout-header">
+        <a className="workout-back" href={toHash({ name: 'activity' }, date)}>
+          Activity
+        </a>
+      </header>
+      <div className="run-head">
+        <p className="label">
+          {formatDate(run.date, 'weekday')} {formatDate(run.date, 'short')} ·{' '}
+          {run.location === 'outdoor' ? 'Outdoor' : 'Indoor'}
+        </p>
+        <h1 className="display">{planned?.sessionName ?? 'Run'}</h1>
+        {planned && <p className="run-planned">Planned: {planned.sessionName}</p>}
+      </div>
+      <div className="stats run-stats">
+        <StatBlock label="Distance" value={formatRunKm(run.distanceM)} />
+        <StatBlock label="Time" value={formatRaceTime(run.movingS)} />
+        <StatBlock label="Avg pace" value={pace === undefined ? '–' : `${formatPace(pace)} /km`} />
+        {hr && <StatBlock label="Avg HR" value={`${hr.avg} bpm`} />}
+        {effort !== undefined && <StatBlock label="Effort" value={`${effort} /10`} />}
+      </div>
+      {planned && planned.reps.length > 0 && <Reps planned={planned} />}
+      {splits.length > 0 && (
+        <Section title="Splits">
+          <SplitsTable splits={splits} />
+        </Section>
+      )}
+      {hr && (
+        <Section title="Heart rate">
+          <HrChart
+            track={run.track}
+            over={run.location === 'outdoor' ? 'distance' : 'time'}
+            avg={hr.avg}
+            max={hr.max}
+          />
+        </Section>
+      )}
+      {hr && <Zones run={run} zones={zones} date={date} />}
+      <dl className="run-source">
+        <dt>Source</dt>
+        <dd>Apple Watch via Health</dd>
+      </dl>
+      <DeleteRun onDelete={onDelete} />
+    </div>
+  );
+}

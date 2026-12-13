@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { logFor, logSession, moveSession, watchSchedule } from '@openrun/engine';
-import type { Plan, RunRecord } from '@openrun/engine';
+import { logFor, logSession, moveSession, pacedReps, watchSchedule } from '@openrun/engine';
+import type { Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { FIXTURES } from './lib/planSource';
@@ -35,6 +35,7 @@ const runImport = vi.hoisted(() => ({
   confirmDeleted: vi.fn(),
   finished: vi.fn(),
   addListener: vi.fn(),
+  birthDate: vi.fn(),
 }));
 vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin, RunImport: runImport }));
 const native = vi.hoisted(() => ({ on: false }));
@@ -1011,5 +1012,185 @@ describe('App', () => {
     window.location.hash = '#/insights?date=2026-12-11';
     render(<App />);
     expect((await screen.findByRole('status')).textContent).toBe('No paced runs since 15 Nov');
+  });
+});
+
+describe('App run screen', () => {
+  const CRUISE = '2026-11-26-run-1';
+  const cruise = (): RunSession => {
+    const s = fixturePlans.benchmark.weeks.flatMap((w) => w.sessions).find((x) => x.id === CRUISE);
+    if (s?.kind !== 'run') throw new Error(`expected run ${CRUISE}`);
+    return s;
+  };
+  const record = (withPlanned: boolean): RunRecord => ({
+    id: 'w1',
+    source: 'appleWatch',
+    start: '2026-11-26T07:00:00.000Z',
+    end: '2026-11-26T07:45:00.000Z',
+    date: '2026-11-26',
+    location: 'indoor',
+    distanceM: 8000,
+    movingS: 2700,
+    elapsedS: 2700,
+    ...(withPlanned && {
+      planned: {
+        sessionName: cruise().name,
+        where: 'outdoors' as const,
+        reps: pacedReps(cruise()).map((r) => ({ band: r.band })),
+      },
+    }),
+    track: [
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15, hr: 150 },
+      { t: 10, d: 30, hr: 170 },
+    ],
+  });
+  const storeRun = (run: RunRecord) => {
+    localStorage.setItem(RUNS_KEY, JSON.stringify([run.id]));
+    localStorage.setItem(runKey(run.id), JSON.stringify(run));
+  };
+  const storedRun = () => JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null') as RunRecord;
+  const linkedPlan = () =>
+    logSession(
+      fixturePlans.benchmark,
+      { sessionId: CRUISE, date: '2026-11-26', status: 'done', where: 'outdoors', runId: 'w1' },
+      '2026-12-11',
+    );
+  // Native, with an import pass that changes nothing
+  const quietNative = () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
+      plan: start,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      records: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+  };
+
+  it('saving treadmill speeds writes them into the run’s snapshot', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+      }),
+    );
+    window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const speeds = pacedReps(cruise()).map((r) => r.plannedKph);
+    await waitFor(() =>
+      expect(storedRun().planned).toMatchObject({
+        where: 'treadmill',
+        reps: speeds.map((kph) => ({ kph })),
+      }),
+    );
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', repKph: speeds });
+    expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+  });
+
+  it('leaves a run without a snapshot alone when its speeds are saved', async () => {
+    storeFixture('benchmark');
+    storeRun(record(false));
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+      }),
+    );
+    window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('link', { name: 'View run' })).toBeTruthy();
+    expect(storedRun()).toEqual(record(false));
+  });
+
+  it('shows a stored run for its route', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
+  });
+
+  it('says a run that is gone is no longer here and links to Activity', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/run/w9?date=2026-12-11';
+    render(<App />);
+    const notice = await screen.findByText('This run is no longer here.');
+    const page = notice.parentElement ?? document.body;
+    expect(within(page).getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+      '#/activity?date=2026-12-11',
+    );
+  });
+
+  it('deletes a run, unlinks its log and returns to Activity', async () => {
+    savePlan(writeStorage, newPlanState(linkedPlan()));
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, CRUISE)).toMatchObject({ status: 'done' });
+    expect(logFor(stored.plan, CRUISE)).not.toHaveProperty('runId');
+    expect(screen.getByText('No runs yet.')).toBeTruthy();
+  });
+
+  it('keeps the run screen when the run cannot be deleted', async () => {
+    savePlan(writeStorage, newPlanState(linkedPlan()));
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    localStorage.setItem(RUNS_KEY, 'not json');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Couldn't delete the run on this device.",
+    );
+    expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
+  });
+
+  it('works out the zones from the birth date in Health', async () => {
+    quietNative();
+    runImport.birthDate.mockResolvedValue({ birthDate: '1990-06-01' });
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('link', { name: 'Edit zones' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Set your max heart rate' })).toBeNull();
+  });
+
+  it('ignores a Health birth date out of range, with a warning', async () => {
+    quietNative();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    runImport.birthDate.mockResolvedValue({ birthDate: '1800-01-01' });
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringMatching(/birth date/)));
+    expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
+    expect(warn.mock.calls.filter(([m]) => /Health birth date/.test(String(m)))).toHaveLength(1);
   });
 });

@@ -1,9 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { Plan, Proposal, RunRecord } from '@openrun/engine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentProps } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { RunImport } from '@openrun/capacitor-watch';
+import {
+  InvalidRequestError,
+  checkRunRecord,
+  logFor,
+  resolveZones,
+  unlinkRun,
+  withRepKph,
+} from '@openrun/engine';
+import type { IsoDate, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { loadHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useRunImport } from './lib/import/useRunImport';
@@ -19,6 +31,7 @@ import {
 } from './lib/planStore';
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
+import { toHash } from './lib/route';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
@@ -28,6 +41,7 @@ import { Activity } from './screens/Activity';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
+import { RunScreen } from './screens/RunScreen';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
@@ -42,6 +56,30 @@ type Pending = {
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
+
+// The birth date in Health, read on the phone the first time it is wanted; one that gives no
+// valid age is dropped
+function useHealthBirthDate(wanted: boolean): IsoDate | undefined {
+  const [birthDate, setBirthDate] = useState<IsoDate>();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!wanted || asked.current || !Capacitor.isNativePlatform()) return;
+    asked.current = true;
+    RunImport.birthDate()
+      .then(({ birthDate: found }) => {
+        if (found === undefined) return;
+        try {
+          resolveZones({}, found, localToday(new Date()));
+          setBirthDate(found);
+        } catch (e) {
+          if (!(e instanceof InvalidRequestError)) throw e;
+          console.warn(`Ignoring the Health birth date: ${e.message}`);
+        }
+      })
+      .catch((e: unknown) => console.error('Could not read the birth date from Health', e));
+  }, [wanted]);
+  return birthDate;
+}
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in progress
 function loadInitial(): LoadedPlan {
@@ -63,6 +101,7 @@ export function App() {
   const [{ runs, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
+  const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
 
@@ -184,6 +223,30 @@ export function App() {
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
+  // Treadmill speeds typed for a recorded run also go into that run's snapshot
+  const saveLog = (next: Plan, sessionId: string) => {
+    update(next);
+    const log = logFor(next, sessionId);
+    if (log?.where !== 'treadmill' || log.repKph === undefined) return;
+    const record = runs.find((r) => r.id === log.runId);
+    if (record?.planned === undefined) return;
+    let withSpeeds: RunRecord;
+    try {
+      withSpeeds = checkRunRecord(withRepKph(record, log.repKph, 'treadmill'));
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      console.warn(`Keeping the run ${record.id} without the typed speeds: ${e.message}`);
+      return;
+    }
+    if (!saveRunRecords([withSpeeds])) setUnsaved(true);
+  };
+
+  const deleteRun = (id: string): boolean => {
+    if (!removeRuns([id], unlinkRun(plan, id))) return false;
+    go({ name: 'activity' }, date);
+    return true;
+  };
+
   const active =
     route.name === 'today' || route.name === 'plan' || route.name === 'activity'
       ? route.name
@@ -225,6 +288,15 @@ export function App() {
         {route.name === 'activity' && (
           <Activity runs={runs} date={date} indexReadable={indexReadable} />
         )}
+        {route.name === 'run' && (
+          <RunRoute
+            run={runs.find((r) => r.id === route.id)}
+            zones={resolveZones(loadHrSetting(readStorage, today), healthBirthDate, today)}
+            date={date}
+            plan={plan}
+            onDelete={() => deleteRun(route.id)}
+          />
+        )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && (
           <Workout
@@ -234,10 +306,11 @@ export function App() {
             today={today}
             propose={propose}
             go={go}
-            update={update}
+            update={(next) => saveLog(next, route.id)}
             indoor={indoor}
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
+            runIds={runIds}
             watch={watch}
             onTurnOn={turnOn}
           />
@@ -260,4 +333,22 @@ export function App() {
       )}
     </>
   );
+}
+
+function RunRoute({
+  run,
+  date,
+  ...rest
+}: Omit<ComponentProps<typeof RunScreen>, 'run'> & { run: RunRecord | undefined }) {
+  if (run === undefined) {
+    return (
+      <div className="workout">
+        <p className="body">This run is no longer here.</p>
+        <a className="today-link" href={toHash({ name: 'activity' }, date)}>
+          Activity
+        </a>
+      </div>
+    );
+  }
+  return <RunScreen run={run} date={date} {...rest} />;
 }
