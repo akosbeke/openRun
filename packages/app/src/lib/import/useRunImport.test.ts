@@ -78,7 +78,10 @@ const mount = (enabled = true) => {
 
 describe('useRunImport', () => {
   it('runs a pass on mount and saves the plan', async () => {
-    localStorage.setItem(SENT_KEY, JSON.stringify({ p1: {}, p2: {} }));
+    localStorage.setItem(
+      SENT_KEY,
+      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+    );
     const { save, result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
@@ -161,7 +164,10 @@ describe('useRunImport', () => {
 
   it('keeps the sent workouts of runs it could not mark handled', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    localStorage.setItem(SENT_KEY, JSON.stringify({ p1: {}, p2: {} }));
+    localStorage.setItem(
+      SENT_KEY,
+      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+    );
     plugin.markHandled.mockRejectedValue(new Error('store locked'));
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());

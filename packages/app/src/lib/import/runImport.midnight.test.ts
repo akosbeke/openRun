@@ -18,7 +18,13 @@ async function importRun(planned: RunSession, end: string) {
   const items = new Map([
     [
       SENT_KEY,
-      JSON.stringify({ p1: { sessionId: planned.id, workout: watchWorkout(planned, 'outdoor') } }),
+      JSON.stringify({
+        p1: {
+          sessionId: planned.id,
+          plannedId: planned.id,
+          workout: watchWorkout(planned, 'outdoor'),
+        },
+      }),
     ],
   ]);
   const plugin = {

@@ -20,8 +20,7 @@ export type WatchState =
 // How long a sent workout stays recorded, so a run started early can still be imported
 export const IMPORT_KEEP_DAYS = 14;
 
-// `plannedId` is missing on an entry stored before it was recorded
-export type SentEntry = { sessionId: string; plannedId?: string; workout: WatchWorkout };
+export type SentEntry = { sessionId: string; plannedId: string; workout: WatchWorkout };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
 type Sent = Record<string, SentEntry>;
 
@@ -45,7 +44,11 @@ export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      return { sent: parsed as Sent, readable: true };
+      // An entry without a planned id cannot be matched to its session
+      const entries = Object.entries(parsed).filter(
+        ([, e]) => typeof (e as Partial<SentEntry> | null)?.plannedId === 'string',
+      );
+      return { sent: Object.fromEntries(entries) as Sent, readable: true };
     }
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;

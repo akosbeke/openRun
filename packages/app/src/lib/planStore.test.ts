@@ -359,15 +359,6 @@ describe('a stored log', () => {
   });
 });
 
-describe('history entries stored with restore logs', () => {
-  it('loads them without the restore logs and the logs to drop', () => {
-    const base = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: benchmark };
-    const entry = { ...base, restoreLogs: [done('x', '2026-12-01')], dropLogIds: ['y'] };
-    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [entry] }));
-    expect(loaded.status === 'ok' && loaded.history).toEqual([base]);
-  });
-});
-
 describe('savePlan', () => {
   it('reports whether the plan was saved', () => {
     const state = newPlanState(benchmark);

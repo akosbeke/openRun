@@ -6,7 +6,6 @@ import {
   logFor,
   logSession,
   paceCheck,
-  plannedId,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunImport, RunSession, SessionLog } from '@openrun/engine';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
@@ -14,7 +13,6 @@ import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { readSent } from '../watch/sync';
-import type { SentEntry } from '../watch/sync';
 import { loadImportState, pruneImportState } from './importState';
 import type { ImportState } from './importState';
 
@@ -44,13 +42,6 @@ function runAt(plan: Plan, id: string): RunSession {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new ImportInvariantError(`No run ${id} after the import`);
   return session;
-}
-
-// An entry stored before the planned id was recorded resolves through the session now at its id in the plan the pass started from
-function plannedIdOf(plan: Plan, { sessionId, plannedId: stored }: SentEntry): string {
-  if (stored !== undefined) return stored;
-  const session = findSession(plan, sessionId);
-  return session === undefined ? sessionId : plannedId(session);
 }
 
 function logOf(plan: Plan, sessionId: string): SessionLog {
@@ -114,9 +105,9 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
-    const plannedId = plannedIdOf(start, entry);
+    const { plannedId } = entry;
     for (const [planId, other] of Object.entries(sent)) {
-      if (plannedIdOf(start, other) === plannedId) handledPlanIds.add(planId);
+      if (other.plannedId === plannedId) handledPlanIds.add(planId);
     }
     let result: RunImport;
     try {
