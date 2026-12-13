@@ -426,6 +426,19 @@ export interface Split {
 }
 // Upper bpm of zones 1-4; zone 5 is above the last.
 export type ZoneLimits = readonly [number, number, number, number];
+
+export interface HrSetting {
+  readonly birthDate?: IsoDate;
+  readonly maxHr?: number;
+  readonly limits?: ZoneLimits;
+}
+
+export interface ResolvedZones {
+  readonly maxHr: number;
+  readonly maxHrFrom: 'age' | 'set';
+  readonly limits: ZoneLimits;
+  readonly limitsFrom: 'max' | 'set';
+}
 export interface PlannedRep {
   readonly band: PacedRep['band'];
   readonly kph?: number; // absent until known (treadmill speeds not yet entered)

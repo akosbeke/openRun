@@ -4,7 +4,14 @@ export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
-export { hrZones } from './hr.js';
+export {
+  checkHrSetting,
+  hrZones,
+  resolveZones,
+  setBirthDate,
+  setMaxHr,
+  setZoneLimits,
+} from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { runDaysOn, sameRunDays, styleOn } from './records.js';
 export { changeDays } from './days.js';

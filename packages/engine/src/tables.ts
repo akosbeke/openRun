@@ -28,11 +28,11 @@ export const HR_ZONES_FROM_LTHR = [
 
 // [low, high] fractions of max HR for zones 1-5.
 export const HR_ZONES_FROM_MAX = [
-  [0.5, 0.6],
-  [0.6, 0.7],
-  [0.7, 0.8],
-  [0.8, 0.9],
-  [0.9, 1.0],
+  [0.5, 0.65],
+  [0.65, 0.81],
+  [0.81, 0.89],
+  [0.89, 0.97],
+  [0.97, 1.0],
 ] as const;
 
 export const MAX_HR_AGE_BASE = 220;
@@ -40,6 +40,8 @@ export const MAX_HR_AGE_BASE = 220;
 // Plausible input ranges, enforced when validating requests.
 export const AGE_RANGE = { min: 10, max: 100 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
+// Edited run-zone limits are heart rates between resting and maximum.
+export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;
 // Sanity cap on recorded steps; no planned session comes close.
