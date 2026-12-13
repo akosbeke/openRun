@@ -4,7 +4,9 @@ import { formatPace } from '../lib/format';
 // deltaS is the previous pace minus this one; shown as the change in pace, so faster is −
 function change(deltaS: number | undefined): string {
   if (deltaS === undefined) return '';
-  const sign = deltaS > 0 ? '−' : deltaS < 0 ? '+' : '±';
+  let sign = '±';
+  if (deltaS > 0) sign = '−';
+  else if (deltaS < 0) sign = '+';
   return `${sign}${formatPace(Math.abs(deltaS))}`;
 }
 
