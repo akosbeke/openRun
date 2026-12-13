@@ -71,14 +71,16 @@ export function App() {
     if (session?.kind !== 'run')
       throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
-    // The moved session has a new id, so undo needs each log back under the original one
+    // The moved session has a new id, so undo needs each log back under the original one, and
+    // drops the log under the new id, which a swapped-back run may own before the move
     const restoreLogs = moved.map((m) => {
       const log = logFor(plan, m.sessionId);
       if (log === undefined)
         throw new ImportInvariantError(`No log for ${m.sessionId} after the import`);
       return { ...log, sessionId: m.fromId, date: m.from };
     });
-    return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs));
+    const dropLogIds = moved.map((m) => m.sessionId);
+    return store(recordChange(loadedPlan, plan, label, new Date(), restoreLogs, dropLogIds));
   };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({

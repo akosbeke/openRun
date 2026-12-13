@@ -23,6 +23,8 @@ export type HistoryEntry = {
   readonly before: Plan;
   // Logs that undo puts back on their planned day, as a moved session's id changes
   readonly restoreLogs?: readonly SessionLog[];
+  // Ids the moved sessions took; undo drops their logs, as another session may own the id before
+  readonly dropLogIds?: readonly string[];
 };
 
 // History is newest first
@@ -75,7 +77,9 @@ const isEntry = (v: unknown): v is HistoryEntry =>
   typeof v.appliedAt === 'string' &&
   isPlan(v.before) &&
   (v.restoreLogs === undefined ||
-    (Array.isArray(v.restoreLogs) && v.restoreLogs.every(isLogRecord)));
+    (Array.isArray(v.restoreLogs) && v.restoreLogs.every(isLogRecord))) &&
+  (v.dropLogIds === undefined ||
+    (Array.isArray(v.dropLogIds) && v.dropLogIds.every((id) => typeof id === 'string')));
 
 function invalid(message: string, request?: PlanRequest): LoadedPlan {
   console.warn(`Ignoring the saved plan: ${message}`);
@@ -185,6 +189,7 @@ export function recordChange(
   label: string,
   now: Date,
   restoreLogs: readonly SessionLog[] = [],
+  dropLogIds: readonly string[] = [],
 ): PlanState {
   const entry: HistoryEntry = {
     // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
@@ -193,6 +198,7 @@ export function recordChange(
     appliedAt: now.toISOString(),
     before: state.plan,
     ...(restoreLogs.length > 0 && { restoreLogs }),
+    ...(dropLogIds.length > 0 && { dropLogIds }),
   };
   return { plan, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
 }
@@ -210,9 +216,12 @@ export function undoTo(state: PlanState, entryId: string, today: IsoDate): PlanS
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  let plan = carryLog(entry.before, state.plan);
+  const undoneEntries = state.history.slice(0, i + 1);
+  const dropped = new Set(undoneEntries.flatMap((e) => e.dropLogIds ?? []));
+  const kept = (state.plan.log ?? []).filter((l) => !dropped.has(l.sessionId));
+  let plan = carryLog(entry.before, { ...state.plan, log: kept });
   // Oldest first; the logs of the skipped newer entries come back too
-  for (const undone of state.history.slice(0, i + 1).reverse()) {
+  for (const undone of [...undoneEntries].reverse()) {
     for (const log of undone.restoreLogs ?? []) {
       if (logFor(plan, log.sessionId) !== undefined) continue;
       try {

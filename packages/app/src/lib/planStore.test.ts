@@ -100,6 +100,33 @@ const withRunMovedAndLogged = (plan: Plan) => {
   return { logged, restore, originalId: run.id, plannedDate: run.date };
 };
 
+// An easy run moved onto the day of another unlogged run, which swaps back, and logged there
+const withRunSwappedAndLogged = (plan: Plan) => {
+  const run = easyRun(plan);
+  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === run.id));
+  const other = week?.sessions.find((s) => s.kind === 'run' && s.date !== run.date);
+  if (other === undefined) throw new Error('no other run in the week');
+  const swapped = moveSession(plan, run.id, other.date).proposed;
+  const sessions = swapped.weeks.flatMap((w) => w.sessions);
+  const movedRun = sessions.find((s) => s.kind === 'run' && s.movedFrom === run.date);
+  if (movedRun === undefined || movedRun.date !== other.date) throw new Error('not swapped');
+  if (!sessions.some((s) => s.id === run.id && s.kind === 'run' && s.movedFrom === other.date)) {
+    throw new Error('the other run did not swap back');
+  }
+  const logged = logSession(
+    swapped,
+    { sessionId: movedRun.id, date: other.date, status: 'done', where: 'outdoors' },
+    other.date,
+  );
+  const restore: SessionLog = {
+    sessionId: run.id,
+    date: run.date,
+    status: 'done',
+    where: 'outdoors',
+  };
+  return { logged, restore, originalId: run.id, movedId: movedRun.id, otherDate: other.date };
+};
+
 const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
 
 afterEach(() => {
@@ -364,9 +391,34 @@ describe('restore logs in history', () => {
     expect(loaded.status === 'ok' && loaded.history).toEqual([]);
   });
 
+  it('loads entries with logs to drop, and older entries without them', () => {
+    const { logged, restore, movedId } = withRunSwappedAndLogged(benchmark);
+    let state = recordChange(newPlanState(benchmark), logged, 'old', NOW, [restore]);
+    state = recordChange(state, logged, 'new', NOW, [restore], [movedId]);
+    const storage = memoryStorage();
+    savePlan(storage, state);
+    const loaded = loadPlan(storage);
+    expect(loaded.status === 'ok' && loaded.history.map((e) => e.dropLogIds)).toEqual([
+      [movedId],
+      undefined,
+    ]);
+  });
+
+  it('drops an entry whose logs to drop are not an array of ids', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const base = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: benchmark };
+    const entries = [
+      { ...base, dropLogIds: 'nope' },
+      { ...base, id: 'b', dropLogIds: [3] },
+    ];
+    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: entries }));
+    expect(loaded.status === 'ok' && loaded.history).toEqual([]);
+  });
+
   it('records no restore logs when there are none', () => {
     const state = recordChange(newPlanState(benchmark), marathon, 'x', NOW, []);
     expect(state.history[0]).not.toHaveProperty('restoreLogs');
+    expect(state.history[0]).not.toHaveProperty('dropLogIds');
   });
 });
 
@@ -490,6 +542,17 @@ describe('undoTo', () => {
     if (entry === undefined) throw new Error('no entry');
     const undone = undoTo(state, entry.id, plannedDate);
     expect(logFor(undone.plan, originalId)).toEqual(restore);
+  });
+
+  it('undo after an imported swap logs only the run that was done', () => {
+    const { logged, restore, originalId, movedId, otherDate } = withRunSwappedAndLogged(benchmark);
+    const state = recordChange(newPlanState(benchmark), logged, 'moved', NOW, [restore], [movedId]);
+    const entry = state.history[0];
+    if (entry === undefined) throw new Error('no entry');
+    const undone = undoTo(state, entry.id, otherDate);
+    expect(logFor(undone.plan, originalId)).toEqual(restore);
+    expect(logFor(undone.plan, movedId)).toBeUndefined();
+    expect(undone.plan.log).toHaveLength(1);
   });
 
   it('restores the logs of skipped newer entries', () => {

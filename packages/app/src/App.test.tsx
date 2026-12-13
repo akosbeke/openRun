@@ -147,10 +147,12 @@ describe('App', () => {
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string }[];
+      history: { label: string; dropLogIds?: string[] }[];
     };
     expect(logFor(stored.plan, run.id)).toBeDefined();
     expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+    // The moved id may belong to a swapped-back run before the move, so undo drops its log
+    expect(stored.history[0]?.dropLogIds).toEqual([run.id]);
   });
 
   it('undoing an imported move keeps the run logged', async () => {
