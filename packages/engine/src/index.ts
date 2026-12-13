@@ -15,6 +15,7 @@ export { setGoalTime } from './goal.js';
 export { addTuneUp } from './tuneup.js';
 export type { TuneUp } from './tuneup.js';
 export {
+  deepEqual,
   diffPlans,
   extendPlan,
   moveSession,

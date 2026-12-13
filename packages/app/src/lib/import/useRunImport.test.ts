@@ -37,7 +37,7 @@ const treadmill: ImportState['treadmill'] = [{ sessionId: run.id, date: run.date
 
 const result = (over: Partial<PassResult> = {}): PassResult => ({
   plan: imported,
-  moved: [{ sessionId: run.id, from: '2026-12-01' }],
+  moved: [{ sessionId: run.id, from: '2026-12-01', fromId: '2026-12-01-run-a' }],
   notices: [{ id: `run-${run.id}`, title: 'How did it feel?', body: 'Add it.', route: '#/today' }],
   handledWorkoutIds: ['w1'],
   handledPlanIds: ['p1'],

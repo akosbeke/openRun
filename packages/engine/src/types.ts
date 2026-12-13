@@ -431,7 +431,7 @@ export type RunImport =
       readonly kind: 'logged';
       readonly plan: Plan;
       readonly sessionId: string; // after any move
-      readonly movedFrom?: IsoDate;
+      readonly movedFrom?: { readonly sessionId: string; readonly date: IsoDate }; // the session as planned
     }
-  | { readonly kind: 'treadmill'; readonly sessionId: string }
+  | { readonly kind: 'treadmill'; readonly sessionId: string; readonly date: IsoDate }
   | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' };
