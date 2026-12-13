@@ -64,11 +64,13 @@ export function useRunImport({ plan, enabled, save }: Options): {
       again.current = true;
       return;
     }
-    // First: a crash between the saves leaves a log the plan lacks, and the unacked run comes
-    // back and rewrites it
+    // First, and on disk before the plan is written (each key has its own write queue): a crash
+    // between the saves leaves a log the plan lacks, and the unacked run comes back and
+    // rewrites it
     if (!saveImportState(readWriteStorage, result.state)) {
       throw new Error('The import state was not saved');
     }
+    await flushStorage([IMPORT_KEY]);
     if (result.plan !== start || result.moved.length > 0) {
       const kept = saveRef.current(result.plan, result.moved);
       current.current = result.plan;

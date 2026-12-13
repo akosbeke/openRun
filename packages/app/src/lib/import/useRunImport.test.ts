@@ -94,13 +94,13 @@ describe('useRunImport', () => {
   it('marks runs handled only after saving', async () => {
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    const [saved, flushed, notified, handled, finished] = [
+    const [saved, notified, handled, finished] = [
       save,
-      flushStorage,
       plugin.notify,
       plugin.markHandled,
       plugin.finished,
     ].map((fn) => fn.mock.invocationCallOrder[0] ?? Infinity);
+    const flushed = flushStorage.mock.invocationCallOrder.at(-1);
     expect(saved).toBeLessThan(flushed ?? 0);
     expect(flushed).toBeLessThan(notified ?? 0);
     expect(notified).toBeLessThan(handled ?? 0);
@@ -118,7 +118,17 @@ describe('useRunImport', () => {
     setItem.mockRestore();
   });
 
-  it('acks although another key failed to save', async () => {
+  it('has the import state on disk before it saves the plan', async () => {
+    const { save } = mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    const importFlush = flushStorage.mock.calls.findIndex(([keys]) => keys?.length === 1);
+    expect(flushStorage.mock.calls[importFlush]?.[0]).toEqual([IMPORT_KEY]);
+    expect(flushStorage.mock.invocationCallOrder[importFlush]).toBeLessThan(
+      save.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('flushes only the plan and import state before the ack', async () => {
     mount();
     await waitFor(() => expect(plugin.markHandled).toHaveBeenCalledOnce());
     expect(flushStorage).toHaveBeenCalledWith([PLAN_KEY, IMPORT_KEY]);
@@ -131,12 +141,13 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(IMPORT_KEY)).not.toBeNull();
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
   it('leaves the runs unhandled until the saved plan is on disk', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    flushStorage.mockRejectedValue(new Error('disk full'));
+    flushStorage.mockResolvedValueOnce(undefined).mockRejectedValue(new Error('disk full'));
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
