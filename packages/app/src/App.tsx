@@ -24,6 +24,7 @@ import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
+import { Activity } from './screens/Activity';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -59,7 +60,7 @@ export function App() {
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
   // indexReadable false: the stored run list is unreadable and no run can be saved
-  const [{ runs }, setRuns] = useState(() => loadRuns(readWriteStorage));
+  const [{ runs, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
@@ -183,7 +184,10 @@ export function App() {
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
-  const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
+  const active =
+    route.name === 'today' || route.name === 'plan' || route.name === 'activity'
+      ? route.name
+      : null;
 
   return (
     <>
@@ -217,6 +221,9 @@ export function App() {
             onUndo={undo}
             propose={propose}
           />
+        )}
+        {route.name === 'activity' && (
+          <Activity runs={runs} date={date} indexReadable={indexReadable} />
         )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && (

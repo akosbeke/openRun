@@ -40,6 +40,11 @@ export function formatKm(metres: number): string {
   return `${km(metres)} km`;
 }
 
+// A recorded run's distance, to the 10 m
+export function formatRunKm(metres: number): string {
+  return `${(metres / 1000).toFixed(2)} km`;
+}
+
 export function formatDuration(seconds: number): string {
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);

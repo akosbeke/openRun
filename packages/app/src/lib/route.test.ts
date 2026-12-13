@@ -26,6 +26,17 @@ describe('parseHash', () => {
     expect(parseHash('#/nope').route).toEqual({ name: 'today' });
     expect(parseHash('').route).toEqual({ name: 'today' });
   });
+  it('parses and builds the activity, run and zones routes', () => {
+    expect(parseHash('#/activity').route).toEqual({ name: 'activity' });
+    expect(parseHash('#/zones').route).toEqual({ name: 'zones' });
+    expect(parseHash('#/run/a%2Fb').route).toEqual({ name: 'run', id: 'a/b' });
+    expect(toHash({ name: 'activity' }, '2026-12-13')).toBe('#/activity?date=2026-12-13');
+    expect(toHash({ name: 'zones' }, '2026-12-13')).toBe('#/zones?date=2026-12-13');
+    expect(toHash({ name: 'run', id: 'a/b' }, '2026-12-13')).toBe('#/run/a%2Fb?date=2026-12-13');
+  });
+  it('a malformed run id falls back to today', () => {
+    expect(parseHash('#/run/%E0%A4%A').route).toEqual({ name: 'today' });
+  });
   it('treats a workout id with a malformed escape as today', () => {
     expect(parseHash('#/workout/%E0%A4%A').route).toEqual({ name: 'today' });
   });
