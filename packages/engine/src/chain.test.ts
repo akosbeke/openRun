@@ -6,7 +6,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { lastDay } from './operations.js';
-import { LEVEL_LIMITS, RECOVERY_LAST_WEEK_STRIDES, RECOVERY_MAX_EFFORT } from './tables.js';
+import { RECOVERY_LAST_WEEK_STRIDES, RECOVERY_MAX_EFFORT } from './tables.js';
 import type { Plan, PlanRequest, RaceResult, RaceSession } from './types.js';
 
 const RACE_DATE = '2027-01-24';
@@ -85,14 +85,27 @@ describe('followOn', () => {
     expect(next.startDate).toBe(mondayAfter(lastDay(recovery)));
   });
 
-  it('without a lined-up plan, a recovery plan is followed by an open-ended base at the level default volume', () => {
-    // The pre-race volume does not reach the recovery request yet, see the task report
+  it('a race plan sizes its recovery from the pre-race volume', () => {
+    const plan = racePlan();
+    const volume = plan.nextPlan?.fitness.weeklyVolumeKm;
+    // the last loaded week of the benchmark is peak week 7
+    expect(volume).toBe(42);
+    expect(volume).toBe(Math.round(weekKm(plan, 7)));
+    expect(weekKm(generatePlan(followOn(plan)), 1)).toBeCloseTo(13.6, 1);
+  });
+
+  it('without a lined-up plan, a recovery plan is followed by an open-ended base at the pre-race volume', () => {
     const recovery = generatePlan(followOn(racePlan()));
     const next = followOn(recovery);
     expect(next.startDate).toBe(mondayAfter(lastDay(recovery)));
     const base = baseOf(next);
     expect(base.weeks).toBeUndefined();
-    expect(base.ceilingKm).toBe(LEVEL_LIMITS[4].defaultStartKm);
+    expect(base.ceilingKm).toBe(42);
+  });
+
+  it('a hand-made recovery is followed by a base at the weekly volume it was given', () => {
+    const recovery = generatePlan(RUNNERS.recoveryAfterMarathon);
+    expect(baseOf(followOn(recovery)).ceilingKm).toBe(60);
   });
 
   it('a run/walk plan keeps its fixed 12-week base follower', () => {

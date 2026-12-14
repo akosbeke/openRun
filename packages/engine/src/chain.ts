@@ -1,9 +1,10 @@
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { checkedInput, lastDay, plannedId } from './operations.js';
-import { BASE_FROM_PLAN, LEVEL_LIMITS } from './tables.js';
-import type { IsoDate, Plan, PlanRequest, RaceResult, Week } from './types.js';
+import { LEVEL_LIMITS } from './tables.js';
+import type { IsoDate, Plan, PlanRequest, RaceResult } from './types.js';
 import { validateRequest } from './validate.js';
+import { preRaceKm } from './volumes.js';
 
 const isOpenEndedBase = (plan: Plan): boolean =>
   plan.request.kind === 'base' && plan.request.base.weeks === undefined;
@@ -17,35 +18,13 @@ export function chainEnd(plan: Plan, next?: Plan): IsoDate {
   return lastDay(plan);
 }
 
-function weekKm(plan: Plan, week: Week): number {
-  if (week.plannedDistanceM !== undefined) return week.plannedDistanceM / 1000;
-  const pace = plan.profile.conversionPace;
-  if (pace === undefined) {
-    throw new PlanInvariantError('weekVolume', week.index, 'no distance and no conversion pace');
-  }
-  return week.plannedDurationS / pace;
-}
-
-// The weekly volume the plan built up to, before tapering or racing
-function preRaceKm(plan: Plan): number {
-  const loaded = plan.weeks.filter(
-    (w) =>
-      !BASE_FROM_PLAN.skippedPhases.includes(w.phase) &&
-      !w.isCutback &&
-      !w.sessions.some((s) => s.kind === 'race'),
-  );
-  const last = loaded.at(-1);
-  const floor = LEVEL_LIMITS[plan.request.runner.level].defaultStartKm;
-  if (!last) return floor;
-  const peak = Math.max(...plan.weeks.map((w) => weekKm(plan, w)));
-  return Math.max(Math.round(Math.min(weekKm(plan, last), peak)), floor);
-}
-
 function openEndedBase(plan: Plan, startDate: IsoDate): PlanRequest {
   const { runner, fitness, style, strength } = plan.request;
-  // A recovery plan does not hold the weeks before the race
+  // A recovery plan does not hold the weeks before the race; it was sized from their volume
   const ceilingKm =
-    plan.request.kind === 'recovery' ? LEVEL_LIMITS[runner.level].defaultStartKm : preRaceKm(plan);
+    plan.request.kind === 'recovery'
+      ? (fitness.weeklyVolumeKm ?? LEVEL_LIMITS[runner.level].defaultStartKm)
+      : preRaceKm(plan.weeks, runner.level, plan.profile.conversionPace);
   return { kind: 'base', startDate, runner, fitness, style, strength, base: { ceilingKm } };
 }
 

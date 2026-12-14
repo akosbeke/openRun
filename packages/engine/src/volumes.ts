@@ -1,5 +1,6 @@
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import {
+  BASE_FROM_PLAN,
   CUTBACK_FACTOR,
   CUTBACK_LONG_FACTOR,
   GROWTH,
@@ -15,7 +16,7 @@ import {
   RECOVERY_FACTOR,
   TAPER_FACTORS,
 } from './tables.js';
-import type { Level, PhaseName, StandardDistance, Style } from './types.js';
+import type { Level, PhaseName, StandardDistance, Style, Week } from './types.js';
 import { distanceMetres } from './vdot.js';
 
 export interface VolumeInput {
@@ -146,4 +147,31 @@ export function volumeCurve(input: VolumeInput): WeekVolume[] {
     }
     return lastLoaded;
   });
+}
+
+function weekKm(week: Week, conversionPace: number | undefined): number {
+  if (week.plannedDistanceM !== undefined) return week.plannedDistanceM / 1000;
+  if (conversionPace === undefined) {
+    throw new PlanInvariantError('weekVolume', week.index, 'no distance and no conversion pace');
+  }
+  return week.plannedDurationS / conversionPace;
+}
+
+// The weekly volume the weeks built up to, before tapering or racing
+export function preRaceKm(
+  weeks: readonly Week[],
+  level: Level,
+  conversionPace: number | undefined,
+): number {
+  const loaded = weeks.filter(
+    (w) =>
+      !BASE_FROM_PLAN.skippedPhases.includes(w.phase) &&
+      !w.isCutback &&
+      !w.sessions.some((s) => s.kind === 'race'),
+  );
+  const last = loaded.at(-1);
+  const floor = LEVEL_LIMITS[level].defaultStartKm;
+  if (!last) return floor;
+  const peak = Math.max(...weeks.map((w) => weekKm(w, conversionPace)));
+  return Math.max(Math.round(Math.min(weekKm(last, conversionPace), peak)), floor);
 }
