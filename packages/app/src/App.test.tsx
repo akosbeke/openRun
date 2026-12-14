@@ -1462,6 +1462,21 @@ describe('App', () => {
     expect((storedChain() as StoredChain & { raceResult?: unknown }).raceResult).toBeDefined();
   });
 
+  it('drops the missed Past plans notice once the recovery is over', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    saveChain(writeStorage, newChainState(raceChain().recovery));
+    window.location.hash = '#/today';
+    render(<App />);
+    await enterRaceResult();
+    expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
+    vi.setSystemTime(new Date(AFTER_RACE.getTime() + 60 * 24 * 3600 * 1000));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(storedChain().plan.request.kind).toBe('base'));
+    expect(screen.queryByText(RESULT_UNARCHIVED)).toBeNull();
+  });
+
   it('says when a result given during the recovery cannot be added to the archived race plan', async () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
