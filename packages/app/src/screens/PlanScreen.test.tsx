@@ -401,6 +401,38 @@ describe('PlanScreen chain', () => {
     expect(within(details()).getByText('Run/walk plan, starts 14 Dec')).toBeTruthy();
   });
 
+  it('an open-ended base shows no day after its follower takes over', () => {
+    const req = benchmark.request;
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    const lined = generatePlan({
+      ...req,
+      startDate: '2027-01-06',
+      race: { ...req.race, date: '2027-05-02' },
+    });
+    showChain(baseOpenEnded, {
+      chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
+    });
+    expect(weekHeadings().at(-1)?.textContent).toMatch(/^Week \d+ · 4 Jan–5 Jan · /);
+    const ids = new Set(
+      baseOpenEnded.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.date > '2027-01-05')
+        .map((s) => s.id),
+    );
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs.some((h) => [...ids].some((id) => h.includes(`/workout/${id}?`)))).toBe(false);
+  });
+
+  it('a lined-up plan behind a race plan shows the start after the recovery', () => {
+    showChain(race, {
+      chain: {
+        next: { plan: recovery, lined: false, id: 'n1' },
+        lined: { ...runWalkFirstTimer.request, startDate: '2027-03-01' },
+      },
+    });
+    expect(within(details()).getByText('Run/walk plan, starts 1 Feb')).toBeTruthy();
+  });
+
   it('a follower that could not be built shows the reason', () => {
     showChain(recovery, { chain: { nextError: 'the start is past the end' } });
     const line = "Your next plan couldn't be built: the start is past the end";

@@ -1108,7 +1108,8 @@ describe('App', () => {
   it('lining up during a race plan fixes its start after the recovery', async () => {
     storeFixture('benchmark');
     const stored = storedChain();
-    const start = followerStart(rebuildNext(newChainState(fixturePlans.benchmark)));
+    const built = rebuildNext(newChainState(fixturePlans.benchmark));
+    const start = followerStart(built.current.plan, built.next?.plan);
     if (start === undefined) throw new Error('expected a follower start');
     window.location.hash = '#/plan';
     render(<App />);

@@ -8,7 +8,7 @@ import {
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
-import type { HrSetting, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
+import type { HrSetting, IsoDate, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
@@ -300,7 +300,7 @@ export function App() {
     else setReplacing(next);
   };
 
-  const fixedStart = followerStart(loadedPlan);
+  const fixedStart = followerStart(plan, loadedPlan.next?.plan);
   // Changing a lined-up plan starts from it, setting one up from the current plan
   const setUpNext = () => {
     saveDraft(writeStorage, {
@@ -382,14 +382,20 @@ export function App() {
   // The follower (id 'next') or a past plan, for the read-only views
   const viewed = (
     id: string,
-  ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome'] } | undefined => {
+  ):
+    { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | undefined => {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
       return next && { plan: next, title: planName(next.request) };
     }
     const entry = loadArchived(readStorage, id);
     return (
-      entry && { plan: entry.plan, title: planName(entry.plan.request), outcome: entry.outcome }
+      entry && {
+        plan: entry.plan,
+        title: planName(entry.plan.request),
+        outcome: entry.outcome,
+        ...(entry.end !== undefined && { end: entry.end }),
+      }
     );
   };
   const viewId =
@@ -441,6 +447,7 @@ export function App() {
         {route.name === 'today' && (
           <Today
             plan={plan}
+            next={loadedPlan.next?.plan}
             date={date}
             today={today}
             go={go}
@@ -479,6 +486,7 @@ export function App() {
               title: view.title,
               id: viewId,
               ...(view.outcome && { outcome: view.outcome }),
+              ...(view.end !== undefined && { end: view.end }),
             }}
           />
         )}

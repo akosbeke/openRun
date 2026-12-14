@@ -10,7 +10,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, strengthChecklist } from '@openrun/engine';
+import { chainEnd, chainPart, logFor, strengthChecklist } from '@openrun/engine';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
@@ -204,9 +204,11 @@ function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
   );
 }
 
-// goal: the fallback base asks for a goal; raceResult: the recovery asks for the race's result
+// next: the plan that follows `plan`; goal: the fallback base asks for a goal; raceResult: the
+// recovery asks for the race's result
 export const Today: FC<{
   plan: Plan;
+  next?: Plan | undefined;
   date: IsoDate;
   today: IsoDate;
   go: Go;
@@ -219,6 +221,7 @@ export const Today: FC<{
   raceResult?: AddRaceResult | undefined;
 }> = ({
   plan,
+  next,
   date,
   today,
   go,
@@ -230,7 +233,11 @@ export const Today: FC<{
   goal,
   raceResult,
 }) => {
-  const { start, end } = planRange(plan);
+  // An open-ended base shows only the days before its follower takes over; the suggestions still
+  // change the whole plan
+  const shown = chainPart(plan, next) ?? plan;
+  const start = planRange(shown).start;
+  const end = shown === plan ? planRange(plan).end : chainEnd(plan, next);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const outside = date < start || date > end;
@@ -276,7 +283,7 @@ export const Today: FC<{
           </button>
         )}
       </div>
-      <WeekStrip plan={plan} date={date} onPick={goTo} />
+      <WeekStrip plan={shown} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
       {goal && <GoalCard {...goal} />}
@@ -291,7 +298,7 @@ export const Today: FC<{
           </button>
         </section>
       ) : (
-        <DayContent plan={plan} date={date} today={today} watch={watch} onTurnOn={onTurnOn} />
+        <DayContent plan={shown} date={date} today={today} watch={watch} onTurnOn={onTurnOn} />
       )}
     </div>
   );

@@ -451,3 +451,30 @@ describe('Today cards for the next goal and the race result', () => {
     expect(screen.queryByRole('button', { name: 'Add your race result' })).toBeNull();
   });
 });
+
+describe('Today on an open-ended base with a follower', () => {
+  it('a day after the follower takes over is outside the plan', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const req = benchmark.request;
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    const next = generatePlan({
+      ...req,
+      startDate: '2027-01-06',
+      race: { ...req.race, date: '2027-05-02' },
+    });
+    render(
+      <Today
+        plan={base}
+        next={next}
+        date="2027-01-07"
+        today="2027-01-05"
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
+  });
+});

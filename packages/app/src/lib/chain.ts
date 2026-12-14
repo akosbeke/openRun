@@ -4,15 +4,17 @@ import {
   carryLog,
   carryLogByPlan,
   chainEnd,
+  chainPart,
   checkChain,
   extendIfDue,
   followOn,
+  followerStartDate,
   generatePlan,
+  isOpenEndedBase,
   recalibrate,
 } from '@openrun/engine';
 import type { IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
-import { nextMonday } from './dates';
 import { newId, newPlanState, updatePlan } from './planStore';
 import type { ChainState, PlanState } from './planStore';
 
@@ -25,9 +27,6 @@ export class NoGoalRaceError extends Error {
 export type Archive = (entry: ArchivedPlan) => boolean;
 
 const NO_WEEK_LEFT = 'leaves no week of the plan to recalibrate';
-
-const isOpenEndedBase = (plan: Plan): boolean =>
-  plan.request.kind === 'base' && plan.request.base.weeks === undefined;
 
 function withoutNext(state: ChainState): ChainState {
   const { current, currentId, fallback, goalDismissed, lined, raceResult } = state;
@@ -87,7 +86,13 @@ export function rebuildNext(state: ChainState): ChainState {
   }
 }
 
-function archived(state: ChainState, outcome: ArchivedPlan['outcome'], now: Date): ArchivedPlan {
+// end: the day an open-ended base stopped because its follower took over
+function archived(
+  state: ChainState,
+  outcome: ArchivedPlan['outcome'],
+  now: Date,
+  end?: IsoDate,
+): ArchivedPlan {
   const { current, currentId, raceResult } = state;
   const entry: ArchivedPlan = {
     id: currentId,
@@ -95,12 +100,13 @@ function archived(state: ChainState, outcome: ArchivedPlan['outcome'], now: Date
     history: current.history,
     outcome,
     archivedAt: now.toISOString(),
+    ...(end !== undefined && { end }),
   };
   return raceResult && current.plan.request.kind === 'race' ? { ...entry, raceResult } : entry;
 }
 
 // Archives the current plan as completed and makes the follower current; undefined when the archive
-// write fails
+// write fails. A base the follower replaces before its first day leaves nothing to archive
 function switchTo(
   state: ChainState,
   next: NonNullable<ChainState['next']>,
@@ -108,7 +114,10 @@ function switchTo(
   now: Date,
 ): ChainState | undefined {
   const { plan, lined, id } = next;
-  if (!archive(archived(state, 'completed', now))) return undefined;
+  const current = state.current.plan;
+  const part = chainPart(current, plan);
+  const end = part !== current && part !== undefined ? chainEnd(current, plan) : undefined;
+  if (part !== undefined && !archive(archived(state, 'completed', now, end))) return undefined;
   // The result stays until the recovery after the race has been archived too
   const keepResult = state.current.plan.request.kind === 'race';
   return rebuildNext({
@@ -138,7 +147,7 @@ export function advance(
       s = switched;
       continue;
     }
-    const due = extendIfDue(current.plan, today);
+    const due = extendIfDue(current.plan, today, next?.plan);
     if (due.kind === 'extended') {
       // Not the runner's change, so not an undo entry
       s = { ...s, current: updatePlan(current, carryLog(due.plan, current.plan)) };
@@ -234,9 +243,8 @@ export function withNext(state: ChainState, plan: Plan): ChainState {
 
 // Where a lined-up plan starts: after the recovery for a race plan; undefined on an open-ended base,
 // where the runner picks the start, or when the recovery could not be built
-export function followerStart(state: ChainState): IsoDate | undefined {
-  const { current, next } = state;
-  const plan = current.plan.request.kind === 'race' ? next?.plan : current.plan;
+export function followerStart(current: Plan, next: Plan | undefined): IsoDate | undefined {
+  const plan = current.request.kind === 'race' ? next : current;
   if (plan === undefined || isOpenEndedBase(plan)) return undefined;
-  return nextMonday(chainEnd(plan));
+  return followerStartDate(plan);
 }

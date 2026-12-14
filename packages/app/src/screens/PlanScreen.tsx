@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
-import { chainEnd, explain } from '@openrun/engine';
+import { chainEnd, chainPart, explain } from '@openrun/engine';
 import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
@@ -15,6 +15,7 @@ import { TuneUpSheet } from '../components/TuneUpSheet';
 import { RaceFigures } from '../components/RaceSummary';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ArchivedPlan } from '../lib/archiveStore';
+import { followerStart } from '../lib/chain';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
 import {
   formatDate,
@@ -60,16 +61,18 @@ function ReadOnlyHeader({
   date,
   title,
   outcome,
+  end,
 }: {
   plan: Plan;
   date: IsoDate;
   title: string;
   outcome: ArchivedPlan['outcome'] | undefined;
+  end: IsoDate | undefined;
 }) {
   return (
     <header className="plan-header">
       <div className="plan-title">
-        <p className="label">{formatDateRange(firstDay(plan), chainEnd(plan))}</p>
+        <p className="label">{formatDateRange(firstDay(plan), end ?? chainEnd(plan))}</p>
         <h1 className="title">{title}</h1>
         {outcome && <p className="plan-countdown">{OUTCOME_NAMES[outcome]}</p>}
       </div>
@@ -178,13 +181,25 @@ function SessionRow({
   );
 }
 
-function WeekSection({ week, plan, href }: { week: Week; plan: Plan; href: SessionHref }) {
+// until: the plan's last day, when its follower takes over within the week
+function WeekSection({
+  week,
+  plan,
+  href,
+  until,
+}: {
+  week: Week;
+  plan: Plan;
+  href: SessionHref;
+  until: IsoDate | undefined;
+}) {
   const total =
     week.plannedDistanceM !== undefined
       ? formatKm(week.plannedDistanceM)
       : formatDuration(week.plannedDurationS);
   const start = formatDate(week.startDate, 'short');
-  const last = weekEnd(week);
+  const sunday = weekEnd(week);
+  const last = until !== undefined && until < sunday ? until : sunday;
   const end = formatDate(last, 'short');
   return (
     <section className="plan-week">
@@ -252,17 +267,21 @@ function ThenRow({ next, date }: { next: Chain['next']; date: IsoDate }) {
 }
 
 function NextPlan({
+  plan,
   chain,
   onLineUp,
   onRemoveLined,
 }: {
+  plan: Plan;
   chain: Chain;
   onLineUp: () => void;
   onRemoveLined: () => void;
 }) {
   const { next, nextError, lined } = chain;
-  // Behind a race plan the lined-up plan is not built yet
-  const start = next?.lined ? next.plan.request.startDate : lined?.startDate;
+  // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
+  const start = next?.lined
+    ? next.plan.request.startDate
+    : (followerStart(plan, next?.plan) ?? lined?.startDate);
   return (
     <div className="plan-next">
       <p className="label">Next plan</p>
@@ -314,10 +333,10 @@ function PastPlans({ archive, date }: { archive: readonly ArchivedPlan[]; date: 
         Past plans
       </h2>
       <ul>
-        {archive.map(({ id, plan, outcome, raceResult }) => {
+        {archive.map(({ id, plan, outcome, raceResult, end }) => {
           const { doneM, plannedM } = runKm(plan);
           const meta = [
-            formatDateRange(firstDay(plan), chainEnd(plan)),
+            formatDateRange(firstDay(plan), end ?? chainEnd(plan)),
             OUTCOME_NAMES[outcome],
             // A plan timed by minutes plans no km
             ...(plannedM > 0 ? [`${formatKm(doneM)} of ${formatKm(plannedM)}`] : []),
@@ -420,9 +439,10 @@ type Editable = {
   readOnly?: undefined;
 };
 
-// A past plan, or the follower; id: its archive id, or 'next'
+// A past plan, or the follower; id: its archive id, or 'next'; end: the day a past open-ended
+// base stopped as its follower took over
 type ReadOnly = {
-  readOnly: { title: string; outcome?: ArchivedPlan['outcome']; id: string };
+  readOnly: { title: string; outcome?: ArchivedPlan['outcome']; id: string; end?: IsoDate };
 };
 
 export const PlanScreen: FC<
@@ -433,22 +453,39 @@ export const PlanScreen: FC<
     'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
-  const timeline = (
-    <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
+  const timeline = (shown: Plan) => (
+    <PlanTimeline plan={shown} current={weekOn(shown, date)?.index} onWeek={scrollToWeek} />
   );
-  const weeks = (href: SessionHref) =>
-    plan.weeks.map((week) => <WeekSection key={week.index} week={week} plan={plan} href={href} />);
+  const weeks = (shown: Plan, href: SessionHref, until?: IsoDate) =>
+    shown.weeks.map((week) => (
+      <WeekSection key={week.index} week={week} plan={shown} href={href} until={until} />
+    ));
   if (readOnly) {
     return (
       <div className="plan">
-        <ReadOnlyHeader plan={plan} date={date} title={readOnly.title} outcome={readOnly.outcome} />
-        {timeline}
-        {weeks((id) => toHash({ name: 'pastWorkout', plan: readOnly.id, id }, date))}
+        <ReadOnlyHeader
+          plan={plan}
+          date={date}
+          title={readOnly.title}
+          outcome={readOnly.outcome}
+          end={readOnly.end}
+        />
+        {timeline(plan)}
+        {weeks(
+          plan,
+          (id) => toHash({ name: 'pastWorkout', plan: readOnly.id, id }, date),
+          readOnly.end,
+        )}
         <Details plan={plan} />
       </div>
     );
   }
   const { history, onNewPlan, onUndo, propose, chain, archive, onLineUp, onRemoveLined } = props;
+  // An open-ended base ends where its follower takes over; a follower that takes over before the
+  // base starts is switched to on the next advance
+  const next = chain.next?.plan;
+  const shown = chainPart(plan, next) ?? plan;
+  const until = shown === plan ? undefined : chainEnd(plan, next);
   return (
     <div className="plan">
       <Header
@@ -458,12 +495,12 @@ export const PlanScreen: FC<
         onNewPlan={onNewPlan}
         onAdjust={() => setSheet('adjust')}
       />
-      {timeline}
-      {weeks((id) => toHash({ name: 'workout', id }, date))}
+      {timeline(shown)}
+      {weeks(shown, (id) => toHash({ name: 'workout', id }, date), until)}
       <ThenRow next={chain.next} date={date} />
       <History history={history} onUndo={onUndo} />
       <Details plan={plan}>
-        <NextPlan chain={chain} onLineUp={onLineUp} onRemoveLined={onRemoveLined} />
+        <NextPlan plan={plan} chain={chain} onLineUp={onLineUp} onRemoveLined={onRemoveLined} />
       </Details>
       <PastPlans archive={archive} date={date} />
       {sheet === 'adjust' && (

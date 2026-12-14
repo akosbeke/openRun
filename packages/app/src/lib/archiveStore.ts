@@ -1,7 +1,8 @@
-import { readableLog } from '@openrun/engine';
-import type { Plan, RaceResult } from '@openrun/engine';
+import { cutPlanAt, readableLog } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { checked, isPlan, isRaceResult, isRecord, usableHistory } from './planStore';
 import type { HistoryEntry, PlanStorage } from './planStore';
+import { isValidIsoDate } from './dates';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
@@ -15,6 +16,9 @@ export type ArchivedPlan = {
   readonly outcome: 'completed' | 'abandoned';
   readonly archivedAt: string;
   readonly raceResult?: RaceResult;
+  // The day an open-ended base stopped as its follower took over. The plan is stored whole, so it
+  // passes the plan checks, and is loaded cut at this day
+  readonly end?: IsoDate;
 };
 
 // undefined when the index exists but cannot be read
@@ -47,19 +51,24 @@ function parseEntry(json: string): ArchivedPlan | string {
     typeof parsed.archivedAt !== 'string' ||
     !isPlan(parsed.plan) ||
     !Array.isArray(parsed.history) ||
-    (parsed.raceResult !== undefined && !isRaceResult(parsed.raceResult))
+    (parsed.raceResult !== undefined && !isRaceResult(parsed.raceResult)) ||
+    (parsed.end !== undefined && !(typeof parsed.end === 'string' && isValidIsoDate(parsed.end)))
   ) {
     return 'not an archived plan';
   }
   const { plan } = readableLog(parsed.plan);
   const result = checked(plan);
   if (!result.ok) return result.message;
+  const end = parsed.end;
+  const shown = end === undefined ? plan : cutPlanAt(plan, end);
+  if (shown === undefined) return 'it ends before it starts';
   const entry: ArchivedPlan = {
     id: parsed.id,
-    plan,
+    plan: shown,
     history: usableHistory(parsed.history),
     outcome: parsed.outcome,
     archivedAt: parsed.archivedAt,
+    ...(end !== undefined && { end }),
   };
   return parsed.raceResult === undefined ? entry : { ...entry, raceResult: parsed.raceResult };
 }

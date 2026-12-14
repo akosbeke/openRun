@@ -196,7 +196,7 @@ describe('advance', () => {
     const state = lineUp(chainOf(fixturePlans.benchmark), linedRequest());
     expect(state.next?.plan.request.kind).toBe('recovery');
     expect(state.next?.lined).toBe(false);
-    expect(followerStart(state)).toBe('2027-02-01');
+    expect(followerStart(state.current.plan, state.next?.plan)).toBe('2027-02-01');
 
     const recovery = advance(state, '2027-01-25', recorder().archive, NOW);
     expect(recovery.next?.lined).toBe(true);
@@ -215,11 +215,48 @@ describe('advance', () => {
       ...linedRequest(),
       startDate: '2027-01-04',
     });
-    expect(followerStart(state)).toBeUndefined();
+    expect(followerStart(state.current.plan, state.next?.plan)).toBeUndefined();
     const { entries, archive } = recorder();
     const next = advance(state, '2027-01-04', archive, NOW);
     expect(entries.map((e) => [e.plan.request.kind, e.outcome])).toEqual([['base', 'completed']]);
     expect(next.current.plan.request.startDate).toBe('2027-01-04');
+  });
+
+  it('an open-ended base replaced by a lined plan is archived up to the day before it', () => {
+    const state = lineUp(chainOf(fixturePlans.baseOpenEnded), {
+      ...linedRequest(),
+      startDate: '2027-01-06',
+    });
+    const { entries, archive } = recorder();
+    advance(state, '2027-01-06', archive, NOW);
+    const [entry] = entries;
+    if (!entry) throw new Error('expected an archived base');
+    expect(entry.end).toBe('2027-01-05');
+    const storage = memoryStorage();
+    archivePlan(storage, entry);
+    const [loaded] = loadArchive(storage).entries;
+    const dates = loaded?.plan.weeks.flatMap((w) => w.sessions).map((s) => s.date) ?? [];
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.every((d) => d <= '2027-01-05')).toBe(true);
+    expect(loaded?.plan.weeks.at(-1)?.startDate).toBe('2027-01-04');
+  });
+
+  it('a base its lined plan takes over on its first day leaves nothing to archive', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const start = base.request.startDate;
+    const state = lineUp(chainOf(base), { ...linedRequest('2027-04-11'), startDate: start });
+    const { archive } = recorder();
+    const next = advance(state, start, archive, NOW);
+    expect(archive).not.toHaveBeenCalled();
+    expect(next.current.plan.request.kind).toBe('race');
+  });
+
+  it('an open-ended base its lined plan takes over before its end is not extended', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const count = weekCount(base);
+    const state = lineUp(chainOf(base), { ...linedRequest(), startDate: startOf(base, count) });
+    const next = advance(state, startOf(base, count - 1), recorder().archive, NOW);
+    expect(next.current.plan).toBe(state.current.plan);
   });
 
   it('an open-ended base near its end is extended without an undo entry', () => {

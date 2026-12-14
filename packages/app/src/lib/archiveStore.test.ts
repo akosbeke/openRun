@@ -136,6 +136,14 @@ describe('archive store', () => {
     expect(storage.data.get(ARCHIVE_KEY)).toBe('not json');
   });
 
+  it('drops an entry whose end is not a date', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
+    const bad = { ...entry('a', '2026-12-09T07:00:00.000Z'), end: '2026-13-01' };
+    storage.data.set(archiveKey('a'), JSON.stringify(bad));
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1 });
+  });
+
   it('the rejected-plan key is never read as an archive entry', () => {
     const storage = memoryStorage({ [REJECTED_KEY]: JSON.stringify(entry('x', '2026-12-09')) });
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
