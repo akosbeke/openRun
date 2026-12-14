@@ -169,7 +169,8 @@ export function App() {
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
   // A result given during the recovery that is on the plan but not on the archived race plan
-  const [resultUnarchived, setResultUnarchived] = useState(false);
+  // The id of the recovery whose race result could not reach Past plans
+  const [resultUnarchived, setResultUnarchived] = useState<string>();
   // Cleared once the runner lines up a plan again
   const [linedDropped, setLinedDropped] = useState(initial.linedDropped);
   // Changed to start setup again from the stored draft
@@ -404,7 +405,7 @@ export function App() {
     if (chain.current.plan.request.kind !== 'recovery') return;
     const archived =
       chain.raceId !== undefined && setArchivedResult(readWriteStorage, chain.raceId, result);
-    setResultUnarchived(saved && !archived);
+    setResultUnarchived(saved && !archived ? chain.currentId : undefined);
   };
   const goal =
     loadedPlan.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
@@ -513,7 +514,7 @@ export function App() {
             {UNSAVED_NOTICE}
           </p>
         )}
-        {resultUnarchived && (
+        {resultUnarchived === loadedPlan.currentId && (
           <p role="status" className="setup-notice">
             {RESULT_UNARCHIVED_NOTICE}
           </p>

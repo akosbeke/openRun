@@ -4,7 +4,13 @@ import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { raceForecast } from './forecast.js';
 import { candidatesFor, getTemplate, selectTemplate } from './library.js';
 import type { Template } from './library.js';
-import { isEarlyWeekRace, nearestStandard, planCalendar, racePhases } from './phases.js';
+import {
+  isEarlyWeekRace,
+  leadInPhase,
+  nearestStandard,
+  planCalendar,
+  racePhases,
+} from './phases.js';
 import { buildProfile, fitnessBasis } from './profile.js';
 import { inWeek } from './reasons.js';
 import {
@@ -802,7 +808,7 @@ function buildWeeks(
     const runs = leadInSessions(req, profile, leadIn, firstFrame, firstEasyS);
     // A recovery lead-in that falls on the rest days after the race holds nothing, so it is left out
     if (runs.length > 0 || req.kind !== 'recovery') {
-      weeks.unshift(toWeek(0, leadIn.start, 'leadIn', false, runs));
+      weeks.unshift(toWeek(0, leadIn.start, leadInPhase(req.kind), false, runs));
     }
   }
   return { weeks, runReasons, strengthReasons };

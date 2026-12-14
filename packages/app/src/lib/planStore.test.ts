@@ -429,6 +429,8 @@ describe('a stored chain', () => {
     expect(roundTrip(during)).toEqual({ status: 'ok', ...during });
     const fallback: ChainState = { ...newChainState(base), fallback: true, nextError: 'later' };
     expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
+    const unextended: ChainState = { ...newChainState(base), extendError: 'long run share' };
+    expect(roundTrip(unextended)).toEqual({ status: 'ok', ...unextended });
   });
 
   it('only an open-ended base is kept as the fallback', () => {

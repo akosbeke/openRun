@@ -3,7 +3,7 @@ import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkLog } from './log.js';
 import { plannedId } from './operations.js';
-import { isEarlyWeekRace, restsBeforeRace } from './phases.js';
+import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays } from './records.js';
 import { sessionId } from './steps.js';
 import {
@@ -182,7 +182,7 @@ const checkPhaseTiling: Check = (plan) => {
   }
   for (const w of weeks) {
     const covering = phases.find((p) => p.startWeek <= w.index && w.index <= p.endWeek);
-    const expected = covering?.name ?? (w.index === 0 ? 'leadIn' : undefined);
+    const expected = covering?.name ?? (w.index === 0 ? leadInPhase(plan.request.kind) : undefined);
     if (w.phase !== expected) {
       fail('phaseTiling', w.index, `week is ${w.phase} but its phase is ${expected ?? 'missing'}`);
     }

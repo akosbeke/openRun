@@ -44,7 +44,7 @@ describe('SkipSuggestion', () => {
   it('offers easing after a tired or sore skip and opens the sheet prefilled', () => {
     const plan = skipped('tiredOrSore');
     const { propose } = show(plan);
-    expect(screen.getByText('Skipped Thursday’s Continuous tempo · tired or sore')).toBeTruthy();
+    expect(screen.getByText('Skipped today’s Continuous tempo · tired or sore')).toBeTruthy();
     expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ease off' }));
     expect(screen.getByRole('heading', { name: 'Not feeling 100%' })).toBeTruthy();
@@ -55,6 +55,11 @@ describe('SkipSuggestion', () => {
       easeOff(plan, { start: '2026-12-11', days: 5 }, THU),
       'Not feeling 100% · 5 days from 11 Dec',
     );
+  });
+
+  it('names the weekday of a skip before today', () => {
+    show(skipped('tiredOrSore', '2026-12-08'));
+    expect(screen.getByText(/^Skipped Tuesday’s .* · tired or sore$/)).toBeTruthy();
   });
 
   it('offers days off after an ill skip and opens Going away prefilled', () => {

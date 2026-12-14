@@ -24,7 +24,7 @@ export const SkipSuggestion: FC<{
   return (
     <section className="pace-suggestion">
       <p className="body">
-        {`Skipped ${formatDate(session.date, 'dayName')}’s ${sessionRowText(session).name} · ${SKIP_WORDS[suggestion.reason]}`}
+        {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionRowText(session).name} · ${SKIP_WORDS[suggestion.reason]}`}
       </p>
       <p className="body">{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
       <div className="pace-suggestion-actions">

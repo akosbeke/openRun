@@ -441,6 +441,12 @@ describe('PlanScreen chain', () => {
     expect(screen.queryByText(/^Then:/)).toBeNull();
   });
 
+  it('a base that could not be extended says so', () => {
+    showChain(baseOpenEnded, { chain: { extendError: 'long run share' } });
+    expect(screen.getByText("Your plan couldn't be extended: long run share")).toBeTruthy();
+    expect(screen.queryByText(/next plan couldn't be built/)).toBeNull();
+  });
+
   it('shows no Then row while nothing follows', () => {
     showChain(baseOpenEnded, {});
     expect(screen.queryByText(/^Then:/)).toBeNull();

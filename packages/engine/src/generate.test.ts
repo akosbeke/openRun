@@ -1563,6 +1563,18 @@ describe('generatePlan for plans without a race', () => {
       expect(saturday.weeks[0]?.startDate).toBe('2027-01-25');
     });
 
+    it('counts the days before the first full week as recovery, not a lead-in', () => {
+      // A Wednesday 5K recovered from Thursday: the weekend after the rest days holds runs
+      const midweek = generatePlan({
+        ...request('5k'),
+        startDate: '2027-01-21',
+        recoveringFrom: { distance: '5k', date: '2027-01-20' },
+      });
+      expect(midweek.weeks[0]?.index).toBe(0);
+      expect(midweek.weeks[0]?.sessions.length).toBeGreaterThan(0);
+      expect(midweek.weeks.every((w) => w.phase === 'recovery')).toBe(true);
+    });
+
     it('keeps strength to light core and upper-body work', () => {
       const strength = plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'strength');
       expect(strength.length).toBeGreaterThan(0);

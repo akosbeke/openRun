@@ -49,7 +49,7 @@ const OUTCOME_NAMES: Record<ArchivedPlan['outcome'], string> = {
   abandoned: 'Abandoned',
 };
 
-type Chain = Pick<ChainState, 'next' | 'nextError' | 'lined'>;
+type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lined'>;
 
 const nextErrorLine = (reason: string) => `Your next plan couldn't be built: ${reason}`;
 
@@ -277,7 +277,7 @@ function NextPlan({
   onLineUp: () => void;
   onRemoveLined: () => void;
 }) {
-  const { next, nextError, lined } = chain;
+  const { next, nextError, extendError, lined } = chain;
   // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
   const start = next?.lined
     ? next.plan.request.startDate
@@ -291,6 +291,9 @@ function NextPlan({
         </p>
       )}
       {nextError !== undefined && <p className="setup-notice">{nextErrorLine(nextError)}</p>}
+      {extendError !== undefined && (
+        <p className="setup-notice">{`Your plan couldn't be extended: ${extendError}`}</p>
+      )}
       <div className="plan-actions">
         {lined ? (
           <>
