@@ -631,3 +631,97 @@ describe('Workout watch status', () => {
     expect(screen.queryByText(/Apple Watch|Settings/)).toBeNull();
   });
 });
+
+describe('Workout read-only', () => {
+  const back = toHash({ name: 'past', id: 'a1' }, '2027-03-01');
+  const strength = sessions.find((s) => s.kind === 'strength');
+  if (!strength) throw new Error('expected a strength session');
+
+  it('a past workout has no log or skip', () => {
+    const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
+    if (request?.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, fitness: { ...request.fitness, results: [] } });
+    const trial = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && s.templateId === 'time-trial-5k');
+    if (!trial) throw new Error('expected a time trial');
+    const { plan: logged } = withTreadmillLogs(plan, [5]);
+    const run = logged.weeks.flatMap((w) => w.sessions).find((x) => logFor(logged, x.id));
+    if (!run) throw new Error('expected a logged run');
+    const { unmount } = render(
+      <Workout
+        plan={logged}
+        date="2027-03-01"
+        id={run.id}
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByText(/^Done/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^(Edit|Log run|Move to…)$/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Where you run' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+    unmount();
+    render(
+      <Workout
+        plan={plan}
+        date="2027-03-01"
+        id={trial.id}
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('a workout of the next plan shows no watch line or Move', () => {
+    const s = intervals();
+    render(
+      <Workout
+        plan={benchmark}
+        date={s.date}
+        id={s.id}
+        {...props}
+        today={s.date}
+        watch={{ kind: 'denied' }}
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
+    expect(moveButton()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+  });
+
+  it('a read-only strength day has no Move', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={strength.date}
+        id={strength.id}
+        {...props}
+        today="2026-11-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+    expect(moveButton()).toBeNull();
+  });
+
+  it('a read-only tune-up offers no result', () => {
+    const plan = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    render(
+      <Workout
+        plan={plan}
+        date="2026-12-19"
+        id="2026-12-19-tuneUp-1"
+        {...props}
+        today="2026-12-19"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+  });
+});

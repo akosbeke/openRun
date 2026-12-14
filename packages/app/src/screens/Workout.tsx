@@ -56,11 +56,21 @@ function Why({ texts }: { texts: string[] }) {
   );
 }
 
-function Page({ session, children }: { session: Session; children: ReactNode }) {
+// A workout of a past plan or of the follower: nothing on it can be changed. back: the plan's page
+type ReadOnly = { readOnly?: { back: string } | undefined };
+
+function Page({
+  session,
+  readOnly,
+  children,
+}: ReadOnly & { session: Session; children: ReactNode }) {
   return (
     <div className="workout">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'today' }, session.date)}>
+        <a
+          className="workout-back"
+          href={readOnly?.back ?? toHash({ name: 'today' }, session.date)}
+        >
           Back
         </a>
         <p className="label">{formatDate(session.date, 'long')}</p>
@@ -124,12 +134,14 @@ function Log({
   update,
   pending,
   runIds,
+  readOnly,
 }: Pick<MoveProps, 'plan' | 'date' | 'today'> & {
   run: RunSession;
   mode: Mode;
   update: Update;
   pending: PendingTreadmill | undefined;
   runIds: readonly string[];
+  readOnly: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if (today < run.date) return null;
@@ -143,9 +155,11 @@ function Log({
           View run
         </a>
       )}
-      <button type="button" className="today-link" onClick={() => setOpen(true)}>
-        {log ? 'Edit' : 'Log run'}
-      </button>
+      {!readOnly && (
+        <button type="button" className="today-link" onClick={() => setOpen(true)}>
+          {log ? 'Edit' : 'Log run'}
+        </button>
+      )}
       {open && (
         <LogSheet
           plan={plan}
@@ -174,13 +188,14 @@ function RunPage({
   runIds,
   watch,
   onTurnOn,
+  readOnly,
   ...move
-}: MoveProps & Indoor & Watch & { run: RunSession; update: Update }) {
+}: MoveProps & Indoor & Watch & ReadOnly & { run: RunSession; update: Update }) {
   const { plan } = move;
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const stepsId = useId();
   return (
-    <Page session={run}>
+    <Page session={run} readOnly={readOnly}>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
       <h1 className="display">{headline(run)}</h1>
       <RunStats run={run} mode={mode} />
@@ -189,22 +204,24 @@ function RunPage({
           <p id={stepsId} className="label">
             Steps
           </p>
-          <div className="segmented" role="group" aria-label="Where you run">
-            {MODES.map((m) => (
-              <button
-                key={m.mode}
-                type="button"
-                aria-pressed={mode === m.mode}
-                onClick={() => setTreadmill(run.id, m.mode === 'treadmill')}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+          {!readOnly && (
+            <div className="segmented" role="group" aria-label="Where you run">
+              {MODES.map((m) => (
+                <button
+                  key={m.mode}
+                  type="button"
+                  aria-pressed={mode === m.mode}
+                  onClick={() => setTreadmill(run.id, m.mode === 'treadmill')}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <StepList session={run} mode={mode} />
       </section>
-      {!logFor(plan, run.id) && (
+      {!readOnly && !logFor(plan, run.id) && (
         <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
       )}
       <Why texts={allWhy(run)} />
@@ -217,9 +234,10 @@ function RunPage({
         update={update}
         pending={pendingTreadmill.find((t) => t.sessionId === run.id)}
         runIds={runIds}
+        readOnly={readOnly !== undefined}
       />
-      <Move session={run} {...move} />
-      {run.templateId === 'time-trial-5k' && (
+      {!readOnly && <Move session={run} {...move} />}
+      {!readOnly && run.templateId === 'time-trial-5k' && (
         <AddResult
           distanceM={TIME_TRIAL_M}
           date={run.date}
@@ -271,20 +289,24 @@ function AddResult({
 
 function RacePage({
   race,
+  readOnly,
   ...move
-}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & { race: RaceSession | TuneUpSession }) {
+}: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
+  ReadOnly & { race: RaceSession | TuneUpSession }) {
   return (
-    <Page session={race}>
+    <Page session={race} readOnly={readOnly}>
       <RaceSummary plan={move.plan} race={race} today={move.today} />
       <Why texts={allWhy(race)} />
-      {race.kind === 'tuneUp' && (
+      {!readOnly && race.kind === 'tuneUp' && (
         <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
       )}
     </Page>
   );
 }
 
-export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Update }> = ({
+export const Workout: FC<
+  MoveProps & Indoor & Watch & ReadOnly & { id: string; update: Update }
+> = ({
   id,
   update,
   indoor,
@@ -293,6 +315,7 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
   runIds,
   watch,
   onTurnOn,
+  readOnly,
   ...move
 }) => {
   const { plan, date } = move;
@@ -309,21 +332,30 @@ export const Workout: FC<MoveProps & Indoor & Watch & { id: string; update: Upda
           runIds={runIds}
           watch={watch}
           onTurnOn={onTurnOn}
+          readOnly={readOnly}
           {...move}
         />
       );
     case 'race':
     case 'tuneUp':
-      return <RacePage race={session} plan={plan} today={move.today} propose={move.propose} />;
+      return (
+        <RacePage
+          race={session}
+          plan={plan}
+          today={move.today}
+          propose={move.propose}
+          readOnly={readOnly}
+        />
+      );
     case 'strength': {
       // StrengthBlock already lists the non-purpose reasons
       const purpose = purposeText(session);
       return (
-        <Page session={session}>
+        <Page session={session} readOnly={readOnly}>
           <h1 className="display">{headline(session)}</h1>
           <StrengthBlock session={session} items={strengthChecklist(plan, session.id)} />
           <Why texts={purpose ? [purpose] : []} />
-          <Move session={session} {...move} />
+          {!readOnly && <Move session={session} {...move} />}
         </Page>
       );
     }

@@ -79,3 +79,26 @@ describe('toHash', () => {
     });
   });
 });
+
+describe('next and past plan routes', () => {
+  const round = (route: Parameters<typeof toHash>[0]) =>
+    expect(parseHash(toHash(route, '2027-02-01'))).toEqual({ route, date: '2027-02-01' });
+
+  it('round-trips the next plan, a past plan and a past workout', () => {
+    expect(toHash({ name: 'next' }, '2027-02-01')).toBe('#/next?date=2027-02-01');
+    expect(toHash({ name: 'past', id: 'a1' }, '2027-02-01')).toBe('#/past/a1?date=2027-02-01');
+    expect(toHash({ name: 'pastWorkout', plan: 'a1', id: 'w/2' }, '2027-02-01')).toBe(
+      '#/past/a1/workout/w%2F2?date=2027-02-01',
+    );
+    round({ name: 'next' });
+    round({ name: 'past', id: 'a/1 b' });
+    round({ name: 'pastWorkout', plan: 'next', id: 'w/2' });
+    round({ name: 'pastWorkout', plan: 'x/y', id: 'w' });
+  });
+  it('treats a past route without an id or with a malformed escape as today', () => {
+    expect(parseHash('#/past/').route).toEqual({ name: 'today' });
+    expect(parseHash('#/past/%E0%A4%A').route).toEqual({ name: 'today' });
+    expect(parseHash('#/past/a1/workout/').route).toEqual({ name: 'today' });
+    expect(parseHash('#/past/a1/workout/%E0%A4%A').route).toEqual({ name: 'today' });
+  });
+});

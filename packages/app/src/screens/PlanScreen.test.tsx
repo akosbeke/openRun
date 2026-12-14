@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { followOn, generatePlan, logSession } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
-import { formatRaceRange, formatRaceTime } from '../lib/format';
+import type { ArchivedPlan } from '../lib/archiveStore';
+import { formatKm, formatRaceRange, formatRaceTime } from '../lib/format';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, raceChain, withTuneUp } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
@@ -29,6 +31,30 @@ const show = (
       onNewPlan={onNewPlan}
       onUndo={onUndo}
       propose={propose}
+      chain={{}}
+      archive={[]}
+      onLineUp={vi.fn()}
+      onRemoveLined={vi.fn()}
+    />,
+  );
+
+type Editable = Extract<ComponentProps<typeof PlanScreen>, { onLineUp: unknown }>;
+
+const showChain = (plan: Plan, more: Partial<Editable>) =>
+  render(
+    <PlanScreen
+      plan={plan}
+      date="2027-01-10"
+      today="2027-01-10"
+      history={[]}
+      onNewPlan={vi.fn()}
+      onUndo={vi.fn()}
+      propose={vi.fn()}
+      chain={{}}
+      archive={[]}
+      onLineUp={vi.fn()}
+      onRemoveLined={vi.fn()}
+      {...more}
     />,
   );
 
@@ -340,5 +366,175 @@ describe('PlanScreen', () => {
     expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual([
       'Change running days',
     ]);
+  });
+});
+
+describe('PlanScreen chain', () => {
+  const { race, recovery } = raceChain();
+  const details = () => screen.getByRole('region', { name: 'Plan details' });
+
+  it('the plan ends with a Then row naming the recovery', () => {
+    showChain(race, { chain: { next: { plan: recovery, lined: false, id: 'n1' } } });
+    const then = screen.getByRole('link', { name: 'Then: Recovery, 1 week' });
+    expect(then.getAttribute('href')).toBe(toHash({ name: 'next' }, '2027-01-10'));
+    const lastWeek = weekHeadings().at(-1);
+    if (!lastWeek) throw new Error('expected weeks');
+    expect(lastWeek.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says easy running follows when nothing is lined up', () => {
+    const base = generatePlan(followOn(recovery));
+    showChain(recovery, { chain: { next: { plan: base, lined: false, id: 'n1' } } });
+    expect(
+      screen.getByRole('link', { name: 'Then: easy running until you pick a goal' }),
+    ).toBeTruthy();
+  });
+
+  it('names a lined-up plan and its start', () => {
+    showChain(recovery, {
+      chain: {
+        next: { plan: runWalkFirstTimer, lined: true, id: 'n1' },
+        lined: runWalkFirstTimer.request,
+      },
+    });
+    expect(screen.getByRole('link', { name: 'Then: Run/walk plan, starts 14 Dec' })).toBeTruthy();
+    expect(within(details()).getByText('Run/walk plan, starts 14 Dec')).toBeTruthy();
+  });
+
+  it('a follower that could not be built shows the reason', () => {
+    showChain(recovery, { chain: { nextError: 'the start is past the end' } });
+    const line = "Your next plan couldn't be built: the start is past the end";
+    expect(within(details()).getByText(line)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Then:/ })).toBeNull();
+  });
+
+  it('shows no Then row while nothing follows', () => {
+    showChain(baseOpenEnded, {});
+    expect(screen.queryByText(/^Then:/)).toBeNull();
+  });
+
+  it('sets up a next plan from Plan details', () => {
+    const onLineUp = vi.fn();
+    showChain(race, { onLineUp, chain: { next: { plan: recovery, lined: false, id: 'n1' } } });
+    fireEvent.click(within(details()).getByRole('button', { name: 'Set up next plan' }));
+    expect(onLineUp).toHaveBeenCalledOnce();
+    expect(within(details()).queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('changes or removes the lined-up plan', () => {
+    const onLineUp = vi.fn();
+    const onRemoveLined = vi.fn();
+    // Behind a race plan the lined-up plan waits for the recovery
+    showChain(race, {
+      onLineUp,
+      onRemoveLined,
+      chain: {
+        next: { plan: recovery, lined: false, id: 'n1' },
+        lined: { ...runWalkFirstTimer.request, startDate: '2027-02-01' },
+      },
+    });
+    expect(within(details()).getByText('Run/walk plan, starts 1 Feb')).toBeTruthy();
+    fireEvent.click(within(details()).getByRole('button', { name: 'Change' }));
+    expect(onLineUp).toHaveBeenCalledOnce();
+    fireEvent.click(within(details()).getByRole('button', { name: 'Remove' }));
+    expect(onRemoveLined).toHaveBeenCalledOnce();
+    expect(within(details()).queryByRole('button', { name: 'Set up next plan' })).toBeNull();
+  });
+
+  it('past plans list their outcome and km', () => {
+    const runs = race.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run');
+    const [first, second, third] = runs;
+    if (!first || !second || !third) throw new Error('expected runs');
+    const done = (plan: Plan, s: RunSession) =>
+      logSession(plan, { sessionId: s.id, date: s.date, status: 'done' }, s.date);
+    const logged = logSession(
+      done(done(race, first), second),
+      { sessionId: third.id, date: third.date, status: 'skipped', skipReason: 'noTime' },
+      third.date,
+    );
+    const plannedM = runs.reduce((sum, s) => sum + (s.estimatedDistanceM ?? 0), 0);
+    const archive: ArchivedPlan[] = [
+      {
+        id: 'a2',
+        plan: recovery,
+        history: [],
+        outcome: 'abandoned',
+        archivedAt: '2027-01-27T10:00:00.000Z',
+      },
+      {
+        id: 'a1',
+        plan: logged,
+        history: [],
+        outcome: 'completed',
+        archivedAt: '2027-01-25T10:00:00.000Z',
+        raceResult: { distanceM: 10000, timeS: 2980, date: '2027-01-24' },
+      },
+    ];
+    showChain(baseOpenEnded, { archive });
+    const past = screen.getByRole('region', { name: 'Past plans' });
+    const rows = within(past).getAllByRole('link');
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual([
+      toHash({ name: 'past', id: 'a2' }, '2027-01-10'),
+      toHash({ name: 'past', id: 'a1' }, '2027-01-10'),
+    ]);
+    const [abandoned, completed] = rows;
+    expect(abandoned?.textContent).toContain('Recovery plan');
+    expect(abandoned?.textContent).toContain('Abandoned');
+    expect(completed?.textContent).toContain('10 km race');
+    expect(completed?.textContent).toContain('23 Nov–24 Jan');
+    expect(completed?.textContent).toContain('Completed');
+    expect(completed?.textContent).toContain(`19 km of ${formatKm(plannedM)}`);
+    expect(completed?.textContent).toContain(formatRaceTime(2980));
+  });
+
+  it('a past plan timed by minutes shows no km', () => {
+    const archive: ArchivedPlan[] = [
+      {
+        id: 'a1',
+        plan: runWalkFirstTimer,
+        history: [],
+        outcome: 'completed',
+        archivedAt: '2027-01-27T10:00:00.000Z',
+      },
+    ];
+    showChain(baseOpenEnded, { archive });
+    const [row] = within(screen.getByRole('region', { name: 'Past plans' })).getAllByRole('link');
+    expect(row?.textContent).toContain('Completed');
+    expect(row?.textContent).not.toContain('km');
+  });
+
+  it('shows no Past plans section before any plan is archived', () => {
+    showChain(baseOpenEnded, {});
+    expect(screen.queryByRole('region', { name: 'Past plans' })).toBeNull();
+  });
+
+  it('a past plan opens read-only without Adjust', () => {
+    render(
+      <PlanScreen
+        plan={race}
+        date="2027-03-01"
+        today="2027-03-01"
+        readOnly={{ title: 'Spring 10K', outcome: 'completed', id: 'a1' }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Spring 10K');
+    expect(screen.getByText('Completed')).toBeTruthy();
+    for (const name of ['Adjust', 'New plan', 'Set up next plan']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByRole('link', { name: 'Plans' })).toBeNull();
+    expect(screen.queryByText(/^Then:/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Past plans' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(
+      toHash({ name: 'plan' }, '2027-03-01'),
+    );
+    const first = race.weeks[0]?.sessions[0];
+    if (!first) throw new Error('expected a session');
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toContain(
+      toHash({ name: 'pastWorkout', plan: 'a1', id: first.id }, '2027-03-01'),
+    );
+    expect(screen.queryByRole('link', { name: /^Fitness today/ })).toBeNull();
   });
 });

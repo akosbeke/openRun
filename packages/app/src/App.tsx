@@ -11,8 +11,16 @@ import type { HrSetting, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
-import { archivePlan } from './lib/archiveStore';
-import { advance, rebuildNext, replaceCurrent, withCurrent, withNext } from './lib/chain';
+import { archivePlan, loadArchive, loadArchived } from './lib/archiveStore';
+import type { ArchivedPlan } from './lib/archiveStore';
+import {
+  advance,
+  rebuildNext,
+  removeLined,
+  replaceCurrent,
+  withCurrent,
+  withNext,
+} from './lib/chain';
 import type { Archive } from './lib/chain';
 import { defaultDate, findSession, localToday } from './lib/dates';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
@@ -32,6 +40,7 @@ import {
 import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
 import { toHash } from './lib/route';
+import { planName } from './lib/session';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
@@ -58,6 +67,14 @@ type Pending = {
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
+// The plan id of the follower in a past workout route
+const NEXT = 'next';
+
+// A read-only view never calls what changes a plan
+const refuse = () => {
+  throw new Error('A read-only plan cannot be changed');
+};
+
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
 
@@ -111,6 +128,11 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   if (route.name === 'run') lastRunId.current = route.id;
   const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+  // Read again when the chain changes, as a switch adds an entry
+  const archive = useMemo(
+    () => (route.name === 'plan' && loadedPlan ? loadArchive(readStorage).entries : []),
+    [route.name, loadedPlan],
+  );
 
   // Reports whether the plan was saved
   const store = (chain: ChainState): boolean => {
@@ -314,6 +336,39 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
     if (!saveRunRecords([withSpeeds])) setUnsaved(true);
   };
 
+  // The follower (id 'next') or a past plan, for the read-only views
+  const viewed = (
+    id: string,
+  ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome'] } | undefined => {
+    if (id === NEXT) {
+      const next = loadedPlan.next?.plan;
+      return next && { plan: next, title: planName(next.request) };
+    }
+    const entry = loadArchived(readStorage, id);
+    return (
+      entry && { plan: entry.plan, title: planName(entry.plan.request), outcome: entry.outcome }
+    );
+  };
+  const viewId =
+    route.name === 'past'
+      ? route.id
+      : route.name === 'next'
+        ? NEXT
+        : route.name === 'pastWorkout'
+          ? route.plan
+          : undefined;
+  const view = viewId === undefined ? undefined : viewed(viewId);
+  const notViewed = viewId !== undefined && view === undefined && (
+    <div className="workout">
+      <p className="body">
+        {viewId === NEXT ? 'No plan follows this one yet.' : 'This plan is not in Past plans.'}
+      </p>
+      <a className="today-link" href={toHash({ name: 'plan' }, date)}>
+        Plan
+      </a>
+    </div>
+  );
+
   const deleteRun = (id: string): boolean => {
     if (!removeRuns([id], unlinkRun(plan, id))) return false;
     go({ name: 'activity' }, date);
@@ -323,7 +378,9 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   const active =
     route.name === 'today' || route.name === 'plan' || route.name === 'activity'
       ? route.name
-      : null;
+      : viewId !== undefined
+        ? 'plan'
+        : null;
 
   return (
     <>
@@ -361,6 +418,46 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
             onNewPlan={newPlan}
             onUndo={undo}
             propose={propose}
+            chain={loadedPlan}
+            archive={archive}
+            onLineUp={() => go({ name: 'setup', step: 'kind' }, date)}
+            onRemoveLined={() => store(removeLined(currentChain()))}
+          />
+        )}
+        {notViewed}
+        {view && viewId !== undefined && (route.name === 'past' || route.name === 'next') && (
+          <PlanScreen
+            plan={view.plan}
+            date={date}
+            today={today}
+            readOnly={{
+              title: view.title,
+              id: viewId,
+              ...(view.outcome && { outcome: view.outcome }),
+            }}
+          />
+        )}
+        {view && route.name === 'pastWorkout' && (
+          <Workout
+            plan={view.plan}
+            date={date}
+            id={route.id}
+            today={today}
+            propose={refuse}
+            go={go}
+            update={refuse}
+            indoor={indoor}
+            setTreadmill={refuse}
+            pendingTreadmill={[]}
+            runIds={runIds}
+            watch={watch}
+            onTurnOn={refuse}
+            readOnly={{
+              back: toHash(
+                route.plan === NEXT ? { name: 'next' } : { name: 'past', id: route.plan },
+                date,
+              ),
+            }}
           />
         )}
         {route.name === 'activity' && (

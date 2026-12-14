@@ -4,6 +4,7 @@ import type { Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
+import { lineUp, rebuildNext } from './lib/chain';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
@@ -790,6 +791,80 @@ describe('App', () => {
     render(<App />);
     expect((await screen.findByRole('status')).textContent).toBe(ARCHIVE_FAILED_NOTICE);
     expect(storedRequest()?.kind).toBe('race');
+  });
+
+  it('lists the finished race under Past plans and opens it and its workouts read-only', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    window.location.hash = '#/plan';
+    render(<App />);
+    const past = await screen.findByRole('region', { name: 'Past plans' });
+    const [row] = within(past).getAllByRole('link');
+    if (!row) throw new Error('expected a past plan');
+    expect(row.textContent).toContain('Completed');
+    fireEvent.click(row);
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/past\//));
+    expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Adjust' })).toBeNull();
+    const pastHash = window.location.hash;
+    const first = fixturePlans.benchmark.weeks[0]?.sessions[0];
+    if (!first) throw new Error('expected a session');
+    const session = screen
+      .getAllByRole('link')
+      .find((a) => a.getAttribute('href')?.includes(`/workout/${first.id}?`));
+    if (!session) throw new Error('expected a link to the first session');
+    fireEvent.click(session);
+    await waitFor(() => expect(window.location.hash).toContain('/workout/'));
+    await screen.findByRole('link', { name: 'Back' });
+    expect(screen.queryByRole('button', { name: /^(Log run|Edit)$/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(pastHash);
+  });
+
+  it('the Then row opens the recovery read-only', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Then: Recovery, 1 week' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/next?date=2026-12-11'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Recovery plan' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Adjust' })).toBeNull();
+  });
+
+  it('says when a past plan or the next plan is not there', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storeFixture('baseOpenEnded');
+    window.location.hash = '#/past/nope';
+    const { unmount } = render(<App />);
+    expect(screen.getByText('This plan is not in Past plans.')).toBeTruthy();
+    unmount();
+    window.location.hash = '#/next';
+    render(<App />);
+    expect(screen.getByText('No plan follows this one yet.')).toBeTruthy();
+  });
+
+  it('removes the lined-up plan from Plan details', async () => {
+    const { runWalkFirstTimer } = fixturePlans;
+    const chain = lineUp(rebuildNext(newChainState(fixturePlans.benchmark)), {
+      ...runWalkFirstTimer.request,
+      startDate: '2027-02-01',
+    });
+    saveChain(writeStorage, chain);
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    const details = await screen.findByRole('region', { name: 'Plan details' });
+    fireEvent.click(within(details).getByRole('button', { name: 'Remove' }));
+    expect((JSON.parse(localStorage.getItem(PLAN_KEY) ?? '{}') as { lined?: unknown }).lined).toBe(
+      undefined,
+    );
+    expect(within(details).getByRole('button', { name: 'Set up next plan' })).toBeTruthy();
+  });
+
+  it('Set up next plan opens setup', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up next plan' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
   });
 
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
