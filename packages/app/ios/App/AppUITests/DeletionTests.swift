@@ -25,7 +25,7 @@ final class DeletionTests: XCTestCase {
     func testDeleteRunInOpenRun() {
         let app = importScenarios(["outdoorRun"])
         let web = app.webViews
-        let row = web.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch
+        let row = firstRunRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 30), "The seeded run is not listed")
         row.tap()
 

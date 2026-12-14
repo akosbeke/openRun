@@ -8,7 +8,7 @@ final class RunScreenTests: XCTestCase {
     func testOutdoorRunShowsSplitsHeartRateAndZones() {
         let app = importScenarios(["outdoorRun"])
         let web = app.webViews
-        let row = web.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch
+        let row = firstRunRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 30), "The seeded run is not listed")
         row.tap()
 
@@ -25,9 +25,7 @@ final class RunScreenTests: XCTestCase {
         setMax.tap()
         let field = web.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "The max heart rate field is missing")
-        field.tap()
-        let current = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "190")
+        replaceText(in: field, with: "190")
         app.buttons["Done"].tap()
         web.links["Run"].firstMatch.tap()
 
@@ -42,7 +40,7 @@ final class RunScreenTests: XCTestCase {
         let web = app.webViews
         XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 30), "The seeded run is not listed")
         XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The run's duration and pace are wrong")
-        web.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch.tap()
+        firstRunRow(app).tap()
 
         XCTAssertTrue(web.staticTexts["Heart rate"].waitForExistence(timeout: 10), "The run screen did not open")
         XCTAssertFalse(web.staticTexts["Splits"].exists, "An indoor run has no splits")
@@ -53,7 +51,7 @@ final class RunScreenTests: XCTestCase {
         let app = importScenarios(["noHeartRate"])
         let web = app.webViews
         XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 30), "The seeded run is not listed")
-        web.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch.tap()
+        firstRunRow(app).tap()
 
         XCTAssertTrue(web.staticTexts["Splits"].waitForExistence(timeout: 10), "The run screen did not open")
         XCTAssertFalse(web.staticTexts["Heart rate"].exists, "A run without heart rate data has no heart rate section")

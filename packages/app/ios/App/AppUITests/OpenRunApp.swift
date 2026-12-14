@@ -27,10 +27,17 @@ extension XCTestCase {
 
     // The fields start filled with defaults, so clear them before typing.
     func enterNumber(_ app: XCUIApplication, field index: Int, _ value: String) {
-        let field = app.webViews.textFields.element(boundBy: index)
+        replaceText(in: app.webViews.textFields.element(boundBy: index), with: value)
+    }
+
+    func replaceText(in field: XCUIElement, with value: String) {
         field.tap()
         let current = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + value)
+    }
+
+    func firstRunRow(_ app: XCUIApplication) -> XCUIElement {
+        app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch
     }
 
     func createBasePlan(_ app: XCUIApplication) {
