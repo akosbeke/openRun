@@ -1,6 +1,7 @@
 import { generatePlan } from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 import { FIXTURES } from '../planSource';
+import { firstIncomplete } from './steps';
 import {
   IncompleteDraftError,
   draftToRequest,
@@ -393,6 +394,17 @@ describe('resumeDraft', () => {
     expect(resumeDraft({ ...d, mode: 'new' }, 'new', '2026-12-11', '2027-02-01')).toEqual({
       ...d,
       mode: 'new',
+    });
+  });
+
+  it('asks again for the start of a plan lined up on easy running once it is not in the future', () => {
+    const d: SetupDraft = { ...benchmarkDraft, mode: 'next', startDate: '2026-12-11' };
+    const resumed = resumeDraft(d, 'new', '2026-12-11');
+    expect(resumed.startDate).toBeUndefined();
+    expect(firstIncomplete(resumed)).toBe('start');
+    expect(resumeDraft({ ...d, startDate: '2026-12-12' }, 'new', '2026-12-11')).toEqual({
+      ...d,
+      startDate: '2026-12-12',
     });
   });
 

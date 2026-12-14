@@ -86,7 +86,7 @@ export function emptyDraft(mode: SetupDraft['mode']): SetupDraft {
 
 // A resumed draft takes its mode from whether a plan is stored ('first' or 'new'), keeping a next
 // plan while one is. A next plan starts on fixedStart when given; another start date that has
-// passed is dropped
+// passed is dropped, and so is today's for a next plan, which starts tomorrow at the earliest
 export function resumeDraft(
   stored: SetupDraft | undefined,
   mode: 'first' | 'new',
@@ -102,9 +102,9 @@ export function resumeDraft(
   if (resumed === 'next' && fixedStart !== undefined) {
     return { ...rest, mode: resumed, startDate: fixedStart };
   }
-  return startDate !== undefined && startDate < today
-    ? { ...rest, mode: resumed }
-    : { ...withoutBadGoal, mode: resumed };
+  const passed =
+    startDate !== undefined && (resumed === 'next' ? startDate <= today : startDate < today);
+  return passed ? { ...rest, mode: resumed } : { ...withoutBadGoal, mode: resumed };
 }
 
 function need<T>(value: T | undefined, step: SetupStep): T {
