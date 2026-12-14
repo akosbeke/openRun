@@ -13,6 +13,17 @@ out="$ios/build/simtest/$stamp"
 classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests)
 tests_dir="$ios/App/AppUITests"
 
+for file in "$tests_dir"/*Tests.swift; do
+  class="$(basename "$file" .swift)"
+  case " ${classes[*]} " in
+    *" $class "*) ;;
+    *) echo "Test class $class is not in the classes list of $0" >&2; exit 1 ;;
+  esac
+done
+for class in "${classes[@]}"; do
+  [ -f "$tests_dir/$class.swift" ] || { echo "Listed test class $class has no $tests_dir/$class.swift" >&2; exit 1; }
+done
+
 methods_of() { grep -oE '^[[:space:]]*func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed -E 's/^[[:space:]]*func //'; }
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
@@ -35,7 +46,8 @@ if [ $# -gt 0 ]; then
     *) echo "Unknown test class: $class (known: ${classes[*]})" >&2; exit 1 ;;
   esac
   if [ "$class" != "$1" ]; then
-    methods_of "$class" | grep -qx "${1#*/}" || { echo "Unknown test: $1" >&2; exit 1; }
+    class_methods="$(methods_of "$class")"
+    grep -qx "${1#*/}" <<< "$class_methods" || { echo "Unknown test: $1" >&2; exit 1; }
     tests=("$1")
   else
     classes=("$class")
@@ -46,6 +58,7 @@ if [ ${#tests[@]} -eq 0 ]; then
     for method in $(methods_of "$class"); do tests+=("$class/$method"); done
   done
 fi
+[ ${#tests[@]} -gt 0 ] || { echo "No tests found" >&2; exit 1; }
 
 cd "$root"
 npm run ios:sync
@@ -87,7 +100,8 @@ check_files() {
       [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runs.json")" = "[]" ] || { echo "openrun.runs.json should be empty" >&2; exit 1; }
       [ "$(ls "$data/Library/openrun/" | grep -c '^openrun\.run\..*\.json$')" -eq 0 ] || { echo "A deleted run's openrun.run.<id>.json file is left" >&2; exit 1; }
       ;;
-    *) ;;
+    SetupTests/* | SeederTests/* | RunScreenTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
+    *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }
 
@@ -127,6 +141,9 @@ for test in "${tests[@]}"; do
     echo "Screenshots: $out" >&2
     exit "$status"
   fi
+  summary="$(xcrun xcresulttool get test-results summary --path "$bundle")"
+  counts="$(python3 -c 'import json, sys; s = json.load(sys.stdin); print(s["totalTestCount"], s["passedTests"], s["failedTests"], s["skippedTests"])' <<< "$summary")"
+  [ "$counts" = "1 1 0 0" ] || { echo "Expected 1 passed test in $test, got total/passed/failed/skipped: $counts" >&2; exit 1; }
   check_files "$test"
 done
 
