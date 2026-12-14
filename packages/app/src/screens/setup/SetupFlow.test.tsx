@@ -32,6 +32,27 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/plan');
   });
 
+  it('goes back to the stored plan from the first step of a next plan, and Close leaves', () => {
+    renderStep('kind', { mode: 'next' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.location.hash).toBe('#/plan');
+    window.location.hash = '';
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(window.location.hash).toBe('#/plan');
+  });
+
+  it('shows a fixed start date without choices and lets the flow go on', () => {
+    renderStep(
+      'start',
+      { mode: 'next', kind: 'base', startDate: '2027-02-01' },
+      { fixedStart: '2027-02-01' },
+    );
+    expect(screen.getByText('Mon 1 Feb 2027')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Today/ })).toBeNull();
+    fireEvent.click(continueButton());
+    expect(window.location.hash).toBe('#/setup/strength');
+  });
+
   it('goes back from the race step to the kind step', () => {
     renderStep('race', { kind: 'race' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

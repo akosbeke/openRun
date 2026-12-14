@@ -2,22 +2,28 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   InvalidRequestError,
   checkRunRecord,
+  distanceMetres,
   logFor,
   resolveZones,
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
-import type { HrSetting, Plan, Proposal, RunRecord } from '@openrun/engine';
+import type { HrSetting, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
+import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { archivePlan, loadArchive, loadArchived } from './lib/archiveStore';
 import type { ArchivedPlan } from './lib/archiveStore';
 import {
   advance,
+  dismissGoal,
+  followerStart,
+  lineUp,
   rebuildNext,
   removeLined,
   replaceCurrent,
+  setRaceResult,
   withCurrent,
   withNext,
 } from './lib/chain';
@@ -102,13 +108,14 @@ function archiveAfterSaving(chain: ChainState): { archive: Archive; failed: () =
   return { archive, failed: () => failed };
 }
 
-// confirmReplace: asked before a new plan replaces the stored one
-export function App({ confirmReplace = () => true }: { confirmReplace?: () => boolean } = {}) {
+export function App() {
   const [initial] = useState(loadInitial);
   const [loadedPlan, setLoadedPlan] = useState(initial.chain);
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
   const latest = useRef(initial.chain);
   const [pending, setPending] = useState<Pending>();
+  // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
+  const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
   // The current plan is over, or being replaced, but could not be archived
   const [archiveFailed, setArchiveFailed] = useState(false);
@@ -252,7 +259,6 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
     if (chain === undefined) {
       store(rebuildNext(newChainState(next.plan)));
     } else {
-      if (!confirmReplace()) return;
       const { archive, failed } = archiveAfterSaving(chain);
       const replaced = replaceCurrent(chain, next.plan, archive, new Date());
       setArchiveFailed(failed());
@@ -288,6 +294,43 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
     saveDraft(writeStorage, requestToDraft(request));
     go({ name: 'setup', step: 'kind' }, date);
   };
+  // Replacing the fallback base abandons nothing, so it is not asked
+  const pickPlan = (next: Loaded) => {
+    if (loadedPlan.fallback) selectRequest(next);
+    else setReplacing(next);
+  };
+
+  const fixedStart = followerStart(loadedPlan);
+  // Changing a lined-up plan starts from it, setting one up from the current plan
+  const setUpNext = () => {
+    saveDraft(writeStorage, {
+      ...requestToDraft(loadedPlan.lined ?? request),
+      mode: 'next',
+      ...(fixedStart !== undefined && { startDate: fixedStart }),
+    });
+    go({ name: 'setup', step: 'kind' }, date);
+  };
+  // A plan lined up on an open-ended base from today takes over at once
+  const lineUpNext = (next: Loaded) => {
+    store(lineUp(currentChain(), next.request));
+    advanceChain();
+    go({ name: 'plan' }, date);
+  };
+  const saveRaceResult = (result: RaceResult) =>
+    store(setRaceResult(currentChain(), result, localToday(new Date())));
+  const goal =
+    loadedPlan.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
+      ? { onPick: setUpNext, onDismiss: () => store(dismissGoal(currentChain())) }
+      : undefined;
+  // Asked for during the recovery after a race, until it is given
+  const recoveryResult =
+    request.kind === 'recovery' && loadedPlan.raceResult === undefined
+      ? {
+          distanceM: distanceMetres(request.recoveringFrom.distance),
+          date: request.recoveringFrom.date,
+          onSave: saveRaceResult,
+        }
+      : undefined;
 
   const propose: Propose = (proposal, label, afterApply) =>
     setPending({ proposal, label, afterApply });
@@ -406,6 +449,8 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
             watch={watch}
             onTurnOn={turnOn}
             {...(importFailedAt !== undefined && { importFailedAt })}
+            goal={goal}
+            raceResult={recoveryResult}
           />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
@@ -420,7 +465,7 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
             propose={propose}
             chain={loadedPlan}
             archive={archive}
-            onLineUp={() => go({ name: 'setup', step: 'kind' }, date)}
+            onLineUp={setUpNext}
             onRemoveLined={() => store(removeLined(currentChain()))}
           />
         )}
@@ -485,7 +530,7 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
             }
           />
         )}
-        {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
+        {route.name === 'plans' && <Picker current={request} onSelect={pickPlan} />}
         {route.name === 'workout' && (
           <Workout
             plan={plan}
@@ -501,15 +546,32 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
             runIds={runIds}
             watch={watch}
             onTurnOn={turnOn}
+            onRaceResult={request.kind === 'race' ? saveRaceResult : undefined}
           />
         )}
         {route.name === 'setup' && (
-          <SetupRoute step={route.step} hasPlan onCreate={selectRequest} />
+          <SetupRoute
+            step={route.step}
+            hasPlan
+            confirmReplace={!loadedPlan.fallback}
+            fixedStart={fixedStart}
+            onCreate={selectRequest}
+            onLineUp={lineUpNext}
+          />
         )}
       </main>
       {route.name !== 'setup' && <TabBar active={active} date={date} />}
       {watch.kind === 'needsPermission' && (
         <WatchPermissionSheet onContinue={() => void askPermission()} onNotNow={notNow} />
+      )}
+      {replacing && (
+        <ReplaceSheet
+          onConfirm={() => {
+            setReplacing(undefined);
+            selectRequest(replacing);
+          }}
+          onCancel={() => setReplacing(undefined)}
+        />
       )}
       {pending && (
         <ChangePreview

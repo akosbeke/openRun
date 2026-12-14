@@ -30,6 +30,9 @@ describe('loadDraft', () => {
     const stored = JSON.stringify({ v: 1, mode: 'first', ...fields });
     expect(loadDraft(storeOf(stored))).toBeUndefined();
   });
+  it('reads a next-plan draft', () => {
+    expect(loadDraft(storeOf('{ "v": 1, "mode": "next" }'))).toEqual(emptyDraft('next'));
+  });
   it('reads back what saveDraft wrote', () => {
     const data = new Map<string, string>();
     const d = { ...emptyDraft('new'), kind: 'base' as const };

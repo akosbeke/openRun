@@ -378,6 +378,24 @@ describe('resumeDraft', () => {
     expect(resumeDraft(d, 'new', '2026-12-11').race).toEqual({ distance: '10k' });
   });
 
+  it('keeps a next-plan draft while a plan is stored, and makes it a first plan otherwise', () => {
+    const d: SetupDraft = { v: 1, mode: 'next', kind: 'base' };
+    expect(resumeDraft(d, 'new', '2026-12-11')).toEqual(d);
+    expect(resumeDraft(d, 'first', '2026-12-11')).toEqual({ v: 1, mode: 'first', kind: 'base' });
+  });
+
+  it('fixes the start of a next-plan draft to the given date', () => {
+    const d: SetupDraft = { v: 1, mode: 'next', kind: 'base', startDate: '2026-12-14' };
+    expect(resumeDraft(d, 'new', '2026-12-11', '2027-02-01')).toEqual({
+      ...d,
+      startDate: '2027-02-01',
+    });
+    expect(resumeDraft({ ...d, mode: 'new' }, 'new', '2026-12-11', '2027-02-01')).toEqual({
+      ...d,
+      mode: 'new',
+    });
+  });
+
   it('drops a start date before today and keeps today or later', () => {
     const d: SetupDraft = { v: 1, mode: 'new', kind: 'base', startDate: '2026-12-10' };
     expect(resumeDraft(d, 'new', '2026-12-11')).toEqual({ v: 1, mode: 'new', kind: 'base' });

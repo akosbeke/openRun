@@ -3,6 +3,7 @@ import type { FC, ReactNode } from 'react';
 import type {
   IsoDate,
   Plan,
+  RaceResult,
   RaceSession,
   RunSession,
   Session,
@@ -12,6 +13,7 @@ import type {
 import { logFor, strengthChecklist } from '@openrun/engine';
 import { LogSheet } from '../components/LogSheet';
 import { MoveSheet } from '../components/MoveSheet';
+import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { RunStats } from '../components/RunStats';
@@ -287,12 +289,45 @@ function AddResult({
   );
 }
 
+function GoalResult({
+  race,
+  today,
+  onRaceResult,
+}: {
+  race: RaceSession;
+  today: IsoDate;
+  onRaceResult: (result: RaceResult) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (today < race.date) return null;
+  return (
+    <>
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        Add your result
+      </button>
+      {open && (
+        <RaceResultSheet
+          distanceM={race.distanceM}
+          date={race.date}
+          onSave={onRaceResult}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// onRaceResult: saves the goal race's result, while that race's plan is current
+type OnRaceResult = { onRaceResult?: ((result: RaceResult) => void) | undefined };
+
 function RacePage({
   race,
   readOnly,
+  onRaceResult,
   ...move
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
-  ReadOnly & { race: RaceSession | TuneUpSession }) {
+  ReadOnly &
+  OnRaceResult & { race: RaceSession | TuneUpSession }) {
   return (
     <Page session={race} readOnly={readOnly}>
       <RaceSummary plan={move.plan} race={race} today={move.today} />
@@ -300,14 +335,18 @@ function RacePage({
       {!readOnly && race.kind === 'tuneUp' && (
         <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
       )}
+      {!readOnly && race.kind === 'race' && onRaceResult && (
+        <GoalResult race={race} today={move.today} onRaceResult={onRaceResult} />
+      )}
     </Page>
   );
 }
 
 export const Workout: FC<
-  MoveProps & Indoor & Watch & ReadOnly & { id: string; update: Update }
+  MoveProps & Indoor & Watch & ReadOnly & OnRaceResult & { id: string; update: Update }
 > = ({
   id,
+  onRaceResult,
   update,
   indoor,
   setTreadmill,
@@ -345,6 +384,7 @@ export const Workout: FC<
           today={move.today}
           propose={move.propose}
           readOnly={readOnly}
+          onRaceResult={onRaceResult}
         />
       );
     case 'strength': {

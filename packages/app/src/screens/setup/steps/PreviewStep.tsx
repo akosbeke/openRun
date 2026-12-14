@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FC } from 'react';
 import {
   InvalidRequestError,
@@ -9,6 +9,7 @@ import {
 } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
+import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatKm } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
@@ -78,16 +79,16 @@ function summary(plan: Plan): string {
   );
 }
 
+// confirmReplace: creating the plan abandons the stored one, so the runner is asked first
 export const PreviewStep: FC<{
   frame: FrameProps;
   draft: SetupDraft;
-  hasPlan: boolean;
+  confirmReplace: boolean;
   onCreate: (loaded: Loaded) => void;
-}> = ({ frame, draft, hasPlan, onCreate }) => {
+}> = ({ frame, draft, confirmReplace, onCreate }) => {
   const preview = useMemo(() => generate(draft), [draft]);
   const facts = useMemo(() => builtFrom(draft), [draft]);
   const [confirming, setConfirming] = useState(false);
-  const confirmId = useId();
 
   const create = () => {
     if (preview.ok) onCreate({ request: preview.request, plan: preview.plan });
@@ -97,26 +98,13 @@ export const PreviewStep: FC<{
     <div className="setup-create">
       <button
         type="button"
-        className={confirming ? 'setup-continue setup-continue-quiet' : 'setup-continue'}
+        className="setup-continue"
         disabled={!preview.ok}
-        aria-expanded={hasPlan ? confirming : undefined}
-        onClick={() => (hasPlan ? setConfirming(true) : create())}
+        onClick={() => (confirmReplace ? setConfirming(true) : create())}
       >
         Create plan
       </button>
-      {confirming && (
-        <div role="alertdialog" aria-labelledby={confirmId} className="setup-confirm">
-          <p id={confirmId}>Replace your current plan?</p>
-          <div className="setup-pair">
-            <button type="button" className="setup-secondary" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-            <button type="button" className="setup-continue" onClick={create}>
-              Replace
-            </button>
-          </div>
-        </div>
-      )}
+      {confirming && <ReplaceSheet onConfirm={create} onCancel={() => setConfirming(false)} />}
     </div>
   );
 

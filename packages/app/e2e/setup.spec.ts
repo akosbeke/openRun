@@ -203,7 +203,7 @@ test.describe('fitness step', () => {
 });
 
 test.describe('New plan over an existing plan', () => {
-  test('Create asks to replace, and Today then shows the new plan', async ({ page }) => {
+  test('Create asks to start a new plan, and Today then shows it', async ({ page }) => {
     await createRacePlan(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
@@ -226,8 +226,10 @@ test.describe('New plan over an existing plan', () => {
     await expectStep(page, 'preview');
 
     await createPlan(page);
-    await expect(page.getByRole('alertdialog')).toContainText('Replace your current plan?');
-    await page.getByRole('button', { name: 'Replace' }).click();
+    await expect(page.getByRole('dialog', { name: 'Start a new plan?' })).toContainText(
+      'Your current plan will be kept under Past plans as abandoned.',
+    );
+    await page.getByRole('button', { name: 'Start new plan' }).click();
 
     await expectToday(page);
     await page.goto('/#/plan');

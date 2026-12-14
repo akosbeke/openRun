@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { FC } from 'react';
 import type {
   IsoDate,
   Plan,
+  RaceResult,
   RaceSession,
   RunSession,
   Session,
@@ -10,6 +12,7 @@ import type {
 } from '@openrun/engine';
 import { logFor, strengthChecklist } from '@openrun/engine';
 import { PaceSuggestion } from '../components/PaceSuggestion';
+import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { SkipSuggestion } from '../components/SkipSuggestion';
@@ -159,6 +162,47 @@ function DayContent({
   );
 }
 
+type Goal = { onPick: () => void; onDismiss: () => void };
+type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
+
+const GOAL_TITLE = 'Pick your next goal';
+
+function GoalCard({ onPick, onDismiss }: Goal) {
+  return (
+    <section className="pace-suggestion" aria-label={GOAL_TITLE}>
+      <p className="body">{GOAL_TITLE}</p>
+      <div className="pace-suggestion-actions">
+        <button type="button" className="today-link" onClick={onPick}>
+          Set up next plan
+        </button>
+        <button type="button" className="today-link" onClick={onDismiss}>
+          Not now
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="pace-suggestion">
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        Add your race result
+      </button>
+      {open && (
+        <RaceResultSheet
+          distanceM={distanceM}
+          date={date}
+          onSave={onSave}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </section>
+  );
+}
+
+// goal: the fallback base asks for a goal; raceResult: the recovery asks for the race's result
 export const Today: FC<{
   plan: Plan;
   date: IsoDate;
@@ -169,7 +213,21 @@ export const Today: FC<{
   watch: WatchState;
   onTurnOn: () => void;
   importFailedAt?: string;
-}> = ({ plan, date, today, go, propose, update, watch, onTurnOn, importFailedAt }) => {
+  goal?: Goal | undefined;
+  raceResult?: AddRaceResult | undefined;
+}> = ({
+  plan,
+  date,
+  today,
+  go,
+  propose,
+  update,
+  watch,
+  onTurnOn,
+  importFailedAt,
+  goal,
+  raceResult,
+}) => {
   const { start, end } = planRange(plan);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -219,6 +277,8 @@ export const Today: FC<{
       <WeekStrip plan={plan} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
+      {goal && <GoalCard {...goal} />}
+      {raceResult && <RaceResultCard {...raceResult} />}
       {outside ? (
         <section className="today-day">
           <p className="body">

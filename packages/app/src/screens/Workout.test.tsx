@@ -532,6 +532,74 @@ describe('Workout for a tune-up', () => {
   });
 });
 
+describe('Workout for the goal race', () => {
+  const race = raceSession(benchmark);
+  if (!race) throw new Error('expected a race');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${race.date}T20:00:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const showRace = (today: IsoDate, onRaceResult = vi.fn()) => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={today}
+        onRaceResult={onRaceResult}
+      />,
+    );
+    return onRaceResult;
+  };
+
+  it('saves a result at the race distance from race day on', () => {
+    const onRaceResult = showRace(race.date);
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    expect(within(sheet).getByRole('button', { name: '10 km' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const distances = within(sheet).getByRole('group', { name: 'Result distance' });
+    expect(within(distances).getAllByRole('button')).toHaveLength(1);
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(onRaceResult).toHaveBeenCalledWith({
+      distanceM: race.distanceM,
+      timeS: 2970,
+      date: race.date,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers no result before race day or without a way to save it', () => {
+    showRace('2027-01-23');
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    cleanup();
+    render(<Workout plan={benchmark} date={race.date} id={race.id} {...props} today={race.date} />);
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('a read-only race offers no result', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={race.date}
+        onRaceResult={vi.fn()}
+        readOnly={{ back: '#/past/a1' }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+});
+
 describe('Workout for a time trial', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

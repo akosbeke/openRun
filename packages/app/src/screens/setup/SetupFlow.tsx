@@ -1,4 +1,6 @@
 import type { FC } from 'react';
+import type { IsoDate } from '@openrun/engine';
+import { formatDate } from '../../lib/format';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -96,15 +98,17 @@ const go = (hash: string) => {
   window.location.hash = hash;
 };
 
+// fixedStart: the start of a next plan, shown instead of the start choices
 export const SetupFlow: FC<{
   draft: SetupDraft;
   update: (patch: DraftPatch) => void;
   clear: () => void;
   step: SetupStep;
-  hasPlan: boolean;
+  confirmReplace: boolean;
+  fixedStart?: IsoDate | undefined;
   onCreate: (loaded: Loaded) => void;
   notice?: string | undefined;
-}> = ({ draft, update, clear, step, hasPlan, onCreate, notice }) => {
+}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate, notice }) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -112,21 +116,22 @@ export const SetupFlow: FC<{
 
   const prev = prevStep(draft, step);
   const next = nextStep(draft, step);
-  const isNew = draft.mode === 'new';
+  const hasPlan = draft.mode !== 'first';
   let back: (() => void) | undefined;
   if (prev !== undefined) back = () => go(setupHash(prev));
-  else if (isNew) back = () => go('#/plan');
-  const close = isNew
+  else if (hasPlan) back = () => go('#/plan');
+  const close = hasPlan
     ? () => {
         clear();
         go('#/plan');
       }
     : undefined;
+  const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];
   const frame: FrameProps = {
     eyebrow,
-    title,
-    why,
+    title: fixed === undefined ? title : 'Your next plan starts',
+    why: fixed === undefined ? why : 'It starts once your current plan is over.',
     position: at + 1,
     total: path.length,
     onBack: back,
@@ -138,7 +143,7 @@ export const SetupFlow: FC<{
       <PreviewStep
         frame={frame}
         draft={draft}
-        hasPlan={hasPlan}
+        confirmReplace={confirmReplace}
         onCreate={(loaded) => {
           clear();
           onCreate(loaded);
@@ -165,7 +170,11 @@ export const SetupFlow: FC<{
       }
     >
       {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
-      {Body && <Body draft={draft} update={update} />}
+      {fixed !== undefined ? (
+        <p className="setup-summary">{formatDate(fixed, 'long')}</p>
+      ) : (
+        Body && <Body draft={draft} update={update} />
+      )}
     </SetupFrame>
   );
 };
