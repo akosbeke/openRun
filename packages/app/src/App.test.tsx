@@ -742,6 +742,18 @@ describe('App', () => {
     ]);
   });
 
+  it('a late ease back in links its preview to Update race time', async () => {
+    // Nothing done since the plan started on 23 Nov: 19 days off
+    storeFixture('benchmark');
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Update race time' }));
+    expect(screen.queryByRole('dialog', { name: 'Proposed change' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Update race time' })).toBeTruthy();
+  });
+
   it('undo rebuilds the follower', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

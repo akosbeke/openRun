@@ -11,6 +11,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor, strengthChecklist } from '@openrun/engine';
+import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
@@ -286,6 +287,7 @@ export const Today: FC<{
       <WeekStrip plan={shown} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
+      <MissedSuggestion plan={plan} today={today} propose={propose} update={update} goTo={goTo} />
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
       {outside ? (

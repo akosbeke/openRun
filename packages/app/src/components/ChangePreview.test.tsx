@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
-import type { Proposal } from '@openrun/engine';
+import type { Proposal, Reason } from '@openrun/engine';
 import { vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
@@ -90,6 +90,47 @@ describe('ChangePreview', () => {
     if (!warning) throw new Error('expected a warning');
     show(proposal);
     expect(screen.getByText(explain(warning))).toBeTruthy();
+  });
+
+  describe('after easing back in late', () => {
+    const late: Reason = { code: 'REALIGN_LATE', params: { daysOff: 20 } };
+    const proposal = { ...swap(), warnings: [late] };
+    const update = { name: 'Update race time' };
+
+    it('links the warning to Update race time', () => {
+      const onUpdateRaceTime = vi.fn();
+      render(
+        <ChangePreview
+          proposal={proposal}
+          label="Ease back in"
+          onApply={vi.fn()}
+          onCancel={vi.fn()}
+          onUpdateRaceTime={onUpdateRaceTime}
+        />,
+      );
+      expect(screen.getByText(explain(late))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', update));
+      expect(onUpdateRaceTime).toHaveBeenCalledOnce();
+    });
+
+    it('offers no link without a handler', () => {
+      show(proposal);
+      expect(screen.getByText(explain(late))).toBeTruthy();
+      expect(screen.queryByRole('button', update)).toBeNull();
+    });
+
+    it('offers no link for other warnings', () => {
+      render(
+        <ChangePreview
+          proposal={moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31')}
+          label="Move leg day"
+          onApply={vi.fn()}
+          onCancel={vi.fn()}
+          onUpdateRaceTime={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', update)).toBeNull();
+    });
   });
 
   it('an empty change offers only Cancel', () => {

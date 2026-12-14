@@ -11,6 +11,7 @@ import {
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
+import { RaceTimeSheet } from './components/RaceTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -30,7 +31,7 @@ import {
   withNext,
 } from './lib/chain';
 import type { Archive } from './lib/chain';
-import { defaultDate, findSession, localToday } from './lib/dates';
+import { defaultDate, findSession, localToday, raceSession } from './lib/dates';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
@@ -162,6 +163,8 @@ export function App() {
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
   const latest = useRef(initial.chain);
   const [pending, setPending] = useState<Pending>();
+  // Opened from a preview that warns the race is close
+  const [raceTimeOpen, setRaceTimeOpen] = useState(false);
   // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
@@ -670,6 +673,20 @@ export function App() {
           label={pending.label}
           onApply={() => apply(pending)}
           onCancel={() => setPending(undefined)}
+          {...(raceSession(plan) && {
+            onUpdateRaceTime: () => {
+              setPending(undefined);
+              setRaceTimeOpen(true);
+            },
+          })}
+        />
+      )}
+      {raceTimeOpen && (
+        <RaceTimeSheet
+          plan={plan}
+          today={today}
+          propose={propose}
+          onClose={() => setRaceTimeOpen(false)}
         />
       )}
     </>
