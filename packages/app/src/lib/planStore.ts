@@ -5,6 +5,7 @@ import {
   carryLogByPlan,
   checkChain,
   checkPlan,
+  isOpenEndedBase,
   readableLog,
   validateRequest,
 } from '@openrun/engine';
@@ -214,31 +215,51 @@ function parseState(json: string): LoadedPlan {
   warnLogDropped(dropped);
   const current: PlanState = { plan, history: usableHistory(parsed.history) };
   if (parsed.version === 1) return { status: 'ok', ...newChainState(plan), current };
-  const chain: ChainState = {
-    current,
-    currentId: parsed.currentId as string,
-    fallback: parsed.fallback as boolean,
-    goalDismissed: parsed.goalDismissed as boolean,
-  };
-  const next = readNext(parsed.next, plan);
+  const currentId = parsed.currentId as string;
+  const { kind } = plan.request;
+  const read = readNext(parsed.next, plan);
+  const next = read?.id === currentId ? undefined : read;
+  if (read !== next) console.warn('Dropping the saved next plan: it has the current plan id');
   const lined = readLined(parsed.lined);
-  const raceResult = isRaceResult(parsed.raceResult) ? parsed.raceResult : undefined;
-  if (parsed.raceResult !== undefined && raceResult === undefined) {
-    console.warn('Dropping the saved race result: not a result');
-  }
-  const raceId = typeof parsed.raceId === 'string' ? parsed.raceId : undefined;
-  if (parsed.raceId !== undefined && raceId === undefined) {
-    console.warn('Dropping the saved race plan id: not an id');
-  }
+  const raceResult = readKept(
+    'race result',
+    parsed.raceResult,
+    isRaceResult,
+    kind === 'race' || kind === 'recovery',
+  );
+  const raceId = readKept(
+    'race plan id',
+    parsed.raceId,
+    (v): v is string => typeof v === 'string',
+    kind === 'recovery',
+  );
   return {
     status: 'ok',
-    ...chain,
+    current,
+    currentId,
+    fallback: (parsed.fallback as boolean) && isOpenEndedBase(plan),
+    goalDismissed: parsed.goalDismissed as boolean,
     ...(next && { next }),
-    ...(typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
+    // A follower read back was built, so a reason it could not be is stale
+    ...(!next && typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
     ...(typeof lined === 'string' ? { linedDropped: lined } : lined && { lined }),
-    ...(raceResult && { raceResult }),
+    ...(raceResult !== undefined && { raceResult }),
     ...(raceId !== undefined && { raceId }),
   };
+}
+
+// A stored value that is not of its type, or does not belong with the current plan, is dropped
+function readKept<T>(
+  name: string,
+  value: unknown,
+  is: (v: unknown) => v is T,
+  belongs: boolean,
+): T | undefined {
+  if (value === undefined) return undefined;
+  if (!is(value)) console.warn(`Dropping the saved ${name}: not a ${name}`);
+  else if (!belongs) console.warn(`Dropping the saved ${name}: not for the current plan`);
+  else return value;
+  return undefined;
 }
 
 export function loadPlan(storage: PlanStorage): LoadedPlan {

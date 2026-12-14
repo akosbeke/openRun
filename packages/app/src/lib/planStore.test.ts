@@ -405,20 +405,67 @@ describe('a stored chain', () => {
   const follower = generatePlan(followOn(benchmark, { raceResult }));
   const lined = { ...follower.request, startDate: '2027-03-01' };
 
+  const recovery = generatePlan(followOn(benchmark));
+  const base = fixturePlans.baseOpenEnded;
+  const roundTrip = (chain: ChainState) => {
+    const storage = memoryStorage();
+    saveChain(storage, chain);
+    return loadPlan(storage);
+  };
+
   it('a chain round-trips with its follower, lined-up request and race result', () => {
     const chain: ChainState = {
       ...newChainState(benchmark),
-      fallback: true,
       goalDismissed: true,
       next: { plan: follower, lined: true, id: 'b' },
-      nextError: 'later',
       lined,
       raceResult,
-      raceId: 'r',
     };
-    const storage = memoryStorage();
-    saveChain(storage, chain);
-    expect(loadPlan(storage)).toEqual({ status: 'ok', ...chain });
+    expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
+  });
+
+  it('a recovery round-trips with the race plan id and result, a fallback base with its flag and reason', () => {
+    const during: ChainState = { ...newChainState(recovery), raceResult, raceId: 'r' };
+    expect(roundTrip(during)).toEqual({ status: 'ok', ...during });
+    const fallback: ChainState = { ...newChainState(base), fallback: true, nextError: 'later' };
+    expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
+  });
+
+  it('only an open-ended base is kept as the fallback', () => {
+    const loaded = roundTrip({ ...newChainState(benchmark), fallback: true });
+    expect(loaded.status === 'ok' && loaded.fallback).toBe(false);
+  });
+
+  it('a race plan id is kept only while a recovery is current', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loaded = roundTrip({ ...newChainState(benchmark), raceId: 'r' });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceId');
+  });
+
+  it('a race result is kept only on a race plan or its recovery', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loaded = roundTrip({ ...newChainState(base), raceResult });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceResult');
+  });
+
+  it('a follower read back clears the reason it could not be built', () => {
+    const loaded = roundTrip({
+      ...newChainState(benchmark),
+      next: { plan: recovery, lined: false, id: 'b' },
+      nextError: 'stale',
+    });
+    expect(loaded.status === 'ok' && loaded.next?.id).toBe('b');
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('nextError');
+  });
+
+  it('a follower with the id of the current plan is dropped', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const chain = newChainState(benchmark);
+    const loaded = roundTrip({
+      ...chain,
+      next: { plan: recovery, lined: false, id: chain.currentId },
+    });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('next');
   });
 
   it('a race plan archive id that is not a string is dropped', () => {
@@ -434,7 +481,7 @@ describe('a stored chain', () => {
     };
     const loaded = loadPlan(stored(doc));
     expect(loaded.status === 'ok' && loaded.raceId).toBeUndefined();
-    expect(warn).toHaveBeenCalledWith('Dropping the saved race plan id: not an id');
+    expect(warn).toHaveBeenCalledWith('Dropping the saved race plan id: not a race plan id');
   });
 
   it('a version-1 plan loads as a chain with no follower', () => {
