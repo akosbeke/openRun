@@ -464,6 +464,24 @@ describe('a stored chain', () => {
     expect(loaded.status === 'ok' && loaded.next).toBeUndefined();
   });
 
+  it('a follower with an unreadable log entry is kept without it, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const run = easyRun(follower);
+    const bad = { sessionId: 'nope', date: run.date, status: 'done', where: 'outdoors' };
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      next: { plan: { ...follower, log: [bad] }, lined: false, id: 'b' },
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status === 'ok' && loaded.next?.plan).toEqual(follower);
+    expect(warn.mock.calls.map((c) => c[0])).toEqual(['Dropped 1 unreadable log entries']);
+  });
+
   it('a follower without an id is dropped', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const doc = {

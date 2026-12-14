@@ -155,12 +155,13 @@ function readNext(next: unknown, current: Plan): ChainState['next'] {
     console.warn('Dropping the saved next plan: not a plan');
     return undefined;
   }
-  const plan = readableLog(next.plan).plan;
+  const { plan, dropped } = readableLog(next.plan);
   const result = checked(plan);
   if (!result.ok) {
     console.warn(`Dropping the saved next plan: ${result.message}`);
     return undefined;
   }
+  warnLogDropped(dropped);
   try {
     checkChain(current, plan);
   } catch (e) {
