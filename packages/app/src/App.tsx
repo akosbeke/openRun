@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { Plan, Proposal } from '@openrun/engine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  InvalidRequestError,
+  checkRunRecord,
+  logFor,
+  resolveZones,
+  unlinkRun,
+  withRepKph,
+} from '@openrun/engine';
+import type { HrSetting, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useRunImport } from './lib/import/useRunImport';
@@ -18,14 +27,20 @@ import {
   updatePlan,
 } from './lib/planStore';
 import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
+import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
+import { toHash } from './lib/route';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
+import { Activity } from './screens/Activity';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
+import { RunRoute } from './screens/RunScreen';
+import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
 import { Workout } from './screens/Workout';
@@ -57,7 +72,18 @@ export function App() {
   // A write that failed after store() returned; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
+  // indexReadable false: the stored run list is unreadable and no run can be saved
+  const [{ runs, dropped, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
+  const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
+  // Held in state so the run screen shows new zones as soon as they are saved
+  const [hrSetting, setHrSetting] = useState(() =>
+    loadHrSetting(readStorage, localToday(new Date())),
+  );
   const { route, date: routeDate, go } = useHashRoute();
+  // The last run screen opened; the Zones back link returns there.
+  const lastRunId = useRef<string | undefined>(undefined);
+  if (route.name === 'run') lastRunId.current = route.id;
+  const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
   const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
 
@@ -72,11 +98,34 @@ export function App() {
     const label = `Moved ${session.name} to the day you ran it`;
     return store(recordChange(loadedPlan, plan, label, new Date()));
   };
+  const saveRunRecords = (records: readonly RunRecord[]): boolean => {
+    if (!saveRuns(readWriteStorage, records)) return false;
+    const ids = new Set(records.map((r) => r.id));
+    setRuns((prev) => ({
+      ...prev,
+      runs: [...prev.runs.filter((r) => !ids.has(r.id)), ...records].sort(
+        (a, b) => Date.parse(b.end) - Date.parse(a.end),
+      ),
+    }));
+    return true;
+  };
+  const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
+    if (loadedPlan === undefined) throw new Error('No plan to unlink the removed runs from');
+    // Plan first, so a failed save leaves the records in place to delete again
+    if (!store(updatePlan(loadedPlan, plan))) return false;
+    if (!deleteRuns(readWriteStorage, ids)) return false;
+    const gone = new Set(ids);
+    setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
+    return true;
+  };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({
     plan: loadedPlan?.plan,
     enabled: !isWatchOff(),
     save: saveImport,
+    runIds,
+    saveRuns: saveRunRecords,
+    removeRuns,
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
@@ -155,10 +204,42 @@ export function App() {
     setIndoor(next);
   };
 
+  const saveZones = (next: HrSetting): boolean => {
+    setHrSetting(next);
+    return saveHrSetting(writeStorage, next);
+  };
+
   const undo = (id: string) => store(undoTo(loadedPlan, id));
   const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
 
-  const active = route.name === 'today' || route.name === 'plan' ? route.name : null;
+  // Treadmill speeds typed for a recorded run also go into that run's snapshot
+  const saveLog = (next: Plan, sessionId: string) => {
+    update(next);
+    const log = logFor(next, sessionId);
+    if (log?.where !== 'treadmill' || log.repKph === undefined) return;
+    const record = runs.find((r) => r.id === log.runId);
+    if (record?.planned === undefined) return;
+    let withSpeeds: RunRecord;
+    try {
+      withSpeeds = checkRunRecord(withRepKph(record, log.repKph, 'treadmill'));
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      console.warn(`Keeping the run ${record.id} without the typed speeds: ${e.message}`);
+      return;
+    }
+    if (!saveRunRecords([withSpeeds])) setUnsaved(true);
+  };
+
+  const deleteRun = (id: string): boolean => {
+    if (!removeRuns([id], unlinkRun(plan, id))) return false;
+    go({ name: 'activity' }, date);
+    return true;
+  };
+
+  const active =
+    route.name === 'today' || route.name === 'plan' || route.name === 'activity'
+      ? route.name
+      : null;
 
   return (
     <>
@@ -193,6 +274,31 @@ export function App() {
             propose={propose}
           />
         )}
+        {route.name === 'activity' && (
+          <Activity runs={runs} date={date} indexReadable={indexReadable} dropped={dropped} />
+        )}
+        {route.name === 'run' && (
+          <RunRoute
+            run={runs.find((r) => r.id === route.id)}
+            zones={resolveZones(hrSetting, healthBirthDate, today)}
+            date={date}
+            plan={plan}
+            onDelete={() => deleteRun(route.id)}
+          />
+        )}
+        {route.name === 'zones' && (
+          <Zones
+            setting={hrSetting}
+            healthBirthDate={healthBirthDate}
+            today={today}
+            onSave={saveZones}
+            back={
+              lastRunId.current === undefined
+                ? { label: 'Activity', href: toHash({ name: 'activity' }, date) }
+                : { label: 'Run', href: toHash({ name: 'run', id: lastRunId.current }, date) }
+            }
+          />
+        )}
         {route.name === 'plans' && <Picker current={request} onSelect={selectRequest} />}
         {route.name === 'workout' && (
           <Workout
@@ -202,10 +308,11 @@ export function App() {
             today={today}
             propose={propose}
             go={go}
-            update={update}
+            update={(next) => saveLog(next, route.id)}
             indoor={indoor}
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
+            runIds={runIds}
             watch={watch}
             onTurnOn={turnOn}
           />

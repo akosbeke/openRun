@@ -58,10 +58,13 @@ export const LogSheet: FC<{
   initialWhere: Where;
   // The Watch rating of a treadmill run waiting for its speeds
   initialEffort?: number;
+  // The Watch run this log was recorded from.
+  runId?: string;
   onSave: (plan: Plan) => void;
   onClose: () => void;
-}> = ({ plan, run, today, initialWhere, initialEffort, onSave, onClose }) => {
+}> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
   const saved = logFor(plan, run.id);
+  const linkedRunId = saved?.runId ?? runId;
   const reps = pacedReps(run);
   const [status, setStatus] = useState(saved?.status ?? 'done');
   const [where, setWhere] = useState<Where>(saved?.where ?? initialWhere);
@@ -96,6 +99,7 @@ export const LogSheet: FC<{
             where,
             ...(effort !== undefined && { effort }),
             ...(keptRepKph && { repKph: keptRepKph }),
+            ...(linkedRunId !== undefined && { runId: linkedRunId }),
           };
     try {
       onSave(logSession(plan, entry, today));

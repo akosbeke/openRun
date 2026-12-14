@@ -1,0 +1,159 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { HrSetting } from '@openrun/engine';
+import { vi } from 'vitest';
+import { Zones } from './Zones';
+
+const TODAY = '2026-12-13';
+const HEALTH = '1990-06-01';
+
+const show = (
+  setting: HrSetting = {},
+  {
+    health = HEALTH,
+    onSave = vi.fn(() => true),
+  }: { health?: string | null; onSave?: () => boolean } = {},
+) => {
+  const view = render(
+    <Zones
+      setting={setting}
+      healthBirthDate={health ?? undefined}
+      today={TODAY}
+      onSave={onSave}
+      back={{ label: 'Run', href: '#/run/r1' }}
+    />,
+  );
+  return { onSave, view };
+};
+
+const limitInput = (zone: number) => screen.getByLabelText(`Zone ${zone} up to`);
+const commit = (el: HTMLElement, value: string) => {
+  fireEvent.change(el, { target: { value } });
+  fireEvent.blur(el);
+};
+
+describe('Zones', () => {
+  it('shows max HR from the age with the five zones', () => {
+    show();
+    expect(screen.getByRole('heading', { name: 'Heart rate zones' })).toBeTruthy();
+    expect(screen.getByText('184')).toBeTruthy();
+    expect(screen.getByText('From your age (36), birth date from Health.')).toBeTruthy();
+    expect(screen.getByText('up to 120')).toBeTruthy();
+    expect(screen.getByText('121–149')).toBeTruthy();
+    expect(screen.getByText('179 and up')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Run' }).getAttribute('href')).toBe('#/run/r1');
+  });
+
+  it('asks for a birth date when Health has none', () => {
+    show({}, { health: null });
+    expect(screen.getByLabelText('Birth date')).toBeTruthy();
+    expect(screen.getByLabelText('Max heart rate')).toBeTruthy();
+    expect(screen.getByText(/Stays on this phone/)).toBeTruthy();
+  });
+
+  it('saves a typed birth date, which fills in max HR and zones', () => {
+    const { onSave } = show({}, { health: null });
+    fireEvent.change(screen.getByLabelText('Birth date'), { target: { value: '1990-06-01' } });
+    expect(onSave).toHaveBeenCalledWith({ birthDate: '1990-06-01' });
+  });
+
+  it('shows a typed birth date as the source of max HR', () => {
+    show({ birthDate: '1990-06-01' }, { health: null });
+    expect(screen.getByText('From your age (36).')).toBeTruthy();
+  });
+
+  it('saves a typed max HR in place of a birth date', () => {
+    const { onSave } = show({}, { health: null });
+    commit(screen.getByLabelText('Max heart rate'), '190');
+    expect(onSave).toHaveBeenCalledWith({ maxHr: 190 });
+  });
+
+  it('says "Set by you" after max HR is set and drops edited limits', () => {
+    const { onSave } = show({ limits: [110, 140, 160, 175] });
+    fireEvent.click(screen.getByRole('button', { name: 'Raise max heart rate' }));
+    expect(onSave).toHaveBeenCalledWith({ maxHr: 185 });
+  });
+
+  it('shows "Set by you" for a max HR the runner set', () => {
+    show({ maxHr: 190 });
+    expect(screen.getByText('Set by you.')).toBeTruthy();
+    expect(screen.getByText('190')).toBeTruthy();
+  });
+
+  it('saves an edited zone limit with the other limits kept', () => {
+    const { onSave } = show();
+    commit(limitInput(2), '150');
+    expect(onSave).toHaveBeenCalledWith({ limits: [120, 150, 164, 178] });
+  });
+
+  it('rejects limits that do not increase with a plain message', () => {
+    const { onSave } = show();
+    commit(limitInput(2), '100');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Each zone has to end above the one before.',
+    );
+  });
+
+  it('rejects a limit outside 60 to 230 with its own message', () => {
+    const { onSave } = show({ birthDate: '1990-06-01' }, { health: null });
+    commit(limitInput(1), '50');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Use a number between 60 and 230.');
+  });
+
+  it('rejects a zone 4 limit at or above the set max with its own message', () => {
+    const { onSave } = show({ maxHr: 190 });
+    commit(limitInput(4), '190');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Zone 4 has to end below your max heart rate.',
+    );
+  });
+
+  it('puts the current limit back in a field whose edit was rejected', () => {
+    show();
+    const input = limitInput(2) as HTMLInputElement;
+    commit(input, 'abc');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(input.value).toBe('149');
+  });
+
+  it('rejects a max HR out of range', () => {
+    const { onSave } = show({}, { health: null });
+    commit(screen.getByLabelText('Max heart rate'), '50');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Max heart rate has to be between 100 and 230.',
+    );
+  });
+
+  it('rejects a birth date that gives no sensible age', () => {
+    const { onSave } = show({}, { health: null });
+    fireEvent.change(screen.getByLabelText('Birth date'), { target: { value: '2026-01-01' } });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Check the birth date.');
+  });
+
+  it('resets to the age default by clearing max HR and limits', () => {
+    const { onSave } = show({ maxHr: 190, limits: [120, 150, 165, 180], birthDate: '1990-06-01' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default from your age' }));
+    expect(onSave).toHaveBeenCalledWith({ birthDate: '1990-06-01' });
+  });
+
+  it('offers a reset without a birth date, which asks for one again', () => {
+    const { onSave } = show({ maxHr: 190 }, { health: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear your max heart rate' }));
+    expect(onSave).toHaveBeenCalledWith({});
+  });
+
+  it('offers no reset while nothing is set', () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Back to the default from your age' })).toBeNull();
+  });
+
+  it('reports when the setting could not be saved', () => {
+    show({}, { onSave: vi.fn(() => false) });
+    commit(limitInput(2), '150');
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't save on this device.");
+  });
+});

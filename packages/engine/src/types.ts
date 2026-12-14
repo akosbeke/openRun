@@ -356,6 +356,7 @@ export interface SessionLog {
   readonly where?: 'treadmill' | 'outdoors'; // only when done
   readonly effort?: number; // RPE 1-10
   readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
+  readonly runId?: string; // the recorded run behind a done log
 }
 export interface PacedRep {
   readonly goal: StepGoal;
@@ -410,6 +411,63 @@ export interface RecordedStep {
 export interface RecordedRun {
   readonly steps: readonly RecordedStep[];
 }
+export interface TrackPoint {
+  readonly t: number; // moving seconds since start
+  readonly d: number; // cumulative metres
+  readonly hr?: number; // bpm
+}
+export interface Split {
+  readonly km: number; // 1-based; the last split may be a partial km
+  readonly distanceM: number;
+  readonly movingS: number;
+  readonly paceS: number; // seconds per km
+  readonly deltaS?: number; // seconds per km faster than the previous km (negative: slower)
+  readonly avgHr?: number;
+}
+// Upper bpm of zones 1-4; zone 5 is above the last.
+export type ZoneLimits = readonly [number, number, number, number];
+
+export interface HrSetting {
+  readonly birthDate?: IsoDate;
+  readonly maxHr?: number;
+  readonly limits?: ZoneLimits;
+}
+
+export interface ResolvedZones {
+  readonly maxHr: number;
+  readonly maxHrFrom: 'age' | 'set';
+  readonly limits: ZoneLimits;
+  readonly limitsFrom: 'max' | 'set';
+}
+export interface PlannedRep {
+  readonly band: PacedRep['band'];
+  readonly kph?: number; // absent until known (treadmill speeds not yet entered)
+}
+export interface RunPlanned {
+  readonly sessionName: string;
+  readonly where: 'treadmill' | 'outdoors';
+  readonly reps: readonly PlannedRep[];
+}
+export interface RepResult {
+  readonly band: PacedRep['band'];
+  readonly kph?: number;
+  readonly verdict?: RepVerdict; // absent when the rep has no speed
+}
+export interface RunRecord {
+  readonly id: string;
+  readonly source: 'appleWatch';
+  readonly start: string; // ISO instant
+  readonly end: string; // ISO instant
+  readonly date: IsoDate; // local date the run ended
+  readonly location: 'outdoor' | 'indoor';
+  readonly distanceM: number;
+  readonly movingS: number;
+  readonly elapsedS: number;
+  readonly effort?: number;
+  readonly steps?: readonly RecordedStep[];
+  readonly planned?: RunPlanned;
+  readonly track: readonly TrackPoint[];
+}
 export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
 // The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
 export type RecordingMatch =
@@ -440,6 +498,7 @@ export interface SentWorkout {
 
 // date is the local date the run ended
 export interface FoundRun {
+  readonly runId: string;
   readonly date: IsoDate;
   readonly steps: readonly RecordedStep[];
   readonly effort?: number;

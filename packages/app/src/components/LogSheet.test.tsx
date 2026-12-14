@@ -371,4 +371,68 @@ describe('LogSheet', () => {
     const [plan] = onSave.mock.calls[0] ?? [];
     expect(plan && logFor(plan, CRUISE)).toMatchObject({ where: 'treadmill', effort: 7 });
   });
+
+  it('saving a pending treadmill run writes its run id into the log', () => {
+    const onSave = vi.fn<(plan: Plan) => void>();
+    render(
+      <LogSheet
+        plan={benchmark}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        initialEffort={7}
+        runId="w1"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    save(screen.getByRole('dialog', { name: 'Log run' }));
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toMatchObject({ where: 'treadmill', runId: 'w1' });
+  });
+
+  it('re-saving keeps the run id', () => {
+    const onSave = vi.fn<(plan: Plan) => void>();
+    const linked = logSession(
+      benchmark,
+      { sessionId: CRUISE, date: '2026-11-26', status: 'done', where: 'outdoors', runId: 'w1' },
+      TODAY,
+    );
+    render(
+      <LogSheet
+        plan={linked}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="outdoors"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    pickEffort(dialog, 5);
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toMatchObject({ effort: 5, runId: 'w1' });
+  });
+
+  it('a skipped log carries no run id', () => {
+    const onSave = vi.fn<(plan: Plan) => void>();
+    render(
+      <LogSheet
+        plan={benchmark}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        runId="w1"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ill' }));
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).not.toHaveProperty('runId');
+  });
 });

@@ -10,6 +10,7 @@ import {
   formatPaceRange,
   formatRaceRange,
   formatRaceTime,
+  formatRunKm,
   formatSpeed,
   formatSpeedRange,
   formatStepGoal,
@@ -198,5 +199,12 @@ describe('formatLog', () => {
         skipReason: 'tiredOrSore',
       }),
     ).toBe('Skipped · tired or sore');
+  });
+});
+
+describe('formatRunKm', () => {
+  it('shows a recorded distance with two decimals', () => {
+    expect(formatRunKm(5000)).toBe('5.00 km');
+    expect(formatRunKm(8344)).toBe('8.34 km');
   });
 });

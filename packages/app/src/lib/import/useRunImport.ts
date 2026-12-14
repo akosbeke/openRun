@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
-import type { Plan } from '@openrun/engine';
+import type { Plan, RunRecord } from '@openrun/engine';
 import { localToday } from '../dates';
 import { PLAN_KEY } from '../planStore';
+import { RUNS_KEY, runKey } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
+import { applyDeletions } from './deletions';
 import {
   clearImportFailure,
   isLockedError,
@@ -23,6 +25,12 @@ type Options = {
   enabled: boolean;
   // Reports whether the plan was kept
   save: (plan: Plan, moved: PassResult['moved']) => boolean;
+  // The ids of the stored run records
+  runIds: readonly string[];
+  // Reports whether all the records were kept.
+  saveRuns: (records: readonly RunRecord[]) => boolean;
+  // Saves the plan and deletes the records; reports whether both were kept.
+  removeRuns: (ids: readonly string[], plan: Plan) => boolean;
 };
 
 const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
@@ -37,7 +45,7 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 }
 
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
-export function useRunImport({ plan, enabled, save }: Options): {
+export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns }: Options): {
   pendingTreadmill: PendingTreadmill[];
   importFailedAt: string | undefined;
 } {
@@ -55,22 +63,63 @@ export function useRunImport({ plan, enabled, save }: Options): {
   }
   const saveRef = useRef(save);
   saveRef.current = save;
+  const saveRunsRef = useRef(saveRuns);
+  saveRunsRef.current = saveRuns;
+  const removeRunsRef = useRef(removeRuns);
+  removeRunsRef.current = removeRuns;
+  const runIdsRef = useRef(runIds);
+  runIdsRef.current = runIds;
+  // Records saved by passes the app may not have re-rendered with yet
+  const recorded = useRef(new Set<string>());
 
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
   const again = useRef(false);
+
+  // Removes the records of runs deleted from Health. The anchor is confirmed only once they are
+  // gone, so deletions that could not be applied are reported again.
+  const followDeletions = useCallback(async () => {
+    const { workoutIds, anchor } = await RunImport.deletedRuns();
+    const latest = current.current;
+    if (latest === undefined) return;
+    const { plan: unlinked, removed } = applyDeletions(
+      latest,
+      [...runIdsRef.current, ...recorded.current],
+      workoutIds,
+    );
+    if (removed.length > 0) {
+      if (!removeRunsRef.current(removed, unlinked)) {
+        throw new Error('The runs deleted from Health were not removed');
+      }
+      current.current = unlinked;
+      for (const id of removed) recorded.current.delete(id);
+      await flushStorage([RUNS_KEY, ...removed.map(runKey), PLAN_KEY]);
+    }
+    await RunImport.confirmDeleted({ anchor });
+  }, []);
 
   // Saves before it acknowledges, so a run is only marked handled once its log is kept.
   // Reports whether the pass failed; undefined when it ran no import.
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
     if (start === undefined) return undefined;
+    // Until the runner answers the Health prompt the new read types (tracks, heart rate) read as
+    // empty, and a run imported then would keep an empty track for good. Authorizing starts the
+    // observers, whose first runsChanged runs the pass.
+    if (!(await RunImport.status()).asked) return undefined;
     const today = localToday(new Date());
     const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, start, today);
     // The runner changed the plan meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
       again.current = true;
       return undefined;
+    }
+    // A record before the log that links it: a crash in between leaves an unlinked run, never a
+    // log pointing at nothing
+    if (result.records.length > 0) {
+      if (!saveRunsRef.current(result.records)) throw new Error('The run records were not saved');
+      for (const r of result.records) recorded.current.add(r.id);
+      await flushStorage([RUNS_KEY, ...result.records.map((r) => runKey(r.id))]);
     }
     // First, and on disk before the plan is written (each key has its own write queue): a crash
     // between the saves leaves a log the plan lacks, and the unacked run comes back and
@@ -102,8 +151,9 @@ export function useRunImport({ plan, enabled, save }: Options): {
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);
+    await followDeletions();
     return result.waiting || result.failed > 0;
-  }, []);
+  }, [followDeletions]);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
   // the background time HealthKit gave the app, also after a failure.

@@ -222,7 +222,7 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
 - **Charts:** pace (pace/speed switch), heart rate, elevation. Each is thin-lined and shares one
   x-axis, so scrubbing one moves the cursor on all three.
 - **HR zones:** one stacked horizontal bar, with a minutes list under it.
-- **Check-in, shoe, notes, and source** ("Apple Watch via Health").
+- **Check-in, shoe, notes, and source** ("Apple Health").
 
 ### Coach
 - **A chat.** Proposals from the AI arrive as change-preview cards inline, with Apply right there.

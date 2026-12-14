@@ -7,6 +7,7 @@ import {
   runByPlannedId,
   plannedId,
   paceCheck,
+  plannedSnapshot,
   watchWorkout,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openrun/engine';
@@ -79,7 +80,19 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
   end: string;
   effort: number;
   offsetKph: number;
+  // Native fields that override the defaults
+  native: Partial<NativeFoundRun>;
 }>;
+
+// Defaults for a found run with no track; a test overrides what it needs through `native`.
+const trackless = {
+  start: '2026-01-01T00:00:00Z',
+  indoor: false,
+  distanceM: 0,
+  movingS: 0,
+  elapsedS: 0,
+  track: [],
+};
 
 function setup(start: Plan = plan) {
   const storage = memoryStorage();
@@ -109,7 +122,7 @@ function setup(start: Plan = plan) {
     // Sends each run's workout under its plan ids and has the watch find it
     finds(...list: Run[]) {
       const sent: Record<string, unknown> = JSON.parse(storage.getItem(SENT_KEY) ?? '{}');
-      found = list.map(({ session, workoutId, planIds, legacy, ...run }) => {
+      found = list.map(({ session, workoutId, planIds, legacy, native, ...run }) => {
         const workout = run.workout ?? watchWorkout(session, 'outdoor');
         const ids = planIds ?? [`plan-${workoutId}`];
         for (const id of ids) {
@@ -120,14 +133,20 @@ function setup(start: Plan = plan) {
         }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
         return {
+          ...trackless,
           workoutId,
           planId: ids[0] ?? '',
           end: run.end ?? endOn(run.date ?? session.date),
           steps: recorded(session, workout, run.offsetKph),
           ...(run.effort !== undefined && { effort: run.effort }),
+          ...native,
         };
       });
       storage.setItem(SENT_KEY, JSON.stringify(sent));
+    },
+    // A run started in the Workout app: no plan id and no sent entry
+    findsUnplanned(workoutId: string, end: string, native: Partial<NativeFoundRun> = {}) {
+      found = [{ ...trackless, workoutId, end, steps: [], ...native }];
     },
     findNothing() {
       found = [];
@@ -506,6 +525,15 @@ describe('importPass', () => {
     expect(logFor(result.plan, first.id)).toBeUndefined();
   });
 
+  it('a run without a plan id is acknowledged and logs nothing', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date));
+    const result = await t.pass();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.plan).toBe(plan);
+  });
+
   it('a changed nested field in the log ends Watch ownership', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1' });
@@ -624,7 +652,8 @@ describe('importPass', () => {
     const t = setup(handLogged(plan, hand));
     t.finds({ session: easy, workoutId: 'w1', effort: 7 });
     const result = await t.pass();
-    expect(logFor(result.plan, easy.id)).toEqual(hand);
+    // Linked to its run, with no effort filled in
+    expect(logFor(result.plan, easy.id)).toEqual({ ...hand, runId: 'w1' });
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.state.fromWatch).toEqual([]);
     expect(result.notices).toEqual([]);
@@ -686,14 +715,22 @@ describe('importPass', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
     t.finds(
-      { session: first, workoutId: 'w1', effort: 11, planIds: ['p1', 'p2'] },
+      {
+        session: first,
+        workoutId: 'w1',
+        planIds: ['p1', 'p2'],
+        native: { steps: [{ durationS: -1, distanceM: 0 }] },
+      },
       { session: easy, workoutId: 'w2' },
     );
     const result = await t.pass();
-    expect(warn).toHaveBeenCalledOnce();
+    // Once for the log, once for the record kept without its steps
+    expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
     expect(logFor(result.plan, first.id)).toBeUndefined();
     expect(logFor(result.plan, easy.id)).toMatchObject({ status: 'done' });
+    expect(result.records.map((r) => r.id)).toEqual(['w1', 'w2']);
+    expect(result.records[0]?.steps).toBeUndefined();
     expect(result.notices).toContainEqual(unlogged('w1', first.date));
     expect(result.handledWorkoutIds).toEqual(['w1', 'w2']);
     expect(result.handledPlanIds).toEqual(expect.arrayContaining(['p1', 'p2', 'plan-w2']));
@@ -772,4 +809,247 @@ describe('importPass', () => {
     expect(result.notices).toEqual([]);
     expect(result.handledWorkoutIds).toEqual(['w2']);
   });
+});
+
+describe('importPass run records', () => {
+  const measured = {
+    start: '2026-01-01T00:00:00Z',
+    distanceM: 5000,
+    movingS: 1500,
+    elapsedS: 1600,
+    track: [
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15, hr: 130 },
+      { t: 10, d: 31 },
+    ],
+  };
+
+  it('makes a record for a logged outdoor run, with the planned snapshot and the run id in the log', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6, native: measured });
+    const result = await t.pass();
+    const log = logFor(result.plan, first.id);
+    expect(log?.runId).toBe('w1');
+    const steps = recorded(first, watchWorkout(first, 'outdoor'));
+    expect(result.records).toEqual([
+      {
+        id: 'w1',
+        source: 'appleWatch',
+        start: measured.start,
+        end: endOn(first.date),
+        date: first.date,
+        location: 'outdoor',
+        distanceM: 5000,
+        movingS: 1500,
+        elapsedS: 1600,
+        effort: 6,
+        steps,
+        planned: plannedSnapshot(first, log),
+        track: measured.track,
+      },
+    ]);
+    expect(result.records[0]?.planned?.reps.every((r) => r.kph !== undefined)).toBe(true);
+  });
+
+  it('makes a record for a treadmill run with a snapshot without speeds', async () => {
+    const t = setup();
+    t.finds({
+      session: first,
+      workoutId: 'w1',
+      workout: watchWorkout(first, 'treadmill'),
+      native: { indoor: true },
+    });
+    const result = await t.pass();
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w1', location: 'indoor' });
+    expect(result.records[0]?.planned).toEqual({
+      sessionName: first.name,
+      where: 'treadmill',
+      reps: pacedReps(first).map((r) => ({ band: r.band })),
+    });
+  });
+
+  it('makes a record without a snapshot for a run started in the Workout app, logs nothing and raises no notice', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), measured);
+    const result = await t.pass();
+    expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.records).toEqual([
+      {
+        id: 'w1',
+        source: 'appleWatch',
+        start: measured.start,
+        end: endOn(first.date),
+        date: first.date,
+        location: 'outdoor',
+        distanceM: 5000,
+        movingS: 1500,
+        elapsedS: 1600,
+        track: measured.track,
+      },
+    ]);
+  });
+
+  it("makes a record for a run it couldn't log", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    // One whose session is gone, one with no sent entry
+    const gone = { ...first, id: '2000-01-01-run-0' };
+    t.finds({ session: gone, workoutId: 'w2' });
+    const noEntry = await setupWithoutEntry();
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.notices).toEqual([unlogged('w2', first.date)]);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w2', date: first.date });
+    expect(result.records[0]?.planned).toBeUndefined();
+    expect(noEntry.notices).toEqual([unlogged('w1', first.date)]);
+    expect(noEntry.records.map((r) => r.id)).toEqual(['w1']);
+    expect(noEntry.records[0]?.planned).toBeUndefined();
+  });
+
+  it('makes no record for an unreadable workout', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: endOn(first.date) });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.records).toEqual([]);
+  });
+
+  it("uses the workout's indoor flag for the record's location", async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { indoor: true });
+    expect((await t.pass()).records[0]?.location).toBe('indoor');
+    t.finds({ session: easy, workoutId: 'w2', native: { indoor: true } });
+    expect((await t.pass()).records[0]?.location).toBe('indoor');
+  });
+
+  it('snapshots the logged session for a run whose session was already logged', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(result.records[0]?.planned).toEqual(plannedSnapshot(first, fastLog(first)));
+  });
+
+  it('links an already logged run to its record', async () => {
+    const t = setup(handLogged(plan, fastLog(first)));
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)).toEqual({ ...fastLog(first), runId: 'w1' });
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('never relinks a log that already names another run', async () => {
+    const start = handLogged(plan, { ...fastLog(first), runId: 'w0' });
+    const t = setup(start);
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(result.plan).toBe(start);
+    expect(logFor(result.plan, first.id)?.runId).toBe('w0');
+  });
+
+  it('links no log to a run whose record could not be kept', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const start = handLogged(plan, fastLog(first));
+    const t = setup(start);
+    t.finds({ session: first, workoutId: 'w1', native: { start: '2099-01-01T00:00:00Z' } });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records).toEqual([]);
+    expect(logFor(result.plan, first.id)?.runId).toBeUndefined();
+  });
+
+  it('logs a run whose record could not be kept without a run id', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', native: { start: '2099-01-01T00:00:00Z' } });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records).toEqual([]);
+    const log = logFor(result.plan, first.id);
+    expect(log?.status).toBe('done');
+    expect(log).not.toHaveProperty('runId');
+    expect(result.state.fromWatch[0]?.entry).toEqual(log);
+  });
+
+  it('acknowledges a run whose record is invalid without a record', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { start: '2099-01-01T00:00:00Z' });
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toEqual(expect.stringContaining('w1'));
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.records).toEqual([]);
+  });
+
+  it('rounds a fractional effort half up for the record and the log', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6.5 });
+    const result = await t.pass();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)?.effort).toBe(7);
+    expect(result.records[0]?.effort).toBe(7);
+  });
+
+  it('keeps the run and its log without an effort outside 1 to 10', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 11 });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done', runId: 'w1' });
+    expect(logFor(result.plan, first.id)?.effort).toBeUndefined();
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.effort).toBeUndefined();
+    expect(result.notices).not.toContainEqual(unlogged('w1', first.date));
+  });
+
+  it('keeps a track point without its heart rate when the rate is implausible', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    const track = [
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15, hr: 260 },
+      { t: 10, d: 31, hr: 130 },
+    ];
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, track });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records[0]?.track).toEqual([
+      { t: 0, d: 0, hr: 120 },
+      { t: 5, d: 15 },
+      { t: 10, d: 31, hr: 130 },
+    ]);
+  });
+
+  it('keeps the record without its track when the track is invalid', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    const track = [
+      { t: 5, d: 0 },
+      { t: 0, d: 10 },
+    ];
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, track });
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w1', distanceM: 5000, track: [] });
+  });
+
+  // A found run with no sent entry
+  async function setupWithoutEntry() {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
+    t.storage.setItem(SENT_KEY, '{}');
+    return t.pass();
+  }
 });

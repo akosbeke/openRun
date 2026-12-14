@@ -18,7 +18,10 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "markHandled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deletedRuns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "confirmDeleted", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "efforts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "birthDate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notify", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finished", returnType: CAPPluginReturnPromise)
     ]
@@ -27,7 +30,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let gate = ObserverGate()
     private static let effortType = HKQuantityType(.workoutEffortScore)
     private static let observedTypes: [HKSampleType] = [.workoutType(), effortType]
-    private static let readTypes: Set<HKObjectType> = [.workoutType(), effortType]
+    private static let distanceType = HKQuantityType(.distanceWalkingRunning)
+    private static let heartRateType = HKQuantityType(.heartRate)
+    private static let readTypes: Set<HKObjectType> = [
+        .workoutType(), effortType, distanceType, heartRateType, HKCharacteristicType(.dateOfBirth)
+    ]
     private static let notificationRelay = NotificationRelay()
 
     // Main-queue state: the observer queries by type and events raised before the plugin loaded.
@@ -154,12 +161,13 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             var unreadable: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                let plan: WorkoutPlan
+                // A run started in the Workout app has no plan and no planned steps.
+                let planId: String?
                 switch try await lookUpPlan({ try await workout.workoutPlan }) {
-                case .found(let found):
-                    plan = found
+                case .found(let plan):
+                    planId = plan.id.uuidString
                 case .notFromPlan:
-                    continue
+                    planId = nil
                 case .failed(let error):
                     let nsError = error as NSError
                     NSLog("RunImport: plan of workout \(workout.uuid) not read: \(nsError.domain) \(nsError.code)")
@@ -175,23 +183,50 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                     continue
                 }
-                let steps: [JSObject]
-                switch stepsDecision(Self.steps(of: workout), workoutEnd: workout.endDate, now: Date()) {
-                case .notYet:
-                    // Not acked, so the run comes back on a later pass.
-                    continue
-                case .unreadable:
-                    // Sent without steps, which the engine treats as no match.
-                    steps = []
-                case .read(let recorded):
-                    steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+                var steps: [JSObject] = []
+                if planId != nil {
+                    switch stepsDecision(Self.steps(of: workout), workoutEnd: workout.endDate, now: Date()) {
+                    case .notYet:
+                        // Not acked, so the run comes back on a later pass.
+                        continue
+                    case .unreadable:
+                        // Sent without steps, which the engine treats as no match.
+                        break
+                    case .read(let recorded):
+                        steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
+                    }
                 }
+                let pauses = Self.pauses(of: workout)
                 var run: JSObject = [
                     "workoutId": workout.uuid.uuidString,
-                    "planId": plan.id.uuidString,
+                    "start": ISO8601DateFormatter().string(from: workout.startDate),
                     "end": ISO8601DateFormatter().string(from: workout.endDate),
+                    "indoor": workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false,
+                    "distanceM": workout.statistics(for: Self.distanceType)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0,
+                    "movingS": movingSeconds(start: workout.startDate, end: workout.endDate, pauses: pauses),
+                    "elapsedS": workout.endDate.timeIntervalSince(workout.startDate),
                     "steps": steps
                 ]
+                if let planId { run["planId"] = planId }
+                do {
+                    run["track"] = try await Self.track(of: workout, pauses: pauses).map { point -> JSObject in
+                        var object: JSObject = ["t": point.t, "d": point.d]
+                        if let hr = point.hr { object["hr"] = hr }
+                        return object
+                    }
+                } catch where isLocked(error) {
+                    throw error
+                } catch {
+                    NSLog("RunImport: track of workout \(workout.uuid) not read: \(error.localizedDescription)")
+                    switch failedLookupDecision(workoutEnd: workout.endDate, now: Date()) {
+                    case .retry:
+                        // Not acked, so the workout is tried again on a later pass.
+                        failed += 1
+                        continue
+                    case .giveUp:
+                        run["track"] = [JSObject]()
+                    }
+                }
                 do {
                     if let effort = try await Self.effort(of: workout.uuid) {
                         run["effort"] = effort
@@ -223,6 +258,50 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // Deletions come only from HealthKit's deleted objects, never from a workout missing from a
+    // read: a denied read returns nothing. The anchor is stored only once the app confirms it
+    // removed the runs, so a pass that fails half way is reported again.
+    @objc func deletedRuns(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            let result = try await HKAnchoredObjectQueryDescriptor(
+                predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))],
+                anchor: try Self.storedDeletionAnchor()
+            ).result(for: Self.healthStore)
+            let anchor = try NSKeyedArchiver.archivedData(withRootObject: result.newAnchor, requiringSecureCoding: true)
+            return [
+                "workoutIds": result.deletedObjects.map { $0.uuid.uuidString },
+                "anchor": anchor.base64EncodedString()
+            ]
+        }
+    }
+
+    @objc func confirmDeleted(_ call: CAPPluginCall) {
+        guard let anchor = call.getString("anchor").flatMap({ Data(base64Encoded: $0) }),
+              (try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: anchor)) != nil
+        else {
+            return call.reject("anchor must be an anchor returned by deletedRuns", "failed")
+        }
+        run(call, needsHealth: true) {
+            try RunImportStore.shared.setDeletionAnchor(anchor)
+            return [:]
+        }
+    }
+
+    // An undecodable stored anchor starts over: the first query reports no deletions.
+    private static func storedDeletionAnchor() throws -> HKQueryAnchor? {
+        guard let data = try RunImportStore.shared.deletionAnchor() else { return nil }
+        do {
+            guard let anchor = try NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data) else {
+                NSLog("RunImport: stored deletion anchor not decoded; starting over")
+                return nil
+            }
+            return anchor
+        } catch {
+            NSLog("RunImport: stored deletion anchor not decoded; starting over: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     @objc func efforts(_ call: CAPPluginCall) {
         guard let ids = Self.workoutIds(call) else {
             return call.reject("workoutIds must be an array of workout ids", "failed")
@@ -234,6 +313,21 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 if let effort = item.effort { object["effort"] = effort }
                 return object
             }]
+        }
+    }
+
+    @objc func birthDate(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            do {
+                guard let birthDate = birthDateString(try Self.healthStore.dateOfBirthComponents()) else { return [:] }
+                return ["birthDate": birthDate]
+            } catch where isLocked(error) {
+                throw error
+            } catch {
+                // Health has no birth date or its read was denied.
+                NSLog("RunImport: birth date not read: \(error.localizedDescription)")
+                return [:]
+            }
         }
     }
 
@@ -290,8 +384,25 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         return ids.count == raw.count ? ids : nil
     }
 
+    // Distance summed and heart rate averaged in 5 s buckets anchored at the workout start.
+    private static func track(of workout: HKWorkout, pauses: [Pause]) async throws -> [TrackPoint] {
+        let during = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate)
+        func buckets(_ type: HKQuantityType, _ options: HKStatisticsOptions, _ unit: HKUnit) async throws -> [Bucket] {
+            try await HKStatisticsCollectionQueryDescriptor(
+                predicate: .quantitySample(type: type, predicate: during), options: options,
+                anchorDate: workout.startDate, intervalComponents: DateComponents(second: Int(trackBucketSeconds))
+            ).result(for: healthStore).statistics().compactMap { statistics in
+                let quantity = options == .cumulativeSum ? statistics.sumQuantity() : statistics.averageQuantity()
+                return quantity.map { Bucket(start: statistics.startDate, value: $0.doubleValue(for: unit)) }
+            }
+        }
+        return trackPoints(
+            distance: try await buckets(distanceType, .cumulativeSum, .meter()),
+            heartRate: try await buckets(heartRateType, .discreteAverage, .count().unitDivided(by: .minute())),
+            start: workout.startDate, pauses: pauses)
+    }
+
     private static func steps(of workout: HKWorkout) -> StepsRead {
-        let distance = HKQuantityType(.distanceWalkingRunning)
         do {
             let samples = try workout.workoutActivities.map { activity in
                 guard let keyPath = activity.metadata?["WOIntervalStepKeyPath"] as? String else {
@@ -300,7 +411,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let end = activity.endDate else { throw RunReadError.unfinishedStep }
                 return StepSample(
                     keyPath: keyPath, start: activity.startDate, end: end,
-                    distanceM: activity.statistics(for: distance)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0)
+                    distanceM: activity.statistics(for: distanceType)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0)
             }
             return .read(try recordedSteps(samples, pauses: pauses(of: workout)))
         } catch RunReadError.unfinishedStep {

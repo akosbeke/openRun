@@ -28,11 +28,11 @@ export const HR_ZONES_FROM_LTHR = [
 
 // [low, high] fractions of max HR for zones 1-5.
 export const HR_ZONES_FROM_MAX = [
-  [0.5, 0.6],
-  [0.6, 0.7],
-  [0.7, 0.8],
-  [0.8, 0.9],
-  [0.9, 1.0],
+  [0.5, 0.65],
+  [0.65, 0.81],
+  [0.81, 0.89],
+  [0.89, 0.97],
+  [0.97, 1.0],
 ] as const;
 
 export const MAX_HR_AGE_BASE = 220;
@@ -40,6 +40,8 @@ export const MAX_HR_AGE_BASE = 220;
 // Plausible input ranges, enforced when validating requests.
 export const AGE_RANGE = { min: 10, max: 100 } as const;
 export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
+// Plausible bpm for edited zone limits; each must also stay below the max heart rate.
+export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;
 // Sanity cap on recorded steps; no planned session comes close.
@@ -472,6 +474,10 @@ export const ESTIMATED_VDOT_SPREAD = 1.5;
 
 // Run log: RPE and treadmill speeds in km/h, in 0.1 steps
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
+// A recorded run: sanity caps on its track and id, and the heart rates a sample may carry
+export const MAX_TRACK_POINTS = 20_000;
+export const HR_SAMPLE_RANGE = { min: 25, max: 250 } as const;
+export const MAX_RUN_ID_LENGTH = 100;
 export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
 // A recorded paced step may miss its time or distance goal by this fraction
 export const RECORDED_GOAL_TOLERANCE = 0.1;

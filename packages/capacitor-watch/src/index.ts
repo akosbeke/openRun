@@ -20,12 +20,25 @@ export interface WatchSchedulerPlugin {
 
 export const WatchScheduler = registerPlugin<WatchSchedulerPlugin>('WatchScheduler');
 
+// t: moving seconds; d: metres so far; hr: average bpm over the 5 s before t
+export interface NativeTrackPoint {
+  t: number;
+  d: number;
+  hr?: number;
+}
 export interface NativeFoundRun {
   workoutId: string;
-  planId: string;
+  // Absent for a run started in the Workout app
+  planId?: string;
+  start: string;
   end: string;
+  indoor: boolean;
+  distanceM: number;
+  movingS: number;
+  elapsedS: number;
   steps: { durationS: number; distanceM: number }[];
   effort?: number;
+  track: NativeTrackPoint[];
 }
 export interface RunImportStatus {
   available: boolean;
@@ -50,9 +63,16 @@ export interface RunImportPlugin {
     unreadable: { workoutId: string; end: string }[];
   }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
+  // Running workouts deleted from Health since the last confirmed anchor; pass the anchor to
+  // confirmDeleted once those runs are removed, or they are reported again
+  deletedRuns(): Promise<{ workoutIds: string[]; anchor: string }>;
+  // Rejects when the anchor did not come from deletedRuns
+  confirmDeleted(options: { anchor: string }): Promise<void>;
   efforts(options: {
     workoutIds: string[];
   }): Promise<{ efforts: { workoutId: string; effort?: number }[] }>;
+  // YYYY-MM-DD; absent when Health has no birth date or its read was denied
+  birthDate(): Promise<{ birthDate?: string }>;
   notify(options: Notice): Promise<void>;
   finished(): Promise<void>;
   addListener(event: 'runsChanged', listener: () => void): Promise<PluginListenerHandle>;

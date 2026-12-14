@@ -37,6 +37,23 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertEqual(try store.handledIds(), ["a"])
     }
 
+    func testDeletionAnchorStartsEmpty() throws {
+        XCTAssertNil(try RunImportStore(directory: directory).deletionAnchor())
+    }
+
+    func testDeletionAnchorRoundTrips() throws {
+        try RunImportStore(directory: directory).setDeletionAnchor(Data([1, 2, 3]))
+        XCTAssertEqual(try RunImportStore(directory: directory).deletionAnchor(), Data([1, 2, 3]))
+    }
+
+    func testDeletionAnchorSurvivesMarkHandled() throws {
+        let store = RunImportStore(directory: directory)
+        try store.setDeletionAnchor(Data([4, 5]))
+        try store.markHandled(["a": t0], now: t0)
+        XCTAssertEqual(try RunImportStore(directory: directory).deletionAnchor(), Data([4, 5]))
+        XCTAssertEqual(try store.handledIds(), ["a"])
+    }
+
     func testSharedStoreLivesOutsideTheWebStorageFolder() {
         let path = RunImportStore.shared.file.path
         XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)

@@ -4,7 +4,14 @@ export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
-export { hrZones } from './hr.js';
+export {
+  checkHrSetting,
+  hrZones,
+  resolveZones,
+  setBirthDate,
+  setMaxHr,
+  setZoneLimits,
+} from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { runDaysOn, sameRunDays, styleOn } from './records.js';
 export { changeDays } from './days.js';
@@ -35,15 +42,34 @@ export {
   pruneLog,
   readableLog,
   runByPlannedId,
+  unlinkRun,
 } from './log.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
+export {
+  averagePaceS,
+  checkRunRecord,
+  hrSummary,
+  kmSplits,
+  plannedSnapshot,
+  repResults,
+  timeInZones,
+  withRepKph,
+} from './activity.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
-export { EFFORT_RANGE, STRENGTH_MINUTES, WATCH_DAYS } from './tables.js';
+export {
+  EFFORT_RANGE,
+  HR_SAMPLE_RANGE,
+  MAX_HR_AGE_BASE,
+  MAX_HR_RANGE,
+  STRENGTH_MINUTES,
+  WATCH_DAYS,
+  ZONE_LIMIT_RANGE,
+} from './tables.js';
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,

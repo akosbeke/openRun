@@ -8,10 +8,14 @@ export type Route =
   | { name: 'plan' }
   | { name: 'plans' }
   | { name: 'insights' }
+  | { name: 'activity' }
+  | { name: 'zones' }
+  | { name: 'run'; id: string }
   | { name: 'workout'; id: string }
   | { name: 'setup'; step: SetupStep };
 
 const WORKOUT_PREFIX = '/workout/';
+const RUN_PREFIX = '/run/';
 const SETUP_PREFIX = '/setup';
 
 const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly string[]).includes(s);
@@ -20,15 +24,20 @@ function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
   if (path === '/plans') return { name: 'plans' };
   if (path === '/insights') return { name: 'insights' };
+  if (path === '/activity') return { name: 'activity' };
+  if (path === '/zones') return { name: 'zones' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
     const step = path.slice(SETUP_PREFIX.length + 1);
     return { name: 'setup', step: isSetupStep(step) ? step : 'kind' };
   }
-  if (path.startsWith(WORKOUT_PREFIX)) {
-    const raw = path.slice(WORKOUT_PREFIX.length);
+  for (const [prefix, name] of [
+    [WORKOUT_PREFIX, 'workout'],
+    [RUN_PREFIX, 'run'],
+  ] as const) {
+    if (!path.startsWith(prefix)) continue;
     try {
-      const id = decodeURIComponent(raw);
-      if (id) return { name: 'workout', id };
+      const id = decodeURIComponent(path.slice(prefix.length));
+      if (id) return { name, id };
     } catch (e) {
       // a malformed escape is treated as an unknown path
       if (!(e instanceof URIError)) throw e;
@@ -49,6 +58,8 @@ export const setupHash = (step: SetupStep): string => `#/setup/${step}`;
 export function toHash(route: Route, date: IsoDate): string {
   if (route.name === 'setup') return setupHash(route.step);
   const path =
-    route.name === 'workout' ? `/workout/${encodeURIComponent(route.id)}` : `/${route.name}`;
+    route.name === 'workout' || route.name === 'run'
+      ? `/${route.name}/${encodeURIComponent(route.id)}`
+      : `/${route.name}`;
   return `#${path}?date=${date}`;
 }

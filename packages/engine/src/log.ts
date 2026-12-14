@@ -1,7 +1,7 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
-import { EFFORT_RANGE, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
+import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
 import type {
   IsoDate,
   PaceDismissal,
@@ -15,7 +15,16 @@ import type {
 } from './types.js';
 import { array, date, int, num, object, oneOf } from './validate.js';
 
-const ENTRY_FIELDS = ['sessionId', 'date', 'status', 'skipReason', 'where', 'effort', 'repKph'];
+const ENTRY_FIELDS = [
+  'sessionId',
+  'date',
+  'status',
+  'skipReason',
+  'where',
+  'effort',
+  'repKph',
+  'runId',
+];
 const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'tiredOrSore', 'other'];
 
 function fail(field: string, message: string): never {
@@ -131,6 +140,13 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     if (e.where !== undefined)
       where = oneOf(e.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
   }
+  let runId: string | undefined;
+  if (e.runId !== undefined) {
+    if (status === 'skipped') fail(`${path}.runId`, 'only a finished run has a recorded run');
+    if (typeof e.runId !== 'string' || e.runId.length < 1 || e.runId.length > MAX_RUN_ID_LENGTH)
+      fail(`${path}.runId`, `must be a string of 1 to ${MAX_RUN_ID_LENGTH} characters`);
+    runId = e.runId;
+  }
   if (
     status === 'done' &&
     e.repKph !== undefined &&
@@ -158,6 +174,7 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     ...(where !== undefined && { where }),
     ...(effort !== undefined && { effort }),
     ...(reps !== undefined && { repKph: reps }),
+    ...(runId !== undefined && { runId }),
   };
 }
 
@@ -193,6 +210,17 @@ export function logSession(plan: Plan, entry: SessionLog, today: IsoDate): Plan 
   if (logged.date > day) fail('entry.date', 'must be today or earlier');
   const log = [...(plan.log ?? []).filter((l) => l.sessionId !== logged.sessionId), logged];
   return withLog(plan, log.sort(byDate), plan);
+}
+
+// Forgets which recorded run a log came from; the log stays
+export function unlinkRun(plan: Plan, runId: string): Plan {
+  if (!plan.log?.some((l) => l.runId === runId)) return plan;
+  const log = plan.log.map((l) =>
+    l.runId === runId
+      ? (Object.fromEntries(Object.entries(l).filter(([k]) => k !== 'runId')) as SessionLog)
+      : l,
+  );
+  return { ...plan, log };
 }
 
 export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
