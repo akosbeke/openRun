@@ -405,7 +405,8 @@ describe('PlanScreen chain', () => {
     showChain(recovery, { chain: { nextError: 'the start is past the end' } });
     const line = "Your next plan couldn't be built: the start is past the end";
     expect(within(details()).getByText(line)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /^Then:/ })).toBeNull();
+    expect(screen.getAllByText(line)).toHaveLength(1);
+    expect(screen.queryByText(/^Then:/)).toBeNull();
   });
 
   it('shows no Then row while nothing follows', () => {

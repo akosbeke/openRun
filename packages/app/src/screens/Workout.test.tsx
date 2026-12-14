@@ -709,6 +709,21 @@ describe('Workout read-only', () => {
     expect(moveButton()).toBeNull();
   });
 
+  it('a session missing from a read-only plan links back to that plan', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2027-03-01"
+        id="nope"
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByText('This session is not in this plan.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+  });
+
   it('a read-only tune-up offers no result', () => {
     const plan = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
     render(

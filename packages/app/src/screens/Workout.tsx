@@ -362,10 +362,21 @@ export const Workout: FC<
     case undefined:
       return (
         <div className="workout">
-          <p className="body">This session is not in the current plan.</p>
-          <a className="today-link" href={toHash({ name: 'today' }, date)}>
-            Today
-          </a>
+          {readOnly ? (
+            <>
+              <p className="body">This session is not in this plan.</p>
+              <a className="today-link" href={readOnly.back}>
+                Back
+              </a>
+            </>
+          ) : (
+            <>
+              <p className="body">This session is not in the current plan.</p>
+              <a className="today-link" href={toHash({ name: 'today' }, date)}>
+                Today
+              </a>
+            </>
+          )}
         </div>
       );
     default: {

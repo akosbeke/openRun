@@ -241,13 +241,9 @@ function thenText({ plan, lined }: NonNullable<Chain['next']>): string {
   return `Then: ${planName(plan.request)}, starts ${formatDate(plan.request.startDate, 'short')}`;
 }
 
-function ThenRow({ chain, date }: { chain: Chain; date: IsoDate }) {
-  const { next, nextError } = chain;
-  if (next === undefined) {
-    return nextError === undefined ? null : (
-      <p className="setup-notice">{nextErrorLine(nextError)}</p>
-    );
-  }
+// A follower that could not be built is explained in Plan details
+function ThenRow({ next, date }: { next: Chain['next']; date: IsoDate }) {
+  if (next === undefined) return null;
   return (
     <a className="plan-then" href={toHash({ name: 'next' }, date)}>
       {thenText(next)}
@@ -464,7 +460,7 @@ export const PlanScreen: FC<
       />
       {timeline}
       {weeks((id) => toHash({ name: 'workout', id }, date))}
-      <ThenRow chain={chain} date={date} />
+      <ThenRow next={chain.next} date={date} />
       <History history={history} onUndo={onUndo} />
       <Details plan={plan}>
         <NextPlan chain={chain} onLineUp={onLineUp} onRemoveLined={onRemoveLined} />

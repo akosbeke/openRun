@@ -670,7 +670,7 @@ a.plan-row:hover {
   border-top: 1px solid var(--line);
 }
 
-/* what follows the last week: the follower, or why it couldn't be built */
+/* the plan that follows the last week */
 .plan-then {
   display: flex;
   align-items: center;
