@@ -20,13 +20,13 @@ import type { Loaded } from './lib/planSource';
 import {
   applyProposal,
   loadPlan,
-  newPlanState,
+  newChainState,
   recordChange,
-  savePlan,
+  saveChain,
   undoTo,
   updatePlan,
 } from './lib/planStore';
-import type { LoadedPlan, PlanState, Propose } from './lib/planStore';
+import type { ChainState, LoadedPlan, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
 import { toHash } from './lib/route';
 import { requestToDraft } from './lib/setup/draft';
@@ -91,12 +91,12 @@ export function App() {
   const saveImport = (plan: Plan, moved: PassResult['moved']): boolean => {
     if (loadedPlan === undefined) throw new Error('No plan to log the imported runs in');
     const first = moved[0];
-    if (first === undefined) return store(updatePlan(loadedPlan, plan));
+    if (first === undefined) return store(updatePlan(loadedPlan.current, plan));
     const session = findSession(plan, first.sessionId);
     if (session?.kind !== 'run')
       throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
-    return store(recordChange(loadedPlan, plan, label, new Date()));
+    return store(recordChange(loadedPlan.current, plan, label, new Date()));
   };
   const saveRunRecords = (records: readonly RunRecord[]): boolean => {
     if (!saveRuns(readWriteStorage, records)) return false;
@@ -112,7 +112,7 @@ export function App() {
   const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
     if (loadedPlan === undefined) throw new Error('No plan to unlink the removed runs from');
     // Plan first, so a failed save leaves the records in place to delete again
-    if (!store(updatePlan(loadedPlan, plan))) return false;
+    if (!store(updatePlan(loadedPlan.current, plan))) return false;
     if (!deleteRuns(readWriteStorage, ids)) return false;
     const gone = new Set(ids);
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
@@ -120,7 +120,7 @@ export function App() {
   };
   // The watch state re-renders App whenever the loop is turned off or on
   const { pendingTreadmill, importFailedAt } = useRunImport({
-    plan: loadedPlan?.plan,
+    plan: loadedPlan?.current.plan,
     enabled: !isWatchOff(),
     save: saveImport,
     runIds,
@@ -134,7 +134,7 @@ export function App() {
     askPermission,
     notNow,
     turnOn,
-  } = useWatchSync(loadedPlan?.plan, indoor, skip);
+  } = useWatchSync(loadedPlan?.current.plan, indoor, skip);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -143,15 +143,21 @@ export function App() {
   }, [needsSetup]);
 
   // Reports whether the plan was saved
-  const store = (state: PlanState): boolean => {
-    const saved = savePlan(writeStorage, state);
+  const storeChain = (chain: ChainState): boolean => {
+    const saved = saveChain(writeStorage, chain);
     setUnsaved(!saved);
-    setLoaded({ status: 'ok', ...state });
+    setLoaded({ status: 'ok', ...chain });
     return saved;
   };
 
+  // The chain keeps everything but the current plan
+  const store = (state: PlanState): boolean => {
+    if (loadedPlan === undefined) throw new Error('No plan to change');
+    return storeChain({ ...loadedPlan, current: state });
+  };
+
   const selectRequest = (next: Loaded) => {
-    store(newPlanState(next.plan));
+    storeChain(newChainState(next.plan));
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
   };
 
@@ -173,7 +179,7 @@ export function App() {
     );
   }
 
-  const { plan, history } = loadedPlan;
+  const { plan, history } = loadedPlan.current;
   const { request } = plan;
   const today = localToday(new Date());
   const date = routeDate ?? defaultDate(plan, today);
@@ -186,7 +192,7 @@ export function App() {
     setPending({ proposal, label, afterApply });
 
   const apply = ({ proposal, label, afterApply }: Pending) => {
-    const next = applyProposal(loadedPlan, proposal, label, new Date());
+    const next = applyProposal(loadedPlan.current, proposal, label, new Date());
     store(next);
     setPending(undefined);
     afterApply?.(next.plan);
@@ -209,8 +215,8 @@ export function App() {
     return saveHrSetting(writeStorage, next);
   };
 
-  const undo = (id: string) => store(undoTo(loadedPlan, id));
-  const update = (plan: Plan) => store(updatePlan(loadedPlan, plan));
+  const undo = (id: string) => store(undoTo(loadedPlan.current, id));
+  const update = (plan: Plan) => store(updatePlan(loadedPlan.current, plan));
 
   // Treadmill speeds typed for a recorded run also go into that run's snapshot
   const saveLog = (next: Plan, sessionId: string) => {

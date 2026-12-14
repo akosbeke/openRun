@@ -1,6 +1,6 @@
 import { readableLog } from '@openrun/engine';
 import type { Plan, RaceResult } from '@openrun/engine';
-import { checked, isPlan, isRecord, usableHistory } from './planStore';
+import { checked, isPlan, isRaceResult, isRecord, usableHistory } from './planStore';
 import type { HistoryEntry, PlanStorage } from './planStore';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
@@ -14,12 +14,6 @@ export type ArchivedPlan = {
   readonly archivedAt: string;
   readonly raceResult?: RaceResult;
 };
-
-const isRaceResult = (v: unknown): v is RaceResult =>
-  isRecord(v) &&
-  typeof v.distanceM === 'number' &&
-  typeof v.timeS === 'number' &&
-  typeof v.date === 'string';
 
 // undefined when the index exists but cannot be read; writes must then leave it alone
 function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {

@@ -3,11 +3,12 @@ import {
   PlanInvariantError,
   carryLog,
   carryLogByPlan,
+  checkChain,
   checkPlan,
   readableLog,
   validateRequest,
 } from '@openrun/engine';
-import type { Plan, PlanRequest, Proposal } from '@openrun/engine';
+import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
 import { generateFromJson } from './planSource';
 
 export const PLAN_KEY = 'openrun.plan';
@@ -24,6 +25,18 @@ export type HistoryEntry = {
 
 // History is newest first
 export type PlanState = { readonly plan: Plan; readonly history: readonly HistoryEntry[] };
+
+// The plan being run, the plan that follows it once built, and what the runner lined up
+export type ChainState = {
+  readonly current: PlanState;
+  readonly currentId: string; // the archive id the current plan gets when it is finished
+  readonly fallback: boolean; // the current plan is the open-ended base started because nothing was lined up
+  readonly goalDismissed: boolean;
+  readonly next?: { readonly plan: Plan; readonly lined: boolean };
+  readonly nextError?: string;
+  readonly lined?: PlanRequest;
+  readonly raceResult?: RaceResult;
+};
 
 // Opens the change preview; afterApply runs once the change is saved
 export type Propose = (
@@ -42,7 +55,7 @@ export type PlanStorage = {
 export type LoadedPlan =
   | { status: 'none' }
   | { status: 'invalid'; message: string; request?: PlanRequest }
-  | ({ status: 'ok' } & PlanState);
+  | ({ status: 'ok' } & ChainState);
 
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -61,6 +74,12 @@ export const isPlan = (v: unknown): v is Plan =>
   v.weeks.every((w) => isRecord(w) && Array.isArray(w.sessions) && w.sessions.every(isSession)) &&
   Array.isArray(v.phases) &&
   Array.isArray(v.warnings);
+
+export const isRaceResult = (v: unknown): v is RaceResult =>
+  isRecord(v) &&
+  typeof v.distanceM === 'number' &&
+  typeof v.timeS === 'number' &&
+  typeof v.date === 'string';
 
 const isEntry = (v: unknown): v is HistoryEntry =>
   isRecord(v) &&
@@ -119,6 +138,40 @@ export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
   return usable.slice(0, MAX_HISTORY);
 }
 
+// A follower that cannot follow the current plan is dropped; it is rebuilt later
+function readNext(next: unknown, current: Plan): ChainState['next'] {
+  if (next === undefined) return undefined;
+  if (!isRecord(next) || typeof next.lined !== 'boolean' || !isPlan(next.plan)) {
+    console.warn('Dropping the saved next plan: not a plan');
+    return undefined;
+  }
+  const plan = readableLog(next.plan).plan;
+  const result = checked(plan);
+  if (!result.ok) {
+    console.warn(`Dropping the saved next plan: ${result.message}`);
+    return undefined;
+  }
+  try {
+    checkChain(current, plan);
+  } catch (e) {
+    if (!(e instanceof PlanInvariantError)) throw e;
+    console.warn(`Dropping the saved next plan: ${e.message}`);
+    return undefined;
+  }
+  return { plan, lined: next.lined };
+}
+
+function readLined(lined: unknown): PlanRequest | undefined {
+  if (lined === undefined) return undefined;
+  try {
+    return validateRequest(lined);
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    console.warn(`Dropping the saved lined-up request: ${e.message}`);
+    return undefined;
+  }
+}
+
 function parseState(json: string): LoadedPlan {
   let parsed: unknown;
   try {
@@ -129,17 +182,46 @@ function parseState(json: string): LoadedPlan {
   }
   if (
     !isRecord(parsed) ||
-    parsed.version !== 1 ||
+    (parsed.version !== 1 && parsed.version !== 2) ||
     !isPlan(parsed.plan) ||
     !Array.isArray(parsed.history)
   ) {
-    return invalid('not a saved plan of version 1');
+    return invalid('not a saved plan of version 1 or 2');
+  }
+  if (
+    parsed.version === 2 &&
+    (typeof parsed.currentId !== 'string' ||
+      typeof parsed.fallback !== 'boolean' ||
+      typeof parsed.goalDismissed !== 'boolean')
+  ) {
+    return invalid('not a saved plan of version 2');
   }
   const { plan, dropped } = readableLog(parsed.plan);
   const result = checked(plan);
   if (!result.ok) return invalid(result.message, result.request);
   warnLogDropped(dropped);
-  return { status: 'ok', plan, history: usableHistory(parsed.history) };
+  const current: PlanState = { plan, history: usableHistory(parsed.history) };
+  if (parsed.version === 1) return { status: 'ok', ...newChainState(plan), current };
+  const chain: ChainState = {
+    current,
+    currentId: parsed.currentId as string,
+    fallback: parsed.fallback as boolean,
+    goalDismissed: parsed.goalDismissed as boolean,
+  };
+  const next = readNext(parsed.next, plan);
+  const lined = readLined(parsed.lined);
+  const raceResult = isRaceResult(parsed.raceResult) ? parsed.raceResult : undefined;
+  if (parsed.raceResult !== undefined && raceResult === undefined) {
+    console.warn('Dropping the saved race result: not a result');
+  }
+  return {
+    status: 'ok',
+    ...chain,
+    ...(next && { next }),
+    ...(typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
+    ...(lined && { lined }),
+    ...(raceResult && { raceResult }),
+  };
 }
 
 export function loadPlan(storage: PlanStorage): LoadedPlan {
@@ -157,13 +239,28 @@ export function loadPlan(storage: PlanStorage): LoadedPlan {
     storage.removeItem(LEGACY_KEY);
     return invalid(g.message);
   }
-  const state = newPlanState(g.plan);
-  if (savePlan(storage, state)) storage.removeItem(LEGACY_KEY);
+  const state = newChainState(g.plan);
+  if (saveChain(storage, state)) storage.removeItem(LEGACY_KEY);
   return { status: 'ok', ...state };
 }
 
-export function savePlan(storage: Pick<PlanStorage, 'setItem'>, state: PlanState): boolean {
-  return storage.setItem(PLAN_KEY, JSON.stringify({ version: 1, ...state }));
+// The current plan and its history sit at the top of the document, beside the rest of the chain
+export function saveChain(storage: Pick<PlanStorage, 'setItem'>, state: ChainState): boolean {
+  const { current, ...rest } = state;
+  return storage.setItem(PLAN_KEY, JSON.stringify({ version: 2, ...current, ...rest }));
+}
+
+// Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
+const newId = (now: Date) =>
+  `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export function newChainState(plan: Plan): ChainState {
+  return {
+    current: newPlanState(plan),
+    currentId: newId(new Date()),
+    fallback: false,
+    goalDismissed: false,
+  };
 }
 
 export function newPlanState(plan: Plan): PlanState {
@@ -173,8 +270,7 @@ export function newPlanState(plan: Plan): PlanState {
 // A change the runner can undo; the plan is kept as given, log included
 export function recordChange(state: PlanState, plan: Plan, label: string, now: Date): PlanState {
   const entry: HistoryEntry = {
-    // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
-    id: `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    id: newId(now),
     label,
     appliedAt: now.toISOString(),
     before: state.plan,

@@ -4,7 +4,7 @@ import type { Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { FIXTURES } from './lib/planSource';
-import { LEGACY_KEY, PLAN_KEY, newPlanState, savePlan } from './lib/planStore';
+import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
@@ -58,7 +58,7 @@ const fixture = (id: string) => {
 
 const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
-const storeFixture = (id: FixtureId) => savePlan(writeStorage, newPlanState(fixturePlans[id]));
+const storeFixture = (id: FixtureId) => saveChain(writeStorage, newChainState(fixturePlans[id]));
 
 const storedRequest = () =>
   (JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan } | null)?.plan.request;
@@ -68,7 +68,7 @@ const storeBrokenPlan = () => {
   const [first, ...rest] = fixturePlans.benchmark.weeks;
   if (first === undefined) throw new Error('no weeks');
   const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
-  savePlan(writeStorage, newPlanState(broken));
+  saveChain(writeStorage, newChainState(broken));
 };
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
@@ -206,7 +206,7 @@ describe('App', () => {
       { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', runId: 'w1' },
       '2026-12-11',
     );
-    savePlan(writeStorage, newPlanState(linked));
+    saveChain(writeStorage, newChainState(linked));
     localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
     localStorage.setItem(
       runKey('w1'),
@@ -874,7 +874,7 @@ describe('App', () => {
       distanceM: 5000,
       name: 'Parkrun',
     });
-    savePlan(writeStorage, newPlanState(tuned));
+    saveChain(writeStorage, newChainState(tuned));
     vi.setSystemTime(new Date('2026-12-20T12:00:00'));
     window.location.hash = '#/workout/2026-12-19-tuneUp-1?date=2026-12-19';
     render(<App />);
@@ -990,7 +990,7 @@ describe('App', () => {
 
   it('after accepting a pace suggestion and then undoing, the card is back', async () => {
     const { plan } = withTreadmillLogs(fixturePlans.benchmark, [4, 4, 6]);
-    savePlan(writeStorage, newPlanState(plan));
+    saveChain(writeStorage, newChainState(plan));
     window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
     const card = /^Your last sessions look easier than planned\./;
@@ -1142,7 +1142,7 @@ describe('App run screen', () => {
   });
 
   it('deletes a run, unlinks its log and returns to Activity', async () => {
-    savePlan(writeStorage, newPlanState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan()));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
@@ -1167,7 +1167,7 @@ describe('App run screen', () => {
   });
 
   it('keeps the run screen when the run cannot be deleted', async () => {
-    savePlan(writeStorage, newPlanState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan()));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
@@ -1188,7 +1188,7 @@ describe('App run screen', () => {
   });
 
   it('keeps the run when the unlinked plan cannot be saved', async () => {
-    savePlan(writeStorage, newPlanState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan()));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
