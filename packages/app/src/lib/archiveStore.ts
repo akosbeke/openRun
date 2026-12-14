@@ -5,6 +5,8 @@ import type { HistoryEntry, PlanStorage } from './planStore';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
+// A copy of an unreadable index, kept when a fresh one replaces it
+export const ARCHIVE_REJECTED_KEY = 'openrun.archive-rejected';
 
 export type ArchivedPlan = {
   readonly id: string;
@@ -15,7 +17,7 @@ export type ArchivedPlan = {
   readonly raceResult?: RaceResult;
 };
 
-// undefined when the index exists but cannot be read; writes must then leave it alone
+// undefined when the index exists but cannot be read
 function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
   const stored = storage.getItem(ARCHIVE_KEY);
   if (stored === null) return [];
@@ -95,10 +97,21 @@ export function loadArchived(
   return storage.getItem(archiveKey(id)) === null ? undefined : readEntry(storage, id);
 }
 
+// An unreadable index must not stall the chain, so it is copied aside and a fresh one started;
+// the entries it listed stay on disk, unlisted
+function writableIds(storage: PlanStorage): string[] | undefined {
+  const ids = loadIds(storage);
+  if (ids !== undefined) return ids;
+  const stored = storage.getItem(ARCHIVE_KEY);
+  if (stored === null || !storage.setItem(ARCHIVE_REJECTED_KEY, stored)) return undefined;
+  console.warn(`Started a new archive list; the unreadable one is kept as ${ARCHIVE_REJECTED_KEY}`);
+  return [];
+}
+
 // Newest first in the index too. The entry is written first, so an index entry never points at
 // a plan that was not written
 export function archivePlan(storage: PlanStorage, entry: ArchivedPlan): boolean {
-  const ids = loadIds(storage);
+  const ids = writableIds(storage);
   if (ids === undefined) return false;
   if (!storage.setItem(archiveKey(entry.id), JSON.stringify(entry))) return false;
   if (ids.includes(entry.id)) return true;

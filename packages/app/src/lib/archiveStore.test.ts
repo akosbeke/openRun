@@ -1,7 +1,14 @@
 import { logSession } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
-import { ARCHIVE_KEY, archiveKey, archivePlan, loadArchive, loadArchived } from './archiveStore';
+import {
+  ARCHIVE_KEY,
+  ARCHIVE_REJECTED_KEY,
+  archiveKey,
+  archivePlan,
+  loadArchive,
+  loadArchived,
+} from './archiveStore';
 import type { ArchivedPlan } from './archiveStore';
 import { REJECTED_KEY } from './planStore';
 
@@ -107,13 +114,26 @@ describe('archive store', () => {
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1 });
   });
 
-  it('an unreadable index loads nothing and refuses writes', () => {
+  it('an unreadable index loads nothing; archiving keeps a copy of it and starts a new one', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage({ [ARCHIVE_KEY]: 'not json' });
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
+    const e = entry('a', '2026-12-09T07:00:00.000Z');
+    expect(archivePlan(storage, e)).toBe(true);
+    expect(storage.data.get(ARCHIVE_REJECTED_KEY)).toBe('not json');
+    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0 });
+  });
+
+  it('an unreadable index whose copy cannot be kept is left alone', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: 'not json' });
+    storage.setItem = (k: string, v: string) => {
+      if (k === ARCHIVE_REJECTED_KEY) return false;
+      storage.data.set(k, v);
+      return true;
+    };
     expect(archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'))).toBe(false);
     expect(storage.data.get(ARCHIVE_KEY)).toBe('not json');
-    expect(storage.data.has(archiveKey('a'))).toBe(false);
   });
 
   it('the rejected-plan key is never read as an archive entry', () => {

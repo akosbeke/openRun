@@ -118,6 +118,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Storage refuses every archive write, as on a full device
+function fullArchive() {
+  const setItem = localStorage.setItem.bind(localStorage);
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (key.startsWith(ARCHIVE_KEY)) throw new DOMException('full', 'QuotaExceededError');
+    setItem(key, value);
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+}
+
 describe('App', () => {
   it('shows the plan screen for #/plan', () => {
     storeFixture('benchmark');
@@ -779,8 +789,7 @@ describe('App', () => {
 
   it('keeps the current plan when it cannot be archived', async () => {
     storeFixture('benchmark');
-    localStorage.setItem(ARCHIVE_KEY, 'not json');
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fullArchive();
     window.location.hash = '#/plans';
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
@@ -793,11 +802,21 @@ describe('App', () => {
   it('says when the finished race plan cannot be archived and keeps it', async () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
-    localStorage.setItem(ARCHIVE_KEY, 'not json');
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fullArchive();
     render(<App />);
     expect((await screen.findByRole('status')).textContent).toBe(ARCHIVE_FAILED_NOTICE);
     expect(storedRequest()?.kind).toBe('race');
+  });
+
+  it('an unreadable archive list does not hold back the switch after the race', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    localStorage.setItem(ARCHIVE_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<App />);
+    await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
+    expect(screen.queryByText(ARCHIVE_FAILED_NOTICE)).toBeNull();
+    expect(loadArchive(localStorage).entries.map((e) => e.plan.request.kind)).toEqual(['race']);
   });
 
   it('lists the finished race under Past plans and opens it and its workouts read-only', async () => {
