@@ -6,6 +6,7 @@ import {
   generatePlan,
   logFor,
   logSession,
+  repeatWeek,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { describe, expect, it, vi } from 'vitest';
@@ -327,6 +328,22 @@ describe('advance', () => {
     expect(archive).not.toHaveBeenCalled();
   });
 
+  it('a race plan whose recovery could not be built stays current past race day until it builds', () => {
+    vi.mocked(generatePlan).mockImplementationOnce(() => {
+      throw new InvalidRequestError('fitness', 'is out of range');
+    });
+    const state = chainOf(fixturePlans.benchmark);
+    expect(state.next).toBeUndefined();
+    const { archive } = recorder();
+    const after = advance(state, addDays(RACE_DATE, 3), archive, NOW);
+    expect(after).toBe(state);
+    expect(after.nextError).toBe('is out of range');
+    expect(archive).not.toHaveBeenCalled();
+    const retried = rebuildNext(after);
+    expect(retried.next?.plan.request.kind).toBe('recovery');
+    expect(retried.nextError).toBeUndefined();
+  });
+
   it('a base that cannot be extended leaves a reason and keeps the base', () => {
     const base = fixturePlans.baseOpenEnded;
     const state = chainOf(base);
@@ -493,6 +510,20 @@ describe('withCurrent and dismissGoal', () => {
     const next = withCurrent(state, recordChange(state.current, changed, 'Fewer runs', NOW));
     expect(next.current.plan).toBe(changed);
     expect(next.next?.plan.request.runner.runsPerWeek).toBe(3);
+  });
+
+  it('a repeated week moves the follower a week later, with an id from its new start', () => {
+    const state = chainOf(fixturePlans.runWalkFirstTimer);
+    const before = state.next;
+    if (before === undefined) throw new Error('expected a follower');
+    const repeated = repeatWeek(state.current.plan, 2).proposed;
+    const next = withCurrent(state, recordChange(state.current, repeated, 'Repeat week', NOW));
+    const later = addDays(before.plan.request.startDate, 7);
+    expect(next.next?.plan.request.startDate).toBe(later);
+    expect(next.next?.plan.weeks[0]?.startDate).toBe(later);
+    expect(next.next?.id).toMatch(new RegExp(`-${later}$`));
+    expect(next.next?.id).not.toBe(before.id);
+    expect(next.nextError).toBeUndefined();
   });
 
   it('a rebuilt follower keeps the runs logged in it', () => {

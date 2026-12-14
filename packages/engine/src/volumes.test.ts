@@ -1,7 +1,7 @@
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { addDays } from './dates.js';
 import { GROWTH, INJURY_GROWTH_REDUCTION, LEVEL_LIMITS, LONG_RUN_STEP_MAX_S } from './tables.js';
-import type { PhaseName, Week } from './types.js';
+import type { PhaseName, Session, Week } from './types.js';
 import { paceAtFraction, vdotFromResult } from './vdot.js';
 import { preRaceKm, volumeCurve, type VolumeInput, type WeekVolume } from './volumes.js';
 
@@ -353,5 +353,30 @@ describe('preRaceKm', () => {
   it('is the level default start volume when no week is loaded', () => {
     const weeks = [week(0, 'leadIn', 50), week(1, 'recovery', 50)];
     expect(preRaceKm(weeks, 1, undefined)).toBe(LEVEL_LIMITS[1].defaultStartKm);
+  });
+
+  // A week timed in minutes plans no distance
+  const timed = (index: number, minutes: number): Week => ({
+    index,
+    startDate: addDays('2027-01-04', 7 * (index - 1)),
+    phase: 'base',
+    isCutback: false,
+    plannedDurationS: minutes * 60,
+    sessions: [],
+  });
+
+  it('converts a week timed in minutes with the conversion pace', () => {
+    // 300 minutes at 6:00 /km
+    expect(preRaceKm([timed(1, 300)], 2, 360)).toBe(50);
+  });
+
+  it('throws for a week with no distance and no conversion pace', () => {
+    expect(() => preRaceKm([timed(1, 300)], 2, undefined)).toThrow(PlanInvariantError);
+  });
+
+  it('never takes a race week as the volume built up to', () => {
+    const race = { kind: 'race' } as Session;
+    const weeks = [week(1, 'build', 40), week(2, 'build', 60, { sessions: [race] })];
+    expect(preRaceKm(weeks, 2, undefined)).toBe(40);
   });
 });

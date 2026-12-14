@@ -1,6 +1,7 @@
 import {
   carryLogByPlan,
   countsForPaceCheck,
+  generatePlan,
   logFor,
   logSession,
   pacedReps,
@@ -10,7 +11,7 @@ import {
   plannedSnapshot,
   watchWorkout,
 } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout, Weekday } from '@openrun/engine';
 import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
@@ -258,6 +259,38 @@ describe('importPass across a plan boundary', () => {
     const result = await t.pass();
     expect(result.state.treadmill.map((x) => x.plannedId)).toEqual([followerFirst.id]);
     expect(result.notices.map((n) => n.title)).toEqual(['Log your treadmill run']);
+  });
+});
+
+describe('importPass after a lined-up plan takes over an open-ended base', () => {
+  const base = fixturePlans.baseOpenEnded;
+  // The base runs Mon, Wed, Fri and Sun; the lined-up plans take over on Wednesday 23 December
+  const linedOn = (days?: { availableDays: Weekday[]; longRunDay: Weekday }) =>
+    generatePlan({
+      ...base.request,
+      startDate: '2026-12-23',
+      ...(days && { runner: { ...base.request.runner, ...days } }),
+    });
+  const friday = base.weeks[1]?.sessions.find((s) => s.date === '2026-12-25') as RunSession;
+
+  it('a base run after the takeover is logged in the follower that holds its planned id', async () => {
+    const next = linedOn();
+    const t = setup(base, { next, today: friday.date });
+    t.finds({ session: friday, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(logFor(result.plan, friday.id)).toBeUndefined();
+    expect(logFor(result.next as Plan, friday.id)).toMatchObject({ status: 'done', runId: 'w1' });
+  });
+
+  it('a base run after the takeover that the follower does not hold is not logged', async () => {
+    const next = linedOn({ availableDays: ['mon', 'tue', 'thu', 'sat'], longRunDay: 'sat' });
+    expect(next.weeks.flatMap((w) => w.sessions).some((s) => s.date === friday.date)).toBe(false);
+    const t = setup(base, { next, today: friday.date });
+    t.finds({ session: friday, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(logFor(result.plan, friday.id)).toBeUndefined();
+    expect(result.next?.log ?? []).toEqual([]);
+    expect(result.notices).toContainEqual(unlogged('w1', friday.date));
   });
 });
 
