@@ -149,6 +149,17 @@ describe('archive store', () => {
     expect(loadArchive(storage).entries).toEqual([{ ...e, raceResult: result }]);
   });
 
+  it('refuses a race result on an archived plan that is not a race plan', () => {
+    const storage = memoryStorage();
+    archivePlan(storage, {
+      ...entry('a', '2026-12-10T07:00:00.000Z'),
+      plan: fixturePlans.baseOpenEnded,
+    });
+    const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };
+    expect(setArchivedResult(storage, 'a', result)).toBe(false);
+    expect(loadArchive(storage).entries[0]?.raceResult).toBeUndefined();
+  });
+
   it('setting the result of a plan not in the archive fails', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };

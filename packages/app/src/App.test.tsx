@@ -1356,6 +1356,37 @@ describe('App', () => {
     expect(row?.textContent).toContain(`Race ${formatRaceTime(2970)}`);
   });
 
+  const RESULT_UNARCHIVED =
+    "Your result is saved on your plan but couldn't be added to Past plans.";
+  const enterRaceResult = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your race result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  };
+
+  it('says when a result given during a recovery with no race plan behind it misses Past plans', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    saveChain(writeStorage, newChainState(raceChain().recovery));
+    window.location.hash = '#/today';
+    render(<App />);
+    await enterRaceResult();
+    expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
+    expect((storedChain() as StoredChain & { raceResult?: unknown }).raceResult).toBeDefined();
+  });
+
+  it('says when a result given during the recovery cannot be added to the archived race plan', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    window.location.hash = '#/today';
+    render(<App />);
+    await screen.findByRole('button', { name: 'Add your race result' });
+    expect(loadArchive(localStorage).entries).toHaveLength(1);
+    fullArchive();
+    await enterRaceResult();
+    expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
+  });
+
   it('opens New plan prefilled without dates and keeps the plan on Close', async () => {
     storeFixture('benchmark');
     const stored = localStorage.getItem(PLAN_KEY);
