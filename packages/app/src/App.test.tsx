@@ -1,5 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { logFor, logSession, moveSession, pacedReps, watchSchedule } from '@openrun/engine';
+import {
+  logFor,
+  logSession,
+  moveSession,
+  pacedReps,
+  setGoalTime,
+  watchSchedule,
+} from '@openrun/engine';
 import type { Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -740,6 +747,72 @@ describe('App', () => {
     expect(next?.request.fitness.results).toEqual([
       { distanceM: 10000, timeS: 2910, date: '2026-12-06' },
     ]);
+  });
+
+  it('a late ease back in with a goal time links its preview to Change goal time', async () => {
+    // Nothing done since the plan started on 23 Nov: 19 days off
+    const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
+    saveChain(writeStorage, newChainState(withGoal));
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    expect(
+      within(preview).getByText(
+        'This leaves little time before race day. Consider a slower goal time.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Change goal time' }));
+    expect(screen.queryByRole('dialog', { name: 'Proposed change' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
+  });
+
+  it('a late ease back in without a goal time expects a slower race', async () => {
+    storeFixture('benchmark');
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    expect(
+      within(preview).getByText(
+        'This leaves little time before race day. Expect a slower race than planned.',
+      ),
+    ).toBeTruthy();
+    expect(within(preview).queryByRole('button', { name: 'Change goal time' })).toBeNull();
+  });
+
+  it('offers to ease back in only once the launch Health import has ended', async () => {
+    // Nothing done since the plan started on 23 Nov: 19 days off
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    let release: () => void = () => undefined;
+    importPass.mockImplementation(
+      (_deps: unknown, start: { current: Plan }) =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              plan: start.current,
+              moved: [],
+              notices: [],
+              handledWorkoutIds: [],
+              handledPlanIds: [],
+              records: [],
+              state: { fromWatch: [], treadmill: [] },
+            });
+        }),
+    );
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    await waitFor(() => expect(importPass).toHaveBeenCalledOnce());
+    expect(screen.queryByText('Ease back in?')).toBeNull();
+    release();
+    expect(await screen.findByText('Ease back in?')).toBeTruthy();
   });
 
   it('undo rebuilds the follower', async () => {

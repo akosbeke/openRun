@@ -11,6 +11,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor, strengthChecklist } from '@openrun/engine';
+import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
@@ -205,7 +206,8 @@ function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
 }
 
 // next: the plan that follows `plan`; goal: the fallback base asks for a goal; raceResult: the
-// recovery asks for the race's result
+// recovery asks for the race's result; importSettled: the Health import at launch has ended, so
+// the missed runs are not ones it is about to log
 export const Today: FC<{
   plan: Plan;
   next?: Plan | undefined;
@@ -216,6 +218,7 @@ export const Today: FC<{
   update: (plan: Plan) => void;
   watch: WatchState;
   onTurnOn: () => void;
+  importSettled: boolean;
   importFailedAt?: string;
   goal?: Goal | undefined;
   raceResult?: AddRaceResult | undefined;
@@ -229,6 +232,7 @@ export const Today: FC<{
   update,
   watch,
   onTurnOn,
+  importSettled,
   importFailedAt,
   goal,
   raceResult,
@@ -286,6 +290,9 @@ export const Today: FC<{
       <WeekStrip plan={shown} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
+      {importSettled && (
+        <MissedSuggestion plan={plan} today={today} propose={propose} update={update} goTo={goTo} />
+      )}
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
       {outside ? (

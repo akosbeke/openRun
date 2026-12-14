@@ -1,7 +1,7 @@
 import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
-import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
+import { LOADED_WEEKS_BEFORE_CUTBACK, REALIGN_MAX_DAYS_OFF } from './tables.js';
 import type {
   IsoDate,
   PhaseName,
@@ -154,6 +154,13 @@ export function explain(reason: Reason): string {
       return `Leg day on ${dayName(reason.params.date)} is now the day before a hard session.`;
     case 'MOVED_RUN_UNAVAILABLE':
       return `${dayName(reason.params.date)} is a day you said you can't run.`;
+    case 'REALIGN_LATE': {
+      const { daysOff, goal } = reason.params;
+      const advice = goal ? 'Consider a slower goal time.' : 'Expect a slower race than planned.';
+      return daysOff > REALIGN_MAX_DAYS_OFF
+        ? `After this long off, the plan may need rethinking. ${advice}`
+        : `This leaves little time before race day. ${advice}`;
+    }
     default:
       // A reason read back from a stored plan may carry a code this engine does not know
       throw new InvalidRequestError('reason.code', 'is not a known reason code');

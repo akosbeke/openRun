@@ -2,7 +2,7 @@ import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { easeOff, goAway, rebuiltWeek } from './adjust.js';
+import { applyRealign, easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { weekOfReason } from './reasons.js';
@@ -1015,6 +1015,33 @@ describe('regenerating weeks after a trip or easing was recorded', () => {
     const plan = regenerateFrom(tripped, '2026-12-14', {});
     expect(week(plan, 4).adjustment).toBe('return');
     expect(week(plan, 3)).toBe(week(tripped, 3));
+  });
+
+  it('recalibrate keeps a realign ramp and the days before it', () => {
+    const realign = { kind: 'realign', from: '2026-12-23', daysOff: 10 } as const;
+    const realigned: Plan = { ...applyRealign(benchPlan, realign), adjustments: [realign] };
+    const { proposed } = recalibrate(realigned, result, today);
+    const plain = recalibrate(benchPlan, result, today).proposed;
+    const before = (p: Plan) =>
+      p.weeks.flatMap((w) => w.sessions).filter((s) => s.date < realign.from);
+    expect(before(proposed)).toEqual(before(plain));
+    expect([5, 6, 7].map((i) => week(proposed, i).adjustment)).toEqual([
+      'return',
+      'return',
+      'return',
+    ]);
+    expect(week(proposed, 8).adjustment).toBeUndefined();
+    expect(proposed.adjustments).toEqual([realign]);
+  });
+
+  it('repeatWeek moves a realign record after the repeated week and keeps an earlier one', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const realign = (week: Week) =>
+      ({ kind: 'realign', from: addDays(week.startDate, 2), daysOff: 6 }) as const;
+    const early = realign(week(runWalk, 2));
+    const late = realign(week(runWalk, 5));
+    const { proposed } = repeatWeek({ ...runWalk, adjustments: [early, late] }, 3);
+    expect(proposed.adjustments).toEqual([early, realign(week(runWalk, 6))]);
   });
 });
 

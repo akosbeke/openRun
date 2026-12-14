@@ -1,6 +1,6 @@
-import { easeOff, easingEnd, goAway, tripReach } from './adjust.js';
+import { easeOff, easingEnd, goAway, realignReach, tripReach } from './adjust.js';
 import { addDays } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { EngineError, InvalidRequestError } from './errors.js';
 import { checkedInput, isoDate } from './operations.js';
 import { SKIP_AWAY_DAYS, SKIP_EASE_DAYS, SKIP_WINDOW_DAYS } from './tables.js';
 import type { IsoDate, Plan, SessionLog, SkipReason, SkipSuggestion } from './types.js';
@@ -11,14 +11,26 @@ const BODY_REASONS: readonly SkipReason[] = ['ill', 'injured', 'tiredOrSore'];
 const isBodySkip = (l: SessionLog): l is SessionLog & { skipReason: BodyReason } =>
   l.status === 'skipped' && l.skipReason !== undefined && BODY_REASONS.includes(l.skipReason);
 
-// A recorded trip (with its return ramp) or easing covers one of the days
-function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
+// A recorded trip or realign (with its return ramp) or easing covers one of the days
+export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
   return (plan.adjustments ?? []).some((r) =>
-    days.some((d) =>
-      r.kind === 'away'
-        ? r.trip.start <= d && d <= tripReach(plan, r.trip)
-        : r.kind === 'easing' && r.window.start <= d && d <= easingEnd(r.window),
-    ),
+    days.some((d) => {
+      switch (r.kind) {
+        case 'away':
+          return r.trip.start <= d && d <= tripReach(plan, r.trip);
+        case 'easing':
+          return r.window.start <= d && d <= easingEnd(r.window);
+        case 'realign':
+          return r.from <= d && d <= realignReach(plan, r);
+        case 'days':
+        case 'style':
+          return false;
+        default: {
+          const unknown: never = r;
+          throw new EngineError(`Uncovered record kind ${JSON.stringify(unknown)}`);
+        }
+      }
+    }),
   );
 }
 

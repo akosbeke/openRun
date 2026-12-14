@@ -6,6 +6,8 @@ These instructions take precedence over skill defaults. Where a skill and this f
 
 openRun is an open-source, non-commercial, self-hostable running coach. It covers the useful functionality of Runna, Garmin Coach and Apple Workouts with its own design. It generates a plan from a goal race, current fitness, schedule and level. It adapts the plan, sends structured workouts to the Apple Watch, and exposes an MCP server so an AI assistant can adjust the plan.
 
+**Audience:** every runner, from beginner to elite, with any life pace. The user is one runner, not the target: a case the user doesn't have (missed weeks, illness, run/walk, high mileage) still gets designed for. Defaults suit the average runner at each level; the user's own habits are evidence, not the spec.
+
 Source-of-truth documents (read before designing or building):
 
 | File                                | Holds                                                                                                     |

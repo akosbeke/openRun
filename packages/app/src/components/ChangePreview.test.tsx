@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
-import type { Proposal } from '@openrun/engine';
+import type { Proposal, Reason } from '@openrun/engine';
 import { vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
@@ -90,6 +90,58 @@ describe('ChangePreview', () => {
     if (!warning) throw new Error('expected a warning');
     show(proposal);
     expect(screen.getByText(explain(warning))).toBeTruthy();
+  });
+
+  describe('after easing back in late', () => {
+    const late = (goal: boolean): Reason => ({
+      code: 'REALIGN_LATE',
+      params: { daysOff: 20, goal },
+    });
+    const withWarning = (goal: boolean) => ({ ...swap(), warnings: [late(goal)] });
+    const change = { name: 'Change goal time' };
+    const showLate = (goal: boolean, onChangeGoalTime = vi.fn()) =>
+      render(
+        <ChangePreview
+          proposal={withWarning(goal)}
+          label="Ease back in"
+          onApply={vi.fn()}
+          onCancel={vi.fn()}
+          onChangeGoalTime={onChangeGoalTime}
+        />,
+      );
+
+    it('links the warning to Change goal time when the plan has a goal', () => {
+      const onChangeGoalTime = vi.fn();
+      showLate(true, onChangeGoalTime);
+      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', change));
+      expect(onChangeGoalTime).toHaveBeenCalledOnce();
+    });
+
+    it('offers no link when the plan has no goal', () => {
+      showLate(false);
+      expect(screen.getByText(explain(late(false)))).toBeTruthy();
+      expect(screen.queryByRole('button', change)).toBeNull();
+    });
+
+    it('offers no link without a handler', () => {
+      show(withWarning(true));
+      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      expect(screen.queryByRole('button', change)).toBeNull();
+    });
+
+    it('offers no link for other warnings', () => {
+      render(
+        <ChangePreview
+          proposal={moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31')}
+          label="Move leg day"
+          onApply={vi.fn()}
+          onCancel={vi.fn()}
+          onChangeGoalTime={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', change)).toBeNull();
+    });
   });
 
   it('an empty change offers only Cancel', () => {

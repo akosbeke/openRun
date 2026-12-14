@@ -11,6 +11,7 @@ import {
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
+import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -162,6 +163,8 @@ export function App() {
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
   const latest = useRef(initial.chain);
   const [pending, setPending] = useState<Pending>();
+  // Opened from a preview that warns the race is close
+  const [goalTimeOpen, setGoalTimeOpen] = useState(false);
   // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
@@ -273,6 +276,7 @@ export function App() {
     pendingTreadmill,
     importFailedAt,
     active: importing,
+    settled: importSettled,
   } = useRunImport({
     plan: loadedPlan?.current.plan,
     next: loadedPlan?.next?.plan,
@@ -535,6 +539,7 @@ export function App() {
             update={update}
             watch={watch}
             onTurnOn={turnOn}
+            importSettled={importSettled}
             {...(importFailedAt !== undefined && { importFailedAt })}
             goal={goal}
             raceResult={recoveryResult}
@@ -670,7 +675,14 @@ export function App() {
           label={pending.label}
           onApply={() => apply(pending)}
           onCancel={() => setPending(undefined)}
+          onChangeGoalTime={() => {
+            setPending(undefined);
+            setGoalTimeOpen(true);
+          }}
         />
+      )}
+      {goalTimeOpen && (
+        <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />
       )}
     </>
   );

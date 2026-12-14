@@ -312,6 +312,13 @@ describe('checkLog', () => {
     expectField(() => checkLog({ ...logged, skipDismissed: unknown }), 'skipDismissed.reason');
   });
 
+  it('rejects a missed-run dismissal without an ISO date', () => {
+    expectField(
+      () => checkLog({ ...plan, missedDismissed: { date: 'soon' } }),
+      'missedDismissed.date',
+    );
+  });
+
   it('rejects a string dismissal', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     expectField(() => checkLog({ ...logged, paceDismissed: run.id as never }), 'paceDismissed');
@@ -683,6 +690,13 @@ describe('readableLog', () => {
     expect(read.log).toEqual([entry]);
     expect(read).not.toHaveProperty('skipDismissed');
     expect(dropped).toBe(0);
+  });
+
+  it('keeps a valid missed-run dismissal and drops one without an ISO date', () => {
+    const valid = withRaw(undefined, { missedDismissed: { date: '2026-12-12' } });
+    expect(readableLog(valid)).toEqual({ plan: valid, dropped: 0 });
+    const invalid = withRaw(undefined, { missedDismissed: { date: '12 December' } });
+    expect(readableLog(invalid)).toEqual({ plan, dropped: 0 });
   });
 
   it('treats a log that is not an array as one unreadable entry', () => {

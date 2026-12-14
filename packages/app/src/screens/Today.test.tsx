@@ -32,6 +32,7 @@ const show = (date: IsoDate, plan: Plan = benchmark, importFailedAt?: string) =>
       update={vi.fn()}
       watch={{ kind: 'idle' }}
       onTurnOn={vi.fn()}
+      importSettled
       {...(importFailedAt !== undefined && { importFailedAt })}
     />,
   );
@@ -84,6 +85,7 @@ describe('Today', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
       />,
     );
     const card = screen.getByText(/^Your last sessions look easier than planned\./);
@@ -184,6 +186,7 @@ describe('Today', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
       />,
     );
     expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
@@ -205,6 +208,7 @@ describe('Today', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
       />,
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
@@ -235,6 +239,7 @@ describe('Today', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
       />,
     );
     expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
@@ -329,6 +334,7 @@ describe('Today watch status', () => {
         update={vi.fn()}
         watch={watch}
         onTurnOn={onTurnOn}
+        importSettled
       />,
     );
     return onTurnOn;
@@ -402,6 +408,45 @@ describe('Today after a tired or sore skip', () => {
     show('2026-12-10', plan);
     expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
   });
+
+  it('shows only the skip card when runs were missed too', () => {
+    const run = sessionsOn(benchmark, '2026-12-12').find((s) => s.kind === 'run');
+    if (!run) throw new Error('expected a run on 2026-12-12');
+    const plan = logSession(
+      benchmark,
+      { sessionId: run.id, date: '2026-12-12', status: 'skipped', skipReason: 'ill' },
+      '2026-12-13',
+    );
+    show('2026-12-13', plan);
+    expect(screen.getByText('Take a few days off?')).toBeTruthy();
+    expect(screen.queryByText('Ease back in?')).toBeNull();
+  });
+});
+
+describe('Today after missed runs', () => {
+  it('I ran them opens the day of the first missed run', () => {
+    const go = show('2026-12-02');
+    expect(screen.getByText('You’ve missed 6 runs since Mon 23 Nov.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'I ran them' }));
+    expect(go).toHaveBeenCalledWith({ name: 'today' }, '2026-11-23');
+  });
+
+  it('waits for the launch Health import before offering to ease back in', () => {
+    const props = {
+      plan: benchmark,
+      date: '2026-12-02',
+      today: '2026-12-02',
+      go: vi.fn(),
+      propose: vi.fn(),
+      update: vi.fn(),
+      watch: { kind: 'idle' },
+      onTurnOn: vi.fn(),
+    } as const;
+    const { rerender } = render(<Today {...props} importSettled={false} />);
+    expect(screen.queryByText('Ease back in?')).toBeNull();
+    rerender(<Today {...props} importSettled />);
+    expect(screen.getByText('Ease back in?')).toBeTruthy();
+  });
 });
 
 describe('Today cards for the next goal and the race result', () => {
@@ -416,6 +461,7 @@ describe('Today cards for the next goal and the race result', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
         {...extra}
       />,
     );
@@ -473,6 +519,7 @@ describe('Today on an open-ended base with a follower', () => {
         update={vi.fn()}
         watch={{ kind: 'idle' }}
         onTurnOn={vi.fn()}
+        importSettled
       />,
     );
     expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();

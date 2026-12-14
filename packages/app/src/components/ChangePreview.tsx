@@ -78,7 +78,8 @@ export const ChangePreview: FC<{
   label: string;
   onApply: () => void;
   onCancel: () => void;
-}> = ({ proposal, label, onApply, onCancel }) => {
+  onChangeGoalTime?: () => void;
+}> = ({ proposal, label, onApply, onCancel, onChangeGoalTime }) => {
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
@@ -119,6 +120,12 @@ export const ChangePreview: FC<{
             {proposal.warnings.map((w, i) => (
               <p key={i}>{explain(w)}</p>
             ))}
+            {onChangeGoalTime &&
+              proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (
+                <button type="button" className="today-link" onClick={onChangeGoalTime}>
+                  Change goal time
+                </button>
+              )}
           </div>
         )}
         <div className="preview-actions">

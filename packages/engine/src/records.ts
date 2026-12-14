@@ -1,6 +1,12 @@
 import { mondayOf, weekdayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
-import { EASE_MAX_DAYS, EASE_MIN_DAYS, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
+import {
+  EASE_MAX_DAYS,
+  EASE_MIN_DAYS,
+  MIN_RACE_RUNS_PER_WEEK,
+  MISSED_MIN_DAYS_OFF,
+  REALIGN_MAX_DAYS_OFF,
+} from './tables.js';
 import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
 import { date, int, object, oneOf, runDays, style } from './validate.js';
 
@@ -13,6 +19,7 @@ const RECORD_FIELDS = {
   easing: ['kind', 'window'],
   days: ['kind', 'from', 'days'],
   style: ['kind', 'from', 'style'],
+  realign: ['kind', 'from', 'daysOff'],
 } as const satisfies Record<PlanRecord['kind'], readonly string[]>;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
@@ -115,6 +122,9 @@ export function checkRecords(plan: Plan): void {
       previousFrom[kind] = from;
       if (kind === 'days') checkRunDays(record.days, plan.request.kind, `${path}.days`);
       else style(record.style, `${path}.style`);
+    } else if (kind === 'realign') {
+      date(record.from, `${path}.from`);
+      int(record.daysOff, `${path}.daysOff`, MISSED_MIN_DAYS_OFF, REALIGN_MAX_DAYS_OFF);
     } else {
       const unknown: never = kind;
       throw new EngineError(`Unchecked record kind ${String(unknown)}`);
