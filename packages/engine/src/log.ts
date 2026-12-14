@@ -182,17 +182,19 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
 export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
-// Sets the log and the dismissals, leaving out each one that is empty
-type Dismissals = 'paceDismissed' | 'skipDismissed' | 'missedDismissed';
-const DISMISSALS: readonly string[] = ['paceDismissed', 'skipDismissed', 'missedDismissed'];
+const DISMISSALS = ['paceDismissed', 'skipDismissed', 'missedDismissed'] as const;
+type Dismissals = (typeof DISMISSALS)[number];
 
+// Sets the log and the dismissals, leaving out each one that is empty
 function withLog(
   plan: Plan,
   log: readonly SessionLog[],
   { paceDismissed, skipDismissed, missedDismissed }: { [K in Dismissals]?: Plan[K] | undefined },
 ): Plan {
   const rest = Object.fromEntries(
-    Object.entries(plan).filter(([k]) => k !== 'log' && !DISMISSALS.includes(k)),
+    Object.entries(plan).filter(
+      ([k]) => k !== 'log' && !(DISMISSALS as readonly string[]).includes(k),
+    ),
   ) as Plan;
   return {
     ...rest,

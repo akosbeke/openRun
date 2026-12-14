@@ -238,6 +238,16 @@ describe('dismissMissedSuggestion', () => {
     expect(missedSuggestion(dismissed, today)).toBeUndefined();
   });
 
+  it('stays hidden on a later day with no new missed run', () => {
+    // Dismissed on Sun 12-13 with Sat 12-12 the newest miss; Mon 12-14 is today, not missed
+    const sunday = '2026-12-13';
+    const missedThree = doneUntil(plan, '2026-12-07');
+    expect(missedSuggestion(missedThree, today)).toBeDefined();
+    const early = dismissMissedSuggestion(missedThree, sunday);
+    expect(early.missedDismissed).toEqual({ date: '2026-12-12' });
+    expect(missedSuggestion(early, today)).toBeUndefined();
+  });
+
   it('brings the card back once a later run is missed', () => {
     // Mon 12-14 and Tue 12-15 missed too
     expect(missedSuggestion(dismissed, '2026-12-16')).toEqual({

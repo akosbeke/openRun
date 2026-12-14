@@ -347,8 +347,9 @@ export interface MissedDismissal {
   readonly date: IsoDate; // the newest missed run when dismissed
 }
 export interface MissedSuggestion {
-  readonly missed: number; // missed runs in the window
-  readonly since: IsoDate; // the first of them
+  // missed runs in the window, plus the earlier runs of a full missed week that started before it
+  readonly missed: number;
+  readonly since: IsoDate; // the first of those runs
   readonly fullWeek: boolean; // a whole missed week, not the count, set it off
   readonly daysOff: number;
   readonly late: boolean; // easing back in warns REALIGN_LATE
