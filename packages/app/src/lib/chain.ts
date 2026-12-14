@@ -142,7 +142,13 @@ export function advance(
     }
     // A base at its longest runs out, then a fresh base from it takes over
     if (due.kind === 'full' && today > chainEnd(current.plan)) {
-      const plan = generatePlan(followOn(current.plan));
+      let plan: Plan;
+      try {
+        plan = generatePlan(followOn(current.plan));
+      } catch (e) {
+        if (!(e instanceof EngineError)) throw e;
+        return s.nextError === e.message ? s : { ...s, nextError: e.message };
+      }
       const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
       const switched = switchTo(s, fresh, archive, now);
       if (!switched) return s;

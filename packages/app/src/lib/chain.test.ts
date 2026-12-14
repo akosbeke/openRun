@@ -1,4 +1,4 @@
-import { extendPlan, generatePlan } from '@openrun/engine';
+import { InvalidRequestError, extendPlan, generatePlan } from '@openrun/engine';
 import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -19,6 +19,12 @@ import {
 import { addDays } from './dates';
 import { newChainState, recordChange } from './planStore';
 import type { ChainState } from './planStore';
+
+// The fresh base after a full one builds from a valid plan, so generation is made to fail
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@openrun/engine')>();
+  return { ...engine, generatePlan: vi.fn(engine.generatePlan) };
+});
 
 const NOW = new Date('2027-01-25T08:00:00Z');
 const RACE_DATE = '2027-01-24';
@@ -239,6 +245,21 @@ describe('advance', () => {
     expect(next.current.plan.request.kind).toBe('base');
     expect(next.current.plan.request.startDate).toBe(addDays(lastDay(base), 1));
     expect(next.fallback).toBe(true);
+  });
+
+  it('a fresh base that cannot be built after 52 weeks leaves a reason and keeps the base', () => {
+    let base = fixturePlans.baseOpenEnded;
+    while (weekCount(base) < 52) base = extendPlan(base).proposed;
+    const state = chainOf(base);
+    const { archive } = recorder();
+    vi.mocked(generatePlan).mockImplementationOnce(() => {
+      throw new InvalidRequestError('fitness', 'is out of range');
+    });
+    const next = advance(state, addDays(lastDay(base), 1), archive, NOW);
+    expect(archive).not.toHaveBeenCalled();
+    expect(next.current).toBe(state.current);
+    expect(next.currentId).toBe(state.currentId);
+    expect(next.nextError).toBe('is out of range');
   });
 });
 
