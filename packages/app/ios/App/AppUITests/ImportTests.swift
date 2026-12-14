@@ -14,6 +14,8 @@ final class ImportTests: XCTestCase {
         XCTAssertTrue(
             app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
             "The Apple Watch permission sheet did not appear")
+        // Imports start on open, so give one time to fail before checking that none ran
+        Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Runs couldn't be imported")).firstMatch.exists,
             "An import ran before Health was asked")
@@ -31,6 +33,7 @@ final class ImportTests: XCTestCase {
     }
 
     func testNoImportBeforeHealthIsAsked() {
+        Seeder.clear()
         Seeder.run("outdoorRun")
         let app = OpenRunApp.launchFresh()
         createBasePlan(app)
@@ -40,13 +43,18 @@ final class ImportTests: XCTestCase {
             "The Apple Watch permission sheet did not appear")
         app.webViews.buttons["Not now"].tap()
 
-        let activity = app.webViews.links["Activity"]
-        XCTAssertTrue(activity.waitForExistence(timeout: 10), "The Activity tab did not appear")
-        activity.tap()
-        XCTAssertTrue(app.webViews.staticTexts["No runs yet."].waitForExistence(timeout: 10), "Activity should be empty")
+        // Imports start on open: reopen, let one run its course, then look for traces of it
+        app.terminate()
+        app.launch()
+        let today = app.webViews.links["Today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 20), "Today did not appear after reopening")
+        Thread.sleep(forTimeInterval: 5)
         XCTAssertFalse(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "couldn't be imported")).firstMatch.exists,
             "An import failure shows although Health was never asked")
+
+        app.webViews.links["Activity"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["No runs yet."].waitForExistence(timeout: 10), "Activity should be empty")
         screenshot("import-not-asked")
     }
 }
