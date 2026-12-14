@@ -324,6 +324,9 @@ export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
 export const BASE_OPEN_ENDED_WEEKS = 12;
 // extendPlan adds one block of this many weeks to an open-ended base plan.
 export const BASE_EXTEND_WEEKS = 4;
+// An open-ended base plan is extended once fewer weeks than this follow the current week; at least
+// 2, so the 7 days the Watch holds are always planned.
+export const BASE_EXTEND_WHEN_WEEKS_LEFT = 3;
 // ≈ The open-ended base that follows a plan is capped at the plan's last week outside these
 // phases that is neither a cutback nor race week, at most its peak week, at least the level's
 // default start volume.

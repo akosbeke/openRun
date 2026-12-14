@@ -89,7 +89,7 @@ export function checkedInput(plan: Plan): void {
   }
 }
 
-const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
+export const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
 
 export function lastDay(plan: Plan): IsoDate {
   const last = plan.weeks.at(-1);

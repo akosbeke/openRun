@@ -1,7 +1,19 @@
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
-import { checkedInput, lastDay, plannedId } from './operations.js';
-import { LEVEL_LIMITS } from './tables.js';
+import {
+  checkedInput,
+  extendPlan,
+  isoDate,
+  lastDay,
+  plannedId,
+  trainingWeeks,
+} from './operations.js';
+import {
+  BASE_EXTEND_WEEKS,
+  BASE_EXTEND_WHEN_WEEKS_LEFT,
+  LEVEL_LIMITS,
+  MAX_BASE_WEEKS,
+} from './tables.js';
 import type { IsoDate, Plan, PlanRequest, RaceResult } from './types.js';
 import { validateRequest } from './validate.js';
 import { preRaceKm } from './volumes.js';
@@ -79,4 +91,19 @@ export function checkChain(current: Plan, next: Plan): void {
       }
     }
   }
+}
+
+// Extends an open-ended base plan once fewer than BASE_EXTEND_WHEN_WEEKS_LEFT weeks follow the week
+// holding `today`; `full` when it cannot grow any further
+export function extendIfDue(
+  plan: Plan,
+  today: IsoDate,
+): { kind: 'notDue' } | { kind: 'extended'; plan: Plan } | { kind: 'full' } {
+  checkedInput(plan);
+  const monday = mondayOf(isoDate(today, 'today'));
+  if (!isOpenEndedBase(plan)) return { kind: 'notDue' };
+  const weeksLeft = plan.weeks.filter((w) => w.startDate > monday).length;
+  if (weeksLeft >= BASE_EXTEND_WHEN_WEEKS_LEFT) return { kind: 'notDue' };
+  if (trainingWeeks(plan) + BASE_EXTEND_WEEKS > MAX_BASE_WEEKS) return { kind: 'full' };
+  return { kind: 'extended', plan: extendPlan(plan).proposed };
 }

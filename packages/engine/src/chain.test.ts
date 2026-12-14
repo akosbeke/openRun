@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { chainEnd, checkChain, followOn } from './chain.js';
+import { chainEnd, checkChain, extendIfDue, followOn } from './chain.js';
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { lastDay } from './operations.js';
-import { RECOVERY_LAST_WEEK_STRIDES, RECOVERY_MAX_EFFORT } from './tables.js';
+import { extendPlan, lastDay } from './operations.js';
+import {
+  BASE_EXTEND_WEEKS,
+  BASE_EXTEND_WHEN_WEEKS_LEFT,
+  MAX_BASE_WEEKS,
+  RECOVERY_LAST_WEEK_STRIDES,
+  RECOVERY_MAX_EFFORT,
+} from './tables.js';
 import type { Plan, PlanRequest, RaceResult, RaceSession } from './types.js';
 
 const RACE_DATE = '2027-01-24';
@@ -203,5 +209,38 @@ describe('benchmark chain', () => {
     expect(weekKm(base, 1)).toBeLessThanOrEqual(baseOf(baseRequest).ceilingKm);
     expect(() => checkChain(race, recovery)).not.toThrow();
     expect(() => checkChain(recovery, base)).not.toThrow();
+  });
+});
+
+describe('extendIfDue', () => {
+  const weekCount = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
+  const startOf = (plan: Plan, index: number): string =>
+    plan.weeks.find((w) => w.index === index)?.startDate ?? '';
+
+  it('an open-ended base with enough weeks left is not extended', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    expect(extendIfDue(base, base.request.startDate)).toEqual({ kind: 'notDue' });
+  });
+
+  it('an open-ended base near its end gains BASE_EXTEND_WEEKS weeks', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const count = weekCount(base);
+    const today = startOf(base, count - BASE_EXTEND_WHEN_WEEKS_LEFT + 1);
+    const result = extendIfDue(base, today);
+    if (result.kind !== 'extended') throw new Error(`expected extended, got ${result.kind}`);
+    expect(weekCount(result.plan)).toBe(count + BASE_EXTEND_WEEKS);
+  });
+
+  it('a base at 52 weeks reports full instead of throwing', () => {
+    let base = generatePlan(RUNNERS.baseOpenEnded);
+    while (weekCount(base) < MAX_BASE_WEEKS) base = extendPlan(base).proposed;
+    expect(extendIfDue(base, startOf(base, MAX_BASE_WEEKS))).toEqual({ kind: 'full' });
+  });
+
+  it('a fixed base or race plan is never extended', () => {
+    const fixed = generatePlan({ ...RUNNERS.baseOpenEnded, base: { ceilingKm: 40, weeks: 8 } });
+    const race = racePlan();
+    expect(extendIfDue(fixed, startOf(fixed, 8))).toEqual({ kind: 'notDue' });
+    expect(extendIfDue(race, RACE_DATE)).toEqual({ kind: 'notDue' });
   });
 });
