@@ -37,6 +37,8 @@ export type ChainState = {
   readonly nextError?: string;
   readonly lined?: PlanRequest;
   readonly raceResult?: RaceResult;
+  // The archive id of the race plan while its recovery is current, where a result given later goes
+  readonly raceId?: string;
 };
 
 // Opens the change preview; afterApply runs once the change is saved
@@ -220,6 +222,10 @@ function parseState(json: string): LoadedPlan {
   if (parsed.raceResult !== undefined && raceResult === undefined) {
     console.warn('Dropping the saved race result: not a result');
   }
+  const raceId = typeof parsed.raceId === 'string' ? parsed.raceId : undefined;
+  if (parsed.raceId !== undefined && raceId === undefined) {
+    console.warn('Dropping the saved race plan id: not an id');
+  }
   return {
     status: 'ok',
     ...chain,
@@ -227,6 +233,7 @@ function parseState(json: string): LoadedPlan {
     ...(typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
     ...(lined && { lined }),
     ...(raceResult && { raceResult }),
+    ...(raceId !== undefined && { raceId }),
   };
 }
 

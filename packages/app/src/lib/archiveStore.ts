@@ -126,3 +126,11 @@ export function archivePlan(storage: PlanStorage, entry: ArchivedPlan): boolean 
   if (ids.includes(entry.id)) return true;
   return storage.setItem(ARCHIVE_KEY, JSON.stringify([entry.id, ...ids]));
 }
+
+// A goal-race result given after its plan was archived; the stored plan is left as it is
+export function setArchivedResult(storage: PlanStorage, id: string, result: RaceResult): boolean {
+  const stored = storage.getItem(archiveKey(id));
+  if (stored === null || readEntry(storage, id) === undefined) return false;
+  const raw = JSON.parse(stored) as Record<string, unknown>;
+  return storage.setItem(archiveKey(id), JSON.stringify({ ...raw, raceResult: result }));
+}

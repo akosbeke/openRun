@@ -414,10 +414,27 @@ describe('a stored chain', () => {
       nextError: 'later',
       lined,
       raceResult,
+      raceId: 'r',
     };
     const storage = memoryStorage();
     saveChain(storage, chain);
     expect(loadPlan(storage)).toEqual({ status: 'ok', ...chain });
+  });
+
+  it('a race plan archive id that is not a string is dropped', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      raceId: 7,
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status === 'ok' && loaded.raceId).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith('Dropping the saved race plan id: not an id');
   });
 
   it('a version-1 plan loads as a chain with no follower', () => {

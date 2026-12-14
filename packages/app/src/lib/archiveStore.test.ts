@@ -8,6 +8,7 @@ import {
   archivePlan,
   loadArchive,
   loadArchived,
+  setArchivedResult,
 } from './archiveStore';
 import type { ArchivedPlan } from './archiveStore';
 import { REJECTED_KEY } from './planStore';
@@ -134,6 +135,21 @@ describe('archive store', () => {
     };
     expect(archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'))).toBe(false);
     expect(storage.data.get(ARCHIVE_KEY)).toBe('not json');
+  });
+
+  it('sets the race result on an archived plan, keeping the plan', () => {
+    const storage = memoryStorage();
+    const e = entry('a', '2026-12-10T07:00:00.000Z');
+    archivePlan(storage, e);
+    const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };
+    expect(setArchivedResult(storage, 'a', result)).toBe(true);
+    expect(loadArchive(storage).entries).toEqual([{ ...e, raceResult: result }]);
+  });
+
+  it('setting the result of a plan not in the archive fails', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };
+    expect(setArchivedResult(memoryStorage(), 'a', result)).toBe(false);
   });
 
   it('drops an entry whose end is not a date', () => {

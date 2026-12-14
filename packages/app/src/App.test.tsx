@@ -6,7 +6,7 @@ import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { raceSession } from './lib/dates';
-import { formatDate } from './lib/format';
+import { formatDate, formatRaceTime } from './lib/format';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
@@ -1241,6 +1241,23 @@ describe('App', () => {
     expect(stored.raceResult).toEqual(result);
     expect(stored.next?.plan.request.fitness.results).toContainEqual(result);
     expect(screen.queryByRole('button', { name: 'Add your race result' })).toBeNull();
+  });
+
+  it('a race result entered during recovery shows on the race plan under Past plans', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    window.location.hash = '#/today';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your race result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    act(() => {
+      window.location.hash = '#/plan';
+    });
+    const past = await screen.findByRole('region', { name: 'Past plans' });
+    const [row] = within(past).getAllByRole('link');
+    expect(row?.textContent).toContain(`Race ${formatRaceTime(2970)}`);
   });
 
   it('opens New plan prefilled without dates and keeps the plan on Close', async () => {

@@ -9,13 +9,15 @@ import { Sheet } from './Sheet';
 
 const TITLE = 'Your race result';
 
-// The goal race's result, at its distance; onSave throws an engine error the runner can fix
+// The goal race's result, at its distance; onSave throws an engine error the runner can fix.
+// timeS: the time saved before, to edit
 export const RaceResultSheet: FC<{
   distanceM: number;
   date: IsoDate;
+  timeS?: number;
   onSave: (result: RaceResult) => void;
   onClose: () => void;
-}> = ({ distanceM, date, onSave, onClose }) => {
+}> = ({ distanceM, date, timeS, onSave, onClose }) => {
   const [result, setResult] = useState<DraftResult>();
   const [error, setError] = useState<string>();
 
@@ -37,7 +39,7 @@ export const RaceResultSheet: FC<{
           <ResultFields
             name="Result"
             options={[{ label: formatKm(distanceM), distanceM }]}
-            value={{ distanceM, date }}
+            value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
             onChange={(r) => {
               setResult(r);
               setError(undefined);

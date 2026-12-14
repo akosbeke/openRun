@@ -576,6 +576,33 @@ describe('Workout for the goal race', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('shows the saved result instead of offering one, and edits it', () => {
+    const onRaceResult = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={race.date}
+        onRaceResult={onRaceResult}
+        raceResult={{ distanceM: race.distanceM, timeS: 2970, date: race.date }}
+      />,
+    );
+    expect(screen.getByText(`Your result: ${formatRaceTime(2970)}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    expect((within(sheet).getByLabelText('Time') as HTMLInputElement).value).toBe('49:30');
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:20' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(onRaceResult).toHaveBeenCalledWith({
+      distanceM: race.distanceM,
+      timeS: 2960,
+      date: race.date,
+    });
+  });
+
   it('offers no result before race day or without a way to save it', () => {
     showRace('2027-01-23');
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();

@@ -29,7 +29,7 @@ export type Archive = (entry: ArchivedPlan) => boolean;
 const NO_WEEK_LEFT = 'leaves no week of the plan to recalibrate';
 
 function withoutNext(state: ChainState): ChainState {
-  const { current, currentId, fallback, goalDismissed, lined, raceResult } = state;
+  const { current, currentId, fallback, goalDismissed, lined, raceResult, raceId } = state;
   return {
     current,
     currentId,
@@ -37,6 +37,7 @@ function withoutNext(state: ChainState): ChainState {
     goalDismissed,
     ...(lined && { lined }),
     ...(raceResult && { raceResult }),
+    ...(raceId !== undefined && { raceId }),
   };
 }
 
@@ -118,15 +119,16 @@ function switchTo(
   const part = chainPart(current, plan);
   const end = part !== current && part !== undefined ? chainEnd(current, plan) : undefined;
   if (part !== undefined && !archive(archived(state, 'completed', now, end))) return undefined;
-  // The result stays until the recovery after the race has been archived too
-  const keepResult = state.current.plan.request.kind === 'race';
+  // The result and the race plan's id stay until the recovery after the race has been archived too
+  const fromRace = current.request.kind === 'race';
   return rebuildNext({
     current: newPlanState(plan),
     currentId: id,
     fallback: !lined && isOpenEndedBase(plan),
     goalDismissed: false,
     ...(!lined && state.lined && { lined: state.lined }),
-    ...(keepResult && state.raceResult && { raceResult: state.raceResult }),
+    ...(fromRace && state.raceResult && { raceResult: state.raceResult }),
+    ...(fromRace && { raceId: state.currentId }),
   });
 }
 
@@ -193,13 +195,14 @@ export function lineUp(state: ChainState, request: PlanRequest): ChainState {
 }
 
 export function removeLined(state: ChainState): ChainState {
-  const { current, currentId, fallback, goalDismissed, raceResult } = state;
+  const { current, currentId, fallback, goalDismissed, raceResult, raceId } = state;
   return rebuildNext({
     current,
     currentId,
     fallback,
     goalDismissed,
     ...(raceResult && { raceResult }),
+    ...(raceId !== undefined && { raceId }),
   });
 }
 

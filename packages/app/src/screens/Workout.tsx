@@ -23,7 +23,7 @@ import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { formatDate, formatLog } from '../lib/format';
+import { formatDate, formatLog, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
@@ -293,22 +293,34 @@ function GoalResult({
   race,
   today,
   onRaceResult,
+  saved,
 }: {
   race: RaceSession;
   today: IsoDate;
   onRaceResult: (result: RaceResult) => void;
+  saved: RaceResult | undefined;
 }) {
   const [open, setOpen] = useState(false);
   if (today < race.date) return null;
   return (
     <>
-      <button type="button" className="today-link" onClick={() => setOpen(true)}>
-        Add your result
-      </button>
+      {saved ? (
+        <>
+          <p className="body">Your result: {formatRaceTime(saved.timeS)}</p>
+          <button type="button" className="today-link" onClick={() => setOpen(true)}>
+            Edit result
+          </button>
+        </>
+      ) : (
+        <button type="button" className="today-link" onClick={() => setOpen(true)}>
+          Add your result
+        </button>
+      )}
       {open && (
         <RaceResultSheet
           distanceM={race.distanceM}
           date={race.date}
+          {...(saved && { timeS: saved.timeS })}
           onSave={onRaceResult}
           onClose={() => setOpen(false)}
         />
@@ -317,13 +329,18 @@ function GoalResult({
   );
 }
 
-// onRaceResult: saves the goal race's result, while that race's plan is current
-type OnRaceResult = { onRaceResult?: ((result: RaceResult) => void) | undefined };
+// onRaceResult: saves the goal race's result, while that race's plan is current; raceResult: the
+// result saved
+type OnRaceResult = {
+  onRaceResult?: ((result: RaceResult) => void) | undefined;
+  raceResult?: RaceResult | undefined;
+};
 
 function RacePage({
   race,
   readOnly,
   onRaceResult,
+  raceResult,
   ...move
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
   ReadOnly &
@@ -336,7 +353,7 @@ function RacePage({
         <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
       )}
       {!readOnly && race.kind === 'race' && onRaceResult && (
-        <GoalResult race={race} today={move.today} onRaceResult={onRaceResult} />
+        <GoalResult race={race} today={move.today} onRaceResult={onRaceResult} saved={raceResult} />
       )}
     </Page>
   );
@@ -347,6 +364,7 @@ export const Workout: FC<
 > = ({
   id,
   onRaceResult,
+  raceResult,
   update,
   indoor,
   setTreadmill,
@@ -385,6 +403,7 @@ export const Workout: FC<
           propose={move.propose}
           readOnly={readOnly}
           onRaceResult={onRaceResult}
+          raceResult={raceResult}
         />
       );
     case 'strength': {

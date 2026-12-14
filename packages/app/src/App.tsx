@@ -13,7 +13,7 @@ import { ChangePreview } from './components/ChangePreview';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
-import { archivePlan, loadArchive, loadArchived } from './lib/archiveStore';
+import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
 import type { ArchivedPlan } from './lib/archiveStore';
 import {
   advance,
@@ -316,8 +316,14 @@ export function App() {
     advanceChain();
     go({ name: 'plan' }, date);
   };
-  const saveRaceResult = (result: RaceResult) =>
-    store(setRaceResult(currentChain(), result, localToday(new Date())));
+  // During the recovery the race plan is archived already, so the result also goes onto its entry
+  const saveRaceResult = (result: RaceResult) => {
+    const chain = currentChain();
+    store(setRaceResult(chain, result, localToday(new Date())));
+    if (chain.raceId !== undefined && !setArchivedResult(readWriteStorage, chain.raceId, result)) {
+      setUnsaved(true);
+    }
+  };
   const goal =
     loadedPlan.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
       ? { onPick: setUpNext, onDismiss: () => store(dismissGoal(currentChain())) }
@@ -555,6 +561,7 @@ export function App() {
             watch={watch}
             onTurnOn={turnOn}
             onRaceResult={request.kind === 'race' ? saveRaceResult : undefined}
+            raceResult={request.kind === 'race' ? loadedPlan.raceResult : undefined}
           />
         )}
         {route.name === 'setup' && (

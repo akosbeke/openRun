@@ -142,6 +142,16 @@ describe('advance', () => {
     ]);
   });
 
+  it('the race plan archive id stays on the chain while its recovery is current', () => {
+    const state = chainOf(fixturePlans.benchmark);
+    const recovery = advance(state, '2027-01-25', recorder().archive, NOW);
+    expect(recovery.raceId).toBe(state.currentId);
+    expect(lineUp(recovery, linedRequest('2027-06-06')).raceId).toBe(state.currentId);
+    const base = advance(recovery, '2027-02-03', recorder().archive, NOW);
+    expect(base.current.plan.request.kind).toBe('base');
+    expect(base.raceId).toBeUndefined();
+  });
+
   it('a closed app walks race, recovery and into base in one advance', () => {
     const { entries, archive } = recorder();
     const next = advance(chainOf(fixturePlans.benchmark), '2027-02-03', archive, NOW);
