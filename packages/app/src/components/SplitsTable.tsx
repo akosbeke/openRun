@@ -10,8 +10,11 @@ function change(deltaS: number | undefined): string {
   return `${sign}${formatPace(Math.abs(deltaS))}`;
 }
 
-const kmLabel = (s: Split) =>
-  s.distanceM === 1000 ? String(s.km) : (s.distanceM / 1000).toFixed(2);
+// A split that shows as 1.00 km is labelled with its number, like every full km.
+function kmLabel(s: Split): string {
+  const km = (s.distanceM / 1000).toFixed(2);
+  return km === '1.00' ? String(s.km) : km;
+}
 
 export function SplitsTable({ splits }: { splits: readonly Split[] }) {
   return (

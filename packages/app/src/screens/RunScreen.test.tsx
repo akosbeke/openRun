@@ -124,6 +124,17 @@ describe('RunScreen', () => {
     ]);
   });
 
+  it('labels a last split that rounds to a whole km with its number', () => {
+    const track = [
+      { t: 0, d: 0 },
+      { t: 300, d: 1000 },
+      { t: 600, d: 1999.9999 },
+    ];
+    show({ ...tempo, track });
+    const rows = within(region('Splits')).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.querySelector('th')?.textContent)).toEqual(['1', '2']);
+  });
+
   it('hides splits for an indoor run', () => {
     show({ ...tempo, location: 'indoor' });
     expect(screen.queryByRole('region', { name: 'Splits' })).toBeNull();

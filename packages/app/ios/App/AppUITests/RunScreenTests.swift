@@ -16,6 +16,7 @@ final class RunScreenTests: XCTestCase {
         XCTAssertFalse(web.staticTexts["Plan vs actual"].exists, "A Workout-app run has no plan")
         XCTAssertTrue(web.staticTexts["Splits"].exists, "The Splits heading is missing")
         XCTAssertEqual(web.staticTexts.matching(identifier: "5:30").count, 5, "Expected five 5:30 splits")
+        XCTAssertFalse(web.staticTexts["1.00"].exists, "The last split is labelled 1.00, not 5")
         XCTAssertTrue(web.staticTexts["175 bpm"].exists, "The max heart rate is missing")
         XCTAssertTrue(web.staticTexts["6 /10"].exists, "The effort is missing")
         screenshot("run-outdoor-top")
