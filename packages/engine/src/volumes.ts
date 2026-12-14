@@ -172,6 +172,5 @@ export function preRaceKm(
   const last = loaded.at(-1);
   const floor = LEVEL_LIMITS[level].defaultStartKm;
   if (!last) return floor;
-  const peak = Math.max(...weeks.map((w) => weekKm(w, conversionPace)));
-  return Math.max(Math.round(Math.min(weekKm(last, conversionPace), peak)), floor);
+  return Math.max(Math.round(weekKm(last, conversionPace)), floor);
 }
