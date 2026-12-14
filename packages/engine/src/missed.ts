@@ -1,9 +1,16 @@
 import { applyRealign, realignReach } from './adjust.js';
-import { addDays, daysBetween } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { addDays, daysBetween, mondayOf } from './dates.js';
+import { EngineError, InvalidRequestError } from './errors.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
-import { MISSED_MIN_DAYS_OFF, REALIGN_LATE_DAYS_OFF, REALIGN_MAX_DAYS_OFF } from './tables.js';
-import type { IsoDate, Plan, Proposal } from './types.js';
+import { adjusted, skipSuggestion } from './skip.js';
+import {
+  MISSED_MIN_DAYS_OFF,
+  MISSED_MIN_RUNS,
+  MISSED_WINDOW_DAYS,
+  REALIGN_LATE_DAYS_OFF,
+  REALIGN_MAX_DAYS_OFF,
+} from './tables.js';
+import type { IsoDate, MissedSuggestion, Plan, Proposal, Session } from './types.js';
 
 // Days from the last done run up to and including yesterday; with none, from the plan's start
 export function daysOff(plan: Plan, today: IsoDate): number {
@@ -53,4 +60,63 @@ export function easeBackIn(plan: Plan, today: IsoDate): Proposal {
         warnings: [...proposal.warnings, { code: 'REALIGN_LATE', params: { daysOff: days } }],
       }
     : proposal;
+}
+
+// Missed runs in the window, oldest first; below the count, a fully missed week that ended in the
+// window sets it off and its runs join them
+function missedRuns(plan: Plan, today: IsoDate): { runs: Session[]; fullWeek: boolean } {
+  const done = new Set((plan.log ?? []).filter((l) => l.status === 'done').map((l) => l.sessionId));
+  const missed = (s: Session) => s.kind === 'run' && s.date < today && !done.has(s.id);
+  const from = addDays(today, -MISSED_WINDOW_DAYS);
+  const inWindow = plan.weeks.flatMap((w) => w.sessions).filter((s) => missed(s) && s.date >= from);
+  const week = plan.weeks
+    .filter((w) => {
+      const end = addDays(mondayOf(w.startDate), 6);
+      return from <= end && end < today;
+    })
+    .map((w) => w.sessions.filter((s) => s.kind === 'run'))
+    .find((runs) => runs.length > 0 && runs.every(missed));
+  if (inWindow.length >= MISSED_MIN_RUNS || !week) return { runs: inWindow, fullWeek: false };
+  const runs = [...new Set([...week, ...inWindow])].sort((a, b) => a.date.localeCompare(b.date));
+  return { runs, fullWeek: true };
+}
+
+export function missedSuggestion(plan: Plan, today: IsoDate): MissedSuggestion | undefined {
+  checkedInput(plan);
+  const day = isoDate(today, 'today');
+  const kind = plan.request.kind;
+  if (kind !== 'race' && kind !== 'base') return undefined;
+  const { runs, fullWeek } = missedRuns(plan, day);
+  const since = runs[0]?.date;
+  if (since === undefined || (runs.length < MISSED_MIN_RUNS && !fullWeek)) return undefined;
+  const days = daysOff(plan, day);
+  if (days < MISSED_MIN_DAYS_OFF) return undefined;
+  if (adjusted(plan, [day])) return undefined;
+  if (skipSuggestion(plan, day)) return undefined;
+  const dismissed = plan.missedDismissed;
+  if (dismissed && !runs.some((s) => s.date > dismissed.date)) return undefined;
+  let proposal: Proposal;
+  try {
+    proposal = easeBackIn(plan, day);
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return undefined;
+    throw e;
+  }
+  if (proposal.diff.days.length === 0) return undefined;
+  return {
+    missed: runs.length,
+    since,
+    fullWeek,
+    daysOff: days,
+    late: proposal.warnings.some((w) => w.code === 'REALIGN_LATE'),
+  };
+}
+
+export function dismissMissedSuggestion(plan: Plan, today: IsoDate): Plan {
+  if (!missedSuggestion(plan, today)) {
+    throw new InvalidRequestError('plan', 'has no missed-run suggestion to dismiss');
+  }
+  const newest = missedRuns(plan, today).runs.at(-1);
+  if (!newest) throw new EngineError('a missed-run suggestion has no missed run');
+  return { ...plan, missedDismissed: { date: newest.date } };
 }

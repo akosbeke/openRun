@@ -267,6 +267,9 @@ export const TRIP_LONG_FACTOR = 2 / 3;
 // ≈ Easing back in after missed runs: the fewest days off it applies to, and the most its ramp
 // counts.
 export const MISSED_MIN_DAYS_OFF = 5;
+// ≈ Missed runs offer easing back in from this many in the last this-many days.
+export const MISSED_MIN_RUNS = 3;
+export const MISSED_WINDOW_DAYS = 14;
 export const REALIGN_MAX_DAYS_OFF = 28;
 // ≈ Easing back in this many days off or more warns that race day comes too soon.
 export const REALIGN_LATE_DAYS_OFF = 14;

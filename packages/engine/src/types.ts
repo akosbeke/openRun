@@ -333,6 +333,7 @@ export interface Plan {
   readonly log?: readonly SessionLog[]; // sorted by date, then by sessionId
   readonly paceDismissed?: PaceDismissal;
   readonly skipDismissed?: SkipDismissal;
+  readonly missedDismissed?: MissedDismissal;
 }
 export interface PaceDismissal {
   readonly sessionId: string; // a logged session
@@ -341,6 +342,16 @@ export interface PaceDismissal {
 export interface SkipDismissal {
   readonly sessionId: string; // a logged session
   readonly reason: SkipReason;
+}
+export interface MissedDismissal {
+  readonly date: IsoDate; // the newest missed run when dismissed
+}
+export interface MissedSuggestion {
+  readonly missed: number; // missed runs in the window
+  readonly since: IsoDate; // the first of them
+  readonly fullWeek: boolean; // a whole missed week, not the count, set it off
+  readonly daysOff: number;
+  readonly late: boolean; // easing back in warns REALIGN_LATE
 }
 export type SkipReason = 'ill' | 'injured' | 'noTime' | 'tiredOrSore' | 'other';
 export type SkipSuggestion = {

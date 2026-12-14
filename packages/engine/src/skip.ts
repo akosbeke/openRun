@@ -1,6 +1,6 @@
 import { easeOff, easingEnd, goAway, realignReach, tripReach } from './adjust.js';
 import { addDays } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { EngineError, InvalidRequestError } from './errors.js';
 import { checkedInput, isoDate } from './operations.js';
 import { SKIP_AWAY_DAYS, SKIP_EASE_DAYS, SKIP_WINDOW_DAYS } from './tables.js';
 import type { IsoDate, Plan, SessionLog, SkipReason, SkipSuggestion } from './types.js';
@@ -15,10 +15,21 @@ const isBodySkip = (l: SessionLog): l is SessionLog & { skipReason: BodyReason }
 export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
   return (plan.adjustments ?? []).some((r) =>
     days.some((d) => {
-      if (r.kind === 'away') return r.trip.start <= d && d <= tripReach(plan, r.trip);
-      if (r.kind === 'easing') return r.window.start <= d && d <= easingEnd(r.window);
-      if (r.kind === 'realign') return r.from <= d && d <= realignReach(plan, r);
-      return false;
+      switch (r.kind) {
+        case 'away':
+          return r.trip.start <= d && d <= tripReach(plan, r.trip);
+        case 'easing':
+          return r.window.start <= d && d <= easingEnd(r.window);
+        case 'realign':
+          return r.from <= d && d <= realignReach(plan, r);
+        case 'days':
+        case 'style':
+          return false;
+        default: {
+          const unknown: never = r;
+          throw new EngineError(`Uncovered record kind ${JSON.stringify(unknown)}`);
+        }
+      }
     }),
   );
 }
