@@ -18,3 +18,6 @@ packages/*/dist/
 # Playwright output
 test-results/
 playwright-report/
+
+# iOS build output (UI tests)
+packages/app/ios/build/

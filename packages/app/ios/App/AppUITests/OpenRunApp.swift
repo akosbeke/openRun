@@ -1,0 +1,67 @@
+import XCTest
+
+// Fresh state comes from scripts/ios-simtest.sh, which reinstalls App before
+// each test class. Keep to one launchFresh() per class.
+enum OpenRunApp {
+    static func launchFresh() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launch()
+        return app
+    }
+}
+
+extension XCTestCase {
+    // Option rows are switches or buttons whose accessible name is their label plus a detail line.
+    func tap(_ app: XCUIApplication, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let match = NSPredicate(
+            format: "(elementType == %d OR elementType == %d) AND (label == %@ OR label BEGINSWITH %@)",
+            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue, label, label + " ")
+        let element = app.webViews.descendants(matching: .any).matching(match).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "No button or option \"\(label)\"", file: file, line: line)
+        // The Continue footer covers the bottom of the page, so scroll lower rows clear of it.
+        if label != "Continue", element.frame.midY > app.frame.height - 170 {
+            app.swipeUp()
+        }
+        element.tap()
+    }
+
+    // The fields start filled with defaults, so clear them before typing.
+    func enterNumber(_ app: XCUIApplication, field index: Int, _ value: String) {
+        let field = app.webViews.textFields.element(boundBy: index)
+        field.tap()
+        let current = (field.value as? String) ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + value)
+    }
+
+    func createBasePlan(_ app: XCUIApplication) {
+        tap(app, "Build a base")
+        tap(app, "Continue")
+        tap(app, "8 weeks")
+        tap(app, "Continue")
+        tap(app, "Regular")
+        tap(app, "No")
+        tap(app, "Continue")
+        for day in ["Tuesday", "Thursday", "Saturday", "Sunday"] { tap(app, day) }
+        // The second Sunday button belongs to the long run day picker
+        app.webViews.switches.matching(NSPredicate(format: "label == %@", "Sunday")).element(boundBy: 1).tap()
+        tap(app, "Continue")
+        tap(app, "No recent time")
+        enterNumber(app, field: 0, "30")
+        enterNumber(app, field: 1, "12")
+        app.buttons["Done"].tap()
+        tap(app, "Continue")
+        tap(app, "Today")
+        tap(app, "Continue")
+        tap(app, "Off")
+        tap(app, "Continue")
+        tap(app, "Continue")
+        tap(app, "Create plan")
+    }
+
+    func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
