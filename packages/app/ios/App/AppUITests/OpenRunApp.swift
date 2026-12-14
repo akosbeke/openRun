@@ -58,6 +58,34 @@ extension XCTestCase {
         tap(app, "Create plan")
     }
 
+    // Answers the permission prompts after the web sheet's Continue: Health, then notifications.
+    // Each step only if present, so a prompt answered earlier on this simulator does not break the test.
+    func allowHealthAndNotifications(_ app: XCUIApplication) {
+        let continueButton = app.webViews.buttons["Continue"]
+        if continueButton.waitForExistence(timeout: 5) { continueButton.tap() }
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var selectedAll = false
+        var healthAnsweredAt: Date?
+        let started = Date()
+        while true {
+            let notificationAllow = springboard.alerts.buttons["Allow"]
+            if notificationAllow.exists {
+                notificationAllow.tap()
+                return
+            }
+            if healthAnsweredAt == nil {
+                let answered = HealthSheet.advance(app, selectedAll: &selectedAll)
+                    || HealthSheet.advance(springboard, selectedAll: &selectedAll)
+                if answered { healthAnsweredAt = Date() }
+            }
+            // The Health sheet takes several seconds to appear; the notification alert follows it closely.
+            let waited = healthAnsweredAt.map { -$0.timeIntervalSinceNow > 10 } ?? (-started.timeIntervalSinceNow > 40)
+            if waited { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
     func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

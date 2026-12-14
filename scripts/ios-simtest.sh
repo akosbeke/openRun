@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass]
-# Each test class runs in its own xcodebuild invocation on a freshly
+# Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass | TestClass/testMethod]
+# Each test method runs in its own xcodebuild invocation on a freshly
 # reinstalled App, then its file checks run. HealthSeeder is built and installed first.
 # Needs Node 24 and a booted iPhone simulator.
 set -euo pipefail
@@ -10,7 +10,10 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests)
+classes=(SetupTests SeederTests ImportTests)
+tests_dir="$ios/App/AppUITests"
+
+methods_of() { grep -oE 'func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed 's/func //'; }
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$node_major" != "24" ]; then
@@ -24,11 +27,24 @@ if [ -z "$udid" ]; then
   exit 1
 fi
 
+tests=()
 if [ $# -gt 0 ]; then
+  class="${1%%/*}"
   case " ${classes[*]} " in
-    *" $1 "*) classes=("$1") ;;
-    *) echo "Unknown test class: $1 (known: ${classes[*]})" >&2; exit 1 ;;
+    *" $class "*) ;;
+    *) echo "Unknown test class: $class (known: ${classes[*]})" >&2; exit 1 ;;
   esac
+  if [ "$class" != "$1" ]; then
+    methods_of "$class" | grep -qx "${1#*/}" || { echo "Unknown test: $1" >&2; exit 1; }
+    tests=("$1")
+  else
+    classes=("$class")
+  fi
+fi
+if [ ${#tests[@]} -eq 0 ]; then
+  for class in "${classes[@]}"; do
+    for method in $(methods_of "$class"); do tests+=("$class/$method"); done
+  done
 fi
 
 cd "$root"
@@ -52,9 +68,20 @@ app_path="$dd/Build/Products/Debug-iphonesimulator/App.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
 mkdir -p "$out"
 
+check_file() {
+  [ -e "$1" ] || { echo "Missing file: $1" >&2; exit 1; }
+}
+
+# File checks per test, run right after it passes, against openRun's data container.
 check_files() {
+  local data
+  data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in
-    # Per-class file checks go here, e.g. SomeTests) check_file_absent ... ;;
+    ImportTests/testImportWaitsForHealthThenListsTheRun)
+      check_file "$data/Library/openrun/openrun.runs.json"
+      [ "$(grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' "$data/Library/openrun/openrun.runs.json" | wc -l)" -eq 1 ] || { echo "openrun.runs.json should list one run" >&2; exit 1; }
+      [ "$(ls "$data/Library/openrun/" | grep -c '^openrun\.run\..*\.json$')" -eq 1 ] || { echo "Expected one openrun.run.<id>.json file" >&2; exit 1; }
+      ;;
     *) ;;
   esac
 }
@@ -72,22 +99,23 @@ for test in json.load(open(os.path.join(d, "manifest.json"))):
 PY
 }
 
-for class in "${classes[@]}"; do
+for test in "${tests[@]}"; do
+  name="${test/\//-}"
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app_path"
-  bundle="$ios/build/simtest/$stamp-$class.xcresult"
+  bundle="$ios/build/simtest/$stamp-$name.xcresult"
   status=0
   xcodebuild test-without-building -project "$ios/App/App.xcodeproj" -scheme AppUITests \
     -destination "id=$udid" -derivedDataPath "$dd" \
-    -only-testing:"AppUITests/$class" -resultBundlePath "$bundle" \
+    -only-testing:"AppUITests/$test" -resultBundlePath "$bundle" \
     -collect-test-diagnostics never || status=$?
-  xcrun xcresulttool export attachments --path "$bundle" --output-path "$out/$class" || true
-  name_screenshots "$out/$class"
+  xcrun xcresulttool export attachments --path "$bundle" --output-path "$out/$name" || true
+  name_screenshots "$out/$name"
   if [ "$status" -ne 0 ]; then
     echo "Screenshots: $out" >&2
     exit "$status"
   fi
-  check_files "$class"
+  check_files "$test"
 done
 
 echo "Screenshots: $out"
