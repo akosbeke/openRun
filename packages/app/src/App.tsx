@@ -46,6 +46,7 @@ import {
 import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
 import { toHash } from './lib/route';
+import type { Route } from './lib/route';
 import { planName } from './lib/session';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
@@ -80,6 +81,36 @@ const NEXT = 'next';
 const refuse = () => {
   throw new Error('A read-only plan cannot be changed');
 };
+
+// The plan of a read-only view: an archive id, or NEXT for the follower
+function viewedId(route: Route): string | undefined {
+  switch (route.name) {
+    case 'past':
+      return route.id;
+    case 'next':
+      return NEXT;
+    case 'pastWorkout':
+      return route.plan;
+    default:
+      return undefined;
+  }
+}
+
+// The read-only plan views sit under the Plan tab
+function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
+  switch (route.name) {
+    case 'today':
+    case 'plan':
+    case 'activity':
+      return route.name;
+    case 'past':
+    case 'next':
+    case 'pastWorkout':
+      return 'plan';
+    default:
+      return null;
+  }
+}
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
@@ -405,14 +436,7 @@ export function App() {
       }
     );
   };
-  const viewId =
-    route.name === 'past'
-      ? route.id
-      : route.name === 'next'
-        ? NEXT
-        : route.name === 'pastWorkout'
-          ? route.plan
-          : undefined;
+  const viewId = viewedId(route);
   const view = viewId === undefined ? undefined : viewed(viewId);
   const notViewed = viewId !== undefined && view === undefined && (
     <div className="workout">
@@ -430,13 +454,6 @@ export function App() {
     go({ name: 'activity' }, date);
     return true;
   };
-
-  const active =
-    route.name === 'today' || route.name === 'plan' || route.name === 'activity'
-      ? route.name
-      : viewId !== undefined
-        ? 'plan'
-        : null;
 
   return (
     <>
@@ -576,7 +593,7 @@ export function App() {
           />
         )}
       </main>
-      {route.name !== 'setup' && <TabBar active={active} date={date} />}
+      {route.name !== 'setup' && <TabBar active={activeTab(route)} date={date} />}
       {watch.kind === 'needsPermission' && (
         <WatchPermissionSheet onContinue={() => void askPermission()} onNotNow={notNow} />
       )}
