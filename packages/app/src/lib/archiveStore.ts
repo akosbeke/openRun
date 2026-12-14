@@ -101,11 +101,12 @@ export function loadArchived(
   return storage.getItem(archiveKey(id)) === null ? undefined : readEntry(storage, id);
 }
 
-// The entry first, so an index entry never points at a plan that was not written
+// Newest first in the index too. The entry is written first, so an index entry never points at
+// a plan that was not written
 export function archivePlan(storage: PlanStorage, entry: ArchivedPlan): boolean {
   const ids = loadIds(storage);
   if (ids === undefined) return false;
   if (!storage.setItem(archiveKey(entry.id), JSON.stringify(entry))) return false;
   if (ids.includes(entry.id)) return true;
-  return storage.setItem(ARCHIVE_KEY, JSON.stringify([...ids, entry.id]));
+  return storage.setItem(ARCHIVE_KEY, JSON.stringify([entry.id, ...ids]));
 }

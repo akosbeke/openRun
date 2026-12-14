@@ -1,3 +1,4 @@
+import { logSession } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { ARCHIVE_KEY, archiveKey, archivePlan, loadArchive, loadArchived } from './archiveStore';
@@ -46,6 +47,33 @@ describe('archive store', () => {
     archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
     archivePlan(storage, entry('b', '2026-12-10T07:00:00.000Z'));
     expect(loadArchive(storage).entries.map((e) => e.id)).toEqual(['b', 'a']);
+    expect(JSON.parse(storage.data.get(ARCHIVE_KEY) ?? '')).toEqual(['b', 'a']);
+  });
+
+  it('keeps the history and the logged sessions of a plan', () => {
+    const storage = memoryStorage();
+    const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (run === undefined) throw new Error('no run');
+    const logged = logSession(
+      plan,
+      { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors' },
+      run.date,
+    );
+    const change = {
+      id: 'h1',
+      label: 'Ease off',
+      appliedAt: '2026-12-01T07:00:00.000Z',
+      before: plan,
+    };
+    const e: ArchivedPlan = {
+      ...entry('a', '2026-12-10T07:00:00.000Z'),
+      plan: logged,
+      history: [change],
+    };
+    archivePlan(storage, e);
+    const loaded = loadArchived(storage, 'a');
+    expect(loaded?.plan.log).toEqual(logged.log);
+    expect(loaded?.history).toEqual([change]);
   });
 
   it('archiving the same id twice keeps one entry', () => {
