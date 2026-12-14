@@ -139,3 +139,30 @@ describe('checkPlan on style records', () => {
     ).not.toThrow();
   });
 });
+
+describe('checkPlan on realign records', () => {
+  const refuse = (record: unknown): string => {
+    try {
+      checkPlan({ ...plan, adjustments: [record] } as Plan);
+    } catch (e) {
+      if (e instanceof PlanInvariantError) return e.detail;
+      throw e;
+    }
+    throw new Error('checkPlan did not throw');
+  };
+  const record = { kind: 'realign', from: '2026-12-16', daysOff: 10 } as const;
+
+  it('accepts a realign record on any day', () => {
+    expect(() => checkPlan({ ...plan, adjustments: [record] })).not.toThrow();
+  });
+
+  it.each([
+    ['a missing daysOff', { kind: 'realign', from: '2026-12-16' }, 'adjustments[0].daysOff'],
+    ['4 days off', { ...record, daysOff: 4 }, 'adjustments[0].daysOff'],
+    ['29 days off', { ...record, daysOff: 29 }, 'adjustments[0].daysOff'],
+    ['a fractional daysOff', { ...record, daysOff: 7.5 }, 'adjustments[0].daysOff'],
+    ['a malformed from', { ...record, from: '2026-12-32' }, 'adjustments[0].from'],
+  ])('refuses %s', (_, bad, want) => {
+    expect(refuse(bad)).toContain(want);
+  });
+});

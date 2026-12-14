@@ -264,6 +264,10 @@ export const TRIP_MAX_DAYS = 28;
 // ≈ Easy running while away: runs capped at this length, the long run cut to this share.
 export const TRIP_EASY_CAP_S = 2700;
 export const TRIP_LONG_FACTOR = 2 / 3;
+// ≈ Easing back in after missed runs: the fewest days off it applies to, and the most its ramp
+// counts.
+export const MISSED_MIN_DAYS_OFF = 5;
+export const REALIGN_MAX_DAYS_OFF = 28;
 // ≈ Easing off while unwell: length in days, and the share of a hard session or long run kept.
 export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;

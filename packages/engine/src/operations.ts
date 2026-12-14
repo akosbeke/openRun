@@ -1,4 +1,11 @@
-import { applyEasing, applyTrip, easingEnd, tripReach } from './adjust.js';
+import {
+  applyEasing,
+  applyRealign,
+  applyTrip,
+  easingEnd,
+  realignReach,
+  tripReach,
+} from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { addDays, mondayOf, parseIsoDate, weekdayOf } from './dates.js';
 import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -329,6 +336,9 @@ export function regenerateFrom(
     if (record.kind === 'easing' && easingEnd(record.window) >= monday) {
       return applyEasing(p, record.window, fromMonday);
     }
+    if (record.kind === 'realign' && realignReach(plan, record) >= monday) {
+      return applyRealign(p, record, fromMonday);
+    }
     return p;
   }, spliced);
   const result = carryLog(
@@ -424,7 +434,7 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
-  if (r.kind === 'days' || r.kind === 'style')
+  if (r.kind === 'days' || r.kind === 'style' || r.kind === 'realign')
     return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;

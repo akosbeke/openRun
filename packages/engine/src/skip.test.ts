@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeOff, goAway } from './adjust.js';
+import { applyRealign, easeOff, goAway } from './adjust.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
@@ -114,6 +114,14 @@ describe('skipSuggestion', () => {
   it('an easing recorded over today but ending before the prefill start hides the suggestion', () => {
     const eased = easeOff(plan, { start: TUE, days: 3 }, TUE).proposed;
     expect(skipSuggestion(skip(eased, THU, 'ill', THU), THU)).toBeUndefined();
+  });
+
+  it('a realign ramp covering today hides the suggestion', () => {
+    const skipped = skip(plan, MON, 'injured', TUE);
+    const realign = { kind: 'realign', from: TUE, daysOff: 6 } as const;
+    expect(skipSuggestion(skipped, TUE)).toBeDefined();
+    const realigned = { ...applyRealign(skipped, realign), adjustments: [realign] };
+    expect(skipSuggestion(realigned, TUE)).toBeUndefined();
   });
 
   it('applying the suggested trip hides the suggestion, and undo brings it back', () => {

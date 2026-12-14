@@ -192,15 +192,70 @@ function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   if (tuneUp) throw new InvalidRequestError('trip', 'must not include a tune-up race');
 }
 
+type ReturnRamp = (typeof RETURN_RAMP)[number];
+
+// The return ramp after `daysOff` days off, and the days it lasts; run/walk plans have none
+function returnRamp(plan: Plan, daysOff: number) {
+  const band = RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
+  if (!band) throw new EngineError(`No return ramp band for ${daysOff} days off`);
+  const ramp = plan.request.kind === 'runWalk' ? undefined : band;
+  return { ramp, rampDays: 7 * (ramp?.weeks?.length ?? 0) };
+}
+
 // The trip's end clamped to the plan, and the return ramp that follows it
 function tripRamp(plan: Plan, trip: Trip) {
   const end = trip.end < lastDay(plan) ? trip.end : lastDay(plan);
   const tripDays = daysBetween(trip.start, end) + 1;
   const daysOff = trip.running === 'none' ? tripDays : Math.ceil(tripDays / 2);
-  const band = RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
-  if (!band) throw new EngineError(`No return ramp band for ${daysOff} days off`);
-  const ramp = plan.request.kind === 'runWalk' ? undefined : band;
-  return { end, ramp, rampDays: 7 * (ramp?.weeks?.length ?? 0) };
+  return { end, ...returnRamp(plan, daysOff) };
+}
+
+const holds = (w: Week, from: IsoDate, to: IsoDate): boolean =>
+  from <= addDays(mondayOf(w.startDate), 6) && to >= w.startDate;
+
+// Taper and race weeks are already reduced: the ramp leaves them alone
+const rampable = (w: Week): boolean =>
+  w.phase !== 'taper' && !w.sessions.some((s) => s.kind === 'race');
+
+// The week's sessions with the return ramp after the last day off `end` applied to the days
+// `within` accepts: runs shortened or eased, and strength eased on the days their run was
+function ramped(
+  plan: Plan,
+  w: Week,
+  sessions: readonly Session[],
+  end: IsoDate,
+  ramp: ReturnRamp | undefined,
+  within: (date: IsoDate) => boolean,
+): Session[] {
+  const rampWeeks = ramp?.weeks;
+  if (!ramp || !rampWeeks || !rampable(w)) return [...sessions];
+  const dayBack = (date: IsoDate): number => daysBetween(end, date);
+  const inRamp = (date: IsoDate): boolean =>
+    dayBack(date) >= 1 && dayBack(date) <= 7 * rampWeeks.length;
+
+  // The share of its length a run keeps on a ramp day, or undefined when it stays as planned
+  const rampFactor = (s: RunSession): number | undefined => {
+    if (!inRamp(s.date) || isRunWalk(s)) return undefined;
+    const window = Math.ceil(dayBack(s.date) / 7) - 1;
+    const eased =
+      !isHard(s) ||
+      (window === 0 &&
+        (ramp.firstWeekAllEasy === true || dayBack(s.date) <= (ramp.hardEasyDays ?? 0)));
+    return eased ? rampWeeks[window] : undefined;
+  };
+
+  const back: Reason = { code: 'RETURN', params: { week: w.index } };
+  const runs = sessions.map((s): Session => {
+    if (s.kind !== 'run' || !within(s.date)) return s;
+    const factor = rampFactor(s);
+    return factor === undefined
+      ? s
+      : toEasy(plan, s, Math.round(factor * s.estimatedDurationS), back);
+  });
+  const easedDays = new Set(runs.filter((s, i) => s !== sessions[i]).map((s) => s.date));
+  return runs.map((s) =>
+    s.kind === 'strength' && within(s.date) && easedDays.has(s.date) ? easedStrength(s, back) : s,
+  );
 }
 
 // The last day a trip changes: the end of its return ramp
@@ -235,19 +290,6 @@ export function applyTrip(
   const { start, running } = trip;
   const { end, ramp, rampDays } = tripRamp(plan, trip);
   const inTrip = (date: IsoDate): boolean => date >= start && date <= end;
-  const dayBack = (date: IsoDate): number => daysBetween(end, date);
-  const inRamp = (date: IsoDate): boolean => dayBack(date) >= 1 && dayBack(date) <= rampDays;
-
-  // The share of its length a run keeps on a ramp day, or undefined when it stays as planned
-  const rampFactor = (s: RunSession): number | undefined => {
-    if (!ramp?.weeks || !inRamp(s.date) || isRunWalk(s)) return undefined;
-    const window = Math.ceil(dayBack(s.date) / 7) - 1;
-    const eased =
-      !isHard(s) ||
-      (window === 0 &&
-        (ramp.firstWeekAllEasy === true || dayBack(s.date) <= (ramp.hardEasyDays ?? 0)));
-    return eased ? ramp.weeks[window] : undefined;
-  };
 
   const awayRun = (s: RunSession, reason: Reason): RunSession => {
     if (isRunWalk(s)) return s;
@@ -258,38 +300,52 @@ export function applyTrip(
   };
 
   const adjusted = (w: Week): Week => {
-    const last = addDays(mondayOf(w.startDate), 6);
-    const holds = (from: IsoDate, to: IsoDate): boolean => from <= last && to >= w.startDate;
-    // Taper and race weeks are already reduced: the ramp leaves them alone
-    const rampable = w.phase !== 'taper' && !w.sessions.some((s) => s.kind === 'race');
-    const adjustment: Adjustment | undefined = holds(start, end)
+    const adjustment: Adjustment | undefined = holds(w, start, end)
       ? 'away'
-      : rampable && rampDays > 0 && holds(addDays(end, 1), addDays(end, rampDays))
+      : rampable(w) && rampDays > 0 && holds(w, addDays(end, 1), addDays(end, rampDays))
         ? 'return'
         : undefined;
     if (!adjustment) return w;
     const awayEasy: Reason = { code: 'AWAY_EASY', params: { week: w.index } };
-    const back: Reason = { code: 'RETURN', params: { week: w.index } };
-    const runs = w.sessions.flatMap((s): Session[] => {
-      if (s.kind !== 'run' || !within(s.date)) return [s];
-      if (inTrip(s.date)) return running === 'none' ? [] : [awayRun(s, awayEasy)];
-      const factor = rampable ? rampFactor(s) : undefined;
-      return [
-        factor === undefined ? s : toEasy(plan, s, Math.round(factor * s.estimatedDurationS), back),
-      ];
+    const away = w.sessions.flatMap((s): Session[] => {
+      if ((s.kind !== 'run' && s.kind !== 'strength') || !within(s.date) || !inTrip(s.date)) {
+        return [s];
+      }
+      return s.kind === 'run' && running === 'easy' ? [awayRun(s, awayEasy)] : [];
     });
-    const easedDays = new Set(
-      runs.filter((s) => !w.sessions.includes(s) && !inTrip(s.date)).map((s) => s.date),
-    );
-    const sessions = runs.flatMap((s): Session[] => {
-      if (s.kind !== 'strength' || !within(s.date)) return [s];
-      if (inTrip(s.date)) return [];
-      return [easedDays.has(s.date) ? easedStrength(s, back) : s];
-    });
+    const sessions = ramped(plan, w, away, end, ramp, within);
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, adjustment);
   };
 
   return { ...plan, weeks: plan.weeks.map(adjusted) };
+}
+
+// Ramps back in from `from`, the first day back, after `daysOff` days off; changes only the
+// days from `from` on that `within` accepts; also replays a recorded realign
+export function applyRealign(
+  plan: Plan,
+  record: { readonly from: IsoDate; readonly daysOff: number },
+  within: (date: IsoDate) => boolean = () => true,
+): Plan {
+  const { from } = record;
+  const { ramp } = returnRamp(plan, record.daysOff);
+  const end = addDays(from, -1);
+  const fromOn = (date: IsoDate): boolean => date >= from && within(date);
+  return {
+    ...plan,
+    weeks: plan.weeks.map((w) => {
+      const sessions = ramped(plan, w, w.sessions, end, ramp, fromOn);
+      return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'return');
+    }),
+  };
+}
+
+// The last day a realign changes: the end of its return ramp
+export function realignReach(
+  plan: Plan,
+  record: { readonly from: IsoDate; readonly daysOff: number },
+): IsoDate {
+  return addDays(record.from, returnRamp(plan, record.daysOff).rampDays - 1);
 }
 
 function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {

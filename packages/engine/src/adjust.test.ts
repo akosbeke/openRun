@@ -1,8 +1,10 @@
 import { InvalidRequestError } from './errors.js';
 import {
+  applyRealign,
   easeOff,
   easedStrength,
   goAway,
+  realignReach,
   rebuiltWeek,
   toEasy,
   withoutPaceTargets,
@@ -856,5 +858,81 @@ describe('easeOff', () => {
     it('a start before the plan', () => {
       expect(field({ start: '2026-11-20', days: 3 }, '2026-11-01')).toBe('window.start');
     });
+  });
+});
+
+describe('applyRealign', () => {
+  // Benchmark plan: week 7 starts Mon 2027-01-04, week 8 (01-11) is a cutback, week 9 (01-18) is
+  // the taper and race week
+  const sessionsOn = (p: Plan, date: IsoDate): Session[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  const runOn = (p: Plan, date: IsoDate): RunSession => {
+    const run = sessionsOn(p, date).find((s): s is RunSession => s.kind === 'run');
+    if (!run) throw new Error(`no run on ${date}`);
+    return run;
+  };
+  const weekAt = (p: Plan, index: number): Week => {
+    const w = p.weeks.find((x) => x.index === index);
+    if (!w) throw new Error(`no week ${index}`);
+    return w;
+  };
+  const before = (p: Plan, from: IsoDate): Session[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.date < from);
+  const scaled = (p: Plan, date: IsoDate, factor: number) =>
+    expect(
+      Math.abs(runOn(p, date).estimatedDurationS - factor * runOn(plan, date).estimatedDurationS),
+    ).toBeLessThan(150);
+
+  it('after 10 days off, eases every run of the first 7 days to 70% and keeps hard runs at 85% after', () => {
+    // From Wed 01-06: days 1-7 run to Tue 01-12, days 8-14 to Tue 01-19
+    const from = '2027-01-06';
+    const proposed = applyRealign(plan, { from, daysOff: 10 });
+    expect(before(proposed, from)).toEqual(before(plan, from));
+    for (const date of ['2027-01-07', '2027-01-09', '2027-01-11', '2027-01-12']) {
+      expect(runOn(proposed, date).quality).toBe(false);
+      expect(runOn(proposed, date).why).toContainEqual({
+        code: 'RETURN',
+        params: { week: date < '2027-01-11' ? 7 : 8 },
+      });
+      scaled(proposed, date, 0.7);
+    }
+    expect(runOn(proposed, '2027-01-14')).toEqual(runOn(plan, '2027-01-14'));
+    scaled(proposed, '2027-01-16', 0.85);
+    expect(weekAt(proposed, 7).adjustment).toBe('return');
+    expect(weekAt(proposed, 8).adjustment).toBe('return');
+    expect(weekAt(proposed, 9)).toEqual(weekAt(plan, 9));
+    const strength = sessionsOn(proposed, '2027-01-07').find(
+      (s): s is StrengthSession => s.kind === 'strength',
+    );
+    expect([strength?.type, strength?.intensity]).toEqual(['core', 'light']);
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('after 6 days off, scales one week to 80% and eases hard runs on the first two days only', () => {
+    // From Fri 12-25: the tempo on Sat 12-26 is day 2, the intervals on Thu 12-31 day 7
+    const from = '2026-12-25';
+    const proposed = applyRealign(plan, { from, daysOff: 6 });
+    expect(before(proposed, from)).toEqual(before(plan, from));
+    expect(runOn(proposed, '2026-12-26').templateId).toBe('easy');
+    for (const date of ['2026-12-26', '2026-12-28', '2026-12-29']) scaled(proposed, date, 0.8);
+    expect(runOn(proposed, '2026-12-31')).toEqual(runOn(plan, '2026-12-31'));
+    expect(sessionsOn(proposed, '2027-01-02')).toEqual(sessionsOn(plan, '2027-01-02'));
+    expect([5, 6].map((i) => weekAt(proposed, i).adjustment)).toEqual(['return', 'return']);
+    expect(weekAt(proposed, 7)).toEqual(weekAt(plan, 7));
+  });
+
+  it('changes only the days `within` accepts', () => {
+    const proposed = applyRealign(
+      plan,
+      { from: '2027-01-06', daysOff: 10 },
+      (d) => d >= '2027-01-11',
+    );
+    expect(weekAt(proposed, 7)).toEqual(weekAt(plan, 7));
+    expect(weekAt(proposed, 8).adjustment).toBe('return');
+  });
+
+  it('reaches to the last ramp day', () => {
+    expect(realignReach(plan, { from: '2027-01-06', daysOff: 10 })).toBe('2027-01-19');
+    expect(realignReach(plan, { from: '2026-12-25', daysOff: 6 })).toBe('2026-12-31');
   });
 });
