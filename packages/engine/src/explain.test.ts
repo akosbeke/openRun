@@ -66,7 +66,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TUNE_UP_BEFORE: { code: 'TUNE_UP_BEFORE', params: { week: 5 } },
   TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week: 6 } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
-  REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14 } },
+  REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
 };
 
 describe('explain', () => {
@@ -144,8 +144,17 @@ describe('explain', () => {
     expect(explain(SAMPLES.REALIGN_LATE)).toBe(
       'This leaves little time before race day. Consider a slower goal time.',
     );
-    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29 } })).toBe(
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: true } })).toBe(
       'After this long off, the plan may need rethinking. Consider a slower goal time.',
+    );
+  });
+
+  it('words the late return warning without a goal time as an expectation', () => {
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 14, goal: false } })).toBe(
+      'This leaves little time before race day. Expect a slower race than planned.',
+    );
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: false } })).toBe(
+      'After this long off, the plan may need rethinking. Expect a slower race than planned.',
     );
   });
 

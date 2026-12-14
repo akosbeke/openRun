@@ -32,7 +32,6 @@ function late(
   record: { readonly from: IsoDate; readonly daysOff: number },
   days: number,
 ): boolean {
-  if (plan.request.kind !== 'race') return false;
   if (days >= REALIGN_LATE_DAYS_OFF) return true;
   const taper = plan.weeks.find((w) => w.phase === 'taper');
   return taper !== undefined && realignReach(plan, record) >= taper.startDate;
@@ -58,12 +57,12 @@ export function easeBackIn(plan: Plan, today: IsoDate): Proposal {
     ...applyRealign(plan, record),
     adjustments: [...(plan.adjustments ?? []), record],
   });
-  return late(plan, record, days)
-    ? {
-        ...proposal,
-        warnings: [...proposal.warnings, { code: 'REALIGN_LATE', params: { daysOff: days } }],
-      }
-    : proposal;
+  if (plan.request.kind !== 'race' || !late(plan, record, days)) return proposal;
+  const goal = plan.request.race.goalTimeS !== undefined;
+  return {
+    ...proposal,
+    warnings: [...proposal.warnings, { code: 'REALIGN_LATE', params: { daysOff: days, goal } }],
+  };
 }
 
 // Missed runs in the window, oldest first; below the count, a fully missed week that ended in the

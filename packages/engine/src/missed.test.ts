@@ -23,7 +23,10 @@ const doneOn = (p: Plan, date: IsoDate): Plan => {
   );
 };
 
-const late = (daysOff: number) => ({ code: 'REALIGN_LATE', params: { daysOff } });
+const late = (daysOff: number, goal = false) => ({
+  code: 'REALIGN_LATE',
+  params: { daysOff, goal },
+});
 
 describe('daysOff', () => {
   const march = (p: Plan): Plan => ({
@@ -82,6 +85,15 @@ describe('easeBackIn', () => {
       daysOff: 28,
     });
     expect(warnings).toContainEqual(late(40));
+  });
+
+  it('says whether the race plan has a goal time', () => {
+    const request = benchmarkRequest();
+    if (request.kind !== 'race') throw new Error('expected a race request');
+    const withGoal = generatePlan({ ...request, race: { ...request.race, goalTimeS: 3000 } });
+    expect(easeBackIn(doneOn(withGoal, '2026-12-14'), '2026-12-29').warnings).toContainEqual(
+      late(14, true),
+    );
   });
 
   it('never warns on a base plan', () => {

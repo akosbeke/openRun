@@ -1,5 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { logFor, logSession, moveSession, pacedReps, watchSchedule } from '@openrun/engine';
+import {
+  logFor,
+  logSession,
+  moveSession,
+  pacedReps,
+  setGoalTime,
+  watchSchedule,
+} from '@openrun/engine';
 import type { Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
@@ -742,16 +749,36 @@ describe('App', () => {
     ]);
   });
 
-  it('a late ease back in links its preview to Update race time', async () => {
+  it('a late ease back in with a goal time links its preview to Change goal time', async () => {
     // Nothing done since the plan started on 23 Nov: 19 days off
+    const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
+    saveChain(writeStorage, newChainState(withGoal));
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    expect(
+      within(preview).getByText(
+        'This leaves little time before race day. Consider a slower goal time.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Change goal time' }));
+    expect(screen.queryByRole('dialog', { name: 'Proposed change' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
+  });
+
+  it('a late ease back in without a goal time expects a slower race', async () => {
     storeFixture('benchmark');
     render(<App />);
     await dateLabel('Fri 11 Dec 2026');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
-    fireEvent.click(within(preview).getByRole('button', { name: 'Update race time' }));
-    expect(screen.queryByRole('dialog', { name: 'Proposed change' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Update race time' })).toBeTruthy();
+    expect(
+      within(preview).getByText(
+        'This leaves little time before race day. Expect a slower race than planned.',
+      ),
+    ).toBeTruthy();
+    expect(within(preview).queryByRole('button', { name: 'Change goal time' })).toBeNull();
   });
 
   it('undo rebuilds the follower', async () => {

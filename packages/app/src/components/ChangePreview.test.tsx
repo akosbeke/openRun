@@ -93,30 +93,41 @@ describe('ChangePreview', () => {
   });
 
   describe('after easing back in late', () => {
-    const late: Reason = { code: 'REALIGN_LATE', params: { daysOff: 20 } };
-    const proposal = { ...swap(), warnings: [late] };
-    const update = { name: 'Update race time' };
-
-    it('links the warning to Update race time', () => {
-      const onUpdateRaceTime = vi.fn();
+    const late = (goal: boolean): Reason => ({
+      code: 'REALIGN_LATE',
+      params: { daysOff: 20, goal },
+    });
+    const withWarning = (goal: boolean) => ({ ...swap(), warnings: [late(goal)] });
+    const change = { name: 'Change goal time' };
+    const showLate = (goal: boolean, onChangeGoalTime = vi.fn()) =>
       render(
         <ChangePreview
-          proposal={proposal}
+          proposal={withWarning(goal)}
           label="Ease back in"
           onApply={vi.fn()}
           onCancel={vi.fn()}
-          onUpdateRaceTime={onUpdateRaceTime}
+          onChangeGoalTime={onChangeGoalTime}
         />,
       );
-      expect(screen.getByText(explain(late))).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', update));
-      expect(onUpdateRaceTime).toHaveBeenCalledOnce();
+
+    it('links the warning to Change goal time when the plan has a goal', () => {
+      const onChangeGoalTime = vi.fn();
+      showLate(true, onChangeGoalTime);
+      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', change));
+      expect(onChangeGoalTime).toHaveBeenCalledOnce();
+    });
+
+    it('offers no link when the plan has no goal', () => {
+      showLate(false);
+      expect(screen.getByText(explain(late(false)))).toBeTruthy();
+      expect(screen.queryByRole('button', change)).toBeNull();
     });
 
     it('offers no link without a handler', () => {
-      show(proposal);
-      expect(screen.getByText(explain(late))).toBeTruthy();
-      expect(screen.queryByRole('button', update)).toBeNull();
+      show(withWarning(true));
+      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      expect(screen.queryByRole('button', change)).toBeNull();
     });
 
     it('offers no link for other warnings', () => {
@@ -126,10 +137,10 @@ describe('ChangePreview', () => {
           label="Move leg day"
           onApply={vi.fn()}
           onCancel={vi.fn()}
-          onUpdateRaceTime={vi.fn()}
+          onChangeGoalTime={vi.fn()}
         />,
       );
-      expect(screen.queryByRole('button', update)).toBeNull();
+      expect(screen.queryByRole('button', change)).toBeNull();
     });
   });
 
