@@ -15,7 +15,7 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
 
-const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY) => {
+const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?: IsoDate) => {
   const session = findSession(plan, id);
   if (session?.kind !== 'run' && session?.kind !== 'strength') {
     throw new Error(`expected a run or strength session ${id}`);
@@ -28,6 +28,7 @@ const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY) => {
       plan={plan}
       session={session}
       today={today}
+      {...(until !== undefined && { until })}
       propose={propose}
       onMoved={onMoved}
       onClose={onClose}
@@ -58,6 +59,11 @@ describe('MoveSheet', () => {
       'Sunday 13 Dec',
     ]);
     expect(enabled()).toEqual(['Friday 11 Dec', 'Sunday 13 Dec']);
+  });
+
+  it('disables the days after the plan’s last day, where its follower takes over', () => {
+    show('2026-12-12-run-1', benchmark, TODAY, '2026-12-12');
+    expect(enabled()).toEqual(['Friday 11 Dec']);
   });
 
   it('shows what is on each day, or rest', () => {

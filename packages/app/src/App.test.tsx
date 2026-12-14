@@ -1175,6 +1175,20 @@ describe('App', () => {
     ]);
   });
 
+  it('lining up a plan on easy running drops treadmill choices on base days it takes over', async () => {
+    vi.setSystemTime(new Date('2026-12-21T12:00:00'));
+    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    // The lined-up plan runs on Mondays too, so its first Monday has the base session's id
+    localStorage.setItem(INDOOR_KEY, JSON.stringify(['2026-12-21-run-1', '2026-12-28-run-1']));
+    storeDraft({ ...completeDraft('next'), startDate: '2026-12-24' });
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/plan/));
+    expect(storedChain().next?.plan.weeks[1]?.sessions[0]?.id).toBe('2026-12-28-run-1');
+    expect(JSON.parse(localStorage.getItem(INDOOR_KEY) ?? 'null')).toEqual(['2026-12-21-run-1']);
+  });
+
   it('a run logged today on easy running stays on the base after lining up a plan', async () => {
     const base = fixturePlans.baseOpenEnded;
     const run = base.weeks
@@ -1473,6 +1487,34 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
     expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
+  });
+
+  it('a move on easy running stays before the day a lined-up plan takes over, and the plan still follows', async () => {
+    vi.setSystemTime(new Date('2026-12-21T12:00:00'));
+    const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
+    const lined = draftToRequest({ ...completeDraft('next'), startDate: '2026-12-24' });
+    saveChain(writeStorage, lineUp(rebuildNext(base), lined, '2026-12-21'));
+    window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    const sheet = screen.getByRole('dialog', { name: 'Move to another day' });
+    const offered = within(sheet)
+      .getAllByRole('button')
+      .filter((b) => b.className === 'adjust-option' && !(b as HTMLButtonElement).disabled)
+      .map((b) => b.querySelector('.adjust-option-title')?.textContent);
+    expect(offered).toEqual(['Tuesday 22 Dec', 'Wednesday 23 Dec']);
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Wednesday/ }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain & {
+      nextError?: string;
+    };
+    expect(stored.plan.weeks[1]?.sessions.find((s) => s.date === '2026-12-23')).toMatchObject({
+      movedFrom: '2026-12-21',
+    });
+    expect(stored.nextError).toBeUndefined();
+    expect(stored.next?.plan.request.startDate).toBe('2026-12-24');
   });
 
   it('says when an applied change could not be saved, until the next save succeeds', async () => {

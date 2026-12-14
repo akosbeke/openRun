@@ -1,3 +1,4 @@
+import { chainEnd } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { findSession } from '../dates';
 import type { PlanStorage } from '../planStore';
@@ -26,5 +27,16 @@ export function pruneIndoor(ids: readonly string[], plan: Plan, today: IsoDate):
   return ids.filter((id) => {
     const session = findSession(plan, id);
     return session !== undefined && session.date >= today;
+  });
+}
+
+// A choice on a session of `current` after `next` takes over would apply to the follower's session
+// of the same id
+export function pruneTakenOver(ids: readonly string[], current: Plan, next?: Plan): string[] {
+  if (next === undefined) return [...ids];
+  const end = chainEnd(current, next);
+  return ids.filter((id) => {
+    const session = findSession(current, id);
+    return session === undefined || session.date <= end;
   });
 }

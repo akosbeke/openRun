@@ -95,13 +95,22 @@ type Indoor = {
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
-type MoveProps = { plan: Plan; date: IsoDate; today: IsoDate; propose: Propose; go: Go };
+// until: the plan's last day in its chain
+type MoveProps = {
+  plan: Plan;
+  date: IsoDate;
+  today: IsoDate;
+  until?: IsoDate;
+  propose: Propose;
+  go: Go;
+};
 
 function Move({
   session,
   plan,
   date,
   today,
+  until,
   propose,
   go,
 }: MoveProps & { session: RunSession | StrengthSession }) {
@@ -118,6 +127,7 @@ function Move({
           plan={plan}
           session={session}
           today={today}
+          {...(until !== undefined && { until })}
           propose={propose}
           onMoved={(id) => go({ name: 'workout', id }, date)}
           onClose={() => setOpen(false)}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   InvalidRequestError,
+  chainEnd,
   checkRunRecord,
   distanceMetres,
   logFor,
@@ -52,7 +53,7 @@ import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
-import { loadIndoor, pruneIndoor, saveIndoor } from './lib/watch/indoor';
+import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Activity } from './screens/Activity';
 import { Picker } from './screens/Picker';
@@ -343,9 +344,16 @@ export function App() {
     });
     go({ name: 'setup', step: 'kind' }, date);
   };
-  // A plan lined up on an open-ended base takes over on its start day, at the next advance
+  // A plan lined up on an open-ended base takes over on its start day, at the next advance. The
+  // base sessions it takes over share their ids with its own, so their treadmill choices go
   const lineUpNext = (next: Loaded) => {
-    store(lineUp(currentChain(), next.request, localToday(new Date())));
+    const chain = lineUp(currentChain(), next.request, localToday(new Date()));
+    store(chain);
+    const kept = pruneTakenOver(indoor, chain.current.plan, chain.next?.plan);
+    if (kept.length !== indoor.length) {
+      if (!saveIndoor(writeStorage, kept)) setUnsaved(true);
+      setIndoor(kept);
+    }
     go({ name: 'plan' }, date);
   };
   // During the recovery the race plan is archived already, so the result also goes onto its entry
@@ -569,6 +577,7 @@ export function App() {
             date={date}
             id={route.id}
             today={today}
+            until={chainEnd(plan, loadedPlan.next?.plan)}
             propose={propose}
             go={go}
             update={(next) => saveLog(next, route.id)}
