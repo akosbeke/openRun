@@ -29,16 +29,9 @@ export type Archive = (entry: ArchivedPlan) => boolean;
 const NO_WEEK_LEFT = 'leaves no week of the plan to recalibrate';
 
 function withoutNext(state: ChainState): ChainState {
-  const { current, currentId, fallback, goalDismissed, lined, raceResult, raceId } = state;
-  return {
-    current,
-    currentId,
-    fallback,
-    goalDismissed,
-    ...(lined && { lined }),
-    ...(raceResult && { raceResult }),
-    ...(raceId !== undefined && { raceId }),
-  };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { next, nextError, ...rest } = state;
+  return rest;
 }
 
 // FNV-1a, enough to tell the plans of one runner apart
@@ -217,15 +210,9 @@ export function lineUp(state: ChainState, request: PlanRequest, today: IsoDate):
 }
 
 export function removeLined(state: ChainState): ChainState {
-  const { current, currentId, fallback, goalDismissed, raceResult, raceId } = state;
-  return rebuildNext({
-    current,
-    currentId,
-    fallback,
-    goalDismissed,
-    ...(raceResult && { raceResult }),
-    ...(raceId !== undefined && { raceId }),
-  });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { lined, ...rest } = state;
+  return rebuildNext(rest);
 }
 
 // On the recovery plan the result also recalibrates its paces from the Monday after `today`
