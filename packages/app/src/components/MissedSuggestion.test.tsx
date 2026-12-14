@@ -69,7 +69,7 @@ describe('MissedSuggestion', () => {
     const plan = doneUntil(twice, '2026-12-05');
     expect(missedSuggestion(plan, MON)?.fullWeek).toBe(true);
     show(plan);
-    expect(screen.getByText('You’ve missed last week’s runs.')).toBeTruthy();
+    expect(screen.getByText('You’ve missed a week of runs.')).toBeTruthy();
     expect(screen.getByText('Ease back in?')).toBeTruthy();
   });
 

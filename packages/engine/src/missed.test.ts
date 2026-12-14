@@ -169,6 +169,38 @@ describe('missedSuggestion', () => {
     });
   });
 
+  it('ignores a missed week the runner has since run past', () => {
+    const weekends = generatePlan({
+      ...benchmarkRequest(),
+      runner: {
+        ...benchmarkRequest().runner,
+        runsPerWeek: 2,
+        availableDays: ['sat', 'sun'],
+        longRunDay: 'sun',
+      },
+    } as PlanRequest);
+    // Missed Sat 12-05 and Sun 12-06, ran 12-12 and 12-13
+    const back = ['2026-11-28', '2026-11-29', '2026-12-12', '2026-12-13'].reduce(doneOn, weekends);
+    expect(missedSuggestion(back, '2026-12-19')).toBeUndefined();
+  });
+
+  it('ignores a missed week of a weekly runner who has run since', () => {
+    const weekly = generatePlan({
+      ...RUNNERS.baseOpenEnded,
+      startDate: '2026-11-23',
+      runner: {
+        ...RUNNERS.baseOpenEnded?.runner,
+        runsPerWeek: 1,
+        availableDays: ['mon'],
+        longRunDay: 'mon',
+      },
+    } as PlanRequest);
+    // Missed Mon 11-30, ran 11-23 and 12-07, then 12-14
+    const back = ['2026-11-23', '2026-12-07'].reduce(doneOn, weekly);
+    expect(missedSuggestion(back, '2026-12-13')).toBeUndefined();
+    expect(missedSuggestion(doneOn(back, '2026-12-14'), '2026-12-20')).toBeUndefined();
+  });
+
   it('counts skipped runs as missed', () => {
     const skipped = ['2026-12-08', '2026-12-10', '2026-12-12'].reduce(
       (p, date) => skipOn(p, date, 'noTime', today),

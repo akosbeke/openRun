@@ -12,14 +12,18 @@ import {
 } from './tables.js';
 import type { IsoDate, MissedSuggestion, Plan, Proposal, Session } from './types.js';
 
-// Days from the last done run up to and including yesterday; with none, from the plan's start
-export function daysOff(plan: Plan, today: IsoDate): number {
+// The newest done run's date; with none, the day before the plan starts
+function lastDone(plan: Plan): IsoDate {
   const first = plan.weeks[0]?.startDate;
   if (!first) throw new InvalidRequestError('plan', 'has no weeks');
-  const lastDone = (plan.log ?? [])
+  return (plan.log ?? [])
     .filter((l) => l.status === 'done')
     .reduce((last, l) => (l.date > last ? l.date : last), addDays(first, -1));
-  return daysBetween(lastDone, today) - 1;
+}
+
+// Days from the last done run up to and including yesterday; with none, from the plan's start
+export function daysOff(plan: Plan, today: IsoDate): number {
+  return daysBetween(lastDone(plan), today) - 1;
 }
 
 // Race plans warn when the gap is long or the ramp runs into the taper
@@ -63,16 +67,17 @@ export function easeBackIn(plan: Plan, today: IsoDate): Proposal {
 }
 
 // Missed runs in the window, oldest first; below the count, a fully missed week that ended in the
-// window sets it off and its runs join them
+// window, with no run done since it started, sets it off and its runs join them
 function missedRuns(plan: Plan, today: IsoDate): { runs: Session[]; fullWeek: boolean } {
   const done = new Set((plan.log ?? []).filter((l) => l.status === 'done').map((l) => l.sessionId));
   const missed = (s: Session) => s.kind === 'run' && s.date < today && !done.has(s.id);
   const from = addDays(today, -MISSED_WINDOW_DAYS);
+  const back = lastDone(plan);
   const inWindow = plan.weeks.flatMap((w) => w.sessions).filter((s) => missed(s) && s.date >= from);
   const week = plan.weeks
     .filter((w) => {
       const end = addDays(mondayOf(w.startDate), 6);
-      return from <= end && end < today;
+      return from <= end && end < today && w.startDate > back;
     })
     .map((w) => w.sessions.filter((s) => s.kind === 'run'))
     .find((runs) => runs.length > 0 && runs.every(missed));

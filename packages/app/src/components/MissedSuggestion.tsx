@@ -18,7 +18,7 @@ export const MissedSuggestion: FC<{
     <section className="pace-suggestion">
       <p className="body">
         {fullWeek
-          ? 'You’ve missed last week’s runs.'
+          ? 'You’ve missed a week of runs.'
           : `You’ve missed ${missed} runs since ${formatDate(since, 'weekday')} ${formatDate(since, 'short')}.`}
       </p>
       <p className="body">Ease back in?</p>
