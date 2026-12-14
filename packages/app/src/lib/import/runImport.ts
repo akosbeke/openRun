@@ -2,6 +2,7 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   InvalidRequestError,
+  chainEnd,
   checkRunRecord,
   countsForPaceCheck,
   deepEqual,
@@ -36,8 +37,13 @@ import { readSent } from '../watch/sync';
 import { loadImportState, pruneImportState } from './importState';
 import type { ImportState } from './importState';
 
+export type Chain = { current: Plan; next?: Plan };
+
 export type PassResult = {
   plan: Plan;
+  // The follower, when the pass changed it
+  next?: Plan;
+  // Moves in the current plan; a move in the follower has no undo, as the follower has no history
   moved: { sessionId: string }[];
   notices: Notice[];
   handledWorkoutIds: string[];
@@ -154,9 +160,12 @@ function recordOf(
 const workoutRoute = (sessionId: string, date: IsoDate) =>
   toHash({ name: 'workout', id: sessionId }, date);
 
+type Key = keyof Chain;
+
 // Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
-// Saves nothing: the caller saves the result before it acknowledges the handled runs.
-export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promise<PassResult> {
+// A run is logged in the plan of the chain that holds its planned session. Saves nothing: the
+// caller saves the result before it acknowledges the handled runs.
+export async function importPass(deps: Deps, start: Chain, today: IsoDate): Promise<PassResult> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
     console.warn(
@@ -166,7 +175,19 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   const stored = loadImportState(deps.storage);
   let fromWatch = [...stored.fromWatch];
   const treadmill = [...stored.treadmill];
-  let plan = start;
+  const plans: Chain = { ...start };
+  const planOf = (key: Key): Plan => {
+    const held = plans[key];
+    if (held === undefined) throw new ImportInvariantError(`No ${key} plan in the import`);
+    return held;
+  };
+  // The current plan's sessions after its chain end give way to the follower, as on the watch
+  const end = start.next && chainEnd(start.current, start.next);
+  const holderOf = (planned: string): Key | undefined => {
+    const session = runByPlannedId(plans.current, planned);
+    if (session !== undefined && (end === undefined || session.date <= end)) return 'current';
+    return plans.next && runByPlannedId(plans.next, planned) ? 'next' : undefined;
+  };
   const moved: PassResult['moved'] = [];
   const handledWorkoutIds: string[] = [];
   const handledPlanIds = new Set<string>();
@@ -177,8 +198,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     if (made !== undefined) records.push(made);
     return made !== undefined;
   };
-  const imported: { sessionId: string; date: IsoDate }[] = [];
-  const newTreadmill: { sessionId: string; date: IsoDate }[] = [];
+  const imported: { key: Key; sessionId: string; date: IsoDate }[] = [];
+  const newTreadmill: { key: Key; sessionId: string; date: IsoDate }[] = [];
   // Runs the pass could not log, by workout id, with the day they were run
   const unlogged: { workoutId: string; date: IsoDate }[] = [];
   // Sessions logged or re-logged in this pass, in order
@@ -224,6 +245,14 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     for (const [planId, other] of Object.entries(sent)) {
       if (other.plannedId === entry.plannedId) handledPlanIds.add(planId);
     }
+    const key = holderOf(entry.plannedId);
+    // No plan of the chain holds the session any more
+    if (key === undefined) {
+      unlogged.push({ workoutId: run.workoutId, date });
+      record(run, date);
+      continue;
+    }
+    let plan = planOf(key);
     let result: RunImport;
     try {
       result = importRun(
@@ -279,7 +308,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (!record(run, date, plannedSnapshot(runAt(plan, sessionId), logOf(plan, sessionId)))) {
         plan = unlinkRun(plan, run.workoutId);
       }
-      if (result.movedFrom !== undefined) moved.push({ sessionId });
+      if (result.movedFrom !== undefined && key === 'current') moved.push({ sessionId });
       const planned = plannedId(runAt(plan, sessionId));
       fromWatch = fromWatch.filter((f) => f.plannedId !== planned);
       fromWatch.push({
@@ -288,7 +317,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
         date,
         entry: logOf(plan, sessionId),
       });
-      imported.push({ sessionId, date });
+      imported.push({ key, sessionId, date });
       logged.push(sessionId);
     } else if (result.kind === 'treadmill') {
       const session = runAt(plan, result.sessionId);
@@ -302,9 +331,10 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
           workoutId: run.workoutId,
           ...(run.effort !== undefined && { effort: run.effort }),
         });
-        newTreadmill.push({ sessionId: result.sessionId, date: result.date });
+        newTreadmill.push({ key, sessionId: result.sessionId, date: result.date });
       }
     }
+    plans[key] = plan;
   }
 
   const treadmillIds = treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId]));
@@ -318,6 +348,9 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };
     }
     fromWatch = fromWatch.flatMap((item) => {
+      const key = holderOf(item.plannedId);
+      if (key === undefined) return [];
+      const plan = planOf(key);
       const session = runByPlannedId(plan, item.plannedId);
       const log = session && logFor(plan, session.id);
       // The runner changed or removed the log the import wrote: the Watch no longer owns it.
@@ -330,21 +363,26 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       if (rating === undefined || rating === log.effort) return [item];
       try {
         // Undo can leave the log of a run done early on its later planned day
-        plan = logSession(plan, { ...log, effort: rating }, log.date > today ? log.date : today);
+        plans[key] = logSession(
+          plan,
+          { ...log, effort: rating },
+          log.date > today ? log.date : today,
+        );
       } catch (e) {
         if (!(e instanceof InvalidRequestError)) throw e;
         console.warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);
         return [item];
       }
       logged.push(session.id);
-      return [{ ...item, entry: logOf(plan, session.id) }];
+      return [{ ...item, entry: logOf(planOf(key), session.id) }];
     });
   }
 
   const notices = new Map<string, Notice>();
   const notice = (sessionId: string, title: string, body: string, route: string) =>
     notices.set(sessionId, { id: `run-${sessionId}`, title, body, route });
-  for (const { sessionId, date } of imported) {
+  for (const { key, sessionId, date } of imported) {
+    const plan = planOf(key);
     const session = runAt(plan, sessionId);
     if (countsForPaceCheck(session) && logFor(plan, sessionId)?.effort === undefined) {
       notice(
@@ -355,11 +393,11 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       );
     }
   }
-  for (const { sessionId, date } of newTreadmill) {
+  for (const { key, sessionId, date } of newTreadmill) {
     notice(
       sessionId,
       'Log your treadmill run',
-      `Add the speeds you ran for ${runAt(plan, sessionId).name}.`,
+      `Add the speeds you ran for ${runAt(planOf(key), sessionId).name}.`,
       workoutRoute(sessionId, date),
     );
   }
@@ -371,8 +409,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
       route: toHash({ name: 'plan' }, date),
     });
   }
-  const before = paceCheck(start, today)?.suggestion;
-  const after = paceCheck(plan, today)?.suggestion;
+  const before = paceCheck(start.current, today)?.suggestion;
+  const after = paceCheck(plans.current, today)?.suggestion;
   const last = logged.at(-1);
   if (last !== undefined && after !== undefined && after.direction !== before?.direction) {
     notice(
@@ -384,7 +422,8 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
   }
 
   return {
-    plan,
+    plan: plans.current,
+    ...(plans.next !== start.next && { next: plans.next }),
     moved,
     notices: [...notices.values()],
     handledWorkoutIds,
@@ -392,6 +431,7 @@ export async function importPass(deps: Deps, start: Plan, today: IsoDate): Promi
     records,
     waiting,
     failed,
-    state: pruneImportState({ fromWatch, treadmill }, plan, today),
+    // A follower's items stay until it is current: an item whose session is not found is kept
+    state: pruneImportState({ fromWatch, treadmill }, plans.current, today),
   };
 }

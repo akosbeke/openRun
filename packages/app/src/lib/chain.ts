@@ -2,6 +2,7 @@ import {
   EngineError,
   InvalidRequestError,
   carryLog,
+  carryLogByPlan,
   chainEnd,
   checkChain,
   extendIfDue,
@@ -66,13 +67,16 @@ function followerRequest(state: ChainState): PlanRequest {
   return followOn(current.plan, { ...opts, raceResult });
 }
 
-// An open-ended base has no follower until the runner lines one up
+// An open-ended base has no follower until the runner lines one up. Runs already logged in the
+// follower, such as a run imported on its first day, move to the rebuilt one by planned id
 export function rebuildNext(state: ChainState): ChainState {
   const rest = withoutNext(state);
   const { current, lined } = state;
   if (lined === undefined && isOpenEndedBase(current.plan)) return rest;
   try {
-    const plan = generatePlan(followerRequest(state));
+    const built = generatePlan(followerRequest(state));
+    const old = state.next?.plan;
+    const plan = old?.log?.length ? carryLogByPlan(built, old) : built;
     checkChain(current.plan, plan);
     // A race plan is always followed by its recovery; the lined-up plan waits behind it
     const isLined = lined !== undefined && current.plan.request.kind !== 'race';
@@ -220,6 +224,12 @@ export function dismissGoal(state: ChainState): ChainState {
 
 export function withCurrent(state: ChainState, current: PlanState): ChainState {
   return rebuildNext({ ...state, current });
+}
+
+// Stores a follower changed in place, such as by a run import, without building it again
+export function withNext(state: ChainState, plan: Plan): ChainState {
+  if (state.next === undefined) throw new Error('The chain has no follower to change');
+  return { ...state, next: { ...state.next, plan } };
 }
 
 // Where a lined-up plan starts: after the recovery for a race plan; undefined on an open-ended base,

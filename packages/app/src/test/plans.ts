@@ -1,6 +1,7 @@
 import {
   addTuneUp,
   countsForPaceCheck,
+  followOn,
   generatePlan,
   logSession,
   pacedReps,
@@ -12,6 +13,12 @@ import type { FixtureId } from '../lib/planSource';
 export const fixturePlans = Object.fromEntries(
   FIXTURES.map((f) => [f.id, generatePlan(f.request)]),
 ) as Record<FixtureId, Plan>;
+
+// The benchmark race plan and the recovery that follows it
+export const raceChain = (): { race: Plan; recovery: Plan } => {
+  const race = fixturePlans.benchmark;
+  return { race, recovery: generatePlan(followOn(race)) };
+};
 
 export const withTuneUp = (
   plan: Plan,

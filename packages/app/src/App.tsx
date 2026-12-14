@@ -12,7 +12,7 @@ import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { archivePlan } from './lib/archiveStore';
-import { advance, rebuildNext, replaceCurrent, withCurrent } from './lib/chain';
+import { advance, rebuildNext, replaceCurrent, withCurrent, withNext } from './lib/chain';
 import type { Archive } from './lib/chain';
 import { defaultDate, findSession, localToday } from './lib/dates';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
@@ -144,15 +144,22 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   const advanceRef = useRef(advanceChain);
   advanceRef.current = advanceChain;
 
-  // Logs finished watch runs; a move to the day the runner ran it can be undone
-  const saveImport = (plan: Plan, moved: PassResult['moved']): boolean => {
+  // Logs finished watch runs; a move to the day the runner ran it can be undone. A follower the
+  // import changed is stored as it is, as building it again would drop a move made in it
+  const saveImport = (plan: Plan, next: Plan | undefined, moved: PassResult['moved']): boolean => {
+    const chain = currentChain();
+    let changed = chain;
     const first = moved[0];
-    if (first === undefined) return change((current) => updatePlan(current, plan));
-    const session = findSession(plan, first.sessionId);
-    if (session?.kind !== 'run')
-      throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
-    const label = `Moved ${session.name} to the day you ran it`;
-    return change((current) => recordChange(current, plan, label, new Date()));
+    if (first !== undefined) {
+      const session = findSession(plan, first.sessionId);
+      if (session?.kind !== 'run')
+        throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
+      const label = `Moved ${session.name} to the day you ran it`;
+      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()));
+    } else if (plan !== chain.current.plan) {
+      changed = withCurrent(chain, updatePlan(chain.current, plan));
+    }
+    return store(next === undefined ? changed : withNext(changed, next));
   };
   const saveRunRecords = (records: readonly RunRecord[]): boolean => {
     if (!saveRuns(readWriteStorage, records)) return false;
@@ -180,6 +187,7 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
     active: importing,
   } = useRunImport({
     plan: loadedPlan?.current.plan,
+    next: loadedPlan?.next?.plan,
     enabled: !isWatchOff(),
     save: saveImport,
     runIds,
@@ -190,12 +198,14 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
-  const {
-    state: watch,
-    askPermission,
-    notNow,
-    turnOn,
-  } = useWatchSync(loadedPlan?.current.plan, indoor, skip);
+  const currentPlan = loadedPlan?.current.plan;
+  const nextPlan = loadedPlan?.next?.plan;
+  // The watch week runs on into the follower
+  const watchPlans = useMemo(
+    () => currentPlan && (nextPlan ? [currentPlan, nextPlan] : [currentPlan]),
+    [currentPlan, nextPlan],
+  );
+  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(watchPlans, indoor, skip);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 

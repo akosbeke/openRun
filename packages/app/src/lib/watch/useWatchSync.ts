@@ -37,8 +37,9 @@ const askReadBack = () =>
     },
   );
 
+// plans: the chain in order, the current plan first
 export function useWatchSync(
-  plan: Plan | undefined,
+  plans: readonly Plan[] | undefined,
   indoor: readonly string[],
   skip: readonly string[],
 ): { state: WatchState; askPermission(): Promise<void>; notNow(): void; turnOn(): void } {
@@ -50,8 +51,8 @@ export function useWatchSync(
     createWatchSync({ plugin: WatchScheduler, storage: readWriteStorage, now: () => new Date() }),
   );
   // A sync started by an older trigger still sends the newest plan
-  const latest = useRef({ plan, indoor, skip });
-  latest.current = { plan, indoor, skip };
+  const latest = useRef({ plans, indoor, skip });
+  latest.current = { plans, indoor, skip };
 
   // Not now wins over a sync or status call that was already in flight
   const show = useCallback((next: WatchState) => {
@@ -83,9 +84,9 @@ export function useWatchSync(
         return show({ kind: 'denied' });
       }
       if (askReadBack) return show({ kind: 'needsPermission' });
-      const { plan, indoor, skip } = latest.current;
-      if (plan === undefined) return;
-      const result = await watch.sync(plan, localToday(new Date()), indoor, skip);
+      const { plans, indoor, skip } = latest.current;
+      if (plans === undefined) return;
+      const result = await watch.sync(plans, localToday(new Date()), indoor, skip);
       if (result) {
         saved.current = result;
         show({ kind: 'synced', result });
@@ -121,8 +122,8 @@ export function useWatchSync(
     if (native && isWatchOff()) setReadBack(false);
   }, [native]);
 
-  // Sync whenever the plan, the treadmill choice or the skipped sessions change
-  useEffect(() => check(), [check, plan, indoor, skip]);
+  // Sync whenever the plans, the treadmill choice or the skipped sessions change
+  useEffect(() => check(), [check, plans, indoor, skip]);
 
   useEffect(() => {
     const onVisible = () => {

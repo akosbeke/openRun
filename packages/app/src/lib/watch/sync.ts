@@ -1,4 +1,4 @@
-import { plannedId, watchSchedule } from '@openrun/engine';
+import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import type { PlanStorage } from '../planStore';
@@ -67,11 +67,22 @@ export function forgetSent(storage: Storage, planIds: readonly string[]): void {
   storage.setItem(SENT_KEY, JSON.stringify(Object.fromEntries(sent)));
 }
 
+// The session a workout was scheduled from; a plan's sessions after its chain end give way to the
+// plan that follows it, as in watchSchedule
+function scheduledSession(plans: readonly Plan[], sessionId: string) {
+  for (const [i, plan] of plans.entries()) {
+    const next = plans[i + 1];
+    const session = findSession(plan, sessionId);
+    if (session && (next === undefined || session.date <= chainEnd(plan, next))) return session;
+  }
+  return undefined;
+}
+
 // A workout started before its date still finishes after replaceAll removed it from the
 // watch, so entries stay until imported or IMPORT_KEEP_DAYS past their date
 function recordSent(
   storage: Storage,
-  plan: Plan,
+  plans: readonly Plan[],
   today: IsoDate,
   scheduled: readonly ScheduledWorkout[],
   workouts: readonly WatchWorkout[],
@@ -84,7 +95,7 @@ function recordSent(
   for (const { sessionId, planId } of scheduled) {
     const workout = workouts.find((w) => w.sessionId === sessionId);
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    const session = findSession(plan, sessionId);
+    const session = scheduledSession(plans, sessionId);
     if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
     sent[planId] = { plannedId: plannedId(session), workout };
   }
@@ -103,16 +114,16 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
   let waiting: Waiting | undefined;
 
   async function run(
-    plan: Plan,
+    plans: readonly Plan[],
     today: IsoDate,
     indoor: readonly string[],
     skip: readonly string[],
   ): Promise<SyncResult> {
-    const workouts = watchSchedule(plan, today, indoor).filter((w) => !skip.includes(w.sessionId));
+    const workouts = watchSchedule(plans, today, indoor).filter((w) => !skip.includes(w.sessionId));
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin.replaceAll({ workouts }).then(
       ({ scheduled }) => {
-        recordSent(storage, plan, today, scheduled, workouts);
+        recordSent(storage, plans, today, scheduled, workouts);
         return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
       },
       (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
@@ -134,14 +145,15 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
   }
 
   return {
-    // One sync at a time; of the requests that wait, only the newest runs
+    // One sync at a time; of the requests that wait, only the newest runs. plans: the chain in
+    // order, the current plan first
     sync(
-      plan: Plan,
+      plans: readonly Plan[],
       today: IsoDate,
       indoor: readonly string[],
       skip: readonly string[],
     ): Promise<SyncResult | undefined> {
-      const start = () => run(plan, today, indoor, skip);
+      const start = () => run(plans, today, indoor, skip);
       if (!busy) return drain(start);
       waiting?.resolve(undefined);
       return new Promise((resolve, reject) => (waiting = { start, resolve, reject }));

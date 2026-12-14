@@ -1,3 +1,4 @@
+import { chainEnd } from './chain.js';
 import { InvalidRequestError } from './errors.js';
 import { addDays } from './dates.js';
 import { logFor, plannedKph, stepPace } from './log.js';
@@ -81,18 +82,29 @@ export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout
   };
 }
 
+// The next WATCH_DAYS of every plan in a chain, in order; a plan's sessions after its chain end
+// give way to the plan that follows it
 export function watchSchedule(
-  plan: Plan,
+  plans: readonly Plan[],
   today: IsoDate,
   indoor: readonly string[],
 ): WatchWorkout[] {
   const last = addDays(isoDate(today, 'today'), WATCH_DAYS - 1);
-  return plan.weeks
-    .flatMap((w) => w.sessions)
-    .filter(
-      (s): s is RunSession =>
-        s.kind === 'run' && s.date >= today && s.date <= last && !logFor(plan, s.id),
-    )
+  return plans
+    .flatMap((plan, i) => {
+      const next = plans[i + 1];
+      const end = next ? chainEnd(plan, next) : last;
+      return plan.weeks
+        .flatMap((w) => w.sessions)
+        .filter(
+          (s): s is RunSession =>
+            s.kind === 'run' &&
+            s.date >= today &&
+            s.date <= last &&
+            s.date <= end &&
+            !logFor(plan, s.id),
+        );
+    })
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((s) => watchWorkout(s, indoor.includes(s.id) ? 'treadmill' : 'outdoor'));
 }

@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { fixturePlans } from '../../test/plans';
+import { addDays } from '../dates';
+import { fixturePlans, raceChain } from '../../test/plans';
 import { SYNC_KEY } from './sync';
 import { useWatchSync } from './useWatchSync';
 
@@ -21,7 +22,8 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
 });
 
-const plan = fixturePlans.benchmark;
+// App keeps the chain in state, so its identity only changes with its content
+const plans = [fixturePlans.benchmark];
 // App keeps the list in state, so its identity only changes with its content
 const NONE: readonly string[] = [];
 const allowed: WatchStatus = { supported: true, authorization: 'authorized' };
@@ -50,8 +52,20 @@ afterEach(() => {
 });
 
 describe('useWatchSync', () => {
+  it('sends the workouts of the plan that follows within the week', async () => {
+    const { race, recovery } = raceChain();
+    const first = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (first === undefined) throw new Error('recovery has no run');
+    vi.setSystemTime(new Date(`${addDays(first.date, -2)}T12:00:00`));
+    const chain = [race, recovery];
+    const { result } = renderHook(() => useWatchSync(chain, NONE, NONE));
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    const sent = plugin.replaceAll.mock.calls[0]?.[0] as { workouts: { sessionId: string }[] };
+    expect(sent.workouts.map((w) => w.sessionId)).toContain(first.id);
+  });
+
   it('syncs the plan when scheduling is allowed', async () => {
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
   });
@@ -59,7 +73,7 @@ describe('useWatchSync', () => {
   it('asks for permission first and syncs once it is granted', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
     plugin.requestAuthorization.mockResolvedValue(allowed);
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     await act(() => result.current.askPermission());
@@ -69,7 +83,7 @@ describe('useWatchSync', () => {
   it('asks for workouts and run read-back in one sheet', async () => {
     runImport.status.mockResolvedValue({ available: true, asked: false });
     plugin.requestAuthorization.mockResolvedValue(allowed);
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     runImport.status.mockResolvedValue({ available: true, asked: true });
@@ -87,20 +101,20 @@ describe('useWatchSync', () => {
 
   it('syncs without asking for read-back where health data is unavailable', async () => {
     runImport.status.mockResolvedValue({ available: false, asked: false });
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
   });
 
   it.each(['denied', 'restricted'] as const)('shows %s permission as denied', async (a) => {
     plugin.status.mockResolvedValue(status(a));
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
   it('remembers Not now until the watch is turned on again', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
-    const first = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(first.result.current.state.kind).toBe('needsPermission'));
     act(() => first.result.current.notNow());
     expect(first.result.current.state).toEqual({ kind: 'off' });
@@ -109,7 +123,7 @@ describe('useWatchSync', () => {
     plugin.status.mockClear();
     runImport.setEnabled.mockClear();
 
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     expect(result.current.state).toEqual({ kind: 'off' });
     expect(plugin.status).not.toHaveBeenCalled();
     // The native side imports unless told otherwise
@@ -120,7 +134,7 @@ describe('useWatchSync', () => {
   });
 
   it('syncs again when the treadmill choice changes or the app comes back', async () => {
-    const { result, rerender } = renderHook(({ indoor }) => useWatchSync(plan, indoor, NONE), {
+    const { result, rerender } = renderHook(({ indoor }) => useWatchSync(plans, indoor, NONE), {
       initialProps: { indoor: NONE },
     });
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
@@ -133,7 +147,7 @@ describe('useWatchSync', () => {
 
   it('never asks for permission on a device that cannot schedule workouts', async () => {
     plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({
         kind: 'synced',
@@ -150,7 +164,7 @@ describe('useWatchSync', () => {
   it('stores the unsupported result once however often it checks', async () => {
     plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
     const setItem = vi.spyOn(localStorage, 'setItem');
-    renderHook(() => useWatchSync(plan, NONE, NONE));
+    renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(2));
@@ -161,7 +175,7 @@ describe('useWatchSync', () => {
   it('shows a sync that throws as failed and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
     );
@@ -178,7 +192,7 @@ describe('useWatchSync', () => {
       await held;
       return { scheduled: [] };
     });
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
     act(() => result.current.notNow());
     release();
@@ -189,7 +203,7 @@ describe('useWatchSync', () => {
 
   it('records a status failure instead of throwing', async () => {
     plugin.status.mockRejectedValue(Object.assign(new Error('no'), { code: 'unsupported' }));
-    const { result } = renderHook(() => useWatchSync(plan, NONE, NONE));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({
         kind: 'synced',

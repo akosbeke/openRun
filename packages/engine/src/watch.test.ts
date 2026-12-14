@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { chainEnd, followOn } from './chain.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import { addDays } from './dates.js';
 import { generatePlan } from './generate.js';
 import { pacedReps, plannedKph, plannedSteps, stepPace } from './log.js';
@@ -185,7 +187,7 @@ describe('watchSchedule', () => {
     log,
   });
   const ids = (p: Plan, indoor: string[] = []): string[] =>
-    watchSchedule(p, today, indoor).map((w) => w.sessionId);
+    watchSchedule([p], today, indoor).map((w) => w.sessionId);
 
   it('schedules run sessions from today through six days ahead', () => {
     const p = planOf([on(6, 'd6'), on(-1, 'yesterday'), on(7, 'd7'), on(0, 'd0'), on(3, 'd3')]);
@@ -209,7 +211,7 @@ describe('watchSchedule', () => {
   });
 
   it('sends sessions in the indoor list as treadmill workouts', () => {
-    const w = watchSchedule(planOf([on(0, 'a'), on(1, 'b')]), today, ['b']);
+    const w = watchSchedule([planOf([on(0, 'a'), on(1, 'b')])], today, ['b']);
     expect(w.map((x) => x.location)).toEqual(['outdoor', 'indoor']);
   });
 
@@ -218,6 +220,66 @@ describe('watchSchedule', () => {
   });
 
   it('rejects a malformed today', () => {
-    expect(() => watchSchedule(planOf([]), '2026-13-45', [])).toThrow(InvalidRequestError);
+    expect(() => watchSchedule([planOf([])], '2026-13-45', [])).toThrow(InvalidRequestError);
+  });
+
+  // A Wednesday race, so the recovery's first run falls in the watch week
+  const midweekRace = (): Plan => {
+    const req = benchmarkRequest();
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    return generatePlan({ ...req, race: { ...req.race, date: '2027-01-20' } });
+  };
+  const runsOf = (p: Plan): RunSession[] =>
+    p.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+
+  it('the watch week crosses into the follower', () => {
+    const race = midweekRace();
+    const recovery = generatePlan(followOn(race));
+    const raceDay = chainEnd(race);
+    const from = addDays(raceDay, -3);
+    const last = addDays(from, 6);
+    const inWeek = (s: RunSession, end: string) => s.date >= from && s.date <= end;
+    const expected = [
+      ...runsOf(race).filter((s) => inWeek(s, raceDay)),
+      ...runsOf(recovery).filter((s) => inWeek(s, last)),
+    ].map((s) => s.id);
+    expect(runsOf(recovery).some((s) => inWeek(s, last))).toBe(true);
+    expect(watchSchedule([race, recovery], from, []).map((w) => w.sessionId)).toEqual(expected);
+  });
+
+  it('a base followed by a lined-up plan sends no base session after the base ends', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const req = benchmarkRequest();
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    const start = addDays(base.request.startDate, 14);
+    const next = generatePlan({ ...req, startDate: start });
+    const end = chainEnd(base, next);
+    const from = addDays(end, -2);
+    const sent = watchSchedule([base, next], from, []);
+    const fromBase = new Set(
+      runsOf(base)
+        .filter((s) => s.date > end)
+        .map((s) => s.id),
+    );
+    expect(fromBase.size).toBeGreaterThan(0);
+    expect(sent.some((w) => w.date > end)).toBe(true);
+    for (const w of sent) {
+      if (w.date > end) expect(runsOf(next).map((s) => s.id)).toContain(w.sessionId);
+    }
+    expect(sent.map((w) => w.date)).toEqual([...sent.map((w) => w.date)].sort());
+    expect(new Set(sent.map((w) => w.sessionId)).size).toBe(sent.length);
+  });
+
+  it('a session logged in the follower is not sent', () => {
+    const race = midweekRace();
+    const recovery = generatePlan(followOn(race));
+    const first = runsOf(recovery)[0] as RunSession;
+    const logged: Plan = {
+      ...recovery,
+      log: [{ sessionId: first.id, date: first.date, status: 'skipped' }],
+    };
+    const from = addDays(first.date, -1);
+    expect(watchSchedule([race, logged], from, []).map((w) => w.sessionId)).not.toContain(first.id);
+    expect(watchSchedule([race, recovery], from, []).map((w) => w.sessionId)).toContain(first.id);
   });
 });

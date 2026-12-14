@@ -46,7 +46,7 @@ vi.mock('@capacitor/core', async (importOriginal) => {
 });
 const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./lib/import/runImport', () => ({ importPass }));
-import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
+import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
 const ARCHIVE_FAILED_NOTICE =
@@ -190,8 +190,8 @@ describe('App', () => {
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: ['w1'],
@@ -239,8 +239,8 @@ describe('App', () => {
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
     runImport.deletedRuns.mockResolvedValue({ workoutIds: ['w1'], anchor: 'a1' });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: [],
@@ -293,8 +293,8 @@ describe('App', () => {
       records: [],
       state: { fromWatch: [], treadmill: [] },
     });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: [],
@@ -322,8 +322,8 @@ describe('App', () => {
       listeners.set(event, fn);
       return { remove: async () => undefined };
     });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: [],
@@ -343,7 +343,7 @@ describe('App', () => {
   it('does not send a treadmill run still waiting for its speeds to the watch', async () => {
     native.on = true;
     storeFixture('benchmark');
-    const [pending, other] = watchSchedule(fixturePlans.benchmark, '2026-12-11', []);
+    const [pending, other] = watchSchedule([fixturePlans.benchmark], '2026-12-11', []);
     if (!pending || !other) throw new Error('expected two workouts to send');
     localStorage.setItem(
       IMPORT_KEY,
@@ -358,8 +358,8 @@ describe('App', () => {
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: [],
@@ -640,6 +640,71 @@ describe('App', () => {
     await waitFor(() => expect(storedRequest()?.kind).toBe('recovery'));
     const [archived] = loadArchive(localStorage).entries;
     expect(archived && logFor(archived.plan, run.id)).toBeDefined();
+  });
+
+  it('sends the recovery workouts of the coming week to the watch on race day', async () => {
+    vi.setSystemTime(new Date('2027-01-24T12:00:00'));
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      records: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    render(<App />);
+    await waitFor(() => expect(watchPlugin.replaceAll).toHaveBeenCalled());
+    const { recovery } = raceChain();
+    const first = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (first === undefined) throw new Error('expected a recovery run');
+    const sent = watchPlugin.replaceAll.mock.calls.at(-1)?.[0] as {
+      workouts: { sessionId: string }[];
+    };
+    expect(sent.workouts.map((w) => w.sessionId)).toContain(first.id);
+  });
+
+  it('keeps a watch run logged in the recovery before the race plan ends', async () => {
+    vi.setSystemTime(new Date('2027-01-24T12:00:00'));
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    let logged: { id: string } | undefined;
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan; next: Plan }) => {
+      const run = start.next.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+      if (run === undefined) throw new Error('expected a recovery run');
+      logged = run;
+      const entry = { sessionId: run.id, date: run.date, status: 'done' as const };
+      return {
+        plan: start.current,
+        next: logSession(start.next, entry, run.date),
+        moved: [],
+        notices: [],
+        handledWorkoutIds: ['w1'],
+        handledPlanIds: [],
+        records: [],
+        state: { fromWatch: [], treadmill: [] },
+      };
+    });
+    render(<App />);
+    await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
+    const stored = storedChain();
+    expect(stored.plan.request.kind).toBe('race');
+    expect(logFor(stored.next?.plan as Plan, logged?.id ?? '')).toMatchObject({ status: 'done' });
+    expect(stored.history).toEqual([]);
   });
 
   it('an Adjust change rebuilds the recovery that follows the race', async () => {
@@ -1226,8 +1291,8 @@ describe('App run screen', () => {
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-    importPass.mockImplementation(async (_deps: unknown, start: Plan) => ({
-      plan: start,
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
       moved: [],
       notices: [],
       handledWorkoutIds: [],

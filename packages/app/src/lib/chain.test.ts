@@ -1,4 +1,4 @@
-import { InvalidRequestError, extendPlan, generatePlan } from '@openrun/engine';
+import { InvalidRequestError, extendPlan, generatePlan, logFor, logSession } from '@openrun/engine';
 import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -15,9 +15,10 @@ import {
   replaceCurrent,
   setRaceResult,
   withCurrent,
+  withNext,
 } from './chain';
 import { addDays } from './dates';
-import { newChainState, recordChange } from './planStore';
+import { newChainState, recordChange, updatePlan } from './planStore';
 import type { ChainState } from './planStore';
 
 // The fresh base after a full one builds from a valid plan, so generation is made to fail
@@ -388,7 +389,49 @@ describe('withCurrent and dismissGoal', () => {
     expect(next.next?.plan.request.runner.runsPerWeek).toBe(3);
   });
 
+  it('a rebuilt follower keeps the runs logged in it', () => {
+    const state = withNext(chainOf(fixturePlans.benchmark), loggedFollower());
+    const run = firstRun(loggedFollower());
+    const changed = generatePlan({
+      ...fixturePlans.benchmark.request,
+      runner: { ...fixturePlans.benchmark.request.runner, runsPerWeek: 3 },
+    });
+    const next = withCurrent(state, updatePlan(state.current, changed));
+    expect(next.next?.plan).not.toBe(state.next?.plan);
+    expect(logFor(next.next?.plan as Plan, run.id)).toMatchObject({ status: 'done' });
+  });
+
   it('dismissing the goal card is kept on the chain', () => {
     expect(dismissGoal(chainOf(fixturePlans.baseOpenEnded)).goalDismissed).toBe(true);
+  });
+});
+
+const firstRun = (plan: Plan) => {
+  const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+  if (run === undefined) throw new Error('no run');
+  return run;
+};
+
+// The benchmark's recovery with its first run logged
+function loggedFollower(): Plan {
+  const plan = chainOf(fixturePlans.benchmark).next?.plan;
+  if (plan === undefined) throw new Error('no recovery');
+  const run = firstRun(plan);
+  return logSession(plan, { sessionId: run.id, date: run.date, status: 'done' }, run.date);
+}
+
+describe('withNext', () => {
+  it('stores the follower an import changed, keeping its id and the current plan', () => {
+    const state = chainOf(fixturePlans.benchmark);
+    const logged = loggedFollower();
+    const next = withNext(state, logged);
+    expect(next.next).toEqual({ ...state.next, plan: logged });
+    expect(next.current).toBe(state.current);
+  });
+
+  it('throws when the chain has no follower', () => {
+    expect(() => withNext(chainOf(fixturePlans.baseOpenEnded), loggedFollower())).toThrow(
+      'no follower',
+    );
   });
 });

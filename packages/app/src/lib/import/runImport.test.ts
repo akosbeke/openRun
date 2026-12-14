@@ -14,7 +14,7 @@ import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout } from '@openr
 import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
-import { fixturePlans } from '../../test/plans';
+import { fixturePlans, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
 import type { ImportState } from './importState';
@@ -94,7 +94,10 @@ const trackless = {
   track: [],
 };
 
-function setup(start: Plan = plan) {
+// next: the plan that follows `start`; today: the day the passes run
+function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) {
+  const today = opts.today ?? TODAY;
+  let follower = opts.next;
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
   let failed = 0;
@@ -161,14 +164,19 @@ function setup(start: Plan = plan) {
     },
     // Runs a pass and keeps what the app would save
     async pass() {
-      const result = await importPass({ plugin, storage }, current, TODAY);
+      const plans = { current, ...(follower && { next: follower }) };
+      const result = await importPass({ plugin, storage }, plans, today);
       current = result.plan;
+      if (result.next) follower = result.next;
       state = result.state;
       saveImportState(storage, result.state);
       return result;
     },
     get plan() {
       return current;
+    },
+    get next() {
+      return follower;
     },
     set plan(p: Plan) {
       current = p;
@@ -195,6 +203,63 @@ const fastLog = (s: RunSession): SessionLog => ({
 });
 const handLogged = (p: Plan, ...logs: SessionLog[]) =>
   logs.reduce((acc, l) => logSession(acc, l, TODAY), p);
+
+describe('importPass across a plan boundary', () => {
+  const { race, recovery } = raceChain();
+  const runsIn = (p: Plan) =>
+    p.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+  const followerFirst = runsIn(recovery)[0] as RunSession;
+  const raceDay = (race.request.kind === 'race' && race.request.race.date) || '';
+  const lastBeforeRace = runsIn(race).at(-1) as RunSession;
+
+  it("a run on the follower's first day is logged in the follower", async () => {
+    const t = setup(race, { next: recovery, today: followerFirst.date });
+    t.finds({ session: followerFirst, workoutId: 'w1' });
+    const result = await t.pass();
+    expect(result.plan).toBe(race);
+    expect(result.moved).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(logFor(result.next as Plan, followerFirst.id)).toMatchObject({
+      status: 'done',
+      runId: 'w1',
+    });
+    expect(result.records.map((r) => r.id)).toEqual(['w1']);
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged'))).toEqual([]);
+  });
+
+  it('a run on race day is logged in the race plan', async () => {
+    expect(lastBeforeRace.date < raceDay).toBe(true);
+    const t = setup(race, { next: recovery, today: raceDay });
+    t.finds({ session: lastBeforeRace, workoutId: 'w1', date: raceDay });
+    const result = await t.pass();
+    expect(result.next).toBeUndefined();
+    expect(logFor(result.plan, lastBeforeRace.id)).toMatchObject({ status: 'done', runId: 'w1' });
+    expect(result.notices.filter((n) => n.id.startsWith('unlogged'))).toEqual([]);
+  });
+
+  it('fills a later watch rating into a run logged in the follower', async () => {
+    const t = setup(race, { next: recovery, today: followerFirst.date });
+    t.finds({ session: followerFirst, workoutId: 'w1' });
+    await t.pass();
+    t.findNothing();
+    t.ratings.set('w1', 6);
+    const rated = await t.pass();
+    expect(logFor(rated.next as Plan, followerFirst.id)).toMatchObject({ effort: 6 });
+    expect(rated.state.fromWatch.map((f) => f.plannedId)).toEqual([followerFirst.id]);
+  });
+
+  it('keeps a follower treadmill run pending until its speeds are logged', async () => {
+    const t = setup(race, { next: recovery, today: followerFirst.date });
+    t.finds({
+      session: followerFirst,
+      workoutId: 'w1',
+      workout: watchWorkout(followerFirst, 'treadmill'),
+    });
+    const result = await t.pass();
+    expect(result.state.treadmill.map((x) => x.plannedId)).toEqual([followerFirst.id]);
+    expect(result.notices.map((n) => n.title)).toEqual(['Log your treadmill run']);
+  });
+});
 
 describe('importPass', () => {
   it('logs both runs of a swapped pair found in one pass on their own sessions', async () => {
@@ -342,7 +407,7 @@ describe('importPass', () => {
       storage: t.storage,
       now: () => new Date(),
     });
-    await watch.sync(plan, TODAY, [], []);
+    await watch.sync([plan], TODAY, [], []);
     expect(replaceAll).toHaveBeenCalledOnce();
 
     const next = await t.pass();

@@ -22,9 +22,11 @@ import type { PassResult } from './runImport';
 
 type Options = {
   plan: Plan | undefined;
+  // The plan that follows `plan`, where a run on its sessions is logged
+  next?: Plan | undefined;
   enabled: boolean;
-  // Reports whether the plan was kept
-  save: (plan: Plan, moved: PassResult['moved']) => boolean;
+  // Reports whether the plans were kept; next is the follower when the pass changed it
+  save: (plan: Plan, next: Plan | undefined, moved: PassResult['moved']) => boolean;
   // The ids of the stored run records
   runIds: readonly string[];
   // Reports whether all the records were kept.
@@ -50,6 +52,7 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 // active: passes run, on start, on resume and when Health reports runs
 export function useRunImport({
   plan,
+  next,
   enabled,
   save,
   runIds,
@@ -65,13 +68,13 @@ export function useRunImport({
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
   const [importFailedAt, setImportFailedAt] = useState(() => loadImportFailure(readWriteStorage));
 
-  // The plan a pass starts from: the newest given, or the one the last pass saved before the
-  // app re-rendered with it
-  const current = useRef(plan);
-  const given = useRef(plan);
-  if (given.current !== plan) {
-    given.current = plan;
-    current.current = plan;
+  // The plans a pass starts from: the newest given, or the ones the last pass saved before the
+  // app re-rendered with them
+  const current = useRef({ plan, next });
+  const given = useRef({ plan, next });
+  if (given.current.plan !== plan || given.current.next !== next) {
+    given.current = { plan, next };
+    current.current = given.current;
   }
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -94,7 +97,7 @@ export function useRunImport({
   // gone, so deletions that could not be applied are reported again.
   const followDeletions = useCallback(async () => {
     const { workoutIds, anchor } = await RunImport.deletedRuns();
-    const latest = current.current;
+    const latest = current.current.plan;
     if (latest === undefined) return;
     const { plan: unlinked, removed } = applyDeletions(
       latest,
@@ -105,7 +108,7 @@ export function useRunImport({
       if (!removeRunsRef.current(removed, unlinked)) {
         throw new Error('The runs deleted from Health were not removed');
       }
-      current.current = unlinked;
+      current.current = { ...current.current, plan: unlinked };
       for (const id of removed) recorded.current.delete(id);
       await flushStorage([RUNS_KEY, ...removed.map(runKey), PLAN_KEY]);
     }
@@ -116,14 +119,15 @@ export function useRunImport({
   // Reports whether the pass failed; undefined when it ran no import.
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
-    if (start === undefined) return undefined;
+    if (start.plan === undefined) return undefined;
     // Until the runner answers the Health prompt the new read types (tracks, heart rate) read as
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
     if (!(await RunImport.status()).asked) return undefined;
     const today = localToday(new Date());
-    const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, start, today);
-    // The runner changed the plan meanwhile: this result would undo that, so pass again
+    const chain = { current: start.plan, ...(start.next && { next: start.next }) };
+    const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, chain, today);
+    // The runner changed the plans meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
       again.current = true;
       return undefined;
@@ -142,9 +146,9 @@ export function useRunImport({
       throw new Error('The import state was not saved');
     }
     await flushStorage([IMPORT_KEY]);
-    if (result.plan !== start || result.moved.length > 0) {
-      const kept = saveRef.current(result.plan, result.moved);
-      current.current = result.plan;
+    if (result.plan !== start.plan || result.next !== undefined || result.moved.length > 0) {
+      const kept = saveRef.current(result.plan, result.next, result.moved);
+      current.current = { plan: result.plan, next: result.next ?? start.next };
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
     }
