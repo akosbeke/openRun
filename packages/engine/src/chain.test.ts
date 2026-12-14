@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { chainEnd, checkChain, followOn } from './chain.js';
+import { addDays, mondayOf } from './dates.js';
+import { PlanInvariantError } from './errors.js';
+import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
+import { generatePlan } from './generate.js';
+import { lastDay } from './operations.js';
+import { LEVEL_LIMITS, RECOVERY_LAST_WEEK_STRIDES, RECOVERY_MAX_EFFORT } from './tables.js';
+import type { Plan, PlanRequest, RaceResult, RaceSession } from './types.js';
+
+const RACE_DATE = '2027-01-24';
+const raceResult: RaceResult = { distanceM: 10000, timeS: 3000, date: RACE_DATE };
+
+function racePlan(raceDate = RACE_DATE): Plan {
+  const req = benchmarkRequest();
+  if (req.kind !== 'race') throw new Error('benchmark is a race request');
+  return generatePlan({ ...req, race: { ...req.race, date: raceDate } });
+}
+
+function raceSession(plan: Plan): RaceSession {
+  const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
+  if (race?.kind !== 'race') throw new Error('no race session');
+  return race;
+}
+
+function linedRequest(startDate = '2027-03-01'): PlanRequest {
+  const req = benchmarkRequest();
+  if (req.kind !== 'race') throw new Error('benchmark is a race request');
+  return { ...req, startDate, race: { ...req.race, date: '2027-05-02' } };
+}
+
+const weekKm = (plan: Plan, index: number): number =>
+  (plan.weeks.find((w) => w.index === index)?.plannedDistanceM ?? NaN) / 1000;
+
+const mondayAfter = (d: string): string => addDays(mondayOf(d), 7);
+
+function baseOf(req: PlanRequest): Extract<PlanRequest, { kind: 'base' }>['base'] {
+  if (req.kind !== 'base') throw new Error(`expected a base request, got ${req.kind}`);
+  return req.base;
+}
+
+describe('chainEnd', () => {
+  it('chainEnd of a race plan is its race day, not the Sunday of race week', () => {
+    const plan = racePlan('2027-01-20');
+    expect(chainEnd(plan)).toBe('2027-01-20');
+    expect(lastDay(plan)).toBe('2027-01-24');
+  });
+
+  it('a plan without a race ends on its last day', () => {
+    const plan = generatePlan(RUNNERS.runWalkFirstTimer);
+    expect(chainEnd(plan)).toBe(lastDay(plan));
+  });
+
+  it('an open-ended base plan ends the day before its follower starts', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const next = generatePlan(linedRequest('2027-01-13'));
+    expect(chainEnd(base, next)).toBe('2027-01-12');
+    expect(chainEnd(base)).toBe(lastDay(base));
+  });
+});
+
+describe('followOn', () => {
+  it('a race plan is followed by its recovery starting the day after the race', () => {
+    const next = followOn(racePlan());
+    expect(next.kind).toBe('recovery');
+    expect(next.startDate).toBe(addDays(RACE_DATE, 1));
+  });
+
+  it('a race result goes into the recovery fitness', () => {
+    const plan = racePlan();
+    const next = followOn(plan, { raceResult });
+    expect(next.fitness.results.at(-1)).toEqual(raceResult);
+    expect(next.fitness.results).toHaveLength(plan.request.fitness.results.length + 1);
+  });
+
+  it('a race plan ignores the lined-up plan until its recovery is over', () => {
+    expect(followOn(racePlan(), { lined: linedRequest() }).kind).toBe('recovery');
+  });
+
+  it('a recovery plan is followed by the lined-up plan starting the Monday after it ends', () => {
+    const recovery = generatePlan(followOn(racePlan()));
+    const next = followOn(recovery, { lined: linedRequest('2027-03-01') });
+    expect(next.kind).toBe('race');
+    expect(next.startDate).toBe(mondayAfter(lastDay(recovery)));
+  });
+
+  it('without a lined-up plan, a recovery plan is followed by an open-ended base at the level default volume', () => {
+    // The pre-race volume does not reach the recovery request yet, see the task report
+    const recovery = generatePlan(followOn(racePlan()));
+    const next = followOn(recovery);
+    expect(next.startDate).toBe(mondayAfter(lastDay(recovery)));
+    const base = baseOf(next);
+    expect(base.weeks).toBeUndefined();
+    expect(base.ceilingKm).toBe(LEVEL_LIMITS[4].defaultStartKm);
+  });
+
+  it('a run/walk plan keeps its fixed 12-week base follower', () => {
+    const plan = generatePlan(RUNNERS.runWalkFirstTimer);
+    const next = followOn(plan);
+    expect(next).toEqual(plan.nextPlan);
+    expect(baseOf(next).weeks).toBe(12);
+  });
+
+  it('a fixed base plan and a hand-made recovery plan are followed by open-ended base', () => {
+    const runWalk = generatePlan(RUNNERS.runWalkFirstTimer);
+    const fixedBase = generatePlan(followOn(runWalk));
+    const recovery = generatePlan(RUNNERS.recoveryAfterMarathon);
+    for (const plan of [fixedBase, recovery]) {
+      const next = followOn(plan);
+      expect(baseOf(next).weeks).toBeUndefined();
+      expect(next.startDate).toBe(mondayAfter(lastDay(plan)));
+    }
+  });
+
+  it('the base after a base plan holds its last loaded week, not the cutback after it', () => {
+    const plan = generatePlan(RUNNERS.baseOpenEnded);
+    expect(plan.weeks.at(-1)?.isCutback).toBe(true);
+    expect(baseOf(followOn(plan)).ceilingKm).toBe(Math.round(weekKm(plan, 11)));
+  });
+
+  it('a lined-up plan replaces an open-ended base on its own start date', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    expect(followOn(base, { lined: linedRequest('2027-01-13') }).startDate).toBe('2027-01-13');
+  });
+
+  it('rejects an invalid lined-up request', () => {
+    const lined = { ...linedRequest(), startDate: 'soon' };
+    expect(() => followOn(racePlan(), { lined })).toThrow(/date/);
+  });
+});
+
+describe('checkChain', () => {
+  const plan = racePlan();
+  const recovery = generatePlan(followOn(plan));
+
+  it('accepts a race plan and its recovery', () => {
+    expect(() => checkChain(plan, recovery)).not.toThrow();
+  });
+
+  it('rejects a follower that starts on or before chainEnd', () => {
+    const [first, ...rest] = recovery.weeks;
+    if (!first) throw new Error('recovery has no weeks');
+    const early = {
+      ...recovery,
+      weeks: [{ ...first, sessions: [{ ...raceSession(plan), id: 'early' }] }, ...rest],
+    };
+    expect(() => checkChain(plan, early)).toThrow(PlanInvariantError);
+  });
+
+  it('rejects a shared planned id', () => {
+    const [first, ...rest] = recovery.weeks;
+    if (!first) throw new Error('recovery has no weeks');
+    const shared = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (!shared) throw new Error('no run');
+    const clash = {
+      ...recovery,
+      weeks: [
+        { ...first, sessions: [...first.sessions, { ...shared, date: addDays(RACE_DATE, 3) }] },
+        ...rest,
+      ],
+    };
+    expect(() => checkChain(plan, clash)).toThrow(PlanInvariantError);
+  });
+
+  it('ignores open-ended base sessions after the day before its follower starts', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const next = generatePlan({ ...RUNNERS.baseOpenEnded, startDate: '2027-01-11' });
+    const nextIds = new Set(next.weeks.flatMap((w) => w.sessions).map((s) => s.id));
+    expect(base.weeks.flatMap((w) => w.sessions).some((s) => nextIds.has(s.id))).toBe(true);
+    expect(() => checkChain(base, next)).not.toThrow();
+  });
+});
+
+describe('benchmark chain', () => {
+  it('runs race, then a one-week recovery, then an open-ended base under its ceiling', () => {
+    const race = racePlan();
+    const recovery = generatePlan(followOn(race));
+    const baseRequest = followOn(recovery);
+    const base = generatePlan(baseRequest);
+
+    expect(recovery.weeks.filter((w) => w.index >= 1)).toHaveLength(1);
+    const runs = recovery.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'run');
+    expect(runs.length).toBeGreaterThan(0);
+    for (const run of runs) {
+      if (run.templateId !== RECOVERY_LAST_WEEK_STRIDES) {
+        expect(run.effort).toBeLessThanOrEqual(RECOVERY_MAX_EFFORT);
+      }
+    }
+    expect(weekKm(base, 1)).toBeLessThanOrEqual(baseOf(baseRequest).ceilingKm);
+    expect(() => checkChain(race, recovery)).not.toThrow();
+    expect(() => checkChain(recovery, base)).not.toThrow();
+  });
+});
