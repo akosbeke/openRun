@@ -17,7 +17,7 @@ final class ImportTests: XCTestCase {
         // Imports start on open, so give one time to fail before checking that none ran
         Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(
-            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Runs couldn't be imported")).firstMatch.exists,
+            app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Runs couldn't be imported")).firstMatch.exists,
             "An import ran before Health was asked")
 
         allowHealthAndNotifications(app)
@@ -50,7 +50,7 @@ final class ImportTests: XCTestCase {
         XCTAssertTrue(today.waitForExistence(timeout: 20), "Today did not appear after reopening")
         Thread.sleep(forTimeInterval: 5)
         XCTAssertFalse(
-            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "couldn't be imported")).firstMatch.exists,
+            app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "couldn't be imported")).firstMatch.exists,
             "An import failure shows although Health was never asked")
 
         app.webViews.links["Activity"].tap()
