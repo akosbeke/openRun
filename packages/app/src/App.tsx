@@ -58,6 +58,8 @@ type Pending = {
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
+const ARCHIVE_FAILED_NOTICE =
+  "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in
 // progress. The follower is built again, as a stored one may have been dropped as unreadable
@@ -71,16 +73,16 @@ function loadInitial(): { chain: ChainState | undefined; invalid: boolean } {
 }
 
 // An archive id is the chain's currentId, which a document of version 1 only keeps once saved, so
-// the chain goes to disk before its first archive entry
-function archiveAfterSaving(chain: ChainState): Archive {
+// the chain goes to disk before its first archive entry. failed: an entry could not be written
+function archiveAfterSaving(chain: ChainState): { archive: Archive; failed: () => boolean } {
   let saved = false;
-  return (entry) => {
-    if (!saved) {
-      if (!saveChain(writeStorage, chain)) return false;
-      saved = true;
-    }
-    return archivePlan(readWriteStorage, entry);
+  let failed = false;
+  const archive: Archive = (entry) => {
+    if (!saved) saved = saveChain(writeStorage, chain);
+    failed = !saved || !archivePlan(readWriteStorage, entry);
+    return !failed;
   };
+  return { archive, failed: () => failed };
 }
 
 // confirmReplace: asked before a new plan replaces the stored one
@@ -91,6 +93,8 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   const latest = useRef(initial.chain);
   const [pending, setPending] = useState<Pending>();
   const [unsaved, setUnsaved] = useState(false);
+  // The current plan is over, or being replaced, but could not be archived
+  const [archiveFailed, setArchiveFailed] = useState(false);
   // A write that failed after store() returned; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
@@ -132,7 +136,9 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
   const advanceChain = () => {
     const chain = latest.current;
     if (chain === undefined) return;
-    const next = advance(chain, localToday(new Date()), archiveAfterSaving(chain), new Date());
+    const { archive, failed } = archiveAfterSaving(chain);
+    const next = advance(chain, localToday(new Date()), archive, new Date());
+    setArchiveFailed(failed());
     if (next !== chain) store(next);
   };
   const advanceRef = useRef(advanceChain);
@@ -215,11 +221,10 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
       store(rebuildNext(newChainState(next.plan)));
     } else {
       if (!confirmReplace()) return;
-      const replaced = replaceCurrent(chain, next.plan, archiveAfterSaving(chain), new Date());
-      if (replaced === chain) {
-        setUnsaved(true);
-        return;
-      }
+      const { archive, failed } = archiveAfterSaving(chain);
+      const replaced = replaceCurrent(chain, next.plan, archive, new Date());
+      setArchiveFailed(failed());
+      if (failed()) return;
       store(replaced);
     }
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
@@ -316,6 +321,11 @@ export function App({ confirmReplace = () => true }: { confirmReplace?: () => bo
         {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
             {UNSAVED_NOTICE}
+          </p>
+        )}
+        {archiveFailed && (
+          <p role="status" className="setup-notice">
+            {ARCHIVE_FAILED_NOTICE}
           </p>
         )}
         {route.name === 'today' && (

@@ -49,6 +49,8 @@ vi.mock('./lib/import/runImport', () => ({ importPass }));
 import { fixturePlans, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
+const ARCHIVE_FAILED_NOTICE =
+  "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
 const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 
 const fixture = (id: string) => {
@@ -712,7 +714,17 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     expect(storedRequest()).toEqual(fixture('benchmark').request);
     expect(window.location.hash).toBe('#/plans');
-    expect(screen.getByRole('status').textContent).toMatch(/Couldn't save/);
+    expect(screen.getByRole('status').textContent).toBe(ARCHIVE_FAILED_NOTICE);
+  });
+
+  it('says when the finished race plan cannot be archived and keeps it', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    localStorage.setItem(ARCHIVE_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<App />);
+    expect((await screen.findByRole('status')).textContent).toBe(ARCHIVE_FAILED_NOTICE);
+    expect(storedRequest()?.kind).toBe('race');
   });
 
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
