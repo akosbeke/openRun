@@ -92,7 +92,7 @@ function readEntry(storage: Pick<PlanStorage, 'getItem'>, id: string): ArchivedP
   return entry;
 }
 
-// entries: newest archived first; indexReadable false: the list of past plans could not be read
+// indexReadable false: the list of past plans could not be read
 export type ArchiveList = {
   readonly entries: readonly ArchivedPlan[];
   readonly dropped: number;
@@ -127,8 +127,7 @@ function writableIds(storage: PlanStorage): string[] | undefined {
   return [];
 }
 
-// Newest first in the index too. The entry is written first, so an index entry never points at
-// a plan that was not written
+// Entry first, then the index, so an index entry never points at an unwritten plan
 export function archivePlan(storage: PlanStorage, entry: ArchivedPlan): boolean {
   const ids = writableIds(storage);
   if (ids === undefined) return false;
