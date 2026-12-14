@@ -1,6 +1,7 @@
 import { generatePlan } from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 import { FIXTURES } from '../planSource';
+import { firstIncomplete } from './steps';
 import {
   IncompleteDraftError,
   draftToRequest,
@@ -376,6 +377,35 @@ describe('resumeDraft', () => {
       race: { distance: '10k', goalTimeS: null },
     };
     expect(resumeDraft(d, 'new', '2026-12-11').race).toEqual({ distance: '10k' });
+  });
+
+  it('keeps a next-plan draft while a plan is stored, and makes it a first plan otherwise', () => {
+    const d: SetupDraft = { v: 1, mode: 'next', kind: 'base' };
+    expect(resumeDraft(d, 'new', '2026-12-11')).toEqual(d);
+    expect(resumeDraft(d, 'first', '2026-12-11')).toEqual({ v: 1, mode: 'first', kind: 'base' });
+  });
+
+  it('fixes the start of a next-plan draft to the given date', () => {
+    const d: SetupDraft = { v: 1, mode: 'next', kind: 'base', startDate: '2026-12-14' };
+    expect(resumeDraft(d, 'new', '2026-12-11', '2027-02-01')).toEqual({
+      ...d,
+      startDate: '2027-02-01',
+    });
+    expect(resumeDraft({ ...d, mode: 'new' }, 'new', '2026-12-11', '2027-02-01')).toEqual({
+      ...d,
+      mode: 'new',
+    });
+  });
+
+  it('asks again for the start of a plan lined up on easy running once it is not in the future', () => {
+    const d: SetupDraft = { ...benchmarkDraft, mode: 'next', startDate: '2026-12-11' };
+    const resumed = resumeDraft(d, 'new', '2026-12-11');
+    expect(resumed.startDate).toBeUndefined();
+    expect(firstIncomplete(resumed)).toBe('start');
+    expect(resumeDraft({ ...d, startDate: '2026-12-12' }, 'new', '2026-12-11')).toEqual({
+      ...d,
+      startDate: '2026-12-12',
+    });
   });
 
   it('drops a start date before today and keeps today or later', () => {

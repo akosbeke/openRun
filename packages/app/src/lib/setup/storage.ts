@@ -24,7 +24,7 @@ function isDraft(p: unknown): p is SetupDraft {
   return (
     isRecord(p) &&
     p.v === 1 &&
-    (p.mode === 'first' || p.mode === 'new') &&
+    (p.mode === 'first' || p.mode === 'new' || p.mode === 'next') &&
     (p.kind === undefined || KINDS.has(p.kind)) &&
     SECTIONS.every((key) => p[key] === undefined || isRecord(p[key])) &&
     (p.startDate === undefined || (typeof p.startDate === 'string' && isValidIsoDate(p.startDate)))

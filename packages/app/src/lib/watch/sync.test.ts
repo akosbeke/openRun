@@ -3,7 +3,7 @@ import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
-import { fixturePlans } from '../../test/plans';
+import { fixturePlans, raceChain } from '../../test/plans';
 import {
   SENT_KEY,
   SYNC_KEY,
@@ -61,10 +61,10 @@ describe('createWatchSync', () => {
   it('schedules the week from watchSchedule and stores the session ids sent', async () => {
     const { plugin, watch, stored } = setup();
     const indoor = [runs[5]?.id ?? ''];
-    const expected = watchSchedule(plan, TODAY, indoor);
+    const expected = watchSchedule([plan], TODAY, indoor);
     expect(expected.length).toBeGreaterThan(0);
 
-    const result = await watch.sync(plan, TODAY, indoor, []);
+    const result = await watch.sync([plan], TODAY, indoor, []);
 
     expect(sentWorkouts(plugin, 0)).toEqual(expected);
     const ids = expected.map((w) => w.sessionId);
@@ -74,8 +74,8 @@ describe('createWatchSync', () => {
 
   it('records each scheduled plan id with the workout sent', async () => {
     const { watch, stored } = setup();
-    await watch.sync(plan, TODAY, [], []);
-    const sent = watchSchedule(plan, TODAY, []);
+    await watch.sync([plan], TODAY, [], []);
+    const sent = watchSchedule([plan], TODAY, []);
     const record = stored(SENT_KEY) as Record<string, { plannedId: string; workout: WatchWorkout }>;
     expect(Object.keys(record)).toHaveLength(sent.length);
     sent.forEach((workout, i) => {
@@ -88,9 +88,9 @@ describe('createWatchSync', () => {
 
   it('keeps a sent entry for a future date after the next sync', async () => {
     const { watch, stored } = setup();
-    await watch.sync(plan, TODAY, [], []);
-    await watch.sync(plan, TODAY, [], []);
-    const sent = watchSchedule(plan, TODAY, []);
+    await watch.sync([plan], TODAY, [], []);
+    await watch.sync([plan], TODAY, [], []);
+    const sent = watchSchedule([plan], TODAY, []);
     expect(sent.some((w) => w.date > TODAY)).toBe(true);
 
     const record = stored(SENT_KEY) as Record<string, unknown>;
@@ -101,21 +101,21 @@ describe('createWatchSync', () => {
 
   it('drops a sent entry 15 days after its date', async () => {
     const { watch, stored } = setup();
-    await watch.sync(plan, TODAY, [], []);
-    const sent = watchSchedule(plan, TODAY, []);
+    await watch.sync([plan], TODAY, [], []);
+    const sent = watchSchedule([plan], TODAY, []);
     const first = sent[0];
     if (!first) throw new Error('expected a sent workout');
 
-    await watch.sync(plan, addDays(first.date, IMPORT_KEEP_DAYS), [], []);
+    await watch.sync([plan], addDays(first.date, IMPORT_KEEP_DAYS), [], []);
     expect(Object.keys(stored(SENT_KEY) as object)).toContain('p0');
 
-    await watch.sync(plan, addDays(first.date, IMPORT_KEEP_DAYS + 1), [], []);
+    await watch.sync([plan], addDays(first.date, IMPORT_KEEP_DAYS + 1), [], []);
     expect(Object.keys(stored(SENT_KEY) as object)).not.toContain('p0');
   });
 
   it('forgetSent removes only the named plan ids', async () => {
     const { watch, storage } = setup();
-    await watch.sync(plan, TODAY, [], []);
+    await watch.sync([plan], TODAY, [], []);
     forgetSent(storage, ['p0', 'p2']);
     const keys = Object.keys(loadSent(storage));
     expect(keys).not.toContain('p0');
@@ -125,14 +125,14 @@ describe('createWatchSync', () => {
 
   it('does not send a session listed in skip', async () => {
     const { plugin, watch } = setup();
-    const [skipped] = watchSchedule(plan, TODAY, []);
+    const [skipped] = watchSchedule([plan], TODAY, []);
     if (!skipped) throw new Error('expected a workout');
 
-    await watch.sync(plan, TODAY, [], [skipped.sessionId]);
+    await watch.sync([plan], TODAY, [], [skipped.sessionId]);
 
     const ids = sentWorkouts(plugin, 0).map((w) => w.sessionId);
     expect(ids).not.toContain(skipped.sessionId);
-    expect(ids.length).toBe(watchSchedule(plan, TODAY, []).length - 1);
+    expect(ids.length).toBe(watchSchedule([plan], TODAY, []).length - 1);
   });
 
   it('a moved session is sent once, on its new date', async () => {
@@ -152,8 +152,8 @@ describe('createWatchSync', () => {
     const today = run.date;
     const { plugin, watch } = setup();
 
-    await watch.sync(plan, today, [], []);
-    await watch.sync(moved, today, [], []);
+    await watch.sync([plan], today, [], []);
+    await watch.sync([moved], today, [], []);
 
     const after = sentWorkouts(plugin, 1);
     expect(after.filter((w) => w.date === run.date && w.name === run.name)).toEqual([]);
@@ -176,7 +176,7 @@ describe('createWatchSync', () => {
     const moved: Plan = moveSession(plan, run.id, toDate).proposed;
     const { watch, stored } = setup();
 
-    await watch.sync(moved, run.date, [], []);
+    await watch.sync([moved], run.date, [], []);
 
     const record = Object.values(
       stored(SENT_KEY) as Record<string, { plannedId: string; workout: WatchWorkout }>,
@@ -188,6 +188,19 @@ describe('createWatchSync', () => {
     expect(record.every((e) => e.plannedId.length > 0)).toBe(true);
   });
 
+  it('a follower workout is recorded as sent with its planned id', async () => {
+    const { race, recovery } = raceChain();
+    const first = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (first === undefined) throw new Error('recovery has no run');
+    const { plugin, watch, stored } = setup();
+    await watch.sync([race, recovery], addDays(first.date, -2), [], []);
+    const sentIds = sentWorkouts(plugin, 0).map((w) => w.sessionId);
+    expect(sentIds).toContain(first.id);
+    const record = stored(SENT_KEY) as Record<string, { plannedId: string; workout: WatchWorkout }>;
+    const entry = Object.values(record).find((e) => e.workout.sessionId === first.id);
+    expect(entry?.plannedId).toBe(first.id);
+  });
+
   it('runs only the newest request when several arrive during a sync', async () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -197,9 +210,9 @@ describe('createWatchSync', () => {
     });
     const days = [runs[4], runs[5], runs[6]].map((r) => r?.date ?? '');
 
-    const first = watch.sync(plan, days[0] ?? '', [], []);
-    const second = watch.sync(plan, days[1] ?? '', [], []);
-    const third = watch.sync(plan, days[2] ?? '', [], []);
+    const first = watch.sync([plan], days[0] ?? '', [], []);
+    const second = watch.sync([plan], days[1] ?? '', [], []);
+    const third = watch.sync([plan], days[2] ?? '', [], []);
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     release();
 
@@ -207,7 +220,7 @@ describe('createWatchSync', () => {
     expect(await second).toBeUndefined();
     expect(await third).toMatchObject({ sessionIds: expect.any(Array) });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-    expect(sentWorkouts(plugin, 1)).toEqual(watchSchedule(plan, days[2] ?? '', []));
+    expect(sentWorkouts(plugin, 1)).toEqual(watchSchedule([plan], days[2] ?? '', []));
   });
 
   it.each([
@@ -220,7 +233,7 @@ describe('createWatchSync', () => {
     const { watch, stored } = setup(async () => {
       throw Object.assign(new Error('no'), code === undefined ? {} : { code });
     });
-    const result = await watch.sync(plan, TODAY, [], []);
+    const result = await watch.sync([plan], TODAY, [], []);
     expect(result).toEqual({ at: NOW.toISOString(), error: expected });
     expect(stored(SYNC_KEY)).toEqual(result);
     expect(stored(SENT_KEY)).toBeNull();

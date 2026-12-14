@@ -59,7 +59,8 @@ export function planRange(plan: Plan): { start: IsoDate; end: IsoDate } {
 
 export function defaultDate(plan: Plan, today: IsoDate): IsoDate {
   const { start, end } = planRange(plan);
-  return today >= start && today <= end ? today : start;
+  if (today < start) return start;
+  return today > end ? end : today;
 }
 
 // A lead-in week that starts mid-week still ends on Sunday

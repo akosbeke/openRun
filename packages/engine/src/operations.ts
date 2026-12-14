@@ -89,7 +89,7 @@ export function checkedInput(plan: Plan): void {
   }
 }
 
-const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
+export const trainingWeeks = (plan: Plan): number => plan.weeks.filter((w) => w.index >= 1).length;
 
 export function lastDay(plan: Plan): IsoDate {
   const last = plan.weeks.at(-1);
@@ -528,9 +528,19 @@ function movedTo(s: Movable, date: IsoDate): Movable {
 
 const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
 
-export function moveSession(plan: Plan, sessionId: string, toDate: IsoDate): Proposal {
+// until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
+// over mid-week
+export function moveSession(
+  plan: Plan,
+  sessionId: string,
+  toDate: IsoDate,
+  until?: IsoDate,
+): Proposal {
   checkedInput(plan);
   isoDate(toDate, 'toDate');
+  if (until !== undefined && toDate > isoDate(until, 'until')) {
+    throw new InvalidRequestError('toDate', `must be on or before ${until}`);
+  }
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
   if (!week || !session) throw new InvalidRequestError('sessionId', 'is not a session of the plan');

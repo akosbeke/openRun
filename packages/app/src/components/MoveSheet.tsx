@@ -19,18 +19,20 @@ export const MoveSheet: FC<{
   plan: Plan;
   session: RunSession | StrengthSession;
   today: IsoDate;
+  // The plan's last day in its chain, as when a lined-up plan takes over mid-week
+  until?: IsoDate;
   propose: Propose;
   onMoved: (newId: string) => void;
   onClose: () => void;
-}> = ({ plan, session, today, propose, onMoved, onClose }) => {
+}> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
   const [error, setError] = useState<string>();
   // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
   if (!week) throw new Error(`No week holds session ${session.id}`);
   const monday = addDays(weekEnd(week), -6);
   const race = week.sessions.find((s) => s.kind === 'race');
-  // Same range as the engine (week start to Sunday, before the race), not in the past, not a tune-up
-  // day, and for a run not a day whose logged run would have to swap away
+  // Same range as the engine (week start to Sunday, before the race, up to until), not in the past,
+  // not a tune-up day, and for a run not a day whose logged run would have to swap away
   const movable = (date: IsoDate) =>
     date !== session.date &&
     !week.sessions.some(
@@ -40,11 +42,12 @@ export const MoveSheet: FC<{
     ) &&
     date >= today &&
     date >= week.startDate &&
+    (until === undefined || date <= until) &&
     (race === undefined || date < race.date);
 
   const move = (toDate: IsoDate) => {
     try {
-      const proposal = moveSession(plan, session.id, toDate);
+      const proposal = moveSession(plan, session.id, toDate, until);
       const name = session.kind === 'run' ? session.name : 'strength';
       propose(proposal, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
         const moved = next.weeks

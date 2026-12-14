@@ -1,10 +1,11 @@
-import { explain } from '@openrun/engine';
+import { distanceMetres, explain } from '@openrun/engine';
 import type {
   Block,
   Effort,
   PhaseName,
   PlanKind,
   Plan,
+  PlanRequest,
   Profile,
   Reason,
   RunSession,
@@ -110,6 +111,12 @@ export function headline(s: Session): string {
 // An empty race name counts as no name.
 export function raceTitle(plan: Plan, fallback: string): string {
   return (plan.request.kind === 'race' && plan.request.race.name) || fallback;
+}
+
+// As the plan header names it: the race's name, else its distance, else the kind of plan
+export function planName(request: PlanRequest): string {
+  if (request.kind !== 'race') return KIND_NAMES[request.kind];
+  return request.race.name || `${formatKm(distanceMetres(request.race.distance))} race`;
 }
 
 export function mainPaceText(s: RunSession, mode: Mode = 'outdoor'): string | undefined {

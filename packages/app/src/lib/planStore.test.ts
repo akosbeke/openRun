@@ -1,5 +1,7 @@
 import {
   changeDays,
+  followOn,
+  generatePlan,
   countsForPaceCheck,
   diffPlans,
   easeOff,
@@ -8,7 +10,7 @@ import {
   logSession,
   moveSession,
 } from '@openrun/engine';
-import type { IsoDate, Plan, Proposal, SessionLog } from '@openrun/engine';
+import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import {
@@ -18,13 +20,14 @@ import {
   REJECTED_KEY,
   applyProposal,
   loadPlan,
+  newChainState,
   newPlanState,
   recordChange,
-  savePlan,
+  saveChain,
   undoTo,
   updatePlan,
 } from './planStore';
-import type { PlanState } from './planStore';
+import type { ChainState, PlanState } from './planStore';
 import { FIXTURES } from './planSource';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -116,6 +119,11 @@ const withRunSwappedAndLogged = (plan: Plan) => {
   return { swapped, logged, run, other, movedId: movedRun.id };
 };
 
+const chainOf = (state: PlanState): ChainState => ({
+  ...newChainState(state.plan),
+  current: state,
+});
+
 const stored = (value: unknown) => memoryStorage({ [PLAN_KEY]: JSON.stringify(value) });
 
 afterEach(() => {
@@ -131,8 +139,12 @@ describe('loadPlan', () => {
   it('loads a saved plan and its history', () => {
     const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'x', NOW);
     const storage = memoryStorage();
-    savePlan(storage, state);
-    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+    saveChain(storage, chainOf(state));
+    expect(loadPlan(storage)).toEqual({
+      status: 'ok',
+      ...chainOf(state),
+      currentId: expect.any(String),
+    });
   });
 
   it('loads a plan with time off, both as the plan and as a history entry', () => {
@@ -146,8 +158,12 @@ describe('loadPlan', () => {
     expect(eased.weeks.some((w) => w.adjustment === 'easing')).toBe(true);
     const state = applyProposal(newPlanState(away), proposalTo(away, eased), 'x', NOW);
     const storage = memoryStorage();
-    savePlan(storage, state);
-    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+    saveChain(storage, chainOf(state));
+    expect(loadPlan(storage)).toEqual({
+      status: 'ok',
+      ...chainOf(state),
+      currentId: expect.any(String),
+    });
   });
 
   it('loads a plan with changed running days, both as the plan and as a history entry', () => {
@@ -162,21 +178,35 @@ describe('loadPlan', () => {
     expect(changed.adjustments).toHaveLength(1);
     const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, changed), 'x', NOW);
     const storage = memoryStorage();
-    savePlan(storage, state);
-    expect(loadPlan(storage)).toEqual({ status: 'ok', ...state });
+    saveChain(storage, chainOf(state));
+    expect(loadPlan(storage)).toEqual({
+      status: 'ok',
+      ...chainOf(state),
+      currentId: expect.any(String),
+    });
     const undone = applyProposal(state, proposalTo(changed, benchmark), 'y', NOW);
-    savePlan(storage, undone);
-    expect(loadPlan(storage)).toEqual({ status: 'ok', ...undone });
+    saveChain(storage, chainOf(undone));
+    expect(loadPlan(storage)).toEqual({
+      status: 'ok',
+      ...chainOf(undone),
+      currentId: expect.any(String),
+    });
   });
 
   it('migrates a legacy request once: writes openrun.plan with empty history and removes openrun.request', () => {
     const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
     const storage = memoryStorage({ [LEGACY_KEY]: JSON.stringify(request) });
     const loaded = loadPlan(storage);
-    expect(loaded).toEqual({ status: 'ok', plan: benchmark, history: [] });
+    expect(loaded).toEqual({
+      status: 'ok',
+      current: { plan: benchmark, history: [] },
+      currentId: expect.any(String),
+      fallback: false,
+      goalDismissed: false,
+    });
     expect(storage.data.has(LEGACY_KEY)).toBe(false);
-    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? 'null')).toEqual({
-      version: 1,
+    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? 'null')).toMatchObject({
+      version: 2,
       plan: benchmark,
       history: [],
     });
@@ -188,7 +218,8 @@ describe('loadPlan', () => {
       ...memoryStorage({ [LEGACY_KEY]: JSON.stringify(request) }),
       setItem: () => false,
     };
-    expect(loadPlan(storage)).toEqual({ status: 'ok', plan: benchmark, history: [] });
+    const loaded = loadPlan(storage);
+    expect(loaded.status === 'ok' && loaded.current).toEqual({ plan: benchmark, history: [] });
     expect(storage.data.has(LEGACY_KEY)).toBe(true);
   });
 
@@ -210,7 +241,7 @@ describe('loadPlan', () => {
 
   it.each([
     ['bad JSON', null],
-    ['wrong version', { version: 2, plan: benchmark, history: [] }],
+    ['wrong version', { version: 3, plan: benchmark, history: [] }],
     ['history not an array', { version: 1, plan: benchmark, history: {} }],
     ['plan not an object', { version: 1, plan: null, history: [] }],
     ['plan without weeks', { version: 1, plan: { ...benchmark, weeks: undefined }, history: [] }],
@@ -268,7 +299,7 @@ describe('loadPlan', () => {
         ],
       }),
     );
-    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(['a', 'd']);
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['a', 'd']);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toMatch(/3 /);
   });
@@ -278,8 +309,8 @@ describe('loadPlan', () => {
     const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: tuned };
     const loaded = loadPlan(stored({ version: 1, plan: tuned, history: [entry] }));
     expect(loaded.status).toBe('ok');
-    expect(loaded.status === 'ok' && loaded.plan).toEqual(tuned);
-    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(['a']);
+    expect(loaded.status === 'ok' && loaded.current.plan).toEqual(tuned);
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['a']);
   });
 
   it('keeps at most 20 history entries on load, newest first', () => {
@@ -290,7 +321,7 @@ describe('loadPlan', () => {
       before: benchmark,
     }));
     const loaded = loadPlan(stored({ version: 1, plan: benchmark, history }));
-    expect(loaded.status === 'ok' && loaded.history.map((e) => e.id)).toEqual(
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(
       history.slice(0, MAX_HISTORY).map((e) => e.id),
     );
   });
@@ -341,8 +372,8 @@ describe('a stored log', () => {
     const broken = { ...logged, log: [...(logged.log ?? []), bad] };
     const storage = stored({ version: 1, plan: broken, history: [] });
     const loaded = loadPlan(storage);
-    expect(loaded.status === 'ok' && loaded.plan).toEqual(logged);
-    expect(loaded.status === 'ok' && logFor(loaded.plan, id)).toBeDefined();
+    expect(loaded.status === 'ok' && loaded.current.plan).toEqual(logged);
+    expect(loaded.status === 'ok' && logFor(loaded.current.plan, id)).toBeDefined();
     expect(storage.getItem(REJECTED_KEY)).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
@@ -353,17 +384,188 @@ describe('a stored log', () => {
     const before = { ...benchmark, log: 'not a log' };
     const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before };
     const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [entry] }));
-    expect(loaded.status === 'ok' && loaded.history).toEqual([{ ...entry, before: benchmark }]);
+    expect(loaded.status === 'ok' && loaded.current.history).toEqual([
+      { ...entry, before: benchmark },
+    ]);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toBe('Dropped 1 unreadable log entries');
   });
 });
 
-describe('savePlan', () => {
+describe('saveChain', () => {
   it('reports whether the plan was saved', () => {
-    const state = newPlanState(benchmark);
-    expect(savePlan(memoryStorage(), state)).toBe(true);
-    expect(savePlan({ setItem: () => false }, state)).toBe(false);
+    const state = newChainState(benchmark);
+    expect(saveChain(memoryStorage(), state)).toBe(true);
+    expect(saveChain({ setItem: () => false }, state)).toBe(false);
+  });
+});
+
+describe('a stored chain', () => {
+  const raceResult: RaceResult = { distanceM: 10000, timeS: 3000, date: '2027-01-24' };
+  const follower = generatePlan(followOn(benchmark, { raceResult }));
+  const lined = { ...follower.request, startDate: '2027-03-01' };
+
+  const recovery = generatePlan(followOn(benchmark));
+  const base = fixturePlans.baseOpenEnded;
+  const roundTrip = (chain: ChainState) => {
+    const storage = memoryStorage();
+    saveChain(storage, chain);
+    return loadPlan(storage);
+  };
+
+  it('a chain round-trips with its follower, lined-up request and race result', () => {
+    const chain: ChainState = {
+      ...newChainState(benchmark),
+      goalDismissed: true,
+      next: { plan: follower, lined: true, id: 'b' },
+      lined,
+      raceResult,
+    };
+    expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
+  });
+
+  it('a recovery round-trips with the race plan id and result, a fallback base with its flag and reason', () => {
+    const during: ChainState = { ...newChainState(recovery), raceResult, raceId: 'r' };
+    expect(roundTrip(during)).toEqual({ status: 'ok', ...during });
+    const fallback: ChainState = { ...newChainState(base), fallback: true, nextError: 'later' };
+    expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
+  });
+
+  it('only an open-ended base is kept as the fallback', () => {
+    const loaded = roundTrip({ ...newChainState(benchmark), fallback: true });
+    expect(loaded.status === 'ok' && loaded.fallback).toBe(false);
+  });
+
+  it('a race plan id is kept only while a recovery is current', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loaded = roundTrip({ ...newChainState(benchmark), raceId: 'r' });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceId');
+  });
+
+  it('a race result is kept only on a race plan or its recovery', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loaded = roundTrip({ ...newChainState(base), raceResult });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceResult');
+  });
+
+  it('a follower read back clears the reason it could not be built', () => {
+    const loaded = roundTrip({
+      ...newChainState(benchmark),
+      next: { plan: recovery, lined: false, id: 'b' },
+      nextError: 'stale',
+    });
+    expect(loaded.status === 'ok' && loaded.next?.id).toBe('b');
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('nextError');
+  });
+
+  it('a follower with the id of the current plan is dropped', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const chain = newChainState(benchmark);
+    const loaded = roundTrip({
+      ...chain,
+      next: { plan: recovery, lined: false, id: chain.currentId },
+    });
+    expect(loaded.status === 'ok' && loaded).not.toHaveProperty('next');
+  });
+
+  it('a race plan archive id that is not a string is dropped', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      raceId: 7,
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status === 'ok' && loaded.raceId).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith('Dropping the saved race plan id: not a race plan id');
+  });
+
+  it('a version-1 plan loads as a chain with no follower', () => {
+    const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [] }));
+    expect(loaded).toEqual({
+      status: 'ok',
+      current: { plan: benchmark, history: [] },
+      currentId: expect.any(String),
+      fallback: false,
+      goalDismissed: false,
+    });
+  });
+
+  it('an unreadable follower is dropped and the current plan still loads', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      next: { plan: { ...follower, weeks: 'nope' }, lined: false, id: 'b' },
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.next).toBeUndefined();
+  });
+
+  it('a follower with an unreadable log entry is kept without it, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const run = easyRun(follower);
+    const bad = { sessionId: 'nope', date: run.date, status: 'done', where: 'outdoors' };
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      next: { plan: { ...follower, log: [bad] }, lined: false, id: 'b' },
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status === 'ok' && loaded.next?.plan).toEqual(follower);
+    expect(warn.mock.calls.map((c) => c[0])).toEqual(['Dropped 1 unreadable log entries']);
+  });
+
+  it('a follower without an id is dropped', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      next: { plan: follower, lined: false },
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.next).toBeUndefined();
+  });
+
+  it('a follower that overlaps the current plan is dropped', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const chain = { ...newChainState(benchmark), next: { plan: benchmark, lined: false, id: 'b' } };
+    const storage = memoryStorage();
+    saveChain(storage, chain);
+    const loaded = loadPlan(storage);
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.next).toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('a lined-up request that is not valid is dropped', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const chain = { ...newChainState(benchmark), lined: { ...lined, startDate: '2027-13-01' } };
+    const storage = memoryStorage();
+    saveChain(storage, chain);
+    const loaded = loadPlan(storage);
+    expect(loaded.status === 'ok' && loaded.lined).toBeUndefined();
+    expect(loaded.status === 'ok' && loaded.linedDropped).toBe(
+      'Start date not a real calendar date.',
+    );
   });
 });
 

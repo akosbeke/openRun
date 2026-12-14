@@ -69,8 +69,8 @@ describe('planRange and defaultDate', () => {
   it('picks the plan start before the plan begins', () => {
     expect(defaultDate(marathon315, '2026-12-11')).toBe('2026-12-14');
   });
-  it('picks the plan start after the plan ends', () => {
-    expect(defaultDate(benchmark, '2030-01-01')).toBe('2026-11-23');
+  it('a today after the plan defaults to its last day', () => {
+    expect(defaultDate(benchmark, '2030-01-01')).toBe(planRange(benchmark).end);
   });
 });
 

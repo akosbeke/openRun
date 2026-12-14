@@ -1,7 +1,8 @@
+import { generatePlan } from '@openrun/engine';
 import type { RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
-import { INDOOR_KEY, loadIndoor, pruneIndoor, saveIndoor } from './indoor';
+import { INDOOR_KEY, loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './indoor';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -42,5 +43,15 @@ describe('indoor', () => {
     if (!past || !current || !future) throw new Error('expected runs');
     const ids = [past.id, current.id, 'gone', future.id];
     expect(pruneIndoor(ids, plan, current.date)).toEqual([current.id, future.id]);
+  });
+
+  it('drops a choice on a base session after its follower takes over, which shares its id', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const follower = generatePlan({ ...base.request, startDate: '2026-12-23' });
+    const taken = '2026-12-23-run-1';
+    expect(follower.weeks[0]?.sessions.some((s) => s.id === taken)).toBe(true);
+    const ids = ['2026-12-21-run-1', taken, '2026-12-25-run-1', 'other'];
+    expect(pruneTakenOver(ids, base, follower)).toEqual(['2026-12-21-run-1', 'other']);
+    expect(pruneTakenOver(ids, base, undefined)).toEqual(ids);
   });
 });

@@ -324,6 +324,13 @@ export const RECOVERY_REST_DAYS: Record<StandardDistance, number> = {
 export const BASE_OPEN_ENDED_WEEKS = 12;
 // extendPlan adds one block of this many weeks to an open-ended base plan.
 export const BASE_EXTEND_WEEKS = 4;
+// An open-ended base plan is extended once fewer weeks than this follow the current week; at least
+// 2, so the 7 days the Watch holds are always planned.
+export const BASE_EXTEND_WHEN_WEEKS_LEFT = 3;
+// ≈ Phases preRaceKm ignores when finding the volume a plan built up to
+export const BASE_FROM_PLAN: { readonly skippedPhases: readonly PhaseName[] } = {
+  skippedPhases: ['leadIn', 'taper', 'recovery'],
+};
 // Easy-day variants of base plans, one a week in this order; they are not quality sessions.
 export const BASE_EASY_VARIANTS: readonly TemplateId[] = [
   'easy-strides',

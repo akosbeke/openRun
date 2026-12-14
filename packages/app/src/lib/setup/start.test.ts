@@ -50,6 +50,12 @@ const weeksFor = (d: SetupDraft, startDate: string): number =>
   ).weeks.length;
 
 describe('startOptions', () => {
+  it('a plan lined up next starts tomorrow at the earliest', () => {
+    const options = startOptions({ ...base, mode: 'next' }, '2026-12-10');
+    expect(options.map((o) => o.label)).toEqual(['Tomorrow', 'Next Monday']);
+    expect(options.every((o) => o.date > '2026-12-10')).toBe(true);
+  });
+
   it('lists today, tomorrow and next Monday with the engine plan length', () => {
     const today = '2026-12-10';
     const options = startOptions(base, today);

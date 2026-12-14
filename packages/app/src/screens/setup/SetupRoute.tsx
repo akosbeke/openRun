@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
+import type { IsoDate } from '@openrun/engine';
 import type { Loaded } from '../../lib/planSource';
 import { parseHash, setupHash } from '../../lib/route';
 import { localToday } from '../../lib/dates';
@@ -11,14 +12,25 @@ import { readStorage } from '../../lib/storage';
 import { SetupFlow } from './SetupFlow';
 import { useSetupDraft } from './useSetupDraft';
 
+// A next-plan draft is lined up after the current plan; any other draft with a plan stored
+// replaces it, after asking when confirmReplace
 export const SetupRoute: FC<{
   step: SetupStep;
   hasPlan: boolean;
+  confirmReplace?: boolean;
+  fixedStart?: IsoDate | undefined;
   onCreate: (loaded: Loaded) => void;
+  // false when the plan was not lined up, which keeps the draft
+  onLineUp?: (loaded: Loaded) => boolean;
   notice?: string | undefined;
-}> = ({ step, hasPlan, onCreate, notice }) => {
+}> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp, notice }) => {
   const [draft, update, clear] = useSetupDraft(() =>
-    resumeDraft(loadDraft(readStorage), hasPlan ? 'new' : 'first', localToday(new Date())),
+    resumeDraft(
+      loadDraft(readStorage),
+      hasPlan ? 'new' : 'first',
+      localToday(new Date()),
+      fixedStart,
+    ),
   );
   const open = canOpen(draft, step);
   const target = open ? undefined : firstIncomplete(draft);
@@ -30,14 +42,23 @@ export const SetupRoute: FC<{
   }, [target]);
 
   if (!open) return null;
+  const next = draft.mode === 'next';
+  const create = next
+    ? onLineUp
+    : (loaded: Loaded) => {
+        onCreate(loaded);
+        return true;
+      };
+  if (create === undefined) throw new Error('A next plan needs a plan to follow');
   return (
     <SetupFlow
       draft={draft}
       update={update}
       clear={clear}
       step={step}
-      hasPlan={hasPlan}
-      onCreate={onCreate}
+      confirmReplace={draft.mode === 'new' && confirmReplace}
+      fixedStart={next ? fixedStart : undefined}
+      onCreate={create}
       notice={notice}
     />
   );

@@ -532,6 +532,101 @@ describe('Workout for a tune-up', () => {
   });
 });
 
+describe('Workout for the goal race', () => {
+  const race = raceSession(benchmark);
+  if (!race) throw new Error('expected a race');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${race.date}T20:00:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const showRace = (today: IsoDate, onRaceResult = vi.fn()) => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={today}
+        onRaceResult={onRaceResult}
+      />,
+    );
+    return onRaceResult;
+  };
+
+  it('saves a result at the race distance from race day on', () => {
+    const onRaceResult = showRace(race.date);
+    fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    expect(within(sheet).getByRole('button', { name: '10 km' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const distances = within(sheet).getByRole('group', { name: 'Result distance' });
+    expect(within(distances).getAllByRole('button')).toHaveLength(1);
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(onRaceResult).toHaveBeenCalledWith({
+      distanceM: race.distanceM,
+      timeS: 2970,
+      date: race.date,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the saved result instead of offering one, and edits it', () => {
+    const onRaceResult = vi.fn();
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={race.date}
+        onRaceResult={onRaceResult}
+        raceResult={{ distanceM: race.distanceM, timeS: 2970, date: race.date }}
+      />,
+    );
+    expect(screen.getByText(`Your result: ${formatRaceTime(2970)}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    expect((within(sheet).getByLabelText('Time') as HTMLInputElement).value).toBe('49:30');
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:20' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(onRaceResult).toHaveBeenCalledWith({
+      distanceM: race.distanceM,
+      timeS: 2960,
+      date: race.date,
+    });
+  });
+
+  it('offers no result before race day or without a way to save it', () => {
+    showRace('2027-01-23');
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    cleanup();
+    render(<Workout plan={benchmark} date={race.date} id={race.id} {...props} today={race.date} />);
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('a read-only race offers no result', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={race.date}
+        id={race.id}
+        {...props}
+        today={race.date}
+        onRaceResult={vi.fn()}
+        readOnly={{ back: '#/past/a1' }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+});
+
 describe('Workout for a time trial', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -629,5 +724,114 @@ describe('Workout watch status', () => {
     const s = intervals();
     render(<Workout plan={benchmark} date={s.date} id={s.id} {...props} today={s.date} />);
     expect(screen.queryByText(/Apple Watch|Settings/)).toBeNull();
+  });
+});
+
+describe('Workout read-only', () => {
+  const back = toHash({ name: 'past', id: 'a1' }, '2027-03-01');
+  const strength = sessions.find((s) => s.kind === 'strength');
+  if (!strength) throw new Error('expected a strength session');
+
+  it('a past workout has no log or skip', () => {
+    const request = FIXTURES.find((f) => f.id === 'benchmark')?.request;
+    if (request?.kind !== 'race') throw new Error('benchmark is a race');
+    const plan = generatePlan({ ...request, fitness: { ...request.fitness, results: [] } });
+    const trial = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && s.templateId === 'time-trial-5k');
+    if (!trial) throw new Error('expected a time trial');
+    const { plan: logged } = withTreadmillLogs(plan, [5]);
+    const run = logged.weeks.flatMap((w) => w.sessions).find((x) => logFor(logged, x.id));
+    if (!run) throw new Error('expected a logged run');
+    const { unmount } = render(
+      <Workout
+        plan={logged}
+        date="2027-03-01"
+        id={run.id}
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByText(/^Done/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^(Edit|Log run|Move to…)$/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Where you run' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+    unmount();
+    render(
+      <Workout
+        plan={plan}
+        date="2027-03-01"
+        id={trial.id}
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+  });
+
+  it('a workout of the next plan shows no watch line or Move', () => {
+    const s = intervals();
+    render(
+      <Workout
+        plan={benchmark}
+        date={s.date}
+        id={s.id}
+        {...props}
+        today={s.date}
+        watch={{ kind: 'denied' }}
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
+    expect(moveButton()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+  });
+
+  it('a read-only strength day has no Move', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date={strength.date}
+        id={strength.id}
+        {...props}
+        today="2026-11-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+    expect(moveButton()).toBeNull();
+  });
+
+  it('a session missing from a read-only plan links back to that plan', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2027-03-01"
+        id="nope"
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.getByText('This session is not in this plan.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+  });
+
+  it('a read-only tune-up offers no result', () => {
+    const plan = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    render(
+      <Workout
+        plan={plan}
+        date="2026-12-19"
+        id="2026-12-19-tuneUp-1"
+        {...props}
+        today="2026-12-19"
+        readOnly={{ back }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
   });
 });

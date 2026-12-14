@@ -62,7 +62,7 @@ import type {
 } from './types.js';
 import { validateRequest } from './validate.js';
 import { distanceMetres, predictRaceTimeS } from './vdot.js';
-import { volumeCurve } from './volumes.js';
+import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 export const ENGINE_VERSION = '0.1.0';
@@ -979,7 +979,11 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       kind: 'recovery',
       startDate: addDays(req.race.date, 1),
       runner: req.runner,
-      fitness: req.fitness,
+      // The recovery and the base after it are sized from the volume the plan built up to
+      fitness: {
+        ...req.fitness,
+        weeklyVolumeKm: preRaceKm(weeks, req.runner.level, profile.conversionPace),
+      },
       style: req.style,
       strength: req.strength,
       recoveringFrom: { distance: req.race.distance, date: req.race.date },

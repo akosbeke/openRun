@@ -130,6 +130,27 @@ describe('PreviewStep', () => {
     },
   );
 
+  it.each([
+    [
+      'too short',
+      { race: { ...draft.race, date: '2026-12-06' } },
+      'This race is too soon to fit after your current plan. Pick a later race.',
+    ],
+    [
+      'too long',
+      { race: { ...draft.race, date: '2028-01-02' } },
+      "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.",
+    ],
+  ] as const)('sends a %s race with a fixed start to the race step', (_case, patch, message) => {
+    renderStep('preview', { ...draft, ...patch, mode: 'next' } as SetupDraft, {
+      fixedStart: '2026-11-23',
+    });
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText(message)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Change the race' });
+    expect(link.getAttribute('href')).toBe('#/setup/race');
+  });
+
   it('lets an engine bug reach the error boundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     engine.fail = new PlanInvariantError('volume', 3, 'grew too fast');
@@ -139,7 +160,7 @@ describe('PreviewStep', () => {
   it('creates the plan right away when none is stored', () => {
     const { onCreate, clear } = renderStep('preview', draft);
     fireEvent.click(createButton());
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(onCreate).toHaveBeenCalledOnce();
     expect(onCreate.mock.calls[0]?.[0].request).toEqual(draftToRequest(draft));
     expect(onCreate.mock.calls[0]?.[0].plan.weeks.length).toBeGreaterThan(0);
@@ -147,16 +168,19 @@ describe('PreviewStep', () => {
   });
 
   it('asks before replacing a stored plan and keeps it on Cancel', () => {
-    const { onCreate, clear } = renderStep('preview', draft, { hasPlan: true });
+    const { onCreate, clear } = renderStep('preview', draft, { confirmReplace: true });
     fireEvent.click(createButton());
-    const confirm = screen.getByRole('alertdialog', { name: 'Replace your current plan?' });
+    const confirm = screen.getByRole('dialog', { name: 'Start a new plan?' });
+    expect(confirm.textContent).toContain(
+      'Your current plan will be kept under Past plans as abandoned.',
+    );
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(onCreate).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
 
     fireEvent.click(createButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     expect(onCreate).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
   });

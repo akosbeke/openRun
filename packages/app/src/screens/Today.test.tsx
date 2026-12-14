@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, logSession, strengthChecklist } from '@openrun/engine';
 import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
+import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 import {
   addDays,
@@ -400,5 +401,80 @@ describe('Today after a tired or sore skip', () => {
     );
     show('2026-12-10', plan);
     expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
+  });
+});
+
+describe('Today cards for the next goal and the race result', () => {
+  const render2 = (extra: Partial<ComponentProps<typeof Today>>) =>
+    render(
+      <Today
+        plan={benchmark}
+        date="2026-12-11"
+        today="2026-12-11"
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
+        {...extra}
+      />,
+    );
+
+  it('offers to pick the next goal, or not now', () => {
+    const goal = { onPick: vi.fn(), onDismiss: vi.fn() };
+    render2({ goal });
+    const card = screen.getByRole('region', { name: 'Pick your next goal' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Set up next plan' }));
+    expect(goal.onPick).toHaveBeenCalledOnce();
+    fireEvent.click(within(card).getByRole('button', { name: 'Not now' }));
+    expect(goal.onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('saves the race result at the race distance and date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T12:00:00'));
+    const onSave = vi.fn();
+    render2({ raceResult: { distanceM: 10000, date: '2026-12-06', onSave } });
+    const card = screen.getByRole('region', { name: 'Add your race result' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Add your race result' }));
+    const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+    expect((within(sheet).getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-06');
+    fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '50:00' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({ distanceM: 10000, timeS: 3000, date: '2026-12-06' });
+    vi.useRealTimers();
+  });
+
+  it('shows neither card without their props', () => {
+    render2({});
+    expect(screen.queryByRole('region', { name: 'Pick your next goal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add your race result' })).toBeNull();
+  });
+});
+
+describe('Today on an open-ended base with a follower', () => {
+  it('a day after the follower takes over is outside the plan', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const req = benchmark.request;
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    const next = generatePlan({
+      ...req,
+      startDate: '2027-01-06',
+      race: { ...req.race, date: '2027-05-02' },
+    });
+    render(
+      <Today
+        plan={base}
+        next={next}
+        date="2027-01-07"
+        today="2027-01-05"
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
   });
 });

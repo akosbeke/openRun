@@ -1,15 +1,18 @@
+import { useState } from 'react';
 import type { FC } from 'react';
 import type {
   IsoDate,
   Plan,
+  RaceResult,
   RaceSession,
   RunSession,
   Session,
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, strengthChecklist } from '@openrun/engine';
+import { chainEnd, chainPart, logFor, strengthChecklist } from '@openrun/engine';
 import { PaceSuggestion } from '../components/PaceSuggestion';
+import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
 import { RunStats } from '../components/RunStats';
 import { SkipSuggestion } from '../components/SkipSuggestion';
@@ -159,8 +162,53 @@ function DayContent({
   );
 }
 
+type Goal = { onPick: () => void; onDismiss: () => void };
+type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
+
+const GOAL_TITLE = 'Pick your next goal';
+
+function GoalCard({ onPick, onDismiss }: Goal) {
+  return (
+    <section className="pace-suggestion" aria-label={GOAL_TITLE}>
+      <p className="body">{GOAL_TITLE}</p>
+      <div className="pace-suggestion-actions">
+        <button type="button" className="today-link" onClick={onPick}>
+          Set up next plan
+        </button>
+        <button type="button" className="today-link" onClick={onDismiss}>
+          Not now
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const RESULT_TITLE = 'Add your race result';
+
+function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="pace-suggestion" aria-label={RESULT_TITLE}>
+      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+        {RESULT_TITLE}
+      </button>
+      {open && (
+        <RaceResultSheet
+          distanceM={distanceM}
+          date={date}
+          onSave={onSave}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </section>
+  );
+}
+
+// next: the plan that follows `plan`; goal: the fallback base asks for a goal; raceResult: the
+// recovery asks for the race's result
 export const Today: FC<{
   plan: Plan;
+  next?: Plan | undefined;
   date: IsoDate;
   today: IsoDate;
   go: Go;
@@ -169,8 +217,27 @@ export const Today: FC<{
   watch: WatchState;
   onTurnOn: () => void;
   importFailedAt?: string;
-}> = ({ plan, date, today, go, propose, update, watch, onTurnOn, importFailedAt }) => {
-  const { start, end } = planRange(plan);
+  goal?: Goal | undefined;
+  raceResult?: AddRaceResult | undefined;
+}> = ({
+  plan,
+  next,
+  date,
+  today,
+  go,
+  propose,
+  update,
+  watch,
+  onTurnOn,
+  importFailedAt,
+  goal,
+  raceResult,
+}) => {
+  // An open-ended base shows only the days before its follower takes over; the suggestions still
+  // change the whole plan
+  const shown = chainPart(plan, next) ?? plan;
+  const start = planRange(shown).start;
+  const end = shown === plan ? planRange(plan).end : chainEnd(plan, next);
   const race = raceSession(plan);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const outside = date < start || date > end;
@@ -216,9 +283,11 @@ export const Today: FC<{
           </button>
         )}
       </div>
-      <WeekStrip plan={plan} date={date} onPick={goTo} />
+      <WeekStrip plan={shown} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
       <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
+      {goal && <GoalCard {...goal} />}
+      {raceResult && <RaceResultCard {...raceResult} />}
       {outside ? (
         <section className="today-day">
           <p className="body">
@@ -229,7 +298,7 @@ export const Today: FC<{
           </button>
         </section>
       ) : (
-        <DayContent plan={plan} date={date} today={today} watch={watch} onTurnOn={onTurnOn} />
+        <DayContent plan={shown} date={date} today={today} watch={watch} onTurnOn={onTurnOn} />
       )}
     </div>
   );

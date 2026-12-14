@@ -35,9 +35,10 @@ export interface DraftResult {
   readonly date?: IsoDate;
 }
 
+// next: the plan lined up to follow the current one
 export interface SetupDraft {
   readonly v: 1;
-  readonly mode: 'first' | 'new';
+  readonly mode: 'first' | 'new' | 'next';
   readonly kind?: PlanKind;
   readonly race?: {
     readonly name?: string;
@@ -79,24 +80,31 @@ export class IncompleteDraftError extends Error {
   }
 }
 
-export function emptyDraft(mode: 'first' | 'new'): SetupDraft {
+export function emptyDraft(mode: SetupDraft['mode']): SetupDraft {
   return { v: 1, mode };
 }
 
-// A resumed draft takes its mode from whether a plan is stored, and drops a start date that has passed
+// A resumed draft takes its mode from whether a plan is stored ('first' or 'new'), keeping a next
+// plan while one is. A next plan starts on fixedStart when given; another start date that has
+// passed is dropped, and so is today's for a next plan, which starts tomorrow at the earliest
 export function resumeDraft(
   stored: SetupDraft | undefined,
-  mode: SetupDraft['mode'],
+  mode: 'first' | 'new',
   today: IsoDate,
+  fixedStart?: IsoDate,
 ): SetupDraft {
   if (stored === undefined) return emptyDraft(mode);
+  const resumed = mode === 'new' && stored.mode === 'next' ? 'next' : mode;
   const { goalTimeS, ...race } = stored.race ?? {};
   // A goal time that was not a time is not kept, so the field remounts empty and does not block
   const withoutBadGoal = goalTimeS === null ? { ...stored, race } : stored;
   const { startDate, ...rest } = withoutBadGoal;
-  return startDate !== undefined && startDate < today
-    ? { ...rest, mode }
-    : { ...withoutBadGoal, mode };
+  if (resumed === 'next' && fixedStart !== undefined) {
+    return { ...rest, mode: resumed, startDate: fixedStart };
+  }
+  const passed =
+    startDate !== undefined && (resumed === 'next' ? startDate <= today : startDate < today);
+  return passed ? { ...rest, mode: resumed } : { ...withoutBadGoal, mode: resumed };
 }
 
 function need<T>(value: T | undefined, step: SetupStep): T {

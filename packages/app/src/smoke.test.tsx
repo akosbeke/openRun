@@ -37,6 +37,10 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
         onNewPlan={() => undefined}
         onUndo={() => undefined}
         propose={() => undefined}
+        chain={{}}
+        archive={{ entries: [], dropped: 0, indexReadable: true }}
+        onLineUp={() => undefined}
+        onRemoveLined={() => undefined}
       />,
     );
   });

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import type { FC } from 'react';
-import { explain } from '@openrun/engine';
+import { useId, useState } from 'react';
+import type { FC, ReactNode } from 'react';
+import { chainEnd, chainPart, explain } from '@openrun/engine';
 import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
@@ -14,11 +14,28 @@ import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
 import { RaceFigures } from '../components/RaceSummary';
 import { WorkoutShape } from '../components/WorkoutShape';
+import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
+import { followerStart } from '../lib/chain';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
-import { formatDate, formatDuration, formatKm, formatPace, formatPaceCeiling } from '../lib/format';
-import type { HistoryEntry, Propose } from '../lib/planStore';
+import {
+  formatDate,
+  formatDateRange,
+  formatDuration,
+  formatKm,
+  formatPace,
+  formatPaceCeiling,
+  formatRaceTime,
+} from '../lib/format';
+import type { ChainState, HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { KIND_NAMES, PHASE_NAMES, raceTitle, sessionBars, sessionRowText } from '../lib/session';
+import {
+  KIND_NAMES,
+  PHASE_NAMES,
+  planName,
+  raceTitle,
+  sessionBars,
+  sessionRowText,
+} from '../lib/session';
 
 const ADJUSTMENT_NOTES = {
   away: 'Away',
@@ -26,6 +43,47 @@ const ADJUSTMENT_NOTES = {
   tuneUp: 'Tune-up race',
   return: 'Building back',
 };
+
+const OUTCOME_NAMES: Record<ArchivedPlan['outcome'], string> = {
+  completed: 'Completed',
+  abandoned: 'Abandoned',
+};
+
+type Chain = Pick<ChainState, 'next' | 'nextError' | 'lined'>;
+
+const nextErrorLine = (reason: string) => `Your next plan couldn't be built: ${reason}`;
+
+const firstDay = (plan: Plan): IsoDate =>
+  plan.weeks.flatMap((w) => w.sessions)[0]?.date ?? plan.request.startDate;
+
+function ReadOnlyHeader({
+  plan,
+  date,
+  title,
+  outcome,
+  end,
+}: {
+  plan: Plan;
+  date: IsoDate;
+  title: string;
+  outcome: ArchivedPlan['outcome'] | undefined;
+  end: IsoDate | undefined;
+}) {
+  return (
+    <header className="plan-header">
+      <div className="plan-title">
+        <p className="label">{formatDateRange(firstDay(plan), end ?? chainEnd(plan))}</p>
+        <h1 className="title">{title}</h1>
+        {outcome && <p className="plan-countdown">{OUTCOME_NAMES[outcome]}</p>}
+      </div>
+      <div className="plan-actions">
+        <a className="plan-plans" href={toHash({ name: 'plan' }, date)}>
+          Back
+        </a>
+      </div>
+    </header>
+  );
+}
 
 function Header({
   plan,
@@ -89,16 +147,18 @@ function Header({
   );
 }
 
+type SessionHref = (sessionId: string) => string;
+
 function SessionRow({
   session,
   weekday,
   profile,
-  date,
+  href,
 }: {
   session: Session;
   weekday: string;
   profile: Profile;
-  date: IsoDate;
+  href: SessionHref;
 }) {
   const { name, size, note } = sessionRowText(session);
   const content = (
@@ -115,19 +175,31 @@ function SessionRow({
     </>
   );
   return (
-    <a className="plan-row" href={toHash({ name: 'workout', id: session.id }, date)}>
+    <a className="plan-row" href={href(session.id)}>
       {content}
     </a>
   );
 }
 
-function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDate }) {
+// until: the plan's last day, when its follower takes over within the week
+function WeekSection({
+  week,
+  plan,
+  href,
+  until,
+}: {
+  week: Week;
+  plan: Plan;
+  href: SessionHref;
+  until: IsoDate | undefined;
+}) {
   const total =
     week.plannedDistanceM !== undefined
       ? formatKm(week.plannedDistanceM)
       : formatDuration(week.plannedDurationS);
   const start = formatDate(week.startDate, 'short');
-  const last = weekEnd(week);
+  const sunday = weekEnd(week);
+  const last = until !== undefined && until < sunday ? until : sunday;
   const end = formatDate(last, 'short');
   return (
     <section className="plan-week">
@@ -165,7 +237,7 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
                   session={s}
                   weekday={j === 0 ? weekday : ''}
                   profile={plan.profile}
-                  date={date}
+                  href={href}
                 />
               </li>
             ));
@@ -175,7 +247,128 @@ function WeekSection({ week, plan, date }: { week: Week; plan: Plan; date: IsoDa
   );
 }
 
-function Details({ plan }: { plan: Plan }) {
+function thenText({ plan, lined }: NonNullable<Chain['next']>): string {
+  if (plan.request.kind === 'recovery') {
+    const n = plan.weeks.length;
+    return `Then: Recovery, ${n} ${n === 1 ? 'week' : 'weeks'}`;
+  }
+  if (!lined && plan.openEnded) return 'Then: easy running until you pick a goal';
+  return `Then: ${planName(plan.request)}, starts ${formatDate(plan.request.startDate, 'short')}`;
+}
+
+// A follower that could not be built is explained in Plan details
+function ThenRow({ next, date }: { next: Chain['next']; date: IsoDate }) {
+  if (next === undefined) return null;
+  return (
+    <a className="plan-then" href={toHash({ name: 'next' }, date)}>
+      {thenText(next)}
+    </a>
+  );
+}
+
+function NextPlan({
+  plan,
+  chain,
+  onLineUp,
+  onRemoveLined,
+}: {
+  plan: Plan;
+  chain: Chain;
+  onLineUp: () => void;
+  onRemoveLined: () => void;
+}) {
+  const { next, nextError, lined } = chain;
+  // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
+  const start = next?.lined
+    ? next.plan.request.startDate
+    : (followerStart(plan, next?.plan) ?? lined?.startDate);
+  return (
+    <div className="plan-next">
+      <p className="label">Next plan</p>
+      {lined && start && (
+        <p className="body">
+          {planName(lined)}, starts {formatDate(start, 'short')}
+        </p>
+      )}
+      {nextError !== undefined && <p className="setup-notice">{nextErrorLine(nextError)}</p>}
+      <div className="plan-actions">
+        {lined ? (
+          <>
+            <button type="button" className="today-link" onClick={onLineUp}>
+              Change
+            </button>
+            <button type="button" className="today-link" onClick={onRemoveLined}>
+              Remove
+            </button>
+          </>
+        ) : (
+          <button type="button" className="today-link" onClick={onLineUp}>
+            Set up next plan
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Planned km of the runs logged done, and of all runs
+function runKm(plan: Plan): { doneM: number; plannedM: number } {
+  const done = new Set(plan.log?.filter((l) => l.status === 'done').map((l) => l.sessionId));
+  let doneM = 0;
+  let plannedM = 0;
+  for (const s of plan.weeks.flatMap((w) => w.sessions)) {
+    if (s.kind !== 'run' || s.estimatedDistanceM === undefined) continue;
+    plannedM += s.estimatedDistanceM;
+    if (done.has(s.id)) doneM += s.estimatedDistanceM;
+  }
+  return { doneM, plannedM };
+}
+
+function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
+  const headingId = useId();
+  const { entries, dropped, indexReadable } = archive;
+  const notice = !indexReadable
+    ? "Past plans couldn't be read."
+    : dropped > 0
+      ? "Some past plans couldn't be read."
+      : undefined;
+  if (entries.length === 0 && notice === undefined) return null;
+  return (
+    <section className="plan-history" aria-labelledby={headingId}>
+      <h2 id={headingId} className="label">
+        Past plans
+      </h2>
+      {notice !== undefined && (
+        <p role="status" className="setup-notice">
+          {notice}
+        </p>
+      )}
+      <ul>
+        {entries.map(({ id, plan, outcome, raceResult, end }) => {
+          const { doneM, plannedM } = runKm(plan);
+          const meta = [
+            formatDateRange(firstDay(plan), end ?? chainEnd(plan)),
+            OUTCOME_NAMES[outcome],
+            // A plan timed by minutes plans no km
+            ...(plannedM > 0 ? [`${formatKm(doneM)} of ${formatKm(plannedM)}`] : []),
+            ...(raceResult ? [`Race ${formatRaceTime(raceResult.timeS)}`] : []),
+          ];
+          return (
+            <li key={id}>
+              <a className="past-row" href={toHash({ name: 'past', id }, date)}>
+                <span>{planName(plan.request)}</span>
+                <span className="past-meta">{meta.join(' · ')}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
+  const headingId = useId();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
   const paceRows = paces && [
     ['Easy', formatPaceCeiling(paces.easyCeiling)],
@@ -185,8 +378,10 @@ function Details({ plan }: { plan: Plan }) {
     ['Repetition', `${formatPace(paces.repetition)} /km`],
   ];
   return (
-    <section className="plan-details">
-      <h2 className="label">Plan details</h2>
+    <section className="plan-details" aria-labelledby={headingId}>
+      <h2 id={headingId} className="label">
+        Plan details
+      </h2>
       <p className="body">
         {vdot === undefined
           ? 'Paces by effort'
@@ -232,6 +427,7 @@ function Details({ plan }: { plan: Plan }) {
           </ul>
         </div>
       )}
+      {children}
     </section>
   );
 }
@@ -242,19 +438,65 @@ function scrollToWeek(index: number) {
   heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-export const PlanScreen: FC<{
-  plan: Plan;
-  date: IsoDate;
-  today: IsoDate;
+type Editable = {
   history: readonly HistoryEntry[];
   onNewPlan: () => void;
   onUndo: (id: string) => void;
   propose: Propose;
-}> = ({ plan, date, today, history, onNewPlan, onUndo, propose }) => {
+  chain: Chain;
+  archive: ArchiveList;
+  onLineUp: () => void;
+  onRemoveLined: () => void;
+  readOnly?: undefined;
+};
+
+// A past plan, or the follower; id: its archive id, or 'next'; end: the day a past open-ended
+// base stopped as its follower took over
+type ReadOnly = {
+  readOnly: { title: string; outcome?: ArchivedPlan['outcome']; id: string; end?: IsoDate };
+};
+
+export const PlanScreen: FC<
+  { plan: Plan; date: IsoDate; today: IsoDate } & (Editable | ReadOnly)
+> = (props) => {
+  const { plan, date, today, readOnly } = props;
   const [sheet, setSheet] = useState<
     'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
+  const timeline = (shown: Plan) => (
+    <PlanTimeline plan={shown} current={weekOn(shown, date)?.index} onWeek={scrollToWeek} />
+  );
+  const weeks = (shown: Plan, href: SessionHref, until?: IsoDate) =>
+    shown.weeks.map((week) => (
+      <WeekSection key={week.index} week={week} plan={shown} href={href} until={until} />
+    ));
+  if (readOnly) {
+    return (
+      <div className="plan">
+        <ReadOnlyHeader
+          plan={plan}
+          date={date}
+          title={readOnly.title}
+          outcome={readOnly.outcome}
+          end={readOnly.end}
+        />
+        {timeline(plan)}
+        {weeks(
+          plan,
+          (id) => toHash({ name: 'pastWorkout', plan: readOnly.id, id }, date),
+          readOnly.end,
+        )}
+        <Details plan={plan} />
+      </div>
+    );
+  }
+  const { history, onNewPlan, onUndo, propose, chain, archive, onLineUp, onRemoveLined } = props;
+  // An open-ended base ends where its follower takes over; a follower that takes over before the
+  // base starts is switched to on the next advance
+  const next = chain.next?.plan;
+  const shown = chainPart(plan, next) ?? plan;
+  const until = shown === plan ? undefined : chainEnd(plan, next);
   return (
     <div className="plan">
       <Header
@@ -264,12 +506,14 @@ export const PlanScreen: FC<{
         onNewPlan={onNewPlan}
         onAdjust={() => setSheet('adjust')}
       />
-      <PlanTimeline plan={plan} current={weekOn(plan, date)?.index} onWeek={scrollToWeek} />
-      {plan.weeks.map((week) => (
-        <WeekSection key={week.index} week={week} plan={plan} date={date} />
-      ))}
+      {timeline(shown)}
+      {weeks(shown, (id) => toHash({ name: 'workout', id }, date), until)}
+      <ThenRow next={chain.next} date={date} />
       <History history={history} onUndo={onUndo} />
-      <Details plan={plan} />
+      <Details plan={plan}>
+        <NextPlan plan={plan} chain={chain} onLineUp={onLineUp} onRemoveLined={onRemoveLined} />
+      </Details>
+      <PastPlans archive={archive} date={date} />
       {sheet === 'adjust' && (
         <AdjustSheet
           plan={plan}

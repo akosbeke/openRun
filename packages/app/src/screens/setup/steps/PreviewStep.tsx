@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FC } from 'react';
 import {
   InvalidRequestError,
@@ -9,6 +9,7 @@ import {
 } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
+import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatKm } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
@@ -38,13 +39,23 @@ const FIX_NAMES: Record<AnswerStep, string> = {
   style: 'the training style',
 };
 
-function generate(draft: SetupDraft): Preview {
+// fixedStart: the plan starts after the current one, so only the race date can make it fit
+function generate(draft: SetupDraft, fixedStart: boolean): Preview {
   const request = draftToRequest(draft);
   try {
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {
       return { ok: false, message: invalidMessage(e), step: stepForField(e.field, request.kind) };
+    }
+    if (fixedStart && e instanceof PlanTooShortError) {
+      const message = 'This race is too soon to fit after your current plan. Pick a later race.';
+      return { ok: false, message, step: 'race' };
+    }
+    if (fixedStart && e instanceof PlanTooLongError) {
+      const message =
+        "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.";
+      return { ok: false, message, step: 'race' };
     }
     if (e instanceof PlanTooShortError) {
       const message = `This race needs at least ${e.minimumWeeks} weeks of training, and only ${e.weeksAvailable} fit before it.`;
@@ -78,16 +89,17 @@ function summary(plan: Plan): string {
   );
 }
 
+// confirmReplace: creating the plan abandons the stored one, so the runner is asked first
 export const PreviewStep: FC<{
   frame: FrameProps;
   draft: SetupDraft;
-  hasPlan: boolean;
+  confirmReplace: boolean;
+  fixedStart: boolean;
   onCreate: (loaded: Loaded) => void;
-}> = ({ frame, draft, hasPlan, onCreate }) => {
-  const preview = useMemo(() => generate(draft), [draft]);
+}> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
+  const preview = useMemo(() => generate(draft, fixedStart), [draft, fixedStart]);
   const facts = useMemo(() => builtFrom(draft), [draft]);
   const [confirming, setConfirming] = useState(false);
-  const confirmId = useId();
 
   const create = () => {
     if (preview.ok) onCreate({ request: preview.request, plan: preview.plan });
@@ -97,26 +109,13 @@ export const PreviewStep: FC<{
     <div className="setup-create">
       <button
         type="button"
-        className={confirming ? 'setup-continue setup-continue-quiet' : 'setup-continue'}
+        className="setup-continue"
         disabled={!preview.ok}
-        aria-expanded={hasPlan ? confirming : undefined}
-        onClick={() => (hasPlan ? setConfirming(true) : create())}
+        onClick={() => (confirmReplace ? setConfirming(true) : create())}
       >
         Create plan
       </button>
-      {confirming && (
-        <div role="alertdialog" aria-labelledby={confirmId} className="setup-confirm">
-          <p id={confirmId}>Replace your current plan?</p>
-          <div className="setup-pair">
-            <button type="button" className="setup-secondary" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-            <button type="button" className="setup-continue" onClick={create}>
-              Replace
-            </button>
-          </div>
-        </div>
-      )}
+      {confirming && <ReplaceSheet onConfirm={create} onCancel={() => setConfirming(false)} />}
     </div>
   );
 
