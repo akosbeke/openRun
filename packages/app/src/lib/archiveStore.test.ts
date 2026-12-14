@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fixturePlans } from '../test/plans';
+import { ARCHIVE_KEY, archiveKey, archivePlan, loadArchive, loadArchived } from './archiveStore';
+import type { ArchivedPlan } from './archiveStore';
+import { REJECTED_KEY } from './planStore';
+
+const memoryStorage = (entries: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => void data.delete(k),
+  };
+};
+
+const plan = fixturePlans.benchmark;
+const entry = (id: string, archivedAt: string): ArchivedPlan => ({
+  id,
+  plan,
+  history: [],
+  outcome: 'completed',
+  archivedAt,
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('archive store', () => {
+  it('archives a plan and loads it back', () => {
+    const storage = memoryStorage();
+    const e: ArchivedPlan = {
+      ...entry('a', '2026-12-10T07:00:00.000Z'),
+      raceResult: { distanceM: 10000, timeS: 3000, date: '2026-12-09' },
+    };
+    expect(archivePlan(storage, e)).toBe(true);
+    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0 });
+    expect(loadArchived(storage, 'a')).toEqual(e);
+    expect(loadArchived(storage, 'zzz')).toBeUndefined();
+  });
+
+  it('lists the newest archived plan first', () => {
+    const storage = memoryStorage();
+    archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
+    archivePlan(storage, entry('b', '2026-12-10T07:00:00.000Z'));
+    expect(loadArchive(storage).entries.map((e) => e.id)).toEqual(['b', 'a']);
+  });
+
+  it('archiving the same id twice keeps one entry', () => {
+    const storage = memoryStorage();
+    archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
+    archivePlan(storage, { ...entry('a', '2026-12-09T07:00:00.000Z'), outcome: 'abandoned' });
+    expect(JSON.parse(storage.data.get(ARCHIVE_KEY) ?? '')).toEqual(['a']);
+    const { entries } = loadArchive(storage);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.outcome).toBe('abandoned');
+  });
+
+  it('an unreadable entry costs only itself', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage();
+    archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
+    archivePlan(storage, entry('b', '2026-12-10T07:00:00.000Z'));
+    storage.data.set(archiveKey('a'), '{"id":"a"');
+    expect(loadArchive(storage)).toEqual({
+      entries: [entry('b', '2026-12-10T07:00:00.000Z')],
+      dropped: 1,
+    });
+  });
+
+  it('drops an entry whose plan fails the checks', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage();
+    archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
+    const broken = { ...entry('a', '2026-12-09T07:00:00.000Z'), plan: { ...plan, weeks: [] } };
+    storage.data.set(archiveKey('a'), JSON.stringify(broken));
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1 });
+  });
+
+  it('an unreadable index loads nothing and refuses writes', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: 'not json' });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
+    expect(archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'))).toBe(false);
+    expect(storage.data.get(ARCHIVE_KEY)).toBe('not json');
+    expect(storage.data.has(archiveKey('a'))).toBe(false);
+  });
+
+  it('the rejected-plan key is never read as an archive entry', () => {
+    const storage = memoryStorage({ [REJECTED_KEY]: JSON.stringify(entry('x', '2026-12-09')) });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
+    expect(loadArchived(storage, 'rejected')).toBeUndefined();
+  });
+});

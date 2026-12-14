@@ -1,0 +1,111 @@
+import { readableLog } from '@openrun/engine';
+import type { Plan, RaceResult } from '@openrun/engine';
+import { checked, isPlan, isRecord, usableHistory } from './planStore';
+import type { HistoryEntry, PlanStorage } from './planStore';
+
+export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
+export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
+
+export type ArchivedPlan = {
+  readonly id: string;
+  readonly plan: Plan;
+  readonly history: readonly HistoryEntry[];
+  readonly outcome: 'completed' | 'abandoned';
+  readonly archivedAt: string;
+  readonly raceResult?: RaceResult;
+};
+
+const isRaceResult = (v: unknown): v is RaceResult =>
+  isRecord(v) &&
+  typeof v.distanceM === 'number' &&
+  typeof v.timeS === 'number' &&
+  typeof v.date === 'string';
+
+// undefined when the index exists but cannot be read; writes must then leave it alone
+function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
+  const stored = storage.getItem(ARCHIVE_KEY);
+  if (stored === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string')) return parsed;
+    console.warn('Ignoring the saved archive list: not a list of ids');
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    console.warn(`Ignoring the saved archive list: ${e.message}`);
+  }
+  return undefined;
+}
+
+function parseEntry(json: string): ArchivedPlan | string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch (e) {
+    if (e instanceof SyntaxError) return `not valid JSON: ${e.message}`;
+    throw e;
+  }
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.id !== 'string' ||
+    (parsed.outcome !== 'completed' && parsed.outcome !== 'abandoned') ||
+    typeof parsed.archivedAt !== 'string' ||
+    !isPlan(parsed.plan) ||
+    !Array.isArray(parsed.history) ||
+    (parsed.raceResult !== undefined && !isRaceResult(parsed.raceResult))
+  ) {
+    return 'not an archived plan';
+  }
+  const { plan } = readableLog(parsed.plan);
+  const result = checked(plan);
+  if (!result.ok) return result.message;
+  const entry: ArchivedPlan = {
+    id: parsed.id,
+    plan,
+    history: usableHistory(parsed.history),
+    outcome: parsed.outcome,
+    archivedAt: parsed.archivedAt,
+  };
+  return parsed.raceResult === undefined ? entry : { ...entry, raceResult: parsed.raceResult };
+}
+
+function readEntry(storage: Pick<PlanStorage, 'getItem'>, id: string): ArchivedPlan | undefined {
+  const stored = storage.getItem(archiveKey(id));
+  if (stored === null) {
+    console.warn(`Dropping the archived plan ${id}: it is missing`);
+    return undefined;
+  }
+  const entry = parseEntry(stored);
+  if (typeof entry === 'string') {
+    console.warn(`Dropping the archived plan ${id}: ${entry}`);
+    return undefined;
+  }
+  return entry;
+}
+
+// Newest archived first
+export function loadArchive(storage: Pick<PlanStorage, 'getItem'>): {
+  entries: ArchivedPlan[];
+  dropped: number;
+} {
+  const ids = loadIds(storage);
+  if (ids === undefined) return { entries: [], dropped: 0 };
+  const entries = ids.flatMap((id) => readEntry(storage, id) ?? []);
+  entries.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
+  return { entries, dropped: ids.length - entries.length };
+}
+
+export function loadArchived(
+  storage: Pick<PlanStorage, 'getItem'>,
+  id: string,
+): ArchivedPlan | undefined {
+  return storage.getItem(archiveKey(id)) === null ? undefined : readEntry(storage, id);
+}
+
+// The entry first, so an index entry never points at a plan that was not written
+export function archivePlan(storage: PlanStorage, entry: ArchivedPlan): boolean {
+  const ids = loadIds(storage);
+  if (ids === undefined) return false;
+  if (!storage.setItem(archiveKey(entry.id), JSON.stringify(entry))) return false;
+  if (ids.includes(entry.id)) return true;
+  return storage.setItem(ARCHIVE_KEY, JSON.stringify([...ids, entry.id]));
+}

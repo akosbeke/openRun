@@ -44,7 +44,7 @@ export type LoadedPlan =
   | { status: 'invalid'; message: string; request?: PlanRequest }
   | ({ status: 'ok' } & PlanState);
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isSession = (v: unknown) =>
@@ -54,7 +54,7 @@ const isSession = (v: unknown) =>
   typeof v.kind === 'string';
 
 // Deep enough that the engine checks can walk it; the checks judge the rest
-const isPlan = (v: unknown): v is Plan =>
+export const isPlan = (v: unknown): v is Plan =>
   isRecord(v) &&
   isRecord(v.request) &&
   Array.isArray(v.weeks) &&
@@ -79,7 +79,7 @@ function invalid(message: string, request?: PlanRequest): LoadedPlan {
 type Checked = { ok: true } | { ok: false; message: string; request?: PlanRequest };
 
 // The checks read the request, so it must be valid before they run
-function checked(plan: Plan): Checked {
+export function checked(plan: Plan): Checked {
   let request: PlanRequest;
   try {
     request = validateRequest(plan.request);
@@ -104,7 +104,7 @@ function warnLogDropped(dropped: number): void {
 }
 
 // Undo installs an entry's plan, so it must pass the same checks as the current plan
-function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
+export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
   let logDropped = 0;
   const usable = entries.flatMap((e): HistoryEntry[] => {
     if (!isEntry(e)) return [];
