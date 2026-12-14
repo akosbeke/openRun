@@ -221,6 +221,11 @@ describe('timeInZones', () => {
     expect(timeInZones(track, limits)).toEqual([0, 5, 5, 0, 5]);
   });
 
+  it('counts the first bucket from the start of the run', () => {
+    const track = [150, 150, 170].map((hr, i) => ({ t: (i + 1) * 5, d: (i + 1) * 15, hr }));
+    expect(timeInZones(track, limits)).toEqual([0, 10, 5, 0, 0]);
+  });
+
   it('counts nothing for intervals without heart rate', () => {
     expect(timeInZones(steady(1, 300), limits)).toEqual([0, 0, 0, 0, 0]);
     expect(timeInZones([], limits)).toEqual([0, 0, 0, 0, 0]);

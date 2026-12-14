@@ -183,12 +183,15 @@ export function timeInZones(
   limits: ZoneLimits,
 ): [number, number, number, number, number] {
   const seconds: [number, number, number, number, number] = [0, 0, 0, 0, 0];
-  for (let i = 1; i < track.length; i++) {
-    const point = track[i] as TrackPoint;
+  // Each point closes the interval since the previous point, or since the start for the first.
+  let previousT = 0;
+  for (const point of track) {
+    const intervalS = point.t - previousT;
+    previousT = point.t;
     if (point.hr === undefined) continue;
     const zone = limits.findIndex((upper) => (point.hr as number) <= upper);
     const index = zone === -1 ? 4 : zone;
-    seconds[index] = (seconds[index] ?? 0) + point.t - (track[i - 1] as TrackPoint).t;
+    seconds[index] = (seconds[index] ?? 0) + intervalS;
   }
   return seconds;
 }
