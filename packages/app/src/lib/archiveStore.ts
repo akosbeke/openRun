@@ -87,23 +87,28 @@ function readEntry(storage: Pick<PlanStorage, 'getItem'>, id: string): ArchivedP
   return entry;
 }
 
-// Newest archived first
-export function loadArchive(storage: Pick<PlanStorage, 'getItem'>): {
-  entries: ArchivedPlan[];
-  dropped: number;
-} {
+// entries: newest archived first; indexReadable false: the list of past plans could not be read
+export type ArchiveList = {
+  readonly entries: readonly ArchivedPlan[];
+  readonly dropped: number;
+  readonly indexReadable: boolean;
+};
+
+export function loadArchive(storage: Pick<PlanStorage, 'getItem'>): ArchiveList {
   const ids = loadIds(storage);
-  if (ids === undefined) return { entries: [], dropped: 0 };
+  if (ids === undefined) return { entries: [], dropped: 0, indexReadable: false };
   const entries = ids.flatMap((id) => readEntry(storage, id) ?? []);
   entries.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
-  return { entries, dropped: ids.length - entries.length };
+  return { entries, dropped: ids.length - entries.length, indexReadable: true };
 }
 
 export function loadArchived(
   storage: Pick<PlanStorage, 'getItem'>,
   id: string,
-): ArchivedPlan | undefined {
-  return storage.getItem(archiveKey(id)) === null ? undefined : readEntry(storage, id);
+): { kind: 'ok'; entry: ArchivedPlan } | { kind: 'missing' } | { kind: 'unreadable' } {
+  if (storage.getItem(archiveKey(id)) === null) return { kind: 'missing' };
+  const entry = readEntry(storage, id);
+  return entry === undefined ? { kind: 'unreadable' } : { kind: 'ok', entry };
 }
 
 // An unreadable index must not stall the chain, so it is copied aside and a fresh one started;

@@ -169,7 +169,10 @@ export function App() {
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
-    () => (route.name === 'plan' && loadedPlan ? loadArchive(readStorage).entries : []),
+    () =>
+      route.name === 'plan' && loadedPlan
+        ? loadArchive(readStorage)
+        : { entries: [], dropped: 0, indexReadable: true },
     [route.name, loadedPlan],
   );
 
@@ -425,32 +428,32 @@ export function App() {
     if (!saveRunRecords([withSpeeds])) setUnsaved(true);
   };
 
-  // The follower (id 'next') or a past plan, for the read-only views
+  // The follower (id 'next') or a past plan, for the read-only views; a string says why it is
+  // not shown
   const viewed = (
     id: string,
-  ):
-    { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | undefined => {
+  ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | string => {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
-      return next && { plan: next, title: planName(next.request) };
+      return next ? { plan: next, title: planName(next.request) } : 'No plan follows this one yet.';
     }
-    const entry = loadArchived(readStorage, id);
-    return (
-      entry && {
-        plan: entry.plan,
-        title: planName(entry.plan.request),
-        outcome: entry.outcome,
-        ...(entry.end !== undefined && { end: entry.end }),
-      }
-    );
+    const loaded = loadArchived(readStorage, id);
+    if (loaded.kind === 'missing') return 'This plan is not in Past plans.';
+    if (loaded.kind === 'unreadable') return "This plan couldn't be read.";
+    const { entry } = loaded;
+    return {
+      plan: entry.plan,
+      title: planName(entry.plan.request),
+      outcome: entry.outcome,
+      ...(entry.end !== undefined && { end: entry.end }),
+    };
   };
   const viewId = viewedId(route);
-  const view = viewId === undefined ? undefined : viewed(viewId);
-  const notViewed = viewId !== undefined && view === undefined && (
+  const viewedPlan = viewId === undefined ? undefined : viewed(viewId);
+  const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
+  const notViewed = typeof viewedPlan === 'string' && (
     <div className="workout">
-      <p className="body">
-        {viewId === NEXT ? 'No plan follows this one yet.' : 'This plan is not in Past plans.'}
-      </p>
+      <p className="body">{viewedPlan}</p>
       <a className="today-link" href={toHash({ name: 'plan' }, date)}>
         Plan
       </a>

@@ -32,7 +32,7 @@ const show = (
       onUndo={onUndo}
       propose={propose}
       chain={{}}
-      archive={[]}
+      archive={{ entries: [], dropped: 0, indexReadable: true }}
       onLineUp={vi.fn()}
       onRemoveLined={vi.fn()}
     />,
@@ -51,7 +51,7 @@ const showChain = (plan: Plan, more: Partial<Editable>) =>
       onUndo={vi.fn()}
       propose={vi.fn()}
       chain={{}}
-      archive={[]}
+      archive={{ entries: [], dropped: 0, indexReadable: true }}
       onLineUp={vi.fn()}
       onRemoveLined={vi.fn()}
       {...more}
@@ -505,7 +505,7 @@ describe('PlanScreen chain', () => {
         raceResult: { distanceM: 10000, timeS: 2980, date: '2027-01-24' },
       },
     ];
-    showChain(baseOpenEnded, { archive });
+    showChain(baseOpenEnded, { archive: { entries: archive, dropped: 0, indexReadable: true } });
     const past = screen.getByRole('region', { name: 'Past plans' });
     const rows = within(past).getAllByRole('link');
     expect(rows.map((r) => r.getAttribute('href'))).toEqual([
@@ -532,10 +532,33 @@ describe('PlanScreen chain', () => {
         archivedAt: '2027-01-27T10:00:00.000Z',
       },
     ];
-    showChain(baseOpenEnded, { archive });
+    showChain(baseOpenEnded, { archive: { entries: archive, dropped: 0, indexReadable: true } });
     const [row] = within(screen.getByRole('region', { name: 'Past plans' })).getAllByRole('link');
     expect(row?.textContent).toContain('Completed');
     expect(row?.textContent).not.toContain('km');
+  });
+
+  it('says when some past plans or the list of them could not be read', () => {
+    const entries: ArchivedPlan[] = [
+      {
+        id: 'a1',
+        plan: runWalkFirstTimer,
+        history: [],
+        outcome: 'completed',
+        archivedAt: '2027-01-27T10:00:00.000Z',
+      },
+    ];
+    const { unmount } = showChain(baseOpenEnded, {
+      archive: { entries, dropped: 1, indexReadable: true },
+    });
+    const past = screen.getByRole('region', { name: 'Past plans' });
+    expect(within(past).getByRole('status').textContent).toBe("Some past plans couldn't be read.");
+    expect(within(past).getAllByRole('link')).toHaveLength(1);
+    unmount();
+    showChain(baseOpenEnded, { archive: { entries: [], dropped: 0, indexReadable: false } });
+    expect(
+      within(screen.getByRole('region', { name: 'Past plans' })).getByRole('status').textContent,
+    ).toBe("Past plans couldn't be read.");
   });
 
   it('shows no Past plans section before any plan is archived', () => {

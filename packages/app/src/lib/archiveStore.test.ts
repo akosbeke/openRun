@@ -45,9 +45,9 @@ describe('archive store', () => {
       raceResult: { distanceM: 10000, timeS: 3000, date: '2026-12-09' },
     };
     expect(archivePlan(storage, e)).toBe(true);
-    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0 });
-    expect(loadArchived(storage, 'a')).toEqual(e);
-    expect(loadArchived(storage, 'zzz')).toBeUndefined();
+    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0, indexReadable: true });
+    expect(loadArchived(storage, 'a')).toEqual({ kind: 'ok', entry: e });
+    expect(loadArchived(storage, 'zzz')).toEqual({ kind: 'missing' });
   });
 
   it('lists the newest archived plan first', () => {
@@ -80,8 +80,9 @@ describe('archive store', () => {
     };
     archivePlan(storage, e);
     const loaded = loadArchived(storage, 'a');
-    expect(loaded?.plan.log).toEqual(logged.log);
-    expect(loaded?.history).toEqual([change]);
+    if (loaded.kind !== 'ok') throw new Error('expected the entry');
+    expect(loaded.entry.plan.log).toEqual(logged.log);
+    expect(loaded.entry.history).toEqual([change]);
   });
 
   it('archiving the same id twice keeps one entry', () => {
@@ -100,9 +101,11 @@ describe('archive store', () => {
     archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
     archivePlan(storage, entry('b', '2026-12-10T07:00:00.000Z'));
     storage.data.set(archiveKey('a'), '{"id":"a"');
+    expect(loadArchived(storage, 'a')).toEqual({ kind: 'unreadable' });
     expect(loadArchive(storage)).toEqual({
       entries: [entry('b', '2026-12-10T07:00:00.000Z')],
       dropped: 1,
+      indexReadable: true,
     });
   });
 
@@ -112,17 +115,17 @@ describe('archive store', () => {
     archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
     const broken = { ...entry('a', '2026-12-09T07:00:00.000Z'), plan: { ...plan, weeks: [] } };
     storage.data.set(archiveKey('a'), JSON.stringify(broken));
-    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1 });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
   });
 
   it('an unreadable index loads nothing; archiving keeps a copy of it and starts a new one', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage({ [ARCHIVE_KEY]: 'not json' });
-    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0, indexReadable: false });
     const e = entry('a', '2026-12-09T07:00:00.000Z');
     expect(archivePlan(storage, e)).toBe(true);
     expect(storage.data.get(ARCHIVE_REJECTED_KEY)).toBe('not json');
-    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0 });
+    expect(loadArchive(storage)).toEqual({ entries: [e], dropped: 0, indexReadable: true });
   });
 
   it('an unreadable index whose copy cannot be kept is left alone', () => {
@@ -157,12 +160,12 @@ describe('archive store', () => {
     const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
     const bad = { ...entry('a', '2026-12-09T07:00:00.000Z'), end: '2026-13-01' };
     storage.data.set(archiveKey('a'), JSON.stringify(bad));
-    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1 });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
   });
 
   it('the rejected-plan key is never read as an archive entry', () => {
     const storage = memoryStorage({ [REJECTED_KEY]: JSON.stringify(entry('x', '2026-12-09')) });
-    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0 });
-    expect(loadArchived(storage, 'rejected')).toBeUndefined();
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 0, indexReadable: true });
+    expect(loadArchived(storage, 'rejected')).toEqual({ kind: 'missing' });
   });
 });

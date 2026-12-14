@@ -869,6 +869,29 @@ describe('App', () => {
     expect(screen.getByText('No plan follows this one yet.')).toBeTruthy();
   });
 
+  it('says when a past plan is there but cannot be read', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storeFixture('baseOpenEnded');
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['old']));
+    localStorage.setItem(`${ARCHIVE_KEY}.old`, '{"id":"old"');
+    window.location.hash = '#/past/old';
+    render(<App />);
+    expect(screen.getByText("This plan couldn't be read.")).toBeTruthy();
+  });
+
+  it('says on Plan when past plans could not be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storeFixture('baseOpenEnded');
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['old']));
+    window.location.hash = '#/plan';
+    const { unmount } = render(<App />);
+    expect(await screen.findByText("Some past plans couldn't be read.")).toBeTruthy();
+    unmount();
+    localStorage.setItem(ARCHIVE_KEY, 'not json');
+    render(<App />);
+    expect(await screen.findByText("Past plans couldn't be read.")).toBeTruthy();
+  });
+
   it('removes the lined-up plan from Plan details', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(

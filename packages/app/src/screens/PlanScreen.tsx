@@ -14,7 +14,7 @@ import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
 import { RaceFigures } from '../components/RaceSummary';
 import { WorkoutShape } from '../components/WorkoutShape';
-import type { ArchivedPlan } from '../lib/archiveStore';
+import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';
 import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
 import {
@@ -324,16 +324,27 @@ function runKm(plan: Plan): { doneM: number; plannedM: number } {
   return { doneM, plannedM };
 }
 
-function PastPlans({ archive, date }: { archive: readonly ArchivedPlan[]; date: IsoDate }) {
+function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
   const headingId = useId();
-  if (archive.length === 0) return null;
+  const { entries, dropped, indexReadable } = archive;
+  const notice = !indexReadable
+    ? "Past plans couldn't be read."
+    : dropped > 0
+      ? "Some past plans couldn't be read."
+      : undefined;
+  if (entries.length === 0 && notice === undefined) return null;
   return (
     <section className="plan-history" aria-labelledby={headingId}>
       <h2 id={headingId} className="label">
         Past plans
       </h2>
+      {notice !== undefined && (
+        <p role="status" className="setup-notice">
+          {notice}
+        </p>
+      )}
       <ul>
-        {archive.map(({ id, plan, outcome, raceResult, end }) => {
+        {entries.map(({ id, plan, outcome, raceResult, end }) => {
           const { doneM, plannedM } = runKm(plan);
           const meta = [
             formatDateRange(firstDay(plan), end ?? chainEnd(plan)),
@@ -433,7 +444,7 @@ type Editable = {
   onUndo: (id: string) => void;
   propose: Propose;
   chain: Chain;
-  archive: readonly ArchivedPlan[];
+  archive: ArchiveList;
   onLineUp: () => void;
   onRemoveLined: () => void;
   readOnly?: undefined;
