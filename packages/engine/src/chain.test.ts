@@ -10,6 +10,7 @@ import {
   BASE_EXTEND_WEEKS,
   BASE_EXTEND_WHEN_WEEKS_LEFT,
   MAX_BASE_WEEKS,
+  MAX_RESULTS,
   RECOVERY_LAST_WEEK_STRIDES,
   RECOVERY_MAX_EFFORT,
 } from './tables.js';
@@ -78,6 +79,15 @@ describe('followOn', () => {
     const next = followOn(plan, { raceResult });
     expect(next.fitness.results.at(-1)).toEqual(raceResult);
     expect(next.fitness.results).toHaveLength(plan.request.fitness.results.length + 1);
+  });
+
+  it('a race result keeps only the newest MAX_RESULTS results', () => {
+    const req = benchmarkRequest();
+    const older: RaceResult = { distanceM: 5000, timeS: 1500, date: '2026-10-04' };
+    const newer: RaceResult = { distanceM: 10000, timeS: 3120, date: '2026-11-15' };
+    const plan = generatePlan({ ...req, fitness: { ...req.fitness, results: [newer, older] } });
+    expect(MAX_RESULTS).toBe(2);
+    expect(followOn(plan, { raceResult }).fitness.results).toEqual([newer, raceResult]);
   });
 
   it('a race plan ignores the lined-up plan until its recovery is over', () => {

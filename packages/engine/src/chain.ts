@@ -13,6 +13,7 @@ import {
   BASE_EXTEND_WHEN_WEEKS_LEFT,
   LEVEL_LIMITS,
   MAX_BASE_WEEKS,
+  MAX_RESULTS,
 } from './tables.js';
 import type { IsoDate, Plan, PlanRequest, RaceResult } from './types.js';
 import { validateRequest } from './validate.js';
@@ -40,9 +41,13 @@ function openEndedBase(plan: Plan, startDate: IsoDate): PlanRequest {
   return { kind: 'base', startDate, runner, fitness, style, strength, base: { ceilingKm } };
 }
 
+// Drops the oldest results beyond MAX_RESULTS, keeping the order of the rest
 function withResult(req: PlanRequest, result: RaceResult | undefined): PlanRequest {
   if (!result) return req;
-  return { ...req, fitness: { ...req.fitness, results: [...req.fitness.results, result] } };
+  const all = [...req.fitness.results, result];
+  const newest = [...all].sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_RESULTS);
+  const results = all.filter((r) => newest.includes(r));
+  return { ...req, fitness: { ...req.fitness, results } };
 }
 
 // The request for the plan that follows `plan`: the recovery after a race, else the lined-up
