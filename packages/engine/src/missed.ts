@@ -26,7 +26,7 @@ export function daysOff(plan: Plan, today: IsoDate): number {
   return daysBetween(lastDone(plan), today) - 1;
 }
 
-// Race plans warn when the gap is long or the ramp runs into the taper
+// The gap is long, or the ramp runs into the taper
 function late(
   plan: Plan,
   record: { readonly from: IsoDate; readonly daysOff: number },
