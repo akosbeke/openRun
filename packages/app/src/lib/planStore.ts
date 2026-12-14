@@ -37,6 +37,7 @@ export type ChainState = {
   // id: the archive id the follower gets once it becomes current
   readonly next?: { readonly plan: Plan; readonly lined: boolean; readonly id: string };
   readonly nextError?: string;
+  readonly extendError?: string; // why the open-ended current plan could not be extended
   readonly lined?: PlanRequest;
   readonly raceResult?: RaceResult;
   // The archive id of the race plan while its recovery is current, where a result given later goes
@@ -242,6 +243,7 @@ function parseState(json: string): LoadedPlan {
     ...(next && { next }),
     // A follower read back was built, so a reason it could not be is stale
     ...(!next && typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
+    ...(typeof parsed.extendError === 'string' && { extendError: parsed.extendError }),
     ...(typeof lined === 'string' ? { linedDropped: lined } : lined && { lined }),
     ...(raceResult !== undefined && { raceResult }),
     ...(raceId !== undefined && { raceId }),

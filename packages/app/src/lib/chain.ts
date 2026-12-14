@@ -151,11 +151,13 @@ export function advance(
       due = extendIfDue(current.plan, today, next?.plan);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      return withNextError(s, e.message);
+      return s.extendError === e.message ? s : { ...s, extendError: e.message };
     }
     if (due.kind === 'extended') {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { extendError, ...rest } = s;
       // Not the runner's change, so not an undo entry
-      s = { ...s, current: updatePlan(current, carryLog(due.plan, current.plan)) };
+      s = { ...rest, current: updatePlan(current, carryLog(due.plan, current.plan)) };
       continue;
     }
     // A base at its longest runs out, then a fresh base from it takes over

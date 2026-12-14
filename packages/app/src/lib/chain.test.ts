@@ -353,8 +353,12 @@ describe('advance', () => {
     });
     const next = advance(state, startOf(base, weekCount(base) - 1), archive, NOW);
     expect(next.current).toBe(state.current);
-    expect(next.nextError).toMatch(/long run share/);
+    expect(next.extendError).toMatch(/long run share/);
+    expect(next).not.toHaveProperty('nextError');
     expect(archive).not.toHaveBeenCalled();
+    const retried = advance(next, startOf(base, weekCount(base) - 1), archive, NOW);
+    expect(weekCount(retried.current.plan)).toBeGreaterThan(weekCount(base));
+    expect(retried).not.toHaveProperty('extendError');
   });
 
   it('at 52 weeks a fresh base takes over', () => {
