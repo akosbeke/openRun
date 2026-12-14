@@ -1,6 +1,15 @@
 export { ENGINE_VERSION, generatePlan } from './generate.js';
 export { checkPlan, planWarnings } from './checks.js';
-export { chainEnd, checkChain, extendIfDue, followOn } from './chain.js';
+export {
+  chainEnd,
+  chainPart,
+  checkChain,
+  cutPlanAt,
+  extendIfDue,
+  followOn,
+  followerStartDate,
+  isOpenEndedBase,
+} from './chain.js';
 export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';

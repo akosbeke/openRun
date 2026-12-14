@@ -1,5 +1,6 @@
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
+import { weekTotals } from './generate.js';
 import {
   checkedInput,
   extendPlan,
@@ -19,7 +20,7 @@ import type { IsoDate, Plan, PlanRequest, RaceResult } from './types.js';
 import { validateRequest } from './validate.js';
 import { preRaceKm } from './volumes.js';
 
-const isOpenEndedBase = (plan: Plan): boolean =>
+export const isOpenEndedBase = (plan: Plan): boolean =>
   plan.request.kind === 'base' && plan.request.base.weeks === undefined;
 
 // The last day of a plan in a chain: a race plan ends on race day, an open-ended base the day
@@ -29,6 +30,60 @@ export function chainEnd(plan: Plan, next?: Plan): IsoDate {
   if (req.kind === 'race') return req.race.date;
   if (next && isOpenEndedBase(plan)) return addDays(next.request.startDate, -1);
   return lastDay(plan);
+}
+
+// Where the plan after `plan` starts, unless the runner picks the start on an open-ended base
+export const followerStartDate = (plan: Plan): IsoDate => addDays(mondayOf(chainEnd(plan)), 7);
+
+// The plan up to and including `end`, to show or to sum: the sessions after it and their logs go,
+// and so do the weeks that start after it; undefined when it ends before the plan starts. Not a
+// plan to change or store: a week cut short can break the plan checks, such as the long-run share
+export function cutPlanAt(plan: Plan, end: IsoDate): Plan | undefined {
+  const weeks = plan.weeks
+    .filter((w) => w.startDate <= end)
+    .map((w) => {
+      const sessions = w.sessions.filter((s) => s.date <= end);
+      if (sessions.length === w.sessions.length) return w;
+      // weekTotals leaves the distance out when a session has none
+      const { index, startDate, phase, isCutback, adjustment } = w;
+      return {
+        index,
+        startDate,
+        phase,
+        isCutback,
+        ...(adjustment && { adjustment }),
+        sessions,
+        ...weekTotals(sessions),
+      };
+    });
+  const last = weeks.at(-1);
+  if (last === undefined) return undefined;
+  const phases = plan.phases
+    .filter((p) => p.startWeek <= last.index)
+    .map((p) => ({ ...p, endWeek: Math.min(p.endWeek, last.index) }));
+  const { log, paceDismissed, skipDismissed, adjustments, ...rest } = plan;
+  const kept = log?.filter((l) => l.date <= end);
+  const logged = new Set(kept?.map((l) => l.sessionId));
+  // Dated records must fall within the weeks left
+  const records = adjustments?.filter(
+    (r) => (r.kind !== 'days' && r.kind !== 'style') || r.from <= last.startDate,
+  );
+  return {
+    ...rest,
+    weeks,
+    phases,
+    ...(kept && { log: kept }),
+    ...(records && { adjustments: records }),
+    ...(paceDismissed && logged.has(paceDismissed.sessionId) && { paceDismissed }),
+    ...(skipDismissed && logged.has(skipDismissed.sessionId) && { skipDismissed }),
+  };
+}
+
+// The part of `plan` run in its chain: an open-ended base stops where its follower takes over;
+// undefined when the follower takes over before the base starts
+export function chainPart(plan: Plan, next?: Plan): Plan | undefined {
+  if (next === undefined || !isOpenEndedBase(plan)) return plan;
+  return cutPlanAt(plan, chainEnd(plan, next));
 }
 
 function openEndedBase(plan: Plan, startDate: IsoDate): PlanRequest {
@@ -67,7 +122,7 @@ function follower(plan: Plan, lined: PlanRequest | undefined): PlanRequest {
     return plan.nextPlan;
   }
   if (!lined && plan.nextPlan) return plan.nextPlan;
-  const start = addDays(mondayOf(chainEnd(plan)), 7);
+  const start = followerStartDate(plan);
   if (!lined) return openEndedBase(plan, start);
   return isOpenEndedBase(plan) ? lined : { ...lined, startDate: start };
 }
@@ -99,14 +154,17 @@ export function checkChain(current: Plan, next: Plan): void {
 }
 
 // Extends an open-ended base plan once fewer than BASE_EXTEND_WHEN_WEEKS_LEFT weeks follow the week
-// holding `today`; `full` when it cannot grow any further
+// holding `today`, but not once it reaches the day its follower `next` takes over; `full` when it
+// cannot grow any further
 export function extendIfDue(
   plan: Plan,
   today: IsoDate,
+  next?: Plan,
 ): { kind: 'notDue' } | { kind: 'extended'; plan: Plan } | { kind: 'full' } {
   checkedInput(plan);
   const monday = mondayOf(isoDate(today, 'today'));
   if (!isOpenEndedBase(plan)) return { kind: 'notDue' };
+  if (next && lastDay(plan) >= chainEnd(plan, next)) return { kind: 'notDue' };
   const weeksLeft = plan.weeks.filter((w) => w.startDate > monday).length;
   if (weeksLeft >= BASE_EXTEND_WHEN_WEEKS_LEFT) return { kind: 'notDue' };
   if (trainingWeeks(plan) + BASE_EXTEND_WEEKS > MAX_BASE_WEEKS) return { kind: 'full' };

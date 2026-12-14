@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { chainEnd, checkChain, extendIfDue, followOn } from './chain.js';
+import {
+  chainEnd,
+  chainPart,
+  checkChain,
+  cutPlanAt,
+  extendIfDue,
+  followOn,
+  followerStartDate,
+  isOpenEndedBase,
+} from './chain.js';
+import { logSession } from './log.js';
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
@@ -247,10 +257,106 @@ describe('extendIfDue', () => {
     expect(extendIfDue(base, startOf(base, MAX_BASE_WEEKS))).toEqual({ kind: 'full' });
   });
 
+  it('an open-ended base with exactly BASE_EXTEND_WHEN_WEEKS_LEFT weeks left is not extended', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const today = startOf(base, weekCount(base) - BASE_EXTEND_WHEN_WEEKS_LEFT);
+    expect(extendIfDue(base, today)).toEqual({ kind: 'notDue' });
+  });
+
+  it('a base its follower takes over before its last day is not extended', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const count = weekCount(base);
+    const today = startOf(base, count - BASE_EXTEND_WHEN_WEEKS_LEFT + 1);
+    const next = generatePlan(linedRequest(addDays(lastDay(base), -9)));
+    expect(extendIfDue(base, today, next)).toEqual({ kind: 'notDue' });
+  });
+
+  it('a base its follower takes over after its last day is still extended', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const count = weekCount(base);
+    const today = startOf(base, count - BASE_EXTEND_WHEN_WEEKS_LEFT + 1);
+    const next = generatePlan(linedRequest(addDays(lastDay(base), 15)));
+    expect(extendIfDue(base, today, next).kind).toBe('extended');
+  });
+
   it('a fixed base or race plan is never extended', () => {
     const fixed = generatePlan({ ...RUNNERS.baseOpenEnded, base: { ceilingKm: 40, weeks: 8 } });
     const race = racePlan();
     expect(extendIfDue(fixed, startOf(fixed, 8))).toEqual({ kind: 'notDue' });
     expect(extendIfDue(race, RACE_DATE)).toEqual({ kind: 'notDue' });
+  });
+});
+
+describe('cutPlanAt', () => {
+  const sessions = (plan: Plan) => plan.weeks.flatMap((w) => w.sessions);
+
+  it('drops the sessions after the date and the weeks that start after it', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const end = addDays(base.weeks[2]?.startDate ?? '', 2);
+    const cut = cutPlanAt(base, end);
+    if (!cut) throw new Error('expected a plan');
+    expect(cut.weeks.at(-1)?.startDate).toBe(base.weeks[2]?.startDate);
+    expect(sessions(cut).every((s) => s.date <= end)).toBe(true);
+    expect(sessions(cut)).toEqual(sessions(base).filter((s) => s.date <= end));
+    const last = cut.weeks.at(-1);
+    const runM = last?.sessions.reduce(
+      (m, s) => m + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : 0),
+      0,
+    );
+    expect(last?.plannedDistanceM).toBe(runM);
+    expect(cut.phases.at(-1)?.endWeek).toBe(last?.index);
+  });
+
+  it('drops the logs of the sessions it drops', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const runs = sessions(base).filter((s) => s.kind === 'run');
+    const [kept, dropped] = [runs[0], runs.at(-1)];
+    if (!kept || !dropped) throw new Error('expected runs');
+    const logged = [kept, dropped].reduce(
+      (p, s) => logSession(p, { sessionId: s.id, date: s.date, status: 'done' }, '2028-01-01'),
+      base,
+    );
+    const cut = cutPlanAt(logged, kept.date);
+    expect(cut?.log?.map((l) => l.sessionId)).toEqual([kept.id]);
+  });
+
+  it('leaves nothing when the date is before the first week', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    expect(cutPlanAt(base, addDays(base.request.startDate, -1))).toBeUndefined();
+  });
+});
+
+describe('chainPart', () => {
+  it('an open-ended base with a follower ends the day before the follower starts', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const next = generatePlan(linedRequest('2027-01-13'));
+    const part = chainPart(base, next);
+    const dates = part?.weeks.flatMap((w) => w.sessions).map((s) => s.date) ?? [];
+    expect(dates.every((d) => d <= '2027-01-12')).toBe(true);
+    expect(part?.weeks.at(-1)?.startDate).toBe('2027-01-11');
+  });
+
+  it('any other plan is whole', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const race = racePlan();
+    expect(chainPart(base)).toBe(base);
+    expect(chainPart(race, generatePlan(followOn(race)))).toBe(race);
+  });
+});
+
+describe('followerStartDate', () => {
+  it('is the Monday after the plan ends', () => {
+    expect(followerStartDate(racePlan('2027-01-20'))).toBe('2027-01-25');
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    expect(followerStartDate(base)).toBe(addDays(lastDay(base), 1));
+  });
+});
+
+describe('isOpenEndedBase', () => {
+  it('is true only for a base without a set length', () => {
+    expect(isOpenEndedBase(generatePlan(RUNNERS.baseOpenEnded))).toBe(true);
+    const fixed = generatePlan({ ...RUNNERS.baseOpenEnded, base: { ceilingKm: 40, weeks: 8 } });
+    expect(isOpenEndedBase(fixed)).toBe(false);
+    expect(isOpenEndedBase(racePlan())).toBe(false);
   });
 });
