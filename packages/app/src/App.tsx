@@ -11,6 +11,9 @@ import type { HrSetting, Plan, Proposal, RunRecord } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { TabBar } from './components/TabBar';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
+import { archivePlan } from './lib/archiveStore';
+import { advance, rebuildNext, replaceCurrent, withCurrent } from './lib/chain';
+import type { Archive } from './lib/chain';
 import { defaultDate, findSession, localToday } from './lib/dates';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
@@ -26,7 +29,7 @@ import {
   undoTo,
   updatePlan,
 } from './lib/planStore';
-import type { ChainState, LoadedPlan, PlanState, Propose } from './lib/planStore';
+import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
 import { toHash } from './lib/route';
 import { requestToDraft } from './lib/setup/draft';
@@ -56,17 +59,36 @@ const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new 
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
 
-// A plan the engine rejects still names its request, so setup starts from it unless a draft is in progress
-function loadInitial(): LoadedPlan {
+// A plan the engine rejects still names its request, so setup starts from it unless a draft is in
+// progress. The follower is built again, as a stored one may have been dropped as unreadable
+function loadInitial(): { chain: ChainState | undefined; invalid: boolean } {
   const loaded = loadPlan(readWriteStorage);
+  if (loaded.status === 'ok') return { chain: rebuildNext(loaded), invalid: false };
   if (loaded.status === 'invalid' && loaded.request && loadDraft(readStorage) === undefined) {
     saveDraft(writeStorage, requestToDraft(loaded.request));
   }
-  return loaded;
+  return { chain: undefined, invalid: loaded.status === 'invalid' };
 }
 
-export function App() {
-  const [loaded, setLoaded] = useState<LoadedPlan>(loadInitial);
+// An archive id is the chain's currentId, which a document of version 1 only keeps once saved, so
+// the chain goes to disk before its first archive entry
+function archiveAfterSaving(chain: ChainState): Archive {
+  let saved = false;
+  return (entry) => {
+    if (!saved) {
+      if (!saveChain(writeStorage, chain)) return false;
+      saved = true;
+    }
+    return archivePlan(readWriteStorage, entry);
+  };
+}
+
+// confirmReplace: asked before a new plan replaces the stored one
+export function App({ confirmReplace = () => true }: { confirmReplace?: () => boolean } = {}) {
+  const [initial] = useState(loadInitial);
+  const [loadedPlan, setLoadedPlan] = useState(initial.chain);
+  // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
+  const latest = useRef(initial.chain);
   const [pending, setPending] = useState<Pending>();
   const [unsaved, setUnsaved] = useState(false);
   // A write that failed after store() returned; stays until relaunch
@@ -84,19 +106,47 @@ export function App() {
   const lastRunId = useRef<string | undefined>(undefined);
   if (route.name === 'run') lastRunId.current = route.id;
   const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
-  const loadedPlan = loaded.status === 'ok' ? loaded : undefined;
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+
+  // Reports whether the plan was saved
+  const store = (chain: ChainState): boolean => {
+    latest.current = chain;
+    const saved = saveChain(writeStorage, chain);
+    setUnsaved(!saved);
+    setLoadedPlan(chain);
+    return saved;
+  };
+
+  const currentChain = (): ChainState => {
+    if (latest.current === undefined) throw new Error('No plan to change');
+    return latest.current;
+  };
+
+  // A change to the current plan also rebuilds the plan that follows it
+  const change = (f: (current: PlanState) => PlanState): boolean => {
+    const chain = currentChain();
+    return store(withCurrent(chain, f(chain.current)));
+  };
+
+  // Moves past every plan boundary today has passed
+  const advanceChain = () => {
+    const chain = latest.current;
+    if (chain === undefined) return;
+    const next = advance(chain, localToday(new Date()), archiveAfterSaving(chain), new Date());
+    if (next !== chain) store(next);
+  };
+  const advanceRef = useRef(advanceChain);
+  advanceRef.current = advanceChain;
 
   // Logs finished watch runs; a move to the day the runner ran it can be undone
   const saveImport = (plan: Plan, moved: PassResult['moved']): boolean => {
-    if (loadedPlan === undefined) throw new Error('No plan to log the imported runs in');
     const first = moved[0];
-    if (first === undefined) return store(updatePlan(loadedPlan.current, plan));
+    if (first === undefined) return change((current) => updatePlan(current, plan));
     const session = findSession(plan, first.sessionId);
     if (session?.kind !== 'run')
       throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
     const label = `Moved ${session.name} to the day you ran it`;
-    return store(recordChange(loadedPlan.current, plan, label, new Date()));
+    return change((current) => recordChange(current, plan, label, new Date()));
   };
   const saveRunRecords = (records: readonly RunRecord[]): boolean => {
     if (!saveRuns(readWriteStorage, records)) return false;
@@ -110,22 +160,27 @@ export function App() {
     return true;
   };
   const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
-    if (loadedPlan === undefined) throw new Error('No plan to unlink the removed runs from');
     // Plan first, so a failed save leaves the records in place to delete again
-    if (!store(updatePlan(loadedPlan.current, plan))) return false;
+    if (!change((current) => updatePlan(current, plan))) return false;
     if (!deleteRuns(readWriteStorage, ids)) return false;
     const gone = new Set(ids);
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
   };
   // The watch state re-renders App whenever the loop is turned off or on
-  const { pendingTreadmill, importFailedAt } = useRunImport({
+  const {
+    pendingTreadmill,
+    importFailedAt,
+    active: importing,
+  } = useRunImport({
     plan: loadedPlan?.current.plan,
     enabled: !isWatchOff(),
     save: saveImport,
     runIds,
     saveRuns: saveRunRecords,
     removeRuns,
+    // A run on the last day of a plan is logged in it before the plan is archived
+    onPassEnd: () => advanceRef.current(),
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
@@ -142,22 +197,31 @@ export function App() {
     if (needsSetup) window.location.replace('#/setup/kind');
   }, [needsSetup]);
 
-  // Reports whether the plan was saved
-  const storeChain = (chain: ChainState): boolean => {
-    const saved = saveChain(writeStorage, chain);
-    setUnsaved(!saved);
-    setLoaded({ status: 'ok', ...chain });
-    return saved;
-  };
+  // While runs are imported, the passes advance the chain as they end
+  useEffect(() => {
+    if (importing) return;
+    advanceRef.current();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') advanceRef.current();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [importing]);
 
-  // The chain keeps everything but the current plan
-  const store = (state: PlanState): boolean => {
-    if (loadedPlan === undefined) throw new Error('No plan to change');
-    return storeChain({ ...loadedPlan, current: state });
-  };
-
+  // A plan that cannot be archived is not replaced
   const selectRequest = (next: Loaded) => {
-    storeChain(newChainState(next.plan));
+    const chain = latest.current;
+    if (chain === undefined) {
+      store(rebuildNext(newChainState(next.plan)));
+    } else {
+      if (!confirmReplace()) return;
+      const replaced = replaceCurrent(chain, next.plan, archiveAfterSaving(chain), new Date());
+      if (replaced === chain) {
+        setUnsaved(true);
+        return;
+      }
+      store(replaced);
+    }
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
   };
 
@@ -172,7 +236,7 @@ export function App() {
             step={route.step}
             hasPlan={false}
             onCreate={selectRequest}
-            notice={loaded.status === 'invalid' ? INVALID_NOTICE : undefined}
+            notice={initial.invalid ? INVALID_NOTICE : undefined}
           />
         )}
       </main>
@@ -192,10 +256,9 @@ export function App() {
     setPending({ proposal, label, afterApply });
 
   const apply = ({ proposal, label, afterApply }: Pending) => {
-    const next = applyProposal(loadedPlan.current, proposal, label, new Date());
-    store(next);
+    change((current) => applyProposal(current, proposal, label, new Date()));
     setPending(undefined);
-    afterApply?.(next.plan);
+    afterApply?.(currentChain().current.plan);
   };
 
   // The session just set stays even when past, so a run already done can still be marked
@@ -215,8 +278,8 @@ export function App() {
     return saveHrSetting(writeStorage, next);
   };
 
-  const undo = (id: string) => store(undoTo(loadedPlan.current, id));
-  const update = (plan: Plan) => store(updatePlan(loadedPlan.current, plan));
+  const undo = (id: string) => change((current) => undoTo(current, id));
+  const update = (plan: Plan) => change((current) => updatePlan(current, plan));
 
   // Treadmill speeds typed for a recorded run also go into that run's snapshot
   const saveLog = (next: Plan, sessionId: string) => {

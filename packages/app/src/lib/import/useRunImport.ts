@@ -31,6 +31,8 @@ type Options = {
   saveRuns: (records: readonly RunRecord[]) => boolean;
   // Saves the plan and deletes the records; reports whether both were kept.
   removeRuns: (ids: readonly string[], plan: Plan) => boolean;
+  // Runs once the passes of a trigger have ended, before the background time is released
+  onPassEnd?: () => void;
 };
 
 const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
@@ -45,9 +47,19 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 }
 
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
-export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns }: Options): {
+// active: passes run, on start, on resume and when Health reports runs
+export function useRunImport({
+  plan,
+  enabled,
+  save,
+  runIds,
+  saveRuns,
+  removeRuns,
+  onPassEnd,
+}: Options): {
   pendingTreadmill: PendingTreadmill[];
   importFailedAt: string | undefined;
+  active: boolean;
 } {
   const native = Capacitor.isNativePlatform();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
@@ -67,6 +79,8 @@ export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns
   saveRunsRef.current = saveRuns;
   const removeRunsRef = useRef(removeRuns);
   removeRunsRef.current = removeRuns;
+  const onPassEndRef = useRef(onPassEnd);
+  onPassEndRef.current = onPassEnd;
   const runIdsRef = useRef(runIds);
   runIdsRef.current = runIds;
   // Records saved by passes the app may not have re-rendered with yet
@@ -185,6 +199,7 @@ export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns
           setImportFailedAt(undefined);
         }
       } while (again.current);
+      onPassEndRef.current?.();
     } finally {
       busy.current = false;
       await RunImport.finished().catch((e: unknown) =>
@@ -223,5 +238,9 @@ export function useRunImport({ plan, enabled, save, runIds, saveRuns, removeRuns
     [plan, treadmill],
   );
   // Hidden while off, as no pass runs to update it; kept stored so turning it on shows the truth
-  return { pendingTreadmill: pending, importFailedAt: active ? importFailedAt : undefined };
+  return {
+    pendingTreadmill: pending,
+    importFailedAt: active ? importFailedAt : undefined,
+    active,
+  };
 }

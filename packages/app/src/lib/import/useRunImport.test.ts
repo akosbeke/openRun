@@ -97,9 +97,11 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-const mount = (enabled = true) => {
+const mount = (enabled = true, onPassEnd?: () => void) => {
   const save = vi.fn(() => true);
-  const hook = renderHook(() => useRunImport({ plan, enabled, save, ...runs }));
+  const hook = renderHook(() =>
+    useRunImport({ plan, enabled, save, ...runs, ...(onPassEnd && { onPassEnd }) }),
+  );
   return { save, ...hook };
 };
 
@@ -395,6 +397,27 @@ describe('useRunImport', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(3));
     expect(importPass).toHaveBeenCalledTimes(3);
+  });
+
+  it('onPassEnd fires after each pass', async () => {
+    const onPassEnd = vi.fn();
+    const { save } = mount(true, onPassEnd);
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(onPassEnd).toHaveBeenCalledOnce();
+    const [saved, ended, finished] = [save, onPassEnd, plugin.finished].map(
+      (fn) => fn.mock.invocationCallOrder[0] ?? Infinity,
+    );
+    expect(saved).toBeLessThan(ended ?? 0);
+    expect(ended).toBeLessThan(finished ?? 0);
+
+    // Also after a pass that failed
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importPass.mockRejectedValue(new Error('health store'));
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(onPassEnd).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledOnce();
   });
 
   it('runs one pass at a time and once more for the requests made meanwhile', async () => {
