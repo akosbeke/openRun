@@ -361,6 +361,14 @@ describe('advance', () => {
     expect(retried).not.toHaveProperty('extendError');
   });
 
+  it('a reason a base could not be extended goes once no extension is due', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const failed = { ...chainOf(base), extendError: 'long run share' };
+    const { archive } = recorder();
+    const next = advance(failed, startOf(base, 1), archive, NOW);
+    expect(next).not.toHaveProperty('extendError');
+  });
+
   it('at 52 weeks a fresh base takes over', () => {
     let base = fixturePlans.baseOpenEnded;
     while (weekCount(base) < 52) base = extendPlan(base).proposed;
