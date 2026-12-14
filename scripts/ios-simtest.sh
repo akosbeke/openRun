@@ -10,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests)
+classes=(SetupTests SeederTests ImportTests RunScreenTests)
 tests_dir="$ios/App/AppUITests"
 
 methods_of() { grep -oE 'func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed 's/func //'; }

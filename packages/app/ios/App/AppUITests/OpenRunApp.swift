@@ -86,6 +86,27 @@ extension XCTestCase {
         }
     }
 
+    // Seeds the scenarios into Health, creates a plan, answers the prompts and opens Activity after the import.
+    func importScenarios(_ names: [String]) -> XCUIApplication {
+        Seeder.clear()
+        for name in names { Seeder.run(name) }
+        let app = OpenRunApp.launchFresh()
+        createBasePlan(app)
+
+        XCTAssertTrue(
+            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
+            "The Apple Watch permission sheet did not appear")
+
+        allowHealthAndNotifications(app)
+        app.terminate()
+        app.launch()
+
+        let activity = app.webViews.links["Activity"]
+        XCTAssertTrue(activity.waitForExistence(timeout: 20), "The Activity tab did not appear")
+        activity.tap()
+        return app
+    }
+
     func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
