@@ -183,12 +183,14 @@ function GoalCard({ onPick, onDismiss }: Goal) {
   );
 }
 
+const RESULT_TITLE = 'Add your race result';
+
 function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="pace-suggestion">
+    <section className="pace-suggestion" aria-label={RESULT_TITLE}>
       <button type="button" className="today-link" onClick={() => setOpen(true)}>
-        Add your race result
+        {RESULT_TITLE}
       </button>
       {open && (
         <RaceResultSheet

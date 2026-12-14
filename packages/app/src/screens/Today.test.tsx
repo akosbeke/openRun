@@ -435,7 +435,8 @@ describe('Today cards for the next goal and the race result', () => {
     vi.setSystemTime(new Date('2026-12-11T12:00:00'));
     const onSave = vi.fn();
     render2({ raceResult: { distanceM: 10000, date: '2026-12-06', onSave } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add your race result' }));
+    const card = screen.getByRole('region', { name: 'Add your race result' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Add your race result' }));
     const sheet = screen.getByRole('dialog', { name: 'Your race result' });
     expect((within(sheet).getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-06');
     fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '50:00' } });

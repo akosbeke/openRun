@@ -130,6 +130,27 @@ describe('PreviewStep', () => {
     },
   );
 
+  it.each([
+    [
+      'too short',
+      { race: { ...draft.race, date: '2026-12-06' } },
+      'This race is too soon to fit after your current plan. Pick a later race.',
+    ],
+    [
+      'too long',
+      { race: { ...draft.race, date: '2028-01-02' } },
+      "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.",
+    ],
+  ] as const)('sends a %s race with a fixed start to the race step', (_case, patch, message) => {
+    renderStep('preview', { ...draft, ...patch, mode: 'next' } as SetupDraft, {
+      fixedStart: '2026-11-23',
+    });
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText(message)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Change the race' });
+    expect(link.getAttribute('href')).toBe('#/setup/race');
+  });
+
   it('lets an engine bug reach the error boundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     engine.fail = new PlanInvariantError('volume', 3, 'grew too fast');

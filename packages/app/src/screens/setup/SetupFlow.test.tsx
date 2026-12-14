@@ -41,6 +41,12 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/plan');
   });
 
+  it('names the first step of a next plan Next plan', () => {
+    renderStep('kind', { mode: 'next' });
+    expect(screen.getByText('Next plan')).toBeTruthy();
+    expect(screen.queryByText('New plan')).toBeNull();
+  });
+
   it('shows a fixed start date without choices and lets the flow go on', () => {
     renderStep(
       'start',

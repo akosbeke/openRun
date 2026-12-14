@@ -129,7 +129,7 @@ export const SetupFlow: FC<{
   const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];
   const frame: FrameProps = {
-    eyebrow,
+    eyebrow: step === 'kind' && draft.mode === 'next' ? 'Next plan' : eyebrow,
     title: fixed === undefined ? title : 'Your next plan starts',
     why: fixed === undefined ? why : 'It starts once your current plan is over.',
     position: at + 1,
@@ -144,6 +144,7 @@ export const SetupFlow: FC<{
         frame={frame}
         draft={draft}
         confirmReplace={confirmReplace}
+        fixedStart={fixedStart !== undefined}
         onCreate={(loaded) => {
           clear();
           onCreate(loaded);
