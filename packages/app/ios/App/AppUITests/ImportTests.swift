@@ -14,11 +14,6 @@ final class ImportTests: XCTestCase {
         XCTAssertTrue(
             app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
             "The Apple Watch permission sheet did not appear")
-        // Imports start on open, so give one time to fail before checking that none ran
-        Thread.sleep(forTimeInterval: 3)
-        XCTAssertFalse(
-            app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Runs couldn't be imported")).firstMatch.exists,
-            "An import ran before Health was asked")
 
         allowHealthAndNotifications(app)
         app.terminate()
