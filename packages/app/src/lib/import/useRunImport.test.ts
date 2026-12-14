@@ -24,9 +24,10 @@ const plugin = vi.hoisted(() => ({
   addListener: vi.fn(),
 }));
 vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+const native = vi.hoisted(() => ({ on: true }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
 });
 const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./runImport', () => ({ importPass }));
@@ -93,6 +94,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  native.on = true;
   vi.resetAllMocks();
   window.location.hash = '';
 });
@@ -579,6 +581,68 @@ describe('useRunImport', () => {
     expect(plugin.markHandled).toHaveBeenCalledOnce();
     expect(runs.removeRuns).not.toHaveBeenCalled();
     expect(plugin.confirmDeleted).not.toHaveBeenCalled();
+  });
+
+  describe('settled', () => {
+    it('is false while the first pass at launch runs and true once it ends', async () => {
+      let release: () => void = () => undefined;
+      importPass.mockImplementationOnce(
+        () => new Promise((resolve) => (release = () => resolve(result()))),
+      );
+      const { result: hook } = mount();
+      await waitFor(() => expect(importPass).toHaveBeenCalledOnce());
+      expect(hook.current.settled).toBe(false);
+      release();
+      await waitFor(() => expect(hook.current.settled).toBe(true));
+    });
+
+    it('is true once a pass with nothing to import ends', async () => {
+      importPass.mockResolvedValue(
+        result({ plan, moved: [], notices: [], handledWorkoutIds: [], handledPlanIds: [] }),
+      );
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.settled).toBe(true));
+    });
+
+    it('is true once a failed pass ends', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      importPass.mockRejectedValue(new Error('boom'));
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.settled).toBe(true));
+    });
+
+    it('is true once a pass the locked phone stopped ends', async () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      importPass.mockRejectedValue({ code: 'locked' });
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.settled).toBe(true));
+    });
+
+    it('is true once a pass ends without asking Health', async () => {
+      plugin.status.mockResolvedValue({ available: true, asked: false });
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.settled).toBe(true));
+      expect(importPass).not.toHaveBeenCalled();
+    });
+
+    it('is true from the start while the loop is off', () => {
+      const { result: hook } = mount(false);
+      expect(hook.current.settled).toBe(true);
+    });
+
+    it('is true from the start without a plan', () => {
+      const { result: hook } = renderHook(() =>
+        useRunImport({ plan: undefined, enabled: true, save: vi.fn(() => true), ...runs }),
+      );
+      expect(hook.current.settled).toBe(true);
+    });
+
+    it('is true from the start on the web', () => {
+      native.on = false;
+      const { result: hook } = mount();
+      expect(hook.current.settled).toBe(true);
+      expect(importPass).not.toHaveBeenCalled();
+    });
   });
 
   it('navigates to the route of a tapped notification', async () => {

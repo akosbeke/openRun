@@ -781,6 +781,40 @@ describe('App', () => {
     expect(within(preview).queryByRole('button', { name: 'Change goal time' })).toBeNull();
   });
 
+  it('offers to ease back in only once the launch Health import has ended', async () => {
+    // Nothing done since the plan started on 23 Nov: 19 days off
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    let release: () => void = () => undefined;
+    importPass.mockImplementation(
+      (_deps: unknown, start: { current: Plan }) =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              plan: start.current,
+              moved: [],
+              notices: [],
+              handledWorkoutIds: [],
+              handledPlanIds: [],
+              records: [],
+              state: { fromWatch: [], treadmill: [] },
+            });
+        }),
+    );
+    render(<App />);
+    await dateLabel('Fri 11 Dec 2026');
+    await waitFor(() => expect(importPass).toHaveBeenCalledOnce());
+    expect(screen.queryByText('Ease back in?')).toBeNull();
+    release();
+    expect(await screen.findByText('Ease back in?')).toBeTruthy();
+  });
+
   it('undo rebuilds the follower', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

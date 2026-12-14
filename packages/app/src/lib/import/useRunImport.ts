@@ -51,6 +51,7 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 
 // Logs the runs the watch finished: on start, when HealthKit reports new runs and on resume
 // active: passes run, on start, on resume and when Health reports runs
+// settled: no pass runs, or the first pass since launch has ended, however it ended
 export function useRunImport({
   plan,
   next,
@@ -64,10 +65,12 @@ export function useRunImport({
   pendingTreadmill: PendingTreadmill[];
   importFailedAt: string | undefined;
   active: boolean;
+  settled: boolean;
 } {
   const native = Capacitor.isNativePlatform();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
   const [importFailedAt, setImportFailedAt] = useState(() => loadImportFailure(readWriteStorage));
+  const [passEnded, setPassEnded] = useState(false);
 
   // The plans a pass starts from: the newest given, or the ones the last pass saved before the
   // app re-rendered with them
@@ -211,6 +214,7 @@ export function useRunImport({
       if (!locked) onPassEndRef.current?.();
     } finally {
       busy.current = false;
+      setPassEnded(true);
       await RunImport.finished().catch((e: unknown) =>
         console.error('Could not end the run import', e),
       );
@@ -251,5 +255,6 @@ export function useRunImport({
     pendingTreadmill: pending,
     importFailedAt: active ? importFailedAt : undefined,
     active,
+    settled: !active || plan === undefined || passEnded,
   };
 }

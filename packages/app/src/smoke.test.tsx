@@ -57,6 +57,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
           update={vi.fn()}
           watch={{ kind: 'idle' }}
           onTurnOn={vi.fn()}
+          importSettled
         />,
       );
     }

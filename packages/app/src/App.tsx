@@ -276,6 +276,7 @@ export function App() {
     pendingTreadmill,
     importFailedAt,
     active: importing,
+    settled: importSettled,
   } = useRunImport({
     plan: loadedPlan?.current.plan,
     next: loadedPlan?.next?.plan,
@@ -538,6 +539,7 @@ export function App() {
             update={update}
             watch={watch}
             onTurnOn={turnOn}
+            importSettled={importSettled}
             {...(importFailedAt !== undefined && { importFailedAt })}
             goal={goal}
             raceResult={recoveryResult}
