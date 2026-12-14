@@ -66,6 +66,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TUNE_UP_BEFORE: { code: 'TUNE_UP_BEFORE', params: { week: 5 } },
   TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week: 6 } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
+  REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14 } },
 };
 
 describe('explain', () => {
@@ -137,6 +138,15 @@ describe('explain', () => {
       "Easier while you're not feeling 100%. Run by feel; no pace targets.",
     );
     expect(explain(SAMPLES.RETURN)).toBe('Building back after time off.');
+  });
+
+  it('words the late return warning by how long the runner was off', () => {
+    expect(explain(SAMPLES.REALIGN_LATE)).toBe(
+      'This leaves little time before race day. Consider a slower goal time.',
+    );
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29 } })).toBe(
+      'After this long off, the plan may need rethinking. Consider a slower goal time.',
+    );
   });
 
   it('names both strength sessions of a downgrade in words', () => {

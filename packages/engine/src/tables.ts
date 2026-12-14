@@ -268,6 +268,8 @@ export const TRIP_LONG_FACTOR = 2 / 3;
 // counts.
 export const MISSED_MIN_DAYS_OFF = 5;
 export const REALIGN_MAX_DAYS_OFF = 28;
+// ≈ Easing back in this many days off or more warns that race day comes too soon.
+export const REALIGN_LATE_DAYS_OFF = 14;
 // ≈ Easing off while unwell: length in days, and the share of a hard session or long run kept.
 export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;

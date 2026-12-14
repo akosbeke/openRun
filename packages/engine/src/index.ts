@@ -23,6 +23,7 @@ export {
   setZoneLimits,
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
+export { easeBackIn } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn } from './records.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';

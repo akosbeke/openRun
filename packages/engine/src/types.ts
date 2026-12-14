@@ -187,6 +187,7 @@ export interface ReasonParams {
     readonly week: number;
   };
   readonly STYLE_RECOMMENDED: { readonly basis: StyleBasis };
+  readonly REALIGN_LATE: { readonly daysOff: number };
 }
 export type StyleBasis = 'runWalk' | 'recovery' | 'newer' | 'injury' | 'regular' | 'experienced';
 export type ReasonCode = keyof ReasonParams;
