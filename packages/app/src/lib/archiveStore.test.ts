@@ -160,6 +160,15 @@ describe('archive store', () => {
     expect(loadArchive(storage).entries[0]?.raceResult).toBeUndefined();
   });
 
+  it('drops a race result stored on a plan that is not a race plan', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
+    const base = { ...entry('a', '2026-12-10T07:00:00.000Z'), plan: fixturePlans.baseOpenEnded };
+    const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };
+    storage.data.set(archiveKey('a'), JSON.stringify({ ...base, raceResult: result }));
+    expect(loadArchive(storage).entries).toEqual([base]);
+  });
+
   it('setting the result of a plan not in the archive fails', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const result = { distanceM: 10000, timeS: 2970, date: '2026-12-09' };

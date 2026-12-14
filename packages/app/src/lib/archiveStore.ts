@@ -70,7 +70,12 @@ function parseEntry(json: string): ArchivedPlan | string {
     archivedAt: parsed.archivedAt,
     ...(end !== undefined && { end }),
   };
-  return parsed.raceResult === undefined ? entry : { ...entry, raceResult: parsed.raceResult };
+  if (parsed.raceResult === undefined) return entry;
+  if (plan.request.kind !== 'race') {
+    console.warn(`Dropping the race result of the archived plan ${parsed.id}: not a race plan`);
+    return entry;
+  }
+  return { ...entry, raceResult: parsed.raceResult };
 }
 
 function readEntry(storage: Pick<PlanStorage, 'getItem'>, id: string): ArchivedPlan | undefined {
