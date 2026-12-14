@@ -190,7 +190,19 @@ export function replaceCurrent(
   });
 }
 
-export function lineUp(state: ChainState, request: PlanRequest): ChainState {
+// A lined-up plan starting today or earlier behind an open-ended base
+export class LinedStartError extends Error {
+  override readonly name = 'LinedStartError';
+}
+
+// Behind an open-ended base the lined-up plan takes over on its start, so it starts tomorrow at
+// the earliest: today's run is logged in the base
+export function lineUp(state: ChainState, request: PlanRequest, today: IsoDate): ChainState {
+  if (isOpenEndedBase(state.current.plan) && request.startDate <= today) {
+    throw new LinedStartError(
+      `A plan lined up on easy running starts after today, not ${request.startDate}`,
+    );
+  }
   return rebuildNext({ ...state, lined: request });
 }
 

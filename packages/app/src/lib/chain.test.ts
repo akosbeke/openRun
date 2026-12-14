@@ -5,6 +5,7 @@ import { fixturePlans } from '../test/plans';
 import { archivePlan, loadArchive } from './archiveStore';
 import type { ArchivedPlan } from './archiveStore';
 import {
+  LinedStartError,
   NoGoalRaceError,
   advance,
   dismissGoal,
@@ -28,6 +29,8 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 });
 
 const NOW = new Date('2027-01-25T08:00:00Z');
+// The day plans are lined up on, before every plan here starts
+const LINE_UP_DAY = '2026-12-01';
 const RACE_DATE = '2027-01-24';
 const raceResult: RaceResult = { distanceM: 10000, timeS: 3000, date: RACE_DATE };
 
@@ -69,6 +72,20 @@ const memoryStorage = () => {
   };
 };
 
+describe('lineUp', () => {
+  it('rejects a plan starting today or earlier behind an open-ended base', () => {
+    const state = chainOf(fixturePlans.baseOpenEnded);
+    const today = '2027-01-04';
+    expect(() => lineUp(state, { ...linedRequest(), startDate: today }, today)).toThrow(
+      LinedStartError,
+    );
+    expect(() => lineUp(state, { ...linedRequest(), startDate: '2027-01-03' }, today)).toThrow(
+      LinedStartError,
+    );
+    expect(lineUp(state, { ...linedRequest(), startDate: '2027-01-05' }, today).next).toBeDefined();
+  });
+});
+
 describe('rebuildNext', () => {
   it('a race plan is followed by its recovery', () => {
     const state = chainOf(fixturePlans.benchmark);
@@ -80,7 +97,7 @@ describe('rebuildNext', () => {
   it('an open-ended base has no follower until a plan is lined up', () => {
     const state = chainOf(fixturePlans.baseOpenEnded);
     expect(state.next).toBeUndefined();
-    const lined = lineUp(state, { ...linedRequest(), startDate: '2027-01-04' });
+    const lined = lineUp(state, { ...linedRequest(), startDate: '2027-01-04' }, LINE_UP_DAY);
     expect(lined.next?.lined).toBe(true);
     expect(lined.next?.plan.request.startDate).toBe('2027-01-04');
     expect(removeLined(lined).next).toBeUndefined();
@@ -94,7 +111,7 @@ describe('rebuildNext', () => {
       recorder().archive,
       NOW,
     );
-    const state = lineUp(recovery, linedRequest('2027-02-07'));
+    const state = lineUp(recovery, linedRequest('2027-02-07'), LINE_UP_DAY);
     expect(state.next).toBeUndefined();
     expect(state.nextError).toMatch(/at least/);
     expect(state.lined).toBeDefined();
@@ -107,8 +124,8 @@ describe('rebuildNext', () => {
       recorder().archive,
       NOW,
     );
-    const failed = lineUp(recovery, linedRequest('2027-02-07'));
-    const fixed = lineUp(failed, linedRequest());
+    const failed = lineUp(recovery, linedRequest('2027-02-07'), LINE_UP_DAY);
+    const fixed = lineUp(failed, linedRequest(), LINE_UP_DAY);
     expect(fixed.nextError).toBeUndefined();
     expect(fixed.next?.lined).toBe(true);
   });
@@ -146,7 +163,7 @@ describe('advance', () => {
     const state = chainOf(fixturePlans.benchmark);
     const recovery = advance(state, '2027-01-25', recorder().archive, NOW);
     expect(recovery.raceId).toBe(state.currentId);
-    expect(lineUp(recovery, linedRequest('2027-06-06')).raceId).toBe(state.currentId);
+    expect(lineUp(recovery, linedRequest('2027-06-06'), LINE_UP_DAY).raceId).toBe(state.currentId);
     const base = advance(recovery, '2027-02-03', recorder().archive, NOW);
     expect(base.current.plan.request.kind).toBe('base');
     expect(base.raceId).toBeUndefined();
@@ -203,7 +220,7 @@ describe('advance', () => {
   });
 
   it('a lined-up plan waits behind the recovery and starts after it', () => {
-    const state = lineUp(chainOf(fixturePlans.benchmark), linedRequest());
+    const state = lineUp(chainOf(fixturePlans.benchmark), linedRequest(), LINE_UP_DAY);
     expect(state.next?.plan.request.kind).toBe('recovery');
     expect(state.next?.lined).toBe(false);
     expect(followerStart(state.current.plan, state.next?.plan)).toBe('2027-02-01');
@@ -221,10 +238,14 @@ describe('advance', () => {
   });
 
   it('a lined-up plan replaces an open-ended base on its own start date', () => {
-    const state = lineUp(chainOf(fixturePlans.baseOpenEnded), {
-      ...linedRequest(),
-      startDate: '2027-01-04',
-    });
+    const state = lineUp(
+      chainOf(fixturePlans.baseOpenEnded),
+      {
+        ...linedRequest(),
+        startDate: '2027-01-04',
+      },
+      LINE_UP_DAY,
+    );
     expect(followerStart(state.current.plan, state.next?.plan)).toBeUndefined();
     const { entries, archive } = recorder();
     const next = advance(state, '2027-01-04', archive, NOW);
@@ -233,10 +254,14 @@ describe('advance', () => {
   });
 
   it('an open-ended base replaced by a lined plan is archived up to the day before it', () => {
-    const state = lineUp(chainOf(fixturePlans.baseOpenEnded), {
-      ...linedRequest(),
-      startDate: '2027-01-06',
-    });
+    const state = lineUp(
+      chainOf(fixturePlans.baseOpenEnded),
+      {
+        ...linedRequest(),
+        startDate: '2027-01-06',
+      },
+      LINE_UP_DAY,
+    );
     const { entries, archive } = recorder();
     advance(state, '2027-01-06', archive, NOW);
     const [entry] = entries;
@@ -254,7 +279,11 @@ describe('advance', () => {
   it('a base its lined plan takes over on its first day leaves nothing to archive', () => {
     const base = fixturePlans.baseOpenEnded;
     const start = base.request.startDate;
-    const state = lineUp(chainOf(base), { ...linedRequest('2027-04-11'), startDate: start });
+    const state = lineUp(
+      chainOf(base),
+      { ...linedRequest('2027-04-11'), startDate: start },
+      LINE_UP_DAY,
+    );
     const { archive } = recorder();
     const next = advance(state, start, archive, NOW);
     expect(archive).not.toHaveBeenCalled();
@@ -264,7 +293,11 @@ describe('advance', () => {
   it('an open-ended base its lined plan takes over before its end is not extended', () => {
     const base = fixturePlans.baseOpenEnded;
     const count = weekCount(base);
-    const state = lineUp(chainOf(base), { ...linedRequest(), startDate: startOf(base, count) });
+    const state = lineUp(
+      chainOf(base),
+      { ...linedRequest(), startDate: startOf(base, count) },
+      LINE_UP_DAY,
+    );
     const next = advance(state, startOf(base, count - 1), recorder().archive, NOW);
     expect(next.current.plan).toBe(state.current.plan);
   });
@@ -313,7 +346,7 @@ describe('advance', () => {
 
 describe('replaceCurrent', () => {
   it('replacing a plan archives it as abandoned and clears the lined-up plan', () => {
-    const state = lineUp(chainOf(fixturePlans.benchmark), linedRequest());
+    const state = lineUp(chainOf(fixturePlans.benchmark), linedRequest(), LINE_UP_DAY);
     const { entries, archive } = recorder();
     const next = replaceCurrent(state, fixturePlans.half205Hilly, archive, NOW);
     expect(entries.map((e) => [e.id, e.outcome])).toEqual([[state.currentId, 'abandoned']]);
@@ -359,7 +392,7 @@ describe('goal-race result', () => {
 
   it('a result on race day reaches the plan lined up after the recovery once', () => {
     const state = setRaceResult(
-      lineUp(chainOf(fixturePlans.benchmark), linedRequest()),
+      lineUp(chainOf(fixturePlans.benchmark), linedRequest(), LINE_UP_DAY),
       raceResult,
       RACE_DATE,
     );

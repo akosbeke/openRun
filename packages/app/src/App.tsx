@@ -312,10 +312,9 @@ export function App() {
     });
     go({ name: 'setup', step: 'kind' }, date);
   };
-  // A plan lined up on an open-ended base from today takes over at once
+  // A plan lined up on an open-ended base takes over on its start day, at the next advance
   const lineUpNext = (next: Loaded) => {
-    store(lineUp(currentChain(), next.request));
-    advanceChain();
+    store(lineUp(currentChain(), next.request, localToday(new Date())));
     go({ name: 'plan' }, date);
   };
   // During the recovery the race plan is archived already, so the result also goes onto its entry

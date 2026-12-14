@@ -66,12 +66,15 @@ export function startOptions(d: SetupDraft, today: IsoDate): StartOption[] {
       return { label, date, ok: false, message: f.message };
     }
   };
+  // A plan lined up next takes over the day it starts, so starting today would leave today's run
+  // on neither plan
+  const earliest = d.mode === 'next' ? addDays(today, 1) : today;
   const options = [
-    option('Today', today),
+    ...(d.mode === 'next' ? [] : [option('Today', today)]),
     option('Tomorrow', addDays(today, 1)),
     option('Next Monday', nextMonday(today)),
   ];
-  return suggested === undefined
+  return suggested === undefined || suggested < earliest
     ? options
     : [...options, option('Earliest sensible start', suggested)];
 }

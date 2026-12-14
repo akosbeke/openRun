@@ -5,7 +5,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
-import { raceSession } from './lib/dates';
+import { addDays, raceSession } from './lib/dates';
+import { headline } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
@@ -870,10 +871,14 @@ describe('App', () => {
 
   it('removes the lined-up plan from Plan details', async () => {
     const { runWalkFirstTimer } = fixturePlans;
-    const chain = lineUp(rebuildNext(newChainState(fixturePlans.benchmark)), {
-      ...runWalkFirstTimer.request,
-      startDate: '2027-02-01',
-    });
+    const chain = lineUp(
+      rebuildNext(newChainState(fixturePlans.benchmark)),
+      {
+        ...runWalkFirstTimer.request,
+        startDate: '2027-02-01',
+      },
+      '2026-12-11',
+    );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
@@ -887,10 +892,14 @@ describe('App', () => {
 
   it('Change opens setup prefilled from the lined-up plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
-    const chain = lineUp(rebuildNext(newChainState(fixturePlans.benchmark)), {
-      ...runWalkFirstTimer.request,
-      startDate: '2027-02-01',
-    });
+    const chain = lineUp(
+      rebuildNext(newChainState(fixturePlans.benchmark)),
+      {
+        ...runWalkFirstTimer.request,
+        startDate: '2027-02-01',
+      },
+      '2026-12-11',
+    );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
@@ -1145,19 +1154,58 @@ describe('App', () => {
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/plan/));
   });
 
-  it('a plan lined up on a fallback base from today takes over and completes the base', async () => {
+  it('a plan lined up on a fallback base from tomorrow takes over then and completes the base', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
-    const draft: SetupDraft = { ...completeDraft('next'), startDate: '2026-12-21' };
+    const draft: SetupDraft = { ...completeDraft('next'), startDate: '2026-12-22' };
     storeDraft(draft);
     window.location.hash = '#/setup/preview';
-    render(<App />);
+    const { unmount } = render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(storedRequest()).toEqual(draftToRequest(draft));
+    expect(storedRequest()?.kind).toBe('base');
+    unmount();
+
+    vi.setSystemTime(new Date('2026-12-22T08:00:00'));
+    window.location.hash = '#/today';
+    render(<App />);
+    await waitFor(() => expect(storedRequest()).toEqual(draftToRequest(draft)));
     expect(loadArchive(localStorage).entries.map((e) => [e.plan.request.kind, e.outcome])).toEqual([
       ['base', 'completed'],
     ]);
+  });
+
+  it('a run logged today on easy running stays on the base after lining up a plan', async () => {
+    const base = fixturePlans.baseOpenEnded;
+    const run = base.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && s.date >= '2026-12-21');
+    if (!run) throw new Error('expected a run');
+    vi.setSystemTime(new Date(`${run.date}T12:00:00`));
+    const logged = logSession(
+      base,
+      { sessionId: run.id, date: run.date, status: 'done' },
+      run.date,
+    );
+    saveChain(writeStorage, { ...newChainState(logged), fallback: true });
+    const tomorrow = addDays(run.date, 1);
+    storeDraft({
+      ...completeDraft('next'),
+      race: { name: 'Spring 10K', date: '2027-03-14', distance: '10k', elevation: 'flat' },
+      startDate: tomorrow,
+    });
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/plan/));
+    const stored = storedChain();
+    expect(stored.plan.request.kind).toBe('base');
+    expect(logFor(stored.plan, run.id)?.status).toBe('done');
+    expect(stored.next?.plan.request.startDate).toBe(tomorrow);
+    act(() => {
+      window.location.hash = `#/today?date=${run.date}`;
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: headline(run) })).toBeTruthy();
   });
 
   it('the goal card shows only on a fallback base and stays dismissed', async () => {
