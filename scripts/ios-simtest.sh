@@ -13,7 +13,7 @@ out="$ios/build/simtest/$stamp"
 classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests)
 tests_dir="$ios/App/AppUITests"
 
-methods_of() { grep -oE 'func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed 's/func //'; }
+methods_of() { grep -oE '^[[:space:]]*func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed -E 's/^[[:space:]]*func //'; }
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$node_major" != "24" ]; then
@@ -104,6 +104,13 @@ for test in json.load(open(os.path.join(d, "manifest.json"))):
 PY
 }
 
+# Leave no seeded run in the simulator's Health, whatever the outcome; never changes the exit status.
+clear_seed() {
+  xcrun simctl launch --terminate-running-process "$udid" "$seeder_id" -clear >/dev/null 2>&1 && sleep 5 \
+    || echo "Warning: could not clear the seeded Health data" >&2
+}
+trap clear_seed EXIT
+
 for test in "${tests[@]}"; do
   name="${test/\//-}"
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
@@ -115,7 +122,7 @@ for test in "${tests[@]}"; do
     -only-testing:"AppUITests/$test" -resultBundlePath "$bundle" \
     -collect-test-diagnostics never || status=$?
   xcrun xcresulttool export attachments --path "$bundle" --output-path "$out/$name" || true
-  name_screenshots "$out/$name"
+  [ -f "$out/$name/manifest.json" ] && name_screenshots "$out/$name" || true
   if [ "$status" -ne 0 ]; then
     echo "Screenshots: $out" >&2
     exit "$status"

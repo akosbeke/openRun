@@ -1,7 +1,7 @@
 import XCTest
 
 // Fresh state comes from scripts/ios-simtest.sh, which reinstalls App before
-// each test class. Keep to one launchFresh() per class.
+// each test method. Keep to one launchFresh() per test.
 enum OpenRunApp {
     static func launchFresh() -> XCUIApplication {
         let app = XCUIApplication()
@@ -42,7 +42,7 @@ extension XCTestCase {
         tap(app, "No")
         tap(app, "Continue")
         for day in ["Tuesday", "Thursday", "Saturday", "Sunday"] { tap(app, day) }
-        // The second Sunday button belongs to the long run day picker
+        // The second Sunday switch belongs to the long run day picker
         app.webViews.switches.matching(NSPredicate(format: "label == %@", "Sunday")).element(boundBy: 1).tap()
         tap(app, "Continue")
         tap(app, "No recent time")

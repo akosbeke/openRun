@@ -56,6 +56,7 @@ npm run build         # build every workspace
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
 npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health data (booted iPhone simulator, Node 24)
+                                        # a full run takes about 11 minutes; always use the script (it does the fresh installs and the seeder install)
 xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
 ```
 
