@@ -12,6 +12,7 @@ import type {
   Distance,
   IsoDate,
   PhaseName,
+  PlanKind,
   PlanRequest,
   Reason,
   StandardDistance,
@@ -40,6 +41,10 @@ export function restsBeforeRace(
     return daysOut >= 1 && daysOut <= PRE_RACE_REST_DAYS;
   });
 }
+
+// The days before the first full week: a recovery plan is recovering from its first day
+export const leadInPhase = (kind: PlanKind): PhaseName =>
+  kind === 'recovery' ? 'recovery' : 'leadIn';
 
 export function planCalendar(
   startDate: IsoDate,
