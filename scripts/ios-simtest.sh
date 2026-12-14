@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass]
 # Each test class runs in its own xcodebuild invocation on a freshly
-# reinstalled App, then its file checks run. Needs Node 24 and a booted iPhone simulator.
+# reinstalled App, then its file checks run. HealthSeeder is built and installed first.
+# Needs Node 24 and a booted iPhone simulator.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests)
+classes=(SetupTests SeederTests)
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$node_major" != "24" ]; then
@@ -34,6 +35,18 @@ cd "$root"
 npm run ios:sync
 xcodebuild build-for-testing -project "$ios/App/App.xcodeproj" -scheme AppUITests \
   -destination "id=$udid" -derivedDataPath "$dd"
+xcodebuild build -project "$ios/App/App.xcodeproj" -scheme HealthSeeder \
+  -destination "id=$udid" -derivedDataPath "$dd"
+
+# The seeder is installed over itself only when its build changed, so its Health authorization persists.
+seeder_path="$dd/Build/Products/Debug-iphonesimulator/HealthSeeder.app"
+seeder_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$seeder_path/Info.plist")"
+seeder_stamp="$dd/seeder-$udid.cksum"
+seeder_sum="$(find "$seeder_path" -type f -exec cksum {} + | sort | cksum)"
+if ! xcrun simctl get_app_container "$udid" "$seeder_id" >/dev/null 2>&1 || [ "$(cat "$seeder_stamp" 2>/dev/null)" != "$seeder_sum" ]; then
+  xcrun simctl install "$udid" "$seeder_path"
+  echo "$seeder_sum" > "$seeder_stamp"
+fi
 
 app_path="$dd/Build/Products/Debug-iphonesimulator/App.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
