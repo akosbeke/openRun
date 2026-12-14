@@ -251,7 +251,7 @@ export function saveChain(storage: Pick<PlanStorage, 'setItem'>, state: ChainSta
 }
 
 // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
-const newId = (now: Date) =>
+export const newId = (now: Date) =>
   `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export function newChainState(plan: Plan): ChainState {
