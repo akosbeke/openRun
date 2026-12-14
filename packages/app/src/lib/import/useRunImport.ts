@@ -33,7 +33,8 @@ type Options = {
   saveRuns: (records: readonly RunRecord[]) => boolean;
   // Saves the plan and deletes the records; reports whether both were kept.
   removeRuns: (ids: readonly string[], plan: Plan) => boolean;
-  // Runs once the passes of a trigger have ended, before the background time is released
+  // Runs once the passes of a trigger have ended, before the background time is released; not
+  // after a pass the locked phone stopped
   onPassEnd?: () => void;
 };
 
@@ -182,12 +183,16 @@ export function useRunImport({
     }
     busy.current = true;
     try {
+      // A locked phone cannot be read, so a run on a plan's last day may still be unread
+      let locked = false;
       do {
         again.current = false;
+        locked = false;
         const failed = await pass().catch((e: unknown) => {
-          // A locked phone cannot be read; the next pass after unlocking is not a retry of a failure
+          // The next pass after unlocking is not a retry of a failure
           if (isLockedError(e)) {
             console.info('Run import waits for the phone to unlock');
+            locked = true;
             return undefined;
           }
           console.error('Run import failed', e);
@@ -203,7 +208,7 @@ export function useRunImport({
           setImportFailedAt(undefined);
         }
       } while (again.current);
-      onPassEndRef.current?.();
+      if (!locked) onPassEndRef.current?.();
     } finally {
       busy.current = false;
       await RunImport.finished().catch((e: unknown) =>

@@ -459,6 +459,21 @@ describe('useRunImport', () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
+  it('onPassEnd waits while the phone is locked, as a run on the last day may not be read yet', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    importPass.mockRejectedValueOnce({ code: 'locked' });
+    const onPassEnd = vi.fn();
+    mount(true, onPassEnd);
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(onPassEnd).not.toHaveBeenCalled();
+
+    // Unlocked: the pass reads the runs, then the chain may move on
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(onPassEnd).toHaveBeenCalledOnce();
+  });
+
   it('runs one pass at a time and once more for the requests made meanwhile', async () => {
     let release: () => void = () => undefined;
     importPass.mockImplementationOnce(
