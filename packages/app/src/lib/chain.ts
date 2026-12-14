@@ -15,6 +15,11 @@ import { nextMonday } from './dates';
 import { newId, newPlanState, updatePlan } from './planStore';
 import type { ChainState, PlanState } from './planStore';
 
+// A goal-race result was given while no race or recovery plan is current
+export class NoGoalRaceError extends Error {
+  override readonly name = 'NoGoalRaceError';
+}
+
 // Reports whether the entry was stored
 export type Archive = (entry: ArchivedPlan) => boolean;
 
@@ -34,6 +39,17 @@ function withoutNext(state: ChainState): ChainState {
     ...(raceResult && { raceResult }),
   };
 }
+
+// FNV-1a, enough to tell the plans of one runner apart
+function hash36(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+// Derived, not random, so a switch retried after a lost plan write archives under the same ids
+const followerId = (currentId: string, plan: Plan): string =>
+  `${hash36(`${currentId}|${plan.request.startDate}`)}-${plan.request.startDate}`;
 
 const holdsResult = (req: PlanRequest, r: RaceResult): boolean =>
   req.fitness.results.some(
@@ -60,7 +76,7 @@ export function rebuildNext(state: ChainState): ChainState {
     checkChain(current.plan, plan);
     // A race plan is always followed by its recovery; the lined-up plan waits behind it
     const isLined = lined !== undefined && current.plan.request.kind !== 'race';
-    return { ...rest, next: { plan, lined: isLined } };
+    return { ...rest, next: { plan, lined: isLined, id: followerId(state.currentId, plan) } };
   } catch (e) {
     if (!(e instanceof EngineError)) throw e;
     return { ...rest, nextError: e.message };
@@ -79,21 +95,21 @@ function archived(state: ChainState, outcome: ArchivedPlan['outcome'], now: Date
   return raceResult && current.plan.request.kind === 'race' ? { ...entry, raceResult } : entry;
 }
 
-// Archives the current plan as completed and makes `plan` current; undefined when the archive
+// Archives the current plan as completed and makes the follower current; undefined when the archive
 // write fails
 function switchTo(
   state: ChainState,
-  plan: Plan,
-  lined: boolean,
+  next: NonNullable<ChainState['next']>,
   archive: Archive,
   now: Date,
 ): ChainState | undefined {
+  const { plan, lined, id } = next;
   if (!archive(archived(state, 'completed', now))) return undefined;
   // The result stays until the recovery after the race has been archived too
   const keepResult = state.current.plan.request.kind === 'race';
   return rebuildNext({
     current: newPlanState(plan),
-    currentId: newId(now),
+    currentId: id,
     fallback: !lined && isOpenEndedBase(plan),
     goalDismissed: false,
     ...(!lined && state.lined && { lined: state.lined }),
@@ -113,7 +129,7 @@ export function advance(
   for (;;) {
     const { current, next } = s;
     if (next && today > chainEnd(current.plan, next.plan)) {
-      const switched = switchTo(s, next.plan, next.lined, archive, now);
+      const switched = switchTo(s, next, archive, now);
       if (!switched) return s;
       s = switched;
       continue;
@@ -126,7 +142,9 @@ export function advance(
     }
     // A base at its longest runs out, then a fresh base from it takes over
     if (due.kind === 'full' && today > chainEnd(current.plan)) {
-      const switched = switchTo(s, generatePlan(followOn(current.plan)), false, archive, now);
+      const plan = generatePlan(followOn(current.plan));
+      const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
+      const switched = switchTo(s, fresh, archive, now);
       if (!switched) return s;
       s = switched;
       continue;
@@ -171,7 +189,7 @@ export function setRaceResult(state: ChainState, result: RaceResult, today: IsoD
   const { current } = state;
   const kind = current.plan.request.kind;
   if (kind !== 'race' && kind !== 'recovery') {
-    throw new Error(`A goal-race result needs a race or recovery plan, not ${kind}`);
+    throw new NoGoalRaceError(`A goal-race result needs a race or recovery plan, not ${kind}`);
   }
   let updated = current;
   if (kind === 'recovery') {
@@ -179,7 +197,12 @@ export function setRaceResult(state: ChainState, result: RaceResult, today: IsoD
       const proposal = recalibrate(current.plan, result, today);
       updated = updatePlan(current, carryLog(proposal.proposed, current.plan));
     } catch (e) {
-      if (!(e instanceof InvalidRequestError && e.message === NO_WEEK_LEFT)) throw e;
+      // The result date or today can leave no week after them
+      const noWeekLeft =
+        e instanceof InvalidRequestError &&
+        (e.field === 'result.date' || e.field === 'notBefore') &&
+        e.message === NO_WEEK_LEFT;
+      if (!noWeekLeft) throw e;
     }
   }
   return rebuildNext({ ...state, current: updated, raceResult: result });

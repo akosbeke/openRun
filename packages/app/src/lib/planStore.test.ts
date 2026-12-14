@@ -410,7 +410,7 @@ describe('a stored chain', () => {
       ...newChainState(benchmark),
       fallback: true,
       goalDismissed: true,
-      next: { plan: follower, lined: true },
+      next: { plan: follower, lined: true, id: 'b' },
       nextError: 'later',
       lined,
       raceResult,
@@ -440,7 +440,23 @@ describe('a stored chain', () => {
       currentId: 'a',
       fallback: false,
       goalDismissed: false,
-      next: { plan: { ...follower, weeks: 'nope' }, lined: false },
+      next: { plan: { ...follower, weeks: 'nope' }, lined: false, id: 'b' },
+    };
+    const loaded = loadPlan(stored(doc));
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.next).toBeUndefined();
+  });
+
+  it('a follower without an id is dropped', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const doc = {
+      version: 2,
+      plan: benchmark,
+      history: [],
+      currentId: 'a',
+      fallback: false,
+      goalDismissed: false,
+      next: { plan: follower, lined: false },
     };
     const loaded = loadPlan(stored(doc));
     expect(loaded.status).toBe('ok');
@@ -449,7 +465,7 @@ describe('a stored chain', () => {
 
   it('a follower that overlaps the current plan is dropped', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const chain = { ...newChainState(benchmark), next: { plan: benchmark, lined: false } };
+    const chain = { ...newChainState(benchmark), next: { plan: benchmark, lined: false, id: 'b' } };
     const storage = memoryStorage();
     saveChain(storage, chain);
     const loaded = loadPlan(storage);

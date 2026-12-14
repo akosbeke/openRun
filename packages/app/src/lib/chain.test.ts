@@ -5,6 +5,7 @@ import { fixturePlans } from '../test/plans';
 import { archivePlan, loadArchive } from './archiveStore';
 import type { ArchivedPlan } from './archiveStore';
 import {
+  NoGoalRaceError,
   advance,
   dismissGoal,
   followerStart,
@@ -158,6 +159,25 @@ describe('advance', () => {
     expect(loadArchive(storage).entries.map((e) => e.id)).toEqual([state.currentId]);
   });
 
+  it('a walk retried after a lost plan write archives each plan once', () => {
+    const state = chainOf(fixturePlans.benchmark);
+    const storage = memoryStorage();
+    const archive = (e: ArchivedPlan) => archivePlan(storage, e);
+    advance(state, '2027-02-03', archive, NOW);
+    advance(state, '2027-02-03', archive, new Date('2027-02-03T09:00:00Z'));
+    expect(
+      loadArchive(storage)
+        .entries.map((e) => e.plan.request.kind)
+        .sort(),
+    ).toEqual(['race', 'recovery']);
+  });
+
+  it('the promoted follower keeps the id it was built with', () => {
+    const state = chainOf(fixturePlans.benchmark);
+    expect(rebuildNext(state).next?.id).toBe(state.next?.id);
+    expect(advance(state, '2027-01-25', recorder().archive, NOW).currentId).toBe(state.next?.id);
+  });
+
   it('a failed archive write keeps the boundaries already passed', () => {
     let calls = 0;
     const archive = () => ++calls === 1;
@@ -303,10 +323,35 @@ describe('goal-race result', () => {
     expect(next.next?.plan.request.fitness.results).toContainEqual(raceResult);
   });
 
+  it('a result dated after the last recovery week still reaches the base after it', () => {
+    const recovery = advance(
+      chainOf(fixturePlans.benchmark),
+      '2027-01-25',
+      recorder().archive,
+      NOW,
+    );
+    const late: RaceResult = { ...raceResult, date: '2027-01-31' };
+    const next = setRaceResult(recovery, late, '2027-01-25');
+    expect(next.current).toBe(recovery.current);
+    expect(next.next?.plan.request.fitness.results).toContainEqual(late);
+  });
+
   it('rejects a race result on a plan that is not a race or its recovery', () => {
-    expect(() =>
-      setRaceResult(chainOf(fixturePlans.baseOpenEnded), raceResult, RACE_DATE),
-    ).toThrow();
+    expect(() => setRaceResult(chainOf(fixturePlans.baseOpenEnded), raceResult, RACE_DATE)).toThrow(
+      NoGoalRaceError,
+    );
+  });
+
+  it('a result with no recovery week left keeps the newest results in the base after it', () => {
+    const req = fixturePlans.benchmark.request;
+    const older: RaceResult = { distanceM: 5000, timeS: 1500, date: '2026-10-04' };
+    const newer: RaceResult = { distanceM: 10000, timeS: 3120, date: '2026-11-15' };
+    const race = generatePlan({ ...req, fitness: { ...req.fitness, results: [older, newer] } });
+    const recovery = advance(chainOf(race), '2027-01-25', recorder().archive, NOW);
+    const next = setRaceResult(recovery, raceResult, '2027-01-27');
+    expect(next.current).toBe(recovery.current);
+    expect(next.nextError).toBeUndefined();
+    expect(next.next?.plan.request.fitness.results).toEqual([newer, raceResult]);
   });
 });
 

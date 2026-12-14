@@ -32,7 +32,8 @@ export type ChainState = {
   readonly currentId: string; // the archive id the current plan gets when it is finished
   readonly fallback: boolean; // the current plan is the open-ended base started because nothing was lined up
   readonly goalDismissed: boolean;
-  readonly next?: { readonly plan: Plan; readonly lined: boolean };
+  // id: the archive id the follower gets once it becomes current
+  readonly next?: { readonly plan: Plan; readonly lined: boolean; readonly id: string };
   readonly nextError?: string;
   readonly lined?: PlanRequest;
   readonly raceResult?: RaceResult;
@@ -141,7 +142,12 @@ export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
 // A follower that cannot follow the current plan is dropped; it is rebuilt later
 function readNext(next: unknown, current: Plan): ChainState['next'] {
   if (next === undefined) return undefined;
-  if (!isRecord(next) || typeof next.lined !== 'boolean' || !isPlan(next.plan)) {
+  if (
+    !isRecord(next) ||
+    typeof next.lined !== 'boolean' ||
+    typeof next.id !== 'string' ||
+    !isPlan(next.plan)
+  ) {
     console.warn('Dropping the saved next plan: not a plan');
     return undefined;
   }
@@ -158,7 +164,7 @@ function readNext(next: unknown, current: Plan): ChainState['next'] {
     console.warn(`Dropping the saved next plan: ${e.message}`);
     return undefined;
   }
-  return { plan, lined: next.lined };
+  return { plan, lined: next.lined, id: next.id };
 }
 
 function readLined(lined: unknown): PlanRequest | undefined {
