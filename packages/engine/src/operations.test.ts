@@ -669,8 +669,8 @@ describe('moveSession', () => {
     if (!found) throw new Error(`no ${kind} on ${date}`);
     return found.id;
   };
-  const move = (plan: Plan, from: string, kind: Session['kind'], to: string) =>
-    moveSession(plan, idOf(plan, from, kind), to);
+  const move = (plan: Plan, from: string, kind: Session['kind'], to: string, until?: IsoDate) =>
+    moveSession(plan, idOf(plan, from, kind), to, until);
   const field = (fn: () => unknown): unknown => (errorOf(fn) as InvalidRequestError).field;
 
   it('moving a run swaps its whole day with the target day', () => {
@@ -751,6 +751,11 @@ describe('moveSession', () => {
     });
   });
 
+  it('moves a session onto the last day given', () => {
+    const { proposed } = move(benchPlan, '2026-12-03', 'run', '2026-12-05', '2026-12-05');
+    expect(onDate(proposed, '2026-12-05')[0]).toMatchObject({ movedFrom: '2026-12-03' });
+  });
+
   it('moving a session back to its original date clears movedFrom', () => {
     const first = move(benchPlan, '2026-12-03', 'run', '2026-12-05').proposed;
     const back = move(first, '2026-12-05', 'run', '2026-12-03').proposed;
@@ -803,6 +808,12 @@ describe('moveSession', () => {
     it('a race session', () => {
       const race = raceWeek.sessions.find((s) => s.kind === 'race') as Session;
       expect(field(() => moveSession(benchPlan, race.id, '2027-01-23'))).toBe('sessionId');
+    });
+
+    it('a target after the last day given', () => {
+      expect(field(() => move(benchPlan, '2026-12-03', 'run', '2026-12-05', '2026-12-04'))).toBe(
+        'toDate',
+      );
     });
 
     it('the race day as a target', () => {
