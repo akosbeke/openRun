@@ -493,11 +493,14 @@ describe('a stored chain', () => {
 
   it('a lined-up request that is not valid is dropped', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const chain = { ...newChainState(benchmark), lined: {} as never };
+    const chain = { ...newChainState(benchmark), lined: { ...lined, startDate: '2027-13-01' } };
     const storage = memoryStorage();
     saveChain(storage, chain);
     const loaded = loadPlan(storage);
     expect(loaded.status === 'ok' && loaded.lined).toBeUndefined();
+    expect(loaded.status === 'ok' && loaded.linedDropped).toBe(
+      'Start date not a real calendar date.',
+    );
   });
 });
 

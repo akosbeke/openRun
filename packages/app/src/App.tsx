@@ -118,9 +118,22 @@ const ARCHIVE_FAILED_NOTICE =
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in
 // progress. The follower is built again, as a stored one may have been dropped as unreadable
-function loadInitial(): { chain: ChainState | undefined; invalid: boolean } {
+// linedDropped: why a stored lined-up request was dropped, so another follower was built
+function loadInitial(): {
+  chain: ChainState | undefined;
+  invalid: boolean;
+  linedDropped?: string;
+} {
   const loaded = loadPlan(readWriteStorage);
-  if (loaded.status === 'ok') return { chain: rebuildNext(loaded), invalid: false };
+  if (loaded.status === 'ok') {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { status, linedDropped, ...chain } = loaded;
+    return {
+      chain: rebuildNext(chain),
+      invalid: false,
+      ...(linedDropped !== undefined && { linedDropped }),
+    };
+  }
   if (loaded.status === 'invalid' && loaded.request && loadDraft(readStorage) === undefined) {
     saveDraft(writeStorage, requestToDraft(loaded.request));
   }
@@ -149,6 +162,8 @@ export function App() {
   // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
+  // Cleared once the runner lines up a plan again
+  const [linedDropped, setLinedDropped] = useState(initial.linedDropped);
   // The current plan is over, or being replaced, but could not be archived
   const [archiveFailed, setArchiveFailed] = useState(false);
   // A write that failed after store() returned; stays until relaunch
@@ -352,6 +367,7 @@ export function App() {
   const lineUpNext = (next: Loaded) => {
     const chain = lineUp(currentChain(), next.request, localToday(new Date()));
     store(chain);
+    setLinedDropped(undefined);
     const kept = pruneTakenOver(indoor, chain.current.plan, chain.next?.plan);
     if (kept.length !== indoor.length) {
       if (!saveIndoor(writeStorage, kept)) setUnsaved(true);
@@ -472,6 +488,11 @@ export function App() {
         {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
             {UNSAVED_NOTICE}
+          </p>
+        )}
+        {linedDropped !== undefined && (
+          <p role="status" className="setup-notice">
+            {`Your lined-up plan couldn't be restored: ${linedDropped}`}
           </p>
         )}
         {archiveFailed && (

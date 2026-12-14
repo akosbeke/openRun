@@ -892,6 +892,17 @@ describe('App', () => {
     expect(await screen.findByText("Past plans couldn't be read.")).toBeTruthy();
   });
 
+  it('says when the lined-up plan could not be restored', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const lined = { ...draftToRequest(completeDraft('next')), startDate: '2027-13-01' };
+    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), lined });
+    window.location.hash = '#/today';
+    render(<App />);
+    expect(screen.getByRole('status').textContent).toBe(
+      "Your lined-up plan couldn't be restored: Start date not a real calendar date.",
+    );
+  });
+
   it('removes the lined-up plan from Plan details', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(

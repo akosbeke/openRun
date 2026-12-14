@@ -10,6 +10,7 @@ import {
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
 import { generateFromJson } from './planSource';
+import { invalidMessage } from './setup/errors';
 
 export const PLAN_KEY = 'openrun.plan';
 export const LEGACY_KEY = 'openrun.request';
@@ -55,10 +56,11 @@ export type PlanStorage = {
   removeItem(key: string): void;
 };
 
+// linedDropped: why a stored lined-up request was dropped
 export type LoadedPlan =
   | { status: 'none' }
   | { status: 'invalid'; message: string; request?: PlanRequest }
-  | ({ status: 'ok' } & ChainState);
+  | ({ status: 'ok'; linedDropped?: string } & ChainState);
 
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -169,14 +171,15 @@ function readNext(next: unknown, current: Plan): ChainState['next'] {
   return { plan, lined: next.lined, id: next.id };
 }
 
-function readLined(lined: unknown): PlanRequest | undefined {
+// A string says why the stored request was dropped
+function readLined(lined: unknown): PlanRequest | string | undefined {
   if (lined === undefined) return undefined;
   try {
     return validateRequest(lined);
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
     console.warn(`Dropping the saved lined-up request: ${e.message}`);
-    return undefined;
+    return invalidMessage(e);
   }
 }
 
@@ -231,7 +234,7 @@ function parseState(json: string): LoadedPlan {
     ...chain,
     ...(next && { next }),
     ...(typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
-    ...(lined && { lined }),
+    ...(typeof lined === 'string' ? { linedDropped: lined } : lined && { lined }),
     ...(raceResult && { raceResult }),
     ...(raceId !== undefined && { raceId }),
   };
