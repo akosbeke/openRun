@@ -174,7 +174,9 @@ export function App() {
   advanceRef.current = advanceChain;
 
   // Logs finished watch runs; a move to the day the runner ran it can be undone. A follower the
-  // import changed is stored as it is, as building it again would drop a move made in it
+  // import changed is stored as it is. It is built again at the next launch or change to the
+  // current plan, which keeps its logs by planned id, each on its session's planned day, but not a
+  // move the import made in it
   const saveImport = (plan: Plan, next: Plan | undefined, moved: PassResult['moved']): boolean => {
     const chain = currentChain();
     let changed = chain;
