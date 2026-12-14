@@ -1223,6 +1223,20 @@ describe('App', () => {
     expect(JSON.parse(localStorage.getItem(INDOOR_KEY) ?? 'null')).toEqual(['2026-12-21-run-1']);
   });
 
+  it('asks for the start again when midnight passes before a plan lined up for tomorrow is created', async () => {
+    vi.setSystemTime(new Date('2026-12-21T23:50:00'));
+    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    storeDraft({ ...completeDraft('next'), startDate: '2026-12-22' });
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    const create = await screen.findByRole('button', { name: 'Create plan' });
+    vi.setSystemTime(new Date('2026-12-22T00:10:00'));
+    fireEvent.click(create);
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/setup\/start/));
+    expect(await screen.findByRole('heading', { name: 'When do you start?' })).toBeTruthy();
+    expect((storedChain() as StoredChain & { lined?: unknown }).lined).toBeUndefined();
+  });
+
   it('a run logged today on easy running stays on the base after lining up a plan', async () => {
     const base = fixturePlans.baseOpenEnded;
     const run = base.weeks

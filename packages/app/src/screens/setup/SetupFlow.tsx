@@ -106,7 +106,8 @@ export const SetupFlow: FC<{
   step: SetupStep;
   confirmReplace: boolean;
   fixedStart?: IsoDate | undefined;
-  onCreate: (loaded: Loaded) => void;
+  // false when the plan was not taken, which keeps the draft
+  onCreate: (loaded: Loaded) => boolean;
   notice?: string | undefined;
 }> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate, notice }) => {
   // Before a kind is chosen, the progress line counts the race path
@@ -146,8 +147,7 @@ export const SetupFlow: FC<{
         confirmReplace={confirmReplace}
         fixedStart={fixedStart !== undefined}
         onCreate={(loaded) => {
-          clear();
-          onCreate(loaded);
+          if (onCreate(loaded)) clear();
         }}
       />
     );

@@ -1,4 +1,12 @@
-import { InvalidRequestError, extendPlan, generatePlan, logFor, logSession } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  PlanInvariantError,
+  extendIfDue,
+  extendPlan,
+  generatePlan,
+  logFor,
+  logSession,
+} from '@openrun/engine';
 import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -22,10 +30,15 @@ import { addDays } from './dates';
 import { newChainState, recordChange, updatePlan } from './planStore';
 import type { ChainState } from './planStore';
 
-// The fresh base after a full one builds from a valid plan, so generation is made to fail
+// The fresh base after a full one builds from a valid plan, and so does a base extended, so they
+// are made to fail
 vi.mock('@openrun/engine', async (importOriginal) => {
   const engine = await importOriginal<typeof import('@openrun/engine')>();
-  return { ...engine, generatePlan: vi.fn(engine.generatePlan) };
+  return {
+    ...engine,
+    generatePlan: vi.fn(engine.generatePlan),
+    extendIfDue: vi.fn(engine.extendIfDue),
+  };
 });
 
 const NOW = new Date('2027-01-25T08:00:00Z');
@@ -311,6 +324,19 @@ describe('advance', () => {
     expect(weekCount(next.current.plan)).toBeGreaterThan(count);
     expect(next.current.history).toEqual([]);
     expect(next.currentId).toBe(state.currentId);
+    expect(archive).not.toHaveBeenCalled();
+  });
+
+  it('a base that cannot be extended leaves a reason and keeps the base', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const state = chainOf(base);
+    const { archive } = recorder();
+    vi.mocked(extendIfDue).mockImplementationOnce(() => {
+      throw new PlanInvariantError('weeks', 13, 'long run share');
+    });
+    const next = advance(state, startOf(base, weekCount(base) - 1), archive, NOW);
+    expect(next.current).toBe(state.current);
+    expect(next.nextError).toMatch(/long run share/);
     expect(archive).not.toHaveBeenCalled();
   });
 

@@ -20,7 +20,8 @@ export const SetupRoute: FC<{
   confirmReplace?: boolean;
   fixedStart?: IsoDate | undefined;
   onCreate: (loaded: Loaded) => void;
-  onLineUp?: (loaded: Loaded) => void;
+  // false when the plan was not lined up, which keeps the draft
+  onLineUp?: (loaded: Loaded) => boolean;
   notice?: string | undefined;
 }> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp, notice }) => {
   const [draft, update, clear] = useSetupDraft(() =>
@@ -42,7 +43,12 @@ export const SetupRoute: FC<{
 
   if (!open) return null;
   const next = draft.mode === 'next';
-  const create = next ? onLineUp : onCreate;
+  const create = next
+    ? onLineUp
+    : (loaded: Loaded) => {
+        onCreate(loaded);
+        return true;
+      };
   if (create === undefined) throw new Error('A next plan needs a plan to follow');
   return (
     <SetupFlow

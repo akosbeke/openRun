@@ -17,6 +17,7 @@ import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
 import type { ArchivedPlan } from './lib/archiveStore';
 import {
+  LinedStartError,
   advance,
   dismissGoal,
   followerStart,
@@ -168,6 +169,8 @@ export function App() {
   const [resultUnarchived, setResultUnarchived] = useState(false);
   // Cleared once the runner lines up a plan again
   const [linedDropped, setLinedDropped] = useState(initial.linedDropped);
+  // Changed to start setup again from the stored draft
+  const [setupKey, setSetupKey] = useState(0);
   // The current plan is over, or being replaced, but could not be archived
   const [archiveFailed, setArchiveFailed] = useState(false);
   // A write that failed after store() returned; stays until relaunch
@@ -368,8 +371,18 @@ export function App() {
   };
   // A plan lined up on an open-ended base takes over on its start day, at the next advance. The
   // base sessions it takes over share their ids with its own, so their treadmill choices go
-  const lineUpNext = (next: Loaded) => {
-    const chain = lineUp(currentChain(), next.request, localToday(new Date()));
+  const lineUpNext = (next: Loaded): boolean => {
+    let chain: ChainState;
+    try {
+      chain = lineUp(currentChain(), next.request, localToday(new Date()));
+    } catch (e) {
+      if (!(e instanceof LinedStartError)) throw e;
+      // Midnight passed with the preview open. Setup resumes the kept draft without the start that
+      // has come, so the runner picks it again
+      setSetupKey((k) => k + 1);
+      go({ name: 'setup', step: 'start' }, date);
+      return false;
+    }
     store(chain);
     setLinedDropped(undefined);
     const kept = pruneTakenOver(indoor, chain.current.plan, chain.next?.plan);
@@ -378,6 +391,7 @@ export function App() {
       setIndoor(kept);
     }
     go({ name: 'plan' }, date);
+    return true;
   };
   // During the recovery the race plan is archived already, so the result also goes onto its entry
   const saveRaceResult = (result: RaceResult) => {
@@ -627,6 +641,7 @@ export function App() {
         )}
         {route.name === 'setup' && (
           <SetupRoute
+            key={setupKey}
             step={route.step}
             hasPlan
             confirmReplace={!loadedPlan.fallback}

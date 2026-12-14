@@ -16,7 +16,7 @@ export function renderStep(
   { confirmReplace = false, fixedStart }: { confirmReplace?: boolean; fixedStart?: IsoDate } = {},
 ) {
   const clear = vi.fn();
-  const onCreate = vi.fn<(loaded: Loaded) => void>();
+  const onCreate = vi.fn<(loaded: Loaded) => boolean>(() => true);
   let current: SetupDraft = { ...emptyDraft('first'), ...initial };
   const Harness = () => {
     const [draft, setDraft] = useState(current);

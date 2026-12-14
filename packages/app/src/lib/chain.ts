@@ -132,6 +132,10 @@ function switchTo(
   });
 }
 
+// The same state when the reason is already there, so an advance that fails again stores nothing
+const withNextError = (s: ChainState, reason: string): ChainState =>
+  s.nextError === reason ? s : { ...s, nextError: reason };
+
 // Walks every plan boundary passed by `today` and keeps an open-ended base ahead of it. Stops at
 // the first failed archive write, keeping the boundaries already passed
 export function advance(
@@ -149,7 +153,13 @@ export function advance(
       s = switched;
       continue;
     }
-    const due = extendIfDue(current.plan, today, next?.plan);
+    let due: ReturnType<typeof extendIfDue>;
+    try {
+      due = extendIfDue(current.plan, today, next?.plan);
+    } catch (e) {
+      if (!(e instanceof EngineError)) throw e;
+      return withNextError(s, e.message);
+    }
     if (due.kind === 'extended') {
       // Not the runner's change, so not an undo entry
       s = { ...s, current: updatePlan(current, carryLog(due.plan, current.plan)) };
@@ -162,7 +172,7 @@ export function advance(
         plan = generatePlan(followOn(current.plan));
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        return s.nextError === e.message ? s : { ...s, nextError: e.message };
+        return withNextError(s, e.message);
       }
       const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
       const switched = switchTo(s, fresh, archive, now);
