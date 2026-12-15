@@ -81,6 +81,33 @@ describe('bestEfforts with GPS glitches', () => {
     expect(at(bestEfforts(jumped), 1000)).toBeCloseTo(312.5, 0);
   });
 
+  it('does not let a jump spread over 90 s flatter a best', () => {
+    // 770 m extra spread evenly over the 18 buckets after 600 s
+    const spread = steady().map((p) => ({
+      ...p,
+      d: p.d + 770 * Math.min(1, Math.max(0, (p.t - 600) / 90)),
+    }));
+    expect(at(bestEfforts(spread), 5000)).toBeCloseTo(1562.5, 0);
+    expect(at(bestEfforts(spread), 1609.344)).toBeCloseTo(1609.344 / 3.2, 0);
+  });
+
+  it('keeps short fast reps between standing recoveries', () => {
+    const track: TrackPoint[] = [];
+    let t = 0;
+    let d = 0;
+    const run = (v: number, seconds: number) => {
+      for (let s = 0; s < seconds; s += 5) track.push({ t: (t += 5), d: (d += v * 5) });
+    };
+    run(3, 300);
+    for (let rep = 0; rep < 4; rep++) {
+      run(6.5, 30);
+      run(0, 30);
+    }
+    run(3, 300);
+    // Ends with the last rep: 220 m of the first easy stretch, then the four reps and three rests
+    expect(at(bestEfforts(track), 1000)).toBeCloseTo((1000 - 4 * 195) / 3 + 4 * 30 + 3 * 30, 0);
+  });
+
   it('does not count distance held over a pause as running', () => {
     const track = steady();
     // A pause ends 1 s into a bucket that holds 40 m drifted while standing

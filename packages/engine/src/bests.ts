@@ -35,10 +35,9 @@ function fastest(pts: readonly TrackPoint[], distanceM: number): number | undefi
   return Number.isFinite(best) ? best : undefined;
 }
 
-// A stretch more than GLITCH_RATIO times faster than the running within GLITCH_WINDOW_S of it is a
-// GPS jump or distance held over a pause. The floor keeps a stride after standing still.
+// A stretch more than GLITCH_RATIO times faster than the run's typical moving speed is a GPS jump
+// or distance held over a pause. The floor keeps strides and reps in a run/walk.
 const GLITCH_RATIO = 3;
-const GLITCH_WINDOW_S = 60;
 const GLITCH_FLOOR_MPS = 2;
 
 function median(xs: number[]): number {
@@ -47,36 +46,21 @@ function median(xs: number[]): number {
   return s.length % 2 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
 }
 
-interface Segment {
-  readonly start: number;
-  readonly end: number;
-  readonly dt: number;
-  readonly dd: number;
-}
-
-// Brings each glitch down to the pace around it, shortening the rest of the track to match
+// Brings each glitch down to the run's typical speed, shortening the rest of the track to match
 function withoutGlitches(pts: readonly TrackPoint[]): TrackPoint[] {
-  const segs = pts.slice(1).map((b, k): Segment => {
+  const speeds = pts.slice(1).flatMap((b, k) => {
     const a = pts[k] as TrackPoint;
-    return { start: a.t, end: b.t, dt: b.t - a.t, dd: b.d - a.d };
+    return b.t > a.t && b.d > a.d ? [(b.d - a.d) / (b.t - a.t)] : [];
   });
+  if (speeds.length === 0) return [...pts];
+  const typical = Math.max(median(speeds), GLITCH_FLOOR_MPS);
   let removed = 0;
-  let lo = 0;
-  let hi = 0;
-  return pts.map((p, k) => {
-    if (k === 0) return p;
-    const s = segs[k - 1] as Segment;
-    while ((segs[lo] as Segment).end < s.start - GLITCH_WINDOW_S) lo++;
-    while (hi < segs.length && (segs[hi] as Segment).start <= s.end + GLITCH_WINDOW_S) hi++;
-    const around = segs
-      .slice(lo, hi)
-      .filter((o) => o !== s && o.dt > 0)
-      .map((o) => o.dd / o.dt);
-    if (around.length > 0) {
-      const pace = Math.max(median(around), GLITCH_FLOOR_MPS);
-      if (s.dd > GLITCH_RATIO * pace * s.dt) removed += s.dd - pace * s.dt;
+  return pts.map((b, k) => {
+    const a = pts[k - 1];
+    if (a && b.d - a.d > GLITCH_RATIO * typical * (b.t - a.t)) {
+      removed += b.d - a.d - typical * (b.t - a.t);
     }
-    return removed > 0 ? { ...p, d: p.d - removed } : p;
+    return removed > 0 ? { ...b, d: b.d - removed } : b;
   });
 }
 
