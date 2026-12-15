@@ -12,6 +12,13 @@ const PAD_S = 30;
 
 const tenKTime = (e: FitnessEntry): number => predictRaceTimeS(e.vdot, distanceMetres('10k'));
 
+// Plotted range of the estimated 10K in seconds, padded so the line stays off the edges
+function timeRange(log: readonly FitnessEntry[]): { fastest: number; slowest: number } {
+  const times = log.map(tenKTime);
+  const pad = new Set(times).size === 1 ? 2 * PAD_S : PAD_S;
+  return { fastest: Math.min(...times) - pad, slowest: Math.max(...times) + pad };
+}
+
 // Step line of the estimated 10K, faster higher; x runs from the first entry to today, and an entry
 // after today (a plan that starts later) sits at the right edge
 export function trendPoints(
@@ -22,14 +29,34 @@ export function trendPoints(
 ): TrendPoint[] {
   const first = log[0];
   if (!first) return [];
-  const times = log.map(tenKTime);
-  const pad = new Set(times).size === 1 ? 2 * PAD_S : PAD_S;
-  const fastest = Math.min(...times) - pad;
-  const slowest = Math.max(...times) + pad;
+  const { fastest, slowest } = timeRange(log);
   const span = Math.max(daysBetween(first.date, today), 1);
   return log.map((e) => ({
     x: Math.min((width * daysBetween(first.date, e.date)) / span, width),
     y: (height * (tenKTime(e) - fastest)) / (slowest - fastest),
+  }));
+}
+
+const TICK_STEPS_S = [60, 120, 300];
+const MAX_TICKS = 4;
+
+// Gridlines at whole minutes: the smallest of 1, 2 or 5 minutes that gives at most four lines in
+// the plotted range, on the same scale as trendPoints
+export function trendTicks(
+  log: readonly FitnessEntry[],
+  height: number,
+): { y: number; timeS: number }[] {
+  if (log.length === 0) return [];
+  const { fastest, slowest } = timeRange(log);
+  const at = (step: number): number[] => {
+    const times: number[] = [];
+    for (let t = Math.ceil(fastest / step) * step; t <= slowest; t += step) times.push(t);
+    return times;
+  };
+  const step = TICK_STEPS_S.find((s) => at(s).length <= MAX_TICKS) ?? 300;
+  return at(step).map((timeS) => ({
+    timeS,
+    y: (height * (timeS - fastest)) / (slowest - fastest),
   }));
 }
 
