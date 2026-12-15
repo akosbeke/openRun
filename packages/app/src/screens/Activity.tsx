@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { averagePaceS } from '@openrun/engine';
-import type { IsoDate, RunRecord } from '@openrun/engine';
+import type { FitnessEntry, IsoDate, RunRecord } from '@openrun/engine';
+import { FitnessSummary } from '../components/FitnessSummary';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { toHash } from '../lib/route';
 
@@ -34,10 +35,12 @@ function Row({ run, date }: { run: RunRecord; date: IsoDate }) {
 
 export const Activity: FC<{
   runs: readonly RunRecord[];
+  fitness: readonly FitnessEntry[];
   date: IsoDate;
+  today: IsoDate;
   indexReadable: boolean;
   dropped: number;
-}> = ({ runs, date, indexReadable, dropped }) => (
+}> = ({ runs, fitness, date, today, indexReadable, dropped }) => (
   <div className="activity">
     <h1 className="title">Activity</h1>
     {!indexReadable && (
@@ -52,6 +55,7 @@ export const Activity: FC<{
           : `${dropped} saved runs couldn't be read.`}
       </p>
     )}
+    <FitnessSummary log={fitness} date={date} today={today} />
     {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
     {runs.length > 0 && (
       <ul className="activity-list">

@@ -10,10 +10,18 @@ export {
   followerStartDate,
   isOpenEndedBase,
 } from './chain.js';
+export { daysBetween } from './dates.js';
 export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
+export {
+  ESTIMATE_DISTANCES_M,
+  checkFitnessLog,
+  fitnessEntry,
+  raceEstimates,
+} from './fitnesslog.js';
+export type { FitnessCause, FitnessEntry, RaceEstimate } from './fitnesslog.js';
 export {
   checkHrSetting,
   hrZones,
@@ -75,6 +83,7 @@ export { validateRequest } from './validate.js';
 export {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
+  MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
   STRENGTH_MINUTES,

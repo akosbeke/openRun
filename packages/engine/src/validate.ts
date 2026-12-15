@@ -31,6 +31,7 @@ import type {
   Fitness,
   HrZones,
   Level,
+  PlanKind,
   PlanRequest,
   RaceResult,
   RunDays,
@@ -222,24 +223,27 @@ function runner(v: unknown): Runner {
   };
 }
 
+export function raceResult(v: unknown, p: string): RaceResult {
+  const res = object(v, p, ['distanceM', 'timeS', 'date', 'source']);
+  const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
+  const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
+  const dateStr = res.date as string;
+  date(dateStr, `${p}.date`);
+  const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
+    oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
+  );
+  const vdot = vdotFromResult(distanceM, timeS);
+  if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
+    fail(p, 'is not a realistic running result');
+  }
+  return { distanceM, timeS, date: dateStr, ...(source !== undefined && { source }) };
+}
+
 function fitness(v: unknown): Fitness {
   const f = object(v, 'fitness', ['results', 'weeklyVolumeKm', 'longestRunKm', 'conversionPace']);
-  const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i): RaceResult => {
-    const p = `fitness.results[${i}]`;
-    const res = object(x, p, ['distanceM', 'timeS', 'date', 'source']);
-    const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
-    const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
-    const dateStr = res.date as string;
-    date(dateStr, `${p}.date`);
-    const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
-      oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
-    );
-    const vdot = vdotFromResult(distanceM, timeS);
-    if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
-      fail(p, 'is not a realistic running result');
-    }
-    return { distanceM, timeS, date: dateStr, ...(source !== undefined && { source }) };
-  });
+  const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i) =>
+    raceResult(x, `fitness.results[${i}]`),
+  );
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
     num(x, p, 0, MAX_WEEKLY_VOLUME_KM),
   );
@@ -313,6 +317,8 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
   recovery: ['recoveringFrom'],
 };
 
+export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
+
 export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
   if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
     throw new InvalidRequestError(field, 'must be a positive whole number');
@@ -327,7 +333,7 @@ export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: s
 
 export function validateRequest(req: unknown): PlanRequest {
   const r = object(req, '');
-  const kind = oneOf(r.kind, 'kind', ['race', 'runWalk', 'base', 'recovery']);
+  const kind = oneOf(r.kind, 'kind', PLAN_KINDS);
   knownFields(r, '', [...REQUEST_FIELDS, ...KIND_FIELDS[kind]]);
   const startDate = r.startDate as string;
   const startDay = date(startDate, 'startDate');

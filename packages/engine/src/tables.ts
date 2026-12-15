@@ -44,6 +44,8 @@ export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
 export const MAX_RESULTS = 2;
+export const MAX_FITNESS_ENTRIES = 1000;
+export const MAX_FITNESS_LABEL_LENGTH = 200;
 // Sanity cap on recorded steps; no planned session comes close.
 export const MAX_RECORDED_STEPS = 200;
 // Custom race distances stop short of ultras, which the engine does not plan for.

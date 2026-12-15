@@ -34,6 +34,13 @@ describe('parseHash', () => {
     expect(toHash({ name: 'zones' }, '2026-12-13')).toBe('#/zones?date=2026-12-13');
     expect(toHash({ name: 'run', id: 'a/b' }, '2026-12-13')).toBe('#/run/a%2Fb?date=2026-12-13');
   });
+  it('parses and builds the fitness route', () => {
+    expect(parseHash('#/fitness?date=2026-12-15')).toEqual({
+      route: { name: 'fitness' },
+      date: '2026-12-15',
+    });
+    expect(toHash({ name: 'fitness' }, '2026-12-15')).toBe('#/fitness?date=2026-12-15');
+  });
   it('a malformed run id falls back to today', () => {
     expect(parseHash('#/run/%E0%A4%A').route).toEqual({ name: 'today' });
   });
