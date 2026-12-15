@@ -964,6 +964,13 @@ a.past-row:hover {
   gap: var(--space-4);
 }
 
+.all-time,
+.activity-runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .activity-list {
   padding: 0;
   list-style: none;
@@ -1373,6 +1380,10 @@ a.past-row:hover {
   border-top: 1px solid var(--line);
 }
 
+.all-time-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .fitness-time {
   display: flex;
   flex-direction: column;
@@ -1571,6 +1582,12 @@ td.records-none {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+.volume-switch button:focus-visible {
+  /* Inset, as the switch clips anything outside its buttons */
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
 .volume-switch button[aria-pressed='true'] {

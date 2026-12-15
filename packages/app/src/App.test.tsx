@@ -1952,6 +1952,20 @@ describe('App run screen', () => {
     expect(localStorage.getItem(trackKey('w1'))).toBeNull();
   });
 
+  it('keeps the chosen period after opening a run', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    const period = () => within(screen.getByRole('group', { name: 'Period' }));
+    fireEvent.click(period().getByRole('button', { name: 'Y' }));
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    await screen.findByRole('heading', { level: 1, name: 'Activity' });
+    expect(period().getByRole('button', { name: 'Y' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('says on Activity how many saved runs could not be read', async () => {
     storeFixture('benchmark');
     localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ id: 'w1' }]));
@@ -2209,6 +2223,16 @@ describe('fitness log', () => {
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(storedLog()).toHaveLength(2);
     expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
+  });
+
+  it('shows the Records page under the Activity tab', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Records', level: 1 })).toBeTruthy();
+    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 
   it('the Fitness page marks the Activity tab current', () => {

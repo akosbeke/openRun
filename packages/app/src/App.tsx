@@ -28,6 +28,7 @@ import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
+import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
 import type { ArchivedPlan } from './lib/archiveStore';
@@ -235,6 +236,11 @@ export function App() {
   // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
+  // The Activity period, kept while the runner opens a run or the records and comes back
+  const [progressView, setProgressView] = useState<ProgressView>(() => ({
+    period: 'month',
+    anchor: localToday(new Date()),
+  }));
   // A result given during the recovery that is on the plan but not on the archived race plan
   // The id of the recovery whose race result could not reach Past plans
   const [resultUnarchived, setResultUnarchived] = useState<string>();
@@ -413,7 +419,8 @@ export function App() {
       ? { kind: 'noneFound' }
       : undefined;
   })();
-  const records = useMemo(() => personalRecords(countedRuns(runs)), [runs]);
+  const counted = useMemo(() => countedRuns(runs), [runs]);
+  const records = useMemo(() => personalRecords(counted), [counted]);
   const recordsPending = historyAccess === 'asked' && !backfill.done && !backfill.failed;
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
@@ -743,6 +750,9 @@ export function App() {
             indexReadable={indexReadable}
             dropped={dropped}
             history={historyCard}
+            view={progressView}
+            onView={setProgressView}
+            recordsPending={recordsPending}
           />
         )}
         {route.name === 'fitness' && (
