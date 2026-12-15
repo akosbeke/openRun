@@ -13,7 +13,9 @@ function accessOf({ available, historyAsked }: RunImportStatus): HistoryAccess {
 // Whether the Health read access Progress needs was asked; undefined while it is read
 export function useHealthHistory(): {
   access: HistoryAccess | undefined;
+  readBackAsked: boolean | undefined;
   ask(): Promise<void>;
+  askReadBack(): Promise<void>;
   refresh(): Promise<void>;
 } {
   const native = Capacitor.isNativePlatform();
@@ -21,10 +23,15 @@ export function useHealthHistory(): {
     native ? undefined : 'unavailable',
   );
 
+  const [readBackAsked, setReadBackAsked] = useState<boolean | undefined>();
+
   const refresh = useCallback(
     () =>
       RunImport.status().then(
-        (status) => setAccess(accessOf(status)),
+        (status) => {
+          setAccess(accessOf(status));
+          setReadBackAsked(status.available ? status.asked : undefined);
+        },
         (e: unknown) => {
           console.error('Could not read the Health history permission', e);
           // A failed read keeps the last known access, so reading runs is not switched off
@@ -57,5 +64,15 @@ export function useHealthHistory(): {
     }
   }, []);
 
-  return { access, ask, refresh };
+  // Asks only to read finished runs back from Health, for the Settings screen
+  const askReadBack = useCallback(async () => {
+    try {
+      await RunImport.requestAuthorization();
+      await refresh();
+    } catch (e) {
+      console.error('Could not ask Health to read finished runs', e);
+    }
+  }, [refresh]);
+
+  return { access, readBackAsked, ask, askReadBack, refresh };
 }
