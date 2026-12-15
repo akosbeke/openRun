@@ -19,6 +19,21 @@ final class HistoryTests: XCTestCase {
         screenshot("history-old-run")
     }
 
+    func testOldRunSetsItsRecord() {
+        let app = readPastRuns(["oldRun"])
+        let web = app.webViews
+        XCTAssertTrue(web.staticTexts["10.00 km"].waitForExistence(timeout: 60), "The past run is not listed")
+        let allRecords = web.links["All records"]
+        XCTAssertTrue(allRecords.waitForExistence(timeout: 20), "The All records link did not appear")
+        allRecords.tap()
+
+        XCTAssertTrue(web.staticTexts["Run · HealthSeeder"].waitForExistence(timeout: 10), "The 10K record does not name its run")
+        let time = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^5[45]:[0-9]{2}$"))
+        XCTAssertTrue(time.firstMatch.exists, "The 10K record has no time near 55:00")
+        XCTAssertTrue(web.staticTexts["No run this long yet"].exists, "The half marathon row should have no run yet")
+        screenshot("history-old-run-record")
+    }
+
     func testOverlappingCopiesShowOnce() {
         let app = readPastRuns(["oldRun", "oldRunCopy"])
         let web = app.webViews
