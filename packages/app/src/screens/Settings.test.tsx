@@ -17,7 +17,6 @@ const show = (overrides: Partial<Props> = {}) => {
     health: { access: 'notAsked', readBackAsked: true, onAllow: vi.fn() },
     theme: 'system',
     onTheme: vi.fn(),
-    onOpenSettings: vi.fn(),
     version: '0.1.0',
     ...overrides,
   };
@@ -81,16 +80,16 @@ describe('Settings', () => {
     }
   });
 
-  it('a denied watch offers Open Settings', () => {
+  it('a denied watch says where to allow it', () => {
     for (const watch of [
       { kind: 'denied' },
       { kind: 'synced', result: { at: '2026-12-15T08:00:00Z', error: 'notAuthorized' } },
     ] as const) {
-      const props = show({ watch });
+      show({ watch });
       expect(screen.queryByRole('switch')).toBeNull();
-      screen.getByText("openRun isn't allowed to add workouts to your watch.");
-      fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
-      expect(props.onOpenSettings).toHaveBeenCalledOnce();
+      screen.getByText(
+        "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+      );
       cleanup();
     }
   });
@@ -124,7 +123,7 @@ describe('Settings', () => {
   });
 
   it('explains Health access once asked', () => {
-    const props = show({ health: { access: 'asked', readBackAsked: true, onAllow: vi.fn() } });
+    show({ health: { access: 'asked', readBackAsked: true, onAllow: vi.fn() } });
     fireEvent.click(screen.getByRole('button', { name: 'Apple Health Asked' }));
     const sheet = screen.getByRole('dialog', { name: 'Apple Health' });
     within(sheet).getByText(
@@ -132,10 +131,8 @@ describe('Settings', () => {
     );
     within(sheet).getByText('It also reads your past runs for Progress.');
     within(sheet).getByText(
-      "iOS doesn't tell apps whether you allowed this. To check or change it, open Settings, then Health.",
+      "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
     );
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Open Settings' }));
-    expect(props.onOpenSettings).toHaveBeenCalledOnce();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

@@ -4,7 +4,7 @@ import type { IsoDate, RunSession } from '@openrun/engine';
 import { addDays } from '../lib/dates';
 import type { WatchState } from '../lib/watch/sync';
 
-const DENIED = 'Allow openRun to add workouts in Settings';
+const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
 export const UNSUPPORTED = "Couldn't reach an Apple Watch. Check that one is paired.";
 const FAILED = "Couldn't send to your watch. It will try again when you open openRun.";
 

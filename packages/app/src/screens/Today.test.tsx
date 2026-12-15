@@ -328,7 +328,7 @@ describe('Today', () => {
 
 describe('Today watch status', () => {
   const RUN_DAY = '2026-12-01';
-  const DENIED = 'Allow openRun to add workouts in Settings';
+  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
   const showWatch = (watch: WatchState, plan: Plan = benchmark, date: IsoDate = RUN_DAY) => {
     const onTurnOn = vi.fn();
     render(

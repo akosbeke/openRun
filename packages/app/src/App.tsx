@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AppSettings } from '@openrun/capacitor-watch';
 import {
   InvalidRequestError,
   chainEnd,
@@ -841,11 +840,6 @@ export function App() {
               applyTheme(next);
               setTheme(next);
             }}
-            onOpenSettings={() =>
-              void AppSettings.openSettings().catch((e: unknown) =>
-                console.error('Could not open the Settings app', e),
-              )
-            }
             version={__APP_VERSION__}
           />
         )}

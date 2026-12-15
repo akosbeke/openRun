@@ -50,14 +50,18 @@ describe('WatchStatus', () => {
     expect(onTurnOn).toHaveBeenCalledOnce();
   });
 
-  it('points to Settings when access is denied', () => {
+  it('points to the Watch app when access is denied', () => {
     show({ kind: 'denied' });
-    expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+    expect(
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+    ).toBeTruthy();
   });
 
   it('shows the denied line for a notAuthorized error', () => {
     show(synced({ at: AT, error: 'notAuthorized' }));
-    expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+    expect(
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+    ).toBeTruthy();
   });
 
   it('says no watch could be reached when unsupported', () => {

@@ -9,7 +9,8 @@ import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 
 const WATCH_TITLE = 'Workouts on your Watch';
-const WATCH_DENIED = "openRun isn't allowed to add workouts to your watch.";
+const WATCH_DENIED =
+  "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.";
 const CLEAR_FAILED = "Couldn't remove workouts from your watch. openRun will try again.";
 const HEALTH_TITLE = 'Apple Health';
 const SOURCE = 'https://github.com/akosbeke/openRun';
@@ -79,13 +80,11 @@ function WatchSetting({
   clearFailed,
   onWatchOn,
   onWatchOff,
-  onOpenSettings,
 }: {
   watch: WatchState;
   clearFailed: boolean;
   onWatchOn(): void;
   onWatchOff(): void;
-  onOpenSettings(): void;
 }) {
   const row = watchRow(watch);
   return (
@@ -106,29 +105,14 @@ function WatchSetting({
           <span className="settings-title">{WATCH_TITLE}</span>
         </div>
       )}
-      {row.kind === 'denied' && (
-        <div className="settings-note">
-          <p className="body">{WATCH_DENIED}</p>
-          <button type="button" className="settings-open-link" onClick={onOpenSettings}>
-            Open Settings
-          </button>
-        </div>
-      )}
+      {row.kind === 'denied' && <p className="settings-note body">{WATCH_DENIED}</p>}
       {row.kind === 'unsupported' && <p className="settings-note body">{UNSUPPORTED}</p>}
       {clearFailed && <p className="settings-note body">{CLEAR_FAILED}</p>}
     </div>
   );
 }
 
-function HealthSheet({
-  access,
-  onOpenSettings,
-  onClose,
-}: {
-  access: HistoryAccess;
-  onOpenSettings(): void;
-  onClose(): void;
-}) {
+function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
   return (
     <Sheet title={HEALTH_TITLE} onClose={onClose}>
       <div className="race-time">
@@ -138,13 +122,10 @@ function HealthSheet({
         </p>
         {access === 'asked' && <p className="body">It also reads your past runs for Progress.</p>}
         <p className="body">
-          iOS doesn't tell apps whether you allowed this. To check or change it, open Settings, then
-          Health.
+          iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings
+          › Apps › Health › Data Access & Devices › openRun.
         </p>
         <div className="preview-actions">
-          <button type="button" className="preview-apply" onClick={onOpenSettings}>
-            Open Settings
-          </button>
           <button type="button" className="preview-cancel" onClick={onClose}>
             Done
           </button>
@@ -169,7 +150,6 @@ export type SettingsProps = {
   };
   theme: Theme;
   onTheme(theme: Theme): void;
-  onOpenSettings(): void;
   version: string;
 };
 
@@ -184,7 +164,6 @@ export function Settings({
   health,
   theme,
   onTheme,
-  onOpenSettings,
   version,
 }: SettingsProps) {
   const [healthOpen, setHealthOpen] = useState(false);
@@ -213,7 +192,6 @@ export function Settings({
             clearFailed={clearFailed}
             onWatchOn={onWatchOn}
             onWatchOff={onWatchOff}
-            onOpenSettings={onOpenSettings}
           />
           {showHealth &&
             (readBackAsked ? (
@@ -257,11 +235,7 @@ export function Settings({
       </Group>
       <p className="settings-footer">openRun {version} · open source · no tracking</p>
       {healthOpen && access !== undefined && (
-        <HealthSheet
-          access={access}
-          onOpenSettings={onOpenSettings}
-          onClose={() => setHealthOpen(false)}
-        />
+        <HealthSheet access={access} onClose={() => setHealthOpen(false)} />
       )}
     </div>
   );
