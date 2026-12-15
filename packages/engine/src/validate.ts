@@ -31,6 +31,7 @@ import type {
   Fitness,
   HrZones,
   Level,
+  PlanKind,
   PlanRequest,
   RaceResult,
   RunDays,
@@ -316,6 +317,8 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
   recovery: ['recoveringFrom'],
 };
 
+export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
+
 export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
   if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
     throw new InvalidRequestError(field, 'must be a positive whole number');
@@ -330,7 +333,7 @@ export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: s
 
 export function validateRequest(req: unknown): PlanRequest {
   const r = object(req, '');
-  const kind = oneOf(r.kind, 'kind', ['race', 'runWalk', 'base', 'recovery']);
+  const kind = oneOf(r.kind, 'kind', PLAN_KINDS);
   knownFields(r, '', [...REQUEST_FIELDS, ...KIND_FIELDS[kind]]);
   const startDate = r.startDate as string;
   const startDay = date(startDate, 'startDate');

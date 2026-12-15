@@ -3,7 +3,7 @@ import { isoDate } from './operations.js';
 import { fitnessBasis } from './profile.js';
 import { MAX_FITNESS_ENTRIES, VDOT_RANGE } from './tables.js';
 import type { IsoDate, Plan, PlanKind, RaceResult } from './types.js';
-import { array, num, object, oneOf, raceResult } from './validate.js';
+import { PLAN_KINDS, array, num, object, oneOf, raceResult } from './validate.js';
 import { predictRaceTimeS } from './vdot.js';
 
 export type FitnessCause =
@@ -26,7 +26,6 @@ export interface RaceEstimate {
 
 export const ESTIMATE_DISTANCES_M: readonly number[] = [5000, 10000, 21097.5, 42195];
 
-const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
 const CAUSE_KINDS = ['plan', 'change', 'raceResult'] as const;
 
 export function raceEstimates(vdot: number): RaceEstimate[] {

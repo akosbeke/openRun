@@ -10,6 +10,7 @@ export {
   followerStartDate,
   isOpenEndedBase,
 } from './chain.js';
+export { daysBetween } from './dates.js';
 export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';

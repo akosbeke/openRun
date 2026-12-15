@@ -1,4 +1,4 @@
-import { distanceMetres, predictRaceTimeS } from '@openrun/engine';
+import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
 import { formatDate, formatRaceTime } from './format';
 import { distanceName } from './raceStats';
@@ -8,10 +8,7 @@ export interface TrendPoint {
   readonly y: number;
 }
 
-const DAY_MS = 86_400_000;
 const PAD_S = 30;
-
-const dayNumber = (d: IsoDate): number => Date.parse(`${d}T00:00:00Z`) / DAY_MS;
 
 const tenKTime = (e: FitnessEntry): number => predictRaceTimeS(e.vdot, distanceMetres('10k'));
 
@@ -28,10 +25,9 @@ export function trendPoints(
   const pad = new Set(times).size === 1 ? 2 * PAD_S : PAD_S;
   const fastest = Math.min(...times) - pad;
   const slowest = Math.max(...times) + pad;
-  const start = dayNumber(first.date);
-  const span = Math.max(dayNumber(today) - start, 1);
+  const span = Math.max(daysBetween(first.date, today), 1);
   return log.map((e) => ({
-    x: (width * (dayNumber(e.date) - start)) / span,
+    x: (width * daysBetween(first.date, e.date)) / span,
     y: (height * (tenKTime(e) - fastest)) / (slowest - fastest),
   }));
 }
