@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   averagePaceS,
   checkRunRecord,
+  checkRunSummary,
   hrSummary,
   kmSplits,
   plannedSnapshot,
   repResults,
+  sourceApp,
+  summarize,
   timeInZones,
   withRepKph,
 } from './activity.js';
@@ -13,11 +16,12 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { pacedReps } from './log.js';
+import { RECORD_DISTANCES_M } from './tables.js';
 import type { RunPlanned, RunRecord, RunSession, SessionLog, TrackPoint } from './types.js';
 
 const record: RunRecord = {
   id: 'run-1',
-  source: 'appleWatch',
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T08:31:00.000Z',
   date: '2026-12-13',
@@ -334,5 +338,57 @@ describe('averagePaceS', () => {
   });
   it('no average pace without moving time', () => {
     expect(averagePaceS({ distanceM: 5000, movingS: 0 })).toBeUndefined();
+  });
+});
+
+describe('run source', () => {
+  it("labels Apple's Workout app as Workout, never the device name", () => {
+    expect(sourceApp('com.apple.health.8C1F0E2A', 'Ann’s Apple Watch')).toBe('Workout');
+    expect(sourceApp('com.apple.Fitness', 'iPhone')).toBe('Workout');
+  });
+
+  it('labels other apps by their name', () => {
+    expect(sourceApp('com.runna.app', 'Runna')).toBe('Runna');
+    expect(sourceApp('com.example', '')).toBe('com.example');
+  });
+
+  it('accepts a run record with its source app', () => {
+    expect(checkRunRecord(record).source).toEqual({
+      bundleId: 'com.apple.health.test',
+      app: 'Workout',
+    });
+  });
+
+  it('rejects a source without a bundle id', () => {
+    expect(field(check({ source: { app: 'Workout' } }))).toBe('run.source.bundleId');
+  });
+
+  it("rejects the old 'appleWatch' source", () => {
+    expect(field(check({ source: 'appleWatch' }))).toBe('run.source');
+  });
+});
+
+describe('run summaries', () => {
+  const summary = summarize(record);
+
+  it('summarizes a run without its track', () => {
+    expect(summary).not.toHaveProperty('track');
+    expect(summary.hasTrack).toBe(true);
+    expect(summary.id).toBe(record.id);
+    expect(summary.source).toEqual(record.source);
+    expect(summary.planned).toEqual(record.planned);
+    expect(summary.effort).toBe(record.effort);
+    expect(summarize({ ...record, track: [] }).hasTrack).toBe(false);
+  });
+
+  it('round-trips a summary through checkRunSummary', () => {
+    expect(checkRunSummary(JSON.parse(JSON.stringify(summary)))).toEqual(summary);
+  });
+
+  it('rejects an invalid best effort', () => {
+    const bad = (b: object) => () => checkRunSummary({ ...summary, bests: [b] });
+    expect(field(bad({ distanceM: 1000, timeS: -1 }))).toBe('summary.bests[0].timeS');
+    expect(field(bad({ distanceM: 1234, timeS: 300 }))).toBe('summary.bests[0].distanceM');
+    expect(RECORD_DISTANCES_M).toContain(1000);
   });
 });

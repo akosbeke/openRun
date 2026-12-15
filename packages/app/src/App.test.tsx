@@ -196,7 +196,7 @@ describe('App', () => {
     storeFixture('benchmark');
     const record: RunRecord = {
       id: 'w1',
-      source: 'appleWatch',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
       start: '2026-12-10T10:00:00.000Z',
       end: '2026-12-10T10:30:00.000Z',
       date: '2026-12-10',
@@ -243,7 +243,7 @@ describe('App', () => {
       runKey('w1'),
       JSON.stringify({
         id: 'w1',
-        source: 'appleWatch',
+        source: { bundleId: 'com.apple.health.test', app: 'Workout' },
         start: '2026-12-10T10:00:00.000Z',
         end: '2026-12-10T10:30:00.000Z',
         date: '2026-12-10',
@@ -1799,7 +1799,7 @@ describe('App run screen', () => {
   };
   const record = (withPlanned: boolean): RunRecord => ({
     id: 'w1',
-    source: 'appleWatch',
+    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
     start: '2026-11-26T07:00:00.000Z',
     end: '2026-11-26T07:45:00.000Z',
     date: '2026-11-26',

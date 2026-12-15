@@ -932,7 +932,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: 'appleWatch',
+        source: { bundleId: 'com.apple.health', app: 'Workout' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -977,7 +977,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: 'appleWatch',
+        source: { bundleId: 'com.apple.health', app: 'Workout' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,

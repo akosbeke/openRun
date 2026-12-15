@@ -8,16 +8,21 @@ import {
   HR_SAMPLE_RANGE,
   MAX_RECORDED_STEPS,
   MAX_RUN_ID_LENGTH,
+  MAX_SOURCE_LENGTH,
   MAX_TRACK_POINTS,
   OUTDOOR_REP_TOLERANCE_KPH,
+  RECORD_DISTANCES_M,
   REP_TOLERANCE_KPH,
 } from './tables.js';
 import type {
+  BestEffort,
   PlannedRep,
   RepResult,
   RunPlanned,
   RunRecord,
   RunSession,
+  RunSource,
+  RunSummary,
   SessionLog,
   Split,
   TrackPoint,
@@ -40,10 +45,10 @@ function instant(v: unknown, path: string): number {
   return Date.parse(v);
 }
 
-function checkedTrack(v: unknown): TrackPoint[] {
+export function checkTrack(v: unknown, path: string): TrackPoint[] {
   let prev: TrackPoint | undefined;
-  return array(v, 'run.track', MAX_TRACK_POINTS).map((x, i) => {
-    const p = `run.track[${i}]`;
+  return array(v, path, MAX_TRACK_POINTS).map((x, i) => {
+    const p = `${path}[${i}]`;
     const point = object(x, p, ['t', 'd', 'hr']);
     const t = num(point.t, `${p}.t`, prev?.t ?? 0, Infinity);
     const d = num(point.d, `${p}.d`, prev?.d ?? 0, Infinity);
@@ -56,10 +61,10 @@ function checkedTrack(v: unknown): TrackPoint[] {
   });
 }
 
-function checkedPlanned(v: unknown): RunPlanned {
-  const planned = object(v, 'run.planned', ['sessionName', 'where', 'reps']);
-  const reps = array(planned.reps, 'run.planned.reps', MAX_RECORDED_STEPS).map((x, i) => {
-    const p = `run.planned.reps[${i}]`;
+function checkedPlanned(v: unknown, path: string): RunPlanned {
+  const planned = object(v, path, ['sessionName', 'where', 'reps']);
+  const reps = array(planned.reps, `${path}.reps`, MAX_RECORDED_STEPS).map((x, i) => {
+    const p = `${path}.reps[${i}]`;
     const rep = object(x, p, ['band', 'kph']);
     const band = object(rep.band, `${p}.band`, ['minKph', 'maxKph']);
     const minKph = num(band.minKph, `${p}.band.minKph`, 0, Infinity, true);
@@ -69,43 +74,63 @@ function checkedPlanned(v: unknown): RunPlanned {
     return { band: { minKph, maxKph }, ...(kph !== undefined && { kph }) } satisfies PlannedRep;
   });
   return {
-    sessionName: text(planned.sessionName, 'run.planned.sessionName', MAX_RUN_ID_LENGTH),
-    where: oneOf(planned.where, 'run.planned.where', ['treadmill', 'outdoors'] as const),
+    sessionName: text(planned.sessionName, `${path}.sessionName`, MAX_RUN_ID_LENGTH),
+    where: oneOf(planned.where, `${path}.where`, ['treadmill', 'outdoors'] as const),
     reps,
   };
 }
 
-export function checkRunRecord(v: unknown): RunRecord {
-  const r = object(v, 'run', [
-    'id',
-    'source',
-    'start',
-    'end',
-    'date',
-    'location',
-    'distanceM',
-    'movingS',
-    'elapsedS',
-    'effort',
-    'steps',
-    'planned',
-    'track',
-  ]);
-  const id = text(r.id, 'run.id', MAX_RUN_ID_LENGTH);
-  const source = oneOf(r.source, 'run.source', ['appleWatch'] as const);
-  const start = instant(r.start, 'run.start');
-  if (instant(r.end, 'run.end') < start) fail('run.end', 'must not be before the start');
-  const date = isoDate(r.date, 'run.date');
-  const location = oneOf(r.location, 'run.location', ['outdoor', 'indoor'] as const);
-  const distanceM = num(r.distanceM, 'run.distanceM', 0, Infinity);
-  const elapsedS = num(r.elapsedS, 'run.elapsedS', 0, Infinity);
-  const movingS = num(r.movingS, 'run.movingS', 0, elapsedS);
+const RUN_FIELDS = [
+  'id',
+  'source',
+  'start',
+  'end',
+  'date',
+  'location',
+  'distanceM',
+  'movingS',
+  'elapsedS',
+  'effort',
+  'steps',
+  'planned',
+] as const;
+
+// Apple's own apps report the device name as their source name; the runner knows them as Workout.
+export function isAppleSource(bundleId: string): boolean {
+  return bundleId.startsWith('com.apple.');
+}
+
+export function sourceApp(bundleId: string, name: string): string {
+  if (isAppleSource(bundleId)) return 'Workout';
+  return name === '' ? bundleId : name;
+}
+
+function checkedSource(v: unknown, path: string): RunSource {
+  const s = object(v, path, ['bundleId', 'app']);
+  return {
+    bundleId: text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH),
+    app: text(s.app, `${path}.app`, MAX_SOURCE_LENGTH),
+  };
+}
+
+// The fields a record and its summary share
+function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRecord, 'track'> {
+  const id = text(r.id, `${path}.id`, MAX_RUN_ID_LENGTH);
+  const source = checkedSource(r.source, `${path}.source`);
+  const start = instant(r.start, `${path}.start`);
+  if (instant(r.end, `${path}.end`) < start) fail(`${path}.end`, 'must not be before the start');
+  const date = isoDate(r.date, `${path}.date`);
+  const location = oneOf(r.location, `${path}.location`, ['outdoor', 'indoor'] as const);
+  const distanceM = num(r.distanceM, `${path}.distanceM`, 0, Infinity);
+  const elapsedS = num(r.elapsedS, `${path}.elapsedS`, 0, Infinity);
+  const movingS = num(r.movingS, `${path}.movingS`, 0, elapsedS);
   const effort =
     r.effort === undefined
       ? undefined
-      : int(r.effort, 'run.effort', EFFORT_RANGE.min, EFFORT_RANGE.max);
-  const steps = r.steps === undefined ? undefined : checkedSteps(r.steps, 'run.steps');
-  const planned = r.planned === undefined ? undefined : checkedPlanned(r.planned);
+      : int(r.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max);
+  const steps = r.steps === undefined ? undefined : checkedSteps(r.steps, `${path}.steps`);
+  const planned =
+    r.planned === undefined ? undefined : checkedPlanned(r.planned, `${path}.planned`);
   return {
     id,
     source,
@@ -119,8 +144,38 @@ export function checkRunRecord(v: unknown): RunRecord {
     ...(effort !== undefined && { effort }),
     ...(steps !== undefined && { steps }),
     ...(planned !== undefined && { planned }),
-    track: checkedTrack(r.track),
   };
+}
+
+export function checkRunRecord(v: unknown): RunRecord {
+  const r = object(v, 'run', [...RUN_FIELDS, 'track']);
+  return { ...checkedRunFields(r, 'run'), track: checkTrack(r.track, 'run.track') };
+}
+
+export function checkRunSummary(v: unknown): RunSummary {
+  const r = object(v, 'summary', [...RUN_FIELDS, 'hasTrack', 'bests']);
+  if (typeof r.hasTrack !== 'boolean') fail('summary.hasTrack', 'must be a boolean');
+  const bests = array(r.bests, 'summary.bests', RECORD_DISTANCES_M.length).map(
+    (x, i): BestEffort => {
+      const p = `summary.bests[${i}]`;
+      const b = object(x, p, ['distanceM', 'timeS']);
+      const distanceM = num(b.distanceM, `${p}.distanceM`, 0, Infinity);
+      if (!RECORD_DISTANCES_M.includes(distanceM))
+        fail(`${p}.distanceM`, 'must be a record distance');
+      return { distanceM, timeS: num(b.timeS, `${p}.timeS`, 0, Infinity, true) };
+    },
+  );
+  return {
+    ...checkedRunFields(r, 'summary'),
+    hasTrack: r.hasTrack,
+    bests,
+  };
+}
+
+// bests stay empty until best efforts are computed from the track
+export function summarize(record: RunRecord): RunSummary {
+  const { track, ...rest } = record;
+  return { ...rest, hasTrack: track.length > 0, bests: [] };
 }
 
 const MIN_REMAINDER_M = 10;
@@ -207,11 +262,11 @@ export function plannedSnapshot(session: RunSession, log: SessionLog | undefined
   };
 }
 
-export function withRepKph(
-  record: RunRecord,
+export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
+  record: T,
   repKph: readonly number[],
   where: 'treadmill' | 'outdoors',
-): RunRecord {
+): T {
   const { planned } = record;
   if (!planned) fail('repKph', 'the run has no planned snapshot');
   if (repKph.length !== planned.reps.length) {

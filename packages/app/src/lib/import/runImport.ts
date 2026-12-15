@@ -121,7 +121,7 @@ function recordOf(
 ): RunRecord | undefined {
   const core = {
     id: run.workoutId,
-    source: 'appleWatch',
+    source: { bundleId: 'com.apple.health', app: 'Workout' },
     start: run.start,
     end: run.end,
     date,

@@ -68,10 +68,15 @@ export { importRun } from './runimport.js';
 export {
   averagePaceS,
   checkRunRecord,
+  checkRunSummary,
+  checkTrack,
   hrSummary,
+  isAppleSource,
   kmSplits,
   plannedSnapshot,
   repResults,
+  sourceApp,
+  summarize,
   timeInZones,
   withRepKph,
 } from './activity.js';
@@ -86,6 +91,7 @@ export {
   MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
+  RECORD_DISTANCES_M,
   STRENGTH_MINUTES,
   WATCH_DAYS,
   ZONE_LIMIT_RANGE,

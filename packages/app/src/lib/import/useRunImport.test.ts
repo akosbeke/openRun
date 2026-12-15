@@ -44,7 +44,7 @@ const treadmill: ImportState['treadmill'] = [{ plannedId: run.id, date: run.date
 
 const record: RunRecord = {
   id: 'w1',
-  source: 'appleWatch',
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
   start: '2026-11-16T10:00:00.000Z',
   end: '2026-11-16T10:30:00.000Z',
   date: run.date,
