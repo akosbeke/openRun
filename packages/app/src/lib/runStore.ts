@@ -96,6 +96,31 @@ export async function deleteRuns(
   return removed;
 }
 
+// Removes tracks no summary points at, such as one written before the app was killed. Leaves every
+// track alone unless all summaries were read. Returns how many were removed.
+export async function sweepTracks(storage: Read, tracks: TrackStore): Promise<number> {
+  const { runs, dropped, indexReadable } = loadRuns(storage);
+  if (!indexReadable || dropped > 0) return 0;
+  const kept = new Set(runs.map((r) => r.id));
+  let stored: string[];
+  try {
+    stored = await tracks.list();
+  } catch (e) {
+    console.warn('Could not list the saved tracks', e);
+    return 0;
+  }
+  let removed = 0;
+  for (const id of stored.filter((id) => !kept.has(id))) {
+    try {
+      await tracks.remove(id);
+      removed++;
+    } catch (e) {
+      console.warn(`Could not remove the track ${id} left without a run`, e);
+    }
+  }
+  return removed;
+}
+
 // undefined when the track is missing or invalid
 export async function loadTrack(tracks: TrackStore, id: string): Promise<TrackPoint[] | undefined> {
   const stored = await tracks.read(id);

@@ -6,6 +6,7 @@ export interface TrackStore {
   read(id: string): Promise<string | undefined>; // undefined when missing
   write(id: string, data: string): Promise<void>;
   remove(id: string): Promise<void>; // missing is fine
+  list(): Promise<string[]>; // ids of stored tracks
 }
 
 export const TRACKS_FOLDER = 'openrun-tracks';
@@ -43,6 +44,18 @@ export function capacitorTrackStore(): TrackStore {
         if (!isNotFound(e)) throw e;
       }
     },
+    async list() {
+      try {
+        const { files } = await Filesystem.readdir({
+          path: TRACKS_FOLDER,
+          directory: Directory.Library,
+        });
+        return files.flatMap(({ name }) => (name.endsWith('.json') ? [name.slice(0, -5)] : []));
+      } catch (e) {
+        if (isNotFound(e)) return [];
+        throw e;
+      }
+    },
   };
 }
 
@@ -50,8 +63,10 @@ export function webTrackStore(storage: {
   getItem(key: string): string | null;
   setItem(key: string, value: string): boolean;
   removeItem(key: string): boolean;
+  keys(): readonly string[];
 }): TrackStore {
-  const key = (id: string) => `openrun.track.${id}`;
+  const PREFIX = 'openrun.track.';
+  const key = (id: string) => `${PREFIX}${id}`;
   return {
     read: async (id) => storage.getItem(key(id)) ?? undefined,
     async write(id, data) {
@@ -60,5 +75,10 @@ export function webTrackStore(storage: {
     async remove(id) {
       if (!storage.removeItem(key(id))) throw new Error(`Could not remove the track ${id}`);
     },
+    list: async () =>
+      storage
+        .keys()
+        .filter((k) => k.startsWith(PREFIX))
+        .map((k) => k.slice(PREFIX.length)),
   };
 }

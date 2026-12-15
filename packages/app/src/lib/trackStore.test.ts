@@ -5,6 +5,7 @@ const fs = vi.hoisted(() => ({
   readFile: vi.fn(),
   writeFile: vi.fn(),
   deleteFile: vi.fn(),
+  readdir: vi.fn(),
 }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Library: 'LIBRARY' },
@@ -23,6 +24,7 @@ describe('web track store', () => {
       getItem: (k) => data.get(k) ?? null,
       setItem: (k, v) => !!data.set(k, v),
       removeItem: (k) => data.delete(k) || true,
+      keys: () => [...data.keys()],
     });
     await store.write('a', '[1]');
     expect(data.get('openrun.track.a')).toBe('[1]');
@@ -32,12 +34,25 @@ describe('web track store', () => {
   });
 });
 
+describe('web track store list', () => {
+  it('lists the ids of stored tracks only', async () => {
+    const store = webTrackStore({
+      getItem: () => null,
+      setItem: () => true,
+      removeItem: () => true,
+      keys: () => ['openrun.track.a', 'openrun.runSummaries', 'openrun.track.b'],
+    });
+    expect(await store.list()).toEqual(['a', 'b']);
+  });
+});
+
 describe('web track store with denied storage', () => {
   it('rejects a removal that did not happen', async () => {
     const store = webTrackStore({
       getItem: () => '[1]',
       setItem: () => true,
       removeItem: () => false,
+      keys: () => [],
     });
     await expect(store.remove('a')).rejects.toThrow('Could not remove the track a');
   });
@@ -70,6 +85,24 @@ describe('capacitor track store', () => {
   it('rejects a read that fails for another reason', async () => {
     fs.readFile.mockRejectedValueOnce(new Error('io'));
     await expect(capacitorTrackStore().read('a')).rejects.toThrow('io');
+  });
+
+  it('lists the ids of the track files in the tracks folder', async () => {
+    fs.readdir.mockResolvedValueOnce({
+      files: [{ name: 'a.json' }, { name: '.DS_Store' }, { name: 'b.json' }, { name: 'c.tmp' }],
+    });
+    expect(await capacitorTrackStore().list()).toEqual(['a', 'b']);
+    expect(fs.readdir).toHaveBeenCalledWith({ path: TRACKS_FOLDER, directory: 'LIBRARY' });
+  });
+
+  it('lists no tracks when the folder does not exist', async () => {
+    fs.readdir.mockRejectedValueOnce(codedError('OS-PLUG-FILE-0008'));
+    expect(await capacitorTrackStore().list()).toEqual([]);
+  });
+
+  it('rejects a listing that fails for another reason', async () => {
+    fs.readdir.mockRejectedValueOnce(new Error('io'));
+    await expect(capacitorTrackStore().list()).rejects.toThrow('io');
   });
 
   it('treats removing a missing track as success', async () => {

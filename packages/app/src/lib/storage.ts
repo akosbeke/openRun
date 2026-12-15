@@ -59,7 +59,18 @@ export const writeStorage = {
 
 export const readWriteStorage = { ...readStorage, ...writeStorage };
 
+function webKeys(): readonly string[] {
+  try {
+    return Object.keys(localStorage);
+  } catch (e) {
+    if (isStorageDenied(e)) return [];
+    throw e;
+  }
+}
+
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 export function trackStore(): TrackStore {
-  return fileStorage ? capacitorTrackStore() : webTrackStore(readWriteStorage);
+  return fileStorage
+    ? capacitorTrackStore()
+    : webTrackStore({ ...readWriteStorage, keys: webKeys });
 }
