@@ -24,7 +24,7 @@ const PERIODS: readonly { period: VolumePeriod; label: string }[] = [
 const CHART_HEIGHT = 100;
 
 interface Props {
-  runs: readonly VolumeRun[]; // counted
+  runs: readonly VolumeRun[];
   view: ProgressView;
   today: IsoDate;
   onView: (view: ProgressView) => void;
@@ -34,7 +34,10 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   const { period, anchor } = view;
   const volume = periodVolume(runs, period, anchor, today);
   const contains = (date: IsoDate) => date >= volume.start && date <= volume.end;
-  const firstRun = runs.map((r) => r.date).sort()[0];
+  const firstRun = runs.reduce<IsoDate | undefined>(
+    (first, r) => (first === undefined || r.date < first ? r.date : first),
+    undefined,
+  );
   const canGoBack = firstRun !== undefined && !contains(firstRun);
   const canGoForward = !contains(today);
   const max = Math.max(...volume.buckets.map((b) => b.distanceM));
