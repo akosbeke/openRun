@@ -49,7 +49,7 @@ export function capacitorTrackStore(): TrackStore {
 export function webTrackStore(storage: {
   getItem(key: string): string | null;
   setItem(key: string, value: string): boolean;
-  removeItem(key: string): void;
+  removeItem(key: string): boolean;
 }): TrackStore {
   const key = (id: string) => `openrun.track.${id}`;
   return {
@@ -57,6 +57,8 @@ export function webTrackStore(storage: {
     async write(id, data) {
       if (!storage.setItem(key(id), data)) throw new Error(`Could not store the track ${id}`);
     },
-    remove: async (id) => storage.removeItem(key(id)),
+    async remove(id) {
+      if (!storage.removeItem(key(id))) throw new Error(`Could not remove the track ${id}`);
+    },
   };
 }

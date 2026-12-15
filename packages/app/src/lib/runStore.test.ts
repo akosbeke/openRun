@@ -10,7 +10,7 @@ import {
   saveRuns,
   saveSummaries,
 } from './runStore';
-import type { TrackStore } from './trackStore';
+import { webTrackStore, type TrackStore } from './trackStore';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
   const data = new Map(Object.entries(entries));
@@ -118,6 +118,15 @@ describe('run store', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await deleteRuns(storage, tracks.store, ['a'])).toBe(false);
     expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('deleteRuns reports false when the web store cannot remove a track', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const storage = memoryStorage();
+    const tracks = webTrackStore({ ...storage, removeItem: () => false });
+    await saveRuns(storage, tracks, [run('a', '2026-12-09T07:30:00.000Z')]);
+    expect(await deleteRuns(storage, tracks, ['a'])).toBe(false);
+    expect(loadRuns(storage).runs).toEqual([]);
   });
 
   it('deleteRuns removes the summary and the track', async () => {

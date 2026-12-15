@@ -22,13 +22,24 @@ describe('web track store', () => {
     const store = webTrackStore({
       getItem: (k) => data.get(k) ?? null,
       setItem: (k, v) => !!data.set(k, v),
-      removeItem: (k) => void data.delete(k),
+      removeItem: (k) => data.delete(k) || true,
     });
     await store.write('a', '[1]');
     expect(data.get('openrun.track.a')).toBe('[1]');
     expect(await store.read('a')).toBe('[1]');
     await store.remove('a');
     expect(await store.read('a')).toBeUndefined();
+  });
+});
+
+describe('web track store with denied storage', () => {
+  it('rejects a removal that did not happen', async () => {
+    const store = webTrackStore({
+      getItem: () => '[1]',
+      setItem: () => true,
+      removeItem: () => false,
+    });
+    await expect(store.remove('a')).rejects.toThrow('Could not remove the track a');
   });
 });
 
