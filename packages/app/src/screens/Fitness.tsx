@@ -15,6 +15,7 @@ import { toHash } from '../lib/route';
 
 const PLOT_W = 300;
 const PLOT_H = 150;
+const MIN_LABEL_GAP = 14;
 
 function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate }) {
   const first = log[0];
@@ -26,8 +27,10 @@ function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate })
   });
   const top = Math.min(...rows.map((r) => r.y));
   const bottom = Math.max(...rows.map((r) => r.y));
+  const keepBottom = bottom - top >= MIN_LABEL_GAP;
   const labelled = rows.filter(
-    (r, i) => (r.y === top || r.y === bottom) && rows.findIndex((o) => o.y === r.y) === i,
+    (r, i) =>
+      (r.y === top || (keepBottom && r.y === bottom)) && rows.findIndex((o) => o.y === r.y) === i,
   );
   return (
     <svg

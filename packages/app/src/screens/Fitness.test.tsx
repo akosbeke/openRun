@@ -82,6 +82,22 @@ describe('Fitness', () => {
     ]);
   });
 
+  it('keeps one y label when the fastest and slowest estimates are a few seconds apart', () => {
+    const { container } = show([entry('2026-11-01', 3300), entry('2026-12-01', 3296)]);
+    expect(container.querySelectorAll('.fitness-chart-grid')).toHaveLength(1);
+  });
+
+  it('draws a one-entry log with one y label', () => {
+    const { container } = show([entry('2026-12-01', 3300)]);
+    expect(screen.getByRole('img', { name: 'Estimated 10K: 55:00 on 1 Dec' })).toBeTruthy();
+    expect(container.querySelectorAll('.fitness-chart-grid')).toHaveLength(1);
+  });
+
+  it('labels both ends when the estimates are far apart', () => {
+    const { container } = show(log);
+    expect(container.querySelectorAll('.fitness-chart-grid')).toHaveLength(2);
+  });
+
   it('explains an empty log', () => {
     show([]);
     expect(
