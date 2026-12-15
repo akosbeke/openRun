@@ -106,3 +106,4 @@ export {
   PlanTooShortError,
 } from './errors.js';
 export type * from './types.js';
+export { countedRuns } from './overlap.js';
