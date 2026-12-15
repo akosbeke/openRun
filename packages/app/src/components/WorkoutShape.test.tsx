@@ -39,7 +39,7 @@ describe('WorkoutShape', () => {
 
   it('draws a run with no planned session as one neutral bar at easy height', () => {
     const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
-    expect(screen.getByRole('img', { name: 'No planned session' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
     const rects = container.querySelectorAll('rect');
     expect(rects).toHaveLength(1);
     expect(rects[0]?.getAttribute('fill')).toBe('var(--ink-3)');

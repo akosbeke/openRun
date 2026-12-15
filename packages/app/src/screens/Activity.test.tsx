@@ -97,11 +97,9 @@ describe('Activity', () => {
       within(planned ?? document.body).getByRole('img', { name: 'Effort shape: easy, threshold' }),
     ).toBeTruthy();
     expect(
-      within(other ?? document.body).getByRole('img', { name: 'No planned session' }),
+      within(other ?? document.body).getByRole('img', { name: 'No effort shape' }),
     ).toBeTruthy();
-    expect(
-      within(old ?? document.body).getByRole('img', { name: 'No planned session' }),
-    ).toBeTruthy();
+    expect(within(old ?? document.body).getByRole('img', { name: 'No effort shape' })).toBeTruthy();
   });
 
   it('names a run without a snapshot "Run"', () => {

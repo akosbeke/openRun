@@ -8,6 +8,7 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   MAX_RECORDED_STEPS,
+  MAX_RESULT_TIME_S,
   MAX_RUN_ID_LENGTH,
   MAX_SOURCE_LENGTH,
   MAX_TRACK_POINTS,
@@ -88,7 +89,7 @@ function checkedShape(v: unknown, path: string): ShapeBar[] {
     const p = `${path}[${i}]`;
     const bar = object(x, p, ['weight', 'effort', 'rest']);
     return {
-      weight: num(bar.weight, `${p}.weight`, 0, Infinity, true),
+      weight: num(bar.weight, `${p}.weight`, 0, MAX_RESULT_TIME_S, true),
       effort: int(bar.effort, `${p}.effort`, 1, 5) as ShapeBar['effort'],
       rest: bool(bar.rest, `${p}.rest`),
     };

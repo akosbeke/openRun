@@ -129,6 +129,9 @@ describe('checkRunRecord', () => {
       expect(field(withShape([{ ...shape[0], effort: 6 }]))).toBe('run.planned.shape[0].effort');
       expect(field(withShape([{ ...shape[0], effort: 2.5 }]))).toBe('run.planned.shape[0].effort');
       expect(field(withShape([{ ...shape[0], rest: 'no' }]))).toBe('run.planned.shape[0].rest');
+      expect(field(withShape([{ ...shape[0], weight: 1e308 }]))).toBe(
+        'run.planned.shape[0].weight',
+      );
     });
 
     it('rejects an empty shape', () => {

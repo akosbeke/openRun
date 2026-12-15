@@ -58,7 +58,7 @@ export function WorkoutShape({
   if (bars === 'unplanned') {
     const barHeight = (height * 2) / 5;
     return (
-      <svg {...common} aria-label="No planned session">
+      <svg {...common} aria-label="No effort shape">
         <rect
           x={0}
           y={height - barHeight}
