@@ -224,7 +224,6 @@ export function RunScreen({
 
 export function RunRoute({
   run,
-  date,
   back,
   ...rest
 }: Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & { run: RunSummary | undefined }) {
@@ -239,5 +238,5 @@ export function RunRoute({
       </div>
     );
   }
-  return <RunScreen run={run} track={track} date={date} back={back} {...rest} />;
+  return <RunScreen run={run} track={track} back={back} {...rest} />;
 }
