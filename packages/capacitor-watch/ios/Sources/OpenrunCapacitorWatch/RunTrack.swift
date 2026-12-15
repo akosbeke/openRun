@@ -44,3 +44,11 @@ func birthDateString(_ components: DateComponents) -> String? {
     guard let year = components.year, let month = components.month, let day = components.day else { return nil }
     return String(format: "%04d-%02d-%02d", year, month, day)
 }
+
+// An ISO 8601 date and time as the plugin writes it, or as JavaScript's toISOString does.
+func parseIsoDate(_ text: String) -> Date? {
+    let formatter = ISO8601DateFormatter()
+    if let date = formatter.date(from: text) { return date }
+    formatter.formatOptions.insert(.withFractionalSeconds)
+    return formatter.date(from: text)
+}

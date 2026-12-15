@@ -63,4 +63,11 @@ final class RunTrackTests: XCTestCase {
         XCTAssertEqual(birthDateString(DateComponents(year: 1990, month: 3, day: 7)), "1990-03-07")
         XCTAssertNil(birthDateString(DateComponents(year: 1990)))
     }
+
+    func testReadsAnIsoDateWithOrWithoutFractionalSeconds() {
+        XCTAssertEqual(parseIsoDate("2026-12-01T07:00:00Z"), Date(timeIntervalSince1970: 1_796_108_400))
+        XCTAssertEqual(parseIsoDate("2026-12-01T07:00:00.500Z"), Date(timeIntervalSince1970: 1_796_108_400.5))
+        XCTAssertNil(parseIsoDate("2026-12-01"))
+        XCTAssertNil(parseIsoDate("soon"))
+    }
 }

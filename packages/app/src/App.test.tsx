@@ -173,7 +173,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -213,7 +213,7 @@ describe('App', () => {
     };
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -259,7 +259,7 @@ describe('App', () => {
     localStorage.setItem(trackKey('w1'), '[]');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -305,7 +305,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -340,7 +340,7 @@ describe('App', () => {
     const listeners = new Map<string, () => void>();
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockImplementation(async (event: string, fn: () => void) => {
@@ -379,7 +379,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -636,7 +636,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -673,7 +673,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -703,7 +703,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -791,7 +791,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -1839,7 +1839,7 @@ describe('App run screen', () => {
     native.on = true;
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });

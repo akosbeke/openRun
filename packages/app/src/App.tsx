@@ -360,6 +360,7 @@ export function App() {
     plan: loadedPlan?.current.plan,
     next: loadedPlan?.next?.plan,
     enabled: !isWatchOff(),
+    recordOnly: false,
     save: saveImport,
     runIds,
     saveRuns: saveRunRecords,

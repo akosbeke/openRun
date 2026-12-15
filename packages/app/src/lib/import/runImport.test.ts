@@ -87,6 +87,7 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
 
 // Defaults for a found run with no track; a test overrides what it needs through `native`.
 const trackless = {
+  source: { bundleId: 'com.apple.health', name: 'Health' },
   start: '2026-01-01T00:00:00Z',
   indoor: false,
   distanceM: 0,
@@ -164,9 +165,9 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
       unreadable = list;
     },
     // Runs a pass and keeps what the app would save
-    async pass() {
+    async pass(options?: { recordOnly?: boolean }) {
       const plans = { current, ...(follower && { next: follower }) };
-      const result = await importPass({ plugin, storage }, plans, today);
+      const result = await importPass({ plugin, storage }, plans, today, options);
       current = result.plan;
       if (result.next) follower = result.next;
       state = result.state;
@@ -988,6 +989,27 @@ describe('importPass run records', () => {
         track: measured.track,
       },
     ]);
+  });
+
+  it('records the source app label, never the Apple device name', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), {
+      source: { bundleId: 'com.apple.health.X', name: 'Ann’s Apple Watch' },
+    });
+    const result = await t.pass();
+    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X', app: 'Workout' });
+    expect(JSON.stringify(result)).not.toContain('Ann');
+  });
+
+  it('records every run and logs none in record-only mode', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6 });
+    const result = await t.pass({ recordOnly: true });
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.planned).toBeUndefined();
+    expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
   });
 
   it("makes a record for a run it couldn't log", async () => {

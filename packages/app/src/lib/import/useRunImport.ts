@@ -25,6 +25,8 @@ type Options = {
   // The plan that follows `plan`, where a run on its sessions is logged
   next?: Plan | undefined;
   enabled: boolean;
+  // Records the runs without logging them in the plan
+  recordOnly: boolean;
   // Reports whether the plans were kept; next is the follower when the pass changed it
   save: (plan: Plan, next: Plan | undefined, moved: PassResult['moved']) => boolean;
   // The ids of the stored run records
@@ -56,6 +58,7 @@ export function useRunImport({
   plan,
   next,
   enabled,
+  recordOnly,
   save,
   runIds,
   saveRuns,
@@ -88,6 +91,8 @@ export function useRunImport({
   removeRunsRef.current = removeRuns;
   const onPassEndRef = useRef(onPassEnd);
   onPassEndRef.current = onPassEnd;
+  const recordOnlyRef = useRef(recordOnly);
+  recordOnlyRef.current = recordOnly;
   const runIdsRef = useRef(runIds);
   runIdsRef.current = runIds;
   // Records saved by passes the app may not have re-rendered with yet
@@ -124,13 +129,18 @@ export function useRunImport({
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
     if (start.plan === undefined) return undefined;
-    // Until the runner answers the Health prompt the new read types (tracks, heart rate) read as
+    // Until the runner answers the Health history prompt the read types (tracks, heart rate) read as
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
-    if (!(await RunImport.status()).asked) return undefined;
+    if (!(await RunImport.status()).historyAsked) return undefined;
     const today = localToday(new Date());
     const chain = { current: start.plan, ...(start.next && { next: start.next }) };
-    const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, chain, today);
+    const result = await importPass(
+      { plugin: RunImport, storage: readWriteStorage },
+      chain,
+      today,
+      { recordOnly: recordOnlyRef.current },
+    );
     // The runner changed the plans meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
       again.current = true;

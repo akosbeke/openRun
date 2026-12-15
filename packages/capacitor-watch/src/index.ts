@@ -26,6 +26,12 @@ export interface NativeTrackPoint {
   d: number;
   hr?: number;
 }
+// The app that saved the workout in Health; name is the source's name, which for Apple sources
+// is the device's name
+export interface NativeRunSource {
+  bundleId: string;
+  name: string;
+}
 export interface NativeFoundRun {
   workoutId: string;
   // Absent for a run started in the Workout app
@@ -39,10 +45,13 @@ export interface NativeFoundRun {
   steps: { durationS: number; distanceM: number }[];
   effort?: number;
   track: NativeTrackPoint[];
+  source: NativeRunSource;
 }
+export type NativeHistoryRun = Omit<NativeFoundRun, 'planId' | 'steps'>;
 export interface RunImportStatus {
   available: boolean;
   asked: boolean;
+  historyAsked: boolean;
 }
 export interface Notice {
   id: string;
@@ -53,6 +62,8 @@ export interface Notice {
 export interface RunImportPlugin {
   status(): Promise<RunImportStatus>;
   requestAuthorization(): Promise<RunImportStatus>;
+  // Reads workouts, distance and heart rate; asks for no notifications
+  requestHistoryAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
   // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
   // counts the workouts skipped this pass because their plan could not be read; unreadable lists
@@ -62,6 +73,15 @@ export interface RunImportPlugin {
     failed: number;
     unreadable: { workoutId: string; end: string }[];
   }>;
+  // Running workouts that ended before the import window; before is the window's start (ISO)
+  historyCount(): Promise<{ total: number; before: string }>;
+  // Newest end first, ending at or before `before`, leaving out the ids in excluding; rejects
+  // with code 'locked' like foundRuns
+  historyRuns(options: {
+    before: string;
+    excluding: string[];
+    limit: number;
+  }): Promise<{ runs: NativeHistoryRun[] }>;
   markHandled(options: { workoutIds: string[] }): Promise<void>;
   // Running workouts deleted from Health since the last confirmed anchor; pass the anchor to
   // confirmDeleted once those runs are removed, or they are reported again

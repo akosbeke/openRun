@@ -1,4 +1,4 @@
-import type { NativeFoundRun, RunImportPlugin } from './index';
+import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin, RunImportStatus } from './index';
 
 const registered = vi.hoisted(() => [] as string[]);
 vi.mock('@capacitor/core', () => ({
@@ -19,6 +19,7 @@ it('describes a Workout-app run without a plan id, with its track', () => {
   expectTypeOf<NativeFoundRun>().toHaveProperty('planId').toEqualTypeOf<string | undefined>();
   const run: NativeFoundRun = {
     workoutId: 'w1',
+    source: { bundleId: 'com.apple.health', name: 'iPhone' },
     start: '2026-12-13T07:00:00Z',
     end: '2026-12-13T07:30:00Z',
     indoor: false,
@@ -45,4 +46,21 @@ it('reports deleted workouts with an anchor the app confirms', () => {
   expectTypeOf<RunImportPlugin['confirmDeleted']>().parameters.toEqualTypeOf<
     [{ anchor: string }]
   >();
+});
+
+it('reads Health history runs before the import window, with their source app', () => {
+  expectTypeOf<NativeFoundRun['source']>().toEqualTypeOf<{ bundleId: string; name: string }>();
+  expectTypeOf<RunImportPlugin['historyCount']>().returns.resolves.toEqualTypeOf<{
+    total: number;
+    before: string;
+  }>();
+  expectTypeOf<RunImportPlugin['historyRuns']>().parameters.toEqualTypeOf<
+    [{ before: string; excluding: string[]; limit: number }]
+  >();
+  expectTypeOf<RunImportPlugin['historyRuns']>().returns.resolves.toEqualTypeOf<{
+    runs: NativeHistoryRun[];
+  }>();
+  expectTypeOf<NativeHistoryRun>().not.toHaveProperty('steps');
+  expectTypeOf<NativeHistoryRun>().not.toHaveProperty('planId');
+  expectTypeOf<RunImportStatus>().toHaveProperty('historyAsked').toEqualTypeOf<boolean>();
 });

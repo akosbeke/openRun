@@ -71,6 +71,7 @@ const result = (over: Partial<PassResult> = {}): PassResult => ({
 
 const listeners = new Map<string, (data: unknown) => void>();
 let runs: {
+  recordOnly: boolean;
   runIds: string[];
   saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => Promise<boolean>>>;
   removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => Promise<boolean>>>;
@@ -80,13 +81,14 @@ beforeEach(() => {
   localStorage.clear();
   listeners.clear();
   importPass.mockResolvedValue(result());
-  plugin.status.mockResolvedValue({ available: true, asked: true });
+  plugin.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
   flushStorage.mockResolvedValue(undefined);
   plugin.notify.mockResolvedValue(undefined);
   plugin.markHandled.mockResolvedValue(undefined);
   plugin.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   plugin.confirmDeleted.mockResolvedValue(undefined);
   runs = {
+    recordOnly: false,
     runIds: [],
     saveRuns: vi.fn(async () => true),
     removeRuns: vi.fn(async () => true),
@@ -121,6 +123,7 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: plan });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false });
     expect(save).toHaveBeenCalledWith(imported, undefined, result().moved);
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? 'null')).toEqual({
       fromWatch: [],
@@ -397,8 +400,8 @@ describe('useRunImport', () => {
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
-  it('does not import while Health has not been asked for the new types', async () => {
-    plugin.status.mockResolvedValue({ available: true, asked: false });
+  it('waits until Health history access was asked', async () => {
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
     const { save, result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).not.toHaveBeenCalled();
@@ -408,7 +411,7 @@ describe('useRunImport', () => {
     expect(hook.current.importFailedAt).toBeUndefined();
 
     // Answered: the next trigger imports
-    plugin.status.mockResolvedValue({ available: true, asked: true });
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
     await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));

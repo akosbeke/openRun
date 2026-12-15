@@ -13,6 +13,7 @@ import {
   plannedId,
   plannedSnapshot,
   runByPlannedId,
+  sourceApp,
   unlinkRun,
 } from '@openrun/engine';
 import type {
@@ -26,6 +27,7 @@ import type {
 } from '@openrun/engine';
 import type {
   NativeFoundRun,
+  NativeHistoryRun,
   NativeTrackPoint,
   Notice,
   RunImportPlugin,
@@ -113,15 +115,19 @@ const isIn = (field: string, key: string) =>
 
 // The record with as much of the watch's data as the engine accepts: a record rejected for its
 // track is kept without it, one rejected for its steps or snapshot without both. undefined, with
-// a warning, when the core (id, times, distance) fails.
-function recordOf(
-  run: NativeFoundRun,
+// a warning, when the core (id, times, distance) fails. The source keeps the app's label, never
+// the Apple source name, which is the device's name.
+export function recordOf(
+  run: NativeFoundRun | NativeHistoryRun,
   date: IsoDate,
-  planned: RunPlanned | undefined,
+  planned?: RunPlanned,
 ): RunRecord | undefined {
   const core = {
     id: run.workoutId,
-    source: { bundleId: 'com.apple.health', app: 'Workout' },
+    source: {
+      bundleId: run.source.bundleId,
+      app: sourceApp(run.source.bundleId, run.source.name),
+    },
     start: run.start,
     end: run.end,
     date,
@@ -132,7 +138,7 @@ function recordOf(
     ...(run.effort !== undefined && { effort: run.effort }),
   };
   let extras = {
-    ...(run.steps.length > 0 && { steps: run.steps }),
+    ...('steps' in run && run.steps.length > 0 && { steps: run.steps }),
     ...(planned !== undefined && { planned }),
   };
   let track = run.track;
@@ -164,8 +170,14 @@ type Key = keyof Chain;
 
 // Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
 // A run is logged in the plan of the chain that holds its planned session. Saves nothing: the
-// caller saves the result before it acknowledges the handled runs.
-export async function importPass(deps: Deps, start: Chain, today: IsoDate): Promise<PassResult> {
+// caller saves the result before it acknowledges the handled runs. In record-only mode every run
+// is recorded and none is logged.
+export async function importPass(
+  deps: Deps,
+  start: Chain,
+  today: IsoDate,
+  options: { recordOnly?: boolean } = {},
+): Promise<PassResult> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
     console.warn(
@@ -223,7 +235,7 @@ export async function importPass(deps: Deps, start: Chain, today: IsoDate): Prom
     }
     const date = localToday(new Date(run.end));
     // A run started in the Workout app has no planned session to log
-    if (run.planId === undefined) {
+    if (run.planId === undefined || options.recordOnly === true) {
       handledWorkoutIds.push(run.workoutId);
       record(run, date);
       continue;
