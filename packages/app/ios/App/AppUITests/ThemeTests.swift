@@ -3,12 +3,8 @@ import XCTest
 final class ThemeTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
-        // The Settings theme options are relative to the phone's appearance, which these tests fix to light.
-        let result = Process()
-        result.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        result.arguments = ["simctl", "ui", "booted", "appearance", "light"]
-        try? result.run()
-        result.waitUntilExit()
+        // System follows the phone's appearance, so fix it to light.
+        XCUIDevice.shared.appearance = .light
     }
 
     func testDarkThemeTurnsThePageDark() {
@@ -22,6 +18,8 @@ final class ThemeTests: XCTestCase {
         chooseTheme(app, "Dark")
         app.terminate()
         app.launch()
+        XCTAssertTrue(app.webViews.links["Settings"].waitForExistence(timeout: 20), "Today did not load after the relaunch")
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(backgroundLuminance(), 0.2)
     }
 
