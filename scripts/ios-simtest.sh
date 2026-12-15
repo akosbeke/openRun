@@ -10,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests)
+classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
