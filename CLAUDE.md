@@ -92,7 +92,7 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 | 7   | Simplify        | `code-simplifier:code-simplifier` agent on the changed files                                                                                               | Behavior unchanged, tests still green             |
 | 8   | Review          | In parallel: `/pr-review-toolkit:review-pr` and `/security-review` (built-in). Handle findings with `superpowers:receiving-code-review`                     | No unresolved critical/high findings              |
 | 9   | Prove it        | Full test suite, linters, typecheck; for UI or HTTP changes also drive the real app (`run` skill). Then `superpowers:verification-before-completion`       | Evidence quoted, not asserted                     |
-| 10  | Ship            | `superpowers:finishing-a-development-branch`                                                                                                               | **User approves push and PR; user merges**        |
+| 10  | Ship            | `superpowers:finishing-a-development-branch`                                                                                                               | **PR opens itself when clean; user merges**        |
 | 11  | Learn           | Record corrections as feedback memories; propose a CLAUDE.md edit when a rule should change                                                                | —                                                 |
 
 ### Sizing
@@ -104,7 +104,7 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 
 ### Approval Model
 
-- The three bold gates (spec, plan, ship) are the checkpoints. Between an approved plan and the review results, work autonomously: edit files, run tests, linters, and read-only commands without asking each time.
+- The bold gates are the checkpoints: the user approves the spec and the plan, and merges the PR. Between an approved plan and the review results, work autonomously: edit files, run tests, linters, and read-only commands without asking each time.
 - Always stop and ask before anything outside the approved plan, and before any action listed under Hard Never-Dos.
 - If the approach fails or the plan turns out wrong, stop, explain what changed, and re-plan with the user. Do not improvise around a broken plan.
 
@@ -188,7 +188,7 @@ Code navigation: prefer the TypeScript and Swift (sourcekit-lsp) LSP tools (defi
 - PR descriptions: short, human-readable prose. Reference the issue in the title when one exists.
 - Every change reaches `main` through a pull request: push the feature branch, open a PR, wait for CI (`.github/workflows/ci.yml`: lint, format, typecheck, tests, build, e2e) to pass. The user merges on GitHub with squash merge; the PR title becomes the commit, so it follows the commit format. Branch protection on `main` requires both CI jobs and applies to admins too.
 - Never merge into `main` locally or push to `main` directly.
-- Never push or open a PR without explicit approval. Picking the push/PR option in `finishing-a-development-branch` counts only when the user chooses it in that moment.
+- Once the plan is approved and the work passes stage 9, push the feature branch and open the PR without asking (this replaces the menu in `finishing-a-development-branch`). Ask first instead when an important question is still open: an unresolved Critical/Important finding, a ruling or parked item the user should decide before the PR, or a failing check. Device checks still to do go in the PR description. Report the PR link and any pending checks.
 
 ## Hard Never-Dos
 
