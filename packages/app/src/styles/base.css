@@ -1267,3 +1267,153 @@ a.past-row:hover {
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
 }
+
+.fitness,
+.fitness-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.fitness-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fitness-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.fitness-heading {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.fitness-link {
+  padding: 10px 0;
+  font-size: 14px;
+  text-underline-offset: 3px;
+}
+
+.fitness-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.fitness-time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fitness-time-label {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.fitness-time-value {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.fitness-trend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fitness-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.fitness-spark path,
+.fitness-chart-line {
+  fill: none;
+  stroke: var(--ink);
+}
+
+.fitness-spark path {
+  stroke-width: 1.5;
+}
+
+.fitness-chart-line {
+  stroke-width: 2;
+}
+
+.fitness-spark circle,
+.fitness-chart circle {
+  fill: var(--ink);
+}
+
+.fitness-chart {
+  max-width: 100%;
+  height: auto;
+}
+
+.fitness-chart-grid,
+.fitness-chart-axis {
+  fill: none;
+  stroke: var(--line);
+}
+
+.fitness-chart-axis {
+  stroke: var(--ink-3);
+}
+
+.fitness-chart-text,
+.fitness-chart-key {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+.fitness-chart-text {
+  font-family: var(--font-num);
+}
+
+.fitness-log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.fitness-log th,
+.fitness-log td {
+  padding: 10px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+
+.fitness-log tr:last-child > * {
+  border-bottom: 1px solid var(--line);
+}
+
+.fitness-log th {
+  width: 22%;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.fitness-log td > span {
+  display: block;
+}
+
+.fitness-log .fitness-estimate {
+  width: 22%;
+  text-align: right;
+  font-family: var(--font-num);
+  font-weight: 500;
+}

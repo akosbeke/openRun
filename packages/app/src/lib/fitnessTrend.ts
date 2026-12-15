@@ -73,3 +73,10 @@ export function basisLine(entry: FitnessEntry): string {
   const result = `${distanceName(basis.distanceM)} in ${formatRaceTime(basis.timeS)}`;
   return basis.source ? `${SOURCE_PREFIX[basis.source]}${result}` : `${result}, entered by you`;
 }
+
+export function trendLabel(log: readonly FitnessEntry[]): string {
+  const steps = log.map((e) => `${formatRaceTime(tenKTime(e))} on ${formatDate(e.date, 'short')}`);
+  return `Estimated 10K: ${steps.join(', ')}`;
+}
+
+export const tenKEstimate = (entry: FitnessEntry): string => formatRaceTime(tenKTime(entry));
