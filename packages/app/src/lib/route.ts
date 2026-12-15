@@ -12,6 +12,7 @@ export type Route =
   | { name: 'zones' }
   | { name: 'fitness' }
   | { name: 'records' }
+  | { name: 'settings' }
   | { name: 'run'; id: string }
   | { name: 'workout'; id: string }
   | { name: 'next' }
@@ -54,6 +55,7 @@ function parseRoute(path: string): Route {
   if (path === '/zones') return { name: 'zones' };
   if (path === '/fitness') return { name: 'fitness' };
   if (path === '/records') return { name: 'records' };
+  if (path === '/settings') return { name: 'settings' };
   if (path === '/next') return { name: 'next' };
   if (path.startsWith(PAST_PREFIX)) return parsePast(path) ?? { name: 'today' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {

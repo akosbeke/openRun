@@ -279,6 +279,13 @@ describe('Today', () => {
     );
   });
 
+  it('links the profile button to Settings with the current date', () => {
+    show('2026-11-26');
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      toHash({ name: 'settings' }, '2026-11-26'),
+    );
+  });
+
   it('shows the viewed week Monday to Sunday and jumps to a tapped day', () => {
     const go = show('2026-11-26');
     const strip = screen.getByRole('group', { name: 'Week' });
