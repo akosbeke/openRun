@@ -999,6 +999,10 @@ a.past-row:hover {
   align-items: flex-end;
 }
 
+.activity-main {
+  min-width: 0;
+}
+
 .activity-name {
   font-size: 15px;
   line-height: 20px;
@@ -1007,6 +1011,7 @@ a.past-row:hover {
 
 .activity-date,
 .activity-sub {
+  overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 16px;
   color: var(--ink-2);
@@ -1548,6 +1553,8 @@ td.records-none {
 }
 
 .records-run {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;

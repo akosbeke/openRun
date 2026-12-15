@@ -26,7 +26,7 @@ const stat = (label: string) => screen.getByText(label).parentElement?.textConte
 describe('VolumeSection', () => {
   it('starts on the month', () => {
     setup({ period: 'month', anchor: today });
-    expect(screen.getByRole('button', { name: 'M' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('December 2026')).toBeTruthy();
     expect(stat('Distance')).toContain('52.5 km');
     expect(stat('Time')).toContain('5:22 h');
@@ -35,7 +35,7 @@ describe('VolumeSection', () => {
 
   it('switches period keeping the anchor', () => {
     const { onView } = setup({ period: 'month', anchor: today });
-    fireEvent.click(screen.getByRole('button', { name: 'W' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }));
     expect(onView).toHaveBeenCalledWith({ period: 'week', anchor: today });
   });
 
@@ -98,5 +98,15 @@ describe('VolumeSection', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
       'Kilometres per week, December 2026: week of 1 Dec 18.2, week of 7 Dec 34.3',
     );
+  });
+
+  it('names the period buttons in full and announces the period title', () => {
+    setup({ period: 'month', anchor: today });
+    expect(
+      screen
+        .getAllByRole('button', { name: /^(Week|Month|Year|All time)$/ })
+        .map((b) => b.textContent),
+    ).toEqual(['W', 'M', 'Y', 'All']);
+    expect(screen.getByText('December 2026').getAttribute('aria-live')).toBe('polite');
   });
 });

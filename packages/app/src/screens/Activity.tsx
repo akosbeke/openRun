@@ -1,13 +1,7 @@
 import { useMemo } from 'react';
 import type { ComponentProps, FC } from 'react';
-import {
-  averagePaceS,
-  countedRuns,
-  isAppleSource,
-  periodVolume,
-  personalRecords,
-} from '@openrun/engine';
-import type { FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
+import { averagePaceS, isAppleSource, periodVolume } from '@openrun/engine';
+import type { FitnessEntry, IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { RecordsSummary } from '../components/RecordsSummary';
@@ -47,9 +41,8 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
 }
 
 function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
-  const total = periodVolume(runs, 'all', today, today);
-  const first = runs.map((r) => r.date).sort()[0];
-  if (first === undefined) throw new Error('All time needs a run');
+  const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
+  const first = total.start;
   return (
     <section className="all-time">
       <h2 className="fitness-heading">All time</h2>
@@ -76,6 +69,8 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
 
 export const Activity: FC<{
   runs: readonly RunSummary[];
+  counted: readonly RunSummary[];
+  records: PersonalRecords<RunSummary>;
   fitness: readonly FitnessEntry[];
   date: IsoDate;
   today: IsoDate;
@@ -87,6 +82,8 @@ export const Activity: FC<{
   recordsPending: boolean;
 }> = ({
   runs,
+  counted,
+  records,
   fitness,
   date,
   today,
@@ -97,8 +94,6 @@ export const Activity: FC<{
   onView,
   recordsPending,
 }) => {
-  const counted = useMemo(() => countedRuns(runs), [runs]);
-  const records = useMemo(() => personalRecords(counted), [counted]);
   const hasRuns = counted.length > 0;
   return (
     <div className="activity">
@@ -117,7 +112,9 @@ export const Activity: FC<{
       )}
       {history && <HealthHistoryCard {...history} />}
       {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
-      {hasRuns && <RecordsSummary records={records} pending={recordsPending} date={date} />}
+      {hasRuns && (
+        <RecordsSummary records={records} pending={recordsPending} date={date} today={today} />
+      )}
       <FitnessSummary log={fitness} date={date} today={today} />
       {hasRuns && <AllTime runs={counted} today={today} />}
       {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}

@@ -1958,12 +1958,14 @@ describe('App run screen', () => {
     window.location.hash = '#/activity?date=2026-12-11';
     render(<App />);
     const period = () => within(screen.getByRole('group', { name: 'Period' }));
-    fireEvent.click(period().getByRole('button', { name: 'Y' }));
+    fireEvent.click(period().getByRole('button', { name: 'Year' }));
     fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
-    expect(period().getByRole('button', { name: 'Y' }).getAttribute('aria-pressed')).toBe('true');
+    expect(period().getByRole('button', { name: 'Year' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
   });
 
   it('says on Activity how many saved runs could not be read', async () => {

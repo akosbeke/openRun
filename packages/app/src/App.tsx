@@ -744,6 +744,8 @@ export function App() {
         {route.name === 'activity' && (
           <Activity
             runs={runs}
+            counted={counted}
+            records={records}
             fitness={fitness}
             date={date}
             today={today}
@@ -759,7 +761,7 @@ export function App() {
           <Fitness log={fitness} date={date} today={today} rebuilt={initialFitness.rebuilt} />
         )}
         {route.name === 'records' && (
-          <Records records={records} pending={recordsPending} date={date} />
+          <Records records={records} pending={recordsPending} date={date} today={today} />
         )}
         {route.name === 'run' && (
           <RunRoute

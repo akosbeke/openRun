@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { FC } from 'react';
 import { periodVolume, shiftPeriod } from '@openrun/engine';
 import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
@@ -14,11 +15,11 @@ export interface ProgressView {
   readonly anchor: IsoDate;
 }
 
-const PERIODS: readonly { period: VolumePeriod; label: string }[] = [
-  { period: 'week', label: 'W' },
-  { period: 'month', label: 'M' },
-  { period: 'year', label: 'Y' },
-  { period: 'all', label: 'All' },
+const PERIODS: readonly { period: VolumePeriod; label: string; name: string }[] = [
+  { period: 'week', label: 'W', name: 'Week' },
+  { period: 'month', label: 'M', name: 'Month' },
+  { period: 'year', label: 'Y', name: 'Year' },
+  { period: 'all', label: 'All', name: 'All time' },
 ];
 
 const CHART_HEIGHT = 100;
@@ -32,11 +33,18 @@ interface Props {
 
 export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   const { period, anchor } = view;
-  const volume = periodVolume(runs, period, anchor, today);
+  const volume = useMemo(
+    () => periodVolume(runs, period, anchor, today),
+    [runs, period, anchor, today],
+  );
   const contains = (date: IsoDate) => date >= volume.start && date <= volume.end;
-  const firstRun = runs.reduce<IsoDate | undefined>(
-    (first, r) => (first === undefined || r.date < first ? r.date : first),
-    undefined,
+  const firstRun = useMemo(
+    () =>
+      runs.reduce<IsoDate | undefined>(
+        (first, r) => (first === undefined || r.date < first ? r.date : first),
+        undefined,
+      ),
+    [runs],
   );
   const canGoBack = firstRun !== undefined && !contains(firstRun);
   const canGoForward = !contains(today);
@@ -51,6 +59,7 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
           <button
             key={p.period}
             type="button"
+            aria-label={p.name}
             aria-pressed={p.period === period}
             onClick={() => onView({ period: p.period, anchor })}
           >
@@ -72,7 +81,9 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
             </svg>
           </button>
         )}
-        <span className="volume-title">{periodTitle(period, volume)}</span>
+        <span className="volume-title" aria-live="polite">
+          {periodTitle(period, volume)}
+        </span>
         {period === 'all' ? null : (
           <button
             type="button"

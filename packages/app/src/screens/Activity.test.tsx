@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { render, screen, within } from '@testing-library/react';
-import { summarize, vdotFromResult } from '@openrun/engine';
+import { countedRuns, personalRecords, summarize, vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
 import { Activity } from './Activity';
@@ -24,9 +24,14 @@ const fitness: FitnessEntry[] = [
   },
 ];
 
-const show = (props: Partial<ComponentProps<typeof Activity>> & { runs: readonly RunSummary[] }) =>
-  render(
+const show = (
+  props: Partial<ComponentProps<typeof Activity>> & { runs: readonly RunSummary[] },
+) => {
+  const counted = countedRuns(props.runs);
+  return render(
     <Activity
+      counted={counted}
+      records={personalRecords(counted)}
       date="2026-12-13"
       today="2026-12-13"
       fitness={[]}
@@ -39,6 +44,7 @@ const show = (props: Partial<ComponentProps<typeof Activity>> & { runs: readonly
       {...props}
     />,
   );
+};
 
 const list = () => within(screen.getByRole('list'));
 const heading = (name: string) => screen.queryByRole('heading', { name });
