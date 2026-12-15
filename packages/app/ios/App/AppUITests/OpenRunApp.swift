@@ -36,8 +36,13 @@ extension XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + value)
     }
 
-    func firstRunRow(_ app: XCUIApplication) -> XCUIElement {
-        app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Run")).firstMatch
+    // A seeded run has no plan, so its row's name starts with its grey effort shape
+    func firstRunRow(_ app: XCUIApplication, containing text: String? = nil) -> XCUIElement {
+        let row = NSPredicate(format: "label BEGINSWITH %@", "No effort shape Run")
+        let predicate = text.map {
+            NSCompoundPredicate(andPredicateWithSubpredicates: [row, NSPredicate(format: "label CONTAINS %@", $0)])
+        } ?? row
+        return app.webViews.links.matching(predicate).firstMatch
     }
 
     func createBasePlan(_ app: XCUIApplication) {
