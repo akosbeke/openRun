@@ -46,28 +46,29 @@ test.describe('Progress', () => {
     await tabs.getByRole('link', { name: 'Activity' }).click();
     const period = page.getByRole('group', { name: 'Period' });
     const title = page.locator('.volume-title');
-    const stat = (name: string) => page.locator('.volume-stat', { hasText: name });
+    const stat = (name: string) =>
+      page.locator('.volume-stat', { hasText: name }).locator('.volume-stat-value');
 
     await expect(period.getByRole('button', { name: 'M' })).toHaveAttribute('aria-pressed', 'true');
     const month = new Date().toLocaleString('en-GB', { month: 'long', year: 'numeric' });
     await expect(title).toHaveText(month);
     const sameMonth = dates.weekAgo.slice(0, 7) === dates.today.slice(0, 7);
-    await expect(stat('Distance')).toContainText(sameMonth ? '13.0 km' : '5.0 km');
-    await expect(stat('Runs')).toContainText(sameMonth ? '2' : '1');
+    await expect(stat('Distance')).toHaveText(sameMonth ? '13.0 km' : '5.0 km');
+    await expect(stat('Runs')).toHaveText(sameMonth ? '2' : '1');
 
     await period.getByRole('button', { name: 'W' }).click();
-    await expect(stat('Distance')).toContainText('5.0 km');
+    await expect(stat('Distance')).toHaveText('5.0 km');
     const thisWeek = await title.textContent();
     await page.getByRole('button', { name: 'Previous period' }).click();
     await expect(title).not.toHaveText(thisWeek ?? '');
     await expect(title).toHaveText(/^\d{1,2}( \w{3})?–\d{1,2} \w{3}$/);
-    await expect(stat('Distance')).toContainText('8.0 km');
-    await expect(stat('Runs')).toContainText('1');
+    await expect(stat('Distance')).toHaveText('8.0 km');
+    await expect(stat('Runs')).toHaveText('1');
 
     await period.getByRole('button', { name: 'All' }).click();
     await expect(title).toHaveText('All time');
     await expect(page.getByRole('button', { name: 'Previous period' })).toHaveCount(0);
-    await expect(stat('Distance')).toContainText('23.0 km');
+    await expect(stat('Distance')).toHaveText('23.0 km');
 
     await page.getByRole('link', { name: 'All records' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();

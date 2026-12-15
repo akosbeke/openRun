@@ -42,8 +42,11 @@ const show = (props: Partial<ComponentProps<typeof Activity>> & { runs: readonly
 
 const list = () => within(screen.getByRole('list'));
 const heading = (name: string) => screen.queryByRole('heading', { name });
-const section = (name: string) =>
-  screen.getByRole('heading', { name }).closest('section') ?? document.body;
+const section = (name: string) => {
+  const found = screen.getByRole('heading', { name }).closest('section');
+  if (found === null) throw new Error(`No section around the ${name} heading`);
+  return found;
+};
 const follows = (a: Node, b: Node) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
