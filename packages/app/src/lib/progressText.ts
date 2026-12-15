@@ -1,5 +1,11 @@
 import { RECORD_DISTANCES_M, isAppleSource } from '@openrun/engine';
-import type { PeriodVolume, RunSummary, VolumeBucket, VolumePeriod } from '@openrun/engine';
+import type {
+  IsoDate,
+  PeriodVolume,
+  RunSummary,
+  VolumeBucket,
+  VolumePeriod,
+} from '@openrun/engine';
 import { formatDate, formatDateRange } from './format';
 
 const MONTH_NAMES = [
@@ -33,6 +39,11 @@ export function formatVolumeKm(metres: number): string {
 export function formatHours(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+export function recordDate(date: IsoDate, today: IsoDate): string {
+  const short = formatDate(date, 'short');
+  return date.slice(0, 4) === today.slice(0, 4) ? short : `${short} ${date.slice(0, 4)}`;
 }
 
 export function periodTitle(period: VolumePeriod, v: PeriodVolume): string {

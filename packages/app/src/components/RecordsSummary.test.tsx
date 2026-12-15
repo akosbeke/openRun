@@ -40,6 +40,7 @@ describe('RecordsSummary', () => {
         })}
         pending={false}
         date="2026-12-15"
+        today="2026-12-15"
       />,
     );
     expect(screen.getByRole('heading', { name: 'Records' })).toBeTruthy();
@@ -59,6 +60,7 @@ describe('RecordsSummary', () => {
         records={records({ 5000: { timeS: 1571, run: trial } })}
         pending={false}
         date="2026-12-15"
+        today="2026-12-15"
       />,
     );
     expect(
@@ -74,6 +76,7 @@ describe('RecordsSummary', () => {
         records={{ distances: records({}).distances }}
         pending={false}
         date="2026-12-15"
+        today="2026-12-15"
       />,
     );
     expect(
@@ -84,9 +87,22 @@ describe('RecordsSummary', () => {
   });
 
   it('waits while runs are read', () => {
-    render(<RecordsSummary records={records({})} pending date="2026-12-15" />);
+    render(<RecordsSummary records={records({})} pending date="2026-12-15" today="2026-12-15" />);
     expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByRole('link', { name: 'All records' })).toBeTruthy();
+  });
+
+  it('shows the year of a run from an earlier year', () => {
+    const old = { ...trial, date: '2024-11-14' } as const;
+    render(
+      <RecordsSummary
+        records={records({ 5000: { timeS: 1571, run: old } })}
+        pending={false}
+        date="2026-12-15"
+        today="2026-12-15"
+      />,
+    );
+    expect(row('5K').getAllByRole('cell')[1]?.textContent).toBe('14 Nov 2024');
   });
 });

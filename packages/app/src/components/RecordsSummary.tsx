@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { formatDate, formatRaceTime } from '../lib/format';
-import { longestText, recordName } from '../lib/progressText';
+import { formatRaceTime } from '../lib/format';
+import { longestText, recordDate, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 
 const SHOWN_DISTANCES_M = [5000, 10000];
@@ -11,9 +11,10 @@ interface Props {
   records: PersonalRecords<RunSummary>;
   pending: boolean;
   date: IsoDate;
+  today: IsoDate;
 }
 
-export const RecordsSummary: FC<Props> = ({ records, pending, date }) => {
+export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => {
   const rows = [
     ...SHOWN_DISTANCES_M.map((distanceM) => {
       const best = records.distances.find((d) => d.distanceM === distanceM)?.best;
@@ -46,7 +47,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date }) => {
               <tr key={r.name}>
                 <th scope="row">{r.name}</th>
                 <td className={r.run ? 'records-time' : 'records-time records-none'}>{r.value}</td>
-                <td className="records-date">{r.run ? formatDate(r.run.date, 'short') : ''}</td>
+                <td className="records-date">{r.run ? recordDate(r.run.date, today) : ''}</td>
               </tr>
             ))}
           </tbody>

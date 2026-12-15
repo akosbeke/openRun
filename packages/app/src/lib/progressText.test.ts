@@ -6,6 +6,7 @@ import {
   formatVolumeKm,
   longestText,
   periodTitle,
+  recordDate,
   recordName,
   runName,
   volumeLabel,
@@ -137,5 +138,15 @@ describe('longestText', () => {
   it('shows the longest run in kilometres', () => {
     expect(longestText(16043)).toBe('16.0 km');
     expect(longestText(141800)).toBe('142 km');
+  });
+});
+
+describe('recordDate', () => {
+  it('leaves the year off in the current year', () => {
+    expect(recordDate('2026-11-14', '2026-12-15')).toBe('14 Nov');
+  });
+
+  it('adds the year for an earlier year', () => {
+    expect(recordDate('2024-11-14', '2026-12-15')).toBe('14 Nov 2024');
   });
 });

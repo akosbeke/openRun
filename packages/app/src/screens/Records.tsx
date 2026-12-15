@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { formatDate, formatRaceTime } from '../lib/format';
-import { longestText, recordName, runName } from '../lib/progressText';
+import { formatRaceTime } from '../lib/format';
+import { longestText, recordDate, recordName, runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 
 const NONE = '–';
@@ -10,17 +10,19 @@ function RunCell({
   run,
   none,
   date,
+  today,
 }: {
   run: RunSummary | undefined;
   none: string;
   date: IsoDate;
+  today: IsoDate;
 }) {
   if (!run) return <td className="records-none">{none}</td>;
   return (
     <td>
       <a className="records-run" href={toHash({ name: 'run', id: run.id }, date)}>
         <span>{runName(run)}</span>
-        <span className="records-date">{formatDate(run.date, 'short')}</span>
+        <span className="records-date">{recordDate(run.date, today)}</span>
       </a>
     </td>
   );
@@ -30,7 +32,8 @@ export const Records: FC<{
   records: PersonalRecords<RunSummary>;
   pending: boolean;
   date: IsoDate;
-}> = ({ records, pending, date }) => {
+  today: IsoDate;
+}> = ({ records, pending, date, today }) => {
   const rows = [
     ...records.distances.map(({ distanceM, best }) => ({
       name: recordName(distanceM),
@@ -76,7 +79,7 @@ export const Records: FC<{
                   <td className={r.run ? 'records-time' : 'records-time records-none'}>
                     {r.value}
                   </td>
-                  <RunCell run={r.run} none={r.none} date={date} />
+                  <RunCell run={r.run} none={r.none} date={date} today={today} />
                 </tr>
               ))}
             </tbody>

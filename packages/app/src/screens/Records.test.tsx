@@ -27,7 +27,7 @@ const records: PersonalRecords<RunSummary> = {
 };
 
 const show = (r: PersonalRecords<RunSummary> = records, pending = false) =>
-  render(<Records records={r} pending={pending} date="2026-12-15" />);
+  render(<Records records={r} pending={pending} date="2026-12-15" today="2026-12-15" />);
 
 describe('Records', () => {
   it('lists every distance with its run', () => {
@@ -82,5 +82,11 @@ describe('Records', () => {
     show(records, true);
     expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('shows the year of a run from an earlier year', () => {
+    const old = run('old', '2024-11-14', 10000);
+    show({ distances: [{ distanceM: 10000, best: { timeS: 1571, run: old } }], longest: old });
+    expect(screen.getAllByText('14 Nov 2024')).toHaveLength(2);
   });
 });
