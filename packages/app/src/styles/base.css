@@ -1010,6 +1010,69 @@ a.past-row:hover {
   font-size: 14px;
 }
 
+.history-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.history-card-heading {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.history-card-button {
+  align-self: flex-start;
+  height: 40px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.history-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.history-card-count {
+  font-family: var(--font-num);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.history-card-bar {
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.history-card-fill {
+  height: 100%;
+  background: var(--ink);
+}
+
+.history-card-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
 .run-head {
   display: flex;
   flex-direction: column;

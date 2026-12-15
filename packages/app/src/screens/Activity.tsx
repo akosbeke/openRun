@@ -1,7 +1,8 @@
-import type { FC } from 'react';
+import type { ComponentProps, FC } from 'react';
 import { averagePaceS, countedRuns } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
 import { FitnessSummary } from '../components/FitnessSummary';
+import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { toHash } from '../lib/route';
 
@@ -40,7 +41,8 @@ export const Activity: FC<{
   today: IsoDate;
   indexReadable: boolean;
   dropped: number;
-}> = ({ runs, fitness, date, today, indexReadable, dropped }) => (
+  history: ComponentProps<typeof HealthHistoryCard> | undefined;
+}> = ({ runs, fitness, date, today, indexReadable, dropped, history }) => (
   <div className="activity">
     <h1 className="title">Activity</h1>
     {!indexReadable && (
@@ -55,6 +57,7 @@ export const Activity: FC<{
           : `${dropped} saved runs couldn't be read.`}
       </p>
     )}
+    {history && <HealthHistoryCard {...history} />}
     <FitnessSummary log={fitness} date={date} today={today} />
     {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
     {runs.length > 0 && (

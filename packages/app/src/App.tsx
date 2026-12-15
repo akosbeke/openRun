@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentProps } from 'react';
 import {
   InvalidRequestError,
   chainEnd,
@@ -21,6 +22,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
+import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { TabBar } from './components/TabBar';
@@ -46,6 +48,8 @@ import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from '
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
+import { useBackfill } from './lib/import/useBackfill';
+import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import type { Loaded } from './lib/planSource';
 import {
@@ -350,7 +354,9 @@ export function App() {
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
   };
-  // The watch state re-renders App whenever the loop is turned off or on
+  const { access: historyAccess, ask: askHistory } = useHealthHistory();
+  // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
+  // are still recorded for Progress, without logging them in the plan
   const {
     pendingTreadmill,
     importFailedAt,
@@ -359,8 +365,8 @@ export function App() {
   } = useRunImport({
     plan: loadedPlan?.current.plan,
     next: loadedPlan?.next?.plan,
-    enabled: !isWatchOff(),
-    recordOnly: false,
+    enabled: !isWatchOff() || historyAccess === 'asked',
+    recordOnly: isWatchOff(),
     save: saveImport,
     runIds,
     saveRuns: saveRunRecords,
@@ -377,7 +383,32 @@ export function App() {
     () => currentPlan && (nextPlan ? [currentPlan, nextPlan] : [currentPlan]),
     [currentPlan, nextPlan],
   );
-  const { state: watch, askPermission, notNow, turnOn } = useWatchSync(watchPlans, indoor, skip);
+  const {
+    state: watch,
+    askPermission,
+    notNow,
+    turnOn,
+  } = useWatchSync(
+    watchPlans,
+    indoor,
+    skip,
+    historyAccess === undefined ? undefined : historyAccess === 'asked',
+  );
+  const backfill = useBackfill({
+    active: historyAccess === 'asked',
+    storedIds: runIds,
+    saveRuns: saveRunRecords,
+  });
+  const historyCard = ((): ComponentProps<typeof HealthHistoryCard> | undefined => {
+    if (historyAccess === 'notAsked') return { kind: 'ask', onAsk: () => void askHistory() };
+    if (historyAccess !== 'asked') return undefined;
+    if (backfill.failed) return { kind: 'failed' };
+    const { progress, done } = backfill;
+    if (!done) return progress && { kind: 'reading', ...progress };
+    return progress?.total === 0 && runs.length === 0 && dropped === 0
+      ? { kind: 'noneFound' }
+      : undefined;
+  })();
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -705,6 +736,7 @@ export function App() {
             today={today}
             indexReadable={indexReadable}
             dropped={dropped}
+            history={historyCard}
           />
         )}
         {route.name === 'fitness' && (

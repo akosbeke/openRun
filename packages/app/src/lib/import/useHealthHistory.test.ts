@@ -1,0 +1,90 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { useHealthHistory } from './useHealthHistory';
+
+const plugin = vi.hoisted(() => ({
+  status: vi.fn(),
+  requestAuthorization: vi.fn(),
+  requestHistoryAuthorization: vi.fn(),
+  setEnabled: vi.fn(),
+}));
+vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+const native = vi.hoisted(() => ({ on: true }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capacitor/core')>();
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
+});
+
+beforeEach(() => {
+  plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+  plugin.requestHistoryAuthorization.mockResolvedValue({
+    available: true,
+    asked: false,
+    historyAsked: true,
+  });
+  plugin.setEnabled.mockResolvedValue(undefined);
+});
+afterEach(() => {
+  native.on = true;
+  vi.resetAllMocks();
+  vi.restoreAllMocks();
+});
+
+describe('useHealthHistory', () => {
+  it('is unavailable on the web without asking the plugin', () => {
+    native.on = false;
+    const { result } = renderHook(() => useHealthHistory());
+    expect(result.current.access).toBe('unavailable');
+    expect(plugin.status).not.toHaveBeenCalled();
+  });
+
+  it('is unknown until the status is read', async () => {
+    const { result } = renderHook(() => useHealthHistory());
+    expect(result.current.access).toBeUndefined();
+    await waitFor(() => expect(result.current.access).toBe('notAsked'));
+  });
+
+  it('reads asked history access as asked', async () => {
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('asked'));
+  });
+
+  it('is unavailable where Health is not', async () => {
+    plugin.status.mockResolvedValue({ available: false, asked: false, historyAsked: false });
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('unavailable'));
+  });
+
+  it('logs a status that cannot be read and treats Health as unavailable', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.status.mockRejectedValue(new Error('no'));
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('unavailable'));
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('asks only for history and turns reading on', async () => {
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('notAsked'));
+    await act(() => result.current.ask());
+    expect(result.current.access).toBe('asked');
+    expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(plugin.setEnabled).toHaveBeenCalledWith({ enabled: true });
+    const [ask, enable] = [plugin.requestHistoryAuthorization, plugin.setEnabled].map(
+      (fn) => fn.mock.invocationCallOrder[0] ?? Infinity,
+    );
+    expect(ask).toBeLessThan(enable ?? 0);
+  });
+
+  it('logs a failed request and keeps the card', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.requestHistoryAuthorization.mockRejectedValue(new Error('no'));
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('notAsked'));
+    await act(() => result.current.ask());
+    expect(result.current.access).toBe('notAsked');
+    expect(plugin.setEnabled).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+  });
+});

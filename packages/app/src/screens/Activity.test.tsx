@@ -33,6 +33,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     const rows = screen.getAllByRole('listitem');
@@ -55,6 +56,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.getByText('Run')).toBeTruthy();
@@ -70,6 +72,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.getByText('–')).toBeTruthy();
@@ -85,6 +88,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.getByRole('link').getAttribute('href')).toBe(
@@ -101,6 +105,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.getByText('No runs yet.')).toBeTruthy();
@@ -115,6 +120,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable={false}
         dropped={0}
+        history={undefined}
       />,
     );
     expect(
@@ -132,6 +138,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={2}
+        history={undefined}
       />,
     );
     expect(screen.getByText("2 saved runs couldn't be read.")).toBeTruthy();
@@ -147,6 +154,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={1}
+        history={undefined}
       />,
     );
     expect(screen.getByText("1 saved run couldn't be read.")).toBeTruthy();
@@ -162,6 +170,7 @@ describe('Activity', () => {
         fitness={fitness}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     const summary = screen.getByRole('heading', { name: 'If you raced today' });
@@ -179,6 +188,7 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.queryByRole('heading', { name: 'If you raced today' })).toBeNull();
@@ -198,8 +208,49 @@ describe('Activity', () => {
         fitness={[]}
         indexReadable
         dropped={0}
+        history={undefined}
       />,
     );
     expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+  it.each([
+    [{ kind: 'ask', onAsk: () => undefined }, 'See your past runs'],
+    [{ kind: 'reading', read: 1, total: 2 }, 'Reading your runs from Apple Health'],
+    [{ kind: 'noneFound' }, /No runs found in Apple Health/],
+    [{ kind: 'failed' }, /Some past runs couldn't be read/],
+  ] as const)('shows the %o card above the runs', (history, text) => {
+    render(
+      <Activity
+        runs={[tempo]}
+        date="2026-12-13"
+        today="2026-12-13"
+        fitness={fitness}
+        indexReadable
+        dropped={0}
+        history={history}
+      />,
+    );
+    const card = screen.getByText(text);
+    const summary = screen.getByRole('heading', { name: 'If you raced today' });
+    expect(card.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      card.compareDocumentPosition(screen.getByRole('list')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows no Health card without one', () => {
+    render(
+      <Activity
+        runs={[]}
+        date="2026-12-13"
+        today="2026-12-13"
+        fitness={[]}
+        indexReadable
+        dropped={0}
+        history={undefined}
+      />,
+    );
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
