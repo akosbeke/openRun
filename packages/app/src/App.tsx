@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   InvalidRequestError,
   chainEnd,
@@ -68,6 +69,7 @@ import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
 import { toHash } from './lib/route';
 import type { Route } from './lib/route';
+import { applyTheme, loadTheme } from './lib/theme';
 import { planName } from './lib/session';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
@@ -88,6 +90,7 @@ import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
 import { RunRoute } from './screens/RunScreen';
+import { Settings } from './screens/Settings';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
@@ -271,10 +274,18 @@ export function App() {
     if (previousRoute.current === 'records') runFrom.current = 'records';
     else if (previousRoute.current !== 'zones') runFrom.current = 'activity';
   }
+  // Where the open Zones screen goes back to
+  const zonesFrom = useRef<'settings' | 'run'>('run');
+  if (route.name === 'zones' && previousRoute.current !== 'zones') {
+    zonesFrom.current = previousRoute.current === 'settings' ? 'settings' : 'run';
+  }
   useEffect(() => {
     previousRoute.current = route.name;
   });
-  const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
+  const healthBirthDate = useHealthBirthDate(
+    route.name === 'run' || route.name === 'zones' || route.name === 'settings',
+  );
+  const [theme, setTheme] = useState(() => loadTheme(readStorage));
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
@@ -374,7 +385,13 @@ export function App() {
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
   };
-  const { access: historyAccess, ask: askHistory, refresh: refreshHistory } = useHealthHistory();
+  const {
+    access: historyAccess,
+    readBackAsked,
+    ask: askHistory,
+    askReadBack,
+    refresh: refreshHistory,
+  } = useHealthHistory();
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
   // are still recorded for Progress, without logging them in the plan
   const {
@@ -408,6 +425,8 @@ export function App() {
     askPermission,
     notNow,
     turnOn,
+    turnOff,
+    clearFailed,
   } = useWatchSync(
     watchPlans,
     indoor,
@@ -794,10 +813,34 @@ export function App() {
             today={today}
             onSave={saveZones}
             back={
-              lastRunId.current === undefined
-                ? { label: 'Activity', href: toHash({ name: 'activity' }, date) }
-                : { label: 'Run', href: toHash({ name: 'run', id: lastRunId.current }, date) }
+              zonesFrom.current === 'settings'
+                ? { label: 'Settings', href: toHash({ name: 'settings' }, date) }
+                : lastRunId.current === undefined
+                  ? { label: 'Activity', href: toHash({ name: 'activity' }, date) }
+                  : { label: 'Run', href: toHash({ name: 'run', id: lastRunId.current }, date) }
             }
+          />
+        )}
+        {route.name === 'settings' && (
+          <Settings
+            date={date}
+            native={Capacitor.isNativePlatform()}
+            zones={resolveZones(hrSetting, healthBirthDate, today)}
+            watch={watch}
+            clearFailed={clearFailed}
+            onWatchOn={turnOn}
+            onWatchOff={turnOff}
+            health={{
+              access: historyAccess,
+              readBackAsked,
+              onAllow: () => void askReadBack(),
+            }}
+            theme={theme}
+            onTheme={(next) => {
+              applyTheme(next);
+              setTheme(next);
+            }}
+            version={__APP_VERSION__}
           />
         )}
         {route.name === 'plans' && <Picker current={request} onSelect={pickPlan} />}

@@ -700,7 +700,9 @@ describe('Workout watch status', () => {
         watch={{ kind: 'denied' }}
       />,
     );
-    expect(screen.getByText('Allow openRun to add workouts in Settings')).toBeTruthy();
+    expect(
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+    ).toBeTruthy();
   });
 
   it('shows no watch line for a logged run', () => {
@@ -717,7 +719,9 @@ describe('Workout watch status', () => {
         watch={{ kind: 'denied' }}
       />,
     );
-    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
+    expect(
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+    ).toBeNull();
   });
 
   it('shows no watch line on the web', () => {
@@ -784,7 +788,9 @@ describe('Workout read-only', () => {
         readOnly={{ back }}
       />,
     );
-    expect(screen.queryByText('Allow openRun to add workouts in Settings')).toBeNull();
+    expect(
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+    ).toBeNull();
     expect(moveButton()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
   });

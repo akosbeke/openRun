@@ -9,9 +9,12 @@ import { createWatchSync, saveSyncResult, watchErrorCode } from './sync';
 import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
+// Set while the watch still has to be emptied after turning off
+export const CLEAR_KEY = 'openrun.watch.clearPending';
 
 // Not now and the off switch turn off the whole loop: sending workouts and logging runs in the
-// plan; runs are still recorded when Progress has Health access
+// plan; runs are still recorded when Progress has Health access; the off switch in Settings
+// clears the watch
 export const isWatchOff = () => readWriteStorage.getItem(OFF_KEY) === '1';
 
 // The watch status, plus whether reading back finished runs is still to be asked
@@ -46,11 +49,19 @@ export function useWatchSync(
   indoor: readonly string[],
   skip: readonly string[],
   keepReading: boolean | undefined,
-): { state: WatchState; askPermission(): Promise<void>; notNow(): void; turnOn(): void } {
+): {
+  state: WatchState;
+  clearFailed: boolean;
+  askPermission(): Promise<void>;
+  notNow(): void;
+  turnOff(): void;
+  turnOn(): void;
+} {
   const native = Capacitor.isNativePlatform();
   const [state, setState] = useState<WatchState>(() =>
     native && isWatchOff() ? { kind: 'off' } : { kind: 'idle' },
   );
+  const [clearFailed, setClearFailed] = useState(false);
   const [watch] = useState(() =>
     createWatchSync({ plugin: WatchScheduler, storage: readWriteStorage, now: () => new Date() }),
   );
@@ -89,7 +100,8 @@ export function useWatchSync(
       }
       if (askReadBack) return show({ kind: 'needsPermission' });
       const { plans, indoor, skip } = latest.current;
-      if (plans === undefined) return;
+      // Turning off while the status call was in flight must not fill the watch again
+      if (plans === undefined || isWatchOff()) return;
       const result = await watch.sync(plans, localToday(new Date()), indoor, skip);
       if (result) {
         saved.current = result;
@@ -112,14 +124,30 @@ export function useWatchSync(
     [apply, fail],
   );
 
+  // The stored mark keeps a failed clear to be tried again on the next launch or return
+  const clearWatch = useCallback(
+    () =>
+      watch.clear().then((cleared) => {
+        if (cleared === undefined) return;
+        if (cleared) {
+          readWriteStorage.removeItem(CLEAR_KEY);
+          setClearFailed(false);
+        } else if (isWatchOff()) setClearFailed(true);
+      }),
+    [watch],
+  );
+
   const check = useCallback(() => {
+    if (native && isWatchOff() && readWriteStorage.getItem(CLEAR_KEY) !== null) {
+      void clearWatch();
+    }
     if (native && !isWatchOff()) {
       void settle(async () => ({
         ...(await WatchScheduler.status()),
         askReadBack: await askReadBack(),
       }));
     }
-  }, [native, settle]);
+  }, [native, settle, clearWatch]);
 
   // The native side imports runs unless told the loop is off and Progress does not need them
   useEffect(() => {
@@ -139,6 +167,7 @@ export function useWatchSync(
 
   return {
     state,
+    clearFailed,
     askPermission: () =>
       settle(async () => {
         const status = await WatchScheduler.requestAuthorization();
@@ -153,8 +182,17 @@ export function useWatchSync(
       setReadBack(keepReading === true);
       setState({ kind: 'off' });
     },
+    turnOff: () => {
+      readWriteStorage.setItem(OFF_KEY, '1');
+      readWriteStorage.setItem(CLEAR_KEY, '1');
+      setReadBack(keepReading === true);
+      setState({ kind: 'off' });
+      void clearWatch();
+    },
     turnOn: () => {
       readWriteStorage.removeItem(OFF_KEY);
+      readWriteStorage.removeItem(CLEAR_KEY);
+      setClearFailed(false);
       setReadBack(true);
       setState({ kind: 'idle' });
       check();

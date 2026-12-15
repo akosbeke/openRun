@@ -279,6 +279,13 @@ describe('Today', () => {
     );
   });
 
+  it('links the profile button to Settings with the current date', () => {
+    show('2026-11-26');
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      toHash({ name: 'settings' }, '2026-11-26'),
+    );
+  });
+
   it('shows the viewed week Monday to Sunday and jumps to a tapped day', () => {
     const go = show('2026-11-26');
     const strip = screen.getByRole('group', { name: 'Week' });
@@ -321,7 +328,7 @@ describe('Today', () => {
 
 describe('Today watch status', () => {
   const RUN_DAY = '2026-12-01';
-  const DENIED = 'Allow openRun to add workouts in Settings';
+  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
   const showWatch = (watch: WatchState, plan: Plan = benchmark, date: IsoDate = RUN_DAY) => {
     const onTurnOn = vi.fn();
     render(

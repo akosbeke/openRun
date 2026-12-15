@@ -1956,6 +1956,32 @@ describe('App run screen', () => {
     expect(runBack().textContent).toBe('Records');
   });
 
+  it('Zones opened from Settings goes back to Settings', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: 'Settings' }));
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    fireEvent.click(screen.getByRole('link', { name: /^Heart rate zones/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
+    expect(runBack().textContent).toBe('Settings');
+    expect(runBack().getAttribute('href')).toBe('#/settings?date=2026-12-11');
+  });
+
+  it('Zones opened from a run still goes back to the run', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('link', { name: /^Heart rate zones/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
+    await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
+    expect(runBack().textContent).toBe('Run');
+    expect(runBack().getAttribute('href')).toBe('#/run/w1?date=2026-12-11');
+  });
+
   it('goes back to Activity from a run opened there after visiting Records', async () => {
     storeFixture('benchmark');
     storeRun(record(true));

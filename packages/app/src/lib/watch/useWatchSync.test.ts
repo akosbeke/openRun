@@ -4,7 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, raceChain } from '../../test/plans';
 import { SYNC_KEY } from './sync';
-import { OFF_KEY, useWatchSync } from './useWatchSync';
+import { CLEAR_KEY, OFF_KEY, useWatchSync } from './useWatchSync';
 
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),
@@ -243,5 +243,109 @@ describe('useWatchSync', () => {
         result: { error: 'unsupported' },
       }),
     );
+  });
+
+  const emptyCalls = () =>
+    plugin.replaceAll.mock.calls.filter(
+      ([arg]) => (arg as { workouts: unknown[] }).workouts.length === 0,
+    );
+
+  it('turning off clears every workout from the watch', async () => {
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    act(() => result.current.turnOff());
+    await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+    expect(result.current.state).toEqual({ kind: 'off' });
+    expect(result.current.clearFailed).toBe(false);
+  });
+
+  it.each([true, false])(
+    'turning off keeps reading runs when Progress has Health access is %s',
+    async (keepReading) => {
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, keepReading));
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      act(() => result.current.turnOff());
+      await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+      expect(runImport.setEnabled).toHaveBeenLastCalledWith({ enabled: keepReading });
+    },
+  );
+
+  it('a failed clear is shown and tried again at the next launch', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(first.result.current.state.kind).toBe('synced'));
+    plugin.replaceAll.mockRejectedValueOnce(new Error('watch unreachable'));
+    act(() => first.result.current.turnOff());
+    await waitFor(() => expect(first.result.current.clearFailed).toBe(true));
+    expect(localStorage.getItem(CLEAR_KEY)).toBe('1');
+    expect(error).toHaveBeenCalled();
+    first.unmount();
+    plugin.replaceAll.mockClear();
+
+    renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+    expect(plugin.replaceAll).toHaveBeenCalledWith({ workouts: [] });
+  });
+
+  it('turning on drops a pending clear', async () => {
+    localStorage.setItem(OFF_KEY, '1');
+    localStorage.setItem(CLEAR_KEY, '1');
+    plugin.replaceAll.mockRejectedValue(new Error('watch unreachable'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(result.current.clearFailed).toBe(true));
+    plugin.replaceAll.mockClear();
+    act(() => result.current.turnOn());
+    expect(localStorage.getItem(CLEAR_KEY)).toBeNull();
+    expect(result.current.clearFailed).toBe(false);
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    expect(emptyCalls()).toHaveLength(0);
+  });
+
+  it('a sync that resolves after turning off leaves the watch empty', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    plugin.replaceAll.mockImplementationOnce(async () => {
+      await gate;
+      return { scheduled: [] };
+    });
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+    act(() => result.current.turnOff());
+    release();
+    await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+  });
+
+  it('a clear that resolves late after turning on is followed by the full sync', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    localStorage.setItem(OFF_KEY, '1');
+    localStorage.setItem(CLEAR_KEY, '1');
+    plugin.replaceAll.mockImplementationOnce(async () => {
+      await gate;
+      return { scheduled: [] };
+    });
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+    act(() => result.current.turnOn());
+    release();
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    const last = plugin.replaceAll.mock.lastCall?.[0] as { workouts: unknown[] };
+    expect(last.workouts.length).toBeGreaterThan(0);
+  });
+
+  it('a status call in flight when turning off does not fill the watch again', async () => {
+    let release: (s: WatchStatus) => void = () => undefined;
+    plugin.status.mockReturnValueOnce(new Promise<WatchStatus>((resolve) => (release = resolve)));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+    act(() => result.current.turnOff());
+    await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+    release(allowed);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
   });
 });

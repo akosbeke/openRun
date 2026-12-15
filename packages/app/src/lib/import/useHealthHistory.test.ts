@@ -99,6 +99,25 @@ describe('useHealthHistory', () => {
     expect(plugin.setEnabled).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledOnce();
   });
+
+  it('knows whether reading finished runs was asked', async () => {
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.readBackAsked).toBe(false));
+    expect(result.current.access).toBe('asked');
+  });
+
+  it('asking for finished runs only asks', async () => {
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.readBackAsked).toBe(false));
+    plugin.requestAuthorization.mockResolvedValue({ available: true, asked: true });
+    plugin.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
+    await act(() => result.current.askReadBack());
+    expect(plugin.requestAuthorization).toHaveBeenCalledOnce();
+    expect(plugin.setEnabled).not.toHaveBeenCalled();
+    expect(result.current.readBackAsked).toBe(true);
+  });
+
   it('reads the access again when refreshed', async () => {
     const { result } = renderHook(() => useHealthHistory());
     await waitFor(() => expect(result.current.access).toBe('notAsked'));

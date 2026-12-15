@@ -259,9 +259,29 @@ export const Today: FC<{
       )}
       <header className="today-header">
         <p className="label">{formatDate(date, 'long')}</p>
-        <a className="today-plans" href={toHash({ name: 'plans' }, date)}>
-          Plans
-        </a>
+        <div className="today-header-links">
+          <a className="today-plans" href={toHash({ name: 'plans' }, date)}>
+            Plans
+          </a>
+          <a
+            className="today-settings"
+            href={toHash({ name: 'settings' }, date)}
+            aria-label="Settings"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+            </svg>
+          </a>
+        </div>
       </header>
       <div className="datecontrol">
         <button type="button" aria-label="Previous day" onClick={() => goTo(addDays(date, -1))}>
