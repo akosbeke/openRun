@@ -48,6 +48,16 @@ describe('bestEfforts', () => {
     expect(bestEfforts([])).toEqual([]);
   });
 
+  it('leaves out a distance covered in no time', () => {
+    const track = [
+      { t: 50, d: 100 },
+      { t: 50, d: 1200 },
+      { t: 400, d: 1700 },
+    ];
+    expect(at(bestEfforts(track), 1000)).toBeUndefined();
+    expect(bestEfforts([{ t: 0, d: 1700 }])).toEqual([]);
+  });
+
   it('uses moving time', () => {
     const track = [
       { t: 100, d: 500 },

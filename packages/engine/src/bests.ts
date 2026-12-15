@@ -39,6 +39,7 @@ export function bestEfforts(track: readonly TrackPoint[]): BestEffort[] {
   const pts: TrackPoint[] = [{ t: 0, d: 0 }, ...track];
   return RECORD_DISTANCES_M.flatMap((distanceM) => {
     const timeS = fastest(pts, distanceM);
-    return timeS === undefined ? [] : [{ distanceM, timeS }];
+    // A distance covered in no time is a broken track, not a best
+    return timeS === undefined || timeS <= 0 ? [] : [{ distanceM, timeS }];
   });
 }
