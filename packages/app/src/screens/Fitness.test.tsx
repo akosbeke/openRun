@@ -104,7 +104,7 @@ describe('Fitness', () => {
   it('draws a one-entry log with round-minute lines', () => {
     const { container } = show([entry('2026-12-01', 3300)]);
     expect(screen.getByRole('img', { name: 'Estimated 10K: 55:00 on 1 Dec' })).toBeTruthy();
-    expect(container.querySelectorAll('.fitness-chart-grid').length).toBeGreaterThan(0);
+    expect(container.querySelector('.fitness-chart')?.textContent).toContain('55:00');
   });
 
   it('explains an empty log', () => {

@@ -37,10 +37,10 @@ export function trendPoints(
   }));
 }
 
-const TICK_STEPS_S = [60, 120, 300];
+const TICK_STEPS_S = [60, 120, 300, 600, 1200, 1800];
 const MAX_TICKS = 4;
 
-// Gridlines at whole minutes: the smallest of 1, 2 or 5 minutes that gives at most four lines in
+// Gridlines at whole minutes: the smallest of 1, 2, 5, 10, 20 or 30 minutes that gives at most four lines in
 // the plotted range, on the same scale as trendPoints
 export function trendTicks(
   log: readonly FitnessEntry[],
@@ -53,7 +53,7 @@ export function trendTicks(
     for (let t = Math.ceil(fastest / step) * step; t <= slowest; t += step) times.push(t);
     return times;
   };
-  const step = TICK_STEPS_S.find((s) => at(s).length <= MAX_TICKS) ?? 300;
+  const step = TICK_STEPS_S.find((s) => at(s).length <= MAX_TICKS) ?? 1800;
   return at(step).map((timeS) => ({
     timeS,
     y: (height * (timeS - fastest)) / (slowest - fastest),

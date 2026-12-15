@@ -79,6 +79,12 @@ describe('trendTicks', () => {
     expect(ticks.map((t) => t.timeS)).toEqual([3000, 3120, 3240]);
   });
 
+  it('steps by 10 minutes over a 30-minute spread', () => {
+    const ticks = trendTicks([entry('2026-09-22', 4800), entry('2026-12-01', 3000)], height);
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(ticks.map((t) => t.timeS)).toEqual([3000, 3600, 4200, 4800]);
+  });
+
   it('draws whole-minute lines around a single entry', () => {
     const ticks = trendTicks([entry('2026-12-01', 3300)], height);
     expect(ticks.length).toBeLessThanOrEqual(4);
