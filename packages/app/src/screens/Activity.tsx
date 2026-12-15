@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { ComponentProps, FC } from 'react';
 import { averagePaceS, countedRuns } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
@@ -42,30 +43,33 @@ export const Activity: FC<{
   indexReadable: boolean;
   dropped: number;
   history: ComponentProps<typeof HealthHistoryCard> | undefined;
-}> = ({ runs, fitness, date, today, indexReadable, dropped, history }) => (
-  <div className="activity">
-    <h1 className="title">Activity</h1>
-    {!indexReadable && (
-      <p role="status" className="setup-notice">
-        {UNREADABLE_NOTICE}
-      </p>
-    )}
-    {dropped > 0 && (
-      <p role="status" className="setup-notice">
-        {dropped === 1
-          ? "1 saved run couldn't be read."
-          : `${dropped} saved runs couldn't be read.`}
-      </p>
-    )}
-    {history && <HealthHistoryCard {...history} />}
-    <FitnessSummary log={fitness} date={date} today={today} />
-    {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
-    {runs.length > 0 && (
-      <ul className="activity-list">
-        {countedRuns(runs).map((run) => (
-          <Row key={run.id} run={run} date={date} />
-        ))}
-      </ul>
-    )}
-  </div>
-);
+}> = ({ runs, fitness, date, today, indexReadable, dropped, history }) => {
+  const counted = useMemo(() => countedRuns(runs), [runs]);
+  return (
+    <div className="activity">
+      <h1 className="title">Activity</h1>
+      {!indexReadable && (
+        <p role="status" className="setup-notice">
+          {UNREADABLE_NOTICE}
+        </p>
+      )}
+      {dropped > 0 && (
+        <p role="status" className="setup-notice">
+          {dropped === 1
+            ? "1 saved run couldn't be read."
+            : `${dropped} saved runs couldn't be read.`}
+        </p>
+      )}
+      {history && <HealthHistoryCard {...history} />}
+      <FitnessSummary log={fitness} date={date} today={today} />
+      {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
+      {runs.length > 0 && (
+        <ul className="activity-list">
+          {counted.map((run) => (
+            <Row key={run.id} run={run} date={date} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
