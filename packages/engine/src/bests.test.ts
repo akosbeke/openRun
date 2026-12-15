@@ -29,10 +29,11 @@ describe('bestEfforts', () => {
   it('interpolates a stretch that starts inside a bucket', () => {
     const track = [
       { t: 100, d: 300 },
-      { t: 200, d: 1100 },
-      { t: 400, d: 1300 },
+      { t: 200, d: 800 },
+      { t: 400, d: 1500 },
     ];
-    expect(at(bestEfforts(track), 1000)).toBeCloseTo(166.667, 2);
+    // From 100 s to where 1300 m falls inside the last bucket
+    expect(at(bestEfforts(track), 1000)).toBeCloseTo(242.857, 2);
   });
 
   it('measures from the start of the run', () => {
@@ -65,6 +66,82 @@ describe('bestEfforts', () => {
     ];
     expect(at(bestEfforts(track), 1000)).toBe(200);
     expect(at(bestEfforts(track.map((p) => ({ ...p }))), 1000)).toBe(200);
+  });
+});
+
+describe('bestEfforts with GPS glitches', () => {
+  // Steady 3.2 m/s (a 26:00 5K) for 6 km, every 5 s
+  const steady = () => legs([3.2, 3.2, 3.2, 3.2, 3.2, 3.2]);
+  const shift = (track: TrackPoint[], from: number, metres: number) =>
+    track.map((p, i) => (i < from ? p : { ...p, d: p.d + metres }));
+
+  it('does not let a jump in the track flatter a best', () => {
+    const jumped = shift(steady(), 200, 770);
+    expect(at(bestEfforts(jumped), 5000)).toBeCloseTo(1562.5, 0);
+    expect(at(bestEfforts(jumped), 1000)).toBeCloseTo(312.5, 0);
+  });
+
+  it('does not let a jump spread over 90 s flatter a best', () => {
+    // 770 m extra spread evenly over the 18 buckets after 600 s
+    const spread = steady().map((p) => ({
+      ...p,
+      d: p.d + 770 * Math.min(1, Math.max(0, (p.t - 600) / 90)),
+    }));
+    expect(at(bestEfforts(spread), 5000)).toBeCloseTo(1562.5, 0);
+    expect(at(bestEfforts(spread), 1609.344)).toBeCloseTo(1609.344 / 3.2, 0);
+  });
+
+  it('keeps short fast reps between standing recoveries', () => {
+    const track: TrackPoint[] = [];
+    let t = 0;
+    let d = 0;
+    const run = (v: number, seconds: number) => {
+      for (let s = 0; s < seconds; s += 5) track.push({ t: (t += 5), d: (d += v * 5) });
+    };
+    run(3, 300);
+    for (let rep = 0; rep < 4; rep++) {
+      run(6.5, 30);
+      run(0, 30);
+    }
+    run(3, 300);
+    // Ends with the last rep: 220 m of the first easy stretch, then the four reps and three rests
+    expect(at(bestEfforts(track), 1000)).toBeCloseTo((1000 - 4 * 195) / 3 + 4 * 30 + 3 * 30, 0);
+  });
+
+  it('does not count distance held over a pause as running', () => {
+    const track = steady();
+    // A pause ends 1 s into a bucket that holds 40 m drifted while standing
+    const paused = [
+      ...track.slice(0, 100),
+      { t: (track[99] as TrackPoint).t + 1, d: (track[99] as TrackPoint).d + 40 },
+      ...shift(track.slice(100), 0, 40).map((p) => ({ ...p, t: p.t + 1 })),
+    ];
+    expect(at(bestEfforts(paused), 1000)).toBeCloseTo(312.5, 0);
+  });
+
+  it('keeps a real stride inside an easy run', () => {
+    const track: TrackPoint[] = [];
+    let t = 0;
+    let d = 0;
+    const run = (v: number, seconds: number) => {
+      for (let s = 0; s < seconds; s += 5) track.push({ t: (t += 5), d: (d += v * 5) });
+    };
+    run(2.8, 600);
+    run(7, 20);
+    run(2.8, 600);
+    // 140 m in 20 s, the other 860 m at 2.8 m/s
+    expect(at(bestEfforts(track), 1000)).toBeCloseTo(20 + 860 / 2.8, 0);
+  });
+
+  it('keeps fast reps between standing recoveries', () => {
+    const track: TrackPoint[] = [];
+    let t = 0;
+    let d = 0;
+    for (let rep = 0; rep < 5; rep++) {
+      for (let s = 0; s < 90; s += 5) track.push({ t: (t += 5), d });
+      for (let s = 0; s < 170; s += 5) track.push({ t: (t += 5), d: (d += 6 * 5) });
+    }
+    expect(at(bestEfforts(track), 1000)).toBeCloseTo(1000 / 6, 0);
   });
 });
 
