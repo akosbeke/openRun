@@ -23,6 +23,8 @@ const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
+  // False when a stored file could not be read at launch
+  loaded: () => fileStorage?.loaded() ?? true,
   getItem(key: string): string | null {
     if (fileStorage) return fileStorage.getItem(key);
     try {
@@ -59,7 +61,18 @@ export const writeStorage = {
 
 export const readWriteStorage = { ...readStorage, ...writeStorage };
 
+function webKeys(): readonly string[] {
+  try {
+    return Object.keys(localStorage);
+  } catch (e) {
+    if (isStorageDenied(e)) return [];
+    throw e;
+  }
+}
+
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 export function trackStore(): TrackStore {
-  return fileStorage ? capacitorTrackStore() : webTrackStore(readWriteStorage);
+  return fileStorage
+    ? capacitorTrackStore()
+    : webTrackStore({ ...readWriteStorage, keys: webKeys });
 }

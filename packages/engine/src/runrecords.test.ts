@@ -52,6 +52,18 @@ describe('personalRecords', () => {
     expect(record([noTrack(4990)], 5000)).toBeUndefined();
   });
 
+  it('leaves out a run with no moving time', () => {
+    const r = run('z', { movingS: 0, distanceM: 5000, hasTrack: false });
+    const result = personalRecords([r]);
+    expect(record([r], 5000)).toBeUndefined();
+    expect(result.longest).toBeUndefined();
+  });
+
+  it('counts a run without a track at exactly 2 % over', () => {
+    const r = run('n', { hasTrack: false, distanceM: 5100, movingS: 1500 });
+    expect(record([r], 5000)?.timeS).toBe(1500);
+  });
+
   it('ignores a best faster than the world record', () => {
     const r = run('a', {
       bests: [

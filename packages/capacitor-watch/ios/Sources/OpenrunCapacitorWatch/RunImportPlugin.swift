@@ -227,9 +227,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func historyCount(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
-            // Whole seconds, so the ISO string returned is exactly the instant counted from
-            let window = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
-            let before = Date(timeIntervalSinceReferenceDate: window.timeIntervalSinceReferenceDate.rounded(.down))
+            let before = historyCutoff(now: Date())
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
                 historyEnds(before: before)
@@ -577,6 +575,14 @@ let unfinishedStepGrace: TimeInterval = 60 * 60
 func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead {
     guard read == .notYet, now.timeIntervalSince(workoutEnd) > unfinishedStepGrace else { return read }
     return .unreadable
+}
+
+// One day inside the import window, so a run ending near the cutoff is read by one of the two when the
+// first import pass comes within a day of the count. Whole seconds, so the ISO string historyCount
+// returns is exactly the instant counted from.
+func historyCutoff(now: Date) -> Date {
+    let cutoff = now.addingTimeInterval(-Double(importKeepDays - 1) * 24 * 60 * 60)
+    return Date(timeIntervalSinceReferenceDate: cutoff.timeIntervalSinceReferenceDate.rounded(.down))
 }
 
 // Ends are sent in whole seconds, so a cursor covers its whole second: an older run ending in it

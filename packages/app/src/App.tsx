@@ -264,6 +264,16 @@ export function App() {
   // The last run screen opened; the Zones back link returns there.
   const lastRunId = useRef<string | undefined>(undefined);
   if (route.name === 'run') lastRunId.current = route.id;
+  // The route before this render, and where the open run screen goes back to
+  const previousRoute = useRef<Route['name'] | undefined>(undefined);
+  const runFrom = useRef<'activity' | 'records'>('activity');
+  if (route.name === 'run' && previousRoute.current !== 'run') {
+    if (previousRoute.current === 'records') runFrom.current = 'records';
+    else if (previousRoute.current !== 'zones') runFrom.current = 'activity';
+  }
+  useEffect(() => {
+    previousRoute.current = route.name;
+  });
   const healthBirthDate = useHealthBirthDate(route.name === 'run' || route.name === 'zones');
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
   // Read again when the chain changes, as a switch adds an entry
@@ -768,6 +778,11 @@ export function App() {
             run={runs.find((r) => r.id === route.id)}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
+            back={
+              runFrom.current === 'records'
+                ? { label: 'Records', href: toHash({ name: 'records' }, date) }
+                : { label: 'Activity', href: toHash({ name: 'activity' }, date) }
+            }
             plan={plan}
             onDelete={() => deleteRun(route.id)}
           />

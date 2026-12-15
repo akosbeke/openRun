@@ -117,6 +117,18 @@ describe('file storage', () => {
     error.mockRestore();
   });
 
+  it('says whether every stored file was read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await createFileStorage(fakeBackend({ 'a.json': 'x' }).backend)).loaded()).toBe(true);
+    const failing = fakeBackend({ 'a.json': 'x' });
+    failing.backend.read = () => Promise.reject(new Error('locked'));
+    expect((await createFileStorage(failing.backend)).loaded()).toBe(false);
+    const unlisted = fakeBackend();
+    unlisted.backend.list = () => Promise.reject(new Error('io'));
+    expect((await createFileStorage(unlisted.backend)).loaded()).toBe(false);
+    error.mockRestore();
+  });
+
   it('reports no write error when removing a key that has no file', async () => {
     const { files, backend } = fakeBackend();
     backend.remove = async (name) => {
