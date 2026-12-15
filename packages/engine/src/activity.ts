@@ -1,3 +1,4 @@
+import { bestEfforts } from './bests.js';
 import { InvalidRequestError } from './errors.js';
 import { pacedReps } from './log.js';
 import { isoDate } from './operations.js';
@@ -172,10 +173,13 @@ export function checkRunSummary(v: unknown): RunSummary {
   };
 }
 
-// bests stay empty until best efforts are computed from the track
 export function summarize(record: RunRecord): RunSummary {
   const { track, ...rest } = record;
-  return { ...rest, hasTrack: track.length > 0, bests: [] };
+  return {
+    ...rest,
+    hasTrack: track.length > 0,
+    bests: record.location === 'outdoor' ? bestEfforts(track) : [],
+  };
 }
 
 const MIN_REMAINDER_M = 10;

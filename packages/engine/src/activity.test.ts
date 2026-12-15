@@ -385,6 +385,18 @@ describe('run summaries', () => {
     expect(checkRunSummary(JSON.parse(JSON.stringify(summary)))).toEqual(summary);
   });
 
+  it('round-trips an outdoor run with its best efforts', () => {
+    const outdoor = summarize({
+      ...record,
+      track: [
+        { t: 200, d: 1000 },
+        { t: 400, d: 2000 },
+      ],
+    });
+    expect(outdoor.bests).toHaveLength(2);
+    expect(checkRunSummary(JSON.parse(JSON.stringify(outdoor)))).toEqual(outdoor);
+  });
+
   it('rejects an invalid best effort', () => {
     const bad = (b: object) => () => checkRunSummary({ ...summary, bests: [b] });
     expect(field(bad({ distanceM: 1000, timeS: -1 }))).toBe('summary.bests[0].timeS');

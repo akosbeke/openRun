@@ -80,6 +80,7 @@ export {
   timeInZones,
   withRepKph,
 } from './activity.js';
+export { bestEfforts } from './bests.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
