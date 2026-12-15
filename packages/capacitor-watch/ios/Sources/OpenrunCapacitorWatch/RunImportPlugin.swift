@@ -577,8 +577,9 @@ func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead 
     return .unreadable
 }
 
-// A day inside the import window, so a run ending before the first import pass is never missed.
-// Whole seconds, so the ISO string returned is exactly the instant counted from.
+// One day inside the import window, so a run ending near the cutoff is read by one of the two when the
+// first import pass comes within a day of the count. Whole seconds, so the ISO string historyCount
+// returns is exactly the instant counted from.
 func historyCutoff(now: Date) -> Date {
     let cutoff = now.addingTimeInterval(-Double(importKeepDays - 1) * 24 * 60 * 60)
     return Date(timeIntervalSinceReferenceDate: cutoff.timeIntervalSinceReferenceDate.rounded(.down))

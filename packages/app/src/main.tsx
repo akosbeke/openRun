@@ -17,7 +17,7 @@ import { initStorage, readStorage, trackStore } from './lib/storage';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 await initStorage();
-// Before the first render, so no save can run while it reads the run list
+// Before the first render, so no save can write a track while the sweep runs
 await sweepTracks(readStorage, trackStore());
 createRoot(root).render(
   <StrictMode>

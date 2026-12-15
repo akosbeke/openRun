@@ -1956,6 +1956,22 @@ describe('App run screen', () => {
     expect(runBack().textContent).toBe('Records');
   });
 
+  it('goes back to Activity from a run opened there after visiting Records', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(runBack());
+    await screen.findByRole('heading', { level: 1, name: 'Records' });
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    await screen.findByRole('heading', { level: 1, name: 'Activity' });
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    expect(runBack().textContent).toBe('Activity');
+  });
+
   it('goes back to Activity from a run opened by a direct link', async () => {
     storeFixture('benchmark');
     storeRun(record(true));

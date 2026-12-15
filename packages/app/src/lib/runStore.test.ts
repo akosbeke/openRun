@@ -188,6 +188,10 @@ describe('run store', () => {
 });
 
 describe('sweepTracks', () => {
+  const loadedStorage = (entries: Record<string, string> = {}) => ({
+    ...memoryStorage(entries),
+    loaded: () => true,
+  });
   const withTracks = (ids: string[]) => {
     const tracks = memoryTracks();
     for (const id of ids) tracks.files.set(id, '[]');
@@ -195,7 +199,7 @@ describe('sweepTracks', () => {
   };
 
   it('removes tracks without a summary', async () => {
-    const storage = memoryStorage({
+    const storage = loadedStorage({
       [RUN_SUMMARIES_KEY]: JSON.stringify([summarize(run('a', base.end))]),
     });
     const tracks = withTracks(['a', 'b']);
@@ -205,7 +209,7 @@ describe('sweepTracks', () => {
 
   it('keeps every track when the summary list is unreadable', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const storage = memoryStorage({ [RUN_SUMMARIES_KEY]: 'not json' });
+    const storage = loadedStorage({ [RUN_SUMMARIES_KEY]: 'not json' });
     const tracks = withTracks(['a', 'b']);
     expect(await sweepTracks(storage, tracks.store)).toBe(0);
     expect([...tracks.files.keys()]).toEqual(['a', 'b']);
@@ -213,7 +217,7 @@ describe('sweepTracks', () => {
 
   it('keeps every track when a summary was dropped', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const storage = memoryStorage({
+    const storage = loadedStorage({
       [RUN_SUMMARIES_KEY]: JSON.stringify([summarize(run('a', base.end)), { id: 'b' }]),
     });
     const tracks = withTracks(['a', 'b', 'c']);
@@ -223,7 +227,7 @@ describe('sweepTracks', () => {
 
   it('goes on when a delete fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const storage = memoryStorage({ [RUN_SUMMARIES_KEY]: '[]' });
+    const storage = loadedStorage({ [RUN_SUMMARIES_KEY]: '[]' });
     const tracks = withTracks(['b', 'c']);
     const remove = tracks.store.remove;
     tracks.store.remove = async (id) => {
@@ -239,8 +243,31 @@ describe('sweepTracks', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const tracks = withTracks(['b']);
     tracks.store.list = () => Promise.reject(new Error('io'));
-    expect(await sweepTracks(memoryStorage(), tracks.store)).toBe(0);
+    expect(await sweepTracks(loadedStorage(), tracks.store)).toBe(0);
     expect([...tracks.files.keys()]).toEqual(['b']);
-    expect(warn).toHaveBeenCalledWith('Could not list the saved tracks', expect.any(Error));
+    expect(warn).toHaveBeenCalledWith('Could not check the saved tracks', expect.any(Error));
+  });
+
+  it('keeps every track when the stored files could not be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const tracks = withTracks(['a', 'b']);
+    const storage = { ...memoryStorage(), loaded: () => false };
+    expect(await sweepTracks(storage, tracks.store)).toBe(0);
+    expect([...tracks.files.keys()]).toEqual(['a', 'b']);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('removes nothing when reading the run list throws', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const tracks = withTracks(['a']);
+    const storage = {
+      loaded: () => true,
+      getItem: (): string | null => {
+        throw new TypeError('broken');
+      },
+    };
+    expect(await sweepTracks(storage, tracks.store)).toBe(0);
+    expect([...tracks.files.keys()]).toEqual(['a']);
+    expect(warn).toHaveBeenCalledWith('Could not check the saved tracks', expect.any(TypeError));
   });
 });

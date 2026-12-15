@@ -96,21 +96,30 @@ export async function deleteRuns(
   return removed;
 }
 
-// Removes tracks no summary points at, such as one written before the app was killed. Leaves every
-// track alone unless all summaries were read. Returns how many were removed.
-export async function sweepTracks(storage: Read, tracks: TrackStore): Promise<number> {
-  const { runs, dropped, indexReadable } = loadRuns(storage);
-  if (!indexReadable || dropped > 0) return 0;
-  const kept = new Set(runs.map((r) => r.id));
-  let stored: string[];
+// Removes tracks no summary points at, such as one written before the app was killed. Does nothing
+// unless every stored file loaded and every summary in the list is valid. Returns how many were
+// removed.
+export async function sweepTracks(
+  storage: Read & { loaded(): boolean },
+  tracks: TrackStore,
+): Promise<number> {
+  let orphans: string[];
   try {
-    stored = await tracks.list();
+    if (!storage.loaded()) {
+      console.warn('Leaving the saved tracks alone: stored files could not be read');
+      return 0;
+    }
+    const { runs, dropped, indexReadable } = loadRuns(storage);
+    if (!indexReadable || dropped > 0) return 0;
+    const kept = new Set(runs.map((r) => r.id));
+    orphans = (await tracks.list()).filter((id) => !kept.has(id));
   } catch (e) {
-    console.warn('Could not list the saved tracks', e);
+    // Launch goes on; the app reads the run list again and shows any error there
+    console.warn('Could not check the saved tracks', e);
     return 0;
   }
   let removed = 0;
-  for (const id of stored.filter((id) => !kept.has(id))) {
+  for (const id of orphans) {
     try {
       await tracks.remove(id);
       removed++;

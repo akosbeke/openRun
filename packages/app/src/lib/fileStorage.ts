@@ -15,6 +15,8 @@ export interface FileStorage {
   // Resolves once every queued write has settled; rejects while a key's latest write failed
   // or while storage is read-only. With keys, only those keys count.
   flush(keys?: readonly string[]): Promise<void>;
+  // False when a stored file could not be read: its key then looks missing
+  loaded(): boolean;
 }
 
 export class UnsavedFilesError extends Error {
@@ -104,6 +106,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
       const unsaved = [...failed].filter(wanted);
       if (unsaved.length > 0) throw new UnsavedFilesError(unsaved);
     },
+    loaded: () => !readOnly,
   };
 }
 

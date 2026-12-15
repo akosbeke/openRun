@@ -23,6 +23,8 @@ const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
+  // False when a stored file could not be read at launch
+  loaded: () => fileStorage?.loaded() ?? true,
   getItem(key: string): string | null {
     if (fileStorage) return fileStorage.getItem(key);
     try {

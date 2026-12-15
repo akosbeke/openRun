@@ -28,7 +28,7 @@ final class HistoryTests: XCTestCase {
         allRecords.tap()
 
         XCTAssertTrue(web.staticTexts["Run · HealthSeeder"].waitForExistence(timeout: 10), "The 10K record does not name its run")
-        // The web table exposes no row elements, so the time must share the row label's line
+        // XCUITest exposes no row elements for the web table, so the time must share the row label's line
         let row = web.staticTexts["10K"]
         XCTAssertTrue(row.exists, "There is no 10K row")
         let time = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^5[45]:[0-9]{2}$")).firstMatch
