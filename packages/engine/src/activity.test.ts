@@ -352,6 +352,15 @@ describe('run source', () => {
     expect(sourceApp('com.example', '')).toBe('com.example');
   });
 
+  it('removes control and bidi characters from app names', () => {
+    expect(sourceApp('com.x', 'Run\u202Ena')).toBe('Runna');
+    expect(sourceApp('com.x', ' Runna\u0000 ')).toBe('Runna');
+  });
+
+  it('falls back to the bundle id when nothing printable is left', () => {
+    expect(sourceApp('com.x', '\u202E\u200B')).toBe('com.x');
+  });
+
   it('accepts a run record with its source app', () => {
     expect(checkRunRecord(record).source).toEqual({
       bundleId: 'com.apple.health.test',

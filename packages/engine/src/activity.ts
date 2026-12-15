@@ -103,7 +103,8 @@ export function isAppleSource(bundleId: string): boolean {
 
 export function sourceApp(bundleId: string, name: string): string {
   if (isAppleSource(bundleId)) return 'Workout';
-  return name === '' ? bundleId : name;
+  const printable = name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
+  return printable === '' ? bundleId : printable;
 }
 
 function checkedSource(v: unknown, path: string): RunSource {
