@@ -16,10 +16,15 @@ describe('trendPoints', () => {
   it('puts a faster 10K higher', () => {
     const points = trendPoints(log, '2026-12-15', 300, 140);
     expect(points).toHaveLength(3);
-    expect(points[0]!.x).toBe(0);
-    expect(points[1]!.x).toBeCloseTo((300 * 53) / 84, 5);
-    expect(points[0]!.y).toBeGreaterThan(points[1]!.y);
-    expect(points[1]!.y).toBeGreaterThan(points[2]!.y);
+    expect(points[0]?.x).toBe(0);
+    expect(points[1]?.x).toBeCloseTo((300 * 53) / 84, 5);
+    const [a = 0, b = 0, c = 0] = points.map((p) => p.y);
+    expect(a).toBeGreaterThan(b);
+    expect(b).toBeGreaterThan(c);
+  });
+
+  it('returns no points for an empty log', () => {
+    expect(trendPoints([], '2026-12-15', 300, 140)).toEqual([]);
   });
 
   it('keeps two same-day entries at one x', () => {
@@ -29,8 +34,9 @@ describe('trendPoints', () => {
       300,
       140,
     );
-    expect(points[1]!.x).toBe(points[2]!.x);
-    expect(points[2]!.y).toBeLessThan(points[1]!.y);
+    const [, b, c] = points;
+    expect(b?.x).toBe(c?.x);
+    expect(c?.y).toBeLessThan(b?.y ?? 0);
   });
 });
 
