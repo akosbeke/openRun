@@ -467,9 +467,13 @@ export interface RepResult {
   readonly kph?: number;
   readonly verdict?: RepVerdict; // absent when the rep has no speed
 }
+export interface RunSource {
+  readonly bundleId: string;
+  readonly app: string; // label shown to the runner
+}
 export interface RunRecord {
   readonly id: string;
-  readonly source: 'appleWatch';
+  readonly source: RunSource;
   readonly start: string; // ISO instant
   readonly end: string; // ISO instant
   readonly date: IsoDate; // local date the run ended
@@ -482,6 +486,14 @@ export interface RunRecord {
   readonly planned?: RunPlanned;
   readonly track: readonly TrackPoint[];
 }
+export interface BestEffort {
+  readonly distanceM: number;
+  readonly timeS: number;
+}
+export type RunSummary = Omit<RunRecord, 'track'> & {
+  readonly hasTrack: boolean;
+  readonly bests: readonly BestEffort[]; // empty for indoor runs and runs without a track
+};
 export type RecordingMismatch = 'noPacedReps' | 'stepCount' | 'stepGoal' | 'speed';
 // The speeds are logged as an outdoor run's repKph (treadmill evidence stays typed).
 export type RecordingMatch =

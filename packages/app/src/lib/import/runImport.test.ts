@@ -12,7 +12,7 @@ import {
   watchWorkout,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout, Weekday } from '@openrun/engine';
-import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
+import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, raceChain } from '../../test/plans';
@@ -87,6 +87,7 @@ type Run = { session: RunSession; workoutId: string; planIds?: string[] } & Part
 
 // Defaults for a found run with no track; a test overrides what it needs through `native`.
 const trackless = {
+  source: { bundleId: 'com.apple.health', name: 'Health' },
   start: '2026-01-01T00:00:00Z',
   indoor: false,
   distanceM: 0,
@@ -102,7 +103,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
   let failed = 0;
-  let unreadable: { workoutId: string; end: string }[] = [];
+  let unreadable: NativeHistoryRun[] = [];
   const ratings = new Map<string, number>();
   const plugin = {
     foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
@@ -160,13 +161,13 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
       failed = count;
     },
     // Workouts the watch gave up on: their plan was still unreadable a day after they ended
-    givesUpOn(...list: { workoutId: string; end: string }[]) {
-      unreadable = list;
+    givesUpOn(...list: ({ workoutId: string; end: string } & Partial<NativeHistoryRun>)[]) {
+      unreadable = list.map((run) => ({ ...trackless, ...run }));
     },
     // Runs a pass and keeps what the app would save
-    async pass() {
+    async pass(options?: { recordOnly?: boolean }) {
       const plans = { current, ...(follower && { next: follower }) };
-      const result = await importPass({ plugin, storage }, plans, today);
+      const result = await importPass({ plugin, storage }, plans, today, options);
       current = result.plan;
       if (result.next) follower = result.next;
       state = result.state;
@@ -932,7 +933,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: 'appleWatch',
+        source: { bundleId: 'com.apple.health', app: 'Workout' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -977,7 +978,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: 'appleWatch',
+        source: { bundleId: 'com.apple.health', app: 'Workout' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -988,6 +989,58 @@ describe('importPass run records', () => {
         track: measured.track,
       },
     ]);
+  });
+
+  it('records the source app label, never the Apple device name', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), {
+      source: { bundleId: 'com.apple.health.X', name: 'Ann’s Apple Watch' },
+    });
+    const result = await t.pass();
+    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X', app: 'Workout' });
+    expect(JSON.stringify(result)).not.toContain('Ann');
+  });
+
+  it('records every run and logs none in record-only mode', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', effort: 6 });
+    const result = await t.pass({ recordOnly: true });
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.planned).toBeUndefined();
+    expect(result.plan).toBe(plan);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+  });
+
+  it('clips a source longer than the record allows', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), {
+      source: { bundleId: `org.example.${'b'.repeat(150)}`, name: 'a'.repeat(150) },
+    });
+    const result = await t.pass();
+    expect(result.records[0]?.source).toEqual({
+      bundleId: `org.example.${'b'.repeat(150)}`.slice(0, 100),
+      app: 'a'.repeat(100),
+    });
+  });
+
+  it('changes no plan and raises no notice in record-only mode', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    expect(t.state?.fromWatch).toHaveLength(1);
+    const start = t.plan;
+    // A rating for the run logged earlier, a workout the watch gave up on and one whose end is
+    // not a date
+    t.ratings.set('w1', 7);
+    t.finds({ session: second, workoutId: 'w2', end: 'not a date' });
+    t.givesUpOn({ workoutId: 'w3', end: endOn(first.date) });
+    const result = await t.pass({ recordOnly: true });
+    warn.mockRestore();
+    expect(result.plan).toBe(start);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds.sort()).toEqual(['w2', 'w3']);
   });
 
   it("makes a record for a run it couldn't log", async () => {
@@ -1008,10 +1061,41 @@ describe('importPass run records', () => {
     expect(noEntry.records[0]?.planned).toBeUndefined();
   });
 
-  it('makes no record for an unreadable workout', async () => {
+  // A finished 5 km a watch gave up on: its plan stayed unreadable
+  const gaveUp = (workoutId: string, date: IsoDate) => {
+    const end = endOn(date);
+    const start = new Date(Date.parse(end) - 1_800_000).toISOString();
+    return { workoutId, start, end, distanceM: 5000, movingS: 1800, elapsedS: 1800 };
+  };
+
+  it('records a workout the watch gave up on, with its notice', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
-    t.givesUpOn({ workoutId: 'w1', end: endOn(first.date) });
+    t.givesUpOn(gaveUp('w1', first.date));
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w1', date: first.date, distanceM: 5000 });
+    expect(result.records[0]?.planned).toBeUndefined();
+  });
+
+  it('records a workout the watch gave up on in record-only mode, without a notice', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn(gaveUp('w1', first.date));
+    const result = await t.pass({ recordOnly: true });
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.records.map((r) => [r.id, r.date])).toEqual([['w1', first.date]]);
+  });
+
+  it('makes no record for a workout the watch gave up on whose end is not a date', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: 'not a date' });
     const result = await t.pass();
     warn.mockRestore();
     expect(result.handledWorkoutIds).toEqual(['w1']);

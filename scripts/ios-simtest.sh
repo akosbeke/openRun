@@ -10,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests)
+classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -91,16 +91,16 @@ check_files() {
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in
     ImportTests/testImportWaitsForHealthThenListsTheRun)
-      check_file "$data/Library/openrun/openrun.runs.json"
-      [ "$(grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' "$data/Library/openrun/openrun.runs.json" | wc -l)" -eq 1 ] || { echo "openrun.runs.json should list one run" >&2; exit 1; }
-      [ "$(ls "$data/Library/openrun/" | grep -c '^openrun\.run\..*\.json$')" -eq 1 ] || { echo "Expected one openrun.run.<id>.json file" >&2; exit 1; }
+      check_file "$data/Library/openrun/openrun.runSummaries.json"
+      [ "$(grep -oE '"id":"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}"' "$data/Library/openrun/openrun.runSummaries.json" | wc -l)" -eq 1 ] || { echo "openrun.runSummaries.json should list one run" >&2; exit 1; }
+      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 1 ] || { echo "Expected one openrun-tracks/<id>.json file" >&2; exit 1; }
       ;;
     DeletionTests/*)
-      check_file "$data/Library/openrun/openrun.runs.json"
-      [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runs.json")" = "[]" ] || { echo "openrun.runs.json should be empty" >&2; exit 1; }
-      [ "$(ls "$data/Library/openrun/" | grep -c '^openrun\.run\..*\.json$')" -eq 0 ] || { echo "A deleted run's openrun.run.<id>.json file is left" >&2; exit 1; }
+      check_file "$data/Library/openrun/openrun.runSummaries.json"
+      [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runSummaries.json")" = "[]" ] || { echo "openrun.runSummaries.json should be empty" >&2; exit 1; }
+      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A deleted run's openrun-tracks/<id>.json file is left" >&2; exit 1; }
       ;;
-    SetupTests/* | SeederTests/* | RunScreenTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
+    SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }

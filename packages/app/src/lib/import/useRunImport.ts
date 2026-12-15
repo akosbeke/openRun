@@ -5,7 +5,7 @@ import { RunImport } from '@openrun/capacitor-watch';
 import type { Plan, RunRecord } from '@openrun/engine';
 import { localToday } from '../dates';
 import { PLAN_KEY } from '../planStore';
-import { RUNS_KEY, runKey } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
 import { applyDeletions } from './deletions';
@@ -25,14 +25,16 @@ type Options = {
   // The plan that follows `plan`, where a run on its sessions is logged
   next?: Plan | undefined;
   enabled: boolean;
+  // Records the runs without logging them in the plan
+  recordOnly: boolean;
   // Reports whether the plans were kept; next is the follower when the pass changed it
   save: (plan: Plan, next: Plan | undefined, moved: PassResult['moved']) => boolean;
   // The ids of the stored run records
   runIds: readonly string[];
   // Reports whether all the records were kept.
-  saveRuns: (records: readonly RunRecord[]) => boolean;
+  saveRuns: (records: readonly RunRecord[]) => Promise<boolean>;
   // Saves the plan and deletes the records; reports whether both were kept.
-  removeRuns: (ids: readonly string[], plan: Plan) => boolean;
+  removeRuns: (ids: readonly string[], plan: Plan) => Promise<boolean>;
   // Runs once the passes of a trigger have ended, before the background time is released; not
   // after a pass the locked phone stopped
   onPassEnd?: () => void;
@@ -56,6 +58,7 @@ export function useRunImport({
   plan,
   next,
   enabled,
+  recordOnly,
   save,
   runIds,
   saveRuns,
@@ -88,6 +91,8 @@ export function useRunImport({
   removeRunsRef.current = removeRuns;
   const onPassEndRef = useRef(onPassEnd);
   onPassEndRef.current = onPassEnd;
+  const recordOnlyRef = useRef(recordOnly);
+  recordOnlyRef.current = recordOnly;
   const runIdsRef = useRef(runIds);
   runIdsRef.current = runIds;
   // Records saved by passes the app may not have re-rendered with yet
@@ -109,12 +114,12 @@ export function useRunImport({
       workoutIds,
     );
     if (removed.length > 0) {
-      if (!removeRunsRef.current(removed, unlinked)) {
+      if (!(await removeRunsRef.current(removed, unlinked))) {
         throw new Error('The runs deleted from Health were not removed');
       }
       current.current = { ...current.current, plan: unlinked };
       for (const id of removed) recorded.current.delete(id);
-      await flushStorage([RUNS_KEY, ...removed.map(runKey), PLAN_KEY]);
+      await flushStorage([RUN_SUMMARIES_KEY, PLAN_KEY]);
     }
     await RunImport.confirmDeleted({ anchor });
   }, []);
@@ -124,13 +129,18 @@ export function useRunImport({
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
     if (start.plan === undefined) return undefined;
-    // Until the runner answers the Health prompt the new read types (tracks, heart rate) read as
+    // Until the runner answers the Health history prompt the read types (tracks, heart rate) read as
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
-    if (!(await RunImport.status()).asked) return undefined;
+    if (!(await RunImport.status()).historyAsked) return undefined;
     const today = localToday(new Date());
     const chain = { current: start.plan, ...(start.next && { next: start.next }) };
-    const result = await importPass({ plugin: RunImport, storage: readWriteStorage }, chain, today);
+    const result = await importPass(
+      { plugin: RunImport, storage: readWriteStorage },
+      chain,
+      today,
+      { recordOnly: recordOnlyRef.current },
+    );
     // The runner changed the plans meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
       again.current = true;
@@ -139,9 +149,11 @@ export function useRunImport({
     // A record before the log that links it: a crash in between leaves an unlinked run, never a
     // log pointing at nothing
     if (result.records.length > 0) {
-      if (!saveRunsRef.current(result.records)) throw new Error('The run records were not saved');
+      if (!(await saveRunsRef.current(result.records))) {
+        throw new Error('The run records were not saved');
+      }
       for (const r of result.records) recorded.current.add(r.id);
-      await flushStorage([RUNS_KEY, ...result.records.map((r) => runKey(r.id))]);
+      await flushStorage([RUN_SUMMARIES_KEY]);
     }
     // First, and on disk before the plan is written (each key has its own write queue): a crash
     // between the saves leaves a log the plan lacks, and the unacked run comes back and

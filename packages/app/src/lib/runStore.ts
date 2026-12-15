@@ -1,18 +1,20 @@
-import { InvalidRequestError, checkRunRecord } from '@openrun/engine';
-import type { RunRecord } from '@openrun/engine';
+import { InvalidRequestError, checkRunSummary, checkTrack, summarize } from '@openrun/engine';
+import type { RunRecord, RunSummary, TrackPoint } from '@openrun/engine';
 import type { PlanStorage } from './planStore';
+import type { TrackStore } from './trackStore';
 
-export const RUNS_KEY = 'openrun.runs'; // JSON array of run ids
-export const runKey = (id: string) => `openrun.run.${id}`;
+export const RUN_SUMMARIES_KEY = 'openrun.runSummaries'; // JSON array of run summaries
 
-// undefined when the index exists but cannot be read; writes must then leave it alone
-function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
-  const stored = storage.getItem(RUNS_KEY);
+type Read = Pick<PlanStorage, 'getItem'>;
+
+// undefined when the list exists but cannot be read; writes must then leave it alone
+function readList(storage: Read): unknown[] | undefined {
+  const stored = storage.getItem(RUN_SUMMARIES_KEY);
   if (stored === null) return [];
   try {
     const parsed: unknown = JSON.parse(stored);
-    if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string')) return parsed;
-    console.warn('Ignoring the saved run list: not a list of ids');
+    if (Array.isArray(parsed)) return parsed;
+    console.warn('Ignoring the saved run list: not a list');
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     console.warn(`Ignoring the saved run list: ${e.message}`);
@@ -20,60 +22,91 @@ function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
   return undefined;
 }
 
-function readRun(storage: Pick<PlanStorage, 'getItem'>, id: string): RunRecord | undefined {
-  const stored = storage.getItem(runKey(id));
-  if (stored === null) {
-    console.warn(`Dropping the run ${id}: it is missing`);
-    return undefined;
-  }
+// Newest end first
+function sortNewest(summaries: RunSummary[]): RunSummary[] {
+  return summaries.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
+}
+
+// Newest end first
+export function loadRuns(storage: Read): {
+  runs: RunSummary[];
+  dropped: number;
+  indexReadable: boolean;
+} {
+  const list = readList(storage);
+  if (list === undefined) return { runs: [], dropped: 0, indexReadable: false };
+  const runs = list.flatMap((item): RunSummary[] => {
+    try {
+      return [checkRunSummary(item)];
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      console.warn(`Dropping a saved run: ${e.message}`);
+      return [];
+    }
+  });
+  return { runs: sortNewest(runs), dropped: list.length - runs.length, indexReadable: true };
+}
+
+// Merges by id; false when the list is unreadable or not written
+export function saveSummaries(storage: PlanStorage, summaries: readonly RunSummary[]): boolean {
+  const { runs, indexReadable } = loadRuns(storage);
+  if (!indexReadable) return false;
+  const merged = new Map(runs.map((s) => [s.id, s]));
+  for (const summary of summaries) merged.set(summary.id, summary);
+  return storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(sortNewest([...merged.values()])));
+}
+
+// Tracks first, so a summary never points at a track that was not written
+export async function saveRuns(
+  storage: PlanStorage,
+  tracks: TrackStore,
+  records: readonly RunRecord[],
+): Promise<boolean> {
+  if (readList(storage) === undefined) return false;
   try {
-    return checkRunRecord(JSON.parse(stored));
+    for (const record of records) await tracks.write(record.id, JSON.stringify(record.track));
+  } catch (e) {
+    console.warn('Could not save a run track', e);
+    return false;
+  }
+  return saveSummaries(storage, records.map(summarize));
+}
+
+// Summaries first, so an interrupted delete leaves an orphan track rather than a dangling summary.
+// False when a track stays behind: it holds heart-rate data the runner asked to remove.
+export async function deleteRuns(
+  storage: PlanStorage,
+  tracks: TrackStore,
+  ids: readonly string[],
+): Promise<boolean> {
+  const { runs, indexReadable } = loadRuns(storage);
+  if (!indexReadable) return false;
+  const gone = new Set(ids);
+  const kept = runs.filter((s) => !gone.has(s.id));
+  if (!storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(kept))) return false;
+  let removed = true;
+  for (const id of gone) {
+    try {
+      await tracks.remove(id);
+    } catch (e) {
+      console.warn(`Could not remove the track of run ${id}`, e);
+      removed = false;
+    }
+  }
+  return removed;
+}
+
+// undefined when the track is missing or invalid
+export async function loadTrack(tracks: TrackStore, id: string): Promise<TrackPoint[] | undefined> {
+  const stored = await tracks.read(id);
+  if (stored === undefined) return undefined;
+  try {
+    return checkTrack(JSON.parse(stored), `track ${id}`);
   } catch (e) {
     if (e instanceof InvalidRequestError || e instanceof SyntaxError) {
-      console.warn(`Dropping the saved run ${id}: ${e.message}`);
+      console.warn(`Ignoring the saved track of run ${id}: ${e.message}`);
       return undefined;
     }
     throw e;
   }
-}
-
-// Newest end first
-export function loadRuns(storage: Pick<PlanStorage, 'getItem'>): {
-  runs: RunRecord[];
-  dropped: number;
-  indexReadable: boolean;
-} {
-  const ids = loadIds(storage);
-  if (ids === undefined) return { runs: [], dropped: 0, indexReadable: false };
-  const runs = ids.flatMap((id) => readRun(storage, id) ?? []);
-  const dropped = ids.length - runs.length;
-  runs.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
-  return { runs, dropped, indexReadable: true };
-}
-
-// Records first, so an index entry never points at a run that was not written
-export function saveRuns(storage: PlanStorage, records: readonly RunRecord[]): boolean {
-  const existing = loadIds(storage);
-  if (existing === undefined) return false;
-  for (const record of records) {
-    if (!storage.setItem(runKey(record.id), JSON.stringify(record))) return false;
-  }
-  const ids = new Set([...existing, ...records.map((r) => r.id)]);
-  return storage.setItem(RUNS_KEY, JSON.stringify([...ids]));
-}
-
-// Index first, so an interrupted delete leaves an orphan record rather than a dangling entry.
-// False when a record stays behind: it holds heart-rate data the runner asked to remove.
-export function deleteRuns(
-  storage: Pick<PlanStorage, 'getItem' | 'setItem'> & { removeItem(key: string): boolean },
-  ids: readonly string[],
-): boolean {
-  const existing = loadIds(storage);
-  if (existing === undefined) return false;
-  const gone = new Set(ids);
-  const kept = existing.filter((id) => !gone.has(id));
-  if (!storage.setItem(RUNS_KEY, JSON.stringify(kept))) return false;
-  let removed = true;
-  for (const id of gone) removed = storage.removeItem(runKey(id)) && removed;
-  return removed;
 }

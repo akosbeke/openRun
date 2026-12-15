@@ -1,8 +1,16 @@
-import { checkRunRecord } from '@openrun/engine';
+import { checkRunRecord, summarize } from '@openrun/engine';
 import type { RunRecord } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../test/fixtures/run.json';
-import { RUNS_KEY, deleteRuns, loadRuns, runKey, saveRuns } from './runStore';
+import {
+  RUN_SUMMARIES_KEY,
+  deleteRuns,
+  loadRuns,
+  loadTrack,
+  saveRuns,
+  saveSummaries,
+} from './runStore';
+import { webTrackStore, type TrackStore } from './trackStore';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
   const data = new Map(Object.entries(entries));
@@ -15,6 +23,16 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
     },
     removeItem: (k: string): boolean => data.delete(k) || true,
   };
+};
+
+const memoryTracks = () => {
+  const files = new Map<string, string>();
+  const store: TrackStore = {
+    read: async (id) => files.get(id),
+    write: async (id, data) => void files.set(id, data),
+    remove: async (id) => void files.delete(id),
+  };
+  return { files, store };
 };
 
 const base = checkRunRecord(runJson);
@@ -34,94 +52,135 @@ describe('run fixture', () => {
 });
 
 describe('run store', () => {
-  it('saves a run and loads it back', () => {
+  it('saves a run as a summary plus a track and loads the summary back', async () => {
     const storage = memoryStorage();
-    expect(saveRuns(storage, [base])).toBe(true);
-    expect(loadRuns(storage)).toEqual({ runs: [base], dropped: 0, indexReadable: true });
+    const tracks = memoryTracks();
+    expect(await saveRuns(storage, tracks.store, [base])).toBe(true);
+    expect(loadRuns(storage)).toEqual({
+      runs: [summarize(base)],
+      dropped: 0,
+      indexReadable: true,
+    });
+    expect(await loadTrack(tracks.store, base.id)).toEqual(base.track);
+    expect(storage.data.get(RUN_SUMMARIES_KEY)).not.toContain('"track"');
   });
 
-  it('lists runs newest first', () => {
+  it('saves the track before the summary', async () => {
     const storage = memoryStorage();
-    const older = run('a', '2026-12-09T07:30:00.000Z');
-    const newer = run('b', '2026-12-10T07:30:00.000Z');
-    saveRuns(storage, [older, newer]);
-    expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b', 'a']);
+    const tracks = memoryTracks();
+    tracks.store.write = async () => {
+      throw new Error('disk full');
+    };
+    expect(await saveRuns(storage, tracks.store, [base])).toBe(false);
+    expect(storage.data.has(RUN_SUMMARIES_KEY)).toBe(false);
   });
 
-  it('saving the same id again replaces it', () => {
+  it('merges saved runs by id, newest end first', async () => {
     const storage = memoryStorage();
-    saveRuns(storage, [base]);
-    saveRuns(storage, [{ ...base, effort: 3 }]);
+    const tracks = memoryTracks();
+    await saveRuns(storage, tracks.store, [
+      run('a', '2026-12-09T07:30:00.000Z'),
+      run('b', '2026-12-10T07:30:00.000Z'),
+    ]);
+    await saveRuns(storage, tracks.store, [{ ...run('a', '2026-12-11T07:30:00.000Z'), effort: 3 }]);
     const { runs } = loadRuns(storage);
-    expect(runs).toHaveLength(1);
+    expect(runs.map((r) => r.id)).toEqual(['a', 'b']);
     expect(runs[0]?.effort).toBe(3);
   });
 
-  it('drops a corrupt run with a warning and loads the rest', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('saveSummaries merges summaries by id without touching tracks', () => {
     const storage = memoryStorage();
-    saveRuns(storage, [run('a', '2026-12-09T07:30:00.000Z'), run('b', '2026-12-10T07:30:00.000Z')]);
-    storage.data.set(runKey('a'), '{"id":"a"}');
+    expect(saveSummaries(storage, [summarize(base)])).toBe(true);
+    expect(saveSummaries(storage, [{ ...summarize(base), effort: 2 }])).toBe(true);
+    expect(loadRuns(storage).runs.map((r) => r.effort)).toEqual([2]);
+  });
+
+  it('drops summaries that fail validation and counts them', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const good = summarize(run('b', '2026-12-10T07:30:00.000Z'));
+    const storage = memoryStorage({ [RUN_SUMMARIES_KEY]: JSON.stringify([{ id: 'a' }, good]) });
     const loaded = loadRuns(storage);
     expect(loaded.runs.map((r) => r.id)).toEqual(['b']);
     expect(loaded.dropped).toBe(1);
     expect(warn).toHaveBeenCalled();
   });
 
-  it('drops an index entry whose run is missing', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('deletes the summary before the track', async () => {
     const storage = memoryStorage();
-    saveRuns(storage, [base]);
-    storage.data.delete(runKey(base.id));
-    expect(loadRuns(storage)).toEqual({ runs: [], dropped: 1, indexReadable: true });
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it('deleteRuns reports a record it could not remove, after updating the index', () => {
-    const storage = memoryStorage();
-    saveRuns(storage, [run('a', '2026-12-10T07:30:00.000Z'), run('b', '2026-12-11T07:30:00.000Z')]);
-    storage.removeItem = (k: string) => k !== runKey('a') && storage.data.delete(k);
-    expect(deleteRuns(storage, ['a', 'b'])).toBe(false);
-    expect(JSON.parse(storage.data.get(RUNS_KEY) ?? 'null')).toEqual([]);
-    expect(storage.data.has(runKey('b'))).toBe(false);
-  });
-
-  it('deleteRuns removes the run and its index entry', () => {
-    const storage = memoryStorage();
-    saveRuns(storage, [run('a', '2026-12-09T07:30:00.000Z'), run('b', '2026-12-10T07:30:00.000Z')]);
-    expect(deleteRuns(storage, ['a'])).toBe(true);
-    expect(storage.data.has(runKey('a'))).toBe(false);
-    expect(JSON.parse(storage.data.get(RUNS_KEY) as string)).toEqual(['b']);
+    const tracks = memoryTracks();
+    await saveRuns(storage, tracks.store, [
+      run('a', '2026-12-09T07:30:00.000Z'),
+      run('b', '2026-12-10T07:30:00.000Z'),
+    ]);
+    tracks.store.remove = async () => {
+      throw new Error('io');
+    };
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await deleteRuns(storage, tracks.store, ['a'])).toBe(false);
     expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('deleteRuns reports false when the web store cannot remove a track', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const storage = memoryStorage();
+    const tracks = webTrackStore({ ...storage, removeItem: () => false });
+    await saveRuns(storage, tracks, [run('a', '2026-12-09T07:30:00.000Z')]);
+    expect(await deleteRuns(storage, tracks, ['a'])).toBe(false);
+    expect(loadRuns(storage).runs).toEqual([]);
+  });
+
+  it('deleteRuns removes the summary and the track', async () => {
+    const storage = memoryStorage();
+    const tracks = memoryTracks();
+    await saveRuns(storage, tracks.store, [
+      run('a', '2026-12-09T07:30:00.000Z'),
+      run('b', '2026-12-10T07:30:00.000Z'),
+    ]);
+    expect(await deleteRuns(storage, tracks.store, ['a'])).toBe(true);
+    expect(tracks.files.has('a')).toBe(false);
+    expect(tracks.files.has('b')).toBe(true);
+    expect(loadRuns(storage).runs.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('loads a valid track and refuses an invalid one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tracks = memoryTracks();
+    expect(await loadTrack(tracks.store, 'none')).toBeUndefined();
+    tracks.files.set('ok', JSON.stringify(base.track));
+    expect(await loadTrack(tracks.store, 'ok')).toEqual(base.track);
+    const [first, second] = base.track;
+    tracks.files.set(
+      'bad',
+      JSON.stringify([
+        { ...second, d: 500 },
+        { ...first, d: 100 },
+      ]),
+    );
+    expect(await loadTrack(tracks.store, 'bad')).toBeUndefined();
+    tracks.files.set('junk', 'nope');
+    expect(await loadTrack(tracks.store, 'junk')).toBeUndefined();
   });
 
   describe.each([
     ['bad JSON', 'nope'],
-    ['not a list of ids', '{"a":1}'],
-  ])('with an unreadable index (%s)', (_name, index) => {
+    ['not a list', '{"a":1}'],
+  ])('with an unreadable summary list (%s)', (_name, index) => {
     const setup = () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const storage = memoryStorage({ [RUNS_KEY]: index });
-      storage.data.set(runKey(base.id), JSON.stringify(base));
-      return storage;
+      return { storage: memoryStorage({ [RUN_SUMMARIES_KEY]: index }), tracks: memoryTracks() };
     };
 
-    it('reports an unreadable index', () => {
-      expect(loadRuns(setup())).toEqual({ runs: [], dropped: 0, indexReadable: false });
+    it('reports it unreadable', () => {
+      expect(loadRuns(setup().storage)).toEqual({ runs: [], dropped: 0, indexReadable: false });
     });
 
-    it('refuses to save over an unreadable index and leaves it as it was', () => {
-      const storage = setup();
-      expect(saveRuns(storage, [run('x', '2026-12-10T07:30:00.000Z')])).toBe(false);
-      expect(storage.data.get(RUNS_KEY)).toBe(index);
-      expect(storage.data.has(runKey('x'))).toBe(false);
-    });
-
-    it('refuses to delete with an unreadable index', () => {
-      const storage = setup();
-      expect(deleteRuns(storage, [base.id])).toBe(false);
-      expect(storage.data.get(RUNS_KEY)).toBe(index);
-      expect(storage.data.has(runKey(base.id))).toBe(true);
+    it('refuses every write and leaves it as it was', async () => {
+      const { storage, tracks } = setup();
+      expect(await saveRuns(storage, tracks.store, [base])).toBe(false);
+      expect(saveSummaries(storage, [summarize(base)])).toBe(false);
+      expect(await deleteRuns(storage, tracks.store, [base.id])).toBe(false);
+      expect(storage.data.get(RUN_SUMMARIES_KEY)).toBe(index);
+      expect(tracks.files.size).toBe(0);
     });
   });
 });

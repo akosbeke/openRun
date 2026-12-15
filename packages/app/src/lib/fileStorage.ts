@@ -109,7 +109,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
 
 const FOLDER = 'openrun';
 const FILE_NOT_FOUND = 'OS-PLUG-FILE-0008';
-const isNotFound = (e: unknown) =>
+export const isNotFound = (e: unknown) =>
   typeof e === 'object' && e !== null && 'code' in e && e.code === FILE_NOT_FOUND;
 
 export function capacitorBackend(): FileBackend {

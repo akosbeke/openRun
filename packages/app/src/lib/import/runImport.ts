@@ -2,6 +2,7 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   InvalidRequestError,
+  MAX_SOURCE_LENGTH,
   chainEnd,
   checkRunRecord,
   countsForPaceCheck,
@@ -13,6 +14,7 @@ import {
   plannedId,
   plannedSnapshot,
   runByPlannedId,
+  sourceApp,
   unlinkRun,
 } from '@openrun/engine';
 import type {
@@ -26,6 +28,7 @@ import type {
 } from '@openrun/engine';
 import type {
   NativeFoundRun,
+  NativeHistoryRun,
   NativeTrackPoint,
   Notice,
   RunImportPlugin,
@@ -113,15 +116,20 @@ const isIn = (field: string, key: string) =>
 
 // The record with as much of the watch's data as the engine accepts: a record rejected for its
 // track is kept without it, one rejected for its steps or snapshot without both. undefined, with
-// a warning, when the core (id, times, distance) fails.
-function recordOf(
-  run: NativeFoundRun,
+// a warning, when the core (id, times, distance) fails. The source keeps the app's label, never
+// the Apple source name, which is the device's name.
+export function recordOf(
+  run: NativeFoundRun | NativeHistoryRun,
   date: IsoDate,
-  planned: RunPlanned | undefined,
+  planned?: RunPlanned,
 ): RunRecord | undefined {
   const core = {
     id: run.workoutId,
-    source: 'appleWatch',
+    // Clipped so a long source cannot lose the run
+    source: {
+      bundleId: run.source.bundleId.slice(0, MAX_SOURCE_LENGTH),
+      app: sourceApp(run.source.bundleId, run.source.name).slice(0, MAX_SOURCE_LENGTH),
+    },
     start: run.start,
     end: run.end,
     date,
@@ -132,7 +140,7 @@ function recordOf(
     ...(run.effort !== undefined && { effort: run.effort }),
   };
   let extras = {
-    ...(run.steps.length > 0 && { steps: run.steps }),
+    ...('steps' in run && run.steps.length > 0 && { steps: run.steps }),
     ...(planned !== undefined && { planned }),
   };
   let track = run.track;
@@ -164,8 +172,14 @@ type Key = keyof Chain;
 
 // Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
 // A run is logged in the plan of the chain that holds its planned session. Saves nothing: the
-// caller saves the result before it acknowledges the handled runs.
-export async function importPass(deps: Deps, start: Chain, today: IsoDate): Promise<PassResult> {
+// caller saves the result before it acknowledges the handled runs. In record-only mode every run
+// is recorded and none is logged.
+export async function importPass(
+  deps: Deps,
+  start: Chain,
+  today: IsoDate,
+  options: { recordOnly?: boolean } = {},
+): Promise<PassResult> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
     console.warn(
@@ -206,24 +220,31 @@ export async function importPass(deps: Deps, start: Chain, today: IsoDate): Prom
   const logged: string[] = [];
   let waiting = false;
 
+  const recordOnly = options.recordOnly === true;
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
-  for (const { workoutId, end } of unreadable) {
-    console.warn(`Giving up on the workout ${workoutId}: its plan stayed unreadable`);
-    handledWorkoutIds.push(workoutId);
-    const ended = Date.parse(end);
-    unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
+  // Recorded without a plan, so the run is not lost; only logging it is given up
+  for (const found of unreadable) {
+    const run = normalised({ ...found, steps: [] });
+    console.warn(`Not logging the workout ${run.workoutId}: its plan stayed unreadable`);
+    handledWorkoutIds.push(run.workoutId);
+    const ended = Date.parse(run.end);
+    const date = Number.isNaN(ended) ? today : localToday(new Date(ended));
+    if (!Number.isNaN(ended)) record(run, date);
+    if (!recordOnly) unlogged.push({ workoutId: run.workoutId, date });
   }
   for (const found of runs) {
     const run = normalised(found);
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
-      if (run.planId !== undefined) unlogged.push({ workoutId: run.workoutId, date: today });
+      if (run.planId !== undefined && !recordOnly) {
+        unlogged.push({ workoutId: run.workoutId, date: today });
+      }
       continue;
     }
     const date = localToday(new Date(run.end));
     // A run started in the Workout app has no planned session to log
-    if (run.planId === undefined) {
+    if (run.planId === undefined || recordOnly) {
       handledWorkoutIds.push(run.workoutId);
       record(run, date);
       continue;
@@ -339,7 +360,8 @@ export async function importPass(deps: Deps, start: Chain, today: IsoDate): Prom
 
   const treadmillIds = treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId]));
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
-  if (workoutIds.length > 0) {
+  // Record-only mode changes no log
+  if (workoutIds.length > 0 && !recordOnly) {
     const { efforts } = await deps.plugin.efforts({ workoutIds });
     const ratingOf = (workoutId: string | undefined) =>
       effortOf(efforts.find((e) => e.workoutId === workoutId)?.effort);

@@ -5,7 +5,7 @@ import { fixturePlans, raceChain } from '../../test/plans';
 import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
 import { PLAN_KEY } from '../planStore';
-import { RUNS_KEY, runKey } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
 import type { ImportState } from './importState';
@@ -44,7 +44,7 @@ const treadmill: ImportState['treadmill'] = [{ plannedId: run.id, date: run.date
 
 const record: RunRecord = {
   id: 'w1',
-  source: 'appleWatch',
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
   start: '2026-11-16T10:00:00.000Z',
   end: '2026-11-16T10:30:00.000Z',
   date: run.date,
@@ -71,22 +71,28 @@ const result = (over: Partial<PassResult> = {}): PassResult => ({
 
 const listeners = new Map<string, (data: unknown) => void>();
 let runs: {
+  recordOnly: boolean;
   runIds: string[];
-  saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => boolean>>;
-  removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => boolean>>;
+  saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => Promise<boolean>>>;
+  removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => Promise<boolean>>>;
 };
 
 beforeEach(() => {
   localStorage.clear();
   listeners.clear();
   importPass.mockResolvedValue(result());
-  plugin.status.mockResolvedValue({ available: true, asked: true });
+  plugin.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
   flushStorage.mockResolvedValue(undefined);
   plugin.notify.mockResolvedValue(undefined);
   plugin.markHandled.mockResolvedValue(undefined);
   plugin.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   plugin.confirmDeleted.mockResolvedValue(undefined);
-  runs = { runIds: [], saveRuns: vi.fn(() => true), removeRuns: vi.fn(() => true) };
+  runs = {
+    recordOnly: false,
+    runIds: [],
+    saveRuns: vi.fn(async () => true),
+    removeRuns: vi.fn(async () => true),
+  };
   plugin.finished.mockResolvedValue(undefined);
   plugin.addListener.mockImplementation(async (event: string, fn: (data: unknown) => void) => {
     listeners.set(event, fn);
@@ -117,6 +123,7 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: plan });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false });
     expect(save).toHaveBeenCalledWith(imported, undefined, result().moved);
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? 'null')).toEqual({
       fromWatch: [],
@@ -128,6 +135,13 @@ describe('useRunImport', () => {
     await waitFor(() =>
       expect(hook.current.pendingTreadmill).toEqual([{ ...treadmill[0], sessionId: run.id }]),
     );
+  });
+
+  it('passes record-only mode to the import', async () => {
+    runs.recordOnly = true;
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
   });
 
   it('marks runs handled only after saving', async () => {
@@ -393,8 +407,8 @@ describe('useRunImport', () => {
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
-  it('does not import while Health has not been asked for the new types', async () => {
-    plugin.status.mockResolvedValue({ available: true, asked: false });
+  it('waits until Health history access was asked', async () => {
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
     const { save, result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).not.toHaveBeenCalled();
@@ -404,7 +418,7 @@ describe('useRunImport', () => {
     expect(hook.current.importFailedAt).toBeUndefined();
 
     // Answered: the next trigger imports
-    plugin.status.mockResolvedValue({ available: true, asked: true });
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
     await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
@@ -503,8 +517,10 @@ describe('useRunImport', () => {
     expect(runs.saveRuns).toHaveBeenCalledWith([record]);
     const order = (fn: { mock: { invocationCallOrder: number[] } }, i = 0) =>
       fn.mock.invocationCallOrder[i] ?? Infinity;
-    const runFlush = flushStorage.mock.calls.findIndex(([keys]) => keys?.includes(RUNS_KEY));
-    expect(flushStorage.mock.calls[runFlush]?.[0]).toEqual([RUNS_KEY, runKey('w1')]);
+    const runFlush = flushStorage.mock.calls.findIndex(([keys]) =>
+      keys?.includes(RUN_SUMMARIES_KEY),
+    );
+    expect(flushStorage.mock.calls[runFlush]?.[0]).toEqual([RUN_SUMMARIES_KEY]);
     const stateWrite = setItem.mock.calls.findIndex(([key]) => key === IMPORT_KEY);
     expect(order(runs.saveRuns)).toBeLessThan(order(flushStorage, runFlush));
     expect(order(flushStorage, runFlush)).toBeLessThan(order(setItem, stateWrite));
@@ -516,7 +532,7 @@ describe('useRunImport', () => {
   it('leaves the runs unhandled when the run records cannot be saved', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     importPass.mockResolvedValue(result({ records: [record] }));
-    runs.saveRuns.mockReturnValue(false);
+    runs.saveRuns.mockResolvedValue(false);
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(error).toHaveBeenCalledOnce();
@@ -541,7 +557,7 @@ describe('useRunImport', () => {
     const removed = runs.removeRuns.mock.invocationCallOrder[0] ?? Infinity;
     expect(plugin.markHandled.mock.invocationCallOrder[0]).toBeLessThan(removed);
     expect(removed).toBeLessThan(plugin.confirmDeleted.mock.invocationCallOrder[0] ?? 0);
-    expect(flushStorage).toHaveBeenCalledWith([RUNS_KEY, runKey('w2'), PLAN_KEY]);
+    expect(flushStorage).toHaveBeenCalledWith([RUN_SUMMARIES_KEY, PLAN_KEY]);
   });
 
   it('follows the deletion of a run the same pass recorded', async () => {
@@ -563,7 +579,7 @@ describe('useRunImport', () => {
   it('leaves the anchor unconfirmed when the records cannot be removed', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     runs.runIds = ['w2'];
-    runs.removeRuns.mockReturnValue(false);
+    runs.removeRuns.mockResolvedValue(false);
     plugin.deletedRuns.mockResolvedValue({ workoutIds: ['w2'], anchor: 'a1' });
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());

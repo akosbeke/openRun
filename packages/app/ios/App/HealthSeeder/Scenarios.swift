@@ -1,7 +1,7 @@
 import HealthKit
 
 enum Scenario: String {
-    case outdoorRun, indoorRun, noHeartRate, deleteLast
+    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, deleteLast
 }
 
 enum ScenarioError: Error, CustomStringConvertible {
@@ -39,6 +39,10 @@ private func spec(for scenario: Scenario) -> RunSpec? {
         RunSpec(startedAgo: 7200, meters: 6000, movingSeconds: 2160, indoor: true, heartRate: 150...150)
     case .noHeartRate:
         RunSpec(startedAgo: 172_800, meters: 4000, movingSeconds: 1440)
+    case .oldRun:
+        RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, heartRate: 140...170)
+    case .oldRunCopy:
+        RunSpec(startedAgo: 40 * 86_400, meters: 9_950, movingSeconds: 3300)
     case .deleteLast:
         nil
     }

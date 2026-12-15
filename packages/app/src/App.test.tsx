@@ -5,9 +5,10 @@ import {
   moveSession,
   pacedReps,
   setGoalTime,
+  summarize,
   watchSchedule,
 } from '@openrun/engine';
-import type { Plan, RunRecord, RunSession } from '@openrun/engine';
+import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
@@ -21,10 +22,16 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
+import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
-import { RUNS_KEY, runKey } from './lib/runStore';
+import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { writeStorage } from './lib/storage';
 import { INDOOR_KEY } from './lib/watch/indoor';
+import { OFF_KEY } from './lib/watch/useWatchSync';
+
+const trackKey = (id: string) => `openrun.track.${id}`;
+const storedSummaries = () =>
+  JSON.parse(localStorage.getItem(RUN_SUMMARIES_KEY) ?? 'null') as RunSummary[] | null;
 
 const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
 vi.mock('./lib/storage', async (importOriginal) => ({
@@ -49,6 +56,10 @@ const runImport = vi.hoisted(() => ({
   finished: vi.fn(),
   addListener: vi.fn(),
   birthDate: vi.fn(),
+  requestHistoryAuthorization: vi.fn(),
+  historyCount: vi.fn(),
+  historyRuns: vi.fn(),
+  requestAuthorization: vi.fn(),
 }));
 vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin, RunImport: runImport }));
 const native = vi.hoisted(() => ({ on: false }));
@@ -118,6 +129,7 @@ beforeEach(() => {
   window.location.hash = '';
   runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   runImport.confirmDeleted.mockResolvedValue(undefined);
+  runImport.historyCount.mockResolvedValue({ total: 0, before: '2026-11-11T12:00:00.000Z' });
 });
 afterEach(() => {
   native.on = false;
@@ -168,7 +180,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -196,7 +208,7 @@ describe('App', () => {
     storeFixture('benchmark');
     const record: RunRecord = {
       id: 'w1',
-      source: 'appleWatch',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
       start: '2026-12-10T10:00:00.000Z',
       end: '2026-12-10T10:30:00.000Z',
       date: '2026-12-10',
@@ -208,7 +220,7 @@ describe('App', () => {
     };
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -223,8 +235,8 @@ describe('App', () => {
     }));
     render(<App />);
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
-    expect(JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null')).toEqual(record);
+    await waitFor(() => expect(storedSummaries()).toEqual([summarize(record)]));
+    expect(JSON.parse(localStorage.getItem(trackKey('w1')) ?? 'null')).toEqual([]);
   });
 
   it('removes a run deleted from Health and unlinks its log', async () => {
@@ -238,25 +250,23 @@ describe('App', () => {
       '2026-12-11',
     );
     saveChain(writeStorage, newChainState(linked));
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
-    localStorage.setItem(
-      runKey('w1'),
-      JSON.stringify({
-        id: 'w1',
-        source: 'appleWatch',
-        start: '2026-12-10T10:00:00.000Z',
-        end: '2026-12-10T10:30:00.000Z',
-        date: '2026-12-10',
-        location: 'outdoor',
-        distanceM: 5000,
-        movingS: 1800,
-        elapsedS: 1800,
-        track: [],
-      }),
-    );
+    const stored: RunRecord = {
+      id: 'w1',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: '2026-12-10T10:00:00.000Z',
+      end: '2026-12-10T10:30:00.000Z',
+      date: '2026-12-10',
+      location: 'outdoor',
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+      track: [],
+    };
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([summarize(stored)]));
+    localStorage.setItem(trackKey('w1'), '[]');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -272,11 +282,11 @@ describe('App', () => {
     }));
     render(<App />);
     await waitFor(() => expect(runImport.confirmDeleted).toHaveBeenCalledWith({ anchor: 'a1' }));
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual([]);
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
-    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
-    expect(logFor(stored.plan, run.id)).toMatchObject({ status: 'done' });
-    expect(logFor(stored.plan, run.id)).not.toHaveProperty('runId');
+    expect(storedSummaries()).toEqual([]);
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+    const kept = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(kept.plan, run.id)).toMatchObject({ status: 'done' });
+    expect(logFor(kept.plan, run.id)).not.toHaveProperty('runId');
   });
 
   it('undoing an imported move keeps the run logged', async () => {
@@ -302,7 +312,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -337,7 +347,7 @@ describe('App', () => {
     const listeners = new Map<string, () => void>();
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockImplementation(async (event: string, fn: () => void) => {
@@ -376,7 +386,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -633,7 +643,7 @@ describe('App', () => {
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -670,7 +680,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -700,7 +710,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -788,7 +798,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -1799,7 +1809,7 @@ describe('App run screen', () => {
   };
   const record = (withPlanned: boolean): RunRecord => ({
     id: 'w1',
-    source: 'appleWatch',
+    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
     start: '2026-11-26T07:00:00.000Z',
     end: '2026-11-26T07:45:00.000Z',
     date: '2026-11-26',
@@ -1821,10 +1831,10 @@ describe('App run screen', () => {
     ],
   });
   const storeRun = (run: RunRecord) => {
-    localStorage.setItem(RUNS_KEY, JSON.stringify([run.id]));
-    localStorage.setItem(runKey(run.id), JSON.stringify(run));
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([summarize(run)]));
+    localStorage.setItem(trackKey(run.id), JSON.stringify(run.track));
   };
-  const storedRun = () => JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null') as RunRecord;
+  const storedRun = () => storedSummaries()?.find((r) => r.id === 'w1');
   const linkedPlan = () =>
     logSession(
       fixturePlans.benchmark,
@@ -1836,7 +1846,7 @@ describe('App run screen', () => {
     native.on = true;
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
-    runImport.status.mockResolvedValue({ available: true, asked: true });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -1868,7 +1878,7 @@ describe('App run screen', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const speeds = pacedReps(cruise()).map((r) => r.plannedKph);
     await waitFor(() =>
-      expect(storedRun().planned).toMatchObject({
+      expect(storedRun()?.planned).toMatchObject({
         where: 'treadmill',
         reps: speeds.map((kph) => ({ kph })),
       }),
@@ -1893,7 +1903,7 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('link', { name: 'View run' })).toBeTruthy();
-    expect(storedRun()).toEqual(record(false));
+    expect(storedRun()).toEqual(summarize(record(false)));
   });
 
   it('shows a stored run for its route', async () => {
@@ -1924,17 +1934,27 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    expect(storedSummaries()).toEqual([]);
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
     expect(logFor(stored.plan, CRUISE)).toMatchObject({ status: 'done' });
     expect(logFor(stored.plan, CRUISE)).not.toHaveProperty('runId');
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
+  it('deletes a run and its track', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+  });
+
   it('says on Activity how many saved runs could not be read', async () => {
     storeFixture('benchmark');
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
-    localStorage.setItem(runKey('w1'), 'not json');
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ id: 'w1' }]));
     window.location.hash = '#/activity?date=2026-12-11';
     render(<App />);
     expect(await screen.findByText("1 saved run couldn't be read.")).toBeTruthy();
@@ -1947,19 +1967,19 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
-    localStorage.setItem(RUNS_KEY, 'not json');
+    localStorage.setItem(RUN_SUMMARIES_KEY, 'not json');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       "Couldn't delete the run on this device.",
     );
     expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
-    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
+    expect(localStorage.getItem(trackKey('w1'))).not.toBeNull();
 
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
+    storeRun(record(true));
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
   });
 
   it('keeps the run when the unlinked plan cannot be saved', async () => {
@@ -1979,8 +1999,8 @@ describe('App run screen', () => {
       "Couldn't delete the run on this device.",
     );
     expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
-    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
+    expect(localStorage.getItem(trackKey('w1'))).not.toBeNull();
+    expect(storedSummaries()?.map((r) => r.id)).toEqual(['w1']);
   });
 
   it('works out the zones from the birth date in Health', async () => {
@@ -2199,5 +2219,151 @@ describe('fitness log', () => {
     expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
       'page',
     );
+  });
+});
+
+describe('App Health history', () => {
+  const ASK = 'See your past runs';
+  const READING = 'Reading your runs from Apple Health';
+  const NONE_FOUND = /^No runs found in Apple Health/;
+  const FAILED = "Some past runs couldn't be read. openRun tries again next time you open it.";
+
+  // Native with the watch allowed and an import pass that changes nothing
+  const onPhone = (historyAsked: boolean) => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked });
+    runImport.setEnabled.mockResolvedValue(undefined);
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) => ({
+      plan: start.current,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      records: [],
+      state: { fromWatch: [], treadmill: [] },
+    }));
+    storeFixture('benchmark');
+    window.location.hash = '#/activity?date=2026-12-11';
+  };
+  const storeBackfill = (state: object) =>
+    localStorage.setItem(
+      BACKFILL_KEY,
+      JSON.stringify({ before: '2025-05-20T07:00:00.000Z', excluding: [], ...state }),
+    );
+
+  it('asks to read past runs until Health access is asked, then reads them', async () => {
+    onPhone(false);
+    runImport.requestHistoryAuthorization.mockResolvedValue({
+      available: true,
+      asked: true,
+      historyAsked: true,
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
+    expect(runImport.historyCount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Read my runs' }));
+    await waitFor(() => expect(runImport.historyCount).toHaveBeenCalled());
+    expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: true });
+    expect(screen.queryByRole('heading', { name: ASK })).toBeNull();
+  });
+
+  it('shows how far reading past runs has got while it runs', async () => {
+    onPhone(true);
+    storeBackfill({ total: 262, read: 118, at: '2025-05-20T07:00:00.000Z', done: false });
+    runImport.historyRuns.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    expect(await screen.findByText(READING)).toBeTruthy();
+    expect(screen.getByText('118/262')).toBeTruthy();
+  });
+
+  it('shows reading as soon as Health access is asked, before any page is read', async () => {
+    onPhone(false);
+    runImport.requestHistoryAuthorization.mockResolvedValue({
+      available: true,
+      asked: true,
+      historyAsked: true,
+    });
+    runImport.historyCount.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read my runs' }));
+    expect(await screen.findByText(READING)).toBeTruthy();
+    expect(
+      screen.getByText("Runs fill in as they're read; you can keep using openRun."),
+    ).toBeTruthy();
+  });
+
+  it('reads past runs once the watch sheet has asked Health', async () => {
+    onPhone(false);
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    watchPlugin.requestAuthorization.mockResolvedValue({
+      supported: true,
+      authorization: 'authorized',
+    });
+    runImport.requestAuthorization.mockImplementation(async () => {
+      runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+      return { available: true, asked: true, historyAsked: true };
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(runImport.historyCount).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: ASK })).toBeNull();
+  });
+
+  it('says no runs were found when Health has none and none are stored', async () => {
+    onPhone(true);
+    render(<App />);
+    expect(await screen.findByText(NONE_FOUND)).toBeTruthy();
+  });
+
+  it('says past runs could not be read when the backfill fails', async () => {
+    onPhone(true);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runImport.historyCount.mockRejectedValue(new Error('no'));
+    render(<App />);
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('shows no card once every past run is read', async () => {
+    onPhone(true);
+    storeBackfill({ total: 5, read: 5, done: true });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Activity', level: 1 });
+    await waitFor(() => expect(importPass).toHaveBeenCalled());
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+    expect(runImport.historyCount).not.toHaveBeenCalled();
+  });
+
+  it('shows no card on the web', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Activity', level: 1 });
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+    expect(runImport.status).not.toHaveBeenCalled();
+  });
+
+  it('keeps recording runs with the watch loop off once Health access is asked', async () => {
+    onPhone(true);
+    localStorage.setItem(OFF_KEY, '1');
+    render(<App />);
+    await waitFor(() => expect(importPass).toHaveBeenCalled());
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+    expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: true });
+    expect(runImport.setEnabled).not.toHaveBeenCalledWith({ enabled: false });
+  });
+
+  it('reads no runs with the watch loop off before Health access is asked', async () => {
+    onPhone(false);
+    localStorage.setItem(OFF_KEY, '1');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
+    expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
+    expect(importPass).not.toHaveBeenCalled();
   });
 });

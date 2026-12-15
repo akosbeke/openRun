@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { hrSummary, kmSplits, logSession, timeInZones } from '@openrun/engine';
+import { hrSummary, kmSplits, logSession, summarize, timeInZones } from '@openrun/engine';
 import type { Plan, ResolvedZones, RunRecord, RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { toHash } from '../lib/route';
 import runFixture from '../test/fixtures/run.json';
 import { fixturePlans } from '../test/plans';
 import { RunScreen } from './RunScreen';
+import type { TrackState } from '../lib/useRunTrack';
 
 const tempo = runFixture as RunRecord;
 const DATE = '2026-12-13';
@@ -21,12 +22,19 @@ const show = (
   {
     zones = ZONES,
     plan,
-    onDelete = vi.fn(() => true),
-  }: { zones?: ResolvedZones | null; plan?: Plan; onDelete?: () => boolean } = {},
+    onDelete = vi.fn(async () => true),
+    track = { kind: 'ready', track: run.track },
+  }: {
+    zones?: ResolvedZones | null;
+    plan?: Plan;
+    onDelete?: () => Promise<boolean>;
+    track?: TrackState;
+  } = {},
 ) =>
   render(
     <RunScreen
-      run={run}
+      run={summarize(run)}
+      track={track}
       zones={zones ?? undefined}
       date={DATE}
       onDelete={onDelete}
@@ -57,7 +65,7 @@ describe('RunScreen', () => {
     expect(stat('Time')).toBe('Time27:30');
     expect(stat('Avg pace')).toBe('Avg pace5:30 /km');
     expect(stat('Avg HR')).toBe(`Avg HR${hrSummary(tempo.track)?.avg} bpm`);
-    expect(screen.getByText('Apple Health')).toBeTruthy();
+    expect(screen.getByText('Workout')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
       toHash({ name: 'activity' }, DATE),
     );
@@ -247,7 +255,7 @@ describe('RunScreen', () => {
   it('deletes the run after confirming in a sheet', () => {
     const confirm = vi.fn();
     vi.stubGlobal('confirm', confirm);
-    const onDelete = vi.fn(() => true);
+    const onDelete = vi.fn(async () => true);
     show(tempo, { onDelete });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     expect(onDelete).not.toHaveBeenCalled();
@@ -259,7 +267,7 @@ describe('RunScreen', () => {
   });
 
   it('keeps the run when the sheet is cancelled', () => {
-    const onDelete = vi.fn(() => true);
+    const onDelete = vi.fn(async () => true);
     show(tempo, { onDelete });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -267,11 +275,44 @@ describe('RunScreen', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
-  it('says so when the run could not be deleted', () => {
-    show(tempo, { onDelete: () => false });
+  it('says so when the run could not be deleted', async () => {
+    show(tempo, { onDelete: async () => false });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('alert').textContent).toBe("Couldn't delete the run on this device.");
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Couldn't delete the run on this device.",
+    );
     expect(screen.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeTruthy();
+  });
+
+  it('shows the stats while the track loads, then the splits', () => {
+    const { rerender } = show(tempo, { track: { kind: 'loading' } });
+    expect(stat('Distance')).toBe('Distance5.00 km');
+    expect(stat('Time')).toBe('Time27:30');
+    expect(screen.queryByRole('heading', { name: 'Splits' })).toBeNull();
+    rerender(
+      <RunScreen
+        run={summarize(tempo)}
+        track={{ kind: 'ready', track: tempo.track }}
+        zones={ZONES}
+        date={DATE}
+        onDelete={async () => true}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Splits' })).toBeTruthy();
+  });
+
+  it("says the details couldn't be read when the track is unreadable", () => {
+    show(tempo, { track: { kind: 'unreadable' } });
+    expect(screen.getByText("This run's details couldn't be read.")).toBeTruthy();
+    expect(stat('Distance')).toBe('Distance5.00 km');
+    expect(screen.queryByRole('region', { name: 'Splits' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete run' })).toBeTruthy();
+  });
+
+  it('names the source app', () => {
+    show({ ...tempo, source: { bundleId: 'com.runna.app', app: 'Runna' } });
+    const source = screen.getByText('Source').closest('dl');
+    expect(source?.querySelector('dd')?.textContent).toBe('Runna');
   });
 });

@@ -32,6 +32,7 @@ async function importRun(planned: RunSession, end: string) {
         {
           workoutId: 'w1',
           planId: 'p1',
+          source: { bundleId: 'com.apple.health', name: 'Health' },
           start: end,
           end,
           indoor: false,

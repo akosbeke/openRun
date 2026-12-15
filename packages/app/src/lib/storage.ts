@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { capacitorBackend, createFileStorage, type FileStorage } from './fileStorage';
+import { capacitorTrackStore, webTrackStore, type TrackStore } from './trackStore';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
@@ -57,3 +58,8 @@ export const writeStorage = {
 };
 
 export const readWriteStorage = { ...readStorage, ...writeStorage };
+
+// Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
+export function trackStore(): TrackStore {
+  return fileStorage ? capacitorTrackStore() : webTrackStore(readWriteStorage);
+}

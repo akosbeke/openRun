@@ -1,6 +1,6 @@
 {
   "id": "run-2026-12-10-tempo",
-  "source": "appleWatch",
+  "source": { "bundleId": "com.apple.health.test", "app": "Workout" },
   "start": "2026-12-10T07:00:00.000Z",
   "end": "2026-12-10T07:28:30.000Z",
   "date": "2026-12-10",

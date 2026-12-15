@@ -10,7 +10,8 @@ import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
 
-// Not now and the off switch turn off the whole loop: sending workouts and reading back runs
+// Not now and the off switch turn off the whole loop: sending workouts and logging runs in the
+// plan; runs are still recorded when Progress has Health access
 export const isWatchOff = () => readWriteStorage.getItem(OFF_KEY) === '1';
 
 // The watch status, plus whether reading back finished runs is still to be asked
@@ -38,10 +39,13 @@ const askReadBack = () =>
   );
 
 // plans: the chain in order, the current plan first
+// keepReading: the Health history access for Progress was asked, so runs are still read with the
+// loop off; undefined while that is not known yet
 export function useWatchSync(
   plans: readonly Plan[] | undefined,
   indoor: readonly string[],
   skip: readonly string[],
+  keepReading: boolean | undefined,
 ): { state: WatchState; askPermission(): Promise<void>; notNow(): void; turnOn(): void } {
   const native = Capacitor.isNativePlatform();
   const [state, setState] = useState<WatchState>(() =>
@@ -117,10 +121,10 @@ export function useWatchSync(
     }
   }, [native, settle]);
 
-  // The native side imports runs unless told the loop is off
+  // The native side imports runs unless told the loop is off and Progress does not need them
   useEffect(() => {
-    if (native && isWatchOff()) setReadBack(false);
-  }, [native]);
+    if (native && isWatchOff() && keepReading !== undefined) setReadBack(keepReading);
+  }, [native, keepReading]);
 
   // Sync whenever the plans, the treadmill choice or the skipped sessions change
   useEffect(() => check(), [check, plans, indoor, skip]);
@@ -146,7 +150,7 @@ export function useWatchSync(
       }),
     notNow: () => {
       readWriteStorage.setItem(OFF_KEY, '1');
-      setReadBack(false);
+      setReadBack(keepReading === true);
       setState({ kind: 'off' });
     },
     turnOn: () => {

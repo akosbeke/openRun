@@ -6,6 +6,8 @@ import WorkoutKit
 
 enum RunReadError: Error {
     case unfinishedStep
+    // A run whose track was not read although the caller gave up on reading it
+    case trackUnread
 }
 
 @objc(RunImportPlugin)
@@ -15,8 +17,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestHistoryAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "historyCount", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "historyRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "markHandled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deletedRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confirmDeleted", returnType: CAPPluginReturnPromise),
@@ -35,6 +40,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let readTypes: Set<HKObjectType> = [
         .workoutType(), effortType, distanceType, heartRateType, HKCharacteristicType(.dateOfBirth)
     ]
+    private static let historyReadTypes: Set<HKObjectType> = [.workoutType(), distanceType, heartRateType]
     private static let notificationRelay = NotificationRelay()
 
     // Main-queue state: the observer queries by type and events raised before the plugin loaded.
@@ -126,6 +132,14 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func requestHistoryAuthorization(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            try await Self.healthStore.requestAuthorization(toShare: [], read: Self.historyReadTypes)
+            Self.startObserving()
+            return try await Self.status()
+        }
+    }
+
     @objc func setEnabled(_ call: CAPPluginCall) {
         guard let enabled = call.getBool("enabled") else {
             return call.reject("enabled must be true or false", "failed")
@@ -176,10 +190,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                         // Not acked, so the workout is tried again on a later pass.
                         failed += 1
                     case .giveUp:
-                        unreadable.append([
-                            "workoutId": workout.uuid.uuidString,
-                            "end": ISO8601DateFormatter().string(from: workout.endDate)
-                        ])
+                        // Sent whole, so the app records the run without its plan.
+                        guard let run = try await Self.runObject(workout, giveUpTrack: true) else {
+                            throw RunReadError.trackUnread
+                        }
+                        unreadable.append(run)
                     }
                     continue
                 }
@@ -196,48 +211,65 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                         steps = recorded.map { ["durationS": $0.durationS, "distanceM": $0.distanceM] }
                     }
                 }
-                let pauses = Self.pauses(of: workout)
-                var run: JSObject = [
-                    "workoutId": workout.uuid.uuidString,
-                    "start": ISO8601DateFormatter().string(from: workout.startDate),
-                    "end": ISO8601DateFormatter().string(from: workout.endDate),
-                    "indoor": workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false,
-                    "distanceM": workout.statistics(for: Self.distanceType)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0,
-                    "movingS": movingSeconds(start: workout.startDate, end: workout.endDate, pauses: pauses),
-                    "elapsedS": workout.endDate.timeIntervalSince(workout.startDate),
-                    "steps": steps
-                ]
+                let giveUpTrack = failedLookupDecision(workoutEnd: workout.endDate, now: Date()) == .giveUp
+                guard var run = try await Self.runObject(workout, giveUpTrack: giveUpTrack) else {
+                    // Not acked, so the workout is tried again on a later pass.
+                    failed += 1
+                    continue
+                }
+                run["steps"] = steps
                 if let planId { run["planId"] = planId }
-                do {
-                    run["track"] = try await Self.track(of: workout, pauses: pauses).map { point -> JSObject in
-                        var object: JSObject = ["t": point.t, "d": point.d]
-                        if let hr = point.hr { object["hr"] = hr }
-                        return object
-                    }
-                } catch where isLocked(error) {
-                    throw error
-                } catch {
-                    NSLog("RunImport: track of workout \(workout.uuid) not read: \(error.localizedDescription)")
-                    switch failedLookupDecision(workoutEnd: workout.endDate, now: Date()) {
-                    case .retry:
-                        // Not acked, so the workout is tried again on a later pass.
-                        failed += 1
-                        continue
-                    case .giveUp:
-                        run["track"] = [JSObject]()
-                    }
-                }
-                do {
-                    if let effort = try await Self.effort(of: workout.uuid) {
-                        run["effort"] = effort
-                    }
-                } catch {
-                    // A failed rating lookup must not hold back the run.
-                    NSLog("RunImport: effort of workout \(workout.uuid) not read: \(error.localizedDescription)")
-                }
                 runs.append(run)
             }
             return ["runs": runs, "failed": failed, "unreadable": unreadable]
+        }
+    }
+
+    @objc func historyCount(_ call: CAPPluginCall) {
+        run(call, needsHealth: true) {
+            // Whole seconds, so the ISO string returned is exactly the instant counted from
+            let window = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
+            let before = Date(timeIntervalSinceReferenceDate: window.timeIntervalSinceReferenceDate.rounded(.down))
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForWorkouts(with: .running),
+                historyEnds(before: before)
+            ])
+            let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
+                .result(for: Self.healthStore)
+            return ["total": workouts.count, "before": ISO8601DateFormatter().string(from: before)]
+        }
+    }
+
+    // A past workout does not change, so a track still unreadable is saved empty.
+    @objc func historyRuns(_ call: CAPPluginCall) {
+        guard let before = call.getString("before").flatMap(parseIsoDate) else {
+            return call.reject("before must be an ISO 8601 date", "failed")
+        }
+        guard let excluding = Self.uuids(call, "excluding") else {
+            return call.reject("excluding must be an array of workout ids", "failed")
+        }
+        guard let limit = call.getInt("limit"), (1...50).contains(limit) else {
+            return call.reject("limit must be a whole number from 1 to 50", "failed")
+        }
+        run(call, needsHealth: true) {
+            // Inclusive: a copy ending in the same second as the last run of a page is read on the next.
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForWorkouts(with: .running),
+                historyEnds(before: before),
+                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: Set(excluding)))
+            ])
+            let workouts = try await HKSampleQueryDescriptor(
+                predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
+                limit: limit
+            ).result(for: Self.healthStore)
+            var runs: [JSObject] = []
+            for workout in workouts {
+                guard let run = try await Self.runObject(workout, giveUpTrack: true) else {
+                    throw RunReadError.trackUnread
+                }
+                runs.append(run)
+            }
+            return ["runs": runs]
         }
     }
 
@@ -373,15 +405,61 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static func status() async throws -> JSObject {
-        guard HKHealthStore.isHealthDataAvailable() else { return ["available": false, "asked": false] }
+        guard HKHealthStore.isHealthDataAvailable() else {
+            return ["available": false, "asked": false, "historyAsked": false]
+        }
         let request = try await healthStore.statusForAuthorizationRequest(toShare: [], read: readTypes)
-        return ["available": true, "asked": request == .unnecessary]
+        let history = try await healthStore.statusForAuthorizationRequest(toShare: [], read: historyReadTypes)
+        return ["available": true, "asked": request == .unnecessary, "historyAsked": history == .unnecessary]
     }
 
     private static func workoutIds(_ call: CAPPluginCall) -> [UUID]? {
-        guard let raw = call.getArray("workoutIds", String.self) else { return nil }
+        uuids(call, "workoutIds")
+    }
+
+    private static func uuids(_ call: CAPPluginCall, _ key: String) -> [UUID]? {
+        guard let raw = call.getArray(key, String.self) else { return nil }
         let ids = raw.compactMap(UUID.init(uuidString:))
         return ids.count == raw.count ? ids : nil
+    }
+
+    // The run as the web app reads it, without its plan id and steps; nil when its track could
+    // not be read and giveUpTrack is false, so the caller tries again later.
+    private static func runObject(_ workout: HKWorkout, giveUpTrack: Bool) async throws -> JSObject? {
+        let pauses = Self.pauses(of: workout)
+        let source = workout.sourceRevision.source
+        var run: JSObject = [
+            "workoutId": workout.uuid.uuidString,
+            "start": ISO8601DateFormatter().string(from: workout.startDate),
+            "end": ISO8601DateFormatter().string(from: workout.endDate),
+            "indoor": workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false,
+            "distanceM": workout.statistics(for: distanceType)?.sumQuantity()?.doubleValue(for: .meter()) ?? 0,
+            "movingS": movingSeconds(start: workout.startDate, end: workout.endDate, pauses: pauses),
+            "elapsedS": workout.endDate.timeIntervalSince(workout.startDate),
+            "source": ["bundleId": source.bundleIdentifier, "name": source.name]
+        ]
+        do {
+            run["track"] = try await track(of: workout, pauses: pauses).map { point -> JSObject in
+                var object: JSObject = ["t": point.t, "d": point.d]
+                if let hr = point.hr { object["hr"] = hr }
+                return object
+            }
+        } catch where isLocked(error) {
+            throw error
+        } catch {
+            NSLog("RunImport: track of workout \(workout.uuid) not read: \(error.localizedDescription)")
+            guard giveUpTrack else { return nil }
+            run["track"] = [JSObject]()
+        }
+        do {
+            if let effort = try await effort(of: workout.uuid) {
+                run["effort"] = effort
+            }
+        } catch {
+            // A failed rating lookup must not hold back the run.
+            NSLog("RunImport: effort of workout \(workout.uuid) not read: \(error.localizedDescription)")
+        }
+        return run
     }
 
     // Distance summed and heart rate averaged in 5 s buckets anchored at the workout start.
@@ -501,6 +579,12 @@ func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead 
     return .unreadable
 }
 
+// Ends are sent in whole seconds, so a cursor covers its whole second: an older run ending in it
+// is not skipped. The count uses the same limit, so the first page reads exactly what it counted.
+func historyEnds(before: Date) -> NSPredicate {
+    NSPredicate(format: "%K < %@", HKPredicateKeyPathEndDate, before.addingTimeInterval(1) as NSDate)
+}
+
 enum FailedLookupDecision: Equatable {
     case retry
     case giveUp
@@ -508,7 +592,8 @@ enum FailedLookupDecision: Equatable {
 
 let unreadableGiveUp: TimeInterval = 24 * 60 * 60
 
-// A plan unreadable a day after the workout ended is not coming back; the app drops the run.
+// A plan unreadable a day after the workout ended is not coming back; the app records the run
+// without it.
 func failedLookupDecision(workoutEnd: Date, now: Date) -> FailedLookupDecision {
     now.timeIntervalSince(workoutEnd) > unreadableGiveUp ? .giveUp : .retry
 }
