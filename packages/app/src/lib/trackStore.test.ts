@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TRACKS_FOLDER, capacitorTrackStore, webTrackStore } from './trackStore';
+
+const fs = vi.hoisted(() => ({
+  readFile: vi.fn(),
+  writeFile: vi.fn(),
+  deleteFile: vi.fn(),
+}));
+vi.mock('@capacitor/filesystem', () => ({
+  Directory: { Library: 'LIBRARY' },
+  Encoding: { UTF8: 'utf8' },
+  Filesystem: fs,
+}));
+
+const codedError = (code: string) => Object.assign(new Error(code), { code });
+
+afterEach(() => vi.resetAllMocks());
+
+describe('web track store', () => {
+  it('round-trips a track through openrun.track.<id>', async () => {
+    const data = new Map<string, string>();
+    const store = webTrackStore({
+      getItem: (k) => data.get(k) ?? null,
+      setItem: (k, v) => !!data.set(k, v),
+      removeItem: (k) => void data.delete(k),
+    });
+    await store.write('a', '[1]');
+    expect(data.get('openrun.track.a')).toBe('[1]');
+    expect(await store.read('a')).toBe('[1]');
+    await store.remove('a');
+    expect(await store.read('a')).toBeUndefined();
+  });
+});
+
+describe('capacitor track store', () => {
+  it('writes to the tracks folder in the library, creating it', async () => {
+    await capacitorTrackStore().write('a', '[1]');
+    expect(fs.writeFile).toHaveBeenCalledWith({
+      path: `${TRACKS_FOLDER}/a.json`,
+      data: '[1]',
+      directory: 'LIBRARY',
+      encoding: 'utf8',
+      recursive: true,
+    });
+  });
+
+  it('reads a track, or undefined when the file is missing', async () => {
+    fs.readFile.mockResolvedValueOnce({ data: '[1]' });
+    expect(await capacitorTrackStore().read('a')).toBe('[1]');
+    expect(fs.readFile).toHaveBeenCalledWith({
+      path: 'openrun-tracks/a.json',
+      directory: 'LIBRARY',
+      encoding: 'utf8',
+    });
+    fs.readFile.mockRejectedValueOnce(codedError('OS-PLUG-FILE-0008'));
+    expect(await capacitorTrackStore().read('b')).toBeUndefined();
+  });
+
+  it('rejects a read that fails for another reason', async () => {
+    fs.readFile.mockRejectedValueOnce(new Error('io'));
+    await expect(capacitorTrackStore().read('a')).rejects.toThrow('io');
+  });
+
+  it('treats removing a missing track as success', async () => {
+    fs.deleteFile.mockRejectedValueOnce(codedError('OS-PLUG-FILE-0008'));
+    await expect(capacitorTrackStore().remove('a')).resolves.toBeUndefined();
+    fs.deleteFile.mockRejectedValueOnce(new Error('io'));
+    await expect(capacitorTrackStore().remove('a')).rejects.toThrow('io');
+  });
+});
