@@ -64,6 +64,18 @@ describe('useHealthHistory', () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
+  it('keeps the last known access when a later status cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('asked'));
+    plugin.status.mockRejectedValue(new Error('no'));
+    await act(() => result.current.refresh());
+    expect(result.current.access).toBe('asked');
+    expect(plugin.setEnabled).not.toHaveBeenCalledWith({ enabled: false });
+    expect(error).toHaveBeenCalledOnce();
+  });
+
   it('asks only for history and turns reading on', async () => {
     const { result } = renderHook(() => useHealthHistory());
     await waitFor(() => expect(result.current.access).toBe('notAsked'));

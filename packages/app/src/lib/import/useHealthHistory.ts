@@ -27,7 +27,8 @@ export function useHealthHistory(): {
         (status) => setAccess(accessOf(status)),
         (e: unknown) => {
           console.error('Could not read the Health history permission', e);
-          setAccess('unavailable');
+          // A failed read keeps the last known access, so reading runs is not switched off
+          setAccess((prev) => prev ?? 'unavailable');
         },
       ),
     [],
