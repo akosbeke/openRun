@@ -35,7 +35,7 @@ test.describe('fitness', () => {
       'page',
     );
 
-    await page.locator('.workout-back').click();
+    await page.getByRole('main').getByRole('link', { name: 'Activity' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
   });
 });

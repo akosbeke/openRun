@@ -191,6 +191,8 @@ export function App() {
   const [fitness, setFitness] = useState(initialFitness.log);
   // The newest fitness log, kept beside latest so stores in one tick build on each other
   const latestFitness = useRef(initialFitness.log);
+  // False while the newest log is not on disk, so the next store writes it
+  const logStored = useRef(initialFitness.stored || initialFitness.log.length === 0);
   const [pending, setPending] = useState<Pending>();
   // Opened from a preview that warns the race is close
   const [goalTimeOpen, setGoalTimeOpen] = useState(false);
@@ -231,7 +233,8 @@ export function App() {
     [route.name, loadedPlan],
   );
 
-  // Reports whether the plan was saved; a fitness log that cannot be saved does not hold it back
+  // Reports whether the plan was saved; a fitness log that cannot be saved does not hold it back.
+  // The log is written only after its plan, so it never names a change the stored plan lacks
   const store = (chain: ChainState): boolean => {
     const log = nextFitnessLog(
       latestFitness.current,
@@ -241,13 +244,13 @@ export function App() {
     );
     latest.current = chain;
     const saved = saveChain(writeStorage, chain);
-    let logged = true;
     if (!sameLog(log, latestFitness.current)) {
       latestFitness.current = log;
-      logged = saveFitnessLog(writeStorage, log);
       setFitness(log);
+      logStored.current = false;
     }
-    setUnsaved(!saved || !logged);
+    if (saved && !logStored.current) logStored.current = saveFitnessLog(writeStorage, log);
+    setUnsaved(!saved || !logStored.current);
     setLoadedPlan(chain);
     return saved;
   };
@@ -343,11 +346,11 @@ export function App() {
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
-  // A seeded log is built again at the next launch, so a failed save needs no notice and an empty
-  // one is not written. It runs before the launch advance, whose store saves a newer log
+  // A seeded log is built again at the next launch, so a failed save needs no notice (the next store
+  // writes it) and an empty one is not written. It runs before the launch advance's store
   useEffect(() => {
     if (!initialFitness.stored && initialFitness.log.length > 0) {
-      saveFitnessLog(writeStorage, latestFitness.current);
+      logStored.current = saveFitnessLog(writeStorage, latestFitness.current);
     }
   }, [initialFitness]);
 

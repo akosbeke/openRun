@@ -469,8 +469,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
-    // Once for the plan, once for the fitness log
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledOnce();
   });
 
   it('opens the kind step without a tab bar when no plan is stored', async () => {
@@ -2083,6 +2082,36 @@ describe('fitness log', () => {
     expect(storedChain().history).toHaveLength(1);
     expect(screen.getByText(UNSAVED)).toBeTruthy();
     expect(localStorage.getItem(FITNESS_KEY)).toBeNull();
+  });
+
+  it('writes a fitness log that failed to save at the next plan change', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(storedLog()).toHaveLength(1));
+    const setItem = localStorage.setItem.bind(localStorage);
+    let refuse = true;
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === FITNESS_KEY && refuse) {
+        refuse = false;
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem(key, value);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    updateRaceTime();
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    expect(storedLog()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Going away/ }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-29' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(storedLog()).toHaveLength(2);
+    expect(screen.queryByText(UNSAVED)).toBeNull();
   });
 
   it('the Fitness page marks the Activity tab current', () => {
