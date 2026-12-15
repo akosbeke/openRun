@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RunImport } from '@openrun/capacitor-watch';
+import type { RunRecord } from '@openrun/engine';
+import { RUN_SUMMARIES_KEY } from '../runStore';
+import { flushStorage, readWriteStorage } from '../storage';
+import { BACKFILL_KEY, backfillPage, loadBackfill, saveBackfill } from './backfill';
+import type { BackfillState } from './backfill';
+import { isLockedError } from './importStatus';
+
+type Options = {
+  // Native, with the Health history access asked
+  active: boolean;
+  // The ids of the stored run records
+  storedIds: readonly string[];
+  // Reports whether all the records were kept
+  saveRuns: (records: readonly RunRecord[]) => Promise<boolean>;
+};
+
+// Reads the runs in Health from before openRun, a page at a time, on start and on resume until
+// all are read. A failure stops it until the next start or resume.
+export function useBackfill({ active, storedIds, saveRuns }: Options): {
+  progress: { read: number; total: number; at?: string } | undefined;
+  done: boolean;
+  failed: boolean;
+} {
+  const [state, setState] = useState(() => loadBackfill(readWriteStorage));
+  const [failed, setFailed] = useState(false);
+  const current = useRef<BackfillState | undefined>(state);
+  const storedIdsRef = useRef(storedIds);
+  storedIdsRef.current = storedIds;
+  const saveRunsRef = useRef(saveRuns);
+  saveRunsRef.current = saveRuns;
+  // Records saved by pages the app may not have re-rendered with yet
+  const saved = useRef(new Set<string>());
+
+  // True while pages run; `again` asks for another round once they stop
+  const busy = useRef(false);
+  const again = useRef(false);
+  const stopped = useRef(false);
+
+  // The records are on disk before the cursor moves past them; reports whether pages remain
+  const page = useCallback(async (): Promise<boolean> => {
+    const { records, state: next } = await backfillPage(
+      RunImport,
+      current.current,
+      new Set([...storedIdsRef.current, ...saved.current]),
+    );
+    if (records.length > 0) {
+      if (!(await saveRunsRef.current(records))) throw new Error('The past runs were not saved');
+      for (const r of records) saved.current.add(r.id);
+      await flushStorage([RUN_SUMMARIES_KEY]);
+    }
+    if (!saveBackfill(readWriteStorage, next)) throw new Error('The backfill state was not saved');
+    await flushStorage([BACKFILL_KEY]);
+    current.current = next;
+    setState(next);
+    setFailed(false);
+    return !next.done;
+  }, []);
+
+  const run = useCallback(async () => {
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
+    try {
+      do {
+        again.current = false;
+        try {
+          while (!stopped.current && (await page()));
+        } catch (e) {
+          if (isLockedError(e)) {
+            console.info('Reading past runs waits for the phone to unlock');
+          } else {
+            console.error('Reading past runs failed', e);
+            setFailed(true);
+          }
+        }
+      } while (again.current && !stopped.current && current.current?.done !== true);
+    } finally {
+      busy.current = false;
+    }
+  }, [page]);
+
+  const done = state?.done ?? false;
+
+  useEffect(() => {
+    if (!active || done) return;
+    stopped.current = false;
+    void run();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped.current = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [active, done, run]);
+
+  return {
+    progress: state && {
+      read: state.read,
+      total: state.total,
+      ...(state.at !== undefined && { at: state.at }),
+    },
+    done,
+    failed,
+  };
+}
