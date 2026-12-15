@@ -9,7 +9,15 @@ import {
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
-import type { HrSetting, IsoDate, Plan, Proposal, RaceResult, RunRecord } from '@openrun/engine';
+import type {
+  FitnessEntry,
+  HrSetting,
+  IsoDate,
+  Plan,
+  Proposal,
+  RaceResult,
+  RunRecord,
+} from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
@@ -32,6 +40,7 @@ import {
 } from './lib/chain';
 import type { Archive } from './lib/chain';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
@@ -58,6 +67,7 @@ import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Activity } from './screens/Activity';
+import { Fitness } from './screens/Fitness';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -101,13 +111,15 @@ function viewedId(route: Route): string | undefined {
   }
 }
 
-// The read-only plan views sit under the Plan tab
+// The read-only plan views sit under the Plan tab, the Fitness page under Activity
 function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
   switch (route.name) {
     case 'today':
     case 'plan':
     case 'activity':
       return route.name;
+    case 'fitness':
+      return 'activity';
     case 'past':
     case 'next':
     case 'pastWorkout':
@@ -116,6 +128,19 @@ function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
       return null;
   }
 }
+
+// stored: false when the log was seeded, so it still has to be saved
+function loadInitialFitness(current: Plan | undefined): {
+  log: FitnessEntry[];
+  stored: boolean;
+} {
+  const stored = loadFitnessLog(readWriteStorage);
+  if (stored) return { log: stored, stored: true };
+  return { log: seedFitnessLog(loadArchive(readStorage).entries, current), stored: false };
+}
+
+const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
+  a.length === b.length && a.every((e, i) => e === b[i]);
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
@@ -162,6 +187,10 @@ export function App() {
   const [loadedPlan, setLoadedPlan] = useState(initial.chain);
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
   const latest = useRef(initial.chain);
+  const [initialFitness] = useState(() => loadInitialFitness(initial.chain?.current.plan));
+  const [fitness, setFitness] = useState(initialFitness.log);
+  // The newest fitness log, kept beside latest so stores in one tick build on each other
+  const latestFitness = useRef(initialFitness.log);
   const [pending, setPending] = useState<Pending>();
   // Opened from a preview that warns the race is close
   const [goalTimeOpen, setGoalTimeOpen] = useState(false);
@@ -202,11 +231,23 @@ export function App() {
     [route.name, loadedPlan],
   );
 
-  // Reports whether the plan was saved
+  // Reports whether the plan was saved; a fitness log that cannot be saved does not hold it back
   const store = (chain: ChainState): boolean => {
+    const log = nextFitnessLog(
+      latestFitness.current,
+      latest.current,
+      chain,
+      localToday(new Date()),
+    );
     latest.current = chain;
     const saved = saveChain(writeStorage, chain);
-    setUnsaved(!saved);
+    let logged = true;
+    if (!sameLog(log, latestFitness.current)) {
+      latestFitness.current = log;
+      logged = saveFitnessLog(writeStorage, log);
+      setFitness(log);
+    }
+    setUnsaved(!saved || !logged);
     setLoadedPlan(chain);
     return saved;
   };
@@ -301,6 +342,14 @@ export function App() {
   const { state: watch, askPermission, notNow, turnOn } = useWatchSync(watchPlans, indoor, skip);
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
+
+  // A seeded log is built again at the next launch, so a failed save needs no notice and an empty
+  // one is not written. It runs before the launch advance, whose store saves a newer log
+  useEffect(() => {
+    if (!initialFitness.stored && initialFitness.log.length > 0) {
+      saveFitnessLog(writeStorage, latestFitness.current);
+    }
+  }, [initialFitness]);
 
   useEffect(() => {
     if (needsSetup) window.location.replace('#/setup/kind');
@@ -600,8 +649,16 @@ export function App() {
           />
         )}
         {route.name === 'activity' && (
-          <Activity runs={runs} date={date} indexReadable={indexReadable} dropped={dropped} />
+          <Activity
+            runs={runs}
+            fitness={fitness}
+            date={date}
+            today={today}
+            indexReadable={indexReadable}
+            dropped={dropped}
+          />
         )}
+        {route.name === 'fitness' && <Fitness log={fitness} date={date} today={today} />}
         {route.name === 'run' && (
           <RunRoute
             run={runs.find((r) => r.id === route.id)}

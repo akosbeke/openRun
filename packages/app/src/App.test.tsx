@@ -20,6 +20,7 @@ import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore'
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
+import { FITNESS_KEY } from './lib/fitnessLog';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUNS_KEY, runKey } from './lib/runStore';
 import { writeStorage } from './lib/storage';
@@ -468,7 +469,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
-    expect(warn).toHaveBeenCalledOnce();
+    // Once for the plan, once for the fitness log
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
   it('opens the kind step without a tab bar when no plan is stored', async () => {
@@ -2004,5 +2006,92 @@ describe('App run screen', () => {
     await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringMatching(/birth date/)));
     expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
     expect(warn.mock.calls.filter(([m]) => /Health birth date/.test(String(m)))).toHaveLength(1);
+  });
+});
+
+describe('fitness log', () => {
+  const UNSAVED = "Couldn't save on this device. This change will be lost when you close the app.";
+  const LABEL = 'Update race time: 10 km in 52:01';
+  const storedLog = () => JSON.parse(localStorage.getItem(FITNESS_KEY) ?? 'null') as unknown[];
+  const tenK = () => screen.getByText('10K').parentElement?.textContent;
+
+  const updateRaceTime = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: '10K' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '52:01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+  };
+
+  const tabBar = () => within(screen.getByRole('navigation', { name: 'Main' }));
+
+  // The screen follows the hash on the async hashchange, so wait for its heading
+  const open = async (link: () => HTMLElement, heading: string) => {
+    fireEvent.click(link());
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy();
+  };
+  const openPlan = () => open(() => tabBar().getByRole('link', { name: 'Plan' }), '10 km race');
+  const openActivity = () =>
+    open(() => tabBar().getByRole('link', { name: 'Activity' }), 'Activity');
+  const openFitness = () => open(() => screen.getByRole('link', { name: 'Fitness' }), 'Fitness');
+
+  it('seeds the fitness log on first load', async () => {
+    storeFixture('benchmark');
+    render(<App />);
+    await waitFor(() => expect(storedLog()).toHaveLength(1));
+    expect(storedLog()[0]).toMatchObject({ seeded: true, cause: { kind: 'plan' } });
+  });
+
+  it('logs an updated race time and removes it on undo', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    const before = tenK();
+    expect(before).not.toContain('52:01');
+
+    await openPlan();
+    updateRaceTime();
+    await openActivity();
+    expect(tenK()).toContain('52:01');
+    await openFitness();
+    expect(screen.getByRole('cell', { name: new RegExp(LABEL) })).toBeTruthy();
+    await waitFor(() => expect(storedLog()).toHaveLength(2));
+
+    await openPlan();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await openActivity();
+    expect(tenK()).toBe(before);
+    await openFitness();
+    expect(screen.queryByText(LABEL)).toBeNull();
+    await waitFor(() => expect(storedLog()).toHaveLength(1));
+  });
+
+  it('keeps the plan when the fitness log cannot be written', async () => {
+    storeFixture('benchmark');
+    const setItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === FITNESS_KEY) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    updateRaceTime();
+    expect(storedChain().history).toHaveLength(1);
+    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    expect(localStorage.getItem(FITNESS_KEY)).toBeNull();
+  });
+
+  it('the Fitness page marks the Activity tab current', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/fitness?date=2026-12-11';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Fitness', level: 1 })).toBeTruthy();
+    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 });
