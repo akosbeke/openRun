@@ -49,8 +49,9 @@ export function loadRuns(storage: Read): {
 
 // Merges by id; false when the list is unreadable or not written
 export function saveSummaries(storage: PlanStorage, summaries: readonly RunSummary[]): boolean {
-  if (readList(storage) === undefined) return false;
-  const merged = new Map(loadRuns(storage).runs.map((s) => [s.id, s]));
+  const { runs, indexReadable } = loadRuns(storage);
+  if (!indexReadable) return false;
+  const merged = new Map(runs.map((s) => [s.id, s]));
   for (const summary of summaries) merged.set(summary.id, summary);
   return storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(sortNewest([...merged.values()])));
 }
@@ -78,9 +79,10 @@ export async function deleteRuns(
   tracks: TrackStore,
   ids: readonly string[],
 ): Promise<boolean> {
-  if (readList(storage) === undefined) return false;
+  const { runs, indexReadable } = loadRuns(storage);
+  if (!indexReadable) return false;
   const gone = new Set(ids);
-  const kept = loadRuns(storage).runs.filter((s) => !gone.has(s.id));
+  const kept = runs.filter((s) => !gone.has(s.id));
   if (!storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(kept))) return false;
   let removed = true;
   for (const id of gone) {

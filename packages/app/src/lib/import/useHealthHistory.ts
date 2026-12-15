@@ -5,8 +5,10 @@ import type { RunImportStatus } from '@openrun/capacitor-watch';
 
 export type HistoryAccess = 'unavailable' | 'notAsked' | 'asked';
 
-const accessOf = ({ available, historyAsked }: RunImportStatus): HistoryAccess =>
-  !available ? 'unavailable' : historyAsked ? 'asked' : 'notAsked';
+function accessOf({ available, historyAsked }: RunImportStatus): HistoryAccess {
+  if (!available) return 'unavailable';
+  return historyAsked ? 'asked' : 'notAsked';
+}
 
 // Whether the Health read access Progress needs was asked; undefined while it is read
 export function useHealthHistory(): {
