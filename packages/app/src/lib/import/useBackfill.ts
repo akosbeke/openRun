@@ -45,6 +45,13 @@ export function useBackfill({ active, storedIds, saveRuns }: Options): {
       current.current,
       new Set([...storedIdsRef.current, ...saved.current]),
     );
+    // None found is not stored: access may come later, so the next start or resume counts again
+    if (next.total === 0) {
+      current.current = undefined;
+      setState(next);
+      setFailed(false);
+      return false;
+    }
     if (records.length > 0) {
       if (!(await saveRunsRef.current(records))) throw new Error('The past runs were not saved');
       for (const r of records) saved.current.add(r.id);
@@ -84,9 +91,10 @@ export function useBackfill({ active, storedIds, saveRuns }: Options): {
   }, [page]);
 
   const done = state?.done ?? false;
+  const finished = done && state?.total !== 0;
 
   useEffect(() => {
-    if (!active || done) return;
+    if (!active || finished) return;
     stopped.current = false;
     void run();
     const onVisible = () => {
@@ -97,7 +105,7 @@ export function useBackfill({ active, storedIds, saveRuns }: Options): {
       stopped.current = true;
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [active, done, run]);
+  }, [active, finished, run]);
 
   return {
     progress: state && {

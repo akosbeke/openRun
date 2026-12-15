@@ -166,6 +166,29 @@ describe('useBackfill', () => {
     expect(result.current).toEqual({ progress: undefined, done: false, failed: false });
   });
 
+  it('counts again on resume when Health had no runs', async () => {
+    plugin.historyCount.mockResolvedValue({ total: 0, before: WINDOW });
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(result.current.progress).toEqual({ read: 0, total: 0 });
+    // Not stored, so a launch counts again too
+    expect(stored()).toBeNull();
+
+    // The runner allows access in Settings, then comes back
+    const three = [
+      historyRun('c', '2026-12-10T03:00:00.000Z'),
+      historyRun('b', '2026-12-10T02:00:00.000Z'),
+      historyRun('a', '2026-12-10T01:00:00.000Z'),
+    ];
+    plugin.historyCount.mockResolvedValue({ total: 3, before: WINDOW });
+    plugin.historyRuns.mockReset();
+    plugin.historyRuns.mockResolvedValueOnce({ runs: three }).mockResolvedValue({ runs: [] });
+    await visible();
+    await waitFor(() => expect(result.current.progress).toMatchObject({ read: 3, total: 3 }));
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(saveRuns.mock.calls.map(([r]) => r.map((x) => x.id))).toEqual([['c', 'b', 'a']]);
+  });
+
   it('stops after done', async () => {
     const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
