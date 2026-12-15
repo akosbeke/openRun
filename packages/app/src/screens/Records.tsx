@@ -1,13 +1,21 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
 import { formatDate, formatRaceTime } from '../lib/format';
-import { formatVolumeKm, recordName, runName } from '../lib/progressText';
+import { longestText, recordName, runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 
 const NONE = '–';
 
-function RunCell({ run, date }: { run: RunSummary | undefined; date: IsoDate }) {
-  if (!run) return <td className="records-none">No run this long yet</td>;
+function RunCell({
+  run,
+  none,
+  date,
+}: {
+  run: RunSummary | undefined;
+  none: string;
+  date: IsoDate;
+}) {
+  if (!run) return <td className="records-none">{none}</td>;
   return (
     <td>
       <a className="records-run" href={toHash({ name: 'run', id: run.id }, date)}>
@@ -26,12 +34,14 @@ export const Records: FC<{
   const rows = [
     ...records.distances.map(({ distanceM, best }) => ({
       name: recordName(distanceM),
+      none: 'No run this long yet',
       value: best ? formatRaceTime(best.timeS) : NONE,
       run: best?.run,
     })),
     {
       name: 'Longest run',
-      value: records.longest ? `${formatVolumeKm(records.longest.distanceM)} km` : NONE,
+      none: 'No runs yet',
+      value: records.longest ? longestText(records.longest.distanceM) : NONE,
       run: records.longest,
     },
   ];
@@ -48,7 +58,7 @@ export const Records: FC<{
         app.
       </p>
       {pending ? (
-        <p className="body">Records show once every run has been read.</p>
+        <p className="fitness-note">Records show once every run has been read.</p>
       ) : (
         <>
           <table className="records">
@@ -66,7 +76,7 @@ export const Records: FC<{
                   <td className={r.run ? 'records-time' : 'records-time records-none'}>
                     {r.value}
                   </td>
-                  <RunCell run={r.run} date={date} />
+                  <RunCell run={r.run} none={r.none} date={date} />
                 </tr>
               ))}
             </tbody>

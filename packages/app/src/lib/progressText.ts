@@ -103,3 +103,5 @@ export function runName({ planned, source }: Pick<RunSummary, 'planned' | 'sourc
   if (planned) return planned.sessionName;
   return isAppleSource(source.bundleId) ? 'Run' : `Run · ${source.app}`;
 }
+
+export const longestText = (metres: number): string => `${formatVolumeKm(metres)} km`;

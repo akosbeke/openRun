@@ -72,6 +72,12 @@ describe('Records', () => {
     expect(screen.getByText('16.0 km')).toBeTruthy();
   });
 
+  it('says there are no runs when there is no longest run', () => {
+    show({ distances: records.distances });
+    const row = screen.getByRole('rowheader', { name: 'Longest run' }).closest('tr');
+    expect(row?.textContent).toBe('Longest run–No runs yet');
+  });
+
   it('waits while runs are read', () => {
     show(records, true);
     expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();

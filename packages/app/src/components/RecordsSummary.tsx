@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
 import { formatDate, formatRaceTime } from '../lib/format';
-import { formatVolumeKm, recordName } from '../lib/progressText';
+import { longestText, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 
 const SHOWN_DISTANCES_M = [5000, 10000];
@@ -25,7 +25,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date }) => {
     }),
     {
       name: 'Longest run',
-      value: records.longest ? `${formatVolumeKm(records.longest.distanceM)} km` : NONE,
+      value: records.longest ? longestText(records.longest.distanceM) : NONE,
       run: records.longest,
     },
   ];

@@ -4,6 +4,7 @@ import {
   bucketLabel,
   formatHours,
   formatVolumeKm,
+  longestText,
   periodTitle,
   recordName,
   runName,
@@ -129,5 +130,12 @@ describe('recordName', () => {
 
   it('rejects a distance that is not a record distance', () => {
     expect(() => recordName(3000)).toThrow();
+  });
+});
+
+describe('longestText', () => {
+  it('shows the longest run in kilometres', () => {
+    expect(longestText(16043)).toBe('16.0 km');
+    expect(longestText(141800)).toBe('142 km');
   });
 });
