@@ -42,7 +42,9 @@ final class ThemeTests: XCTestCase {
     }
 
     private func chooseTheme(_ app: XCUIApplication, _ name: String) {
-        let radio = app.webViews.radioButtons[name]
+        // The styled radio is exposed as a generic element carrying the option's label.
+        let radio = app.webViews.descendants(matching: .other)
+            .matching(NSPredicate(format: "label == %@", name)).firstMatch
         XCTAssertTrue(radio.waitForExistence(timeout: 10), "No theme option \"\(name)\"")
         radio.tap()
         Thread.sleep(forTimeInterval: 1)
