@@ -222,12 +222,15 @@ export async function importPass(
 
   const recordOnly = options.recordOnly === true;
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
-  for (const { workoutId, end } of unreadable) {
-    console.warn(`Giving up on the workout ${workoutId}: its plan stayed unreadable`);
-    handledWorkoutIds.push(workoutId);
-    if (recordOnly) continue;
-    const ended = Date.parse(end);
-    unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
+  // Recorded without a plan, so the run is not lost; only logging it is given up
+  for (const found of unreadable) {
+    const run = normalised({ ...found, steps: [] });
+    console.warn(`Not logging the workout ${run.workoutId}: its plan stayed unreadable`);
+    handledWorkoutIds.push(run.workoutId);
+    const ended = Date.parse(run.end);
+    const date = Number.isNaN(ended) ? today : localToday(new Date(ended));
+    if (!Number.isNaN(ended)) record(run, date);
+    if (!recordOnly) unlogged.push({ workoutId: run.workoutId, date });
   }
   for (const found of runs) {
     const run = normalised(found);

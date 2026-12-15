@@ -40,4 +40,14 @@ final class RunMappingTests: XCTestCase {
             }
         }
     }
+
+    func testHistoryEndsCoverTheWholeSecondOfBefore() {
+        let before = Date(timeIntervalSince1970: 1_000_000)
+        let predicate = historyEnds(before: before)
+        let endingAt = { (offset: Double) in predicate.evaluate(with: ["endDate": before.addingTimeInterval(offset)]) }
+        XCTAssertTrue(endingAt(-1))
+        XCTAssertTrue(endingAt(0))
+        XCTAssertTrue(endingAt(0.999))
+        XCTAssertFalse(endingAt(1))
+    }
 }

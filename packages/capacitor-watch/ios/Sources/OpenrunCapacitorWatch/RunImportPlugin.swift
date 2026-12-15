@@ -190,10 +190,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
                         // Not acked, so the workout is tried again on a later pass.
                         failed += 1
                     case .giveUp:
-                        unreadable.append([
-                            "workoutId": workout.uuid.uuidString,
-                            "end": ISO8601DateFormatter().string(from: workout.endDate)
-                        ])
+                        // Sent whole, so the app records the run without its plan.
+                        guard let run = try await Self.runObject(workout, giveUpTrack: true) else {
+                            throw RunReadError.trackUnread
+                        }
+                        unreadable.append(run)
                     }
                     continue
                 }
@@ -231,7 +232,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             let before = Date(timeIntervalSinceReferenceDate: window.timeIntervalSinceReferenceDate.rounded(.down))
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
-                HKQuery.predicateForSamples(withStart: nil, end: before, options: .strictEndDate)
+                historyEnds(before: before)
             ])
             let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
                 .result(for: Self.healthStore)
@@ -251,10 +252,10 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("limit must be a whole number from 1 to 50", "failed")
         }
         run(call, needsHealth: true) {
-            // Inclusive: a copy ending at the same instant as the last run of a page is read on the next.
+            // Inclusive: a copy ending in the same second as the last run of a page is read on the next.
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
-                NSPredicate(format: "%K <= %@", HKPredicateKeyPathEndDate, before as NSDate),
+                historyEnds(before: before),
                 NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: Set(excluding)))
             ])
             let workouts = try await HKSampleQueryDescriptor(
@@ -578,6 +579,12 @@ func stepsDecision(_ read: StepsRead, workoutEnd: Date, now: Date) -> StepsRead 
     return .unreadable
 }
 
+// Ends are sent in whole seconds, so a cursor covers its whole second: an older run ending in it
+// is not skipped. The count uses the same limit, so the first page reads exactly what it counted.
+func historyEnds(before: Date) -> NSPredicate {
+    NSPredicate(format: "%K < %@", HKPredicateKeyPathEndDate, before.addingTimeInterval(1) as NSDate)
+}
+
 enum FailedLookupDecision: Equatable {
     case retry
     case giveUp
@@ -585,7 +592,8 @@ enum FailedLookupDecision: Equatable {
 
 let unreadableGiveUp: TimeInterval = 24 * 60 * 60
 
-// A plan unreadable a day after the workout ended is not coming back; the app drops the run.
+// A plan unreadable a day after the workout ended is not coming back; the app records the run
+// without it.
 func failedLookupDecision(workoutEnd: Date, now: Date) -> FailedLookupDecision {
     now.timeIntervalSince(workoutEnd) > unreadableGiveUp ? .giveUp : .retry
 }

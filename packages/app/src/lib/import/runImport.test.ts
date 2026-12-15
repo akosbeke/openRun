@@ -12,7 +12,7 @@ import {
   watchWorkout,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout, Weekday } from '@openrun/engine';
-import type { NativeFoundRun, RunImportPlugin } from '@openrun/capacitor-watch';
+import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, raceChain } from '../../test/plans';
@@ -103,7 +103,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
   const storage = memoryStorage();
   let found: NativeFoundRun[] = [];
   let failed = 0;
-  let unreadable: { workoutId: string; end: string }[] = [];
+  let unreadable: NativeHistoryRun[] = [];
   const ratings = new Map<string, number>();
   const plugin = {
     foundRuns: vi.fn<RunImportPlugin['foundRuns']>(async () => ({
@@ -161,8 +161,8 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
       failed = count;
     },
     // Workouts the watch gave up on: their plan was still unreadable a day after they ended
-    givesUpOn(...list: { workoutId: string; end: string }[]) {
-      unreadable = list;
+    givesUpOn(...list: ({ workoutId: string; end: string } & Partial<NativeHistoryRun>)[]) {
+      unreadable = list.map((run) => ({ ...trackless, ...run }));
     },
     // Runs a pass and keeps what the app would save
     async pass(options?: { recordOnly?: boolean }) {
@@ -1061,10 +1061,41 @@ describe('importPass run records', () => {
     expect(noEntry.records[0]?.planned).toBeUndefined();
   });
 
-  it('makes no record for an unreadable workout', async () => {
+  // A finished 5 km a watch gave up on: its plan stayed unreadable
+  const gaveUp = (workoutId: string, date: IsoDate) => {
+    const end = endOn(date);
+    const start = new Date(Date.parse(end) - 1_800_000).toISOString();
+    return { workoutId, start, end, distanceM: 5000, movingS: 1800, elapsedS: 1800 };
+  };
+
+  it('records a workout the watch gave up on, with its notice', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();
-    t.givesUpOn({ workoutId: 'w1', end: endOn(first.date) });
+    t.givesUpOn(gaveUp('w1', first.date));
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([unlogged('w1', first.date)]);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({ id: 'w1', date: first.date, distanceM: 5000 });
+    expect(result.records[0]?.planned).toBeUndefined();
+  });
+
+  it('records a workout the watch gave up on in record-only mode, without a notice', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn(gaveUp('w1', first.date));
+    const result = await t.pass({ recordOnly: true });
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.records.map((r) => [r.id, r.date])).toEqual([['w1', first.date]]);
+  });
+
+  it('makes no record for a workout the watch gave up on whose end is not a date', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({ workoutId: 'w1', end: 'not a date' });
     const result = await t.pass();
     warn.mockRestore();
     expect(result.handledWorkoutIds).toEqual(['w1']);

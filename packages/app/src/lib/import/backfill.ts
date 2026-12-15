@@ -8,7 +8,7 @@ export const BACKFILL_KEY = 'openrun.backfill';
 export const BACKFILL_PAGE = 10;
 
 export type BackfillState = {
-  // Cursor: the next page ends at or before this
+  // Cursor: the next page ends before or in the second of this
   readonly before: string;
   // Ids already read that end exactly at `before`
   readonly excluding: readonly string[];
