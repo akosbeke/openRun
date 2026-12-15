@@ -41,6 +41,13 @@ describe('parseHash', () => {
     });
     expect(toHash({ name: 'fitness' }, '2026-12-15')).toBe('#/fitness?date=2026-12-15');
   });
+  it('parses and builds the records route', () => {
+    expect(parseHash('#/records?date=2026-12-15')).toEqual({
+      route: { name: 'records' },
+      date: '2026-12-15',
+    });
+    expect(toHash({ name: 'records' }, '2026-12-15')).toBe('#/records?date=2026-12-15');
+  });
   it('a malformed run id falls back to today', () => {
     expect(parseHash('#/run/%E0%A4%A').route).toEqual({ name: 'today' });
   });

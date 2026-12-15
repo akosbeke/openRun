@@ -4,8 +4,10 @@ import {
   InvalidRequestError,
   chainEnd,
   checkRunSummary,
+  countedRuns,
   distanceMetres,
   logFor,
+  personalRecords,
   resolveZones,
   summarize,
   unlinkRun,
@@ -80,6 +82,7 @@ import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Activity } from './screens/Activity';
 import { Fitness } from './screens/Fitness';
+import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
 import { PlanScreen } from './screens/PlanScreen';
@@ -125,7 +128,7 @@ function viewedId(route: Route): string | undefined {
   }
 }
 
-// The read-only plan views sit under the Plan tab, the Fitness page under Activity
+// The read-only plan views sit under the Plan tab, the Fitness and Records pages under Activity
 function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
   switch (route.name) {
     case 'today':
@@ -133,6 +136,7 @@ function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
     case 'activity':
       return route.name;
     case 'fitness':
+    case 'records':
       return 'activity';
     case 'past':
     case 'next':
@@ -409,6 +413,8 @@ export function App() {
       ? { kind: 'noneFound' }
       : undefined;
   })();
+  const records = useMemo(() => personalRecords(countedRuns(runs)), [runs]);
+  const recordsPending = historyAccess === 'asked' && !backfill.done && !backfill.failed;
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
@@ -741,6 +747,9 @@ export function App() {
         )}
         {route.name === 'fitness' && (
           <Fitness log={fitness} date={date} today={today} rebuilt={initialFitness.rebuilt} />
+        )}
+        {route.name === 'records' && (
+          <Records records={records} pending={recordsPending} date={date} />
         )}
         {route.name === 'run' && (
           <RunRoute

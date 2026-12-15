@@ -1332,7 +1332,9 @@ a.past-row:hover {
 }
 
 .fitness,
-.fitness-summary {
+.fitness-summary,
+.records-page,
+.records-summary {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -1479,6 +1481,71 @@ a.past-row:hover {
   text-align: right;
   font-family: var(--font-num);
   font-weight: 500;
+}
+
+.records {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.records th,
+.records td {
+  height: 56px;
+  padding: 0;
+  font-weight: 400;
+  text-align: right;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+}
+
+.records tr:last-child > * {
+  border-bottom: 1px solid var(--line);
+}
+
+.records thead th {
+  height: 32px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border-top: 0;
+}
+
+.records tbody th,
+.records thead th:first-child {
+  text-align: left;
+}
+
+.records-time {
+  font-family: var(--font-num);
+  font-weight: 500;
+}
+
+.records-none {
+  color: var(--ink-2);
+}
+
+td.records-none {
+  font-size: 13px;
+}
+
+.records-date {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.records-run {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.records-run .records-date {
+  font-size: 12px;
 }
 
 .volume {

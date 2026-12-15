@@ -1,4 +1,5 @@
-import type { PeriodVolume, VolumeBucket, VolumePeriod } from '@openrun/engine';
+import { RECORD_DISTANCES_M, isAppleSource } from '@openrun/engine';
+import type { PeriodVolume, RunSummary, VolumeBucket, VolumePeriod } from '@openrun/engine';
 import { formatDate, formatDateRange } from './format';
 
 const MONTH_NAMES = [
@@ -88,4 +89,17 @@ export function volumeLabel(period: VolumePeriod, v: PeriodVolume): string {
     .filter((b) => !b.future && b.distanceM > 0)
     .map((b) => `${spokenBucket(period, b)} ${compactKm(b.distanceM)}`);
   return `Kilometres per ${UNIT[period]}, ${title}: ${parts.length > 0 ? parts.join(', ') : 'no runs'}`;
+}
+
+const RECORD_NAMES = ['1K', '1 mile', '5K', '10K', 'Half marathon', 'Marathon'] as const;
+
+export function recordName(distanceM: number): string {
+  const name = RECORD_NAMES[RECORD_DISTANCES_M.indexOf(distanceM)];
+  if (name === undefined) throw new Error(`Not a record distance: ${distanceM}`);
+  return name;
+}
+
+export function runName({ planned, source }: Pick<RunSummary, 'planned' | 'source'>): string {
+  if (planned) return planned.sessionName;
+  return isAppleSource(source.bundleId) ? 'Run' : `Run · ${source.app}`;
 }

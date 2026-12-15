@@ -1,0 +1,92 @@
+import { render, screen, within } from '@testing-library/react';
+import { RECORD_DISTANCES_M, summarize } from '@openrun/engine';
+import type { PersonalRecords, RunRecord, RunSummary } from '@openrun/engine';
+import runFixture from '../test/fixtures/run.json';
+import { RecordsSummary } from './RecordsSummary';
+
+const base = summarize(runFixture as RunRecord);
+const run = (id: string, date: RunSummary['date'], distanceM: number): RunSummary => ({
+  ...structuredClone(base),
+  id,
+  date,
+  distanceM,
+});
+
+const trial = run('trial', '2026-11-14', 10000);
+const long = run('long', '2026-11-29', 16000);
+
+const records = (best: Partial<Record<number, { timeS: number; run: RunSummary }>>) =>
+  ({
+    distances: RECORD_DISTANCES_M.map((distanceM) => {
+      const b = best[distanceM];
+      return b ? { distanceM, best: b } : { distanceM };
+    }),
+    longest: long,
+  }) satisfies PersonalRecords<RunSummary>;
+
+const row = (name: string) => {
+  const r = screen.getByRole('rowheader', { name }).closest('tr');
+  if (!r) throw new Error(`No row ${name}`);
+  return within(r);
+};
+
+describe('RecordsSummary', () => {
+  it('shows 5K, 10K and the longest run', () => {
+    render(
+      <RecordsSummary
+        records={records({
+          5000: { timeS: 1571, run: trial },
+          10000: { timeS: 3171, run: trial },
+        })}
+        pending={false}
+        date="2026-12-15"
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Records' })).toBeTruthy();
+    expect(screen.getAllByRole('row').map((r) => r.textContent)).toEqual([
+      '5K26:1114 Nov',
+      '10K52:5114 Nov',
+      'Longest run16.0 km29 Nov',
+    ]);
+    expect(screen.getByRole('link', { name: 'All records' }).getAttribute('href')).toBe(
+      '#/records?date=2026-12-15',
+    );
+  });
+
+  it('shows a dash for a distance not run yet', () => {
+    render(
+      <RecordsSummary
+        records={records({ 5000: { timeS: 1571, run: trial } })}
+        pending={false}
+        date="2026-12-15"
+      />,
+    );
+    expect(
+      row('10K')
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['–', '']);
+  });
+
+  it('shows a dash when there is no longest run', () => {
+    render(
+      <RecordsSummary
+        records={{ distances: records({}).distances }}
+        pending={false}
+        date="2026-12-15"
+      />,
+    );
+    expect(
+      row('Longest run')
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['–', '']);
+  });
+
+  it('waits while runs are read', () => {
+    render(<RecordsSummary records={records({})} pending date="2026-12-15" />);
+    expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('link', { name: 'All records' })).toBeTruthy();
+  });
+});

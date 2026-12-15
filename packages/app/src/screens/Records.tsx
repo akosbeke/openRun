@@ -1,0 +1,81 @@
+import type { FC } from 'react';
+import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
+import { formatDate, formatRaceTime } from '../lib/format';
+import { formatVolumeKm, recordName, runName } from '../lib/progressText';
+import { toHash } from '../lib/route';
+
+const NONE = '–';
+
+function RunCell({ run, date }: { run: RunSummary | undefined; date: IsoDate }) {
+  if (!run) return <td className="records-none">No run this long yet</td>;
+  return (
+    <td>
+      <a className="records-run" href={toHash({ name: 'run', id: run.id }, date)}>
+        <span>{runName(run)}</span>
+        <span className="records-date">{formatDate(run.date, 'short')}</span>
+      </a>
+    </td>
+  );
+}
+
+export const Records: FC<{
+  records: PersonalRecords<RunSummary>;
+  pending: boolean;
+  date: IsoDate;
+}> = ({ records, pending, date }) => {
+  const rows = [
+    ...records.distances.map(({ distanceM, best }) => ({
+      name: recordName(distanceM),
+      value: best ? formatRaceTime(best.timeS) : NONE,
+      run: best?.run,
+    })),
+    {
+      name: 'Longest run',
+      value: records.longest ? `${formatVolumeKm(records.longest.distanceM)} km` : NONE,
+      run: records.longest,
+    },
+  ];
+  return (
+    <div className="records-page">
+      <header className="workout-header">
+        <a className="workout-back" href={toHash({ name: 'activity' }, date)}>
+          Activity
+        </a>
+      </header>
+      <h1 className="title">Records</h1>
+      <p className="fitness-note">
+        Your fastest time over each distance, found inside any outdoor run, from openRun or another
+        app.
+      </p>
+      {pending ? (
+        <p className="body">Records show once every run has been read.</p>
+      ) : (
+        <>
+          <table className="records">
+            <thead>
+              <tr>
+                <th scope="col">Distance</th>
+                <th scope="col">Time</th>
+                <th scope="col">Run</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.name}>
+                  <th scope="row">{r.name}</th>
+                  <td className={r.run ? 'records-time' : 'records-time records-none'}>
+                    {r.value}
+                  </td>
+                  <RunCell run={r.run} date={date} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="fitness-note">
+            Treadmill runs don&apos;t count: their distance comes from your wrist.
+          </p>
+        </>
+      )}
+    </div>
+  );
+};

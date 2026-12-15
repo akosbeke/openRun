@@ -1,6 +1,14 @@
-import { periodVolume } from '@openrun/engine';
+import { RECORD_DISTANCES_M, periodVolume } from '@openrun/engine';
 import type { VolumePeriod, VolumeRun } from '@openrun/engine';
-import { bucketLabel, formatHours, formatVolumeKm, periodTitle, volumeLabel } from './progressText';
+import {
+  bucketLabel,
+  formatHours,
+  formatVolumeKm,
+  periodTitle,
+  recordName,
+  runName,
+  volumeLabel,
+} from './progressText';
 
 const run = (date: VolumeRun['date'], km: number): VolumeRun => ({
   date,
@@ -86,5 +94,40 @@ describe('volumeLabel', () => {
     expect(volumeLabel('week', volume([], 'week', '2026-12-15'))).toBe(
       'Kilometres per day, 14–20 Dec: no runs',
     );
+  });
+});
+
+describe('runName', () => {
+  const apple = { bundleId: 'com.apple.health.X', app: 'Workout' };
+  const runna = { bundleId: 'com.runna.app', app: 'Runna' };
+  const planned = { sessionName: 'Tempo 2-1-1', where: 'outdoors' as const, reps: [] };
+
+  it('uses the session name of a planned run', () => {
+    expect(runName({ source: runna, planned })).toBe('Tempo 2-1-1');
+  });
+
+  it('calls an unplanned Apple run Run', () => {
+    expect(runName({ source: apple })).toBe('Run');
+  });
+
+  it('names the app of an unplanned run from another app', () => {
+    expect(runName({ source: runna })).toBe('Run · Runna');
+  });
+});
+
+describe('recordName', () => {
+  it('names each record distance', () => {
+    expect(RECORD_DISTANCES_M.map(recordName)).toEqual([
+      '1K',
+      '1 mile',
+      '5K',
+      '10K',
+      'Half marathon',
+      'Marathon',
+    ]);
+  });
+
+  it('rejects a distance that is not a record distance', () => {
+    expect(() => recordName(3000)).toThrow();
   });
 });
