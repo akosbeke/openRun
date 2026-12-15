@@ -23,6 +23,16 @@ describe('trendPoints', () => {
     expect(b).toBeGreaterThan(c);
   });
 
+  it('keeps an entry dated after today at the right edge', () => {
+    const points = trendPoints(
+      [entry('2026-12-01', 3171), entry('2026-12-21', 3121)],
+      '2026-12-15',
+      300,
+      140,
+    );
+    expect(points.map((p) => p.x)).toEqual([0, 300]);
+  });
+
   it('returns no points for an empty log', () => {
     expect(trendPoints([], '2026-12-15', 300, 140)).toEqual([]);
   });

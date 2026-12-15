@@ -12,7 +12,8 @@ const PAD_S = 30;
 
 const tenKTime = (e: FitnessEntry): number => predictRaceTimeS(e.vdot, distanceMetres('10k'));
 
-// Step line of the estimated 10K, faster higher; x runs from the first entry to today
+// Step line of the estimated 10K, faster higher; x runs from the first entry to today, and an entry
+// after today (a plan that starts later) sits at the right edge
 export function trendPoints(
   log: readonly FitnessEntry[],
   today: IsoDate,
@@ -27,7 +28,7 @@ export function trendPoints(
   const slowest = Math.max(...times) + pad;
   const span = Math.max(daysBetween(first.date, today), 1);
   return log.map((e) => ({
-    x: (width * daysBetween(first.date, e.date)) / span,
+    x: Math.min((width * daysBetween(first.date, e.date)) / span, width),
     y: (height * (tenKTime(e) - fastest)) / (slowest - fastest),
   }));
 }
