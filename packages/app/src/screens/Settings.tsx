@@ -109,7 +109,7 @@ function WatchSetting({
       {row.kind === 'denied' && (
         <div className="settings-note">
           <p className="body">{WATCH_DENIED}</p>
-          <button type="button" className="today-link" onClick={onOpenSettings}>
+          <button type="button" className="settings-open-link" onClick={onOpenSettings}>
             Open Settings
           </button>
         </div>

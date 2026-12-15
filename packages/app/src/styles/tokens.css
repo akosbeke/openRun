@@ -34,6 +34,7 @@
   color-scheme: light;
 }
 
+/* The two dark token blocks below must stay in sync. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --paper: #14130f;
