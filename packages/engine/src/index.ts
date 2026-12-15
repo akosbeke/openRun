@@ -83,6 +83,7 @@ export { validateRequest } from './validate.js';
 export {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
+  MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
   STRENGTH_MINUTES,

@@ -9,6 +9,7 @@ import {
   raceEstimates,
 } from './fitnesslog.js';
 import { generatePlan } from './generate.js';
+import { MAX_FITNESS_ENTRIES, MAX_FITNESS_LABEL_LENGTH } from './tables.js';
 import type { FitnessEntry } from './fitnesslog.js';
 import type { PlanRequest, RaceResult } from './types.js';
 import { predictRaceTimeS } from './vdot.js';
@@ -67,7 +68,7 @@ describe('checkFitnessLog', () => {
       cause: { kind: 'change', label: 'Easier pace', changeId: 'c1' },
       basis: result,
     },
-    { date: '2026-11-20', vdot: 39, cause: { kind: 'raceResult' } },
+    { date: '2026-11-20', vdot: 39, cause: { kind: 'raceResult' }, basis: result },
   ];
   const first = (patch: Record<string, unknown>) => [{ ...log[0], ...patch }];
 
@@ -102,4 +103,30 @@ describe('checkFitnessLog', () => {
     rejects(first({ basis: { ...result, timeS: -1 } }), 'fitness[0].basis.timeS'));
   it('rejects an unknown key', () => rejects(first({ extra: 1 }), 'fitness[0].extra'));
   it('rejects seeded set to false', () => rejects(first({ seeded: false }), 'fitness[0].seeded'));
+  it('rejects dates out of order', () =>
+    rejects([log[1], { ...log[0], date: '2026-11-09' }], 'fitness[1].date'));
+  it('accepts entries on the same date', () => {
+    const sameDay = [log[0], { ...log[2], date: log[0]?.date }];
+    expect(checkFitnessLog(sameDay)).toHaveLength(2);
+  });
+  it('rejects a duplicate change id', () =>
+    rejects([log[1], { ...log[1], date: '2026-11-12' }], 'fitness[1].cause.changeId'));
+  it('rejects seeded on a cause other than plan', () =>
+    rejects([{ ...log[2], seeded: true }], 'fitness[0].seeded'));
+  it('rejects a race result without a basis', () =>
+    rejects([{ ...log[2], basis: undefined }], 'fitness[0].basis'));
+  it('rejects a change label that is too long', () =>
+    rejects(
+      first({
+        cause: { kind: 'change', label: 'x'.repeat(MAX_FITNESS_LABEL_LENGTH + 1), changeId: 'c1' },
+      }),
+      'fitness[0].cause.label',
+    ));
+  it('accepts a full log and rejects one entry more', () => {
+    const entry = log[0];
+    expect(checkFitnessLog(Array(MAX_FITNESS_ENTRIES).fill(entry))).toHaveLength(
+      MAX_FITNESS_ENTRIES,
+    );
+    rejects(Array(MAX_FITNESS_ENTRIES + 1).fill(entry), 'fitness');
+  });
 });
