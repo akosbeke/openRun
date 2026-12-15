@@ -28,8 +28,14 @@ final class HistoryTests: XCTestCase {
         allRecords.tap()
 
         XCTAssertTrue(web.staticTexts["Run · HealthSeeder"].waitForExistence(timeout: 10), "The 10K record does not name its run")
-        let time = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^5[45]:[0-9]{2}$"))
-        XCTAssertTrue(time.firstMatch.exists, "The 10K record has no time near 55:00")
+        // The web table exposes no row elements, so the time must share the row label's line
+        let row = web.staticTexts["10K"]
+        XCTAssertTrue(row.exists, "There is no 10K row")
+        let time = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^5[45]:[0-9]{2}$")).firstMatch
+        XCTAssertTrue(time.exists, "No record has a time near 55:00")
+        XCTAssertTrue(
+            time.frame.minY < row.frame.maxY && time.frame.maxY > row.frame.minY,
+            "The time near 55:00 is not in the 10K row")
         XCTAssertTrue(web.staticTexts["No run this long yet"].exists, "The half marathon row should have no run yet")
         screenshot("history-old-run-record")
     }
