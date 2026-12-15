@@ -108,3 +108,5 @@ export {
 } from './errors.js';
 export type * from './types.js';
 export { countedRuns } from './overlap.js';
+export { periodVolume, shiftPeriod } from './runvolume.js';
+export type { PeriodVolume, VolumeBucket, VolumePeriod, VolumeRun } from './runvolume.js';
