@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { EFFORT_NAMES } from '../lib/session';
-import type { ShapeBar } from '../lib/session';
+import type { ShapeBar } from '@openrun/engine';
 
 const HEIGHTS = { micro: 12, row: 20, hero: 64 } as const;
 const WIDTH = 300;
@@ -15,7 +15,7 @@ export function WorkoutShape({
   bars,
   size,
 }: {
-  bars: readonly ShapeBar[] | 'strength';
+  bars: readonly ShapeBar[] | 'strength' | 'unplanned';
   size: keyof typeof HEIGHTS;
 }) {
   const patternId = useId();
@@ -50,6 +50,22 @@ export function WorkoutShape({
           height={height / 2 - 1}
           fill={`url(#${patternId})`}
           stroke="var(--ink)"
+        />
+      </svg>
+    );
+  }
+
+  if (bars === 'unplanned') {
+    const barHeight = (height * 2) / 5;
+    return (
+      <svg {...common} aria-label="No planned session">
+        <rect
+          x={0}
+          y={height - barHeight}
+          width={WIDTH}
+          height={barHeight}
+          fill="var(--ink-3)"
+          opacity={0.5}
         />
       </svg>
     );

@@ -36,6 +36,7 @@ import type {
 import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
+import { shapeBars } from '../session';
 import { readSent } from '../watch/sync';
 import { loadImportState, pruneImportState } from './importState';
 import type { ImportState } from './importState';
@@ -80,6 +81,12 @@ function logOf(plan: Plan, sessionId: string): SessionLog {
   if (log === undefined) throw new ImportInvariantError(`No log for ${sessionId} after the import`);
   return log;
 }
+
+// The snapshot keeps the shape, so the run's row still shows it after the plan changes
+const snapshot = (plan: Plan, session: RunSession, log: SessionLog | undefined): RunPlanned => ({
+  ...plannedSnapshot(session, log),
+  shape: shapeBars(session, plan.profile),
+});
 
 const inRange = (v: number, range: { min: number; max: number }) =>
   v >= range.min && v <= range.max;
@@ -305,7 +312,7 @@ export async function importPass(
         throw new ImportInvariantError(`No run ${entry.plannedId} for an already logged run`);
       }
       const log = logFor(plan, session.id);
-      const kept = record(run, date, plannedSnapshot(session, log));
+      const kept = record(run, date, snapshot(plan, session, log));
       // A log written by hand, or before records, gets its run so the run can be opened
       if (kept && log?.status === 'done' && log.runId === undefined) {
         try {
@@ -326,7 +333,7 @@ export async function importPass(
       const { sessionId } = result;
       plan = result.plan;
       // A log carries a run id only when the run's record is kept
-      if (!record(run, date, plannedSnapshot(runAt(plan, sessionId), logOf(plan, sessionId)))) {
+      if (!record(run, date, snapshot(plan, runAt(plan, sessionId), logOf(plan, sessionId)))) {
         plan = unlinkRun(plan, run.workoutId);
       }
       if (result.movedFrom !== undefined && key === 'current') moved.push({ sessionId });
@@ -343,7 +350,7 @@ export async function importPass(
     } else if (result.kind === 'treadmill') {
       const session = runAt(plan, result.sessionId);
       // The speeds come later, when the runner enters them
-      record(run, date, { ...plannedSnapshot(session, undefined), where: 'treadmill' });
+      record(run, date, { ...snapshot(plan, session, undefined), where: 'treadmill' });
       const planned = plannedId(session);
       if (!treadmill.some((t) => t.plannedId === planned)) {
         treadmill.push({

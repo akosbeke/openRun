@@ -15,6 +15,7 @@ import type { IsoDate, Plan, RunSession, SessionLog, WatchWorkout, Weekday } fro
 import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
+import { shapeBars } from '../session';
 import { fixturePlans, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync } from '../watch/sync';
 import { saveImportState } from './importState';
@@ -943,7 +944,7 @@ describe('importPass run records', () => {
         elapsedS: 1600,
         effort: 6,
         steps,
-        planned: plannedSnapshot(first, log),
+        planned: { ...plannedSnapshot(first, log), shape: shapeBars(first, plan.profile) },
         track: measured.track,
       },
     ]);
@@ -965,6 +966,7 @@ describe('importPass run records', () => {
       sessionName: first.name,
       where: 'treadmill',
       reps: pacedReps(first).map((r) => ({ band: r.band })),
+      shape: shapeBars(first, plan.profile),
     });
   });
 
@@ -1114,7 +1116,10 @@ describe('importPass run records', () => {
     const t = setup(handLogged(plan, fastLog(first)));
     t.finds({ session: first, workoutId: 'w1' });
     const result = await t.pass();
-    expect(result.records[0]?.planned).toEqual(plannedSnapshot(first, fastLog(first)));
+    expect(result.records[0]?.planned).toEqual({
+      ...plannedSnapshot(first, fastLog(first)),
+      shape: shapeBars(first, plan.profile),
+    });
   });
 
   it('links an already logged run to its record', async () => {

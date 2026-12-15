@@ -457,10 +457,17 @@ export interface PlannedRep {
   readonly band: PacedRep['band'];
   readonly kph?: number; // absent until known (treadmill speeds not yet entered)
 }
+// One step of a workout shape: estimated seconds, effort, and whether it is a rest
+export interface ShapeBar {
+  readonly weight: number;
+  readonly effort: Effort;
+  readonly rest: boolean;
+}
 export interface RunPlanned {
   readonly sessionName: string;
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
+  readonly shape?: readonly ShapeBar[]; // absent on runs saved before shapes were kept
 }
 export interface RepResult {
   readonly band: PacedRep['band'];

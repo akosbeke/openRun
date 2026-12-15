@@ -79,7 +79,7 @@ export function oneOf<T extends string>(v: unknown, path: string, allowed: reado
   return v as T;
 }
 
-function bool(v: unknown, path: string): boolean {
+export function bool(v: unknown, path: string): boolean {
   if (typeof v !== 'boolean') fail(path, 'must be a boolean');
   return v;
 }

@@ -6,6 +6,7 @@ import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { RecordsSummary } from '../components/RecordsSummary';
 import { VolumeSection } from '../components/VolumeSection';
+import { WorkoutShape } from '../components/WorkoutShape';
 import type { ProgressView } from '../components/VolumeSection';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { formatHours, formatVolumeKm } from '../lib/progressText';
@@ -18,6 +19,7 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
   return (
     <li>
       <a className="activity-row" href={toHash({ name: 'run', id: run.id }, date)}>
+        <WorkoutShape bars={run.planned?.shape ?? 'unplanned'} size="row" />
         <span className="activity-main">
           <span className="activity-name">{run.planned?.sessionName ?? 'Run'}</span>
           <span className="activity-date">
