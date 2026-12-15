@@ -499,6 +499,8 @@ export const MAX_RUN_ID_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 100;
 // Distances (m) a run's best effort is kept for: 1 km, 1 mile, 5 km, 10 km, half, marathon
 export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 10000, 21097.5, 42195];
+// Men's world-record times (s), same order: a best faster than this is a glitch, not a record
+export const RECORD_FLOOR_S: readonly number[] = [131, 223, 755, 1571, 3402, 7235];
 export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
 // A recorded paced step may miss its time or distance goal by this fraction
 export const RECORDED_GOAL_TOLERANCE = 0.1;

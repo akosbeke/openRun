@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>openRun · Fitness trend</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1C1B18}a:hover{color:#5F5B53}
+.log{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.log th,.log td{border-top:1px solid #E3DED4;padding:10px 0;font-weight:400;vertical-align:top}
+.log tbody tr:last-child th,.log tbody tr:last-child td{border-bottom:1px solid #E3DED4}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F5F2EC; color: #1C1B18; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <div style="padding: 12px 8px 0">
+    <a href="Progress.dc.html" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px 0 4px; text-decoration: none; font-size: 15px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C1B18" stroke-width="1.75" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Activity</a>
+  </div>
+
+  <div style="padding: 4px 20px 0">
+    <h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">Fitness</h1>
+  </div>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column">
+    <div style="font-size: 20px; font-weight: 600; padding-bottom: 8px">If you raced today</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #E3DED4; padding-top: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F5B53">5K</span><span style="font: 500 16px 'IBM Plex Mono', monospace">25:04</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F5B53">10K</span><span style="font: 500 16px 'IBM Plex Mono', monospace">52:01</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F5B53">Half</span><span style="font: 500 16px 'IBM Plex Mono', monospace">1:55:20</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F5B53">Marathon</span><span style="font: 500 16px 'IBM Plex Mono', monospace">3:58:29</span></div>
+    </div>
+    <p style="margin: 10px 0 0; font-size: 13px; line-height: 18px; color: #5F5B53">From the fitness your plan's paces use. Effort and weather on the day still decide the real time.</p>
+  </div>
+
+  <div style="padding: 28px 20px 0; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 20px; font-weight: 600">Estimated 10K</span><span style="font-size: 13px; color: #5F5B53">2:59 faster since 22 Sep</span></div>
+    <svg width="350" height="190" viewBox="0 0 350 190" fill="none" role="img" aria-label="Estimated 10K over time: 55:00 from 22 September, 52:51 from 14 November after a time trial, 52:01 from 1 December after an accepted pace suggestion">
+      <path d="M0 10H300M0 66H300M0 122H300" stroke="#E3DED4" stroke-width="1"/>
+      <path d="M0 150H300" stroke="#C9C3B8" stroke-width="1"/>
+      <text x="306" y="14" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">51:00</text>
+      <text x="306" y="70" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">53:00</text>
+      <text x="306" y="126" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">55:00</text>
+      <path d="M0 122H189V62H250V38H300" stroke="#1C1B18" stroke-width="2"/>
+      <circle cx="0" cy="122" r="3.5" fill="#1C1B18"/>
+      <circle cx="189" cy="62" r="3.5" fill="#1C1B18"/>
+      <circle cx="250" cy="38" r="3.5" fill="#1C1B18"/>
+      <text x="0" y="170" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">22 Sep</text>
+      <text x="189" y="170" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">14 Nov</text>
+      <text x="300" y="170" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="#5F5B53">Today</text>
+      <text x="0" y="186" font-family="Inter, sans-serif" font-size="11" fill="#5F5B53">Faster is higher</text>
+    </svg>
+  </div>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column">
+    <div style="font-size: 20px; font-weight: 600; padding-bottom: 8px">What changed it</div>
+    <table class="log" style="width: 100%; font-size: 15px">
+      <tbody>
+        <tr>
+          <th scope="row" style="width: 22%; text-align: left; font-size: 13px; color: #5F5B53">1 Dec</th>
+          <td style="width: 56%"><div style="display: flex; flex-direction: column; gap: 2px"><span>Pace suggestion accepted</span><span style="font-size: 13px; color: #5F5B53">Your last 4 workouts ran faster than planned</span></div></td>
+          <td style="width: 22%; text-align: right; font: 500 15px 'IBM Plex Mono', monospace">52:01</td>
+        </tr>
+        <tr>
+          <th scope="row" style="text-align: left; font-size: 13px; color: #5F5B53">14 Nov</th>
+          <td><div style="display: flex; flex-direction: column; gap: 2px"><span>Time trial</span><span style="font-size: 13px; color: #5F5B53">10K in 52:51</span></div></td>
+          <td style="text-align: right; font: 500 15px 'IBM Plex Mono', monospace">52:51</td>
+        </tr>
+        <tr>
+          <th scope="row" style="text-align: left; font-size: 13px; color: #5F5B53">22 Sep</th>
+          <td><div style="display: flex; flex-direction: column; gap: 2px"><span>Plan set up</span><span style="font-size: 13px; color: #5F5B53">From a 10K in 55:00 you entered</span></div></td>
+          <td style="text-align: right; font: 500 15px 'IBM Plex Mono', monospace">55:00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
