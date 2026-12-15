@@ -35,8 +35,37 @@ function fastest(pts: readonly TrackPoint[], distanceM: number): number | undefi
   return Number.isFinite(best) ? best : undefined;
 }
 
+// A stretch more than GLITCH_RATIO times faster than the run's typical moving speed is a GPS jump
+// or distance held over a pause. The floor keeps strides and reps in a run/walk.
+const GLITCH_RATIO = 3;
+const GLITCH_FLOOR_MPS = 2;
+
+function median(xs: number[]): number {
+  const s = xs.sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
+}
+
+// Brings each glitch down to the run's typical speed, shortening the rest of the track to match
+function withoutGlitches(pts: readonly TrackPoint[]): TrackPoint[] {
+  const speeds = pts.slice(1).flatMap((b, k) => {
+    const a = pts[k] as TrackPoint;
+    return b.t > a.t && b.d > a.d ? [(b.d - a.d) / (b.t - a.t)] : [];
+  });
+  if (speeds.length === 0) return [...pts];
+  const typical = Math.max(median(speeds), GLITCH_FLOOR_MPS);
+  let removed = 0;
+  return pts.map((b, k) => {
+    const a = pts[k - 1];
+    if (a && b.d - a.d > GLITCH_RATIO * typical * (b.t - a.t)) {
+      removed += b.d - a.d - typical * (b.t - a.t);
+    }
+    return removed > 0 ? { ...b, d: b.d - removed } : b;
+  });
+}
+
 export function bestEfforts(track: readonly TrackPoint[]): BestEffort[] {
-  const pts: TrackPoint[] = [{ t: 0, d: 0 }, ...track];
+  const pts = withoutGlitches([{ t: 0, d: 0 }, ...track]);
   return RECORD_DISTANCES_M.flatMap((distanceM) => {
     const timeS = fastest(pts, distanceM);
     // A distance covered in no time is a broken track, not a best
