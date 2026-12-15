@@ -15,6 +15,13 @@ export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
 export {
+  ESTIMATE_DISTANCES_M,
+  checkFitnessLog,
+  fitnessEntry,
+  raceEstimates,
+} from './fitnesslog.js';
+export type { FitnessCause, FitnessEntry, RaceEstimate } from './fitnesslog.js';
+export {
   checkHrSetting,
   hrZones,
   resolveZones,
