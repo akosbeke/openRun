@@ -1,5 +1,5 @@
 import { InvalidRequestError, checkFitnessLog, fitnessEntry } from '@openrun/engine';
-import type { FitnessCause, FitnessEntry, IsoDate, Plan } from '@openrun/engine';
+import type { FitnessCause, FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
 import type { ChainState, PlanStorage } from './planStore';
 
@@ -20,7 +20,9 @@ export function loadFitnessLog(storage: PlanStorage): FitnessEntry[] | undefined
   } catch (e) {
     if (!(e instanceof InvalidRequestError || e instanceof SyntaxError)) throw e;
     console.warn(`Ignoring the saved fitness log: ${e.message}`);
-    storage.setItem(FITNESS_REJECTED_KEY, stored);
+    if (!storage.setItem(FITNESS_REJECTED_KEY, stored)) {
+      console.warn('The unreadable fitness log could not be kept');
+    }
     return undefined;
   }
 }
@@ -65,6 +67,13 @@ function undoneIds(before: ChainState | undefined, after: ChainState): string[] 
   return was.slice(0, dropped).map((e) => e.id);
 }
 
+const sameResult = (a: RaceResult, b: RaceResult | undefined) =>
+  b !== undefined &&
+  a.distanceM === b.distanceM &&
+  a.timeS === b.timeS &&
+  a.date === b.date &&
+  a.source === b.source;
+
 function causeOf(before: ChainState | undefined, after: ChainState): FitnessCause {
   const planKind = after.current.plan.request.kind;
   if (before === undefined || before.currentId !== after.currentId) {
@@ -74,10 +83,7 @@ function causeOf(before: ChainState | undefined, after: ChainState): FitnessCaus
   if (head && !before.current.history.some((e) => e.id === head.id)) {
     return { kind: 'change', label: head.label, changeId: head.id };
   }
-  if (
-    after.raceResult !== undefined &&
-    JSON.stringify(after.raceResult) !== JSON.stringify(before.raceResult)
-  ) {
+  if (after.raceResult !== undefined && !sameResult(after.raceResult, before.raceResult)) {
     return { kind: 'raceResult' };
   }
   return { kind: 'plan', planKind };

@@ -1,4 +1,4 @@
-import { recalibrate } from '@openrun/engine';
+import { moveSession, recalibrate } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, raceChain } from '../test/plans';
@@ -8,6 +8,7 @@ import {
   FITNESS_REJECTED_KEY,
   loadFitnessLog,
   nextFitnessLog,
+  saveFitnessLog,
   seedFitnessLog,
 } from './fitnessLog';
 import { applyProposal, newChainState, undoTo } from './planStore';
@@ -65,7 +66,18 @@ describe('nextFitnessLog', () => {
   it('adds nothing when the VDOT is unchanged', () => {
     const before = newChainState(benchmark);
     const log = seedOf(benchmark);
-    const moved = { ...before, current: { ...before.current, plan: { ...benchmark } } };
+    const run = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date > today);
+    const taken = new Set(benchmark.weeks.flatMap((w) => w.sessions.map((s) => s.date)));
+    const free = [1, 2, 3, 4, 5, 6]
+      .map((n) => new Date(Date.parse(`${run?.date}T00:00:00Z`) + n * 86_400_000))
+      .map((d) => d.toISOString().slice(0, 10) as IsoDate)
+      .find((d) => !taken.has(d));
+    if (run === undefined || free === undefined) throw new Error('no run to move');
+    const proposal = moveSession(benchmark, run.id, free);
+    const moved = { ...before, current: applyProposal(before.current, proposal, 'Move', NOW) };
+    expect(moved.current.history).toHaveLength(1);
     expect(nextFitnessLog(log, before, moved, today)).toEqual(log);
     const nudged: Plan = {
       ...benchmark,
@@ -144,7 +156,7 @@ describe('seedFitnessLog', () => {
 
   it('dates an entry at the later of the plan start and its basis result', () => {
     const [byStart] = seedFitnessLog([], benchmark);
-    expect(byStart?.date).toBe('2026-11-23');
+    expect(byStart?.date).toBe(benchmark.request.startDate);
     const result: RaceResult = { distanceM: 10000, timeS: 3121, date: today };
     const refit = recalibrate(benchmark, result, today).proposed;
     const [byResult] = seedFitnessLog([], refit);
@@ -169,9 +181,17 @@ describe('loadFitnessLog', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('warns when the unreadable log cannot be copied aside', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = { ...memoryStorage({ [FITNESS_KEY]: '{"x":1}' }), setItem: () => false };
+    expect(loadFitnessLog(storage)).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not be kept'));
+  });
+
   it('reads back a saved log', () => {
     const log: FitnessEntry[] = seedOf(benchmark);
-    const storage = memoryStorage({ [FITNESS_KEY]: JSON.stringify(log) });
+    const storage = memoryStorage();
+    expect(saveFitnessLog(storage, log)).toBe(true);
     expect(loadFitnessLog(storage)).toEqual(log);
   });
 });
