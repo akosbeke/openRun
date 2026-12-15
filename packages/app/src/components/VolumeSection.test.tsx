@@ -1,0 +1,102 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { shiftPeriod } from '@openrun/engine';
+import type { VolumeRun } from '@openrun/engine';
+import { VolumeSection } from './VolumeSection';
+import type { ProgressView } from './VolumeSection';
+
+const today = '2026-12-15';
+
+const runs: VolumeRun[] = [
+  { date: '2026-12-02', distanceM: 10000, movingS: 3600 },
+  { date: '2026-12-04', distanceM: 8200, movingS: 3000 },
+  { date: '2026-12-07', distanceM: 10000, movingS: 3600 },
+  { date: '2026-12-09', distanceM: 8000, movingS: 2900 },
+  { date: '2026-12-10', distanceM: 8300, movingS: 3000 },
+  { date: '2026-12-13', distanceM: 8000, movingS: 3220 },
+];
+
+function setup(view: ProgressView, list: readonly VolumeRun[] = runs) {
+  const onView = vi.fn();
+  const utils = render(<VolumeSection runs={list} view={view} today={today} onView={onView} />);
+  return { onView, ...utils };
+}
+
+const stat = (label: string) => screen.getByText(label).parentElement?.textContent;
+
+describe('VolumeSection', () => {
+  it('starts on the month', () => {
+    setup({ period: 'month', anchor: today });
+    expect(screen.getByRole('button', { name: 'M' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('December 2026')).toBeTruthy();
+    expect(stat('Distance')).toContain('52.5 km');
+    expect(stat('Time')).toContain('5:22 h');
+    expect(stat('Runs')).toContain('6');
+  });
+
+  it('switches period keeping the anchor', () => {
+    const { onView } = setup({ period: 'month', anchor: today });
+    fireEvent.click(screen.getByRole('button', { name: 'W' }));
+    expect(onView).toHaveBeenCalledWith({ period: 'week', anchor: today });
+  });
+
+  it('steps back and forward', () => {
+    const view: ProgressView = { period: 'month', anchor: '2026-11-10' };
+    const { onView } = setup(view, [{ date: '2026-09-01', distanceM: 5000, movingS: 1500 }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', view.anchor, -1),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', view.anchor, 1),
+    });
+  });
+
+  it('disables Next in the period containing today and Previous in the first run period', () => {
+    setup({ period: 'month', anchor: today });
+    expect(screen.getByRole('button', { name: 'Next period' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Previous period' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  it('disables Previous without runs', () => {
+    setup({ period: 'month', anchor: '2026-11-10' }, []);
+    expect(screen.getByRole('button', { name: 'Previous period' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  it('hides the stepper buttons in All', () => {
+    setup({ period: 'all', anchor: today });
+    expect(screen.queryByRole('button', { name: 'Previous period' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next period' })).toBeNull();
+  });
+
+  it('draws no bar for future buckets and no values in Y', () => {
+    const { container, rerender } = setup({ period: 'month', anchor: today });
+    expect(container.querySelector('[data-bar="2026-12-14"]')).toBeTruthy();
+    expect(container.querySelector('[data-bar="2026-12-21"]')).toBeNull();
+    expect(container.querySelector('[data-bar="2026-12-28"]')).toBeNull();
+    expect(container.querySelectorAll('.volume-value').length).toBeGreaterThan(0);
+    rerender(
+      <VolumeSection
+        runs={runs}
+        view={{ period: 'year', anchor: today }}
+        today={today}
+        onView={() => {}}
+      />,
+    );
+    expect(container.querySelectorAll('.volume-bar').length).toBe(12);
+    expect(container.querySelectorAll('.volume-value').length).toBe(0);
+  });
+
+  it('labels the chart', () => {
+    setup({ period: 'month', anchor: today });
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+      'Kilometres per week, December 2026: week of 1 Dec 18.2, week of 7 Dec 34.3',
+    );
+  });
+});
