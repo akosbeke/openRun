@@ -105,3 +105,12 @@ export interface RunImportPlugin {
 }
 
 export const RunImport = registerPlugin<RunImportPlugin>('RunImport');
+
+export type Theme = 'system' | 'light' | 'dark';
+export interface AppSettingsPlugin {
+  setTheme(options: { theme: Theme }): Promise<void>;
+  // Opens openRun's page in the iOS Settings app
+  openSettings(): Promise<void>;
+}
+
+export const AppSettings = registerPlugin<AppSettingsPlugin>('AppSettings');

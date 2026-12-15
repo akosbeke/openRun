@@ -9,10 +9,11 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 it('registers RunImport next to WatchScheduler', async () => {
-  const { WatchScheduler, RunImport } = await import('./index');
+  const { WatchScheduler, RunImport, AppSettings } = await import('./index');
   expect(WatchScheduler).toBeDefined();
   expect(RunImport).toBeDefined();
-  expect(registered).toEqual(['WatchScheduler', 'RunImport']);
+  expect(AppSettings).toBeDefined();
+  expect(registered).toEqual(['WatchScheduler', 'RunImport', 'AppSettings']);
 });
 
 it('describes a Workout-app run without a plan id, with its track', () => {
