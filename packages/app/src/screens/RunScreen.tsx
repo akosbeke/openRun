@@ -152,6 +152,7 @@ export function RunScreen({
   track,
   zones,
   date,
+  back,
   plan,
   onDelete,
 }: {
@@ -159,6 +160,7 @@ export function RunScreen({
   track: TrackState;
   zones: ResolvedZones | undefined;
   date: IsoDate;
+  back: { label: string; href: string };
   plan?: Plan;
   // Reports whether the run was deleted
   onDelete: () => Promise<boolean>;
@@ -174,8 +176,8 @@ export function RunScreen({
   return (
     <div className="workout run">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'activity' }, date)}>
-          Activity
+        <a className="workout-back" href={back.href}>
+          {back.label}
         </a>
       </header>
       <div className="run-head">
@@ -223,6 +225,7 @@ export function RunScreen({
 export function RunRoute({
   run,
   date,
+  back,
   ...rest
 }: Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & { run: RunSummary | undefined }) {
   const track = useRunTrack(run);
@@ -230,11 +233,11 @@ export function RunRoute({
     return (
       <div className="workout">
         <p className="body">This run is no longer here.</p>
-        <a className="today-link" href={toHash({ name: 'activity' }, date)}>
-          Activity
+        <a className="today-link" href={back.href}>
+          {back.label}
         </a>
       </div>
     );
   }
-  return <RunScreen run={run} track={track} date={date} {...rest} />;
+  return <RunScreen run={run} track={track} date={date} back={back} {...rest} />;
 }

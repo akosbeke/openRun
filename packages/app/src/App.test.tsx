@@ -1926,6 +1926,46 @@ describe('App run screen', () => {
     );
   });
 
+  const first = (links: HTMLElement[]) => {
+    const [link] = links;
+    if (!link) throw new Error('no link');
+    return link;
+  };
+  const runBack = () => first(within(screen.getByRole('main')).getAllByRole('link'));
+
+  it('goes back to Records from a run opened there', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    expect(runBack().textContent).toBe('Records');
+    expect(runBack().getAttribute('href')).toBe('#/records?date=2026-12-11');
+  });
+
+  it('keeps Records as the way back after visiting Zones', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Run' }));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    expect(runBack().textContent).toBe('Records');
+  });
+
+  it('goes back to Activity from a run opened by a direct link', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    expect(runBack().textContent).toBe('Activity');
+    expect(runBack().getAttribute('href')).toBe('#/activity?date=2026-12-11');
+  });
+
   it('deletes a run, unlinks its log and returns to Activity', async () => {
     saveChain(writeStorage, newChainState(linkedPlan()));
     storeRun(record(true));

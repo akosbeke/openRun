@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { toHash } from '../lib/route';
 import runFixture from '../test/fixtures/run.json';
 import { fixturePlans } from '../test/plans';
-import { RunScreen } from './RunScreen';
+import { RunRoute, RunScreen } from './RunScreen';
 import type { TrackState } from '../lib/useRunTrack';
 
 const tempo = runFixture as RunRecord;
@@ -17,6 +17,9 @@ const ZONES: ResolvedZones = {
   limitsFrom: 'max',
 };
 
+const ACTIVITY = { label: 'Activity', href: toHash({ name: 'activity' }, DATE) };
+const RECORDS = { label: 'Records', href: '#/records?date=2026-12-15' };
+
 const show = (
   run: RunRecord = tempo,
   {
@@ -24,11 +27,13 @@ const show = (
     plan,
     onDelete = vi.fn(async () => true),
     track = { kind: 'ready', track: run.track },
+    back = ACTIVITY,
   }: {
     zones?: ResolvedZones | null;
     plan?: Plan;
     onDelete?: () => Promise<boolean>;
     track?: TrackState;
+    back?: { label: string; href: string };
   } = {},
 ) =>
   render(
@@ -37,6 +42,7 @@ const show = (
       track={track}
       zones={zones ?? undefined}
       date={DATE}
+      back={back}
       onDelete={onDelete}
       {...(plan !== undefined && { plan })}
     />,
@@ -69,6 +75,20 @@ describe('RunScreen', () => {
     expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
       toHash({ name: 'activity' }, DATE),
     );
+  });
+
+  it('links back to the given screen', () => {
+    show(tempo, { back: RECORDS });
+    expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(RECORDS.href);
+    expect(screen.queryByRole('link', { name: 'Activity' })).toBeNull();
+  });
+
+  it('links back to the given screen when the run is no longer here', () => {
+    render(
+      <RunRoute run={undefined} zones={ZONES} date={DATE} back={RECORDS} onDelete={vi.fn()} />,
+    );
+    expect(screen.getByText('This run is no longer here.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(RECORDS.href);
   });
 
   it('calls a run without a snapshot Run and shows no planned line or reps', () => {
@@ -296,6 +316,7 @@ describe('RunScreen', () => {
         track={{ kind: 'ready', track: tempo.track }}
         zones={ZONES}
         date={DATE}
+        back={ACTIVITY}
         onDelete={async () => true}
       />,
     );
