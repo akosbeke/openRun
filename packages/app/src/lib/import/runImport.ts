@@ -2,6 +2,7 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   InvalidRequestError,
+  MAX_SOURCE_LENGTH,
   chainEnd,
   checkRunRecord,
   countsForPaceCheck,
@@ -124,9 +125,10 @@ export function recordOf(
 ): RunRecord | undefined {
   const core = {
     id: run.workoutId,
+    // Clipped so a long source cannot lose the run
     source: {
-      bundleId: run.source.bundleId,
-      app: sourceApp(run.source.bundleId, run.source.name),
+      bundleId: run.source.bundleId.slice(0, MAX_SOURCE_LENGTH),
+      app: sourceApp(run.source.bundleId, run.source.name).slice(0, MAX_SOURCE_LENGTH),
     },
     start: run.start,
     end: run.end,
@@ -218,10 +220,12 @@ export async function importPass(
   const logged: string[] = [];
   let waiting = false;
 
+  const recordOnly = options.recordOnly === true;
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
   for (const { workoutId, end } of unreadable) {
     console.warn(`Giving up on the workout ${workoutId}: its plan stayed unreadable`);
     handledWorkoutIds.push(workoutId);
+    if (recordOnly) continue;
     const ended = Date.parse(end);
     unlogged.push({ workoutId, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) });
   }
@@ -230,12 +234,14 @@ export async function importPass(
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
-      if (run.planId !== undefined) unlogged.push({ workoutId: run.workoutId, date: today });
+      if (run.planId !== undefined && !recordOnly) {
+        unlogged.push({ workoutId: run.workoutId, date: today });
+      }
       continue;
     }
     const date = localToday(new Date(run.end));
     // A run started in the Workout app has no planned session to log
-    if (run.planId === undefined || options.recordOnly === true) {
+    if (run.planId === undefined || recordOnly) {
       handledWorkoutIds.push(run.workoutId);
       record(run, date);
       continue;
@@ -351,7 +357,8 @@ export async function importPass(
 
   const treadmillIds = treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId]));
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
-  if (workoutIds.length > 0) {
+  // Record-only mode changes no log
+  if (workoutIds.length > 0 && !recordOnly) {
     const { efforts } = await deps.plugin.efforts({ workoutIds });
     const ratingOf = (workoutId: string | undefined) =>
       effortOf(efforts.find((e) => e.workoutId === workoutId)?.effort);

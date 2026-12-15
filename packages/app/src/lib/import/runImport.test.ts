@@ -1012,6 +1012,37 @@ describe('importPass run records', () => {
     expect(result.handledWorkoutIds).toEqual(['w1']);
   });
 
+  it('clips a source longer than the record allows', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), {
+      source: { bundleId: `org.example.${'b'.repeat(150)}`, name: 'a'.repeat(150) },
+    });
+    const result = await t.pass();
+    expect(result.records[0]?.source).toEqual({
+      bundleId: `org.example.${'b'.repeat(150)}`.slice(0, 100),
+      app: 'a'.repeat(100),
+    });
+  });
+
+  it('changes no plan and raises no notice in record-only mode', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    await t.pass();
+    expect(t.state?.fromWatch).toHaveLength(1);
+    const start = t.plan;
+    // A rating for the run logged earlier, a workout the watch gave up on and one whose end is
+    // not a date
+    t.ratings.set('w1', 7);
+    t.finds({ session: second, workoutId: 'w2', end: 'not a date' });
+    t.givesUpOn({ workoutId: 'w3', end: endOn(first.date) });
+    const result = await t.pass({ recordOnly: true });
+    warn.mockRestore();
+    expect(result.plan).toBe(start);
+    expect(result.notices).toEqual([]);
+    expect(result.handledWorkoutIds.sort()).toEqual(['w2', 'w3']);
+  });
+
   it("makes a record for a run it couldn't log", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setup();

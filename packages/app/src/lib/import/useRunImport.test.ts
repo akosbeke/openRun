@@ -137,6 +137,13 @@ describe('useRunImport', () => {
     );
   });
 
+  it('passes record-only mode to the import', async () => {
+    runs.recordOnly = true;
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+  });
+
   it('marks runs handled only after saving', async () => {
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());

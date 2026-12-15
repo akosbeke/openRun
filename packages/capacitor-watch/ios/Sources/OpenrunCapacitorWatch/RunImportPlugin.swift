@@ -226,7 +226,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func historyCount(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
-            let before = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
+            // Whole seconds, so the ISO string returned is exactly the instant counted from
+            let window = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
+            let before = Date(timeIntervalSinceReferenceDate: window.timeIntervalSinceReferenceDate.rounded(.down))
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
                 HKQuery.predicateForSamples(withStart: nil, end: before, options: .strictEndDate)
