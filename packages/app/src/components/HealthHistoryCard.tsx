@@ -4,7 +4,7 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' 
 
 export const HealthHistoryCard: FC<
   | { kind: 'ask'; onAsk: () => void }
-  | { kind: 'reading'; read: number; total: number; at?: string }
+  | { kind: 'reading'; read?: number; total?: number; at?: string }
   | { kind: 'noneFound' }
   | { kind: 'failed' }
 > = (props) => {
@@ -24,26 +24,30 @@ export const HealthHistoryCard: FC<
         </section>
       );
     case 'reading': {
+      // Counts are absent until the first page is read
       const { total, at } = props;
-      const read = Math.min(props.read, total);
-      const share = total === 0 ? 0 : Math.round((read / total) * 100);
+      const read =
+        props.read === undefined || total === undefined ? undefined : Math.min(props.read, total);
+      const share = read === undefined || !total ? 0 : Math.round((read / total) * 100);
       return (
-        <section role="status" className="history-card">
+        <section className="history-card">
           <div className="history-card-head">
-            <span className="history-card-title">Reading your runs from Apple Health</span>
-            <span className="history-card-count">
-              {read}/{total}
+            <span role="status" className="history-card-title">
+              Reading your runs from Apple Health
             </span>
+            {read !== undefined && (
+              <span className="history-card-count">
+                {read}/{total}
+              </span>
+            )}
           </div>
           <div className="history-card-bar">
             <div className="history-card-fill" style={{ width: `${share}%` }} />
           </div>
-          {at !== undefined && (
-            <p className="history-card-note">
-              Now at {MONTH.format(new Date(at))}. Runs fill in as they&apos;re read; you can keep
-              using openRun.
-            </p>
-          )}
+          <p className="history-card-note">
+            {at !== undefined && `Now at ${MONTH.format(new Date(at))}. `}
+            Runs fill in as they&apos;re read; you can keep using openRun.
+          </p>
         </section>
       );
     }

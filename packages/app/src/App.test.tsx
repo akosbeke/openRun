@@ -59,6 +59,7 @@ const runImport = vi.hoisted(() => ({
   requestHistoryAuthorization: vi.fn(),
   historyCount: vi.fn(),
   historyRuns: vi.fn(),
+  requestAuthorization: vi.fn(),
 }));
 vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin, RunImport: runImport }));
 const native = vi.hoisted(() => ({ on: false }));
@@ -2276,8 +2277,42 @@ describe('App Health history', () => {
     storeBackfill({ total: 262, read: 118, at: '2025-05-20T07:00:00.000Z', done: false });
     runImport.historyRuns.mockReturnValue(new Promise(() => undefined));
     render(<App />);
-    const status = await screen.findByText(READING);
-    expect(status.closest('[role="status"]')?.textContent).toContain('118/262');
+    expect(await screen.findByText(READING)).toBeTruthy();
+    expect(screen.getByText('118/262')).toBeTruthy();
+  });
+
+  it('shows reading as soon as Health access is asked, before any page is read', async () => {
+    onPhone(false);
+    runImport.requestHistoryAuthorization.mockResolvedValue({
+      available: true,
+      asked: true,
+      historyAsked: true,
+    });
+    runImport.historyCount.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read my runs' }));
+    expect(await screen.findByText(READING)).toBeTruthy();
+    expect(
+      screen.getByText("Runs fill in as they're read; you can keep using openRun."),
+    ).toBeTruthy();
+  });
+
+  it('reads past runs once the watch sheet has asked Health', async () => {
+    onPhone(false);
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    watchPlugin.requestAuthorization.mockResolvedValue({
+      supported: true,
+      authorization: 'authorized',
+    });
+    runImport.requestAuthorization.mockImplementation(async () => {
+      runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+      return { available: true, asked: true, historyAsked: true };
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(runImport.historyCount).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: ASK })).toBeNull();
   });
 
   it('says no runs were found when Health has none and none are stored', async () => {

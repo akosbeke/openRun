@@ -9,22 +9,38 @@ const accessOf = ({ available, historyAsked }: RunImportStatus): HistoryAccess =
   !available ? 'unavailable' : historyAsked ? 'asked' : 'notAsked';
 
 // Whether the Health read access Progress needs was asked; undefined while it is read
-export function useHealthHistory(): { access: HistoryAccess | undefined; ask(): Promise<void> } {
+export function useHealthHistory(): {
+  access: HistoryAccess | undefined;
+  ask(): Promise<void>;
+  refresh(): Promise<void>;
+} {
   const native = Capacitor.isNativePlatform();
   const [access, setAccess] = useState<HistoryAccess | undefined>(
     native ? undefined : 'unavailable',
   );
 
+  const refresh = useCallback(
+    () =>
+      RunImport.status().then(
+        (status) => setAccess(accessOf(status)),
+        (e: unknown) => {
+          console.error('Could not read the Health history permission', e);
+          setAccess('unavailable');
+        },
+      ),
+    [],
+  );
+
+  // Read again on resume: the access may have been asked elsewhere, as by the watch sheet
   useEffect(() => {
     if (!native) return;
-    RunImport.status().then(
-      (status) => setAccess(accessOf(status)),
-      (e: unknown) => {
-        console.error('Could not read the Health history permission', e);
-        setAccess('unavailable');
-      },
-    );
-  }, [native]);
+    void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [native, refresh]);
 
   // Asks only to read workouts, distance and heart rate, then turns reading runs on, also with
   // the watch loop off
@@ -38,5 +54,5 @@ export function useHealthHistory(): { access: HistoryAccess | undefined; ask(): 
     }
   }, []);
 
-  return { access, ask };
+  return { access, ask, refresh };
 }

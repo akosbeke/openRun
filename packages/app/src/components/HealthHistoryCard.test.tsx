@@ -20,9 +20,8 @@ describe('HealthHistoryCard', () => {
     const { container } = render(
       <HealthHistoryCard kind="reading" read={118} total={262} at="2025-05-20T07:00:00Z" />,
     );
-    const status = screen.getByRole('status');
-    expect(status.textContent).toContain('Reading your runs from Apple Health');
-    expect(status.textContent).toContain('118/262');
+    expect(screen.getByRole('status').textContent).toBe('Reading your runs from Apple Health');
+    expect(screen.getByText('118/262')).toBeTruthy();
     expect(
       screen.getByText(
         "Now at May 2025. Runs fill in as they're read; you can keep using openRun.",
@@ -34,8 +33,19 @@ describe('HealthHistoryCard', () => {
 
   it('never counts more runs read than there are', () => {
     const { container } = render(<HealthHistoryCard kind="reading" read={270} total={262} />);
-    expect(screen.getByRole('status').textContent).toContain('262/262');
+    expect(screen.getByText('262/262')).toBeTruthy();
     expect(container.querySelector<HTMLElement>('.history-card-fill')?.style.width).toBe('100%');
+    expect(screen.queryByText(/Now at/)).toBeNull();
+  });
+
+  it('shows reading without counts before the first page is read', () => {
+    const { container } = render(<HealthHistoryCard kind="reading" />);
+    expect(screen.getByRole('status').textContent).toBe('Reading your runs from Apple Health');
+    expect(container.querySelector('.history-card-count')).toBeNull();
+    expect(container.querySelector<HTMLElement>('.history-card-fill')?.style.width).toBe('0%');
+    expect(
+      screen.getByText("Runs fill in as they're read; you can keep using openRun."),
+    ).toBeTruthy();
     expect(screen.queryByText(/Now at/)).toBeNull();
   });
 

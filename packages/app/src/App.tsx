@@ -354,7 +354,7 @@ export function App() {
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
   };
-  const { access: historyAccess, ask: askHistory } = useHealthHistory();
+  const { access: historyAccess, ask: askHistory, refresh: refreshHistory } = useHealthHistory();
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
   // are still recorded for Progress, without logging them in the plan
   const {
@@ -404,7 +404,7 @@ export function App() {
     if (historyAccess !== 'asked') return undefined;
     if (backfill.failed) return { kind: 'failed' };
     const { progress, done } = backfill;
-    if (!done) return progress && { kind: 'reading', ...progress };
+    if (!done) return { kind: 'reading', ...progress };
     return progress?.total === 0 && runs.length === 0 && dropped === 0
       ? { kind: 'noneFound' }
       : undefined;
@@ -799,7 +799,11 @@ export function App() {
       </main>
       {route.name !== 'setup' && <TabBar active={activeTab(route)} date={date} />}
       {watch.kind === 'needsPermission' && (
-        <WatchPermissionSheet onContinue={() => void askPermission()} onNotNow={notNow} />
+        <WatchPermissionSheet
+          // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
+          onContinue={() => void askPermission().then(refreshHistory)}
+          onNotNow={notNow}
+        />
       )}
       {replacing && (
         <ReplaceSheet

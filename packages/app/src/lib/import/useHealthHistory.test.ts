@@ -87,4 +87,26 @@ describe('useHealthHistory', () => {
     expect(plugin.setEnabled).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledOnce();
   });
+  it('reads the access again when refreshed', async () => {
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('notAsked'));
+    plugin.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+    await act(() => result.current.refresh());
+    expect(result.current.access).toBe('asked');
+  });
+
+  it('reads the access again when the app comes back', async () => {
+    const { result } = renderHook(() => useHealthHistory());
+    await waitFor(() => expect(result.current.access).toBe('notAsked'));
+    plugin.status.mockResolvedValue({ available: true, asked: false, historyAsked: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(result.current.access).toBe('asked'));
+  });
+
+  it('does not listen for the app coming back on the web', () => {
+    native.on = false;
+    renderHook(() => useHealthHistory());
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(plugin.status).not.toHaveBeenCalled();
+  });
 });
