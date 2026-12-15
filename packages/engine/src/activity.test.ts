@@ -111,6 +111,33 @@ describe('checkRunRecord', () => {
     expect(field(check({ id: '' }))).toBe('run.id');
     expect(field(check({ id: 'x'.repeat(101) }))).toBe('run.id');
   });
+
+  describe('planned shape', () => {
+    const shape = [
+      { weight: 600, effort: 2, rest: false },
+      { weight: 300, effort: 4, rest: false },
+      { weight: 90, effort: 1, rest: true },
+    ];
+    const withShape = (s: unknown) => check({ planned: { ...record.planned, shape: s } });
+
+    it('keeps the shape of the planned session', () => {
+      expect(withShape(shape)().planned?.shape).toEqual(shape);
+    });
+
+    it('rejects a step with no time, an effort outside 1-5 or a non-boolean rest', () => {
+      expect(field(withShape([{ ...shape[0], weight: 0 }]))).toBe('run.planned.shape[0].weight');
+      expect(field(withShape([{ ...shape[0], effort: 6 }]))).toBe('run.planned.shape[0].effort');
+      expect(field(withShape([{ ...shape[0], effort: 2.5 }]))).toBe('run.planned.shape[0].effort');
+      expect(field(withShape([{ ...shape[0], rest: 'no' }]))).toBe('run.planned.shape[0].rest');
+      expect(field(withShape([{ ...shape[0], weight: 1e308 }]))).toBe(
+        'run.planned.shape[0].weight',
+      );
+    });
+
+    it('rejects an empty shape', () => {
+      expect(field(withShape([]))).toBe('run.planned.shape');
+    });
+  });
 });
 
 // Points every 5 s at a constant pace, optionally with a constant heart rate.

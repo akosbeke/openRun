@@ -5,7 +5,21 @@ import type { FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engi
 import runFixture from '../test/fixtures/run.json';
 import { Activity } from './Activity';
 
-const tempo = summarize(runFixture as RunRecord);
+const tempo: RunSummary = (() => {
+  const run = summarize(runFixture as RunRecord);
+  if (!run.planned) throw new Error('The run fixture has no planned snapshot');
+  return {
+    ...run,
+    planned: {
+      ...run.planned,
+      shape: [
+        { weight: 600, effort: 2, rest: false },
+        { weight: 480, effort: 4, rest: false },
+        { weight: 600, effort: 2, rest: false },
+      ],
+    },
+  };
+})();
 const easy: RunSummary = {
   ...structuredClone(tempo),
   id: 'run-2026-12-09',
@@ -68,6 +82,24 @@ describe('Activity', () => {
     expect(first.getByText('27:30')).toBeTruthy();
     const pace = first.getByText('5:30 /km');
     expect(pace.className).toContain('activity-num');
+  });
+
+  it("draws each planned run's shape and a neutral bar for any other run", () => {
+    const noShape: RunSummary = {
+      ...tempo,
+      id: 'run-old',
+      planned: { ...(tempo.planned as NonNullable<RunSummary['planned']>) },
+    };
+    delete (noShape.planned as { shape?: unknown }).shape;
+    show({ runs: [tempo, easy, noShape] });
+    const [planned, other, old] = screen.getAllByRole('listitem');
+    expect(
+      within(planned ?? document.body).getByRole('img', { name: 'Effort shape: easy, threshold' }),
+    ).toBeTruthy();
+    expect(
+      within(other ?? document.body).getByRole('img', { name: 'No effort shape' }),
+    ).toBeTruthy();
+    expect(within(old ?? document.body).getByRole('img', { name: 'No effort shape' })).toBeTruthy();
   });
 
   it('names a run without a snapshot "Run"', () => {

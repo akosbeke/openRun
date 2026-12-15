@@ -10,6 +10,7 @@ import type {
   Reason,
   RunSession,
   Session,
+  ShapeBar,
   Step,
   StrengthItem,
   TuneUpSession,
@@ -25,7 +26,6 @@ import {
 } from './format';
 
 export type Mode = 'outdoor' | 'treadmill';
-export type ShapeBar = { weight: number; effort: Effort; rest: boolean };
 export type StepSection = {
   title: 'Warm-up' | 'Main' | 'Cool-down';
   blocks: readonly Block[];

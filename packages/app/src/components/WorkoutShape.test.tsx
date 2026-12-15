@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { WorkoutShape } from './WorkoutShape';
-import type { ShapeBar } from '../lib/session';
+import type { ShapeBar } from '@openrun/engine';
 
 const bars: ShapeBar[] = [
   { weight: 600, effort: 2, rest: false },
@@ -35,6 +35,15 @@ describe('WorkoutShape', () => {
     const rest = container.querySelectorAll('rect')[2];
     expect(rest?.getAttribute('fill')).toBe('var(--effort-1)');
     expect(Number(rest?.getAttribute('height'))).toBeLessThan(64 / 4);
+  });
+
+  it('draws a run with no planned session as one neutral bar at easy height', () => {
+    const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
+    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+    const rects = container.querySelectorAll('rect');
+    expect(rects).toHaveLength(1);
+    expect(rects[0]?.getAttribute('fill')).toBe('var(--ink-3)');
+    expect(Number(rects[0]?.getAttribute('height'))).toBe((20 * 2) / 5);
   });
 
   it('draws strength as one hatched block', () => {

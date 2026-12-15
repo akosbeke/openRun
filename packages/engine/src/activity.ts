@@ -8,6 +8,7 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   MAX_RECORDED_STEPS,
+  MAX_RESULT_TIME_S,
   MAX_RUN_ID_LENGTH,
   MAX_SOURCE_LENGTH,
   MAX_TRACK_POINTS,
@@ -25,11 +26,12 @@ import type {
   RunSource,
   RunSummary,
   SessionLog,
+  ShapeBar,
   Split,
   TrackPoint,
   ZoneLimits,
 } from './types.js';
-import { array, int, num, object, oneOf } from './validate.js';
+import { array, bool, int, num, object, oneOf } from './validate.js';
 
 function fail(field: string, message: string): never {
   throw new InvalidRequestError(field, message);
@@ -63,7 +65,7 @@ export function checkTrack(v: unknown, path: string): TrackPoint[] {
 }
 
 function checkedPlanned(v: unknown, path: string): RunPlanned {
-  const planned = object(v, path, ['sessionName', 'where', 'reps']);
+  const planned = object(v, path, ['sessionName', 'where', 'reps', 'shape']);
   const reps = array(planned.reps, `${path}.reps`, MAX_RECORDED_STEPS).map((x, i) => {
     const p = `${path}.reps[${i}]`;
     const rep = object(x, p, ['band', 'kph']);
@@ -78,7 +80,22 @@ function checkedPlanned(v: unknown, path: string): RunPlanned {
     sessionName: text(planned.sessionName, `${path}.sessionName`, MAX_RUN_ID_LENGTH),
     where: oneOf(planned.where, `${path}.where`, ['treadmill', 'outdoors'] as const),
     reps,
+    ...(planned.shape !== undefined && { shape: checkedShape(planned.shape, `${path}.shape`) }),
   };
+}
+
+function checkedShape(v: unknown, path: string): ShapeBar[] {
+  const bars = array(v, path, MAX_RECORDED_STEPS).map((x, i): ShapeBar => {
+    const p = `${path}[${i}]`;
+    const bar = object(x, p, ['weight', 'effort', 'rest']);
+    return {
+      weight: num(bar.weight, `${p}.weight`, 0, MAX_RESULT_TIME_S, true),
+      effort: int(bar.effort, `${p}.effort`, 1, 5) as ShapeBar['effort'],
+      rest: bool(bar.rest, `${p}.rest`),
+    };
+  });
+  if (bars.length === 0) fail(path, 'must have at least one step');
+  return bars;
 }
 
 const RUN_FIELDS = [
