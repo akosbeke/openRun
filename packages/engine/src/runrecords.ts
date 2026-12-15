@@ -37,8 +37,8 @@ function candidateTime(run: RecordRun, distanceM: number, floorS: number): numbe
   return valid.length > 0 ? Math.min(...valid) : undefined;
 }
 
-const byDateThenId = (a: RecordRun, b: RecordRun) =>
-  a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const byDateThenId = (a: RecordRun, b: RecordRun) => compare(a.date, b.date) || compare(a.id, b.id);
 
 // Runs must already be counted (countedRuns)
 export function personalRecords<T extends RecordRun>(runs: readonly T[]): PersonalRecords<T> {

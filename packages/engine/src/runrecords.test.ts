@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RECORD_DISTANCES_M, RECORD_FLOOR_S } from './tables.js';
 import { personalRecords } from './runrecords.js';
 import type { RecordRun } from './runrecords.js';
 
@@ -17,6 +18,10 @@ const record = (runs: RecordRun[], distanceM: number) =>
   personalRecords(runs).distances.find((d) => d.distanceM === distanceM)?.best;
 
 describe('personalRecords', () => {
+  it('has a world-record floor for every record distance', () => {
+    expect(RECORD_FLOOR_S.length).toBe(RECORD_DISTANCES_M.length);
+  });
+
   it('takes the fastest best effort across runs', () => {
     const a = run('a', { bests: at5k(1650) });
     const b = run('b', { bests: at5k(1671) });
