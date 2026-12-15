@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
-import { vdotFromResult } from '@openrun/engine';
-import type { FitnessEntry, RunRecord } from '@openrun/engine';
+import { summarize, vdotFromResult } from '@openrun/engine';
+import type { FitnessEntry, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
 import { Activity } from './Activity';
 
-const tempo = runFixture as RunRecord;
-const easy: RunRecord = {
+const tempo = summarize(runFixture as RunRecord);
+const easy: RunSummary = {
   ...structuredClone(tempo),
   id: 'run-2026-12-09',
   date: '2026-12-09',
@@ -182,5 +182,24 @@ describe('Activity', () => {
       />,
     );
     expect(screen.queryByRole('heading', { name: 'If you raced today' })).toBeNull();
+  });
+
+  it('lists one row for two overlapping copies', () => {
+    const copy: RunSummary = {
+      ...tempo,
+      id: 'run-2026-12-10-copy',
+      source: { bundleId: 'com.runna.app', app: 'Runna' },
+    };
+    render(
+      <Activity
+        runs={[tempo, copy]}
+        date="2026-12-13"
+        today="2026-12-13"
+        fitness={[]}
+        indexReadable
+        dropped={0}
+      />,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 });

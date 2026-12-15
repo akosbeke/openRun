@@ -5,9 +5,10 @@ import {
   moveSession,
   pacedReps,
   setGoalTime,
+  summarize,
   watchSchedule,
 } from '@openrun/engine';
-import type { Plan, RunRecord, RunSession } from '@openrun/engine';
+import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
@@ -22,9 +23,13 @@ import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
 import { IMPORT_KEY } from './lib/import/importState';
-import { RUNS_KEY, runKey } from './lib/runStore';
+import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { writeStorage } from './lib/storage';
 import { INDOOR_KEY } from './lib/watch/indoor';
+
+const trackKey = (id: string) => `openrun.track.${id}`;
+const storedSummaries = () =>
+  JSON.parse(localStorage.getItem(RUN_SUMMARIES_KEY) ?? 'null') as RunSummary[] | null;
 
 const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
 vi.mock('./lib/storage', async (importOriginal) => ({
@@ -223,8 +228,8 @@ describe('App', () => {
     }));
     render(<App />);
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
-    expect(JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null')).toEqual(record);
+    await waitFor(() => expect(storedSummaries()).toEqual([summarize(record)]));
+    expect(JSON.parse(localStorage.getItem(trackKey('w1')) ?? 'null')).toEqual([]);
   });
 
   it('removes a run deleted from Health and unlinks its log', async () => {
@@ -238,22 +243,20 @@ describe('App', () => {
       '2026-12-11',
     );
     saveChain(writeStorage, newChainState(linked));
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
-    localStorage.setItem(
-      runKey('w1'),
-      JSON.stringify({
-        id: 'w1',
-        source: { bundleId: 'com.apple.health.test', app: 'Workout' },
-        start: '2026-12-10T10:00:00.000Z',
-        end: '2026-12-10T10:30:00.000Z',
-        date: '2026-12-10',
-        location: 'outdoor',
-        distanceM: 5000,
-        movingS: 1800,
-        elapsedS: 1800,
-        track: [],
-      }),
-    );
+    const stored: RunRecord = {
+      id: 'w1',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: '2026-12-10T10:00:00.000Z',
+      end: '2026-12-10T10:30:00.000Z',
+      date: '2026-12-10',
+      location: 'outdoor',
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+      track: [],
+    };
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([summarize(stored)]));
+    localStorage.setItem(trackKey('w1'), '[]');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
     watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true });
@@ -272,11 +275,11 @@ describe('App', () => {
     }));
     render(<App />);
     await waitFor(() => expect(runImport.confirmDeleted).toHaveBeenCalledWith({ anchor: 'a1' }));
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual([]);
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
-    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
-    expect(logFor(stored.plan, run.id)).toMatchObject({ status: 'done' });
-    expect(logFor(stored.plan, run.id)).not.toHaveProperty('runId');
+    expect(storedSummaries()).toEqual([]);
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+    const kept = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(kept.plan, run.id)).toMatchObject({ status: 'done' });
+    expect(logFor(kept.plan, run.id)).not.toHaveProperty('runId');
   });
 
   it('undoing an imported move keeps the run logged', async () => {
@@ -1821,10 +1824,10 @@ describe('App run screen', () => {
     ],
   });
   const storeRun = (run: RunRecord) => {
-    localStorage.setItem(RUNS_KEY, JSON.stringify([run.id]));
-    localStorage.setItem(runKey(run.id), JSON.stringify(run));
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([summarize(run)]));
+    localStorage.setItem(trackKey(run.id), JSON.stringify(run.track));
   };
-  const storedRun = () => JSON.parse(localStorage.getItem(runKey('w1')) ?? 'null') as RunRecord;
+  const storedRun = () => storedSummaries()?.find((r) => r.id === 'w1');
   const linkedPlan = () =>
     logSession(
       fixturePlans.benchmark,
@@ -1868,7 +1871,7 @@ describe('App run screen', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const speeds = pacedReps(cruise()).map((r) => r.plannedKph);
     await waitFor(() =>
-      expect(storedRun().planned).toMatchObject({
+      expect(storedRun()?.planned).toMatchObject({
         where: 'treadmill',
         reps: speeds.map((kph) => ({ kph })),
       }),
@@ -1893,7 +1896,7 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('link', { name: 'View run' })).toBeTruthy();
-    expect(storedRun()).toEqual(record(false));
+    expect(storedRun()).toEqual(summarize(record(false)));
   });
 
   it('shows a stored run for its route', async () => {
@@ -1924,17 +1927,27 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    expect(storedSummaries()).toEqual([]);
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
     expect(logFor(stored.plan, CRUISE)).toMatchObject({ status: 'done' });
     expect(logFor(stored.plan, CRUISE)).not.toHaveProperty('runId');
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
+  it('deletes a run and its track', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+  });
+
   it('says on Activity how many saved runs could not be read', async () => {
     storeFixture('benchmark');
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
-    localStorage.setItem(runKey('w1'), 'not json');
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ id: 'w1' }]));
     window.location.hash = '#/activity?date=2026-12-11';
     render(<App />);
     expect(await screen.findByText("1 saved run couldn't be read.")).toBeTruthy();
@@ -1947,19 +1960,19 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
-    localStorage.setItem(RUNS_KEY, 'not json');
+    localStorage.setItem(RUN_SUMMARIES_KEY, 'not json');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       "Couldn't delete the run on this device.",
     );
     expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
-    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
+    expect(localStorage.getItem(trackKey('w1'))).not.toBeNull();
 
-    localStorage.setItem(RUNS_KEY, JSON.stringify(['w1']));
+    storeRun(record(true));
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
-    expect(localStorage.getItem(runKey('w1'))).toBeNull();
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
   });
 
   it('keeps the run when the unlinked plan cannot be saved', async () => {
@@ -1979,8 +1992,8 @@ describe('App run screen', () => {
       "Couldn't delete the run on this device.",
     );
     expect(window.location.hash).toBe('#/run/w1?date=2026-12-11');
-    expect(localStorage.getItem(runKey('w1'))).not.toBeNull();
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? 'null')).toEqual(['w1']);
+    expect(localStorage.getItem(trackKey('w1'))).not.toBeNull();
+    expect(storedSummaries()?.map((r) => r.id)).toEqual(['w1']);
   });
 
   it('works out the zones from the birth date in Health', async () => {

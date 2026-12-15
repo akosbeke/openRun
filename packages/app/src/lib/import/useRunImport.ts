@@ -5,7 +5,7 @@ import { RunImport } from '@openrun/capacitor-watch';
 import type { Plan, RunRecord } from '@openrun/engine';
 import { localToday } from '../dates';
 import { PLAN_KEY } from '../planStore';
-import { RUNS_KEY, runKey } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
 import { applyDeletions } from './deletions';
@@ -30,9 +30,9 @@ type Options = {
   // The ids of the stored run records
   runIds: readonly string[];
   // Reports whether all the records were kept.
-  saveRuns: (records: readonly RunRecord[]) => boolean;
+  saveRuns: (records: readonly RunRecord[]) => Promise<boolean>;
   // Saves the plan and deletes the records; reports whether both were kept.
-  removeRuns: (ids: readonly string[], plan: Plan) => boolean;
+  removeRuns: (ids: readonly string[], plan: Plan) => Promise<boolean>;
   // Runs once the passes of a trigger have ended, before the background time is released; not
   // after a pass the locked phone stopped
   onPassEnd?: () => void;
@@ -109,12 +109,12 @@ export function useRunImport({
       workoutIds,
     );
     if (removed.length > 0) {
-      if (!removeRunsRef.current(removed, unlinked)) {
+      if (!(await removeRunsRef.current(removed, unlinked))) {
         throw new Error('The runs deleted from Health were not removed');
       }
       current.current = { ...current.current, plan: unlinked };
       for (const id of removed) recorded.current.delete(id);
-      await flushStorage([RUNS_KEY, ...removed.map(runKey), PLAN_KEY]);
+      await flushStorage([RUN_SUMMARIES_KEY, PLAN_KEY]);
     }
     await RunImport.confirmDeleted({ anchor });
   }, []);
@@ -139,9 +139,11 @@ export function useRunImport({
     // A record before the log that links it: a crash in between leaves an unlinked run, never a
     // log pointing at nothing
     if (result.records.length > 0) {
-      if (!saveRunsRef.current(result.records)) throw new Error('The run records were not saved');
+      if (!(await saveRunsRef.current(result.records))) {
+        throw new Error('The run records were not saved');
+      }
       for (const r of result.records) recorded.current.add(r.id);
-      await flushStorage([RUNS_KEY, ...result.records.map((r) => runKey(r.id))]);
+      await flushStorage([RUN_SUMMARIES_KEY]);
     }
     // First, and on disk before the plan is written (each key has its own write queue): a crash
     // between the saves leaves a log the plan lacks, and the unacked run comes back and

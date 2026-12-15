@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   InvalidRequestError,
   chainEnd,
-  checkRunRecord,
+  checkRunSummary,
   distanceMetres,
   logFor,
   resolveZones,
+  summarize,
   unlinkRun,
   withRepKph,
 } from '@openrun/engine';
@@ -17,6 +18,7 @@ import type {
   Proposal,
   RaceResult,
   RunRecord,
+  RunSummary,
 } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
@@ -56,13 +58,19 @@ import {
   updatePlan,
 } from './lib/planStore';
 import type { ChainState, PlanState, Propose } from './lib/planStore';
-import { deleteRuns, loadRuns, saveRuns } from './lib/runStore';
+import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
 import { toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { planName } from './lib/session';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
-import { onStorageWriteError, readStorage, readWriteStorage, writeStorage } from './lib/storage';
+import {
+  onStorageWriteError,
+  readStorage,
+  readWriteStorage,
+  trackStore,
+  writeStorage,
+} from './lib/storage';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
@@ -320,21 +328,24 @@ export function App() {
     }
     return store(next === undefined ? changed : withNext(changed, next));
   };
-  const saveRunRecords = (records: readonly RunRecord[]): boolean => {
-    if (!saveRuns(readWriteStorage, records)) return false;
-    const ids = new Set(records.map((r) => r.id));
+  const showSummaries = (summaries: readonly RunSummary[]) => {
+    const ids = new Set(summaries.map((r) => r.id));
     setRuns((prev) => ({
       ...prev,
-      runs: [...prev.runs.filter((r) => !ids.has(r.id)), ...records].sort(
+      runs: [...prev.runs.filter((r) => !ids.has(r.id)), ...summaries].sort(
         (a, b) => Date.parse(b.end) - Date.parse(a.end),
       ),
     }));
+  };
+  const saveRunRecords = async (records: readonly RunRecord[]): Promise<boolean> => {
+    if (!(await saveRuns(readWriteStorage, trackStore(), records))) return false;
+    showSummaries(records.map(summarize));
     return true;
   };
-  const removeRuns = (ids: readonly string[], plan: Plan): boolean => {
+  const removeRuns = async (ids: readonly string[], plan: Plan): Promise<boolean> => {
     // Plan first, so a failed save leaves the records in place to delete again
     if (!change((current) => updatePlan(current, plan))) return false;
-    if (!deleteRuns(readWriteStorage, ids)) return false;
+    if (!(await deleteRuns(readWriteStorage, trackStore(), ids))) return false;
     const gone = new Set(ids);
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
@@ -533,15 +544,19 @@ export function App() {
     if (log?.where !== 'treadmill' || log.repKph === undefined) return;
     const record = runs.find((r) => r.id === log.runId);
     if (record?.planned === undefined) return;
-    let withSpeeds: RunRecord;
+    let withSpeeds: RunSummary;
     try {
-      withSpeeds = checkRunRecord(withRepKph(record, log.repKph, 'treadmill'));
+      withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill'));
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       console.warn(`Keeping the run ${record.id} without the typed speeds: ${e.message}`);
       return;
     }
-    if (!saveRunRecords([withSpeeds])) setUnsaved(true);
+    if (!saveSummaries(readWriteStorage, [withSpeeds])) {
+      setUnsaved(true);
+      return;
+    }
+    showSummaries([withSpeeds]);
   };
 
   // The follower (id 'next') or a past plan, for the read-only views; a string says why it is
@@ -576,8 +591,8 @@ export function App() {
     </div>
   );
 
-  const deleteRun = (id: string): boolean => {
-    if (!removeRuns([id], unlinkRun(plan, id))) return false;
+  const deleteRun = async (id: string): Promise<boolean> => {
+    if (!(await removeRuns([id], unlinkRun(plan, id)))) return false;
     go({ name: 'activity' }, date);
     return true;
   };

@@ -8,9 +8,13 @@ test.describe('Activity', () => {
 
     // Seed once: a reload after the delete must not bring the run back
     await page.addInitScript((record) => {
-      if (localStorage.getItem('openrun.runs') !== null) return;
-      localStorage.setItem(`openrun.run.${record.id}`, JSON.stringify(record));
-      localStorage.setItem('openrun.runs', JSON.stringify([record.id]));
+      if (localStorage.getItem('openrun.runSummaries') !== null) return;
+      const { track, ...summary } = record;
+      localStorage.setItem(`openrun.track.${record.id}`, JSON.stringify(track));
+      localStorage.setItem(
+        'openrun.runSummaries',
+        JSON.stringify([{ ...summary, hasTrack: true, bests: [] }]),
+      );
     }, run);
     await page.goto('/');
 
@@ -44,6 +48,10 @@ test.describe('Activity', () => {
     await expect(page).toHaveURL(/#\/activity/);
     await expect(page.getByText('No runs yet.')).toBeVisible();
     await expect(page.getByRole('link', { name: /Tempo 2-1-1/ })).toHaveCount(0);
+
+    expect(
+      await page.evaluate((id) => localStorage.getItem(`openrun.track.${id}`), run.id),
+    ).toBeNull();
 
     await page.reload();
     await expect(page.getByText('No runs yet.')).toBeVisible();

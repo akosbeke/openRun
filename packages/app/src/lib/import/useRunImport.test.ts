@@ -5,7 +5,7 @@ import { fixturePlans, raceChain } from '../../test/plans';
 import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
 import { PLAN_KEY } from '../planStore';
-import { RUNS_KEY, runKey } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
 import type { ImportState } from './importState';
@@ -72,8 +72,8 @@ const result = (over: Partial<PassResult> = {}): PassResult => ({
 const listeners = new Map<string, (data: unknown) => void>();
 let runs: {
   runIds: string[];
-  saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => boolean>>;
-  removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => boolean>>;
+  saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => Promise<boolean>>>;
+  removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => Promise<boolean>>>;
 };
 
 beforeEach(() => {
@@ -86,7 +86,11 @@ beforeEach(() => {
   plugin.markHandled.mockResolvedValue(undefined);
   plugin.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   plugin.confirmDeleted.mockResolvedValue(undefined);
-  runs = { runIds: [], saveRuns: vi.fn(() => true), removeRuns: vi.fn(() => true) };
+  runs = {
+    runIds: [],
+    saveRuns: vi.fn(async () => true),
+    removeRuns: vi.fn(async () => true),
+  };
   plugin.finished.mockResolvedValue(undefined);
   plugin.addListener.mockImplementation(async (event: string, fn: (data: unknown) => void) => {
     listeners.set(event, fn);
@@ -503,8 +507,10 @@ describe('useRunImport', () => {
     expect(runs.saveRuns).toHaveBeenCalledWith([record]);
     const order = (fn: { mock: { invocationCallOrder: number[] } }, i = 0) =>
       fn.mock.invocationCallOrder[i] ?? Infinity;
-    const runFlush = flushStorage.mock.calls.findIndex(([keys]) => keys?.includes(RUNS_KEY));
-    expect(flushStorage.mock.calls[runFlush]?.[0]).toEqual([RUNS_KEY, runKey('w1')]);
+    const runFlush = flushStorage.mock.calls.findIndex(([keys]) =>
+      keys?.includes(RUN_SUMMARIES_KEY),
+    );
+    expect(flushStorage.mock.calls[runFlush]?.[0]).toEqual([RUN_SUMMARIES_KEY]);
     const stateWrite = setItem.mock.calls.findIndex(([key]) => key === IMPORT_KEY);
     expect(order(runs.saveRuns)).toBeLessThan(order(flushStorage, runFlush));
     expect(order(flushStorage, runFlush)).toBeLessThan(order(setItem, stateWrite));
@@ -516,7 +522,7 @@ describe('useRunImport', () => {
   it('leaves the runs unhandled when the run records cannot be saved', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     importPass.mockResolvedValue(result({ records: [record] }));
-    runs.saveRuns.mockReturnValue(false);
+    runs.saveRuns.mockResolvedValue(false);
     const { save } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(error).toHaveBeenCalledOnce();
@@ -541,7 +547,7 @@ describe('useRunImport', () => {
     const removed = runs.removeRuns.mock.invocationCallOrder[0] ?? Infinity;
     expect(plugin.markHandled.mock.invocationCallOrder[0]).toBeLessThan(removed);
     expect(removed).toBeLessThan(plugin.confirmDeleted.mock.invocationCallOrder[0] ?? 0);
-    expect(flushStorage).toHaveBeenCalledWith([RUNS_KEY, runKey('w2'), PLAN_KEY]);
+    expect(flushStorage).toHaveBeenCalledWith([RUN_SUMMARIES_KEY, PLAN_KEY]);
   });
 
   it('follows the deletion of a run the same pass recorded', async () => {
@@ -563,7 +569,7 @@ describe('useRunImport', () => {
   it('leaves the anchor unconfirmed when the records cannot be removed', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     runs.runIds = ['w2'];
-    runs.removeRuns.mockReturnValue(false);
+    runs.removeRuns.mockResolvedValue(false);
     plugin.deletedRuns.mockResolvedValue({ workoutIds: ['w2'], anchor: 'a1' });
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());

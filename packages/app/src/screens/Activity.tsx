@@ -1,13 +1,13 @@
 import type { FC } from 'react';
-import { averagePaceS } from '@openrun/engine';
-import type { FitnessEntry, IsoDate, RunRecord } from '@openrun/engine';
+import { averagePaceS, countedRuns } from '@openrun/engine';
+import type { FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { toHash } from '../lib/route';
 
 const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
 
-function Row({ run, date }: { run: RunRecord; date: IsoDate }) {
+function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
   const pace = averagePaceS(run);
   return (
     <li>
@@ -34,7 +34,7 @@ function Row({ run, date }: { run: RunRecord; date: IsoDate }) {
 }
 
 export const Activity: FC<{
-  runs: readonly RunRecord[];
+  runs: readonly RunSummary[];
   fitness: readonly FitnessEntry[];
   date: IsoDate;
   today: IsoDate;
@@ -59,7 +59,7 @@ export const Activity: FC<{
     {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
     {runs.length > 0 && (
       <ul className="activity-list">
-        {runs.map((run) => (
+        {countedRuns(runs).map((run) => (
           <Row key={run.id} run={run} date={date} />
         ))}
       </ul>

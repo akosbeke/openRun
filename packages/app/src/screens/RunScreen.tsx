@@ -7,7 +7,8 @@ import type {
   RepResult,
   ResolvedZones,
   RunPlanned,
-  RunRecord,
+  RunSummary,
+  TrackPoint,
 } from '@openrun/engine';
 import { HrChart } from '../components/HrChart';
 import { Sheet } from '../components/Sheet';
@@ -16,8 +17,11 @@ import { StatBlock } from '../components/StatBlock';
 import { ZoneBar } from '../components/ZoneBar';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
 import { toHash } from '../lib/route';
+import { useRunTrack } from '../lib/useRunTrack';
+import type { TrackState } from '../lib/useRunTrack';
 
 const DELETE_FAILED = "Couldn't delete the run on this device.";
+const TRACK_UNREADABLE = "This run's details couldn't be read.";
 
 const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
   inBand: '✓ in range',
@@ -73,11 +77,11 @@ function Reps({ planned }: { planned: RunPlanned }) {
 }
 
 function ZonesSection({
-  run,
+  track,
   zones,
   date,
 }: {
-  run: RunRecord;
+  track: readonly TrackPoint[];
   zones: ResolvedZones | undefined;
   date: IsoDate;
 }) {
@@ -90,7 +94,7 @@ function ZonesSection({
         </a>
       ) : (
         <>
-          <ZoneBar seconds={timeInZones(run.track, zones.limits)} />
+          <ZoneBar seconds={timeInZones(track, zones.limits)} />
           <a className="today-link" href={href}>
             Edit zones
           </a>
@@ -100,16 +104,16 @@ function ZonesSection({
   );
 }
 
-const linkedLog = (run: RunRecord, plan: Plan | undefined) =>
+const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
 // linked: a done log points at the run, and stays done once the run is gone
-function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => boolean }) {
+function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const confirm = () => {
+  const confirm = async () => {
     setOpen(false);
-    setFailed(!onDelete());
+    setFailed(!(await onDelete()));
   };
   return (
     <>
@@ -129,7 +133,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => bool
               Its track and heart rate are removed.{linked && ' The session stays done.'}
             </p>
             <div className="preview-actions">
-              <button type="button" className="preview-apply" onClick={confirm}>
+              <button type="button" className="preview-apply" onClick={() => void confirm()}>
                 Delete
               </button>
               <button type="button" className="preview-cancel" onClick={() => setOpen(false)}>
@@ -145,25 +149,28 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => bool
 
 export function RunScreen({
   run,
+  track,
   zones,
   date,
   plan,
   onDelete,
 }: {
-  run: RunRecord;
+  run: RunSummary;
+  track: TrackState;
   zones: ResolvedZones | undefined;
   date: IsoDate;
   plan?: Plan;
   // Reports whether the run was deleted
-  onDelete: () => boolean;
+  onDelete: () => Promise<boolean>;
 }) {
   const { planned } = run;
   const pace = averagePaceS(run);
-  const hr = hrSummary(run.track);
+  const points = track.kind === 'ready' ? track.track : [];
+  const hr = hrSummary(points);
   const linked = linkedLog(run, plan);
   // The linked log holds the effort the runner last gave; the record keeps the Watch rating
   const effort = linked?.effort ?? run.effort;
-  const splits = run.location === 'outdoor' ? kmSplits(run.track) : [];
+  const splits = run.location === 'outdoor' ? kmSplits(points) : [];
   return (
     <div className="workout run">
       <header className="workout-header">
@@ -187,6 +194,7 @@ export function RunScreen({
         {effort !== undefined && <StatBlock label="Effort" value={`${effort} /10`} />}
       </div>
       {planned && planned.reps.length > 0 && <Reps planned={planned} />}
+      {track.kind === 'unreadable' && <p className="body">{TRACK_UNREADABLE}</p>}
       {splits.length > 0 && (
         <Section title="Splits">
           <SplitsTable splits={splits} />
@@ -195,17 +203,17 @@ export function RunScreen({
       {hr && (
         <Section title="Heart rate">
           <HrChart
-            track={run.track}
+            track={points}
             over={run.location === 'outdoor' ? 'distance' : 'time'}
             avg={hr.avg}
             max={hr.max}
           />
         </Section>
       )}
-      {hr && <ZonesSection run={run} zones={zones} date={date} />}
+      {hr && <ZonesSection track={points} zones={zones} date={date} />}
       <dl className="run-source">
         <dt>Source</dt>
-        <dd>Apple Health</dd>
+        <dd>{run.source.app}</dd>
       </dl>
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
@@ -216,7 +224,8 @@ export function RunRoute({
   run,
   date,
   ...rest
-}: Omit<ComponentProps<typeof RunScreen>, 'run'> & { run: RunRecord | undefined }) {
+}: Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & { run: RunSummary | undefined }) {
+  const track = useRunTrack(run);
   if (run === undefined) {
     return (
       <div className="workout">
@@ -227,5 +236,5 @@ export function RunRoute({
       </div>
     );
   }
-  return <RunScreen run={run} date={date} {...rest} />;
+  return <RunScreen run={run} track={track} date={date} {...rest} />;
 }
