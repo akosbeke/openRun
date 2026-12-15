@@ -1,10 +1,14 @@
 import { useMemo } from 'react';
 import type { ComponentProps, FC } from 'react';
-import { averagePaceS, countedRuns } from '@openrun/engine';
-import type { FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
+import { averagePaceS, isAppleSource, periodVolume } from '@openrun/engine';
+import type { FitnessEntry, IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
+import { RecordsSummary } from '../components/RecordsSummary';
+import { VolumeSection } from '../components/VolumeSection';
+import type { ProgressView } from '../components/VolumeSection';
 import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
+import { formatHours, formatVolumeKm } from '../lib/progressText';
 import { toHash } from '../lib/route';
 
 const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
@@ -17,7 +21,8 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
         <span className="activity-main">
           <span className="activity-name">{run.planned?.sessionName ?? 'Run'}</span>
           <span className="activity-date">
-            {formatDate(run.date, 'weekday')} {formatDate(run.date, 'short')}
+            {`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`}
+            {isAppleSource(run.source.bundleId) ? '' : ` · ${run.source.app}`}
           </span>
         </span>
         <span className="activity-stats">
@@ -35,16 +40,61 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
   );
 }
 
+function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
+  const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
+  const first = total.start;
+  return (
+    <section className="all-time">
+      <h2 className="fitness-heading">All time</h2>
+      <dl className="fitness-times all-time-stats">
+        <div className="fitness-time">
+          <dt className="fitness-time-label">Runs</dt>
+          <dd className="fitness-time-value">{total.runs}</dd>
+        </div>
+        <div className="fitness-time">
+          <dt className="fitness-time-label">Distance</dt>
+          <dd className="fitness-time-value">{`${formatVolumeKm(total.distanceM)} km`}</dd>
+        </div>
+        <div className="fitness-time">
+          <dt className="fitness-time-label">Time</dt>
+          <dd className="fitness-time-value">{`${formatHours(total.movingS)} h`}</dd>
+        </div>
+      </dl>
+      <p className="fitness-note">
+        {`Since ${formatDate(first, 'short')} ${first.slice(0, 4)}, every run in Apple Health.`}
+      </p>
+    </section>
+  );
+}
+
 export const Activity: FC<{
   runs: readonly RunSummary[];
+  counted: readonly RunSummary[];
+  records: PersonalRecords<RunSummary>;
   fitness: readonly FitnessEntry[];
   date: IsoDate;
   today: IsoDate;
   indexReadable: boolean;
   dropped: number;
   history: ComponentProps<typeof HealthHistoryCard> | undefined;
-}> = ({ runs, fitness, date, today, indexReadable, dropped, history }) => {
-  const counted = useMemo(() => countedRuns(runs), [runs]);
+  view: ProgressView;
+  onView: (view: ProgressView) => void;
+  recordsPending: boolean;
+}> = ({
+  runs,
+  counted,
+  records,
+  fitness,
+  date,
+  today,
+  indexReadable,
+  dropped,
+  history,
+  view,
+  onView,
+  recordsPending,
+}) => {
+  const hasRuns = counted.length > 0;
   return (
     <div className="activity">
       <h1 className="title">Activity</h1>
@@ -61,14 +111,22 @@ export const Activity: FC<{
         </p>
       )}
       {history && <HealthHistoryCard {...history} />}
+      {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
+      {hasRuns && (
+        <RecordsSummary records={records} pending={recordsPending} date={date} today={today} />
+      )}
       <FitnessSummary log={fitness} date={date} today={today} />
+      {hasRuns && <AllTime runs={counted} today={today} />}
       {runs.length === 0 && indexReadable && dropped === 0 && <p className="body">No runs yet.</p>}
-      {runs.length > 0 && (
-        <ul className="activity-list">
-          {counted.map((run) => (
-            <Row key={run.id} run={run} date={date} />
-          ))}
-        </ul>
+      {hasRuns && (
+        <section className="activity-runs">
+          <h2 className="fitness-heading">Runs</h2>
+          <ul className="activity-list">
+            {counted.map((run) => (
+              <Row key={run.id} run={run} date={date} />
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

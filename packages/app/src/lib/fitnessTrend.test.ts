@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry } from '@openrun/engine';
-import { basisLine, causeTitle, tenKChange, trendPath, trendPoints } from './fitnessTrend';
+import {
+  basisLine,
+  causeTitle,
+  tenKChange,
+  trendPath,
+  trendPoints,
+  trendTicks,
+} from './fitnessTrend';
 
 const entry = (date: string, tenKS: number, extra: Partial<FitnessEntry> = {}): FitnessEntry => ({
   date,
@@ -47,6 +54,50 @@ describe('trendPoints', () => {
     const [, b, c] = points;
     expect(b?.x).toBe(c?.x);
     expect(c?.y).toBeLessThan(b?.y ?? 0);
+  });
+});
+
+describe('trendTicks', () => {
+  const height = 140;
+
+  it('draws whole-minute lines inside the plotted range on the points scale', () => {
+    const entries = [entry('2026-09-22', 3300), entry('2026-12-01', 3121)];
+    const ticks = trendTicks(entries, height);
+    expect(ticks.map((t) => t.timeS)).toEqual([3120, 3180, 3240, 3300]);
+    const [a, b] = trendPoints(entries, '2026-12-15', 300, height);
+    const slope = ((b?.y ?? 0) - (a?.y ?? 0)) / (3121 - 3300);
+    for (const t of ticks) expect(t.y).toBeCloseTo((a?.y ?? 0) + slope * (t.timeS - 3300), 1);
+  });
+
+  it('steps by 5 minutes over a wide spread', () => {
+    const ticks = trendTicks([entry('2026-09-22', 3300), entry('2026-12-01', 4200)], height);
+    expect(ticks.map((t) => t.timeS)).toEqual([3300, 3600, 3900, 4200]);
+  });
+
+  it('steps by 2 minutes over a medium spread', () => {
+    const ticks = trendTicks([entry('2026-09-22', 3300), entry('2026-12-01', 3000)], height);
+    expect(ticks.map((t) => t.timeS)).toEqual([3000, 3120, 3240]);
+  });
+
+  it('steps by 10 minutes over a 30-minute spread', () => {
+    const ticks = trendTicks([entry('2026-09-22', 4800), entry('2026-12-01', 3000)], height);
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(ticks.map((t) => t.timeS)).toEqual([3000, 3600, 4200, 4800]);
+  });
+
+  it('draws whole-minute lines around a single entry', () => {
+    const ticks = trendTicks([entry('2026-12-01', 3300)], height);
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(ticks.map((t) => t.timeS)).toContain(3300);
+    for (const t of ticks) {
+      expect(t.timeS % 60).toBe(0);
+      expect(t.timeS).toBeGreaterThanOrEqual(3240);
+      expect(t.timeS).toBeLessThanOrEqual(3360);
+    }
+  });
+
+  it('draws nothing for an empty log', () => {
+    expect(trendTicks([], height)).toEqual([]);
   });
 });
 

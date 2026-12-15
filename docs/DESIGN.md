@@ -206,11 +206,18 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
 - **Watch:** status, "Send again", "Open in Workout app".
 
 ### Activity (history and progress)
-- **Top:** a volume chart with a W / M / Y / All switch, and totals as stat blocks.
-- **Records:** a plain table of distance, time, date and the run it came from. No badges.
-- **Race estimates:** current predicted times for 5K / 10K / half / marathon, with a trend arrow.
-- **Shoes:** a list with a km bar and a retire marker.
-- **History list:** row shapes coloured by actual effort, with name, distance and pace.
+- **Volume:** a W / M / Y / All switch (default M) and a ‹ period › stepper; distance, time and
+  run count for the period; an ink bar chart (days, the month's Monday weeks, months, years).
+  No effort colour. Future buckets have no bar.
+- **Records:** 5K, 10K and the longest run, and "All records": a plain table of distance, time
+  and the run it came from (1K, 1 mile, 5K, 10K, half, marathon, longest run), found inside any
+  outdoor run from any app. No badges.
+- **If you raced today:** 5K / 10K / half / marathon from the plan's fitness, a 10K trend line
+  and a link to the Fitness page.
+- **All time:** runs, distance, time, since the first run in Apple Health.
+- **Runs:** name, date, distance, time and pace; runs from other apps read "Run" with the app's
+  name after the date.
+- **Shoes:** later, a separate feature.
 
 ### Activity detail
 - **Header:** name, date, and the matched session ("Planned: Tempo 2-1-1"). Then hero stats in

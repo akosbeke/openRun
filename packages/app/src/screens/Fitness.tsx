@@ -9,29 +9,18 @@ import {
   trendLabel,
   trendPath,
   trendPoints,
+  trendTicks,
 } from '../lib/fitnessTrend';
-import { formatDate } from '../lib/format';
+import { formatDate, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 
 const PLOT_W = 300;
 const PLOT_H = 150;
-const MIN_LABEL_GAP = 14;
 
 function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate }) {
   const first = log[0];
   if (!first) throw new Error('Fitness chart needs a log entry');
   const points = trendPoints(log, today, PLOT_W, PLOT_H);
-  const rows = log.flatMap((e, i) => {
-    const p = points[i];
-    return p ? [{ y: p.y, time: tenKEstimate(e) }] : [];
-  });
-  const top = Math.min(...rows.map((r) => r.y));
-  const bottom = Math.max(...rows.map((r) => r.y));
-  const keepBottom = bottom - top >= MIN_LABEL_GAP;
-  const labelled = rows.filter(
-    (r, i) =>
-      (r.y === top || (keepBottom && r.y === bottom)) && rows.findIndex((o) => o.y === r.y) === i,
-  );
   return (
     <svg
       className="fitness-chart"
@@ -42,11 +31,11 @@ function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate })
       aria-label={trendLabel(log)}
     >
       <path className="fitness-chart-axis" d={`M0 ${PLOT_H}H${PLOT_W}`} />
-      {labelled.map(({ y, time }) => (
-        <g key={y}>
+      {trendTicks(log, PLOT_H).map(({ y, timeS }) => (
+        <g key={timeS}>
           <path className="fitness-chart-grid" d={`M0 ${y}H${PLOT_W}`} />
           <text className="fitness-chart-text" x={PLOT_W + 6} y={y + 4}>
-            {time}
+            {formatRaceTime(timeS)}
           </text>
         </g>
       ))}
