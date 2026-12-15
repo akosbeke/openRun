@@ -104,8 +104,8 @@ function recordSent(
 
 type Deps = { plugin: WatchSchedulerPlugin; storage: Storage; now: () => Date };
 type Waiting = {
-  start: () => Promise<SyncResult>;
-  resolve: (r: SyncResult | undefined) => void;
+  start: () => Promise<unknown>;
+  resolve: (r: unknown) => void;
   reject: (e: unknown) => void;
 };
 
@@ -132,7 +132,7 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     return result;
   }
 
-  async function drain(start: () => Promise<SyncResult>): Promise<SyncResult> {
+  async function drain<T>(start: () => Promise<T>): Promise<T> {
     busy = true;
     try {
       return await start();
@@ -144,19 +144,37 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     }
   }
 
+  // One request at a time; of the requests that wait, only the newest runs
+  function enqueue<T>(start: () => Promise<T>): Promise<T | undefined> {
+    if (!busy) return drain(start);
+    waiting?.resolve(undefined);
+    return new Promise(
+      (resolve, reject) => (waiting = { start, resolve: resolve as Waiting['resolve'], reject }),
+    );
+  }
+
   return {
-    // One sync at a time; of the requests that wait, only the newest runs. plans: the chain in
-    // order, the current plan first
+    // plans: the chain in order, the current plan first
     sync(
       plans: readonly Plan[],
       today: IsoDate,
       indoor: readonly string[],
       skip: readonly string[],
     ): Promise<SyncResult | undefined> {
-      const start = () => run(plans, today, indoor, skip);
-      if (!busy) return drain(start);
-      waiting?.resolve(undefined);
-      return new Promise((resolve, reject) => (waiting = { start, resolve, reject }));
+      return enqueue(() => run(plans, today, indoor, skip));
+    },
+    // Empties the watch in the same queue as the syncs, so the newest request decides what stays;
+    // resolves whether it worked, or undefined when a newer request took its place
+    clear(): Promise<boolean | undefined> {
+      return enqueue(() =>
+        plugin.replaceAll({ workouts: [] }).then(
+          () => true,
+          (e: unknown) => {
+            console.error('Could not clear the watch', e);
+            return false;
+          },
+        ),
+      );
     },
   };
 }

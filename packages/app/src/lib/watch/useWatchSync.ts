@@ -100,7 +100,8 @@ export function useWatchSync(
       }
       if (askReadBack) return show({ kind: 'needsPermission' });
       const { plans, indoor, skip } = latest.current;
-      if (plans === undefined) return;
+      // Turning off while the status call was in flight must not fill the watch again
+      if (plans === undefined || isWatchOff()) return;
       const result = await watch.sync(plans, localToday(new Date()), indoor, skip);
       if (result) {
         saved.current = result;
@@ -126,17 +127,14 @@ export function useWatchSync(
   // The stored mark keeps a failed clear to be tried again on the next launch or return
   const clearWatch = useCallback(
     () =>
-      WatchScheduler.replaceAll({ workouts: [] }).then(
-        () => {
+      watch.clear().then((cleared) => {
+        if (cleared === undefined) return;
+        if (cleared) {
           readWriteStorage.removeItem(CLEAR_KEY);
           setClearFailed(false);
-        },
-        (e: unknown) => {
-          console.error('Could not clear the watch', e);
-          if (isWatchOff()) setClearFailed(true);
-        },
-      ),
-    [],
+        } else if (isWatchOff()) setClearFailed(true);
+      }),
+    [watch],
   );
 
   const check = useCallback(() => {

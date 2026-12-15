@@ -223,6 +223,69 @@ describe('createWatchSync', () => {
     expect(sentWorkouts(plugin, 1)).toEqual(watchSchedule([plan], days[2] ?? '', []));
   });
 
+  describe('clear', () => {
+    function held() {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      return { gate, release };
+    }
+
+    it('waits for a running sync and then empties the watch without recording anything', async () => {
+      const { gate, release } = held();
+      const { plugin, watch, stored } = setup(async ({ workouts }) => {
+        if (plugin.replaceAll.mock.calls.length === 1) await gate;
+        return {
+          scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+        };
+      });
+      const sync = watch.sync([plan], TODAY, [], []);
+      const clear = watch.clear();
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+      release();
+      await sync;
+      const sentBefore = stored(SENT_KEY);
+      const resultBefore = stored(SYNC_KEY);
+      expect(await clear).toBe(true);
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+      expect(sentWorkouts(plugin, 1)).toEqual([]);
+      expect(stored(SENT_KEY)).toEqual(sentBefore);
+      expect(stored(SYNC_KEY)).toEqual(resultBefore);
+    });
+
+    it('supersedes a waiting sync, and a waiting sync supersedes a clear', async () => {
+      const { gate, release } = held();
+      const { plugin, watch } = setup(async ({ workouts }) => {
+        if (plugin.replaceAll.mock.calls.length === 1) await gate;
+        return {
+          scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+        };
+      });
+      const running = watch.sync([plan], TODAY, [], []);
+      const waitingSync = watch.sync([plan], TODAY, [], []);
+      const clear = watch.clear();
+      const laterSync = watch.sync([plan], TODAY, [], []);
+      const laterClear = watch.clear();
+      release();
+      await running;
+      expect(await waitingSync).toBeUndefined();
+      expect(await clear).toBeUndefined();
+      expect(await laterSync).toBeUndefined();
+      expect(await laterClear).toBe(true);
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+      expect(sentWorkouts(plugin, 1)).toEqual([]);
+    });
+
+    it('resolves false and logs when the watch cannot be emptied', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { watch } = setup(async () => {
+        throw new Error('unreachable');
+      });
+      expect(await watch.clear()).toBe(false);
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+  });
+
   it.each([
     ['notAuthorized', 'notAuthorized'],
     ['unsupported', 'unsupported'],
