@@ -9,7 +9,7 @@ const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
   [distanceMetres('marathon'), 'marathon'],
 ];
 
-const distanceName = (metres: number): string =>
+export const distanceName = (metres: number): string =>
   DISTANCE_NAMES.find(([m]) => Math.abs(m - metres) < 50)?.[1] ?? formatKm(metres);
 
 function sourceLine(plan: Plan, result: RaceResult | undefined): string {
