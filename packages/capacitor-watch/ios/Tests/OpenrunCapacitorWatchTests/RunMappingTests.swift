@@ -50,4 +50,13 @@ final class RunMappingTests: XCTestCase {
         XCTAssertTrue(endingAt(0.999))
         XCTAssertFalse(endingAt(1))
     }
+
+    func testHistoryCutoffOverlapsTheImportWindowByADay() {
+        let now = Date(timeIntervalSince1970: 1_000_000.75)
+        let cutoff = historyCutoff(now: now)
+        XCTAssertEqual(cutoff, Date(timeIntervalSince1970: (1_000_000.75 - 13 * 86_400).rounded(.down)))
+        XCTAssertGreaterThan(cutoff, now.addingTimeInterval(-14 * 86_400))
+        // A run that ended 13.5 days ago is read by the backfill as well as the import
+        XCTAssertTrue(historyEnds(before: cutoff).evaluate(with: ["endDate": now.addingTimeInterval(-13.5 * 86_400)]))
+    }
 }
