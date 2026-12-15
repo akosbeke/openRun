@@ -87,6 +87,8 @@ type Pending = {
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
+const LOG_UNSAVED_NOTICE =
+  "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
 const RESULT_UNARCHIVED_NOTICE =
   "Your result is saved on your plan but couldn't be added to Past plans.";
 // The plan id of the follower in a past workout route
@@ -129,18 +131,33 @@ function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
   }
 }
 
-// stored: false when the log was seeded, so it still has to be saved
-function loadInitialFitness(current: Plan | undefined): {
-  log: FitnessEntry[];
-  stored: boolean;
-} {
-  const stored = loadFitnessLog(readWriteStorage);
-  if (stored) return { log: stored, stored: true };
-  return { log: seedFitnessLog(loadArchive(readStorage).entries, current), stored: false };
-}
-
 const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
   a.length === b.length && a.every((e, i) => e === b[i]);
+
+// stored: false when the log was seeded or brought up to the plan, so it still has to be saved.
+// A stored log follows the plan, which may have been saved while its log write failed.
+// writable: false when an unreadable log could not be copied aside, so it is never overwritten
+// rebuilt: the stored log was unreadable and was seeded again
+function loadInitialFitness(chain: ChainState | undefined): {
+  log: FitnessEntry[];
+  stored: boolean;
+  writable: boolean;
+  rebuilt: boolean;
+} {
+  const loaded = loadFitnessLog(readWriteStorage);
+  if (loaded.kind === 'ok') {
+    if (chain === undefined)
+      return { log: loaded.log, stored: true, writable: true, rebuilt: false };
+    const log = nextFitnessLog(loaded.log, undefined, chain, localToday(new Date()));
+    return { log, stored: sameLog(log, loaded.log), writable: true, rebuilt: false };
+  }
+  return {
+    log: seedFitnessLog(loadArchive(readStorage).entries, chain?.current.plan),
+    stored: false,
+    writable: loaded.kind === 'none' || loaded.kept,
+    rebuilt: loaded.kind === 'rejected',
+  };
+}
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
@@ -187,12 +204,15 @@ export function App() {
   const [loadedPlan, setLoadedPlan] = useState(initial.chain);
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
   const latest = useRef(initial.chain);
-  const [initialFitness] = useState(() => loadInitialFitness(initial.chain?.current.plan));
+  const [initialFitness] = useState(() => loadInitialFitness(initial.chain));
   const [fitness, setFitness] = useState(initialFitness.log);
   // The newest fitness log, kept beside latest so stores in one tick build on each other
   const latestFitness = useRef(initialFitness.log);
-  // False while the newest log is not on disk, so the next store writes it
+  // False while the newest log is not on disk, so the next store writes it; an empty log counts as
+  // stored, as there is nothing to write
   const logStored = useRef(initialFitness.stored || initialFitness.log.length === 0);
+  // The log is not on disk after a save attempt
+  const [logUnsaved, setLogUnsaved] = useState(!initialFitness.writable);
   const [pending, setPending] = useState<Pending>();
   // Opened from a preview that warns the race is close
   const [goalTimeOpen, setGoalTimeOpen] = useState(false);
@@ -249,8 +269,11 @@ export function App() {
       setFitness(log);
       logStored.current = false;
     }
-    if (saved && !logStored.current) logStored.current = saveFitnessLog(writeStorage, log);
-    setUnsaved(!saved || !logStored.current);
+    if (saved && !logStored.current && initialFitness.writable) {
+      logStored.current = saveFitnessLog(writeStorage, log);
+    }
+    setUnsaved(!saved);
+    setLogUnsaved(!initialFitness.writable || !logStored.current);
     setLoadedPlan(chain);
     return saved;
   };
@@ -346,11 +369,12 @@ export function App() {
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
-  // A seeded log is built again at the next launch, so a failed save needs no notice (the next store
-  // writes it) and an empty one is not written. It runs before the launch advance's store
+  // Writes a seeded or reconciled log; an empty one is not written. It runs before the launch
+  // advance's store
   useEffect(() => {
-    if (!initialFitness.stored && initialFitness.log.length > 0) {
+    if (initialFitness.writable && !initialFitness.stored && initialFitness.log.length > 0) {
       logStored.current = saveFitnessLog(writeStorage, latestFitness.current);
+      setLogUnsaved(!logStored.current);
     }
   }, [initialFitness]);
 
@@ -566,6 +590,12 @@ export function App() {
             {UNSAVED_NOTICE}
           </p>
         )}
+        {/* The plan notice already covers a change whose plan was not saved */}
+        {logUnsaved && !(unsaved || writeFailed) && (
+          <p role="status" className="setup-notice">
+            {LOG_UNSAVED_NOTICE}
+          </p>
+        )}
         {resultUnarchived === loadedPlan.currentId && (
           <p role="status" className="setup-notice">
             {RESULT_UNARCHIVED_NOTICE}
@@ -661,7 +691,9 @@ export function App() {
             dropped={dropped}
           />
         )}
-        {route.name === 'fitness' && <Fitness log={fitness} date={date} today={today} />}
+        {route.name === 'fitness' && (
+          <Fitness log={fitness} date={date} today={today} rebuilt={initialFitness.rebuilt} />
+        )}
         {route.name === 'run' && (
           <RunRoute
             run={runs.find((r) => r.id === route.id)}

@@ -1,4 +1,4 @@
-import { moveSession, recalibrate } from '@openrun/engine';
+import { MAX_FITNESS_ENTRIES, checkFitnessLog, moveSession, recalibrate } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, raceChain } from '../test/plans';
@@ -135,6 +135,76 @@ describe('nextFitnessLog', () => {
     const after = newChainState(fixturePlans.runWalkFirstTimer);
     expect(nextFitnessLog(log, newChainState(benchmark), after, today)).toEqual(log);
   });
+
+  it('removes nothing when the history changed by more than dropping its newest changes', () => {
+    const start = newChainState(benchmark);
+    const a = recalibrated(start, 3121, 'A', new Date('2026-12-11T12:00:00Z'));
+    const b = recalibrated(a, 3000, 'B', new Date('2026-12-11T13:00:00Z'));
+    const withB = nextFitnessLog(nextFitnessLog(seedOf(benchmark), start, a, today), a, b, today);
+    const [newest] = b.current.history;
+    if (newest === undefined) throw new Error('expected a change');
+    const olderDropped = { ...b, current: { ...b.current, history: [newest] } };
+    expect(nextFitnessLog(withB, b, olderDropped, today)).toEqual(withB);
+  });
+
+  it('gives a plan cause when the current plan switches, even with a new newest change', () => {
+    const before = newChainState(benchmark);
+    const changed = recalibrated(newChainState(marathon), 3121, label);
+    const after = { ...changed, currentId: 'another' };
+    expect(after.current.history[0]).toBeDefined();
+    const next = nextFitnessLog(seedOf(benchmark), before, after, today);
+    expect(next.at(-1)?.cause).toEqual({ kind: 'plan', planKind: 'race' });
+  });
+
+  it('adds an entry for a VDOT 1e-3 apart but not 1e-9 apart', () => {
+    const before = newChainState(benchmark);
+    const log = seedOf(benchmark);
+    const nudged = (by: number): ChainState => ({
+      ...before,
+      current: {
+        ...before.current,
+        plan: { ...benchmark, profile: { ...benchmark.profile, vdot: vdotOf(benchmark) + by } },
+      },
+    });
+    expect(nextFitnessLog(log, before, nudged(1e-3), today)).toHaveLength(2);
+    expect(nextFitnessLog(log, before, nudged(1e-9), today)).toEqual(log);
+  });
+
+  it('keeps at most the entry cap, dropping the oldest', () => {
+    const before = newChainState(benchmark);
+    const [seed] = seedOf(benchmark);
+    if (seed === undefined) throw new Error('expected a seed');
+    const full = Array.from({ length: MAX_FITNESS_ENTRIES }, (_, i) => ({
+      ...seed,
+      vdot: 30 + (i % 2),
+    }));
+    const after = recalibrated(before, 3121, label);
+    const next = nextFitnessLog(full, before, after, today);
+    expect(next).toHaveLength(MAX_FITNESS_ENTRIES);
+    expect(next.at(-1)?.vdot).toBe(vdotOf(after.current.plan));
+    expect(next[0]).toBe(full[1]);
+    expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toHaveLength(MAX_FITNESS_ENTRIES);
+  });
+
+  it('never dates a new entry before the last one', () => {
+    const before = newChainState(benchmark);
+    const future = '2027-01-04';
+    const [seed] = seedOf(benchmark);
+    if (seed === undefined) throw new Error('expected a seed');
+    const log = [{ ...seed, date: future }];
+    const after = recalibrated(before, 3121, label);
+    const next = nextFitnessLog(log, before, after, today);
+    expect(next.at(-1)?.date).toBe(future);
+    expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toHaveLength(2);
+  });
+
+  it('builds a race-result entry the log check accepts', () => {
+    const { recovery } = raceChain();
+    const before = newChainState(recovery);
+    const after = setRaceResult(before, { distanceM: 10000, timeS: 2900, date: today }, today);
+    const next = nextFitnessLog(seedOf(recovery), before, after, today);
+    expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toEqual(next);
+  });
 });
 
 describe('seedFitnessLog', () => {
@@ -163,28 +233,41 @@ describe('seedFitnessLog', () => {
     expect(byResult?.date).toBe(today);
   });
 
+  it('never dates an entry before the one it follows', () => {
+    const result: RaceResult = { distanceM: 10000, timeS: 3121, date: today };
+    const refit = recalibrate(benchmark, result, today).proposed;
+    const earlier: Plan = {
+      ...marathon,
+      request: { ...marathon.request, startDate: '2026-12-01' },
+    };
+    const late: Plan = { ...refit, request: { ...refit.request, startDate: '2026-11-01' } };
+    const log = seedFitnessLog([archive(late, 'a')], earlier);
+    expect(log.map((e) => e.date)).toEqual([today, today]);
+    expect(checkFitnessLog(JSON.parse(JSON.stringify(log)))).toHaveLength(2);
+  });
+
   it('seeds nothing without plans', () => {
     expect(seedFitnessLog([], undefined)).toEqual([]);
   });
 });
 
 describe('loadFitnessLog', () => {
-  it('returns undefined when nothing is stored', () => {
-    expect(loadFitnessLog(memoryStorage())).toBeUndefined();
+  it('reports none when nothing is stored', () => {
+    expect(loadFitnessLog(memoryStorage())).toEqual({ kind: 'none' });
   });
 
   it('copies an unreadable log aside', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage({ [FITNESS_KEY]: '{"x":1}' });
-    expect(loadFitnessLog(storage)).toBeUndefined();
+    expect(loadFitnessLog(storage)).toEqual({ kind: 'rejected', kept: true });
     expect(storage.data.get(FITNESS_REJECTED_KEY)).toBe('{"x":1}');
     expect(warn).toHaveBeenCalled();
   });
 
-  it('warns when the unreadable log cannot be copied aside', () => {
+  it('reports a rejected log that could not be copied aside', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = { ...memoryStorage({ [FITNESS_KEY]: '{"x":1}' }), setItem: () => false };
-    expect(loadFitnessLog(storage)).toBeUndefined();
+    expect(loadFitnessLog(storage)).toEqual({ kind: 'rejected', kept: false });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not be kept'));
   });
 
@@ -192,6 +275,6 @@ describe('loadFitnessLog', () => {
     const log: FitnessEntry[] = seedOf(benchmark);
     const storage = memoryStorage();
     expect(saveFitnessLog(storage, log)).toBe(true);
-    expect(loadFitnessLog(storage)).toEqual(log);
+    expect(loadFitnessLog(storage)).toEqual({ kind: 'ok', log });
   });
 });

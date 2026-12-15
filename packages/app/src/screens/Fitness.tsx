@@ -71,7 +71,9 @@ export const Fitness: FC<{
   log: readonly FitnessEntry[];
   date: IsoDate;
   today: IsoDate;
-}> = ({ log, date, today }) => {
+  // The stored history was unreadable and was rebuilt from the plans
+  rebuilt?: boolean;
+}> = ({ log, date, today, rebuilt = false }) => {
   const last = log[log.length - 1];
   const change = tenKChange(log);
   return (
@@ -101,6 +103,12 @@ export const Fitness: FC<{
           </section>
           <section className="fitness-section">
             <h2 className="fitness-heading">What changed it</h2>
+            {rebuilt && (
+              <p className="fitness-note">
+                Your earlier fitness history couldn&apos;t be read, so it was rebuilt from your
+                plans.
+              </p>
+            )}
             <table className="fitness-log">
               <tbody>
                 {[...log].reverse().map((e, i) => (

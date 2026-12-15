@@ -27,6 +27,18 @@ const show = (l: readonly FitnessEntry[]) =>
   render(<Fitness log={l} date="2026-12-15" today="2026-12-15" />);
 
 describe('Fitness', () => {
+  it('says when the history was rebuilt, above the list', () => {
+    const text =
+      "Your earlier fitness history couldn't be read, so it was rebuilt from your plans.";
+    const { rerender } = show(log);
+    expect(screen.queryByText(text)).toBeNull();
+    rerender(<Fitness log={log} date="2026-12-15" today="2026-12-15" rebuilt />);
+    const note = screen.getByText(text);
+    expect(note.compareDocumentPosition(screen.getByRole('table'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('links back to Activity and is titled Fitness', () => {
     show(log);
     expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(

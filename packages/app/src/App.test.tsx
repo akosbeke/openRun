@@ -20,7 +20,7 @@ import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore'
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
-import { FITNESS_KEY } from './lib/fitnessLog';
+import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUNS_KEY, runKey } from './lib/runStore';
 import { writeStorage } from './lib/storage';
@@ -2010,6 +2010,26 @@ describe('App run screen', () => {
 
 describe('fitness log', () => {
   const UNSAVED = "Couldn't save on this device. This change will be lost when you close the app.";
+  const LOG_UNSAVED = "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
+  const REBUILT =
+    "Your earlier fitness history couldn't be read, so it was rebuilt from your plans.";
+  const planVdot = () => fixturePlans.benchmark.profile.vdot;
+  const storeLog = (log: unknown) => localStorage.setItem(FITNESS_KEY, JSON.stringify(log));
+  const olderEntry = {
+    date: '2026-09-01',
+    vdot: 30,
+    cause: { kind: 'plan', planKind: 'race' },
+    seeded: true,
+  };
+  // Storage refuses writes to key, as on a full device
+  const refuse = (refused: string) => {
+    const setItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === refused) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  };
   const LABEL = 'Update race time: 10 km in 52:01';
   const storedLog = () => JSON.parse(localStorage.getItem(FITNESS_KEY) ?? 'null') as unknown[];
   const tenK = () => screen.getByText('10K').parentElement?.textContent;
@@ -2069,19 +2089,75 @@ describe('fitness log', () => {
 
   it('keeps the plan when the fitness log cannot be written', async () => {
     storeFixture('benchmark');
-    const setItem = localStorage.setItem.bind(localStorage);
-    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-      if (key === FITNESS_KEY) throw new DOMException('full', 'QuotaExceededError');
-      setItem(key, value);
-    });
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    refuse(FITNESS_KEY);
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(await screen.findByText(LOG_UNSAVED)).toBeTruthy();
     updateRaceTime();
     expect(storedChain().history).toHaveLength(1);
-    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.getByText(LOG_UNSAVED)).toBeTruthy();
     expect(localStorage.getItem(FITNESS_KEY)).toBeNull();
+    await openActivity();
+    expect(tenK()).toContain('52:01');
+  });
+
+  it('brings a stored log up to the plan at launch and writes it', async () => {
+    storeFixture('benchmark');
+    storeLog([olderEntry]);
+    render(<App />);
+    await waitFor(() => expect(storedLog()).toHaveLength(2));
+    expect(storedLog()[0]).toEqual(olderEntry);
+    expect(storedLog()[1]).toMatchObject({ vdot: planVdot(), cause: { kind: 'plan' } });
+  });
+
+  it('uses a stored log that matches the plan as it is', async () => {
+    storeFixture('benchmark');
+    const log = [
+      olderEntry,
+      {
+        date: '2026-11-20',
+        vdot: planVdot(),
+        cause: { kind: 'change', label: 'Pace raised', changeId: 'c1' },
+      },
+    ];
+    storeLog(log);
+    const stored = localStorage.getItem(FITNESS_KEY);
+    window.location.hash = '#/fitness?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText('Pace raised')).toBeTruthy();
+    expect(screen.queryByText(REBUILT)).toBeNull();
+    expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
+    expect(localStorage.getItem(FITNESS_KEY)).toBe(stored);
+  });
+
+  it('rebuilds an unreadable log it could copy aside and says so', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(FITNESS_KEY, '{"x":1}');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/fitness?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText(REBUILT)).toBeTruthy();
+    await waitFor(() => expect(storedLog()).toHaveLength(1));
+    expect(localStorage.getItem(FITNESS_REJECTED_KEY)).toBe('{"x":1}');
+    expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
+  });
+
+  it('never overwrites an unreadable log it could not copy aside', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(FITNESS_KEY, '{"x":1}');
+    refuse(FITNESS_REJECTED_KEY);
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText(LOG_UNSAVED)).toBeTruthy();
+    updateRaceTime();
+    expect(storedChain().history).toHaveLength(1);
+    expect(localStorage.getItem(FITNESS_KEY)).toBe('{"x":1}');
+    expect(screen.getByText(LOG_UNSAVED)).toBeTruthy();
+    await openActivity();
+    expect(tenK()).toContain('52:01');
+    await openFitness();
+    expect(screen.getByText(REBUILT)).toBeTruthy();
   });
 
   it('writes a fitness log that failed to save at the next plan change', async () => {
@@ -2100,7 +2176,8 @@ describe('fitness log', () => {
     });
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     updateRaceTime();
-    expect(screen.getByText(UNSAVED)).toBeTruthy();
+    expect(screen.getByText(LOG_UNSAVED)).toBeTruthy();
+    expect(screen.queryByText(UNSAVED)).toBeNull();
     expect(storedLog()).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
@@ -2111,7 +2188,7 @@ describe('fitness log', () => {
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(storedLog()).toHaveLength(2);
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
   });
 
   it('the Fitness page marks the Activity tab current', () => {

@@ -1,29 +1,42 @@
-import { InvalidRequestError, checkFitnessLog, fitnessEntry } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  MAX_FITNESS_ENTRIES,
+  checkFitnessLog,
+  fitnessEntry,
+} from '@openrun/engine';
 import type { FitnessCause, FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
 import type { ChainState, PlanStorage } from './planStore';
 
 export const FITNESS_KEY = 'openrun.fitness';
-// A copy of an unreadable log, kept when a fresh one replaces it
+// A copy of an unreadable log, written when the log is read, before a fresh log replaces it
 export const FITNESS_REJECTED_KEY = 'openrun.fitness.rejected';
 
 const SAME_VDOT = 1e-6;
 
 const sameVdot = (a: number, b: number) => Math.abs(a - b) < SAME_VDOT;
 
-// undefined: nothing stored yet, or the stored value was unreadable (copied aside first)
-export function loadFitnessLog(storage: PlanStorage): FitnessEntry[] | undefined {
+// The log's dates never go back, so an entry is dated no earlier than the one before it
+const notBefore = (date: IsoDate, last: FitnessEntry | undefined): IsoDate =>
+  last && last.date > date ? last.date : date;
+
+// rejected: the stored log was unreadable; kept says whether it was copied aside
+export type LoadedFitnessLog =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'ok'; readonly log: FitnessEntry[] }
+  | { readonly kind: 'rejected'; readonly kept: boolean };
+
+export function loadFitnessLog(storage: PlanStorage): LoadedFitnessLog {
   const stored = storage.getItem(FITNESS_KEY);
-  if (stored === null) return undefined;
+  if (stored === null) return { kind: 'none' };
   try {
-    return checkFitnessLog(JSON.parse(stored));
+    return { kind: 'ok', log: checkFitnessLog(JSON.parse(stored)) };
   } catch (e) {
     if (!(e instanceof InvalidRequestError || e instanceof SyntaxError)) throw e;
     console.warn(`Ignoring the saved fitness log: ${e.message}`);
-    if (!storage.setItem(FITNESS_REJECTED_KEY, stored)) {
-      console.warn('The unreadable fitness log could not be kept');
-    }
-    return undefined;
+    const kept = storage.setItem(FITNESS_REJECTED_KEY, stored);
+    if (!kept) console.warn('The unreadable fitness log could not be kept');
+    return { kind: 'rejected', kept };
   }
 }
 
@@ -34,7 +47,8 @@ export function saveFitnessLog(
   return storage.setItem(FITNESS_KEY, JSON.stringify(log));
 }
 
-// One entry per distinct VDOT, from the saved plans in start order and the current plan
+// One entry per run of equal VDOT, in start order (the saved plans, then the current plan);
+// plans without a VDOT are skipped
 export function seedFitnessLog(
   archived: readonly ArchivedPlan[],
   current: Plan | undefined,
@@ -50,9 +64,8 @@ export function seedFitnessLog(
     if (entry === undefined) continue;
     const last = log.at(-1);
     if (last && sameVdot(last.vdot, entry.vdot)) continue;
-    const date: IsoDate =
-      entry.basis && entry.basis.date > startDate ? entry.basis.date : startDate;
-    log.push({ ...entry, date, seeded: true });
+    const start = entry.basis && entry.basis.date > startDate ? entry.basis.date : startDate;
+    log.push({ ...entry, date: notBefore(start, last), seeded: true });
   }
   return log;
 }
@@ -89,7 +102,8 @@ function causeOf(before: ChainState | undefined, after: ChainState): FitnessCaus
   return { kind: 'plan', planKind };
 }
 
-// The log after the chain moved from before to after: entries of undone changes go, a new VDOT is added
+// The log after the chain moved from before to after: entries of undone changes go, a new VDOT is
+// added, and the oldest entries go past the cap
 export function nextFitnessLog(
   log: readonly FitnessEntry[],
   before: ChainState | undefined,
@@ -98,8 +112,8 @@ export function nextFitnessLog(
 ): FitnessEntry[] {
   const undone = new Set(undoneIds(before, after));
   const kept = log.filter((e) => e.cause.kind !== 'change' || !undone.has(e.cause.changeId));
-  const entry = fitnessEntry(after.current.plan, today, causeOf(before, after));
   const last = kept.at(-1);
+  const entry = fitnessEntry(after.current.plan, notBefore(today, last), causeOf(before, after));
   if (entry === undefined || (last && sameVdot(last.vdot, entry.vdot))) return kept;
-  return [...kept, entry];
+  return [...kept, entry].slice(-MAX_FITNESS_ENTRIES);
 }
