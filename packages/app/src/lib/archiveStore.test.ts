@@ -52,6 +52,17 @@ describe('archive store', () => {
     expect(loadArchived(storage, 'zzz')).toEqual({ kind: 'missing' });
   });
 
+  it('drops a plan stored under another id than its own', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({
+      [ARCHIVE_KEY]: '["a"]',
+      [archiveKey('a')]: JSON.stringify(entry('b', '2026-12-10T07:00:00.000Z')),
+    });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+    expect(loadWholeArchive(storage)).toMatchObject({ entries: [], droppedIds: ['a'] });
+    expect(loadArchived(storage, 'a')).toEqual({ kind: 'unreadable' });
+  });
+
   it('lists the newest archived plan first', () => {
     const storage = memoryStorage();
     archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));

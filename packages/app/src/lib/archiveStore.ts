@@ -107,6 +107,10 @@ function readEntry(
     console.warn(`Dropping the archived plan ${id}: ${entry}`);
     return undefined;
   }
+  if (entry.id !== id) {
+    console.warn(`Dropping the archived plan ${id}: it has another id`);
+    return undefined;
+  }
   return entry;
 }
 

@@ -74,8 +74,8 @@ const apply = (storage: Storage, { changes }: Merged) => {
   for (const [key, value] of changes.set) storage.data.set(key, value);
 };
 
-const restore = (file: RestoreFile, storage: Storage, trackIds: readonly string[] = []) => {
-  const merged = merge(file, storage, trackIds);
+const restore = (file: RestoreFile, storage: Storage, at = now) => {
+  const merged = merge(file, storage, [], at);
   apply(storage, merged);
   expectUniqueIds(storage);
   return merged.summary;
@@ -91,9 +91,9 @@ function expectUniqueIds(storage: Storage) {
 }
 
 // A second restore of the same file adds nothing and renames nothing
-function expectSettled(file: RestoreFile, storage: Storage) {
+function expectSettled(file: RestoreFile, storage: Storage, at = now) {
   const ids = listedIds(storage);
-  const summary = restore(file, storage);
+  const summary = restore(file, storage, at);
   expect(summary).toMatchObject({ runsAdded: 0, pastPlansAdded: 0 });
   expect(summary.toPastPlans).toBeUndefined();
   expect([...listedIds(storage)].sort()).toEqual([...ids].sort());
@@ -359,6 +359,81 @@ describe('mergeRestore: plans that share an id', () => {
     restore(example, storage);
     expect(withPlan(storage, benchmark)).toHaveLength(1);
     expect(plans(storage)).toContainEqual(pastOf(example, 'plan-race-1'));
+    expectSettled(example, storage);
+  });
+
+  it('keeps a different plan stored, but not listed, under the id of the current plan here', () => {
+    const storage = memoryStorage();
+    const newer = logged(benchmark);
+    saveChain(storage, chain(benchmark));
+    storage.data.set(ARCHIVE_KEY, '{');
+    storage.data.set(archiveKey('plan-here'), JSON.stringify(past('plan-here', newer)));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toMatchObject([{ id: 'plan-here' }]);
+    expect(withPlan(storage, newer)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('keeps one copy of an equal plan stored, but not listed, under the id of the current plan here', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    storage.data.set(archiveKey('plan-here'), JSON.stringify(past('plan-here', benchmark)));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('moves unreadable text off the id of the current plan here', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    storage.data.set(archiveKey('plan-here'), '{ text');
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toMatchObject([{ id: 'plan-here' }]);
+    expect([...storage.data.values()]).toContain('{ text');
+    expectSettled(example, storage);
+  });
+
+  it('keeps a past plan in the file when its current plan ends and is archived under the same id', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => f.pastPlans.push(past(f.training.id, benchmark)));
+    const later = new Date(2027, 2, 1, 12);
+    restore(file, storage, later);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(withPlan(storage, training.plan)).toMatchObject([{ id: training.id }]);
+    expectSettled(file, storage, later);
+    expectSettled(file, storage, new Date(2027, 2, 3, 12));
+  });
+
+  it('keeps one copy of that past plan when the plan ends between two restores', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => f.pastPlans.push(past(f.training.id, benchmark)));
+    restore(file, storage);
+    restore(file, storage, new Date(2027, 2, 1, 12));
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(withPlan(storage, training.plan)).toHaveLength(1);
+  });
+
+  it('keeps one copy of two equal past plans in the file that lose their ids', () => {
+    const storage = memoryStorage();
+    restore(example, storage);
+    const nextId = collectExport(storage, today).training?.next?.id ?? '';
+    storage.data.clear();
+    const file = fileOf((f) =>
+      f.pastPlans.push(past(f.training.id, benchmark), past(nextId, benchmark)),
+    );
+    restore(file, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(file, storage);
+  });
+
+  it('treats a past plan stored under another id than its own as unreadable', () => {
+    const storage = memoryStorage();
+    const text = JSON.stringify(past(training.id, benchmark));
+    storage.data.set(ARCHIVE_KEY, JSON.stringify(['other']));
+    storage.data.set(archiveKey('other'), text);
+    restore(example, storage);
+    expect(listedIds(storage)).toContain('other');
+    expect(storage.data.get(archiveKey('other'))).toBe(text);
     expectSettled(example, storage);
   });
 

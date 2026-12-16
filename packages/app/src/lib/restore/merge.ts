@@ -68,7 +68,13 @@ class Changes implements KeyChanges {
 type FilePlans = {
   readonly chain?: ChainState;
   readonly past: ReadonlyMap<string, ArchivedPlan>;
+  readonly displaced: readonly ArchivedPlan[]; // past plans whose id an ended plan took
 };
+
+type Content = Pick<ArchivedPlan, 'plan' | 'raceResult' | 'end'>;
+
+const sameContent = (a: Content, b: Content): boolean =>
+  deepEqual(a.plan, b.plan) && deepEqual(a.raceResult, b.raceResult) && a.end === b.end;
 
 function bringUpToDate(
   { snapshot }: RestoreFile,
@@ -77,19 +83,17 @@ function bringUpToDate(
   now: Date,
 ): FilePlans {
   const past = new Map(snapshot.pastPlans.map((entry) => [entry.id, entry]));
-  if (snapshot.training === null) return { past };
+  const displaced: ArchivedPlan[] = [];
+  if (snapshot.training === null) return { past, displaced };
   const archive = (entry: ArchivedPlan) => {
+    const old = past.get(entry.id);
+    if (old && !sameContent(old, entry)) displaced.push(old);
     past.set(entry.id, entry);
     return true;
   };
   const start = rebuildNext(chainOf(snapshot.training), unit);
-  return { chain: advance(start, today, archive, now, unit), past };
+  return { chain: advance(start, today, archive, now, unit), past, displaced };
 }
-
-type Content = Pick<ArchivedPlan, 'plan' | 'raceResult' | 'end'>;
-
-const sameContent = (a: Content, b: Content): boolean =>
-  deepEqual(a.plan, b.plan) && deepEqual(a.raceResult, b.raceResult) && a.end === b.end;
 
 // The plans of a chain by the id each has or gets in the archive
 const livePlans = (chain: ChainState | undefined, now: Date): Map<string, Content> =>
@@ -109,17 +113,17 @@ type PlansHere = {
 };
 
 // A plan can be stored but not listed, such as after the list became unreadable, so the ids the
-// file uses are looked up too: writing one of them must not lose a plan
+// restore takes are looked up too: writing one of them must not lose a plan
 function plansHere(
   storage: Read,
   chain: ChainState | undefined,
   restored: boolean,
-  fileIds: readonly string[],
+  takenIds: readonly string[],
   now: Date,
 ): PlansHere {
   const list = loadWholeArchive(storage);
   const listed = new Set([...list.entries.map((e) => e.id), ...list.droppedIds]);
-  const unlisted = fileIds.filter(
+  const unlisted = takenIds.filter(
     (id) => !listed.has(id) && storage.getItem(archiveKey(id)) !== null,
   );
   const found = loadWholeArchive({
@@ -135,23 +139,27 @@ function plansHere(
   };
 }
 
-// The file's past plans under the ids they get. One whose id belongs to a current or next plan, or
-// to the race plan the recovery here points to, gets a new id unless an equal plan is here
+// The file's past plans under the ids they get. One whose id belongs to a current or next plan, to
+// a plan that ended since, or to the race plan the recovery here points to, gets a new id unless an
+// equal plan is kept
 function fileCopies(
-  past: FilePlans['past'],
+  { past, displaced }: FilePlans,
   live: ReadonlyMap<string, Content>,
   here: PlansHere,
   freshId: () => string,
 ): Map<string, ArchivedPlan> {
   const own = [...here.past.values(), ...(here.moved ? [here.moved] : [])];
   const copies = new Map<string, ArchivedPlan>();
+  const clashing = [...displaced];
   for (const [id, entry] of past) {
-    const holder = live.get(id) ?? (id === here.raceId ? here.past.get(id) : undefined);
-    if (holder === undefined) copies.set(id, entry);
-    else if (!own.some((e) => sameContent(e, entry)) && !sameContent(holder, entry)) {
-      const fresh = freshId();
-      copies.set(fresh, { ...entry, id: fresh });
-    }
+    if (live.has(id) || (id === here.raceId && here.past.has(id))) clashing.push(entry);
+    else copies.set(id, entry);
+  }
+  for (const entry of clashing) {
+    const kept = [...own, ...live.values(), ...copies.values()];
+    if (kept.some((e) => sameContent(e, entry))) continue;
+    const id = freshId();
+    copies.set(id, { ...entry, id });
   }
   return copies;
 }
@@ -163,14 +171,14 @@ const planLine = (plan: Plan): PlanLine => ({
 
 function mergePastPlans(
   storage: Read,
-  filePast: FilePlans['past'],
+  file: FilePlans,
   live: ReadonlyMap<string, Content>,
   here: PlansHere,
   now: Date,
   changes: Changes,
 ): Pick<RestoreSummary, 'toPastPlans' | 'pastPlansAdded'> {
   const { past, unreadable, listed, moved } = here;
-  const used = new Set([...live.keys(), ...filePast.keys(), ...past.keys(), ...unreadable]);
+  const used = new Set([...live.keys(), ...file.past.keys(), ...past.keys(), ...unreadable]);
   if (moved) used.add(moved.id);
   const freshId = () => {
     let id = newId(now);
@@ -178,7 +186,7 @@ function mergePastPlans(
     used.add(id);
     return id;
   };
-  const copies = fileCopies(filePast, live, here, freshId);
+  const copies = fileCopies(file, live, here, freshId);
   const stored = (id: string) => storage.getItem(archiveKey(id));
 
   // Past plans after the restore: when each was archived, and its text when it has to be written
@@ -209,9 +217,9 @@ function mergePastPlans(
 
   const unreadableIds: string[] = [];
   for (const id of unreadable) {
-    if (final.has(id)) continue;
+    if (copies.has(id)) continue;
     const text = stored(id);
-    if (!live.has(id)) unreadableIds.push(id);
+    if (!live.has(id) && !final.has(id)) unreadableIds.push(id);
     else if (text !== null) {
       const fresh = freshId();
       changes.setItem(archiveKey(fresh), text);
@@ -338,10 +346,11 @@ const chainPlans = (chain: ChainState): Plan[] => [
 function countUnlogged(
   here: ChainState,
   chain: ChainState,
-  past: FilePlans['past'],
+  { past, displaced }: FilePlans,
   runIds: ReadonlySet<string>,
 ): number {
-  const linked = linkedRuns([...chainPlans(chain), ...[...past.values()].map((e) => e.plan)]);
+  const pastPlans = [...past.values(), ...displaced].map((e) => e.plan);
+  const linked = linkedRuns([...chainPlans(chain), ...pastPlans]);
   return [...linkedRuns(chainPlans(here))].filter((id) => runIds.has(id) && !linked.has(id)).length;
 }
 
@@ -358,15 +367,19 @@ export function mergeRestore(
   const today = localToday(now);
   const device = collectExport(storage, today);
   const chainHere = device.training ? chainOf(device.training) : undefined;
-  const { chain, past } = bringUpToDate(file, unitAfter(file, device), today, now);
+  const filePlans = bringUpToDate(file, unitAfter(file, device), today, now);
+  const { chain, past } = filePlans;
   const restored = chain !== undefined;
   const live = livePlans(chain ?? chainHere, now);
-  const fileIds = [...new Set([...(restored ? live.keys() : []), ...past.keys()])];
+  // The ids the restore writes
+  const takenIds = new Set(past.keys());
+  if (restored) for (const id of live.keys()) takenIds.add(id);
+  if (restored && chainHere) takenIds.add(chainHere.currentId);
 
   const changes = new Changes();
   keepUnreadableLists(storage, device.missing, changes);
-  const plans = plansHere(storage, chainHere, restored, fileIds, now);
-  const archive = mergePastPlans(storage, past, live, plans, now, changes);
+  const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
+  const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
   const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, changes);
   if (restored) replaceTraining(file, chain, changes);
 
@@ -383,7 +396,7 @@ export function mergeRestore(
           },
       ...archive,
       ...runs,
-      unlogged: restored && chainHere ? countUnlogged(chainHere, chain, past, ids) : 0,
+      unlogged: restored && chainHere ? countUnlogged(chainHere, chain, filePlans, ids) : 0,
       unreadable: file.unreadable,
       incomplete: file.incomplete,
     },
