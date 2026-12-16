@@ -7,7 +7,7 @@ import {
   type FileBackend,
 } from './fileStorage';
 
-const fs = vi.hoisted(() => ({ readdir: vi.fn(), mkdir: vi.fn() }));
+const fs = vi.hoisted(() => ({ readdir: vi.fn(), mkdir: vi.fn(), rename: vi.fn() }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Library: 'LIBRARY' },
   Encoding: { UTF8: 'utf8' },
@@ -23,6 +23,10 @@ function fakeBackend(initial: Record<string, string> = {}) {
     write: async (name, data) => void files.set(name, data),
     remove: async (name) => void files.delete(name),
     list: async () => [...files.keys()],
+    async rename(from, to) {
+      files.set(to, files.get(from) ?? '');
+      files.delete(from);
+    },
   };
   return { files, backend };
 }
@@ -127,6 +131,16 @@ describe('file storage', () => {
     unlisted.backend.list = () => Promise.reject(new Error('io'));
     expect((await createFileStorage(unlisted.backend)).loaded()).toBe(false);
     error.mockRestore();
+  });
+
+  it('serves the files but saves nothing when started read-only', async () => {
+    const { files, backend } = fakeBackend({ 'k.json': 'v' });
+    const storage = await createFileStorage(backend, { readOnly: true });
+    expect(storage.loaded()).toBe(false);
+    expect(storage.getItem('k')).toBe('v');
+    expect(storage.setItem('k', 'new')).toBe(false);
+    await expect(storage.flush()).rejects.toBeInstanceOf(ReadOnlyStorageError);
+    expect(files.get('k.json')).toBe('v');
   });
 
   it('reports no write error when removing a key that has no file', async () => {
@@ -260,5 +274,17 @@ describe('capacitorBackend list', () => {
     fs.readdir.mockRejectedValue(failure);
     await expect(capacitorBackend().list()).rejects.toBe(failure);
     expect(fs.mkdir).not.toHaveBeenCalled();
+  });
+});
+
+describe('capacitorBackend rename', () => {
+  it('moves a file within the storage folder', async () => {
+    await capacitorBackend().rename('a.staged', 'a.json');
+    expect(fs.rename).toHaveBeenCalledWith({
+      from: 'openrun/a.staged',
+      to: 'openrun/a.json',
+      directory: 'LIBRARY',
+      toDirectory: 'LIBRARY',
+    });
   });
 });

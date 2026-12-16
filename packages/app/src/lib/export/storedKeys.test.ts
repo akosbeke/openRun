@@ -34,6 +34,7 @@ const LEFT_OUT = [
   'openrun.backfill',
   'openrun.import',
   'openrun.import.failed',
+  'openrun.restore.',
 ];
 
 const sources = import.meta.glob<string>(
