@@ -53,12 +53,14 @@ export interface StrengthPrefs {
   readonly minutes: StrengthMinutes;
   readonly equipment: StrengthEquipment;
 }
+export type DistanceUnit = 'km' | 'mi';
 interface RequestBase {
   readonly startDate: IsoDate;
   readonly runner: Runner;
   readonly fitness: Fitness;
   readonly style: Style;
   readonly strength: StrengthPrefs;
+  readonly unit?: DistanceUnit;
 }
 export type PlanRequest =
   | (RequestBase & {
@@ -315,6 +317,7 @@ export type PlanRecord =
   | { readonly kind: 'easing'; readonly window: EaseWindow }
   | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays }
   | { readonly kind: 'style'; readonly from: IsoDate; readonly style: Style }
+  | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
   | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number };
 export interface Plan {
   readonly engineVersion: string;

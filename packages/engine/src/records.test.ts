@@ -3,7 +3,7 @@ import { addDays } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { generatePlan } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
-import { runDaysOn, sameRunDays, styleOn } from './records.js';
+import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
 import type { IsoDate, Plan, PlanRecord, RunDays, Style } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -164,5 +164,63 @@ describe('checkPlan on realign records', () => {
     ['a malformed from', { ...record, from: '2026-12-32' }, 'adjustments[0].from'],
   ])('refuses %s', (_, bad, want) => {
     expect(refuse(bad)).toContain(want);
+  });
+});
+
+describe('unitOn', () => {
+  it('returns km without a unit in the request or records', () => {
+    expect(unitOn(plan, mondayOfWeek(3))).toBe('km');
+  });
+
+  it('returns the request unit without records', () => {
+    const miles = { ...plan, request: { ...plan.request, unit: 'mi' } } as Plan;
+    expect(unitOn(miles, mondayOfWeek(3))).toBe('mi');
+  });
+
+  it("returns the last unit record from that week's Monday or earlier", () => {
+    const p = withRecords({ kind: 'unit', from: mondayOfWeek(3), unit: 'mi' });
+    expect(unitOn(p, mondayOfWeek(2))).toBe('km');
+    expect(unitOn(p, addDays(mondayOfWeek(3), 2))).toBe('mi');
+  });
+});
+
+describe('checkPlan on unit records', () => {
+  const refuse = (...adjustments: unknown[]): string => {
+    try {
+      checkPlan({ ...plan, adjustments } as Plan);
+    } catch (e) {
+      if (e instanceof PlanInvariantError) return e.detail;
+      throw e;
+    }
+    throw new Error('checkPlan did not throw');
+  };
+  const record = (from: IsoDate = mondayOfWeek(3)): PlanRecord => ({
+    kind: 'unit',
+    from,
+    unit: 'mi',
+  });
+
+  it('accepts a unit record', () => {
+    expect(() => checkPlan({ ...plan, adjustments: [record()] })).not.toThrow();
+  });
+
+  it('refuses a record that is not on a Monday', () => {
+    expect(refuse(record(addDays(mondayOfWeek(3), 1)))).toContain(
+      'adjustments[0].from must be a Monday',
+    );
+  });
+
+  it('refuses a record outside the plan', () => {
+    expect(refuse(record('2020-01-06'))).toContain('adjustments[0].from must fall within the plan');
+  });
+
+  it('refuses an unknown unit', () => {
+    expect(refuse({ ...record(), unit: 'miles' })).toContain('adjustments[0].unit');
+  });
+
+  it('refuses a record on or before the previous unit record', () => {
+    expect(refuse(record(mondayOfWeek(4)), record(mondayOfWeek(3)))).toContain(
+      'adjustments[1].from must come after the previous unit record',
+    );
   });
 });

@@ -32,7 +32,8 @@ export {
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
-export { runDaysOn, sameRunDays, styleOn } from './records.js';
+export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
+export { MILE_M, metresPer } from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';

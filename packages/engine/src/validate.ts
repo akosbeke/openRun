@@ -28,6 +28,7 @@ import {
 } from './tables.js';
 import type {
   Distance,
+  DistanceUnit,
   Fitness,
   HrZones,
   Level,
@@ -278,6 +279,10 @@ export function style(v: unknown, path = 'style'): Style {
   };
 }
 
+export function distanceUnit(v: unknown, path = 'unit'): DistanceUnit {
+  return oneOf(v, path, ['km', 'mi']);
+}
+
 function strength(v: unknown): StrengthPrefs {
   const s = object(v, 'strength', [
     'enabled',
@@ -309,7 +314,15 @@ function strength(v: unknown): StrengthPrefs {
   return { enabled, sessionsPerWeek, availableDays, legDay, focus, minutes, equipment };
 }
 
-const REQUEST_FIELDS = ['kind', 'startDate', 'runner', 'fitness', 'style', 'strength'] as const;
+const REQUEST_FIELDS = [
+  'kind',
+  'startDate',
+  'runner',
+  'fitness',
+  'style',
+  'strength',
+  'unit',
+] as const;
 const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
   race: ['race'],
   runWalk: [],
@@ -337,12 +350,14 @@ export function validateRequest(req: unknown): PlanRequest {
   knownFields(r, '', [...REQUEST_FIELDS, ...KIND_FIELDS[kind]]);
   const startDate = r.startDate as string;
   const startDay = date(startDate, 'startDate');
+  const unit = r.unit === undefined ? undefined : distanceUnit(r.unit);
   const common = {
     startDate,
     runner: runner(r.runner),
     fitness: fitness(r.fitness),
     style: style(r.style),
     strength: strength(r.strength),
+    ...(unit !== undefined && { unit }),
   };
 
   if (kind === 'race') {
