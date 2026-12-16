@@ -1,0 +1,87 @@
+/* How one page takes the place of another. data-nav and data-morph come from pageTransition.ts */
+
+.tabbar {
+  view-transition-name: tabbar;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-morph] [data-session] {
+    view-transition-name: session-panel;
+  }
+
+  ::view-transition-group(session-panel),
+  ::view-transition-old(session-panel),
+  ::view-transition-new(session-panel) {
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Both pictures fill the panel as it grows, so its colour has no gap */
+  ::view-transition-old(session-panel),
+  ::view-transition-new(session-panel) {
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  :root:is([data-nav='push'], [data-nav='pop'], [data-nav='replace']) {
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      animation-duration: 280ms;
+      animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+      mix-blend-mode: normal;
+    }
+  }
+
+  :root[data-nav='push'] {
+    &::view-transition-old(root) {
+      animation-name: page-to-back;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: page-from-right;
+    }
+  }
+
+  /* A page replaced with a transition is one left with Back */
+  :root:is([data-nav='pop'], [data-nav='replace']) {
+    &::view-transition-old(root) {
+      z-index: 1;
+      animation-name: page-to-right;
+    }
+
+    &::view-transition-new(root) {
+      animation-name: page-from-back;
+    }
+  }
+}
+
+@keyframes page-from-right {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes page-to-right {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes page-to-back {
+  to {
+    translate: -30% 0;
+  }
+}
+
+@keyframes page-from-back {
+  from {
+    translate: -30% 0;
+  }
+}

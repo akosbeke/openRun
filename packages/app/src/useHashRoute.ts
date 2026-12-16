@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { IsoDate } from '@openrun/engine';
 import { followPlace, goToHash, openPlace, replaceHash, scrollToPlace } from './lib/navigation';
 import type { NavKind } from './lib/navigation';
+import { changePage } from './lib/pageTransition';
 import { parseHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 
@@ -14,12 +15,13 @@ export function useHashRoute(): {
   nav: NavKind;
 } {
   const [place, setPlace] = useState(openPlace);
-  useEffect(() => followPlace(setPlace), []);
+  useEffect(() => followPlace((next) => changePage(next, () => setPlace(next))), []);
   // Before paint, so a page never shows at the scroll of the one before it
   useLayoutEffect(() => {
     if (place.scrollY !== undefined) return scrollToPlace(place.scrollY);
   }, [place]);
-  // The route follows at once, not on the async hashchange, so a screen never renders under the old route
+  // The route follows without the async hashchange. Between two screens the old one stays until the
+  // transition starts
   const go = useCallback<Go>((route, date, { replace = false } = {}) => {
     const hash = toHash(route, date);
     if (replace) replaceHash(hash);

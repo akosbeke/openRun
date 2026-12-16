@@ -1,3 +1,4 @@
+import { isChangingPage } from './pageTransition';
 import { parseHash } from './route';
 import type { Route } from './route';
 
@@ -9,10 +10,12 @@ export interface Entry {
   from?: string;
 }
 
-// The page on screen. scrollY: where it opens; left out, the scroll stays where it is
+// The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
+// the app moves from the last page to this one
 export interface Place extends Entry {
   hash: string;
   nav: NavKind;
+  animated: boolean;
   scrollY?: number;
 }
 
@@ -96,9 +99,9 @@ export function cameFrom(): Route | undefined {
   return from === undefined ? undefined : parseHash(from).route;
 }
 
-let here: Place = { hash: '', index: 0, nav: 'replace' };
+let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
-// True from goBack until the browser has gone back
+// True from goBack until the app has gone back
 let goingBack = false;
 const scrolls = new Map<number, number>();
 
@@ -109,9 +112,14 @@ const nextEntry = (): Entry => ({ index: here.index + 1, from: here.hash || '#/'
 
 const stamp = (entry: Entry) => window.history.replaceState(entry, '');
 
-// Every route change, by the app or the browser, ends here
-function arrive() {
-  goingBack = false;
+// A change by the app between two screens. Setup is left at once, as the plan it made has replaced
+// its answers by then
+const isAnimated = (nav: NavKind, from: Route, to: Route): boolean =>
+  from.name !== to.name && from.name !== 'setup' && (nav !== 'replace' || goingBack);
+
+// Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
+// which the system has animated already
+function arrive(bySystem = false) {
   const { hash } = window.location;
   let entry = readEntry();
   const from = parseHash(here.hash).route;
@@ -123,16 +131,19 @@ function arrive() {
     stamp(next);
     entry = next;
   }
-  scrolls.set(here.index, window.scrollY);
+  // A page that never came on screen would have opened at its own scroll
+  scrolls.set(here.index, (isChangingPage() ? here.scrollY : undefined) ?? window.scrollY);
   const scrollY = scrollAfter(nav, from.name === to.name, scrolls.get(entry.index));
-  here = { ...entry, hash, nav, ...(scrollY !== undefined && { scrollY }) };
+  const animated = !bySystem && isAnimated(nav, from, to);
+  goingBack = false;
+  here = { ...entry, hash, nav, animated, ...(scrollY !== undefined && { scrollY }) };
   onChange?.(here);
 }
 
 // Fires for links, Back and Forward; one change can fire both popstate and hashchange
 function onBrowserChange() {
+  const entry = readEntry();
   if (window.location.hash === here.hash) {
-    const entry = readEntry();
     if (entry?.index === here.index) return;
     // A link to the open page replaced its entry
     if (entry === undefined) {
@@ -140,7 +151,8 @@ function onBrowserChange() {
       return;
     }
   }
-  arrive();
+  // A link makes an entry without a state
+  arrive(entry !== undefined && !goingBack);
 }
 
 export function pushHash(hash: string) {
@@ -164,11 +176,13 @@ export function goToHash(hash: string) {
   else pushHash(hash);
 }
 
-// The browser goes back later, so a double click would go back twice
-export function goBack() {
-  if (goingBack) return;
+// Goes to the page this one was opened from, or to parent with nothing before it. The browser goes
+// back later, and the old page stays a moment longer, so a double click would go back twice
+export function goBack(parent: string) {
+  if (goingBack || isChangingPage()) return;
   goingBack = true;
-  window.history.back();
+  if (cameFromHash() === undefined) replaceHash(parent);
+  else window.history.back();
 }
 
 export const isPlainClick = (
@@ -188,7 +202,7 @@ export function openPlace(): Place {
   const entry = readEntry() ?? { index: 0 };
   stamp(entry);
   goingBack = false;
-  here = { ...entry, hash: window.location.hash, nav: 'replace' };
+  here = { ...entry, hash: window.location.hash, nav: 'replace', animated: false };
   return here;
 }
 

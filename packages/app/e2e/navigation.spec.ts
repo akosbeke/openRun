@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, runPanel } from './helpers';
+import { createRacePlan, expectStill, runPanel } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -15,6 +15,7 @@ const hash = (page: Page) => new URL(page.url()).hash;
 
 async function openWeek6Run(page: Page) {
   await tab(page, 'Plan').click();
+  await expectStill(page);
   const week = page.locator('section', { has: page.locator('#week-6') });
   const row = week.locator('a.plan-row[href*="-run-"]').first();
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -32,7 +33,7 @@ test.describe('navigation', () => {
   test('a workout opened from Plan goes back to the same place in Plan', async ({ page }) => {
     await createRacePlan(page);
     const { before } = await openWeek6Run(page);
-    expect(await scrollY(page)).toBe(0);
+    await expect.poll(() => scrollY(page)).toBe(0);
 
     await backTo(page, 'Plan').click();
 
@@ -113,7 +114,7 @@ test.describe('navigation', () => {
     await page.goto('about:blank');
     await page.goto('/#/settings');
     await page.getByRole('link', { name: /^Heart rate zones/ }).click();
-    await expect(page).toHaveURL(/#\/zones/);
+    await expect(heading(page)).toHaveText('Heart rate zones');
     await backLink(page).evaluate((el: HTMLElement) => {
       el.click();
       el.click();

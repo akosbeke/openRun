@@ -24,7 +24,7 @@ function SessionPanel({
 }) {
   const { bars, figures, mark = 'chevron', ...head } = useSessionHero(session, ctx, run);
   return (
-    <EffortPanel {...head} icon={mark} href={workoutHref(session, date)}>
+    <EffortPanel {...head} icon={mark} href={workoutHref(session, date)} session={session.id}>
       <HeroBody bars={bars} figures={figures} size="panel" />
     </EffortPanel>
   );

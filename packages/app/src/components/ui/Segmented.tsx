@@ -1,3 +1,5 @@
+import { tapHaptic } from '../../lib/haptics';
+
 export function Segmented<T extends string>({
   label,
   options,
@@ -17,7 +19,9 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={option.value === value}
           onClick={() => {
-            if (option.value !== value) onChange(option.value);
+            if (option.value === value) return;
+            tapHaptic();
+            onChange(option.value);
           }}
         >
           {option.label}

@@ -61,6 +61,11 @@ const expectLinkTo = (id: string, date: IsoDate) => {
 const plannedFigures = ['Time about 38 min', `Pace ${mainPaceText(cruise, 'outdoor', 'km')}`];
 
 describe('DayPanel on a run day', () => {
+  it('marks the panel with its session, so it can grow into that page', () => {
+    const { container } = render(<DayPanel ctx={ctx(RUN_DAY)} date={RUN_DAY} />);
+    expect(container.querySelector('[data-session]')?.getAttribute('data-session')).toBe(cruise.id);
+  });
+
   it.each([
     ['today', RUN_DAY],
     ['to come', '2026-11-23'],

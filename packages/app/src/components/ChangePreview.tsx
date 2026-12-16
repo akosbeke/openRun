@@ -4,6 +4,7 @@ import { explain } from '@openrun/engine';
 import type { IsoDate, Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
 import { formatDate } from '../lib/format';
+import { tapHaptic } from '../lib/haptics';
 import { sessionBars, sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
@@ -140,7 +141,14 @@ export const ChangePreview: FC<{
         )}
         <div className="preview-actions">
           {!empty && !outdated && (
-            <button type="button" className="preview-apply" onClick={onApply}>
+            <button
+              type="button"
+              className="preview-apply"
+              onClick={() => {
+                tapHaptic();
+                onApply();
+              }}
+            >
               Apply
             </button>
           )}

@@ -332,10 +332,6 @@ button.row {
   color: var(--on-fill);
 }
 
-.session-panel {
-  view-transition-name: session-panel;
-}
-
 .effort-panel {
   display: flex;
   flex-direction: column;

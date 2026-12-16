@@ -19,24 +19,11 @@
 }
 
 .effort-hero {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: max(var(--space-6), calc(var(--space-2) + env(safe-area-inset-top))) 22px 24px;
   border-radius: 0 0 36px 36px;
-}
-
-/* In the dark theme the phone writes the time in white, which the effort colours are too light for */
-.effort-hero.on-fill::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto;
-  height: calc(1.5 * env(safe-area-inset-top));
-  pointer-events: none;
-  content: '';
-  background: linear-gradient(var(--status-scrim) 48%, transparent);
 }
 
 .effort-hero .icon-button {

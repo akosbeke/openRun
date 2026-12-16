@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { createRacePlan, pacedQualityRuns } from './helpers';
+import { createRacePlan, expectStill, pacedQualityRuns } from './helpers';
 
 const NOTCH = 62;
 
@@ -26,6 +26,7 @@ test.describe('the top of a workout', () => {
     const back = page.getByRole('link', { name: 'Back to Today' });
     const top = async () => (await back.boundingBox())?.y ?? 0;
     await expect.poll(top).toBeGreaterThan(NOTCH);
+    await expectStill(page);
 
     await tapTopEdge(page.getByRole('button', { name: 'More' }));
     const sheet = page.getByRole('dialog', { name: 'Move to another day' });

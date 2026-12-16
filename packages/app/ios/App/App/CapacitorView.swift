@@ -1,10 +1,27 @@
 import SwiftUI
 import Capacitor
 
-public struct CapacitorView: UIViewControllerRepresentable {
-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        CAPBridgeViewController()
+// SwiftUI's preferredColorScheme would also take the status bar's style away from Capacitor
+struct CapacitorView: UIViewControllerRepresentable {
+    let interfaceStyle: UIUserInterfaceStyle
+
+    func makeUIViewController(context: Context) -> ThemedBridgeViewController {
+        ThemedBridgeViewController()
     }
 
-    public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
+    func updateUIViewController(_ vc: ThemedBridgeViewController, context: Context) {
+        vc.windowStyle = interfaceStyle
+    }
+}
+
+final class ThemedBridgeViewController: CAPBridgeViewController {
+    var windowStyle: UIUserInterfaceStyle = .unspecified {
+        didSet { viewIfLoaded?.window?.overrideUserInterfaceStyle = windowStyle }
+    }
+
+    // The window is there from now on, before anything is drawn
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        view.window?.overrideUserInterfaceStyle = windowStyle
+    }
 }

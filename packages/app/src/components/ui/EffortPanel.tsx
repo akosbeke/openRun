@@ -63,7 +63,8 @@ export function HeroHead({
   );
 }
 
-// effort left out: a panel in the neutral colour
+// effort left out: a panel in the neutral colour; session: the id of the session whose page the
+// panel grows into
 export function EffortPanel({
   effort,
   kicker,
@@ -71,7 +72,7 @@ export function EffortPanel({
   title,
   sub,
   href,
-  morph = false,
+  session,
   children,
 }: {
   effort?: Effort;
@@ -80,11 +81,11 @@ export function EffortPanel({
   title: string;
   sub?: string;
   href?: string;
-  morph?: boolean;
+  session?: string;
   children?: ReactNode;
 }) {
   const filled = effort !== undefined;
-  const className = `effort-panel${filled ? ' on-fill' : ''}${morph ? ' session-panel' : ''}`;
+  const className = `effort-panel${filled ? ' on-fill' : ''}`;
   const style = filled ? { background: `var(--fill-${effort})` } : undefined;
   const content = (
     <>
@@ -93,11 +94,11 @@ export function EffortPanel({
     </>
   );
   return href === undefined ? (
-    <div className={className} style={style}>
+    <div className={className} style={style} data-session={session}>
       {content}
     </div>
   ) : (
-    <a className={className} style={style} href={href}>
+    <a className={className} style={style} href={href} data-session={session}>
       {content}
     </a>
   );

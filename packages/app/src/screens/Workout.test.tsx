@@ -211,6 +211,13 @@ describe('Workout', () => {
     for (const text of [...purpose, ...rest]) expect(screen.getAllByText(text)).toHaveLength(1);
   });
 
+  it('marks its hero with its session, as the panel on Today that grows into it', () => {
+    const { container } = show('2026-12-01-run-1');
+    expect(container.querySelector('.effort-hero')?.getAttribute('data-session')).toBe(
+      '2026-12-01-run-1',
+    );
+  });
+
   it('links back to Today on the session’s date', () => {
     const s = intervals();
     show(s.id, '2026-11-23');

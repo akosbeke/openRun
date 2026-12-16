@@ -9,6 +9,11 @@ export function isoDaysFromToday(n: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// A page that still moves in takes no taps, and Playwright scrolls it to look for a way to click
+export async function expectStill(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.activeViewTransition)).toBeNull();
+}
+
 export async function cont(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
 }

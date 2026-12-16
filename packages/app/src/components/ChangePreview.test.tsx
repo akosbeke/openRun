@@ -1,13 +1,17 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
 import type { Proposal, Reason } from '@openrun/engine';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
+
+const tapHaptic = vi.hoisted(() => vi.fn());
+vi.mock('../lib/haptics', () => ({ tapHaptic }));
+afterEach(() => tapHaptic.mockReset());
 
 const { benchmark } = fixturePlans;
 
@@ -178,6 +182,7 @@ describe('ChangePreview', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(onApply).toHaveBeenCalledOnce();
+    expect(tapHaptic).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();

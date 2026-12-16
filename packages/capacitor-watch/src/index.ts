@@ -107,8 +107,13 @@ export interface RunImportPlugin {
 export const RunImport = registerPlugin<RunImportPlugin>('RunImport');
 
 export type Theme = 'system' | 'light' | 'dark';
+// The colour of the clock and the icons beside it; default follows the theme
+export type StatusBarStyle = 'default' | 'light' | 'dark';
 export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;
+  setStatusBar(options: { style: StatusBarStyle }): Promise<void>;
+  // A light haptic tap
+  tap(): Promise<void>;
   // The phone's region setting, such as US; absent when it has none
   region(): Promise<{ region?: string }>;
   // Opens the share sheet for a file in the app's caches (path: a file:// URI); resolves once the

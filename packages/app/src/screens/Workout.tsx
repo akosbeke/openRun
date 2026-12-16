@@ -124,6 +124,7 @@ function Page({
       <div
         className={filled ? 'effort-hero on-fill' : 'effort-hero'}
         style={filled ? { background: `var(--fill-${effort})` } : undefined}
+        data-session={session.id}
       >
         <PageHeader
           back={

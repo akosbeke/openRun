@@ -1,4 +1,5 @@
 import type { IsoDate } from '@openrun/engine';
+import { tapHaptic } from '../lib/haptics';
 import { toHash } from '../lib/route';
 import type { Route } from '../lib/route';
 import { Icon } from './ui/Icon';
@@ -19,6 +20,7 @@ export function TabBar({ active, date }: { active: Tab; date: IsoDate }) {
           key={name}
           href={toHash({ name }, date)}
           aria-current={active === name ? 'page' : undefined}
+          onClick={active === name ? undefined : tapHaptic}
         >
           <Icon name={name} size={24} />
           {text}

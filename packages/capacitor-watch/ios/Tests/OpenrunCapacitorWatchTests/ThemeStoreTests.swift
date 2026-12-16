@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 import XCTest
 @testable import OpenrunCapacitorWatch
 
@@ -18,14 +18,14 @@ final class ThemeStoreTests: XCTestCase {
     func testStartsAsSystemWhenNothingStored() {
         let store = ThemeStore(defaults: defaults)
         XCTAssertEqual(store.theme, .system)
-        XCTAssertNil(store.colorScheme)
+        XCTAssertEqual(store.interfaceStyle, .unspecified)
     }
 
     func testRemembersTheChoiceAcrossInstances() {
         ThemeStore(defaults: defaults).set(.dark)
         let store = ThemeStore(defaults: defaults)
         XCTAssertEqual(store.theme, .dark)
-        XCTAssertEqual(store.colorScheme, .dark)
+        XCTAssertEqual(store.interfaceStyle, .dark)
     }
 
     func testUnknownStoredValueIsSystem() {
@@ -33,10 +33,10 @@ final class ThemeStoreTests: XCTestCase {
         XCTAssertEqual(ThemeStore(defaults: defaults).theme, .system)
     }
 
-    func testSystemAfterDarkClearsTheScheme() {
+    func testSystemAfterDarkClearsTheStyle() {
         let store = ThemeStore(defaults: defaults)
         store.set(.dark)
         store.set(.system)
-        XCTAssertNil(store.colorScheme)
+        XCTAssertEqual(store.interfaceStyle, .unspecified)
     }
 }

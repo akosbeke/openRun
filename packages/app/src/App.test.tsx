@@ -64,7 +64,7 @@ const runImport = vi.hoisted(() => ({
   historyRuns: vi.fn(),
   requestAuthorization: vi.fn(),
 }));
-const appSettings = vi.hoisted(() => ({ region: vi.fn() }));
+const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: async () => {} }));
 vi.mock('@openrun/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,

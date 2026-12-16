@@ -9,6 +9,10 @@ import { Row } from './Row';
 import { ScreenHeader } from './ScreenHeader';
 import { Segmented } from './Segmented';
 
+const tapHaptic = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/haptics', () => ({ tapHaptic }));
+afterEach(() => tapHaptic.mockReset());
+
 describe('Row', () => {
   it('is one link named by its title, sub line and value when it has a target', () => {
     render(<Row icon="watch" title="Zones" sub="From your age" value="Max 188" href="#/zones" />);
@@ -71,16 +75,6 @@ describe('EffortPanel', () => {
     render(<EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Easy run' })).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
-  });
-
-  it('takes part in the panel transition only when asked to', () => {
-    const panel = (morph: boolean) => (
-      <EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" morph={morph} />
-    );
-    const { container, rerender } = render(panel(false));
-    expect(container.querySelector('.session-panel')).toBeNull();
-    rerender(panel(true));
-    expect(container.querySelector('.session-panel')).not.toBeNull();
   });
 
   it('makes a title over two lines smaller, and a shorter one large again', () => {
@@ -171,8 +165,10 @@ describe('Segmented', () => {
     render(<Segmented label="Where" options={options} value="outdoor" onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Outdoor' }));
     expect(onChange).not.toHaveBeenCalled();
+    expect(tapHaptic).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('treadmill');
+    expect(tapHaptic).toHaveBeenCalledTimes(1);
   });
 });
 
