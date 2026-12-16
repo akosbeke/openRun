@@ -5,7 +5,6 @@ import { addDays, sessionsOn } from '../lib/dates';
 import {
   barHeight,
   barLook,
-  dayEffort,
   dayLabel,
   isOutside,
   sessionSeconds,
@@ -13,6 +12,7 @@ import {
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
+import { dayEffort } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';

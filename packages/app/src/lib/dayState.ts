@@ -1,17 +1,8 @@
 import { logFor } from '@openrun/engine';
-import type {
-  DistanceUnit,
-  Effort,
-  IsoDate,
-  Plan,
-  Profile,
-  RaceResult,
-  Session,
-  StrengthSession,
-} from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, RaceResult, Session } from '@openrun/engine';
 import { addDays, planRange, sessionsOn } from './dates';
 import { formatDate } from './format';
-import { sessionRowText, shapeBars } from './session';
+import { dayEffort, sessionRowText } from './session';
 
 export type SessionState =
   'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
@@ -35,7 +26,6 @@ const STATE_WORDS: Record<SessionState, string | undefined> = {
   upcoming: 'planned',
 };
 
-const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 const MIN_SCALE_S = 3600;
 const MAX_BAR = 56;
 const MIN_BAR = 10;
@@ -52,16 +42,6 @@ export function sessionState(s: Session, ctx: DayContext): SessionState {
     return 'past';
   }
   return s.date === ctx.today ? 'today' : 'upcoming';
-}
-
-// How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
-// it spends the most time at, so a few strides don't make an easy run hard
-export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
-  if (s.kind !== 'run' || s.quality) return s.effort;
-  const bars = shapeBars(s, profile);
-  const share = (effort: Effort) =>
-    bars.reduce((sum, b) => (b.effort === effort ? sum + b.weight : sum), 0);
-  return EFFORTS.reduce((most, effort) => (share(effort) > share(most) ? effort : most));
 }
 
 export function shownRange({ plan, end }: DayContext): { start: IsoDate; end: IsoDate } {

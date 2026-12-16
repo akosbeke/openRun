@@ -1021,6 +1021,7 @@ describe('Workout hero', () => {
     render(<Workout plan={plan} date={run.date} id={run.id} {...props} today={run.date} />);
     expect(kicker()).toBe('Easy');
     expect(hero().style.background).toBe('var(--fill-2)');
+    expect(figures()).toContain('Pace no faster than 6:17 /km');
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(within(steps).getAllByText('Hard').length).toBeGreaterThan(0);
   });

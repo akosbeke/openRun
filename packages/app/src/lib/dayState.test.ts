@@ -1,5 +1,5 @@
 import { logSession } from '@openrun/engine';
-import type { Effort, IsoDate, Plan, RaceResult, RunSession, Session, Step } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';
@@ -8,7 +8,6 @@ import { sessionSize } from './session';
 import {
   barHeight,
   barLook,
-  dayEffort,
   dayLabel,
   dayTitle,
   restLine,
@@ -55,59 +54,6 @@ const runOf = (p: Plan, templateId: RunSession['templateId']): RunSession => {
   if (found?.kind !== 'run') throw new Error(`no ${templateId} run`);
   return found;
 };
-
-describe('dayEffort', () => {
-  it('is Easy for an easy run with a few hard strides', () => {
-    const { baseOpenEnded } = fixturePlans;
-    const strides = runOf(baseOpenEnded, 'easy-strides');
-    expect(strides.effort).toBe(5);
-    expect(dayEffort(strides, baseOpenEnded.profile)).toBe(2);
-  });
-
-  it('is Easy for a long run with a fast finish', () => {
-    const long = runOf(plan, 'long-fast-finish');
-    expect(long.effort).toBe(4);
-    expect(dayEffort(long, plan.profile)).toBe(2);
-  });
-
-  it('is Easy for a run/walk session that runs more than it walks', () => {
-    const { runWalkFirstTimer } = fixturePlans;
-    expect(dayEffort(runOf(runWalkFirstTimer, 'run-walk'), runWalkFirstTimer.profile)).toBe(2);
-  });
-
-  it('stays the hardest effort for a quality run, however short its hard part', () => {
-    const reps = runOf(plan, 'reps-200');
-    expect(reps.quality).toBe(true);
-    expect(dayEffort(reps, plan.profile)).toBe(5);
-  });
-
-  it('is the lower of two efforts with the same share', () => {
-    const step = (effort: Effort): Step => ({
-      kind: 'run',
-      goal: { type: 'time', seconds: 600 },
-      target: { effort },
-    });
-    const even: RunSession = {
-      kind: 'run',
-      id: 'even',
-      date: run.date,
-      templateId: 'easy',
-      name: 'Even',
-      purpose: 'aerobic',
-      quality: false,
-      effort: 4,
-      why: [],
-      estimatedDurationS: 1200,
-      blocks: [{ repeat: 1, steps: [step(4), step(2)] }],
-    };
-    expect(dayEffort(even, plan.profile)).toBe(2);
-  });
-
-  it('is Hard for a race and a tune-up', () => {
-    expect(dayEffort(race, plan.profile)).toBe(5);
-    expect(dayEffort(tuneUp, plan.profile)).toBe(5);
-  });
-});
 
 describe('sessionState', () => {
   it('is done for a run logged done', () => {

@@ -1,9 +1,16 @@
 import { explain, generatePlan } from '@openrun/engine';
-import type { DistanceUnit, RunSession, Session, Step } from '@openrun/engine';
+import type { DistanceUnit, Effort, RunSession, Session, Step } from '@openrun/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
-import { formatPaceRange, formatRaceTime, formatSpeedRange } from './format';
 import {
+  formatPaceCeiling,
+  formatPaceRange,
+  formatRaceTime,
+  formatSpeed,
+  formatSpeedRange,
+} from './format';
+import {
+  dayEffort,
   mainPaceText,
   planName,
   purposeText,
@@ -18,6 +25,7 @@ import {
   tuneUpTarget,
   whyTexts,
 } from './session';
+import type { Mode } from './session';
 
 const sessionsOf = (id: keyof typeof fixturePlans): Session[] =>
   fixturePlans[id].weeks.flatMap((w) => [...w.sessions]);
@@ -65,19 +73,79 @@ describe('sessionRowText for strength', () => {
   });
 });
 
+describe('dayEffort', () => {
+  it('is Easy for an easy run with a few hard strides', () => {
+    const strides = findRun('baseOpenEnded', 'easy-strides');
+    expect(strides.effort).toBe(5);
+    expect(dayEffort(strides, profileOf('baseOpenEnded'))).toBe(2);
+  });
+
+  it('is Easy for a long run with a fast finish', () => {
+    const long = findRun('benchmark', 'long-fast-finish');
+    expect(long.effort).toBe(4);
+    expect(dayEffort(long, profileOf('benchmark'))).toBe(2);
+  });
+
+  it('is Easy for a run/walk session that runs more than it walks', () => {
+    expect(
+      dayEffort(findRun('runWalkFirstTimer', 'run-walk'), profileOf('runWalkFirstTimer')),
+    ).toBe(2);
+  });
+
+  it('stays the hardest effort for a quality run, however short its hard part', () => {
+    const reps = findRun('benchmark', 'reps-200');
+    expect(reps.quality).toBe(true);
+    expect(dayEffort(reps, profileOf('benchmark'))).toBe(5);
+  });
+
+  it('is the lower of two efforts with the same share', () => {
+    const step = (effort: Effort): Step => ({
+      kind: 'run',
+      goal: { type: 'time', seconds: 600 },
+      target: { effort },
+    });
+    const even: RunSession = {
+      kind: 'run',
+      id: 'even',
+      date: '2026-11-26',
+      templateId: 'easy',
+      name: 'Even',
+      purpose: 'aerobic',
+      quality: false,
+      effort: 4,
+      why: [],
+      estimatedDurationS: 1200,
+      blocks: [{ repeat: 1, steps: [step(4), step(2)] }],
+    };
+    expect(dayEffort(even, profileOf('benchmark'))).toBe(2);
+  });
+
+  it('is Hard for a race and a tune-up', () => {
+    const race = { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' };
+    const { weeks, profile } = withTuneUp(fixturePlans.benchmark, race);
+    const races = weeks.flatMap((w) => w.sessions).filter((s) => 'targetTimeS' in s);
+    expect(races.map((s) => [s.kind, dayEffort(s, profile)])).toEqual([
+      ['tuneUp', 5],
+      ['race', 5],
+    ]);
+  });
+});
+
 describe('mainPaceText', () => {
   it('shows the pace range of the hardest steps', () => {
     const s = findRun('benchmark', 'cruise-1k');
     const hardest = s.blocks.flatMap((b) => b.steps).find((st) => st.target.effort === s.effort);
     const pace = hardest?.target.pace;
     if (!pace) throw new Error('no paced threshold step');
-    expect(mainPaceText(s, 'outdoor', 'km')).toBe(formatPaceRange(pace, 'km'));
+    expect(mainPaceText(s, profileOf('benchmark'), 'outdoor', 'km')).toBe(
+      formatPaceRange(pace, 'km'),
+    );
   });
 
   it('shows a ceiling as no faster than', () => {
-    expect(mainPaceText(findRun('benchmark', 'long-easy'), 'outdoor', 'km')).toMatch(
-      /^no faster than \d+:\d\d \/km$/,
-    );
+    expect(
+      mainPaceText(findRun('benchmark', 'long-easy'), profileOf('benchmark'), 'outdoor', 'km'),
+    ).toMatch(/^no faster than \d+:\d\d \/km$/);
   });
 
   it('shows speeds on a treadmill', () => {
@@ -85,14 +153,52 @@ describe('mainPaceText', () => {
     const hardest = s.blocks.flatMap((b) => b.steps).find((st) => st.target.effort === s.effort);
     const pace = hardest?.target.pace;
     if (!pace) throw new Error('no paced threshold step');
-    expect(mainPaceText(s, 'treadmill', 'km')).toBe(formatSpeedRange(pace, 'km'));
-    expect(mainPaceText(findRun('benchmark', 'long-easy'), 'treadmill', 'km')).toMatch(
-      /^up to \d+\.\d km\/h$/,
+    expect(mainPaceText(s, profileOf('benchmark'), 'treadmill', 'km')).toBe(
+      formatSpeedRange(pace, 'km'),
     );
+    expect(
+      mainPaceText(findRun('benchmark', 'long-easy'), profileOf('benchmark'), 'treadmill', 'km'),
+    ).toMatch(/^up to \d+\.\d km\/h$/);
+  });
+
+  it.each([
+    ['baseOpenEnded', 'easy-strides'],
+    ['baseOpenEnded', 'fartlek-light'],
+    ['benchmark', 'long-fast-finish'],
+  ] as const)('shows the pace of the easy part of %s %s, not of its fast steps', (id, template) => {
+    const run = findRun(id, template);
+    const ceiling = profileOf(id).paces?.easyCeiling;
+    if (ceiling === undefined) throw new Error('expected paces');
+    const pace = (mode: Mode, unit: DistanceUnit) => mainPaceText(run, profileOf(id), mode, unit);
+    expect(pace('outdoor', 'km')).toBe(formatPaceCeiling(ceiling, 'km'));
+    expect(pace('outdoor', 'mi')).toBe(formatPaceCeiling(ceiling, 'mi'));
+    expect(pace('treadmill', 'km')).toBe(`up to ${formatSpeed(ceiling, 'km')}`);
+  });
+
+  it('takes the longest of several steps with the effort of the day', () => {
+    const at = (seconds: number, paceCeiling?: number): Step => ({
+      kind: 'run',
+      goal: { type: 'time', seconds },
+      target: { effort: 2, ...(paceCeiling !== undefined && { paceCeiling }) },
+    });
+    const run = (...steps: Step[]): RunSession => ({
+      ...findRun('benchmark', 'easy'),
+      blocks: [{ repeat: 1, steps }],
+    });
+    const pace = (s: RunSession) => mainPaceText(s, profileOf('benchmark'), 'outdoor', 'km');
+    expect(pace(run(at(300, 400), at(900, 380), at(600, 420)))).toBe(formatPaceCeiling(380, 'km'));
+    expect(pace(run(at(300, 400), at(900)))).toBeUndefined();
   });
 
   it('is undefined for a run/walk session', () => {
-    expect(mainPaceText(findRun('runWalkFirstTimer', 'run-walk'), 'outdoor', 'km')).toBeUndefined();
+    expect(
+      mainPaceText(
+        findRun('runWalkFirstTimer', 'run-walk'),
+        profileOf('runWalkFirstTimer'),
+        'outdoor',
+        'km',
+      ),
+    ).toBeUndefined();
   });
 });
 
@@ -218,8 +324,12 @@ describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
     expect(sessionRowText(s, request, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
-    expect(mainPaceText(s, 'outdoor', 'mi')).toMatch(/^no faster than \d+:\d\d \/mi$/);
-    expect(mainPaceText(s, 'treadmill', 'mi')).toMatch(/^up to \d+\.\d mph$/);
+    expect(mainPaceText(s, profileOf('benchmark'), 'outdoor', 'mi')).toMatch(
+      /^no faster than \d+:\d\d \/mi$/,
+    );
+    expect(mainPaceText(s, profileOf('benchmark'), 'treadmill', 'mi')).toMatch(
+      /^up to \d+\.\d mph$/,
+    );
   });
 
   it('shows step targets per mile and in mph', () => {

@@ -62,7 +62,10 @@ const expectLinkTo = (id: string, date: IsoDate) => {
   expect(panel()?.getAttribute('href')).toBe(target(id, date));
   expect(panel()?.querySelector('a, button')).toBeNull();
 };
-const plannedFigures = ['Time about 38 min', `Pace ${mainPaceText(cruise, 'outdoor', 'km')}`];
+const plannedFigures = [
+  'Time about 38 min',
+  `Pace ${mainPaceText(cruise, benchmark.profile, 'outdoor', 'km')}`,
+];
 
 describe('DayPanel on a run day', () => {
   it('marks the panel with its session, so it can grow into that page', () => {
@@ -149,6 +152,7 @@ describe('DayPanel on a run day', () => {
     const { unmount } = render(<DayPanel ctx={ctx(day, { plan })} date={day} />);
     expect(kicker()).toBe('Easy');
     expect((panel() as HTMLElement).style.background).toBe('var(--fill-2)');
+    expect(figures()[1]).toBe('Pace no faster than 6:17 /km');
     unmount();
     const second = plan.weeks
       .flatMap((w) => w.sessions)

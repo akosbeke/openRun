@@ -1,8 +1,9 @@
 import type { IsoDate, RunSummary, Session } from '@openrun/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
-import { dayEffort, dayTitle, mainSession, restLine } from '../lib/dayState';
+import { dayTitle, mainSession, restLine } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { toHash } from '../lib/route';
+import { dayEffort } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
 import { EffortPanel, fillProps } from './ui/EffortPanel';

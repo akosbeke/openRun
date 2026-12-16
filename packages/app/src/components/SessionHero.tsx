@@ -3,13 +3,14 @@ import type {
   DistanceUnit,
   Effort,
   PlanRequest,
+  Profile,
   RaceSession,
   RunSession,
   RunSummary,
   Session,
   ShapeBar,
 } from '@openrun/engine';
-import { dayEffort, sessionState } from '../lib/dayState';
+import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import {
   SKIP_WORDS,
@@ -23,6 +24,7 @@ import {
 import {
   EFFORT_NAMES,
   STRENGTH_WORDS,
+  dayEffort,
   mainPaceText,
   purposeText,
   sessionRowText,
@@ -61,8 +63,13 @@ export function nameAndSize(
   return unnamed ? name : `${name}${separator}${size}`;
 }
 
-function plannedFigures(run: RunSession, mode: Mode, unit: DistanceUnit): Figure[] {
-  const pace = mainPaceText(run, mode, unit);
+function plannedFigures(
+  run: RunSession,
+  profile: Profile,
+  mode: Mode,
+  unit: DistanceUnit,
+): Figure[] {
+  const pace = mainPaceText(run, profile, mode, unit);
   return [
     { label: 'Time', value: formatAbout(run.estimatedDurationS) },
     ...(pace === undefined ? [] : [{ label: 'Pace', value: pace }]),
@@ -133,7 +140,9 @@ export function useSessionHero(
         ...(purpose !== undefined && { sub: purpose }),
         bars: shapeBars(session, profile),
         figures: [
-          recorded ? recordedFigures(recorded, track, unit) : plannedFigures(session, mode, unit),
+          recorded
+            ? recordedFigures(recorded, track, unit)
+            : plannedFigures(session, profile, mode, unit),
         ],
       };
     }

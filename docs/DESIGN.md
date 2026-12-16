@@ -267,7 +267,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
 - **Notices:** failed import, pace suggestion, skipped run, missed runs, next goal, race result.
 - **The day's panel** opens the workout:
   - **Run:** the effort name, "Tempo" and "8 km", the purpose in a sentence, the shape, then time and
-    main pace.
+    the pace of the part that gives the day its effort: an easy run with strides shows its easy pace.
   - **Done:** "Done" with a check, and the recorded distance, time, average pace and heart rate; the
     planned figures when no run is linked.
   - **Waiting for treadmill speeds:** "Recorded" without a check, as it is not done yet, and the
