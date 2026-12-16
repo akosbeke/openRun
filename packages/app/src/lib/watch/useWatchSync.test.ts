@@ -114,6 +114,22 @@ describe('useWatchSync', () => {
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
+  // As after a delete of all data: the watch answer stays, Health is to be asked again
+  it.each(['denied', 'restricted'] as const)(
+    'still asks for run read-back with the watch permission %s',
+    async (a) => {
+      plugin.status.mockResolvedValue(status(a));
+      plugin.requestAuthorization.mockResolvedValue(status(a));
+      runImport.status.mockResolvedValue({ available: true, asked: false });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+      await act(() => result.current.askPermission());
+      expect(runImport.requestAuthorization).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toEqual({ kind: 'denied' });
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+    },
+  );
+
   it('remembers Not now until the watch is turned on again', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
     const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));

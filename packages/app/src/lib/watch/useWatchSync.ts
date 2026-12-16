@@ -93,11 +93,13 @@ export function useWatchSync(
   const apply = useCallback(
     async ({ supported, authorization, askReadBack }: Status) => {
       if (!supported) return fail('unsupported');
-      if (authorization === 'notDetermined') return show({ kind: 'needsPermission' });
+      // Asked also with the watch denied: runs are read back without it
+      if (authorization === 'notDetermined' || askReadBack) {
+        return show({ kind: 'needsPermission' });
+      }
       if (authorization === 'denied' || authorization === 'restricted') {
         return show({ kind: 'denied' });
       }
-      if (askReadBack) return show({ kind: 'needsPermission' });
       const { plans, indoor, skip, unit } = latest.current;
       // Turning off while the status call was in flight must not fill the watch again
       if (plans === undefined || isWatchOff()) return;
