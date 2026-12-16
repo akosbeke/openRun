@@ -12,7 +12,9 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, milesPlan, repeatedWeekPlan, withTuneUp } from '../test/plans';
+import type { ArchivedPlan } from './archiveStore';
+import { advance, rebuildNext, setRaceResult } from './chain';
 import {
   LEGACY_KEY,
   MAX_HISTORY,
@@ -22,13 +24,14 @@ import {
   loadPlan,
   newChainState,
   newPlanState,
+  readChecked,
   recordChange,
   saveChain,
   undoTo,
   updatePlan,
 } from './planStore';
 import type { ChainState, PlanState } from './planStore';
-import { findSession } from './dates';
+import { addDays, findSession } from './dates';
 import { FIXTURES } from './planSource';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -439,6 +442,29 @@ describe('a stored chain', () => {
     saveChain(storage, chain);
     return loadPlan(storage);
   };
+
+  it('every plan of a chain stays readable as the chain moves on', () => {
+    const now = new Date(2027, 0, 1);
+    const starts = [
+      ...Object.values(fixturePlans),
+      milesPlan(),
+      repeatedWeekPlan(),
+      withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' }),
+    ].map(newChainState);
+    const raced = setRaceResult(newChainState(benchmark), raceResult, '2027-01-24', [], 'km');
+    for (const start of [...starts, raced, { ...raced, lined }]) {
+      const past: ArchivedPlan[] = [];
+      const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
+      let chain = rebuildNext(start, 'km');
+      for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
+        chain = advance(chain, day, archive, now, 'km');
+        expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
+        day = addDays(day, 28);
+      }
+      expect(past.length).toBeGreaterThan(0);
+      for (const { plan } of past) expect(readChecked(plan)).toMatchObject({ ok: true, plan });
+    }
+  });
 
   it('a chain round-trips with its follower, lined-up request and race result', () => {
     const chain: ChainState = {

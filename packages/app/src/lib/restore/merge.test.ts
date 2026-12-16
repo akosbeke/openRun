@@ -309,6 +309,21 @@ describe('mergeRestore: the plan', () => {
   });
 });
 
+describe('mergeRestore: a malformed follower request in the file', () => {
+  it.each([null, undefined])('still restores runs and past plans (fitness %s)', (fitness) => {
+    const storage = memoryStorage();
+    const file = fileOf((json) => {
+      json.training.plan.nextPlan.fitness = fitness;
+      json.training.raceResult = { distanceM: 10_000, timeS: 3000, date: '2027-01-24' };
+    });
+    expect(restore(file, storage)).toMatchObject({
+      plan: { kind: 'unreadable', planHere: false },
+      runsAdded: 2,
+      pastPlansAdded: file.snapshot.pastPlans.length,
+    });
+  });
+});
+
 describe('mergeRestore: plans that share an id', () => {
   it('keeps a stored plan the unreadable list no longer names', () => {
     const storage = memoryStorage();

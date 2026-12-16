@@ -145,6 +145,25 @@ describe('readRestoreFile', () => {
   });
 
   it.each([
+    ['null fitness', (next: Json) => ({ ...next, fitness: null })],
+    ['an empty object', () => ({})],
+    [
+      'a race result without a date',
+      (next: Json) => ({
+        ...next,
+        fitness: { ...next.fitness, results: [{ distanceM: 10_000, timeS: 3000 }] },
+      }),
+    ],
+  ])('leaves out a plan whose follower request is malformed (%s)', (_name, edit) => {
+    const file = clone();
+    file.training.plan.nextPlan = edit(file.training.plan.nextPlan);
+    const result = readFile(file);
+    expect(result.planState).toBe('unreadable');
+    expect(counts(result)).toEqual(['plan']);
+    expectRestOf(result, ['training']);
+  });
+
+  it.each([
     ['the plan id', (f: Json) => (f.training.id = '../x')],
     ['the id of the next plan', (f: Json) => (f.training.next.id = 'a/b')],
     ['a plan id that is not text', (f: Json) => (f.training.id = 7)],

@@ -154,6 +154,16 @@ function checked(plan: Plan): Checked {
     }
     throw e;
   }
+  // The request the follower is built from
+  if (plan.nextPlan !== undefined) {
+    try {
+      validateRequest(plan.nextPlan);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      const where = `next request: ${describeError(e)}`;
+      return { ok: false, message: `next request: ${e.message}`, where, request };
+    }
+  }
   return { ok: true };
 }
 

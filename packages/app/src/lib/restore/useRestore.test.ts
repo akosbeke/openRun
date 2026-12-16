@@ -123,21 +123,26 @@ describe('useRestore', () => {
     expect(result.current).toMatchObject({ phase: 'idle', summary: undefined, problem });
   });
 
-  it('says a file that cannot be read is not an export', async () => {
+  it('says it failed when the file cannot be read, and logs no message', async () => {
     const { result } = render();
     const file = Object.assign(fileOf(''), { text: () => Promise.reject(new Error('gone')) });
     await act(() => result.current.pick(file));
-    expect(result.current).toMatchObject({ phase: 'idle', problem: 'notExport' });
+    expect(result.current).toMatchObject({ phase: 'idle', problem: 'failed' });
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ['Could not read the file to restore.', 'Error'],
+    ]);
   });
 
-  it('says a file nested too deep to check is not an export, without logging it', async () => {
+  it('says it failed when a file is nested too deep to check, without logging it', async () => {
     const { result } = render();
     const deep = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
     await act(() =>
       result.current.pick(fileOf(`{"format":"openrun-export","version":1,"fitness":${deep}}`)),
     );
-    expect(result.current).toMatchObject({ phase: 'idle', problem: 'notExport' });
-    expect(vi.mocked(console.error).mock.calls).toEqual([['Could not read the file to restore.']]);
+    expect(result.current).toMatchObject({ phase: 'idle', problem: 'failed' });
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ['Could not read the file to restore.', 'RangeError'],
+    ]);
   });
 
   it('says it failed when the preview cannot be made', async () => {

@@ -27,15 +27,19 @@ function restartApp(): void {
 // Lets the browser paint before work that blocks it
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-async function readFile(file: File): Promise<RestoreFile | Refusal> {
+// Only the name: the message may quote the file
+function logFailure(text: string, e: unknown): void {
+  console.error(text, e instanceof Error ? e.name : typeof e);
+}
+
+async function readFile(file: File): Promise<RestoreFile | RestoreProblem> {
   try {
     const text = await file.text();
     await nextTask();
     return readRestoreFile(text, localToday(new Date()));
-  } catch {
-    // The error is not logged: it may quote the file
-    console.error('Could not read the file to restore.');
-    return 'notExport';
+  } catch (e) {
+    logFailure('Could not read the file to restore.', e);
+    return 'failed';
   }
 }
 
@@ -84,8 +88,7 @@ export function useRestore(restart: () => void = restartApp): {
     try {
       next = { phase: 'preview', file, summary: await previewRestore(file, new Date()) };
     } catch (e) {
-      // Only the name: the message may quote the file
-      console.error('Could not preview the restore.', e instanceof Error ? e.name : typeof e);
+      logFailure('Could not preview the restore.', e);
       next = { phase: 'idle', problem: 'failed' };
     }
     if (!isStale()) update(next);
