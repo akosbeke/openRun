@@ -1,9 +1,10 @@
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
-import { getTemplate } from './library.js';
+import { getTemplate, sessionPurpose } from './library.js';
 import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
 import { weekOfReason } from './reasons.js';
+import { unitOn } from './records.js';
 import { buildRunSession } from './steps.js';
 import { strengthSession } from './strength.js';
 import {
@@ -83,10 +84,7 @@ export function toEasy(
         ? 'recovery-run'
         : 'easy',
   );
-  const purpose: Reason = {
-    code: 'SESSION_PURPOSE',
-    params: { templateId: template.id, purpose: template.purpose },
-  };
+  const unit = unitOn(plan, week.startDate);
   const eased = buildRunSession({
     template,
     date: s.date,
@@ -95,7 +93,8 @@ export function toEasy(
     progress: 0,
     isCutback: week.isCutback,
     profile: plan.profile,
-    why: [purpose, ...adjustmentReasons(s.why, reason)],
+    why: [sessionPurpose(template, unit), ...adjustmentReasons(s.why, reason)],
+    unit,
   });
   return s.movedFrom === undefined ? eased : { ...eased, movedFrom: s.movedFrom };
 }

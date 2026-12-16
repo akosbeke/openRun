@@ -160,7 +160,7 @@ describe('generatePlan', () => {
 
   it('refuses to build a race session without a predicted race time', () => {
     const untimed = { vdotEstimated: false, planBy: 'time', conversionPace: 400 } as const;
-    expect(errorOf(() => raceSession(bench, untimed))).toBeInstanceOf(PlanInvariantError);
+    expect(errorOf(() => raceSession(bench, untimed, 'km'))).toBeInstanceOf(PlanInvariantError);
   });
 
   it('gives a runner with estimated fitness a 5K time trial in week 2 or 3 instead', () => {

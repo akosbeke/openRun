@@ -7,6 +7,7 @@ import type {
   Level,
   PhaseName,
   Purpose,
+  Reason,
   StandardDistance,
   TemplateId,
 } from './types.js';
@@ -474,6 +475,18 @@ const MILE_VARIANTS: Partial<Record<TemplateId, Partial<Pick<Template, 'name' | 
 export function inUnit(template: Template, unit: DistanceUnit): Template {
   const variant = unit === 'mi' ? MILE_VARIANTS[template.id] : undefined;
   return variant ? { ...template, ...variant } : template;
+}
+
+// Carries the unit only when it renames the session, so other reasons are the same in both units
+export function sessionPurpose(template: Template, unit: DistanceUnit): Reason {
+  return {
+    code: 'SESSION_PURPOSE',
+    params: {
+      templateId: template.id,
+      purpose: template.purpose,
+      ...(inUnit(template, unit) !== template && { unit }),
+    },
+  };
 }
 
 // Ladders and rep sessions defined only by distance have no time form

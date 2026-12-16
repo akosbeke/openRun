@@ -15,7 +15,7 @@ import { getTemplate } from './library.js';
 import { carryLog, logFor, pruneLog, runById } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
+import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
@@ -196,13 +196,12 @@ function continued(
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
   const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
-  // Weeks past the stored plan keep the style of its last week
+  // Weeks past the stored plan keep the style and unit of its last week
+  const startOf = (index: number): IsoDate =>
+    (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
-    styleOn: (i) =>
-      styleOn(
-        plan,
-        (plan.weeks.find((w) => w.index === i) ?? (plan.weeks.at(-1) as Week)).startDate,
-      ),
+    styleOn: (i) => styleOn(plan, startOf(i)),
+    unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
       previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined),
     }),

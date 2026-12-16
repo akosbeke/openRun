@@ -2,7 +2,7 @@ import { checkPlan, PLAN_WIDE } from './checks.js';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { raceForecast } from './forecast.js';
-import { candidatesFor, getTemplate, selectTemplate } from './library.js';
+import { candidatesFor, getTemplate, selectTemplate, sessionPurpose } from './library.js';
 import type { Template } from './library.js';
 import {
   isEarlyWeekRace,
@@ -51,6 +51,7 @@ import {
 } from './tables.js';
 import type {
   Distance,
+  DistanceUnit,
   IsoDate,
   PhaseName,
   Plan,
@@ -66,6 +67,7 @@ import type {
   Week,
   Weekday,
 } from './types.js';
+import { metresPer } from './units.js';
 import { validateRequest } from './validate.js';
 import { distanceMetres, predictRaceTimeS } from './vdot.js';
 import { preRaceKm, volumeCurve } from './volumes.js';
@@ -87,6 +89,8 @@ export interface GenerateOptions {
   readonly previousSunday?: (weekIndex: number) => Role | undefined;
   // The style in effect for a week, by week index; undefined means the request's style
   readonly styleOn?: (weekIndex: number) => Style | undefined;
+  // The unit in effect for a week, by week index; undefined means the request's unit
+  readonly unitOn?: (weekIndex: number) => DistanceUnit | undefined;
 }
 
 export interface WeekFrame {
@@ -108,8 +112,19 @@ function styleFor(req: PlanRequest, styleOn: GenerateOptions['styleOn'], weekInd
   return styleOn?.(weekIndex) ?? req.style;
 }
 
-function raceName(distance: Distance): string {
-  if (typeof distance !== 'string') return `${distance.customM / 1000} km race`;
+function unitFor(
+  req: PlanRequest,
+  unitOn: GenerateOptions['unitOn'],
+  weekIndex: number,
+): DistanceUnit {
+  return unitOn?.(weekIndex) ?? req.unit ?? 'km';
+}
+
+function raceName(distance: Distance, unit: DistanceUnit): string {
+  if (typeof distance !== 'string') {
+    const length = distance.customM / metresPer(unit);
+    return `${unit === 'mi' ? Math.round(length * 10) / 10 : length} ${unit} race`;
+  }
   return { '5k': '5K race', '10k': '10K race', half: 'Half marathon', marathon: 'Marathon' }[
     distance
   ];
@@ -451,6 +466,7 @@ function runSessions(
   timeTrials: ReadonlyMap<number, Reason>,
   history: History,
   ceilingM: number,
+  unit: DistanceUnit,
 ): { sessions: RunSession[]; easyS: number; reasons: Reason[]; roles: Roles } {
   const { volume, roles, startDate, phase } = frame;
   const runDays = WEEKDAYS.filter((d) => roles[d] !== 'rest' && roles[d] !== 'race');
@@ -488,14 +504,8 @@ function runSessions(
         progress,
         isCutback,
         profile,
-        why: [
-          {
-            code: 'SESSION_PURPOSE',
-            params: { templateId: template.id, purpose: template.purpose },
-          },
-          ...weekWhy,
-          ...extra,
-        ],
+        why: [sessionPurpose(template, unit), ...weekWhy, ...extra],
+        unit,
       },
       template.quality ? budgetS : Infinity,
     );
@@ -516,7 +526,7 @@ function runSessions(
   const reasons: Reason[] = [];
   const easyDays = [...plainDays];
   let longRunS = 0;
-  const stepS = easyStepS(profile, 'km');
+  const stepS = easyStepS(profile, unit);
   if (longDay) {
     const long = select('long');
     history.long.push(long.id);
@@ -595,20 +605,29 @@ function runSessions(
   const total = (measure: (s: RunSession) => number) =>
     [...sessions, ...slots.map((e) => e.session)].reduce((sum, s) => sum + measure(s), 0);
   const shareCap = LEVEL_LIMITS[req.runner.level].longRunShareCap;
-  while (total((s) => s.estimatedDistanceM ?? 0) > ceilingM) {
+  const overCeiling = () => total((s) => s.estimatedDistanceM ?? 0) > ceilingM;
+  // Shortens a run unless that takes the long run past its share; returns whether it did
+  const shorten = (slot: (typeof slots)[number], steps: number): boolean => {
+    const before = { ...slot };
+    slot.steps -= steps;
+    slot.session = build(slot.template, slot.day, slot.steps * stepS);
+    if (longRunS / total((s) => s.estimatedDurationS) <= shareCap) return true;
+    Object.assign(slot, before);
+    return false;
+  };
+  // In miles the easy part of a run with reps rounds too: half a step less turns up into down
+  for (const slot of slots) {
+    const roundedUp =
+      slot.template.params.kind === 'easyWithReps' &&
+      slot.session.estimatedDurationS > slot.steps * stepS;
+    if (unit === 'mi' && roundedUp && overCeiling()) shorten(slot, 0.5);
+  }
+  while (overCeiling()) {
     const most = slots.reduce<(typeof slots)[number] | undefined>(
       (a, b) => (a && a.steps >= b.steps ? a : b),
       undefined,
     );
-    if (!most || most.steps <= minSteps) break;
-    const before = most.session;
-    most.steps -= 1;
-    most.session = build(most.template, most.day, most.steps * stepS);
-    if (longRunS / total((s) => s.estimatedDurationS) > shareCap) {
-      most.steps += 1;
-      most.session = before;
-      break;
-    }
+    if (!most || most.steps - 1 < minSteps || !shorten(most, 1)) break;
   }
   sessions.push(...slots.map((e) => e.session));
   const finalRoles = { ...roles };
@@ -631,7 +650,7 @@ export function predictedRaceS(vdot: number, distanceM: number): number {
   }
 }
 
-export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
+export function raceSession(req: RaceRequest, profile: Profile, unit: DistanceUnit): RaceSession {
   const distanceM = distanceMetres(req.race.distance);
   if (profile.vdot === undefined) {
     throw new PlanInvariantError('raceDay', PLAN_WIDE, 'a race plan needs a predicted race time');
@@ -651,7 +670,7 @@ export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
     kind: 'race',
     id: sessionId(req.race.date, 'race', 1),
     date: req.race.date,
-    name: req.race.name ?? raceName(req.race.distance),
+    name: req.race.name ?? raceName(req.race.distance, unit),
     distanceM,
     targetTimeS,
     ...(req.race.goalTimeS !== undefined && { goalTimeS: req.race.goalTimeS }),
@@ -667,6 +686,7 @@ function leadInSessions(
   leadIn: { start: IsoDate; end: IsoDate },
   firstWeek: WeekFrame,
   easyS: number,
+  unit: DistanceUnit,
 ): RunSession[] {
   const rest = req.kind === 'recovery' ? recoveryRestRoles(req, mondayOf(leadIn.start)) : {};
   const days: IsoDate[] = [];
@@ -693,10 +713,8 @@ function leadInSessions(
       progress: 0,
       isCutback: false,
       profile,
-      why: [
-        { code: 'SESSION_PURPOSE', params: { templateId: template.id, purpose: template.purpose } },
-        { code: 'LEAD_IN_WEEK' },
-      ],
+      why: [sessionPurpose(template, unit), { code: 'LEAD_IN_WEEK' }],
+      unit,
     });
   });
 }
@@ -764,12 +782,25 @@ function buildWeeks(
     race,
     ceilingM = Infinity,
     previousSunday,
-  }: { race?: RaceSession; ceilingM?: number } & Pick<GenerateOptions, 'previousSunday'> = {},
+    unitOn,
+  }: { race?: RaceSession; ceilingM?: number } & Pick<
+    GenerateOptions,
+    'previousSunday' | 'unitOn'
+  > = {},
 ): { weeks: Week[]; runReasons: Reason[]; strengthReasons: Reason[] } {
   const history: History = { quality: [], long: [] };
   const runWeeks = frames.map((frame) => ({
     frame,
-    ...runSessions(req, profile, frames, frame, timeTrials, history, ceilingM),
+    ...runSessions(
+      req,
+      profile,
+      frames,
+      frame,
+      timeTrials,
+      history,
+      ceilingM,
+      unitFor(req, unitOn, frame.index),
+    ),
   }));
   const runReasons = runWeeks.flatMap((w) => w.reasons);
   const firstEasyS = runWeeks[0]?.easyS ?? MIN_EASY_RUN_S[req.runner.level];
@@ -805,7 +836,14 @@ function buildWeeks(
 
   const [firstFrame] = frames;
   if (leadIn && firstFrame) {
-    const runs = leadInSessions(req, profile, leadIn, firstFrame, firstEasyS);
+    const runs = leadInSessions(
+      req,
+      profile,
+      leadIn,
+      firstFrame,
+      firstEasyS,
+      unitFor(req, unitOn, 0),
+    );
     // A recovery lead-in that falls on the rest days after the race holds nothing, so it is left out
     if (runs.length > 0 || req.kind !== 'recovery') {
       weeks.unshift(toWeek(0, leadIn.start, leadInPhase(req.kind), false, runs));
@@ -830,7 +868,7 @@ function requireConversionPace(profile: Profile): number {
   return profile.conversionPace;
 }
 
-function trialDurationS(profile: Profile, date: IsoDate): number {
+function trialDurationS(profile: Profile, date: IsoDate, unit: DistanceUnit): number {
   return buildRunSession({
     template: getTemplate('time-trial-5k'),
     date,
@@ -840,6 +878,7 @@ function trialDurationS(profile: Profile, date: IsoDate): number {
     isCutback: false,
     profile,
     why: [],
+    unit,
   }).estimatedDurationS;
 }
 
@@ -848,8 +887,8 @@ function trialFitter(
   profile: Profile,
   runner: Runner,
   date: IsoDate,
+  unitAt: (weekIndex: number) => DistanceUnit,
 ): (frame: WeekFrame) => boolean {
-  const trialS = trialDurationS(profile, date);
   const floorS = MIN_EASY_RUN_S[runner.level];
   return (frame) => {
     const volume = frame.volume;
@@ -857,6 +896,7 @@ function trialFitter(
     const runs = WEEKDAYS.filter((d) => frame.roles[d] !== 'rest' && frame.roles[d] !== 'race');
     const hasLong = volume.longRunS > 0 && runs.some((d) => frame.roles[d] === 'long');
     const others = runs.length - (hasLong ? 1 : 0) - 1;
+    const trialS = trialDurationS(profile, date, unitAt(frame.index));
     return trialS + (hasLong ? volume.longRunS : 0) + others * floorS <= volume.targetS;
   };
 }
@@ -888,7 +928,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const last = weekStarts.length - 1;
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
-  const race = raceSession(req, profile);
+  const race = raceSession(req, profile, unitFor(req, options.unitOn, weekStarts.length));
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
     // Race week's volume includes the race. What is left for the runs may be less than one easy
@@ -953,7 +993,11 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     else throw new PlanInvariantError('phaseTiling', i + 1, 'week has no volume');
   }
 
-  const placement = timeTrialWeek(frames, profile, trialFitter(profile, req.runner, req.startDate));
+  const placement = timeTrialWeek(
+    frames,
+    profile,
+    trialFitter(profile, req.runner, req.startDate, (i) => unitFor(req, options.unitOn, i)),
+  );
   const timeTrials = new Map<number, Reason>();
   if (placement && 'index' in placement) timeTrials.set(placement.index, placement.reason);
   if (placement && 'skipped' in placement) layoutReasons.push(placement.skipped);
@@ -1011,6 +1055,7 @@ function layoutWeeks(
       volume?: WeekVolume,
     ) => { frame: WeekFrame; reasons: Reason[] },
     volume: WeekVolume | undefined,
+    index: number,
   ) => { frame: WeekFrame; reasons: Reason[] } = (laid) => laid(),
 ): { frames: WeekFrame[]; reasons: Reason[] } {
   const frames: WeekFrame[] = [];
@@ -1026,6 +1071,7 @@ function layoutWeeks(
           ...options,
         }),
       volume,
+      i + 1,
     );
     frames.push(result.frame);
     reasons.push(...result.reasons);
@@ -1109,12 +1155,12 @@ function generateBasePlan(
   // Every cutback week holds a 5K time trial. The long run shrinks toward the easy floor to make
   // room, which drops easy runs; only a week too small for the trial plus that floor skips it and
   // stays all easy.
-  const trialS = trialDurationS(profile, req.startDate);
   const floorS = MIN_EASY_RUN_S[req.runner.level];
   const shareCap = LEVEL_LIMITS[req.runner.level].longRunShareCap;
   const timeTrials = new Map<number, Reason>();
-  const laid = layoutWeeks(req, weekStarts, 'base', curve, options, (layout, volume) => {
+  const laid = layoutWeeks(req, weekStarts, 'base', curve, options, (layout, volume, index) => {
     if (!volume?.isCutback) return layout();
+    const trialS = trialDurationS(profile, req.startDate, unitFor(req, options.unitOn, index));
     const longFloorS = Math.min(volume.longRunS, floorS);
     if (trialS + longFloorS <= volume.targetS) {
       const longRunS = Math.min(volume.longRunS, Math.max(longFloorS, volume.targetS - trialS));

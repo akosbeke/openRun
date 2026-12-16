@@ -4,8 +4,8 @@ import { getTemplate } from './library.js';
 import { checkLog } from './log.js';
 import { plannedId } from './operations.js';
 import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
-import { checkRecords, runDaysOn, sameRunDays } from './records.js';
-import { sessionId } from './steps.js';
+import { checkRecords, runDaysOn, sameRunDays, unitOn } from './records.js';
+import { easyStepS, sessionId } from './steps.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
@@ -315,14 +315,22 @@ const checkTuneUp: Check = (plan) => {
   }
 };
 
+// Half a rounding step; a half mile can take longer than the 5 minutes of the base slack
+function roundingPerRunS(plan: Plan, w: Week): number {
+  const base = CHECK_TOLERANCE.roundingPerRunS;
+  return plan.profile.planBy === 'distance' && unitOn(plan, w.startDate) === 'mi'
+    ? Math.max(base, easyStepS(plan.profile, 'mi') / 2)
+    : base;
+}
+
 // Each run's goal is rounded, so low-volume weeks get an absolute slack per run as well
-const roundingSlackS = (w: Week): number => runsOf(w).length * CHECK_TOLERANCE.roundingPerRunS;
+const roundingSlackS = (plan: Plan, w: Week): number => runsOf(w).length * roundingPerRunS(plan, w);
 
 const checkGrowth: Check = (plan) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
-    const slackS = roundingSlackS(w);
+    const slackS = roundingSlackS(plan, w);
     if (previous) {
       // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
       const from = previous.index;
@@ -359,11 +367,11 @@ const checkLongRunShare: Check = (plan) => {
   for (const w of plan.weeks) {
     if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
+    const perRunS = roundingPerRunS(plan, w);
     for (const s of runsOf(w).filter(isLong)) {
       // Least favourable rounding: the long run rounded up, every other run rounded down
-      const longS = s.estimatedDurationS - CHECK_TOLERANCE.roundingPerRunS;
-      const otherS =
-        total - s.estimatedDurationS + roundingSlackS(w) - CHECK_TOLERANCE.roundingPerRunS;
+      const longS = s.estimatedDurationS - perRunS;
+      const otherS = total - s.estimatedDurationS + roundingSlackS(plan, w) - perRunS;
       if (longS / (longS + otherS) > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
         fail(
           'longRunShare',
@@ -540,7 +548,7 @@ const checkTaper: Check = (plan) => {
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
     if (w.adjustment !== undefined) return;
-    const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(w);
+    const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(plan, w);
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
       // A week that loses run days to the pre-race rest days, or runs on other days than the
@@ -563,7 +571,7 @@ const checkTaper: Check = (plan) => {
     // easy floor already outweigh it, the week holds only short easy runs before the race.
     const floorS = MIN_EASY_RUN_S[plan.request.runner.level];
     if (race.targetTimeS + floorS > expected) {
-      const longest = floorS + CHECK_TOLERANCE.roundingPerRunS;
+      const longest = floorS + roundingPerRunS(plan, w);
       const heavy = runsOf(w).find(
         (s) => s.templateId !== 'easy' || s.estimatedDurationS > longest,
       );
