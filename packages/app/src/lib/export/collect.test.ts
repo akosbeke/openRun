@@ -1,4 +1,4 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
+import { checkRunRecord, followOn, generatePlan, summarize } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
@@ -55,6 +55,7 @@ type Doc = {
   next: { plan: unknown };
   lined: unknown;
   raceResult: unknown;
+  raceId: unknown;
 };
 
 const badLog = (plan: object) => ({ ...plan, log: [{ status: 'bogus' }] });
@@ -123,6 +124,34 @@ describe('collectExport', () => {
     const [past] = collectExport(storage, today).pastPlans;
     expect(past?.end).toBe(end);
     expect(past?.plan.weeks).toHaveLength(fixturePlans.baseOpenEnded.weeks.length);
+  });
+
+  it('exports a recovery with the race result, the race plan id and a lined-up next plan', () => {
+    const storage = memoryStorage();
+    const { recovery } = raceChain();
+    const next = generatePlan(followOn(recovery));
+    const raceResult = { distanceM: 10000, timeS: 3000, date: '2027-03-14' as IsoDate };
+    saveChain(storage, {
+      ...newChainState(recovery),
+      currentId: 'recovery-1',
+      next: { id: 'next-1', plan: next, lined: true },
+      lined: next.request,
+      raceResult,
+      raceId: 'race-1',
+    });
+    const snapshot = collectExport(storage, today);
+    expect(snapshot.missing).toEqual([]);
+    expect(snapshot.training).toStrictEqual({
+      id: 'recovery-1',
+      plan: recovery,
+      history: [],
+      fallback: false,
+      goalDismissed: false,
+      next: { id: 'next-1', plan: next, linedUp: true },
+      linedUp: next.request,
+      raceResult,
+      racePlanId: 'race-1',
+    });
   });
 
   it('gives null training and names the plan when it is unreadable', () => {
@@ -222,6 +251,15 @@ describe('collectExport', () => {
         archivePlan(s, { ...entry('x'), raceResult: result });
       },
     ],
+    [
+      { kind: 'racePlanId' },
+      (s: Storage) => {
+        saveChain(s, newChainState(raceChain().recovery));
+        edit(s, (d) => (d.raceId = 7));
+      },
+    ],
+    [{ kind: 'unit' }, (s: Storage) => s.data.set(UNIT_KEY, 'furlong')],
+    [{ kind: 'theme' }, (s: Storage) => s.data.set(THEME_KEY, 'sepia')],
     [{ kind: 'pastPlans' }, (s: Storage) => s.data.set(ARCHIVE_KEY, '{')],
     [{ kind: 'fitness' }, (s: Storage) => s.data.set(FITNESS_KEY, '{')],
     [{ kind: 'heartRate' }, (s: Storage) => s.data.set(HR_KEY, '{')],

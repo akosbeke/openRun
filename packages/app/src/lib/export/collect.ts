@@ -17,8 +17,8 @@ import { HR_KEY } from '../hrSetting';
 import { MAX_HISTORY, PLAN_KEY, isPlan, isRecord, loadPlan } from '../planStore';
 import type { ChainState, HistoryEntry, PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';
-import { loadTheme } from '../theme';
-import { loadUnit } from '../unit';
+import { THEME_KEY, loadTheme } from '../theme';
+import { UNIT_KEY, loadUnit } from '../unit';
 
 export type Missing = {
   readonly kind:
@@ -27,11 +27,14 @@ export type Missing = {
     | 'nextPlan'
     | 'linedUp'
     | 'raceResult'
+    | 'racePlanId'
     | 'history'
     | 'log'
     | 'pastPlans'
     | 'pastPlan'
     | 'fitness'
+    | 'unit'
+    | 'theme'
     | 'heartRate'
     | 'runs'
     | 'run'
@@ -108,6 +111,7 @@ function trainingGaps(raw: unknown, chain: ChainState): Missing[] {
   if (raw.next !== undefined && !chain.next) missing.push({ kind: 'nextPlan' });
   if (raw.lined !== undefined && !chain.lined) missing.push({ kind: 'linedUp' });
   if (raw.raceResult !== undefined && !chain.raceResult) missing.push({ kind: 'raceResult' });
+  if (raw.raceId !== undefined && chain.raceId === undefined) missing.push({ kind: 'racePlanId' });
   return missing;
 }
 
@@ -132,6 +136,37 @@ function readHeartRate(storage: Storage, today: IsoDate): HrSetting | undefined 
   }
 }
 
+function trainingOf(chain: ChainState): ExportTraining {
+  const {
+    current,
+    currentId,
+    fallback,
+    goalDismissed,
+    next,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    nextError, // the errors are left out: the app works them out again
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    extendError,
+    lined,
+    raceResult,
+    raceId,
+    ...unhandled
+  } = chain;
+  // A type error here: export the new field, or name it above and in docs/DATA_FORMAT.md
+  unhandled satisfies Record<string, never>;
+  return {
+    id: currentId,
+    plan: current.plan,
+    history: current.history,
+    fallback,
+    goalDismissed,
+    ...(next && { next: { id: next.id, plan: next.plan, linedUp: next.lined } }),
+    ...(lined && { linedUp: lined }),
+    ...(raceResult && { raceResult }),
+    ...(raceId !== undefined && { racePlanId: raceId }),
+  };
+}
+
 export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot {
   const missing: Missing[] = [];
   if (!storage.loaded()) missing.push({ kind: 'storedFiles' });
@@ -143,19 +178,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   else if (loaded.status === 'ok') {
     const stored = storage.getItem(PLAN_KEY);
     if (stored !== null) missing.push(...trainingGaps(JSON.parse(stored), loaded));
-    training = {
-      id: loaded.currentId,
-      plan: loaded.current.plan,
-      history: loaded.current.history,
-      fallback: loaded.fallback,
-      goalDismissed: loaded.goalDismissed,
-      ...(loaded.next && {
-        next: { id: loaded.next.id, plan: loaded.next.plan, linedUp: loaded.next.lined },
-      }),
-      ...(loaded.lined && { linedUp: loaded.lined }),
-      ...(loaded.raceResult && { raceResult: loaded.raceResult }),
-      ...(loaded.raceId !== undefined && { racePlanId: loaded.raceId }),
-    };
+    training = trainingOf(loaded);
   }
 
   const archive = loadWholeArchive(safe);
@@ -166,6 +189,12 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   const fitnessLog = loadFitnessLog(safe);
   if (fitnessLog.kind === 'rejected') missing.push({ kind: 'fitness' });
 
+  const unit = loadUnit(storage) ?? null;
+  const storedUnit = storage.getItem(UNIT_KEY);
+  if (storedUnit !== null && storedUnit !== unit) missing.push({ kind: 'unit' });
+  const theme = loadTheme(storage);
+  const storedTheme = storage.getItem(THEME_KEY);
+  if (storedTheme !== null && storedTheme !== theme) missing.push({ kind: 'theme' });
   const heartRate = readHeartRate(storage, today);
   if (heartRate === undefined) missing.push({ kind: 'heartRate' });
 
@@ -174,11 +203,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   else if (dropped > 0) missing.push({ kind: 'run', count: dropped });
 
   return {
-    settings: {
-      unit: loadUnit(storage) ?? null,
-      theme: loadTheme(storage),
-      heartRate: heartRate ?? {},
-    },
+    settings: { unit, theme, heartRate: heartRate ?? {} },
     training,
     pastPlans: archive.entries,
     fitness: fitnessLog.kind === 'ok' ? fitnessLog.log : [],
