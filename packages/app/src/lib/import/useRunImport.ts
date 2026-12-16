@@ -98,6 +98,13 @@ export function useRunImport({
   runIdsRef.current = runIds;
   // Records saved by passes the app may not have re-rendered with yet
   const recorded = useRef(new Set<string>());
+  // Records this hook saved whose run is not acknowledged yet. A write that failed in the
+  // background shows only at the flush, so until the ack they do not count as stored.
+  const unacked = useRef(new Set<string>());
+
+  // True while the app holds plans its last save did not keep. A later pass finds their runs already
+  // logged, so it must save them even when it changes nothing
+  const unsaved = useRef(false);
 
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
@@ -136,11 +143,14 @@ export function useRunImport({
     if (!(await RunImport.status()).historyAsked) return undefined;
     const today = localToday(new Date());
     const chain = { current: start.plan, ...(start.next && { next: start.next }) };
+    const storedIds = new Set(
+      [...runIdsRef.current, ...recorded.current].filter((id) => !unacked.current.has(id)),
+    );
     const result = await importPass(
       { plugin: RunImport, storage: readWriteStorage },
       chain,
       today,
-      { recordOnly: recordOnlyRef.current },
+      { recordOnly: recordOnlyRef.current, storedIds },
     );
     // The runner changed the plans meanwhile: this result would undo that, so pass again
     if (current.current !== start) {
@@ -150,6 +160,7 @@ export function useRunImport({
     // A record before the log that links it: a crash in between leaves an unlinked run, never a
     // log pointing at nothing
     if (result.records.length > 0) {
+      for (const r of result.records) if (!storedIds.has(r.id)) unacked.current.add(r.id);
       if (!(await saveRunsRef.current(result.records))) {
         throw new Error('The run records were not saved');
       }
@@ -163,8 +174,14 @@ export function useRunImport({
       throw new Error('The import state was not saved');
     }
     await flushStorage([IMPORT_KEY]);
-    if (result.plan !== start.plan || result.next !== undefined || result.moved.length > 0) {
+    if (
+      unsaved.current ||
+      result.plan !== start.plan ||
+      result.next !== undefined ||
+      result.moved.length > 0
+    ) {
       const kept = saveRef.current(result.plan, result.next, result.moved);
+      unsaved.current = !kept;
       current.current = { plan: result.plan, next: result.next ?? start.next };
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
@@ -183,6 +200,7 @@ export function useRunImport({
       );
     }
     await RunImport.markHandled({ workoutIds: result.handledWorkoutIds });
+    for (const id of result.handledWorkoutIds) unacked.current.delete(id);
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);

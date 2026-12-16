@@ -1,12 +1,32 @@
 import { Capacitor } from '@capacitor/core';
-import { capacitorBackend, createFileStorage, type FileStorage } from './fileStorage';
+import {
+  ReadOnlyStorageError,
+  capacitorBackend,
+  createFileStorage,
+  type FileStorage,
+} from './fileStorage';
+import type { KeyChanges } from './restore/merge';
+import { commitStaged, finishStaged } from './restore/staged';
 import { capacitorTrackStore, webTrackStore, type TrackStore } from './trackStore';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
 
-export async function initStorage(): Promise<void> {
-  if (Capacitor.isNativePlatform()) fileStorage = await createFileStorage(capacitorBackend());
+// restored: this launch completed a restore
+export async function initStorage(): Promise<{ restored: boolean }> {
+  if (!Capacitor.isNativePlatform()) return { restored: false };
+  const backend = capacitorBackend();
+  let restored = false;
+  let readOnly = false;
+  try {
+    restored = await finishStaged(backend);
+  } catch (e) {
+    // Nothing may be saved over a half-finished restore; the next launch finishes it
+    readOnly = true;
+    console.error('Could not finish a restore; changes will not be saved.', e);
+  }
+  fileStorage = await createFileStorage(backend, { readOnly });
+  return { restored };
 }
 
 export function onStorageWriteError(listener: (e: unknown) => void): () => void {
@@ -19,7 +39,8 @@ export function flushStorage(keys?: readonly string[]): Promise<void> {
   return fileStorage?.flush(keys) ?? Promise.resolve();
 }
 
-const isStorageDenied = (e: unknown) =>
+// Only the browser's storage throws these
+export const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
@@ -48,7 +69,7 @@ function write(change: () => void): boolean {
   }
 }
 
-export const writeStorage = {
+const unheldStorage = {
   setItem(key: string, value: string): boolean {
     return fileStorage
       ? fileStorage.setItem(key, value)
@@ -57,6 +78,13 @@ export const writeStorage = {
   removeItem(key: string): boolean {
     return fileStorage ? fileStorage.removeItem(key) : write(() => localStorage.removeItem(key));
   },
+};
+
+let held: StorageHold | undefined;
+
+export const writeStorage = {
+  setItem: (key: string, value: string): boolean => !held && unheldStorage.setItem(key, value),
+  removeItem: (key: string): boolean => !held && unheldStorage.removeItem(key),
 };
 
 export const readWriteStorage = { ...readStorage, ...writeStorage };
@@ -71,8 +99,74 @@ function webKeys(): readonly string[] {
 }
 
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
-export function trackStore(): TrackStore {
+function unheldTrackStore(): TrackStore {
   return fileStorage
     ? capacitorTrackStore()
-    : webTrackStore({ ...readWriteStorage, keys: webKeys });
+    : webTrackStore({ ...readStorage, ...unheldStorage, keys: webKeys });
+}
+
+export function trackStore(): TrackStore {
+  const store = unheldTrackStore();
+  const checkNotHeld = () => {
+    if (held) throw new Error('Storage is on hold for a restore');
+  };
+  return {
+    ...store,
+    async write(id, data) {
+      checkNotHeld();
+      await store.write(id, data);
+    },
+    async remove(id) {
+      checkNotHeld();
+      await store.remove(id);
+    },
+  };
+}
+
+// One synchronous run, so no other code sees or saves anything halfway
+function commitWeb(changes: KeyChanges): void {
+  const touched = [...changes.set.keys(), ...changes.remove];
+  const before = touched.map((key) => [key, localStorage.getItem(key)] as const);
+  const clear = () => touched.forEach((key) => localStorage.removeItem(key));
+  try {
+    // Removing first makes room for the new values
+    clear();
+    for (const [key, value] of changes.set) localStorage.setItem(key, value);
+  } catch (e) {
+    try {
+      clear();
+      for (const [key, value] of before) if (value !== null) localStorage.setItem(key, value);
+    } catch (rollbackError) {
+      console.error('Could not put the earlier values back after a failed restore', rollbackError);
+    }
+    throw e;
+  }
+}
+
+export type StorageHold = {
+  readonly tracks: TrackStore; // still writes
+  // All or nothing; rejects with nothing changed. On iOS the values change at the next launch.
+  commit(changes: KeyChanges): Promise<void>;
+  // For a failed restore only: after a successful commit the hold must stay until the restart, or a
+  // save would mix old values into the restored ones
+  release(): void;
+};
+
+// While held, every other save is refused: setItem and removeItem return false, track writes reject
+export function holdStorage(): StorageHold {
+  if (held) throw new Error('Storage is already on hold');
+  const hold: StorageHold = {
+    tracks: unheldTrackStore(),
+    async commit(changes) {
+      if (!fileStorage) return commitWeb(changes);
+      // The files may be a half-finished restore, whose marker a new commit would remove
+      if (!fileStorage.loaded()) throw new ReadOnlyStorageError();
+      await commitStaged(capacitorBackend(), changes);
+    },
+    release() {
+      if (held === hold) held = undefined;
+    },
+  };
+  held = hold;
+  return hold;
 }

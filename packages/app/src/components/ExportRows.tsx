@@ -1,7 +1,18 @@
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { localToday } from '../lib/dates';
+import { collectExport, hasOtherData } from '../lib/export/collect';
 import { useExport } from '../lib/export/useExport';
 import type { ExportKind, ExportNote } from '../lib/export/useExport';
-import { Group, RowText } from './SettingsRow';
+import type { RestoreSummary } from '../lib/restore/merge';
+import { useRestore } from '../lib/restore/useRestore';
+import { readStorage } from '../lib/storage';
+import { RestorePicker, RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
+import { RestoreSheet } from './RestoreSheet';
+import { Chevron, Group, RowText } from './SettingsRow';
+
+type Exporter = ReturnType<typeof useExport>;
+type Restore = ReturnType<typeof useRestore>;
 
 const BUSY = 'Preparing…';
 const NOTES: Record<ExportNote, string> = {
@@ -18,16 +29,17 @@ const Note = ({ note }: { note: ExportNote | undefined }) =>
 
 type ExportButtonProps = {
   kind: ExportKind;
-  state: ReturnType<typeof useExport>;
+  state: Exporter;
+  locked?: boolean; // a restore is running
   children: ReactNode;
 };
 
-function ExportButton({ kind, state, children }: ExportButtonProps): ReactNode {
+function ExportButton({ kind, state, locked = false, children }: ExportButtonProps): ReactNode {
   return (
     <button
       type="button"
       className="settings-row"
-      disabled={state.busy !== undefined}
+      disabled={locked || state.busy !== undefined}
       onClick={() => void state.run(kind)}
     >
       {children}
@@ -35,10 +47,51 @@ function ExportButton({ kind, state, children }: ExportButtonProps): ReactNode {
   );
 }
 
+const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
+  reading: 'Reading…',
+  restoring: 'Restoring…',
+};
+
+// The preview of a restore, with the export that keeps what is here. Mounted only while it is open,
+// so each opening starts without the last one's state
+function RestorePreview({
+  summary,
+  restore,
+  exporter,
+}: {
+  summary: RestoreSummary;
+  restore: Restore;
+  exporter: Exporter;
+}): ReactNode {
+  // An export note from before the sheet opened is not about this sheet
+  const [exported, setExported] = useState(false);
+  const canExport = useMemo(() => {
+    const snapshot = collectExport(readStorage, localToday(new Date()));
+    return snapshot.training !== null || hasOtherData(snapshot);
+  }, []);
+  return (
+    <RestoreSheet
+      summary={summary}
+      restoring={restore.phase === 'restoring'}
+      exporting={exporter.busy !== undefined}
+      exportNote={exported && exporter.note ? NOTES[exporter.note] : undefined}
+      canExport={canExport}
+      onExport={() => {
+        setExported(true);
+        void exporter.run('json');
+      }}
+      onRestore={() => void restore.confirm()}
+      onCancel={restore.cancel}
+    />
+  );
+}
+
 export function ExportRows({ version }: { version: string }): ReactNode {
   const state = useExport(version);
+  const restore = useRestore();
+  const locked = restore.phase !== 'idle';
   const row = (kind: ExportKind, title: string, value: string) => (
-    <ExportButton kind={kind} state={state}>
+    <ExportButton kind={kind} state={state} locked={locked}>
       <RowText title={title} value={state.busy === kind ? BUSY : value} />
     </ExportButton>
   );
@@ -46,25 +99,79 @@ export function ExportRows({ version }: { version: string }): ReactNode {
     <Group label="Your data">
       {row('json', 'Export everything', 'JSON')}
       {row('csv', 'Export runs', 'CSV')}
+      <RestoreRow
+        pick={(file) => void restore.pick(file)}
+        disabled={locked || state.busy !== undefined}
+        open={restore.summary !== undefined}
+        busy={RESTORE_BUSY[restore.phase]}
+      />
       <p className="settings-note body">
         The files include your heart rate and training history. They go only where you save them.
       </p>
-      <Note note={state.note} />
+      <StatusNotes
+        notes={[
+          restoreNote(restore.problem),
+          restore.summary === undefined && state.note ? NOTES[state.note] : undefined,
+        ]}
+      />
+      {restore.summary && (
+        <RestorePreview summary={restore.summary} restore={restore} exporter={state} />
+      )}
     </Group>
   );
 }
 
 // The first setup step, when the plan can't be read but other data is stored
-export function SetupExport({ version }: { version: string }): ReactNode {
+function SetupExport({ version, locked }: { version: string; locked: boolean }): ReactNode {
   const state = useExport(version);
   return (
     <div>
-      <ExportButton kind="json" state={state}>
+      <ExportButton kind="json" state={state} locked={locked}>
         <span className="settings-title">
           {state.busy === undefined ? 'Export your data' : BUSY}
         </span>
       </ExportButton>
       <Note note={state.note} />
     </div>
+  );
+}
+
+// The first setup step, when there is no plan
+function SetupRestore({ version, restore }: { version: string; restore: Restore }): ReactNode {
+  const exporter = useExport(version);
+  return (
+    <div>
+      <RestorePicker
+        pick={(file) => void restore.pick(file)}
+        disabled={restore.phase !== 'idle' || exporter.busy !== undefined}
+        open={restore.summary !== undefined}
+      >
+        <span className="settings-title">
+          {RESTORE_BUSY[restore.phase] ?? 'Restore from a file'}
+        </span>
+        <Chevron />
+      </RestorePicker>
+      <StatusNotes notes={[restoreNote(restore.problem)]} />
+      {restore.summary && (
+        <RestorePreview summary={restore.summary} restore={restore} exporter={exporter} />
+      )}
+    </div>
+  );
+}
+
+// Export and restore share their busy state, so each waits for the other
+export function SetupData({
+  version,
+  exportable,
+}: {
+  version: string;
+  exportable: boolean;
+}): ReactNode {
+  const restore = useRestore();
+  return (
+    <>
+      {exportable && <SetupExport version={version} locked={restore.phase !== 'idle'} />}
+      <SetupRestore version={version} restore={restore} />
+    </>
   );
 }

@@ -50,38 +50,6 @@ final class ThemeTests: XCTestCase {
         XCTAssertGreaterThan(clockLuminance().max, 0.8, "The clock did not turn white again")
     }
 
-    private func openToday() -> XCUIApplication {
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-        let notNow = app.webViews.buttons["Not now"]
-        if notNow.waitForExistence(timeout: 20) { notNow.tap() }
-        XCTAssertTrue(app.webViews.links["Settings"].waitForExistence(timeout: 10), "Today has no Settings link")
-        return app
-    }
-
-    private func openSettings() -> XCUIApplication {
-        let app = openToday()
-        app.webViews.links["Settings"].tap()
-        return app
-    }
-
-    private func chooseTheme(_ app: XCUIApplication, _ name: String) {
-        // The styled radio is exposed as a generic element carrying the option's label.
-        let radio = app.webViews.descendants(matching: .other)
-            .matching(NSPredicate(format: "label == %@", name)).firstMatch
-        XCTAssertTrue(radio.waitForExistence(timeout: 10), "No theme option \"\(name)\"")
-        radio.tap()
-        Thread.sleep(forTimeInterval: 1)
-    }
-
-    // Luminance of the page background, sampled in a blank strip near the bottom of the screen.
-    private func backgroundLuminance() -> Double {
-        let image = XCUIScreen.main.screenshot().image
-        let x = image.size.width / 2
-        let y = image.size.height - 40 / image.scale
-        return luminances(image, in: CGRect(x: x, y: y, width: 1 / image.scale, height: 1 / image.scale))[0]
-    }
-
     // The darkest and the lightest pixel around the clock, beside the Dynamic Island
     private func clockLuminance() -> (min: Double, max: Double) {
         let all = luminances(XCUIScreen.main.screenshot().image, in: CGRect(x: 50, y: 22, width: 50, height: 20))

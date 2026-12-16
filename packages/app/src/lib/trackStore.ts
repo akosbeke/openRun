@@ -9,6 +9,14 @@ export interface TrackStore {
   list(): Promise<string[]>; // ids of stored tracks
 }
 
+// The browser's storage is full or denied
+export class TrackRefusedError extends Error {
+  override readonly name = 'TrackRefusedError';
+  constructor(id: string) {
+    super(`Could not store the track ${id}`);
+  }
+}
+
 export const TRACKS_FOLDER = 'openrun-tracks';
 
 export function capacitorTrackStore(): TrackStore {
@@ -70,7 +78,7 @@ export function webTrackStore(storage: {
   return {
     read: async (id) => storage.getItem(key(id)) ?? undefined,
     async write(id, data) {
-      if (!storage.setItem(key(id), data)) throw new Error(`Could not store the track ${id}`);
+      if (!storage.setItem(key(id), data)) throw new TrackRefusedError(id);
     },
     async remove(id) {
       if (!storage.removeItem(key(id))) throw new Error(`Could not remove the track ${id}`);

@@ -78,12 +78,12 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/setup/you');
   });
 
-  it('shows the export under the notice on the first step only', () => {
-    const exportData = <button type="button">Export your data</button>;
-    renderStep('kind', {}, { exportData });
+  it('shows the data actions under the notice on the first step only', () => {
+    const dataActions = <button type="button">Export your data</button>;
+    renderStep('kind', {}, { dataActions });
     screen.getByRole('button', { name: 'Export your data' });
     cleanup();
-    renderStep('race', { kind: 'race' }, { exportData });
+    renderStep('race', { kind: 'race' }, { dataActions });
     expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 });

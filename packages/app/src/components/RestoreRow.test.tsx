@@ -1,0 +1,99 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RestoreProblem } from '../lib/restore/useRestore';
+import { readStorage } from '../lib/storage';
+import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
+
+const pick = vi.fn();
+const draw = (disabled = false, busy?: string, open = false) =>
+  render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} />);
+const input = () => screen.getByLabelText('Restore from a file') as HTMLInputElement;
+const file = () => new File(['{}'], 'openrun.json', { type: 'application/json' });
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  pick.mockReset();
+});
+
+describe('RestoreRow', () => {
+  it('is a row with a hidden file input that takes JSON', () => {
+    draw();
+    screen.getByRole('button', { name: 'Restore from a file' });
+    expect(input().accept).toBe('application/json,.json');
+    expect(input().hidden).toBe(true);
+  });
+
+  it('opens the file picker from the button, and the input is not a second keyboard stop', () => {
+    draw();
+    const click = vi.spyOn(input(), 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore from a file' }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('passes a picked file on, and again when the same file is picked twice', () => {
+    draw();
+    const f = file();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.change(input(), { target: { files: [f] } });
+      expect(input().value).toBe('');
+    }
+    expect(pick).toHaveBeenCalledTimes(2);
+    expect(pick).toHaveBeenLastCalledWith(f);
+  });
+
+  it.each<[RestoreProblem, string]>([
+    ['notExport', "This isn't an openRun export."],
+    ['newer', 'This file is from a newer openRun. Update the app first.'],
+    ['failed', "Couldn't restore. Nothing was changed."],
+    ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
+    ['unreadableHere', "Some stored files can't be read right now. Reopen openRun and try again."],
+  ])('says %s', (problem, text) => {
+    expect(restoreNote(problem)).toBe(text);
+  });
+
+  it('says nothing without a problem when stored files can be read', () => {
+    expect(restoreNote(undefined)).toBeUndefined();
+  });
+
+  it('keeps its status container mounted while empty, so a note is announced when it is filled', () => {
+    const { rerender } = render(<StatusNotes notes={[undefined]} />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    rerender(<StatusNotes notes={['First', undefined, 'Second']} />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('FirstSecond');
+  });
+
+  it('puts focus back on the button when the preview closes', () => {
+    const view = draw(true, undefined, true);
+    const button = screen.getByRole('button', { name: 'Restore from a file' });
+    expect(document.activeElement).not.toBe(button);
+    view.rerender(<RestoreRow pick={pick} disabled={false} busy={undefined} open={false} />);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not take focus when it was never open', () => {
+    draw();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('is disabled while another save runs, and shows what it is busy with', () => {
+    draw(true, 'Reading…');
+    const button = screen.getByRole('button', { name: 'Restore from a file Reading…' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(input().disabled).toBe(true);
+  });
+
+  it('is disabled with a note when stored files cannot be read', () => {
+    vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
+    draw();
+    expect(
+      (screen.getByRole('button', { name: 'Restore from a file' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(restoreNote(undefined)).toBe(
+      "Some stored files can't be read right now. Reopen openRun and try again.",
+    );
+  });
+});

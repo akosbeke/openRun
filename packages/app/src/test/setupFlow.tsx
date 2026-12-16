@@ -20,13 +20,13 @@ export function renderStep(
     fixedStart,
     unit = 'km',
     onUnit,
-    exportData,
+    dataActions,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     unit?: DistanceUnit;
     onUnit?: (unit: DistanceUnit) => void;
-    exportData?: ReactNode;
+    dataActions?: ReactNode;
   } = {},
 ) {
   const clear = vi.fn();
@@ -46,7 +46,7 @@ export function renderStep(
         fixedStart={fixedStart}
         onCreate={onCreate}
         onUnit={onUnit}
-        exportData={exportData}
+        dataActions={dataActions}
       />
     );
   };

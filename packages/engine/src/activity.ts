@@ -1,4 +1,5 @@
 import { bestEfforts } from './bests.js';
+import { isInstant } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { pacedBands } from './log.js';
 import { isoDate } from './operations.js';
@@ -44,7 +45,7 @@ function text(v: unknown, path: string, maxLength: number): string {
 }
 
 function instant(v: unknown, path: string): number {
-  if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) fail(path, 'must be an ISO instant');
+  if (typeof v !== 'string' || !isInstant(v)) fail(path, 'must be an ISO instant');
   return Date.parse(v);
 }
 

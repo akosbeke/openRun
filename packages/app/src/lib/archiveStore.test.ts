@@ -52,6 +52,17 @@ describe('archive store', () => {
     expect(loadArchived(storage, 'zzz')).toEqual({ kind: 'missing' });
   });
 
+  it('drops a plan stored under another id than its own', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({
+      [ARCHIVE_KEY]: '["a"]',
+      [archiveKey('a')]: JSON.stringify(entry('b', '2026-12-10T07:00:00.000Z')),
+    });
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+    expect(loadWholeArchive(storage)).toMatchObject({ entries: [], droppedIds: ['a'] });
+    expect(loadArchived(storage, 'a')).toEqual({ kind: 'unreadable' });
+  });
+
   it('lists the newest archived plan first', () => {
     const storage = memoryStorage();
     archivePlan(storage, entry('a', '2026-12-09T07:00:00.000Z'));
@@ -183,6 +194,14 @@ describe('archive store', () => {
     const bad = { ...entry('a', '2026-12-09T07:00:00.000Z'), end: '2026-13-01' };
     storage.data.set(archiveKey('a'), JSON.stringify(bad));
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+  });
+
+  it('drops an entry that was archived at a time that is not a date', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
+    storage.data.set(archiveKey('a'), JSON.stringify(entry('a', 'soon')));
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+    expect(loadWholeArchive(storage).droppedIds).toEqual(['a']);
   });
 
   it('loadWholeArchive keeps weeks after the end that loadArchive cuts', () => {

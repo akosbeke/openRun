@@ -5,6 +5,7 @@ export interface FileBackend {
   write(name: string, data: string): Promise<void>;
   remove(name: string): Promise<void>;
   list(): Promise<string[]>;
+  rename(from: string, to: string): Promise<void>; // replaces `to`
 }
 
 export interface FileStorage {
@@ -34,10 +35,13 @@ export class ReadOnlyStorageError extends Error {
 }
 
 const EXTENSION = '.json';
-const fileName = (key: string) => `${key}${EXTENSION}`;
+export const fileName = (key: string) => `${key}${EXTENSION}`;
 
 // Loads every file into memory so reads stay synchronous; writes go to the files in the background
-export async function createFileStorage(backend: FileBackend): Promise<FileStorage> {
+export async function createFileStorage(
+  backend: FileBackend,
+  options: { readOnly?: boolean } = {},
+): Promise<FileStorage> {
   const items = new Map<string, string>();
   const queues = new Map<string, Promise<void>>();
   const listeners = new Set<(e: unknown) => void>();
@@ -45,7 +49,7 @@ export async function createFileStorage(backend: FileBackend): Promise<FileStora
   const failed = new Set<string>();
 
   // Never write over files we could not read: a save would replace data the user still has
-  let readOnly = false;
+  let readOnly = options.readOnly ?? false;
   const loadFailed = (message: string, e: unknown) => {
     readOnly = true;
     console.error(`${message}; changes will not be saved.`, e);
@@ -142,6 +146,15 @@ export function capacitorBackend(): FileBackend {
       } catch (e) {
         if (!isNotFound(e)) throw e;
       }
+    },
+    // iOS deletes an existing target before it moves the file, so a kill can leave only `from`
+    async rename(from, to) {
+      await Filesystem.rename({
+        from: path(from),
+        to: path(to),
+        directory: Directory.Library,
+        toDirectory: Directory.Library,
+      });
     },
     // mkdir only when the folder is missing: iOS rejects it for an existing folder
     async list() {

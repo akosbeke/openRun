@@ -60,6 +60,6 @@ test.describe('export', () => {
     const rows = (await exported(/^Export runs/)).trimEnd().split('\r\n');
     expect(rows).toHaveLength(2);
     expect(rows[1]).toContain(`${run.id},${run.date},`);
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveText('');
   });
 });

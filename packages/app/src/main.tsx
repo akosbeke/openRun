@@ -14,10 +14,13 @@ import { clearExports } from './lib/export/saveFile';
 import { sweepTracks } from './lib/runStore';
 import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, trackStore } from './lib/storage';
+import { applyTheme, loadTheme } from './lib/theme';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
-await initStorage();
+const { restored } = await initStorage();
+// iOS keeps its own copy of the theme
+if (restored) applyTheme(loadTheme(readStorage));
 await clearExports();
 // Before the first render, so no save can write a track while the sweep runs
 await sweepTracks(readStorage, trackStore());

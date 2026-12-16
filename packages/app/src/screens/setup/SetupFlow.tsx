@@ -107,7 +107,7 @@ export const SetupFlow: FC<{
   onCreate: (loaded: Loaded) => boolean;
   onUnit?: ((unit: DistanceUnit) => void) | undefined;
   notice?: string | undefined;
-  exportData?: ReactNode;
+  dataActions?: ReactNode;
 }> = ({
   draft,
   update,
@@ -118,7 +118,7 @@ export const SetupFlow: FC<{
   onCreate,
   onUnit,
   notice,
-  exportData,
+  dataActions,
 }) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
@@ -181,7 +181,7 @@ export const SetupFlow: FC<{
       }
     >
       {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
-      {step === 'kind' && exportData}
+      {step === 'kind' && dataActions}
       {fixed !== undefined ? (
         <p className="setup-summary">{formatDate(fixed, 'long')}</p>
       ) : (

@@ -124,7 +124,7 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: plan });
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false, storedIds: new Set() });
     expect(save).toHaveBeenCalledWith(imported, undefined, result().moved);
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? 'null')).toEqual({
       fromWatch: [],
@@ -142,7 +142,7 @@ describe('useRunImport', () => {
     runs.recordOnly = true;
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
   });
 
   it('marks runs handled only after saving', async () => {
@@ -197,6 +197,38 @@ describe('useRunImport', () => {
     expect(error).toHaveBeenCalledOnce();
     expect(localStorage.getItem(IMPORT_KEY)).not.toBeNull();
     expect(plugin.markHandled).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['acknowledges the runs once a plan refused before is saved', true],
+    ['keeps the runs unhandled while a plan refused before is refused again', false],
+  ])('%s, though the next pass changes nothing', async (_name, kept) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const save = vi.fn(() => kept).mockReturnValueOnce(false);
+    const { rerender } = renderHook((props) => useRunImport({ ...props, save, ...runs }), {
+      initialProps: { plan, enabled: true },
+    });
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+
+    // The app shows the plan it could not save, and the runs are already logged in it
+    rerender({ plan: imported, enabled: true });
+    importPass.mockResolvedValue(result({ moved: [] }));
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(imported, undefined, []);
+    expect(plugin.markHandled).toHaveBeenCalledTimes(kept ? 1 : 0);
+    if (!kept) return;
+    expect(save.mock.invocationCallOrder[1]).toBeLessThan(
+      plugin.markHandled.mock.invocationCallOrder[0] ?? 0,
+    );
+
+    // Saved now, so a pass that changes nothing saves nothing
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(3));
+    expect(save).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the runs unhandled until the saved plan is on disk', async () => {
@@ -559,6 +591,52 @@ describe('useRunImport', () => {
     expect(plugin.markHandled.mock.invocationCallOrder[0]).toBeLessThan(removed);
     expect(removed).toBeLessThan(plugin.confirmDeleted.mock.invocationCallOrder[0] ?? 0);
     expect(flushStorage).toHaveBeenCalledWith([RUN_SUMMARIES_KEY, PLAN_KEY]);
+  });
+
+  it('gives the import the stored ids and the ids of runs an earlier pass recorded and acknowledged', async () => {
+    runs.runIds = ['w2'];
+    importPass.mockResolvedValueOnce(result({ records: [record] }));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass.mock.calls[0]?.[3].storedIds).toEqual(new Set(['w2']));
+    listeners.get('runsChanged')?.({});
+    await waitFor(() => expect(importPass).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w2', 'w1']));
+  });
+
+  it('does not count a record as stored until its run is acknowledged', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importPass.mockResolvedValue(result({ records: [record] }));
+    flushStorage.mockRejectedValueOnce(new Error('disk full'));
+    const save = vi.fn(() => true);
+    const { rerender } = renderHook(
+      (props: { runIds: string[] }) =>
+        useRunImport({ plan, enabled: true, save, ...runs, ...props }),
+      { initialProps: { runIds: [] as string[] } },
+    );
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+    // The app re-rendered with the record it believes it saved
+    rerender({ runIds: ['w1'] });
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set());
+    expect(runs.saveRuns).toHaveBeenCalledTimes(2);
+    expect(plugin.markHandled).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a record stored before the session as stored when a pass records it again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runs.runIds = ['w1'];
+    importPass.mockResolvedValue(result({ records: [record] }));
+    flushStorage.mockRejectedValueOnce(new Error('disk full'));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w1']));
+    expect(error).toHaveBeenCalledOnce();
   });
 
   it('follows the deletion of a run the same pass recorded', async () => {
