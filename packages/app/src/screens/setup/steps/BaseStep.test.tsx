@@ -67,12 +67,28 @@ describe('BaseStep', () => {
     expect(isDisabled(screen.getByRole('button', { name }))).toBe(true);
   });
 
-  it('keeps the ceiling when the unit switches, within the range of the new unit', () => {
+  it('shows a stored ceiling above the range in miles and only lowers it', () => {
+    const { draft } = renderStep(
+      'base',
+      { kind: 'base', base: { ceilingKm: 200 } },
+      { unit: 'mi' },
+    );
+    expect(milesCeiling()).toBe('125');
+    expect(isDisabled(screen.getByRole('button', { name: 'Higher ceiling' }))).toBe(true);
+    expect(draft().base?.ceilingKm).toBe(200);
+    press('Lower ceiling');
+    expect(milesCeiling()).toBe('120');
+    expect(draft().base?.ceilingKm).toBeCloseTo(193.12128, 6);
+  });
+
+  it('keeps the ceiling when the unit switches, also above the range of the new unit', () => {
     const base = { ceilingKm: 95 * 1.609344 };
     const { draft, setUnit } = renderStep('base', { kind: 'base', base }, { unit: 'mi' });
     setUnit('km');
-    expect(ceiling()).toBe('150');
+    expect(ceiling()).toBe('155');
     expect(draft().base).toEqual(base);
+    press('Lower ceiling');
+    expect(draft().base?.ceilingKm).toBe(150);
   });
 
   // Ceilings the engine sets: after a race any whole km, after a level 1 run/walk plan 8 km
