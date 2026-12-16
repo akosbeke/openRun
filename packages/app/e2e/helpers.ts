@@ -41,16 +41,23 @@ export async function week(page: Page) {
   await cont(page);
 }
 
+type Unit = 'km' | 'miles';
+
+const VOLUME: Record<Unit, { weekly: string; longest: string }> = {
+  km: { weekly: '30', longest: '12' },
+  miles: { weekly: '20', longest: '8' },
+};
+
 // A recent 10K result and some weekly volume
-export async function fitness(page: Page) {
+export async function fitness(page: Page, unit: Unit = 'km') {
   await page
     .getByRole('group', { name: 'Result distance' })
     .getByRole('button', { name: '10K' })
     .click();
   await page.getByLabel('Time', { exact: true }).fill('52:00');
   await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(-30));
-  await page.getByLabel('Weekly km, last 4 wks').fill('30');
-  await page.getByLabel('Longest run, km').fill('12');
+  await page.getByLabel(`Weekly ${unit}, last 4 wks`).fill(VOLUME[unit].weekly);
+  await page.getByLabel(`Longest run, ${unit}`).fill(VOLUME[unit].longest);
   await cont(page);
 }
 
@@ -95,9 +102,15 @@ export async function expectToday(page: Page) {
   await expect(heading).not.toHaveText('');
 }
 
-export async function chooseKind(page: Page, label: string) {
+export async function chooseUnit(page: Page, unit: Unit) {
+  await page.getByRole('radiogroup', { name: 'Units' }).getByText(unit, { exact: true }).click();
+}
+
+// Without a unit, setup keeps the km of the test's region
+export async function chooseKind(page: Page, label: string, unit?: Unit) {
   await page.goto('/');
   await expectStep(page, 'kind');
+  if (unit) await chooseUnit(page, unit);
   await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
   await cont(page);
 }
@@ -111,16 +124,35 @@ export async function raceStep(page: Page) {
   await cont(page);
 }
 
-export async function createRacePlan(page: Page) {
-  await chooseKind(page, 'Train for a race');
+export async function createRacePlan(page: Page, unit?: Unit) {
+  await chooseKind(page, 'Train for a race', unit);
   await raceStep(page);
   await you(page);
   await week(page);
-  await fitness(page);
+  await fitness(page, unit);
   await start(page);
   await strengthOff(page);
   await style(page);
   await expectStep(page, 'preview');
   await createPlan(page);
   await expectToday(page);
+}
+
+export type Quality = { id: string; date: string };
+
+// Quality runs with paced steps, oldest first, read from the stored plan
+export async function pacedQualityRuns(page: Page): Promise<Quality[]> {
+  return page.evaluate(() => {
+    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
+    return sessions
+      .filter(
+        (s: { kind: string; quality: boolean; templateId: string; blocks: unknown }) =>
+          s.kind === 'run' &&
+          s.quality &&
+          s.templateId !== 'time-trial-5k' &&
+          JSON.stringify(s.blocks).includes('"pace"'),
+      )
+      .map((s: Quality) => ({ id: s.id, date: s.date }));
+  });
 }
