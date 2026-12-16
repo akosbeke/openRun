@@ -13,18 +13,21 @@ import {
 } from './tables.js';
 import type { IsoDate, MissedSuggestion, Plan, Proposal, Session } from './types.js';
 
-// The newest done run's date; with none, the day before the plan starts
-function lastDone(plan: Plan): IsoDate {
+// The date of the newest run that is done, also one of `waiting` (see doneDays); with none, the day before the plan starts
+function lastDone(plan: Plan, waiting: readonly string[]): IsoDate {
   const first = plan.weeks[0]?.startDate;
   if (!first) throw new InvalidRequestError('plan', 'has no weeks');
-  return (plan.log ?? [])
-    .filter((l) => l.status === 'done')
-    .reduce((last, l) => (l.date > last ? l.date : last), addDays(first, -1));
+  const skipped = new Set(
+    (plan.log ?? []).filter((l) => l.status === 'skipped').map((l) => l.date),
+  );
+  return [...doneDays(plan, waiting)]
+    .filter((day) => !skipped.has(day))
+    .reduce((last, day) => (day > last ? day : last), addDays(first, -1));
 }
 
 // Days from the last done run up to and including yesterday; with none, from the plan's start
-export function daysOff(plan: Plan, today: IsoDate): number {
-  return daysBetween(lastDone(plan), today) - 1;
+export function daysOff(plan: Plan, today: IsoDate, waiting: readonly string[] = []): number {
+  return daysBetween(lastDone(plan, waiting), today) - 1;
 }
 
 // The gap is long, or the ramp runs into the taper
@@ -45,7 +48,7 @@ export function easeBackIn(plan: Plan, today: IsoDate, waiting: readonly string[
   if (kind === 'runWalk' || kind === 'recovery') {
     throw new InvalidRequestError('plan', 'only a race or base plan can ease back in');
   }
-  const days = daysOff(plan, from);
+  const days = daysOff(plan, from, waiting);
   if (days < MISSED_MIN_DAYS_OFF) {
     throw new InvalidRequestError('plan', `needs at least ${MISSED_MIN_DAYS_OFF} days off`);
   }
@@ -69,11 +72,18 @@ export function easeBackIn(plan: Plan, today: IsoDate, waiting: readonly string[
 
 // Missed runs in the window, oldest first; below the count, a fully missed week that ended in the
 // window, with no run done since it started, sets it off and its runs join them
-function missedRuns(plan: Plan, today: IsoDate): { runs: Session[]; fullWeek: boolean } {
-  const done = new Set((plan.log ?? []).filter((l) => l.status === 'done').map((l) => l.sessionId));
+function missedRuns(
+  plan: Plan,
+  today: IsoDate,
+  waiting: readonly string[],
+): { runs: Session[]; fullWeek: boolean } {
+  const done = new Set([
+    ...(plan.log ?? []).filter((l) => l.status === 'done').map((l) => l.sessionId),
+    ...waiting,
+  ]);
   const missed = (s: Session) => s.kind === 'run' && s.date < today && !done.has(s.id);
   const from = addDays(today, -MISSED_WINDOW_DAYS);
-  const back = lastDone(plan);
+  const back = lastDone(plan, waiting);
   const inWindow = plan.weeks.flatMap((w) => w.sessions).filter((s) => missed(s) && s.date >= from);
   const week = plan.weeks
     .filter((w) => {
@@ -87,15 +97,19 @@ function missedRuns(plan: Plan, today: IsoDate): { runs: Session[]; fullWeek: bo
   return { runs, fullWeek: true };
 }
 
-export function missedSuggestion(plan: Plan, today: IsoDate): MissedSuggestion | undefined {
+export function missedSuggestion(
+  plan: Plan,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): MissedSuggestion | undefined {
   checkedInput(plan);
   const day = isoDate(today, 'today');
   const kind = plan.request.kind;
   if (kind !== 'race' && kind !== 'base') return undefined;
-  const { runs, fullWeek } = missedRuns(plan, day);
+  const { runs, fullWeek } = missedRuns(plan, day, waiting);
   const since = runs[0]?.date;
   if (since === undefined || (runs.length < MISSED_MIN_RUNS && !fullWeek)) return undefined;
-  const days = daysOff(plan, day);
+  const days = daysOff(plan, day, waiting);
   if (days < MISSED_MIN_DAYS_OFF) return undefined;
   if (adjusted(plan, [day])) return undefined;
   if (skipSuggestion(plan, day)) return undefined;
@@ -103,7 +117,7 @@ export function missedSuggestion(plan: Plan, today: IsoDate): MissedSuggestion |
   if (dismissed && !runs.some((s) => s.date > dismissed.date)) return undefined;
   let proposal: Proposal;
   try {
-    proposal = easeBackIn(plan, day);
+    proposal = easeBackIn(plan, day, waiting);
   } catch (e) {
     if (e instanceof InvalidRequestError) return undefined;
     throw e;
@@ -118,11 +132,15 @@ export function missedSuggestion(plan: Plan, today: IsoDate): MissedSuggestion |
   };
 }
 
-export function dismissMissedSuggestion(plan: Plan, today: IsoDate): Plan {
-  if (!missedSuggestion(plan, today)) {
+export function dismissMissedSuggestion(
+  plan: Plan,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Plan {
+  if (!missedSuggestion(plan, today, waiting)) {
     throw new InvalidRequestError('plan', 'has no missed-run suggestion to dismiss');
   }
-  const newest = missedRuns(plan, today).runs.at(-1);
+  const newest = missedRuns(plan, today, waiting).runs.at(-1);
   if (!newest) throw new EngineError('a missed-run suggestion has no missed run');
   return { ...plan, missedDismissed: { date: newest.date } };
 }

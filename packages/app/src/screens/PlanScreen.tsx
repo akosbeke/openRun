@@ -587,7 +587,13 @@ export const PlanScreen: FC<
       )}
       {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}
       {sheet === 'raceTime' && (
-        <RaceTimeSheet plan={plan} today={today} propose={propose} onClose={close} />
+        <RaceTimeSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
     </div>
   );

@@ -449,7 +449,7 @@ describe('replaceCurrent', () => {
 
 describe('goal-race result', () => {
   it('a result on race day goes into the recovery and onto the archived race plan', () => {
-    const state = setRaceResult(chainOf(fixturePlans.benchmark), raceResult, RACE_DATE, 'km');
+    const state = setRaceResult(chainOf(fixturePlans.benchmark), raceResult, RACE_DATE, [], 'km');
     expect(state.raceResult).toEqual(raceResult);
     expect(state.next?.plan.request.fitness.results).toContainEqual(raceResult);
 
@@ -469,6 +469,7 @@ describe('goal-race result', () => {
       lineUp(chainOf(fixturePlans.benchmark), linedRequest(), LINE_UP_DAY, 'km'),
       raceResult,
       RACE_DATE,
+      [],
       'km',
     );
     const recovery = advance(state, '2027-01-25', recorder().archive, NOW, 'km');
@@ -482,7 +483,7 @@ describe('goal-race result', () => {
     const recovery = advance(chainOf(marathon), '2027-04-19', recorder().archive, NOW, 'km');
     expect(weekCount(recovery.current.plan)).toBeGreaterThan(1);
     const result: RaceResult = { distanceM: 42195, timeS: 11400, date: raceDay };
-    const next = setRaceResult(recovery, result, '2027-04-19', 'km');
+    const next = setRaceResult(recovery, result, '2027-04-19', [], 'km');
     expect(next.current.plan.request.fitness.results).toContainEqual(result);
     expect(next.current.history).toEqual(recovery.current.history);
     expect(next.next?.plan.request.fitness.results).toContainEqual(result);
@@ -496,7 +497,7 @@ describe('goal-race result', () => {
       NOW,
       'km',
     );
-    const next = setRaceResult(recovery, raceResult, '2027-01-27', 'km');
+    const next = setRaceResult(recovery, raceResult, '2027-01-27', [], 'km');
     expect(next.current).toBe(recovery.current);
     expect(next.next?.plan.request.fitness.results).toContainEqual(raceResult);
   });
@@ -510,14 +511,14 @@ describe('goal-race result', () => {
       'km',
     );
     const late: RaceResult = { ...raceResult, date: '2027-01-31' };
-    const next = setRaceResult(recovery, late, '2027-01-25', 'km');
+    const next = setRaceResult(recovery, late, '2027-01-25', [], 'km');
     expect(next.current).toBe(recovery.current);
     expect(next.next?.plan.request.fitness.results).toContainEqual(late);
   });
 
   it('rejects a race result on a plan that is not a race or its recovery', () => {
     expect(() =>
-      setRaceResult(chainOf(fixturePlans.baseOpenEnded), raceResult, RACE_DATE, 'km'),
+      setRaceResult(chainOf(fixturePlans.baseOpenEnded), raceResult, RACE_DATE, [], 'km'),
     ).toThrow(NoGoalRaceError);
   });
 
@@ -527,7 +528,7 @@ describe('goal-race result', () => {
     const newer: RaceResult = { distanceM: 10000, timeS: 3120, date: '2026-11-15' };
     const race = generatePlan({ ...req, fitness: { ...req.fitness, results: [older, newer] } });
     const recovery = advance(chainOf(race), '2027-01-25', recorder().archive, NOW, 'km');
-    const next = setRaceResult(recovery, raceResult, '2027-01-27', 'km');
+    const next = setRaceResult(recovery, raceResult, '2027-01-27', [], 'km');
     expect(next.current).toBe(recovery.current);
     expect(next.nextError).toBeUndefined();
     expect(next.next?.plan.request.fitness.results).toEqual([newer, raceResult]);
@@ -700,7 +701,7 @@ describe("the app's unit", () => {
     const lined = lineUp(state, linedRequest(), LINE_UP_DAY, 'mi');
     expect(nextUnit(lined)).toBe('mi');
     expect(nextUnit(removeLined(lined, 'mi'))).toBe('mi');
-    expect(nextUnit(setRaceResult(state, raceResult, RACE_DATE, 'mi'))).toBe('mi');
+    expect(nextUnit(setRaceResult(state, raceResult, RACE_DATE, [], 'mi'))).toBe('mi');
     const { archive } = recorder();
     expect(nextUnit(replaceCurrent(state, fixturePlans.half205Hilly, archive, NOW, 'mi'))).toBe(
       'mi',

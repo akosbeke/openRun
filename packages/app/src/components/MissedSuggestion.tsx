@@ -12,7 +12,7 @@ export const MissedSuggestion: FC<{
   update: (plan: Plan) => void;
   goTo: (date: IsoDate) => void;
 }> = ({ plan, today, pendingIds, propose, update, goTo }) => {
-  const suggestion = missedSuggestion(plan, today);
+  const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
   return (
@@ -37,7 +37,7 @@ export const MissedSuggestion: FC<{
         <button
           type="button"
           className="today-link"
-          onClick={() => update(dismissMissedSuggestion(plan, today))}
+          onClick={() => update(dismissMissedSuggestion(plan, today, pendingIds))}
         >
           Not now
         </button>

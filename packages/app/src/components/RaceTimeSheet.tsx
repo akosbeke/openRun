@@ -16,11 +16,12 @@ const NO_WEEK_LEFT = 'Your plan has no full week left to update.';
 export const RaceTimeSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
   initial?: { distanceM: number; date: IsoDate };
   source?: RaceResult['source'];
-}> = ({ plan, today, propose, onClose, initial, source }) => {
+}> = ({ plan, today, pendingIds, propose, onClose, initial, source }) => {
   const unit = useUnit();
   const [result, setResult] = useState<DraftResult>();
   const [error, setError] = useState<string>();
@@ -34,6 +35,7 @@ export const RaceTimeSheet: FC<{
         plan,
         { distanceM, timeS, date, ...(source && unchanged && { source }) },
         today,
+        pendingIds,
       );
       propose(
         proposal,

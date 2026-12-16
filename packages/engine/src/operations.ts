@@ -407,7 +407,14 @@ function validatedFitness(request: PlanRequest, result: RaceResult): Fitness {
   }
 }
 
-export function recalibrate(plan: Plan, result: RaceResult, notBefore?: IsoDate): Proposal {
+// New paces from the Monday after the result, after `notBefore` and after every done run, so they
+// never change a run that is done
+export function recalibrate(
+  plan: Plan,
+  result: RaceResult,
+  notBefore?: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   if (plan.request.kind === 'runWalk') {
     throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
@@ -418,8 +425,12 @@ export function recalibrate(plan: Plan, result: RaceResult, notBefore?: IsoDate)
   if (fromDate > lastDay(plan)) {
     throw new InvalidRequestError('result.date', 'leaves no week of the plan to recalibrate');
   }
-  if (notBefore !== undefined) {
-    const floor = addDays(mondayOf(isoDate(notBefore, 'notBefore')), 7);
+  const after = [
+    ...(notBefore === undefined ? [] : [isoDate(notBefore, 'notBefore')]),
+    ...doneDays(plan, waiting),
+  ];
+  for (const day of after) {
+    const floor = addDays(mondayOf(day), 7);
     if (floor > lastDay(plan)) {
       throw new InvalidRequestError('notBefore', 'leaves no week of the plan to recalibrate');
     }

@@ -609,7 +609,7 @@ export function App() {
   // During the recovery the race plan is archived already, so the result also goes onto its entry
   const saveRaceResult = (result: RaceResult) => {
     const chain = currentChain();
-    const saved = store(setRaceResult(chain, result, localToday(new Date()), unit));
+    const saved = store(setRaceResult(chain, result, localToday(new Date()), pendingIds, unit));
     if (chain.current.plan.request.kind !== 'recovery') return;
     const archived =
       chain.raceId !== undefined && setArchivedResult(readWriteStorage, chain.raceId, result);

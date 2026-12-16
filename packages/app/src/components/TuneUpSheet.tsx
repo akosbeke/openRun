@@ -34,7 +34,7 @@ const DATE_MESSAGES: [string, string][] = [
   ['days before the race', 'Pick a date at least two weeks before your race.'],
   ['the taper', 'Pick a date before your taper starts.'],
   ['the day of a logged run', 'You already ran that day. Pick another date.'],
-  ['a logged hard day', 'You trained hard the day before. Pick another date.'],
+  ['a logged hard day', 'Your log has a hard day right before it. Pick another date.'],
   ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
 ];
 

@@ -318,7 +318,14 @@ export const Today: FC<{
         )}
       </div>
       <WeekStrip plan={shown} date={date} onPick={goTo} />
-      <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
+      <PaceSuggestion
+        plan={plan}
+        today={today}
+        pendingIds={pendingIds}
+        date={date}
+        propose={propose}
+        update={update}
+      />
       <SkipSuggestion
         plan={plan}
         today={today}

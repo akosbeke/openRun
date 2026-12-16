@@ -1,12 +1,13 @@
 import { easeOff, goAway } from './adjust.js';
-import { addDays } from './dates.js';
+import { addDays, mondayOf } from './dates.js';
 import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { countsForPaceCheck, doneDays, logSession, pacedReps } from './log.js';
-import { easeBackIn } from './missed.js';
+import { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
+import { recalibrate } from './operations.js';
 import { runDaysOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
@@ -117,23 +118,61 @@ describe.each(adjustments)('%s from the day of a run', (_, adjust) => {
   });
 });
 
-describe('easing back in on the day of a run', () => {
-  it('keeps the day of a run waiting for its speeds', () => {
-    let eased = 0;
-    for (const s of runsOf(bench).filter((r) => r.date >= addDays(bench.request.startDate, 14))) {
-      if (easeBackIn(bench, s.date).diff.days.some((d) => d.date === s.date)) eased++;
-      const { proposed } = easeBackIn(bench, s.date, [s.id]);
-      expect(dayOf(proposed, s.date)).toEqual(dayOf(bench, s.date));
-    }
-    expect(eased).toBeGreaterThan(0);
-  });
+describe('easing back in', () => {
+  const late = runsOf(bench).filter((r) => r.date >= addDays(bench.request.startDate, 14));
 
   it('keeps the day of a skipped run', () => {
-    for (const s of runsOf(bench).filter((r) => r.date >= addDays(bench.request.startDate, 14))) {
+    for (const s of late) {
       const { proposed } = easeBackIn(skipped(bench, s), s.date);
       expect(dayOf(proposed, s.date)).toEqual(dayOf(bench, s.date));
       expect(proposed.log).toHaveLength(1);
     }
+  });
+
+  it('counts a run waiting for its speeds as the last run done', () => {
+    const [s] = late as [RunSession];
+    const tomorrow = addDays(s.date, 1);
+    expect(missedSuggestion(bench, tomorrow)).toBeDefined();
+    expect(missedSuggestion(bench, tomorrow, [s.id])).toBeUndefined();
+    expect(refusal(() => easeBackIn(bench, tomorrow, [s.id]))).toBe('plan');
+    expect(refusal(() => dismissMissedSuggestion(bench, tomorrow, [s.id]))).toBe('plan');
+  });
+});
+
+describe('a new race result', () => {
+  const result = { distanceM: 5000, timeS: 1500, date: '2026-11-20' } as const;
+
+  // A run done the day before its planned Monday is logged on that Monday
+  const early = runsOf(bench).filter((s) => s.date === mondayOf(s.date));
+
+  it.each(adjustments)('after %s keeps a run logged ahead of its day', (_, adjust) => {
+    expect(early.length).toBeGreaterThan(0);
+    for (const s of early) {
+      const sunday = addDays(s.date, -1);
+      const plan = logged(bench, s);
+      const adjusted = adjust(plan, s.date).proposed;
+      const { proposed } = recalibrate(adjusted, result, sunday);
+      expect(dayOf(proposed, s.date)).toEqual(dayOf(bench, s.date));
+      expect(proposed.log).toEqual(plan.log);
+
+      const waiting = recalibrate(adjust(bench, s.date, [s.id]).proposed, result, sunday, [s.id]);
+      expect(dayOf(waiting.proposed, s.date)).toEqual(dayOf(bench, s.date));
+    }
+  });
+
+  it('changes the weeks after the last logged run', () => {
+    const [s] = early as [RunSession];
+    const { diff } = recalibrate(logged(bench, s), result, addDays(s.date, -1));
+    expect(diff.days.length).toBeGreaterThan(0);
+    expect(diff.days.every((d) => d.date >= addDays(s.date, 7))).toBe(true);
+  });
+
+  it('is refused when no week is left after the last logged run', () => {
+    const last = bench.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run')
+      .at(-1) as RunSession;
+    expect(refusal(() => recalibrate(logged(bench, last), result))).toBe('notBefore');
   });
 });
 
@@ -206,6 +245,17 @@ describe('a tune-up', () => {
       if (refusal(() => addTuneUp(bench, tomorrow, s.date)) !== undefined) continue;
       expect(refusal(() => addTuneUp(skipped(bench, s), tomorrow, s.date))).toBeUndefined();
     }
+  });
+
+  it('is refused the day after a hard run waiting for its speeds', () => {
+    const refused = runsOf(bench).filter((s) => {
+      const tomorrow = race(addDays(s.date, 1));
+      return (
+        refusal(() => addTuneUp(bench, tomorrow, s.date)) === undefined &&
+        refusal(() => addTuneUp(bench, tomorrow, s.date, [s.id])) === 'race.date'
+      );
+    });
+    expect(refused.length).toBeGreaterThan(0);
   });
 
   it('tomorrow keeps the run logged today, or is refused after a hard one', () => {

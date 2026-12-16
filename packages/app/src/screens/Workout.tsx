@@ -260,6 +260,7 @@ function RunPage({
           source="timeTrial"
           plan={plan}
           today={move.today}
+          pendingIds={pendingTreadmill.map((t) => t.sessionId)}
           propose={move.propose}
         />
       )}
@@ -276,8 +277,10 @@ function AddResult({
   source,
   plan,
   today,
+  pendingIds,
   propose,
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> & {
+  pendingIds: readonly string[];
   distanceM: number;
   date: IsoDate;
   source: 'timeTrial' | 'tuneUp';
@@ -293,6 +296,7 @@ function AddResult({
         <RaceTimeSheet
           plan={plan}
           today={today}
+          pendingIds={pendingIds}
           propose={propose}
           initial={{ distanceM, date }}
           source={source}
@@ -358,7 +362,7 @@ function RacePage({
   ...move
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
   ReadOnly &
-  OnRaceResult & { race: RaceSession | TuneUpSession }) {
+  OnRaceResult & { race: RaceSession | TuneUpSession; pendingIds: readonly string[] }) {
   const unit = useUnit();
   return (
     <Page session={race} readOnly={readOnly}>
@@ -416,6 +420,7 @@ export const Workout: FC<
           race={session}
           plan={plan}
           today={move.today}
+          pendingIds={pendingTreadmill.map((t) => t.sessionId)}
           propose={move.propose}
           readOnly={readOnly}
           onRaceResult={onRaceResult}

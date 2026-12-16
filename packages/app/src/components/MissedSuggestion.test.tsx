@@ -32,7 +32,7 @@ const doneUntil = (plan: Plan, last: IsoDate): Plan =>
 // Ran Mon 7 Dec, then missed Tue 8, Thu 10 and Sat 12 December
 const missedThree = doneUntil(benchmark, '2026-12-07');
 
-const show = (plan: Plan, today: IsoDate = MON) => {
+const show = (plan: Plan, today: IsoDate = MON, pendingIds: readonly string[] = []) => {
   const propose = vi.fn();
   const update = vi.fn();
   const goTo = vi.fn();
@@ -40,7 +40,7 @@ const show = (plan: Plan, today: IsoDate = MON) => {
     <MissedSuggestion
       plan={plan}
       today={today}
-      pendingIds={[]}
+      pendingIds={pendingIds}
       propose={propose}
       update={update}
       goTo={goTo}
@@ -84,6 +84,11 @@ describe('MissedSuggestion', () => {
     const { propose } = show(missedThree);
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     expect(propose).toHaveBeenCalledWith(easeBackIn(missedThree, MON), 'Ease back in');
+  });
+
+  it('renders nothing when the last run still waits for its speeds', () => {
+    const { container } = show(missedThree, MON, ['2026-12-12-run-1']);
+    expect(container.textContent).toBe('');
   });
 
   it('I ran them opens the day of the first missed run', () => {
