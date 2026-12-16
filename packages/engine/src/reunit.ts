@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { changeStart, checkedInput, checkedProposal, regenerateFrom } from './operations.js';
+import { changeStart, checkedInput, checkedProposal, regenerateLasting } from './operations.js';
 import { unitOn } from './records.js';
 import type { DistanceUnit, IsoDate, Plan, PlanRequest, Proposal } from './types.js';
 import { distanceUnit, object } from './validate.js';
@@ -16,18 +16,7 @@ export function changeUnit(plan: Plan, change: UnitChange, today: IsoDate): Prop
   if (unit === unitOn(plan, from)) {
     throw new InvalidRequestError('change', 'changes nothing');
   }
-  let proposed: Plan;
-  try {
-    proposed = regenerateFrom(plan, from, { unit });
-  } catch (e) {
-    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
-      throw new InvalidRequestError(
-        'plan.weeks',
-        'a plan with a repeated week cannot change its unit',
-      );
-    }
-    throw e;
-  }
+  const proposed = regenerateLasting(plan, from, { unit }, 'unit');
   const proposal = checkedProposal(plan, proposed);
   // A plan by time has no distances to re-plan; at most its race is renamed
   if (proposed.profile.planBy === 'time' || proposal.diff.days.length === 0) {
@@ -45,6 +34,7 @@ export function withUnit(request: PlanRequest, unit: DistanceUnit): PlanRequest 
 // A plan by time takes the unit as it is, since no run changes; a later result that turns it into
 // a plan by distance then sizes its weeks in that unit. Returns the same plan when nothing changes.
 export function adoptUnit(plan: Plan, unit: DistanceUnit): Plan {
+  distanceUnit(unit, 'unit');
   if (plan.profile.planBy !== 'time') return plan;
   const { adjustments, ...rest } = plan;
   const records = adjustments?.filter((a) => a.kind !== 'unit') ?? [];

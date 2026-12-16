@@ -129,6 +129,26 @@ export function changeStart(plan: Plan, value: unknown, today: IsoDate): IsoDate
   return from;
 }
 
+// Regenerates for a lasting change; a repeated week is reported as `what` the plan cannot change
+export function regenerateLasting(
+  plan: Plan,
+  from: IsoDate,
+  changes: PlanChanges,
+  what: 'days' | 'style' | 'unit',
+): Plan {
+  try {
+    return regenerateFrom(plan, from, changes);
+  } catch (e) {
+    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
+      throw new InvalidRequestError(
+        'plan.weeks',
+        `a plan with a repeated week cannot change its ${what}`,
+      );
+    }
+    throw e;
+  }
+}
+
 // Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built it
 function mergeWarnings(old: Plan, fresh: Plan, fromFresh: (week: number) => boolean): Reason[] {
   return [
@@ -225,18 +245,16 @@ function continued(
   });
 }
 
+type PlanChanges = {
+  readonly fitness?: Fitness;
+  readonly days?: RunDays;
+  readonly style?: Style;
+  readonly unit?: DistanceUnit;
+};
+
 // `changes.days`, `changes.style` and `changes.unit` replace the records of their kind from the
 // regeneration Monday on with one record
-export function regenerateFrom(
-  stored: Plan,
-  fromDate: IsoDate,
-  changes: {
-    readonly fitness?: Fitness;
-    readonly days?: RunDays;
-    readonly style?: Style;
-    readonly unit?: DistanceUnit;
-  },
-): Plan {
+export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanChanges): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
   }

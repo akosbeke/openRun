@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { changeStart, checkedInput, checkedProposal, regenerateFrom } from './operations.js';
+import { changeStart, checkedInput, checkedProposal, regenerateLasting } from './operations.js';
 import { checkRunDays, runDaysOn, sameRunDays } from './records.js';
 import type { IsoDate, Plan, Proposal, RunDays } from './types.js';
 import { object } from './validate.js';
@@ -15,17 +15,6 @@ export function changeDays(plan: Plan, change: DaysChange, today: IsoDate): Prop
   if (sameRunDays(days, runDaysOn(plan, from))) {
     throw new InvalidRequestError('change', 'changes nothing');
   }
-  let proposed: Plan;
-  try {
-    proposed = regenerateFrom(plan, from, { days });
-  } catch (e) {
-    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
-      throw new InvalidRequestError(
-        'plan.weeks',
-        'a plan with a repeated week cannot change its days',
-      );
-    }
-    throw e;
-  }
+  const proposed = regenerateLasting(plan, from, { days }, 'days');
   return checkedProposal(plan, proposed);
 }

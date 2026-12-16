@@ -4,7 +4,7 @@ import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
-import { inHalfMiles, runsOf, sizedMetres } from './fixtures/weeks.js';
+import { inHalfMiles, isWhole, runsOf, sizedMetres } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
 import { easeBackIn } from './missed.js';
@@ -12,6 +12,7 @@ import { extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operation
 import { unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { adoptUnit, changeUnit, withUnit } from './reunit.js';
+import { GOAL_ROUNDING, WARMUP } from './tables.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, RunDays, Week } from './types.js';
 
@@ -128,7 +129,16 @@ describe('changeUnit', () => {
     const miles = generatePlan(withUnit(benchmarkRequest(), 'mi'));
     const { proposed } = changeUnit(miles, { from: monday, unit: 'km' }, today);
     expect(until(proposed, monday)).toEqual(until(miles, monday));
-    expect(since(proposed, monday).some((w) => !inHalfMiles(w))).toBe(true);
+    const weeks = since(proposed, monday);
+    const offStep = (quality: boolean, stepM: number): number[] => {
+      const metres = weeks.flatMap((w) =>
+        sizedMetres({ ...w, sessions: runsOf(w).filter((s) => s.quality === quality) }),
+      );
+      expect(metres.length).toBeGreaterThan(0);
+      return metres.filter((m) => !isWhole(m, stepM));
+    };
+    expect(offStep(false, GOAL_ROUNDING.distanceM.km)).toEqual([]);
+    expect(offStep(true, WARMUP.distance.km.roundM)).toEqual([]);
   });
 
   it('replaces later unit records and keeps earlier ones', () => {
@@ -223,6 +233,14 @@ describe('adoptUnit', () => {
 
   it('returns the same plan when it is already in the unit', () => {
     expect(adoptUnit(beginner, 'km')).toBe(beginner);
+  });
+
+  it('refuses an unknown unit', () => {
+    for (const plan of [beginner, bench]) {
+      expect(() => adoptUnit(plan, 'm' as never)).toThrow(
+        expect.objectContaining({ name: 'InvalidRequestError', field: 'unit' }),
+      );
+    }
   });
 
   it('removes unit records and keeps the others', () => {
