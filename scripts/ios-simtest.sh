@@ -10,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests RestoreTests)
+classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests RestoreTests DeleteDataTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -99,6 +99,12 @@ check_files() {
       check_file "$data/Library/openrun/openrun.runSummaries.json"
       [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runSummaries.json")" = "[]" ] || { echo "openrun.runSummaries.json should be empty" >&2; exit 1; }
       [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A deleted run's openrun-tracks/<id>.json file is left" >&2; exit 1; }
+      ;;
+    DeleteDataTests/*)
+      [ ! -e "$data/Library/openrun-delete" ] || { echo "The delete marker Library/openrun-delete is left" >&2; exit 1; }
+      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "An openrun-tracks/<id>.json file is left after the delete" >&2; exit 1; }
+      local runs="$data/Library/openrun/openrun.runSummaries.json"
+      [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "openrun.runSummaries.json should be missing or empty" >&2; exit 1; }
       ;;
     SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | RestoreTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
