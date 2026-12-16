@@ -440,13 +440,12 @@ describe('pruneLog', () => {
     expect(pruned).not.toHaveProperty('paceDismissed');
   });
 
-  it('easing a window that covers a logged session keeps the plan valid', () => {
+  it('easing a window that covers a logged session keeps the session and its log', () => {
     const logged = logSession(plan, treadmill(run), run.date);
     const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
     expect(() => checkPlan(proposed)).not.toThrow();
-    const eased = runsOf(proposed).find((s) => s.id === run.id) as RunSession;
-    expect(pacedReps(eased, 'km')).not.toHaveLength(pacedReps(run, 'km').length);
-    expect(logFor(proposed, run.id)).toBeUndefined();
+    expect(runsOf(proposed).find((s) => s.id === run.id)).toEqual(run);
+    expect(proposed.log).toEqual(logged.log);
   });
 
   it('regenerating later weeks keeps the log', () => {
@@ -461,7 +460,8 @@ describe('pruneLog', () => {
     };
     expect(pruneLog(logged)).toEqual(logged);
     const trip = { start: run.date, end: addDays(run.date, 1), running: 'none' } as const;
-    const away = goAway(logged, trip, run.date).proposed;
+    const { log, skipDismissed } = logged;
+    const away = pruneLog({ ...goAway(plan, trip, run.date).proposed, log, skipDismissed } as Plan);
     expect(away).not.toHaveProperty('log');
     expect(away).not.toHaveProperty('skipDismissed');
   });
@@ -664,7 +664,7 @@ describe('carryLogByPlan', () => {
 
   it('drops a log the target session does not accept', () => {
     const logged = logSession(plan, treadmill(run), run.date);
-    const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
+    const { proposed } = easeOff(plan, { start: run.date, days: 3 }, run.date);
     expect(logFor(carryLogByPlan(proposed, logged), run.id)).toBeUndefined();
   });
 });

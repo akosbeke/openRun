@@ -2,6 +2,7 @@ import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate, sessionPurpose } from './library.js';
+import { doneDays } from './log.js';
 import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
 import { weekOfReason } from './reasons.js';
 import { unitOn } from './records.js';
@@ -270,10 +271,16 @@ const appended = (plan: Plan, record: PlanRecord): readonly PlanRecord[] => [
   record,
 ];
 
-export function goAway(plan: Plan, trip: Trip, today: IsoDate): Proposal {
+export function goAway(
+  plan: Plan,
+  trip: Trip,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   checkedTrip(plan, trip, today);
-  const proposed = applyTrip(plan, trip);
+  const done = doneDays(plan, waiting);
+  const proposed = applyTrip(plan, trip, (date) => !done.has(date));
   return checkedProposal(plan, {
     ...proposed,
     adjustments: appended(plan, { kind: 'away', trip }),
@@ -367,10 +374,16 @@ function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
   }
 }
 
-export function easeOff(plan: Plan, window: EaseWindow, today: IsoDate): Proposal {
+export function easeOff(
+  plan: Plan,
+  window: EaseWindow,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   checkedWindow(plan, window, today);
-  const proposed = applyEasing(plan, window);
+  const done = doneDays(plan, waiting);
+  const proposed = applyEasing(plan, window, (date) => !done.has(date));
   return checkedProposal(plan, {
     ...proposed,
     adjustments: appended(plan, { kind: 'easing', window }),

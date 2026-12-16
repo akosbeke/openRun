@@ -12,7 +12,7 @@ import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.j
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
-import { carryLog, logFor, pruneLog, runById } from './log.js';
+import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
@@ -116,8 +116,13 @@ export function isoDate(v: unknown, field: string): IsoDate {
   return v;
 }
 
-// The Monday a lasting change starts on: today or later, within the plan
-export function changeStart(plan: Plan, value: unknown, today: IsoDate): IsoDate {
+// The Monday a lasting change starts on: today or later, within the plan and after every done run
+export function changeStart(
+  plan: Plan,
+  value: unknown,
+  today: IsoDate,
+  waiting: readonly string[],
+): IsoDate {
   const from = isoDate(value, 'change.from');
   if (weekdayOf(from) !== 'mon') throw new InvalidRequestError('change.from', 'must be a Monday');
   if (from < isoDate(today, 'today')) {
@@ -125,6 +130,9 @@ export function changeStart(plan: Plan, value: unknown, today: IsoDate): IsoDate
   }
   if (from < (plan.weeks[0] as Week).startDate || from > lastDay(plan)) {
     throw new InvalidRequestError('change.from', 'must fall within the plan');
+  }
+  if ([...doneDays(plan, waiting)].some((day) => day >= from)) {
+    throw new InvalidRequestError('change.from', 'must be after the last logged run');
   }
   return from;
 }

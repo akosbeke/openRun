@@ -1,6 +1,7 @@
 import { applyRealign, realignReach } from './adjust.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
+import { doneDays } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
 import { adjusted, skipSuggestion } from './skip.js';
 import {
@@ -37,7 +38,7 @@ function late(
   return taper !== undefined && realignReach(plan, record) >= taper.startDate;
 }
 
-export function easeBackIn(plan: Plan, today: IsoDate): Proposal {
+export function easeBackIn(plan: Plan, today: IsoDate, waiting: readonly string[] = []): Proposal {
   checkedInput(plan);
   const from = isoDate(today, 'today');
   const kind = plan.request.kind;
@@ -53,8 +54,9 @@ export function easeBackIn(plan: Plan, today: IsoDate): Proposal {
     from,
     daysOff: Math.min(days, REALIGN_MAX_DAYS_OFF),
   } as const;
+  const done = doneDays(plan, waiting);
   const proposal = checkedProposal(plan, {
-    ...applyRealign(plan, record),
+    ...applyRealign(plan, record, (date) => !done.has(date)),
     adjustments: [...(plan.adjustments ?? []), record],
   });
   if (plan.request.kind !== 'race' || !late(plan, record, days)) return proposal;
