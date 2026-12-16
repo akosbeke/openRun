@@ -21,7 +21,7 @@ const HEADER = [
 ];
 
 // A spreadsheet that separates cells with `;` starts a new cell after one, quoted or not
-const FORMULA = /(^|;)(\s*)(?=[=+\-@])/g;
+const FORMULA = /(^|;)([\s"]*)(?=[=+\-@])/g;
 const CONTROL_START = /^[\t\r]/;
 const NEEDS_QUOTES = /[",;\r\n]/;
 

@@ -213,10 +213,10 @@ spreadsheet and holds no tracks.
   break is in double quotes, with inner quotes doubled.
 - A cell is empty when the value is unknown.
 - In a text cell, `=`, `+`, `-` or `@` gets an apostrophe before it when it is at the start or after a
-  `;`, also with spaces in between: `X;=1+1` becomes `X;'=1+1`. A text cell that starts with a tab or
-  a carriage return gets a leading apostrophe. App names come from other apps; the apostrophe stops a
-  spreadsheet from running them as a formula, also one that splits cells at `;`, such as a German
-  Excel.
+  `;`, also with spaces or double quotes in between: `X;=1+1` becomes `X;'=1+1`. A text cell that
+  starts with a tab or a carriage return gets a leading apostrophe. App names come from other apps;
+  the apostrophe stops a spreadsheet from running them as a formula, also one that splits cells at
+  `;`, such as a German Excel.
 
 | Column              | Meaning                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------- |
