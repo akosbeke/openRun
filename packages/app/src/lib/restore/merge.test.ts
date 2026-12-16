@@ -1,0 +1,723 @@
+import { checkRunRecord, logSession, summarize } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult, RunSummary, TrackPoint } from '@openrun/engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import runJson from '../../test/fixtures/run.json';
+import { fixturePlans, withRunLoggedFrom } from '../../test/plans';
+import {
+  ARCHIVE_KEY,
+  ARCHIVE_REJECTED_KEY,
+  archiveKey,
+  archivePlan,
+  loadArchive,
+  loadWholeArchive,
+} from '../archiveStore';
+import type { ArchivedPlan } from '../archiveStore';
+import { localToday } from '../dates';
+import { chainOf, collectExport } from '../export/collect';
+import type { ExportTraining } from '../export/collect';
+import exampleJson from '../export/example-export.json';
+import { FITNESS_KEY } from '../fitnessLog';
+import { HR_KEY } from '../hrSetting';
+import { BACKFILL_KEY } from '../import/backfill';
+import { IMPORT_KEY } from '../import/importState';
+import { PLAN_KEY, saveChain } from '../planStore';
+import type { ChainState } from '../planStore';
+import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns, saveSummaries } from '../runStore';
+import { DRAFT_KEY } from '../setup/storage';
+import { THEME_KEY } from '../theme';
+import { UNIT_KEY } from '../unit';
+import { INDOOR_KEY } from '../watch/indoor';
+import { SENT_KEY } from '../watch/sync';
+import { OFF_KEY } from '../watch/useWatchSync';
+import { mergeRestore } from './merge';
+import type { Merged } from './merge';
+import { readRestoreFile } from './read';
+import type { RestoreFile } from './read';
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const now = new Date(2026, 11, 16, 12);
+const today = localToday(now);
+
+const memoryStorage = () => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => void data.delete(k),
+    loaded: () => true,
+  };
+};
+type Storage = ReturnType<typeof memoryStorage>;
+
+const fileOf = (change: (file: Json) => void = () => undefined): RestoreFile => {
+  const json = structuredClone(exampleJson) as unknown as Json;
+  change(json);
+  const file = readRestoreFile(JSON.stringify(json), today);
+  if (typeof file === 'string') throw new Error(`refused: ${file}`);
+  return file;
+};
+const unreadablePlan = (file: Json) => (file.training = 'x');
+
+const merge = (file: RestoreFile, storage: Storage, trackIds: readonly string[] = [], at = now) =>
+  mergeRestore(file, { storage, trackIds }, at);
+
+const apply = (storage: Storage, { changes }: Merged) => {
+  for (const key of changes.remove) {
+    expect(changes.set.has(key)).toBe(false);
+    storage.data.delete(key);
+  }
+  for (const [key, value] of changes.set) storage.data.set(key, value);
+};
+
+const restore = (file: RestoreFile, storage: Storage, at = now) => {
+  const merged = merge(file, storage, [], at);
+  apply(storage, merged);
+  expectUniqueIds(storage);
+  return merged.summary;
+};
+
+const listedIds = (storage: Storage) =>
+  JSON.parse(storage.data.get(ARCHIVE_KEY) ?? '[]') as string[];
+
+function expectUniqueIds(storage: Storage) {
+  const { training } = collectExport(storage, today);
+  const ids = [...listedIds(storage), training?.id, training?.next?.id].filter(Boolean);
+  expect(new Set(ids).size).toBe(ids.length);
+}
+
+// A second restore of the same file adds nothing and renames nothing
+function expectSettled(file: RestoreFile, storage: Storage, at = now) {
+  const ids = listedIds(storage);
+  const summary = restore(file, storage, at);
+  expect(summary).toMatchObject({ runsAdded: 0, pastPlansAdded: 0 });
+  expect(summary.toPastPlans).toBeUndefined();
+  expect([...listedIds(storage)].sort()).toEqual([...ids].sort());
+}
+
+const example = fileOf();
+const training = example.snapshot.training as ExportTraining;
+const fileChain = chainOf(training);
+const pastOf = (file: RestoreFile, id: string): ArchivedPlan => {
+  const entry = file.snapshot.pastPlans.find((p) => p.id === id);
+  if (entry === undefined) throw new Error(`no past plan ${id}`);
+  return entry;
+};
+const plans = (storage: Storage) => loadWholeArchive(storage).entries;
+const withPlan = (storage: Storage, plan: Plan) =>
+  plans(storage).filter((e) => JSON.stringify(e.plan) === JSON.stringify(plan));
+
+const chain = (plan: Plan, rest: Partial<ChainState> = {}): ChainState => ({
+  current: { plan, history: [] },
+  currentId: 'plan-here',
+  fallback: false,
+  goalDismissed: false,
+  ...rest,
+});
+const past = (id: string, plan: Plan, rest: Partial<ArchivedPlan> = {}): ArchivedPlan => ({
+  id,
+  plan,
+  history: [],
+  outcome: 'completed',
+  archivedAt: '2026-11-01T07:00:00.000Z',
+  ...rest,
+});
+const resultOf = ({ raceResult }: { raceResult?: RaceResult }) =>
+  raceResult ? { raceResult } : {};
+const benchmark = fixturePlans.benchmark;
+const logged = (plan: Plan) => withRunLoggedFrom(plan, plan.request.startDate);
+
+const withRunId = (plan: Plan, runId: string): Plan => {
+  const done = new Set(plan.log?.map((l) => l.sessionId));
+  const run = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'run' && !done.has(s.id));
+  if (run === undefined) throw new Error('no run left');
+  return logSession(
+    plan,
+    { sessionId: run.id, date: run.date, status: 'done', effort: 3, runId },
+    run.date,
+  );
+};
+
+const record = checkRunRecord(runJson);
+const runOf = (id: string, rest: Partial<RunSummary> = {}): RunSummary => ({
+  ...summarize(record),
+  id,
+  ...rest,
+});
+const fileRun = (id: string): RunSummary => {
+  const run = example.snapshot.runs.find((r) => r.id === id);
+  if (run === undefined) throw new Error(`no run ${id}`);
+  return run;
+};
+
+beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+afterEach(() => vi.restoreAllMocks());
+
+describe('mergeRestore: the plan', () => {
+  it('gives back equal data when restored into empty storage', () => {
+    const storage = memoryStorage();
+    const merged = merge(example, storage);
+    apply(storage, merged);
+    const { training: got, ...rest } = collectExport(storage, today);
+    const { training: want, ...wanted } = example.snapshot;
+    expect(rest).toEqual(wanted);
+    expect({ ...got, next: undefined }).toEqual({ ...want, next: undefined });
+    expect(got?.next?.plan.request.kind).toBe('recovery');
+    expect(merged.tracks).toEqual(example.tracks);
+    expect(merged.summary).toEqual({
+      savedAt: example.exportedAt,
+      plan: { kind: 'restored', request: training.plan.request, end: '2026-12-16' },
+      pastPlansAdded: 3,
+      runsAdded: 2,
+      runsHere: 0,
+      unlogged: 0,
+      unreadable: [],
+      incomplete: false,
+    });
+  });
+
+  it('keeps the current plan here under Past plans as abandoned', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans?.request).toEqual(benchmark.request);
+    expect(summary.toPastPlans?.end).toBeDefined();
+    expect(summary.pastPlansAdded).toBe(3);
+    expect(withPlan(storage, benchmark)).toMatchObject([
+      { id: 'plan-here', outcome: 'abandoned', archivedAt: now.toISOString() },
+    ]);
+    expectSettled(example, storage);
+  });
+
+  it('keeps a fallback plan here as completed, with no end in the preview', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(fixturePlans.baseOpenEnded, { fallback: true }));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans).toEqual({ request: fixturePlans.baseOpenEnded.request });
+    expect(withPlan(storage, fixturePlans.baseOpenEnded)).toMatchObject([{ outcome: 'completed' }]);
+  });
+
+  it('keeps one copy of a plan that is the same on both sides', () => {
+    const storage = memoryStorage();
+    saveChain(storage, fileChain);
+    archivePlan(storage, pastOf(example, 'plan-race-1'));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans).toBeUndefined();
+    expect(summary.pastPlansAdded).toBe(2);
+    expect([...listedIds(storage)].sort()).toEqual(['plan-base', 'plan-race-1', 'plan-recovery']);
+  });
+
+  it('takes a past plan here that the file has as its current plan back out of Past plans', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    archivePlan(storage, past(training.id, training.plan, resultOf(training)));
+    restore(example, storage);
+    expect(storage.data.has(archiveKey(training.id))).toBe(false);
+    expect(withPlan(storage, training.plan)).toEqual([]);
+  });
+
+  it('keeps a newer version of the same plan here under a new id', () => {
+    const storage = memoryStorage();
+    const newer = withRunId(training.plan, 'run-new');
+    saveChain(storage, { ...fileChain, current: { plan: newer, history: [] } });
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans?.request).toEqual(newer.request);
+    const [kept, ...others] = withPlan(storage, newer);
+    expect(others).toEqual([]);
+    expect(kept?.id).not.toBe(training.id);
+    expect(collectExport(storage, today).training?.plan).toEqual(training.plan);
+    expectSettled(example, storage);
+  });
+
+  it('renames a past plan here that has the id of the current plan in the file', () => {
+    const storage = memoryStorage();
+    archivePlan(storage, past(training.id, benchmark));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans).toBeUndefined();
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(storage.data.has(archiveKey(training.id))).toBe(false);
+    expectSettled(example, storage);
+  });
+
+  it('keeps both versions of a past plan, whole and with its end', () => {
+    const storage = memoryStorage();
+    const own = pastOf(example, 'plan-base');
+    const newer = { ...own, end: '2026-11-15' as IsoDate };
+    archivePlan(storage, newer);
+    restore(example, storage);
+    const copies = withPlan(storage, own.plan);
+    expect(copies.find((e) => e.id === 'plan-base')).toEqual(own);
+    const renamed = copies.find((e) => e.id !== 'plan-base');
+    expect(renamed).toEqual({ ...newer, id: renamed?.id });
+    expectSettled(example, storage);
+  });
+
+  it('gives every renamed plan its own id', () => {
+    const storage = memoryStorage();
+    for (const id of ['plan-base', 'plan-recovery', 'plan-race-1']) {
+      archivePlan(storage, past(id, benchmark));
+    }
+    restore(example, storage);
+    expect(listedIds(storage)).toHaveLength(6);
+    expect(withPlan(storage, benchmark)).toHaveLength(3);
+  });
+
+  it('changes nothing the second time', () => {
+    const storage = memoryStorage();
+    restore(example, storage);
+    const keys = [...storage.data.keys()].sort();
+    const before = collectExport(storage, today);
+    expectSettled(example, storage);
+    expect([...storage.data.keys()].sort()).toEqual(keys);
+    expect(collectExport(storage, today)).toEqual(before);
+  });
+
+  it('moves an ended plan on before comparing ids', () => {
+    const later = new Date(2028, 11, 16, 12);
+    const storage = memoryStorage();
+    saveChain(storage, fileChain);
+    const merged = merge(example, storage, [], later);
+    apply(storage, merged);
+    const after = collectExport(storage, localToday(later));
+    expect(after.training?.id).not.toBe(training.id);
+    expect(merged.summary.plan).toMatchObject({
+      kind: 'restored',
+      request: after.training?.plan.request,
+    });
+    expect(listedIds(storage).filter((id) => id === training.id)).toHaveLength(1);
+    expect(withPlan(storage, training.plan)).toHaveLength(1);
+    const again = merge(example, storage, [], later);
+    expect(again.summary.pastPlansAdded).toBe(0);
+    expect(again.summary.toPastPlans).toBeUndefined();
+  });
+
+  it('builds the next plan in the unit kept here when the file lost its unit', () => {
+    const storage = memoryStorage();
+    storage.data.set(UNIT_KEY, 'mi');
+    restore(
+      fileOf((f) => (f.settings.unit = 'x')),
+      storage,
+    );
+    expect(storage.data.get(UNIT_KEY)).toBe('mi');
+    expect(collectExport(storage, today).training?.next?.plan.request.unit).toBe('mi');
+  });
+});
+
+describe('mergeRestore: a malformed follower request in the file', () => {
+  it.each([null, undefined])('still restores runs and past plans (fitness %s)', (fitness) => {
+    const storage = memoryStorage();
+    const file = fileOf((json) => {
+      json.training.plan.nextPlan.fitness = fitness;
+      json.training.raceResult = { distanceM: 10_000, timeS: 3000, date: '2027-01-24' };
+    });
+    expect(restore(file, storage)).toMatchObject({
+      plan: { kind: 'unreadable', planHere: false },
+      runsAdded: 2,
+      pastPlansAdded: file.snapshot.pastPlans.length,
+    });
+  });
+});
+
+describe('mergeRestore: plans that share an id', () => {
+  it('keeps a stored plan the unreadable list no longer names', () => {
+    const storage = memoryStorage();
+    const own = pastOf(example, 'plan-race-1');
+    const newer = logged(own.plan);
+    storage.data.set(archiveKey(own.id), JSON.stringify({ ...own, plan: newer }));
+    storage.data.set(ARCHIVE_KEY, '{');
+    const summary = restore(example, storage);
+    expect(summary.pastPlansAdded).toBe(3);
+    expect(withPlan(storage, own.plan)).toMatchObject([{ id: own.id }]);
+    expect(withPlan(storage, newer)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('keeps a stored plan that is missing from a readable list', () => {
+    const storage = memoryStorage();
+    storage.data.set(archiveKey(training.id), JSON.stringify(past(training.id, benchmark)));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('renames the past copy when the current plan here has its id', () => {
+    const storage = memoryStorage();
+    const newer = logged(benchmark);
+    saveChain(storage, chain(newer));
+    archivePlan(storage, past('plan-here', benchmark));
+    restore(example, storage);
+    expect(withPlan(storage, newer)).toMatchObject([{ id: 'plan-here' }]);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('keeps one copy when the current plan here equals the past copy of its id', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    archivePlan(storage, past('plan-here', benchmark));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans?.request).toEqual(benchmark.request);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('keeps one copy of equal current and past plans here whose id the file uses', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark, { currentId: 'plan-race-1' }));
+    archivePlan(storage, past('plan-race-1', benchmark));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(plans(storage)).toContainEqual(pastOf(example, 'plan-race-1'));
+    expectSettled(example, storage);
+  });
+
+  it('keeps a different plan stored, but not listed, under the id of the current plan here', () => {
+    const storage = memoryStorage();
+    const newer = logged(benchmark);
+    saveChain(storage, chain(benchmark));
+    storage.data.set(ARCHIVE_KEY, '{');
+    storage.data.set(archiveKey('plan-here'), JSON.stringify(past('plan-here', newer)));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toMatchObject([{ id: 'plan-here' }]);
+    expect(withPlan(storage, newer)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('keeps one copy of an equal plan stored, but not listed, under the id of the current plan here', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    storage.data.set(archiveKey('plan-here'), JSON.stringify(past('plan-here', benchmark)));
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+
+  it('moves unreadable text off the id of the current plan here', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(benchmark));
+    storage.data.set(archiveKey('plan-here'), '{ text');
+    restore(example, storage);
+    expect(withPlan(storage, benchmark)).toMatchObject([{ id: 'plan-here' }]);
+    expect([...storage.data.values()]).toContain('{ text');
+    expectSettled(example, storage);
+  });
+
+  it('keeps a past plan in the file when its current plan ends and is archived under the same id', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => f.pastPlans.push(past(f.training.id, benchmark)));
+    const later = new Date(2027, 2, 1, 12);
+    restore(file, storage, later);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(withPlan(storage, training.plan)).toMatchObject([{ id: training.id }]);
+    expectSettled(file, storage, later);
+    expectSettled(file, storage, new Date(2027, 2, 3, 12));
+  });
+
+  it('keeps one copy of that past plan when the plan ends between two restores', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => f.pastPlans.push(past(f.training.id, benchmark)));
+    restore(file, storage);
+    restore(file, storage, new Date(2027, 2, 1, 12));
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expect(withPlan(storage, training.plan)).toHaveLength(1);
+  });
+
+  it('keeps one copy of two equal past plans in the file that lose their ids', () => {
+    const storage = memoryStorage();
+    restore(example, storage);
+    const nextId = collectExport(storage, today).training?.next?.id ?? '';
+    storage.data.clear();
+    const file = fileOf((f) =>
+      f.pastPlans.push(past(f.training.id, benchmark), past(nextId, benchmark)),
+    );
+    restore(file, storage);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(file, storage);
+  });
+
+  it('treats a past plan stored under another id than its own as unreadable', () => {
+    const storage = memoryStorage();
+    const text = JSON.stringify(past(training.id, benchmark));
+    storage.data.set(ARCHIVE_KEY, JSON.stringify(['other']));
+    storage.data.set(archiveKey('other'), text);
+    restore(example, storage);
+    expect(listedIds(storage)).toContain('other');
+    expect(storage.data.get(archiveKey('other'))).toBe(text);
+    expectSettled(example, storage);
+  });
+
+  it('renames a past plan in the file that has the id of its current plan', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => f.pastPlans.push(past(f.training.id, benchmark)));
+    expect(restore(file, storage).pastPlansAdded).toBe(4);
+    expect(withPlan(storage, benchmark)).toHaveLength(1);
+    expectSettled(file, storage);
+  });
+
+  it('drops a past plan in the file that equals its current plan', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) =>
+      f.pastPlans.push(past(f.training.id, f.training.plan, { raceResult: f.training.raceResult })),
+    );
+    expect(restore(file, storage).pastPlansAdded).toBe(3);
+    expect(withPlan(storage, training.plan)).toEqual([]);
+  });
+
+  it('renames a past plan in the file that has the id of the plan staying here', () => {
+    const storage = memoryStorage();
+    saveChain(storage, chain(logged(benchmark), { currentId: 'plan-race-1' }));
+    const file = fileOf(unreadablePlan);
+    const own = pastOf(file, 'plan-race-1').plan;
+    expect(restore(file, storage).pastPlansAdded).toBe(3);
+    expect(withPlan(storage, own)).toHaveLength(1);
+    expect(collectExport(storage, today).training?.id).toBe('plan-race-1');
+    expectSettled(file, storage);
+  });
+
+  it('keeps the race plan that the recovery here points to under its id', () => {
+    const storage = memoryStorage();
+    const file = fileOf(unreadablePlan);
+    const own = pastOf(file, 'plan-race-1');
+    const newer = logged(own.plan);
+    const recovery = pastOf(file, 'plan-recovery').plan;
+    saveChain(storage, chain(recovery, { raceId: own.id }));
+    archivePlan(storage, { ...own, plan: newer });
+    restore(file, storage);
+    expect(withPlan(storage, newer)).toMatchObject([{ id: own.id }]);
+    const copies = withPlan(storage, own.plan);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]?.id).not.toBe(own.id);
+    expectSettled(file, storage);
+  });
+
+  it('replaces an unreadable past plan here with the copy in the file', () => {
+    const storage = memoryStorage();
+    storage.data.set(ARCHIVE_KEY, JSON.stringify(['plan-race-1']));
+    storage.data.set(archiveKey('plan-race-1'), '{');
+    expect(restore(example, storage).pastPlansAdded).toBe(3);
+    expect(plans(storage)).toContainEqual(pastOf(example, 'plan-race-1'));
+    expect(listedIds(storage)).toHaveLength(3);
+  });
+
+  it('moves the text of an unreadable past plan off the id of the restored plan', () => {
+    const storage = memoryStorage();
+    storage.data.set(ARCHIVE_KEY, JSON.stringify([training.id]));
+    storage.data.set(archiveKey(training.id), '{ text');
+    restore(example, storage);
+    const { droppedIds } = loadWholeArchive(storage);
+    expect(droppedIds.map((id) => storage.data.get(archiveKey(id)))).toEqual(['{ text']);
+    expect(storage.data.has(archiveKey(training.id))).toBe(false);
+    expectSettled(example, storage);
+  });
+
+  it('keeps one copy of a current plan here that the file has under Past plans', () => {
+    const storage = memoryStorage();
+    const own = pastOf(example, 'plan-race-1');
+    saveChain(storage, chain(own.plan, { currentId: own.id, ...resultOf(own) }));
+    const summary = restore(example, storage);
+    expect(summary.toPastPlans?.request).toEqual(own.plan.request);
+    expect(summary.pastPlansAdded).toBe(2);
+    expect(withPlan(storage, own.plan)).toHaveLength(1);
+    expectSettled(example, storage);
+  });
+});
+
+describe('mergeRestore: runs', () => {
+  it('keeps the copy here of a run on both sides and fills what it lacks', () => {
+    const storage = memoryStorage();
+    const { planned, ...own } = fileRun('run-outdoor');
+    saveSummaries(storage, [{ ...own, effort: 9, hasTrack: false, bests: [] }]);
+    const merged = merge(example, storage);
+    apply(storage, merged);
+    const run = loadRuns(storage).runs.find((r) => r.id === 'run-outdoor');
+    expect(run).toEqual({ ...fileRun('run-outdoor'), effort: 9 });
+    expect(run?.planned).toEqual(planned);
+    expect([...merged.tracks.keys()]).toEqual(['run-outdoor']);
+    expect(merged.summary).toMatchObject({ runsAdded: 1, runsHere: 1 });
+  });
+
+  it('adds the track again when its file is gone here', () => {
+    const storage = memoryStorage();
+    saveSummaries(storage, [{ ...fileRun('run-outdoor'), bests: [] }]);
+    const merged = merge(example, storage);
+    apply(storage, merged);
+    expect([...merged.tracks.keys()]).toEqual(['run-outdoor']);
+    expect(loadRuns(storage).runs).toContainEqual(fileRun('run-outdoor'));
+  });
+
+  it('does not add a track the device has', () => {
+    const storage = memoryStorage();
+    const own = { ...fileRun('run-outdoor'), bests: [] };
+    saveSummaries(storage, [own]);
+    const merged = merge(example, storage, ['run-outdoor']);
+    apply(storage, merged);
+    expect(merged.tracks).toEqual(new Map<string, readonly TrackPoint[]>());
+    expect(loadRuns(storage).runs).toContainEqual(own);
+  });
+
+  it('lists the runs of both sides, newest end first', () => {
+    const storage = memoryStorage();
+    saveSummaries(storage, [runOf('run-here')]);
+    restore(example, storage);
+    const stored = JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '') as RunSummary[];
+    expect(stored.map((r) => r.id)).toEqual(['run-outdoor', 'run-here', 'run-treadmill']);
+  });
+
+  it('counts runs logged here that the restored plan does not log', () => {
+    const storage = memoryStorage();
+    const next = fileChain.next;
+    if (next === undefined) throw new Error('no next plan');
+    const current = withRunId(withRunId(training.plan, 'run-a'), 'run-gone');
+    saveChain(storage, {
+      ...fileChain,
+      current: { plan: current, history: [] },
+      next: { ...next, plan: withRunId(withRunId(next.plan, 'run-b'), 'run-a') },
+    });
+    saveSummaries(storage, [runOf('run-a'), runOf('run-b'), runOf('run-unlinked')]);
+    expect(merge(example, storage).summary.unlogged).toBe(2);
+    expect(merge(fileOf(unreadablePlan), storage).summary.unlogged).toBe(0);
+  });
+
+  it('restores over an unreadable run list and keeps its text', () => {
+    const storage = memoryStorage();
+    storage.data.set(RUN_SUMMARIES_KEY, '{ runs');
+    expect(restore(example, storage)).toMatchObject({ runsAdded: 2, runsHere: 0 });
+    expect(storage.data.get(RUNS_REJECTED_KEY)).toBe('{ runs');
+    expect(loadRuns(storage).runs).toHaveLength(2);
+  });
+
+  it('keeps the text of a run list here when one run in it cannot be read', () => {
+    const storage = memoryStorage();
+    const text = JSON.stringify([runOf('run-here'), { id: 'broken' }]);
+    storage.data.set(RUN_SUMMARIES_KEY, text);
+    restore(example, storage);
+    expect(storage.data.get(RUNS_REJECTED_KEY)).toBe(text);
+    expect(loadRuns(storage).runs.map((r) => r.id)).toContain('run-here');
+  });
+
+  it('sets no run list aside when only a track is missing here', () => {
+    const storage = memoryStorage();
+    saveSummaries(storage, [{ ...runOf('run-here'), hasTrack: true }]);
+    restore(
+      fileOf((file) => (file.runs[0].track = 'x')),
+      storage,
+    );
+    expect(storage.data.has(RUNS_REJECTED_KEY)).toBe(false);
+  });
+});
+
+describe('mergeRestore: settings and working state', () => {
+  const WORKING = [IMPORT_KEY, INDOOR_KEY, DRAFT_KEY];
+  const DEVICE = [OFF_KEY, SENT_KEY, BACKFILL_KEY];
+
+  it.each([
+    ['unreadable', unreadablePlan],
+    ['none', (f: Json) => (f.training = null)],
+  ])('leaves plan, fitness, settings and working state alone when the plan is %s', (kind, edit) => {
+    const storage = memoryStorage();
+    const { changes, summary } = merge(fileOf(edit), storage);
+    expect(summary.plan).toEqual({ kind, planHere: false });
+    const touched = [...changes.set.keys(), ...changes.remove];
+    for (const key of [PLAN_KEY, FITNESS_KEY, UNIT_KEY, THEME_KEY, HR_KEY, ...WORKING]) {
+      expect(touched).not.toContain(key);
+    }
+    expect(summary).toMatchObject({ runsAdded: 2, pastPlansAdded: 3 });
+
+    saveChain(storage, chain(benchmark));
+    const withPlanHere = merge(fileOf(edit), storage);
+    expect(withPlanHere.summary.plan).toEqual({ kind, planHere: true });
+    expect(withPlanHere.summary.toPastPlans).toBeUndefined();
+  });
+
+  it('keeps a setting the file lost, and rebuilds a lost fitness log', () => {
+    const storage = memoryStorage();
+    const file = fileOf((f) => {
+      f.settings = { unit: 'x', theme: 'x', heartRate: 'x' };
+      f.fitness = 'x';
+    });
+    const { changes } = merge(file, storage);
+    const touched = [...changes.set.keys(), ...changes.remove];
+    for (const key of [UNIT_KEY, THEME_KEY, HR_KEY]) expect(touched).not.toContain(key);
+    expect(changes.remove).toContain(FITNESS_KEY);
+  });
+
+  describe('when the file was made while stored files could not be read', () => {
+    const storedFiles = (settings: Json, fitness: unknown[]) =>
+      fileOf((f) => {
+        f.missing = [{ kind: 'storedFiles' }];
+        f.settings = settings;
+        f.fitness = fitness;
+      });
+
+    it('keeps the settings here that are at their default in the file, and rebuilds the fitness log', () => {
+      const storage = memoryStorage();
+      storage.data.set(UNIT_KEY, 'mi');
+      const file = storedFiles({ unit: null, theme: 'system', heartRate: {} }, []);
+      const merged = merge(file, storage);
+      const touched = [...merged.changes.set.keys(), ...merged.changes.remove];
+      for (const key of [UNIT_KEY, THEME_KEY, HR_KEY]) expect(touched).not.toContain(key);
+      expect(merged.changes.set.has(FITNESS_KEY)).toBe(false);
+      expect(merged.changes.remove).toContain(FITNESS_KEY);
+      apply(storage, merged);
+      expect(collectExport(storage, today).training?.next?.plan.request.unit).toBe('mi');
+    });
+
+    it('restores the settings and fitness log that the file does have', () => {
+      const { fitness } = example.snapshot;
+      const { set } = merge(
+        storedFiles({ unit: 'mi', theme: 'dark', heartRate: { maxHr: 190 } }, [...fitness]),
+        memoryStorage(),
+      ).changes;
+      expect(set.get(UNIT_KEY)).toBe('mi');
+      expect(set.get(THEME_KEY)).toBe('dark');
+      expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
+      expect(JSON.parse(set.get(FITNESS_KEY) ?? '')).toEqual(fitness);
+    });
+  });
+
+  it('removes a unit never chosen and the system theme, and sets the rest', () => {
+    const unset = merge(
+      fileOf((f) => (f.settings.unit = null)),
+      memoryStorage(),
+    ).changes;
+    expect(unset.remove).toEqual(expect.arrayContaining([UNIT_KEY, THEME_KEY]));
+    const set = merge(
+      fileOf((f) => (f.settings.theme = 'dark')),
+      memoryStorage(),
+    ).changes.set;
+    expect(set.get(UNIT_KEY)).toBe('mi');
+    expect(set.get(THEME_KEY)).toBe('dark');
+    expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
+  });
+
+  it('clears working state but not the Watch or backfill keys', () => {
+    const storage = memoryStorage();
+    for (const key of [...WORKING, ...DEVICE]) storage.data.set(key, '1');
+    restore(example, storage);
+    for (const key of WORKING) expect(storage.data.has(key)).toBe(false);
+    for (const key of DEVICE) expect(storage.data.get(key)).toBe('1');
+  });
+
+  it('restores over an unreadable past-plan list and keeps its text', () => {
+    const storage = memoryStorage();
+    storage.data.set(ARCHIVE_KEY, '{ plans');
+    restore(example, storage);
+    expect(storage.data.get(ARCHIVE_REJECTED_KEY)).toBe('{ plans');
+    expect(loadArchive(storage).entries).toHaveLength(3);
+  });
+
+  it('keeps past plan ids here that cannot be read', () => {
+    const storage = memoryStorage();
+    storage.data.set(ARCHIVE_KEY, JSON.stringify(['broken', 'missing']));
+    storage.data.set(archiveKey('broken'), '{');
+    restore(example, storage);
+    expect(listedIds(storage)).toEqual(expect.arrayContaining(['broken', 'missing']));
+    expect(storage.data.get(archiveKey('broken'))).toBe('{');
+  });
+});

@@ -6,6 +6,7 @@ import {
 } from '@openrun/engine';
 import type { FitnessCause, FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
+import { describeError } from './planStore';
 import type { ChainState, PlanStorage } from './planStore';
 
 export const FITNESS_KEY = 'openrun.fitness';
@@ -33,7 +34,7 @@ export function loadFitnessLog(storage: PlanStorage): LoadedFitnessLog {
     return { kind: 'ok', log: checkFitnessLog(JSON.parse(stored)) };
   } catch (e) {
     if (!(e instanceof InvalidRequestError || e instanceof SyntaxError)) throw e;
-    console.warn(`Ignoring the saved fitness log: ${e.message}`);
+    console.warn(`Ignoring the saved fitness log: ${describeError(e)}`);
     const kept = storage.setItem(FITNESS_REJECTED_KEY, stored);
     if (!kept) console.warn('The unreadable fitness log could not be kept');
     return { kind: 'rejected', kept };

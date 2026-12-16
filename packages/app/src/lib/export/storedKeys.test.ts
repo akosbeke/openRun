@@ -24,6 +24,7 @@ const LEFT_OUT = [
   'openrun.plan.rejected',
   'openrun.archive-rejected',
   'openrun.fitness.rejected',
+  'openrun.runSummaries.rejected',
   'openrun.setupDraft',
   'openrun.watch.off',
   'openrun.watch.clearPending',
@@ -33,6 +34,7 @@ const LEFT_OUT = [
   'openrun.backfill',
   'openrun.import',
   'openrun.import.failed',
+  'openrun.restore.',
 ];
 
 const sources = import.meta.glob<string>(

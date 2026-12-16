@@ -7,11 +7,10 @@ import type { ArchivedPlan } from '../archiveStore';
 import { HR_KEY } from '../hrSetting';
 import { saveFitnessLog } from '../fitnessLog';
 import { saveChain } from '../planStore';
-import type { ChainState } from '../planStore';
 import { saveSummaries } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
-import { collectExport } from './collect';
+import { chainOf, collectExport } from './collect';
 import type { ExportSnapshot, Missing } from './collect';
 import exampleJson from './example-export.json';
 import { EXPORT_FORMAT, EXPORT_VERSION, jsonChunks, trackOf } from './json';
@@ -189,18 +188,7 @@ describe('jsonChunks', () => {
     };
     const storage = memoryStorage();
     const { training } = example;
-    const chain: ChainState = {
-      current: { plan: training.plan, history: training.history },
-      currentId: training.id,
-      fallback: training.fallback,
-      goalDismissed: training.goalDismissed,
-      ...(training.next && {
-        next: { plan: training.next.plan, lined: training.next.linedUp, id: training.next.id },
-      }),
-      ...(training.linedUp && { lined: training.linedUp }),
-      ...(training.raceResult && { raceResult: training.raceResult }),
-      ...(training.racePlanId !== undefined && { raceId: training.racePlanId }),
-    };
+    const chain = chainOf(training);
     saveChain(storage, chain);
     for (const past of example.pastPlans as ArchivedPlan[]) archivePlan(storage, past);
     saveFitnessLog(storage, example.fitness as FitnessEntry[]);

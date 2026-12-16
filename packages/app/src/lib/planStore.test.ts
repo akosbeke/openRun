@@ -12,7 +12,9 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, milesPlan, repeatedWeekPlan, withTuneUp } from '../test/plans';
+import type { ArchivedPlan } from './archiveStore';
+import { advance, rebuildNext, setRaceResult } from './chain';
 import {
   LEGACY_KEY,
   MAX_HISTORY,
@@ -22,13 +24,14 @@ import {
   loadPlan,
   newChainState,
   newPlanState,
+  readChecked,
   recordChange,
   saveChain,
   undoTo,
   updatePlan,
 } from './planStore';
 import type { ChainState, PlanState } from './planStore';
-import { findSession } from './dates';
+import { addDays, findSession } from './dates';
 import { FIXTURES } from './planSource';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -305,6 +308,32 @@ describe('loadPlan', () => {
     expect(warn.mock.calls[0]?.[0]).toMatch(/3 /);
   });
 
+  it.each([
+    ['a null profile', { ...benchmark, profile: null }],
+    ['a null phase', { ...benchmark, phases: [null, ...benchmark.phases] }],
+  ])('a stored plan with %s is invalid, not an error', (_case, plan) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(loadPlan(stored({ version: 1, plan, history: [] })).status).toBe('invalid');
+  });
+
+  it('drops a history entry whose time is not a date', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const entry = (id: string, appliedAt: string) => ({
+      id,
+      label: id,
+      appliedAt,
+      before: benchmark,
+    });
+    const loaded = loadPlan(
+      stored({
+        version: 1,
+        plan: marathon,
+        history: [entry('a', 'soon'), entry('b', NOW.toISOString())],
+      }),
+    );
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['b']);
+  });
+
   it('a stored plan with a tune-up loads, as plan and as a History before', () => {
     const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
     const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: tuned };
@@ -413,6 +442,34 @@ describe('a stored chain', () => {
     saveChain(storage, chain);
     return loadPlan(storage);
   };
+
+  const raced = setRaceResult(newChainState(benchmark), raceResult, '2027-01-24', [], 'km');
+  const tunedUp = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+  const starts: [string, ChainState][] = [
+    ...Object.entries(fixturePlans).map(([name, plan]): [string, ChainState] => [
+      name,
+      newChainState(plan),
+    ]),
+    ['miles', newChainState(milesPlan())],
+    ['repeated week', newChainState(repeatedWeekPlan())],
+    ['tune-up', newChainState(tunedUp)],
+    ['race result', raced],
+    ['race result and lined-up plan', { ...raced, lined }],
+  ];
+
+  it.each(starts)('every plan stays readable as the chain moves on: %s', (_, start) => {
+    const now = new Date(2027, 0, 1);
+    const past: ArchivedPlan[] = [];
+    const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
+    let chain = rebuildNext(start, 'km');
+    for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
+      chain = advance(chain, day, archive, now, 'km');
+      expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
+      day = addDays(day, 28);
+    }
+    expect(past.length).toBeGreaterThan(0);
+    for (const { plan } of past) expect(readChecked(plan)).toMatchObject({ ok: true, plan });
+  });
 
   it('a chain round-trips with its follower, lined-up request and race result', () => {
     const chain: ChainState = {

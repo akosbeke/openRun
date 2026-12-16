@@ -79,6 +79,7 @@ const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./lib/import/runImport', () => ({ importPass }));
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
+import exampleExport from './lib/export/example-export.json';
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
@@ -514,6 +515,38 @@ describe('App', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
+  });
+
+  it('offers the restore on the kind step of the first setup, and on no other step', async () => {
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Restore from a file' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Train for a race/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull(),
+    );
+  });
+
+  it('opens the preview when a file is picked on the first setup step', async () => {
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    const input = await screen.findByLabelText('Restore from a file');
+    const file = new File([JSON.stringify(exampleExport)], 'openrun.json', {
+      type: 'application/json',
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    const sheet = await screen.findByRole('dialog', { name: 'Restore from a file' });
+    expect(within(sheet).getByRole('button', { name: 'Restore' })).toBeTruthy();
+  });
+
+  it('does not offer the restore in setup when a plan exists', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    await screen.findByRole('button', { name: /Train for a race/ });
+    expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull();
   });
 
   it('redirects #/today to the kind step when no plan is stored', async () => {
@@ -2600,7 +2633,7 @@ describe('App Health history', () => {
     localStorage.setItem(OFF_KEY, '1');
     render(<App />);
     await waitFor(() => expect(importPass).toHaveBeenCalled());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: true });
     expect(runImport.setEnabled).not.toHaveBeenCalledWith({ enabled: false });
   });
@@ -2853,13 +2886,12 @@ describe('App units', () => {
     openSettings();
     fireEvent.click(unit('miles'));
     expect(unit('miles').checked).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
-      "Couldn't save on this device. This change will be lost when you close the app.",
-    );
+    const lost = "Couldn't save on this device. This change will be lost when you close the app.";
+    expect(screen.getByText(lost).closest('[role="status"]')).toBeTruthy();
     full.mockRestore();
     press('Preview change');
     apply();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(lost)).toBeNull();
     expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
   });
 

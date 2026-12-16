@@ -174,7 +174,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
       unreadable = list.map((run) => ({ ...trackless, ...run }));
     },
     // Runs a pass and keeps what the app would save
-    async pass(options?: { recordOnly?: boolean }) {
+    async pass(options?: { recordOnly?: boolean; storedIds?: ReadonlySet<string> }) {
       const plans = { current, ...(follower && { next: follower }) };
       const result = await importPass({ plugin, storage }, plans, today, options);
       current = result.plan;
@@ -979,6 +979,98 @@ describe('importPass', () => {
     expect(result.moved).toEqual([]);
     expect(result.notices).toEqual([]);
     expect(result.handledWorkoutIds).toEqual(['w2']);
+  });
+});
+
+describe('importPass runs that are already stored', () => {
+  const stored = { storedIds: new Set(['w1']) };
+
+  it('acknowledges a stored run without a sent workout quietly', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', planIds: ['p1'] });
+    t.storage.setItem(SENT_KEY, '{}');
+    const result = await t.pass(stored);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.records).toEqual([]);
+    expect(result.plan).toBe(plan);
+  });
+
+  it('keeps the stored record of a run started in the Workout app', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date));
+    const result = await t.pass(stored);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.records).toEqual([]);
+  });
+
+  it('keeps the stored record in a record-only pass', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass({ ...stored, recordOnly: true });
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.records).toEqual([]);
+  });
+
+  it('acknowledges a stored run whose plan stayed unreadable quietly', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.givesUpOn({
+      workoutId: 'w1',
+      end: endOn(first.date),
+      start: endOn(first.date),
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+    });
+    const result = await t.pass(stored);
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+    expect(result.records).toEqual([]);
+  });
+
+  it('acknowledges a stored run whose end is not a date quietly', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1', end: 'not a date' });
+    const result = await t.pass(stored);
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('still logs a stored run that has a sent workout', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    const result = await t.pass(stored);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(logFor(result.plan, first.id)?.runId).toBe('w1');
+    expect(result.records.map((r) => r.id)).toEqual(['w1']);
+  });
+
+  it('still waits for a stored run while the sent record is unreadable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.storage.setItem(SENT_KEY, 'not json');
+    const result = await t.pass(stored);
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual([]);
+    expect(result.waiting).toBe(true);
+  });
+
+  it('still reports a run that is not stored', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w2', planIds: ['p2'] });
+    t.storage.setItem(SENT_KEY, '{}');
+    const result = await t.pass(stored);
+    warn.mockRestore();
+    expect(result.handledWorkoutIds).toEqual(['w2']);
+    expect(result.notices).toEqual([unlogged('w2', first.date)]);
+    expect(result.records).toHaveLength(1);
   });
 });
 
