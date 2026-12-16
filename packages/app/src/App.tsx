@@ -199,7 +199,7 @@ function loadInitial(): {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { status, linedDropped, ...chain } = loaded;
     return {
-      chain: rebuildNext(chain),
+      chain: rebuildNext(chain, UNIT),
       invalid: false,
       ...(linedDropped !== undefined && { linedDropped }),
     };
@@ -333,7 +333,7 @@ export function App() {
   // A change to the current plan also rebuilds the plan that follows it
   const change = (f: (current: PlanState) => PlanState): boolean => {
     const chain = currentChain();
-    return store(withCurrent(chain, f(chain.current)));
+    return store(withCurrent(chain, f(chain.current), UNIT));
   };
 
   // Moves past every plan boundary today has passed
@@ -341,7 +341,7 @@ export function App() {
     const chain = latest.current;
     if (chain === undefined) return;
     const { archive, failed } = archiveAfterSaving(chain);
-    const next = advance(chain, localToday(new Date()), archive, new Date());
+    const next = advance(chain, localToday(new Date()), archive, new Date(), UNIT);
     setArchiveFailed(failed());
     if (next !== chain) store(next);
   };
@@ -361,9 +361,9 @@ export function App() {
       if (session?.kind !== 'run')
         throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
       const label = `Moved ${session.name} to the day you ran it`;
-      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()));
+      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()), UNIT);
     } else if (plan !== chain.current.plan) {
-      changed = withCurrent(chain, updatePlan(chain.current, plan));
+      changed = withCurrent(chain, updatePlan(chain.current, plan), UNIT);
     }
     return store(next === undefined ? changed : withNext(changed, next));
   };
@@ -486,10 +486,10 @@ export function App() {
   const selectRequest = (next: Loaded) => {
     const chain = latest.current;
     if (chain === undefined) {
-      store(rebuildNext(newChainState(next.plan)));
+      store(rebuildNext(newChainState(next.plan), UNIT));
     } else {
       const { archive, failed } = archiveAfterSaving(chain);
-      const replaced = replaceCurrent(chain, next.plan, archive, new Date());
+      const replaced = replaceCurrent(chain, next.plan, archive, new Date(), UNIT);
       setArchiveFailed(failed());
       if (failed()) return;
       store(replaced);
@@ -546,7 +546,7 @@ export function App() {
   const lineUpNext = (next: Loaded): boolean => {
     let chain: ChainState;
     try {
-      chain = lineUp(currentChain(), next.request, localToday(new Date()));
+      chain = lineUp(currentChain(), next.request, localToday(new Date()), UNIT);
     } catch (e) {
       if (!(e instanceof LinedStartError)) throw e;
       // Midnight passed with the preview open. Setup resumes the kept draft without the start that
@@ -568,7 +568,7 @@ export function App() {
   // During the recovery the race plan is archived already, so the result also goes onto its entry
   const saveRaceResult = (result: RaceResult) => {
     const chain = currentChain();
-    const saved = store(setRaceResult(chain, result, localToday(new Date())));
+    const saved = store(setRaceResult(chain, result, localToday(new Date()), UNIT));
     if (chain.current.plan.request.kind !== 'recovery') return;
     const archived =
       chain.raceId !== undefined && setArchivedResult(readWriteStorage, chain.raceId, result);
@@ -738,7 +738,7 @@ export function App() {
             chain={loadedPlan}
             archive={archive}
             onLineUp={setUpNext}
-            onRemoveLined={() => store(removeLined(currentChain()))}
+            onRemoveLined={() => store(removeLined(currentChain(), UNIT))}
           />
         )}
         {notViewed}

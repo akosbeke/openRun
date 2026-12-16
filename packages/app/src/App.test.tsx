@@ -990,12 +990,13 @@ describe('App', () => {
   it('removes the lined-up plan from Plan details', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark)),
+      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
       },
       '2026-12-11',
+      'km',
     );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
@@ -1011,12 +1012,13 @@ describe('App', () => {
   it('Change opens setup prefilled from the lined-up plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark)),
+      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
       },
       '2026-12-11',
+      'km',
     );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
@@ -1235,7 +1237,7 @@ describe('App', () => {
   it('lining up during a race plan fixes its start after the recovery', async () => {
     storeFixture('benchmark');
     const stored = storedChain();
-    const built = rebuildNext(newChainState(fixturePlans.benchmark));
+    const built = rebuildNext(newChainState(fixturePlans.benchmark), 'km');
     const start = followerStart(built.current.plan, built.next?.plan);
     if (start === undefined) throw new Error('expected a follower start');
     window.location.hash = '#/plan';
@@ -1676,7 +1678,7 @@ describe('App', () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
     const lined = draftToRequest({ ...completeDraft('next'), startDate: '2026-12-24' });
-    saveChain(writeStorage, lineUp(rebuildNext(base), lined, '2026-12-21'));
+    saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));

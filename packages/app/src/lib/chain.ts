@@ -1,6 +1,7 @@
 import {
   EngineError,
   InvalidRequestError,
+  adoptUnit,
   carryLog,
   carryLogByPlan,
   chainEnd,
@@ -12,8 +13,9 @@ import {
   generatePlan,
   isOpenEndedBase,
   recalibrate,
+  withUnit,
 } from '@openrun/engine';
-import type { IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
 import { newId, newPlanState, updatePlan } from './planStore';
 import type { ChainState, PlanState } from './planStore';
@@ -51,23 +53,23 @@ const holdsResult = (req: PlanRequest, r: RaceResult): boolean =>
   );
 
 // The race result joins the follower's fitness once: a follower built from a recovery that holds
-// it already has it
-function followerRequest(state: ChainState): PlanRequest {
+// it already has it. The follower takes the app's unit, whatever the current plan's is
+function followerRequest(state: ChainState, unit: DistanceUnit): PlanRequest {
   const { current, lined, raceResult } = state;
   const opts = lined ? { lined } : {};
   const req = followOn(current.plan, opts);
-  if (!raceResult || holdsResult(req, raceResult)) return req;
-  return followOn(current.plan, { ...opts, raceResult });
+  if (!raceResult || holdsResult(req, raceResult)) return withUnit(req, unit);
+  return withUnit(followOn(current.plan, { ...opts, raceResult }), unit);
 }
 
 // An open-ended base has no follower until the runner lines one up. Runs already logged in the
 // follower, such as a run imported on its first day, move to the rebuilt one by planned id
-export function rebuildNext(state: ChainState): ChainState {
+export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
   const rest = withoutNext(state);
   const { current, lined } = state;
   if (lined === undefined && isOpenEndedBase(current.plan)) return rest;
   try {
-    const built = generatePlan(followerRequest(state));
+    const built = generatePlan(followerRequest(state, unit));
     const old = state.next?.plan;
     const plan = old?.log?.length ? carryLogByPlan(built, old) : built;
     checkChain(current.plan, plan);
@@ -106,6 +108,7 @@ function switchTo(
   next: NonNullable<ChainState['next']>,
   archive: Archive,
   now: Date,
+  unit: DistanceUnit,
 ): ChainState | undefined {
   const { plan, lined, id } = next;
   const current = state.current.plan;
@@ -114,15 +117,18 @@ function switchTo(
   if (part !== undefined && !archive(archived(state, 'completed', now, end))) return undefined;
   // The result and the race plan's id stay until the recovery after the race has been archived too
   const fromRace = current.request.kind === 'race';
-  return rebuildNext({
-    current: newPlanState(plan),
-    currentId: id,
-    fallback: !lined && isOpenEndedBase(plan),
-    goalDismissed: false,
-    ...(!lined && state.lined && { lined: state.lined }),
-    ...(fromRace && state.raceResult && { raceResult: state.raceResult }),
-    ...(fromRace && { raceId: state.currentId }),
-  });
+  return rebuildNext(
+    {
+      current: newPlanState(plan),
+      currentId: id,
+      fallback: !lined && isOpenEndedBase(plan),
+      goalDismissed: false,
+      ...(!lined && state.lined && { lined: state.lined }),
+      ...(fromRace && state.raceResult && { raceResult: state.raceResult }),
+      ...(fromRace && { raceId: state.currentId }),
+    },
+    unit,
+  );
 }
 
 // The same state when the reason is already there, so an advance that fails again stores nothing
@@ -136,12 +142,13 @@ export function advance(
   today: IsoDate,
   archive: Archive,
   now: Date,
+  unit: DistanceUnit,
 ): ChainState {
   let s = state;
   for (;;) {
     const { current, next } = s;
     if (next && today > chainEnd(current.plan, next.plan)) {
-      const switched = switchTo(s, next, archive, now);
+      const switched = switchTo(s, next, archive, now, unit);
       if (!switched) return s;
       s = switched;
       continue;
@@ -168,13 +175,13 @@ export function advance(
     if (due.kind === 'full' && today > chainEnd(current.plan)) {
       let plan: Plan;
       try {
-        plan = generatePlan(followOn(current.plan));
+        plan = generatePlan(withUnit(followOn(current.plan), unit));
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
         return withNextError(s, e.message);
       }
       const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
-      const switched = switchTo(s, fresh, archive, now);
+      const switched = switchTo(s, fresh, archive, now, unit);
       if (!switched) return s;
       s = switched;
       continue;
@@ -189,14 +196,18 @@ export function replaceCurrent(
   plan: Plan,
   archive: Archive,
   now: Date,
+  unit: DistanceUnit,
 ): ChainState {
   if (!archive(archived(state, state.fallback ? 'completed' : 'abandoned', now))) return state;
-  return rebuildNext({
-    current: newPlanState(plan),
-    currentId: newId(now),
-    fallback: false,
-    goalDismissed: false,
-  });
+  return rebuildNext(
+    {
+      current: newPlanState(plan),
+      currentId: newId(now),
+      fallback: false,
+      goalDismissed: false,
+    },
+    unit,
+  );
 }
 
 // A lined-up plan starting today or earlier behind an open-ended base
@@ -206,23 +217,33 @@ export class LinedStartError extends Error {
 
 // Behind an open-ended base the lined-up plan takes over on its start, so it starts tomorrow at
 // the earliest: today's run is logged in the base
-export function lineUp(state: ChainState, request: PlanRequest, today: IsoDate): ChainState {
+export function lineUp(
+  state: ChainState,
+  request: PlanRequest,
+  today: IsoDate,
+  unit: DistanceUnit,
+): ChainState {
   if (isOpenEndedBase(state.current.plan) && request.startDate <= today) {
     throw new LinedStartError(
       `A plan lined up on easy running starts after today, not ${request.startDate}`,
     );
   }
-  return rebuildNext({ ...state, lined: request });
+  return rebuildNext({ ...state, lined: request }, unit);
 }
 
-export function removeLined(state: ChainState): ChainState {
+export function removeLined(state: ChainState, unit: DistanceUnit): ChainState {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { lined, ...rest } = state;
-  return rebuildNext(rest);
+  return rebuildNext(rest, unit);
 }
 
 // On the recovery plan the result also recalibrates its paces from the Monday after `today`
-export function setRaceResult(state: ChainState, result: RaceResult, today: IsoDate): ChainState {
+export function setRaceResult(
+  state: ChainState,
+  result: RaceResult,
+  today: IsoDate,
+  unit: DistanceUnit,
+): ChainState {
   const { current } = state;
   const kind = current.plan.request.kind;
   if (kind !== 'race' && kind !== 'recovery') {
@@ -242,15 +263,18 @@ export function setRaceResult(state: ChainState, result: RaceResult, today: IsoD
       if (!noWeekLeft) throw e;
     }
   }
-  return rebuildNext({ ...state, current: updated, raceResult: result });
+  return rebuildNext({ ...state, current: updated, raceResult: result }, unit);
 }
 
 export function dismissGoal(state: ChainState): ChainState {
   return { ...state, goalDismissed: true };
 }
 
-export function withCurrent(state: ChainState, current: PlanState): ChainState {
-  return rebuildNext({ ...state, current });
+// A plan by time takes the app's unit here, so undoing to a state from before a switch keeps it
+export function withCurrent(state: ChainState, current: PlanState, unit: DistanceUnit): ChainState {
+  const plan = adoptUnit(current.plan, unit);
+  const adopted = plan === current.plan ? current : updatePlan(current, plan);
+  return rebuildNext({ ...state, current: adopted }, unit);
 }
 
 // Stores a follower changed in place, such as by a run import, without building it again

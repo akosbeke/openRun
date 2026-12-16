@@ -119,7 +119,12 @@ describe('nextFitnessLog', () => {
   it('adds a raceResult entry when a recovery is recalibrated by its race result', () => {
     const { recovery } = raceChain();
     const before = newChainState(recovery);
-    const after = setRaceResult(before, { distanceM: 10000, timeS: 2900, date: today }, today);
+    const after = setRaceResult(
+      before,
+      { distanceM: 10000, timeS: 2900, date: today },
+      today,
+      'km',
+    );
     expect(vdotOf(after.current.plan)).not.toBeCloseTo(vdotOf(recovery), 6);
     const next = nextFitnessLog(seedOf(recovery), before, after, today);
     expect(next.at(-1)).toMatchObject({ cause: { kind: 'raceResult' }, date: today });
@@ -201,7 +206,12 @@ describe('nextFitnessLog', () => {
   it('builds a race-result entry the log check accepts', () => {
     const { recovery } = raceChain();
     const before = newChainState(recovery);
-    const after = setRaceResult(before, { distanceM: 10000, timeS: 2900, date: today }, today);
+    const after = setRaceResult(
+      before,
+      { distanceM: 10000, timeS: 2900, date: today },
+      today,
+      'km',
+    );
     const next = nextFitnessLog(seedOf(recovery), before, after, today);
     expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toEqual(next);
   });
