@@ -576,6 +576,25 @@ describe('mergeRestore: runs', () => {
     expect(storage.data.get(RUNS_REJECTED_KEY)).toBe('{ runs');
     expect(loadRuns(storage).runs).toHaveLength(2);
   });
+
+  it('keeps the text of a run list here when one run in it cannot be read', () => {
+    const storage = memoryStorage();
+    const text = JSON.stringify([runOf('run-here'), { id: 'broken' }]);
+    storage.data.set(RUN_SUMMARIES_KEY, text);
+    restore(example, storage);
+    expect(storage.data.get(RUNS_REJECTED_KEY)).toBe(text);
+    expect(loadRuns(storage).runs.map((r) => r.id)).toContain('run-here');
+  });
+
+  it('sets no run list aside when only a track is missing here', () => {
+    const storage = memoryStorage();
+    saveSummaries(storage, [{ ...runOf('run-here'), hasTrack: true }]);
+    restore(
+      fileOf((file) => (file.runs[0].track = 'x')),
+      storage,
+    );
+    expect(storage.data.has(RUNS_REJECTED_KEY)).toBe(false);
+  });
 });
 
 describe('mergeRestore: settings and working state', () => {

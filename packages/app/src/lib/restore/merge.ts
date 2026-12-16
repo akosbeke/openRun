@@ -324,15 +324,16 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);
 }
 
-// The unreadable lists here, copied aside before new ones replace them
+// The lists here that are unreadable, or hold an unreadable run, copied aside before new ones
+// replace them. A later copy replaces an earlier one
 function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes: Changes): void {
-  for (const [kind, key, rejectedKey] of [
-    ['runs', RUN_SUMMARIES_KEY, RUNS_REJECTED_KEY],
-    ['pastPlans', ARCHIVE_KEY, ARCHIVE_REJECTED_KEY],
-  ] as const) {
+  const lost = new Set(missing.map((m) => m.kind));
+  const keep = (key: string, rejectedKey: string) => {
     const text = storage.getItem(key);
-    if (text !== null && missing.some((m) => m.kind === kind)) changes.setItem(rejectedKey, text);
-  }
+    if (text !== null) changes.setItem(rejectedKey, text);
+  };
+  if (lost.has('runs') || lost.has('run')) keep(RUN_SUMMARIES_KEY, RUNS_REJECTED_KEY);
+  if (lost.has('pastPlans')) keep(ARCHIVE_KEY, ARCHIVE_REJECTED_KEY);
 }
 
 const linkedRuns = (plans: readonly Plan[]): Set<string> =>

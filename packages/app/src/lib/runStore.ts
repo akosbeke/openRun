@@ -5,7 +5,7 @@ import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
 
 export const RUN_SUMMARIES_KEY = 'openrun.runSummaries'; // JSON array of run summaries
-// A copy of an unreadable list, kept when a restore replaces it
+// A copy of a list that was not readable whole, kept when a restore replaces it
 export const RUNS_REJECTED_KEY = 'openrun.runSummaries.rejected';
 
 type Read = Pick<PlanStorage, 'getItem'>;
@@ -100,8 +100,8 @@ export async function deleteRuns(
 }
 
 // Removes tracks no summary points at, such as one written before the app was killed. Does nothing
-// unless every stored file loaded and every summary in the list is valid. Returns how many were
-// removed.
+// unless every stored file loaded, every summary in the list is valid and no list is set aside.
+// Returns how many were removed.
 export async function sweepTracks(
   storage: Read & { loaded(): boolean },
   tracks: TrackStore,
@@ -112,6 +112,8 @@ export async function sweepTracks(
       console.warn('Leaving the saved tracks alone: stored files could not be read');
       return 0;
     }
+    // A list set aside still owns its tracks
+    if (storage.getItem(RUNS_REJECTED_KEY) !== null) return 0;
     const { runs, dropped, indexReadable } = loadRuns(storage);
     if (!indexReadable || dropped > 0) return 0;
     const kept = new Set(runs.map((r) => r.id));

@@ -3,6 +3,7 @@ import type { RunRecord } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../test/fixtures/run.json';
 import {
+  RUNS_REJECTED_KEY,
   RUN_SUMMARIES_KEY,
   deleteRuns,
   loadRuns,
@@ -223,6 +224,13 @@ describe('sweepTracks', () => {
     const tracks = withTracks(['a', 'b', 'c']);
     expect(await sweepTracks(storage, tracks.store)).toBe(0);
     expect([...tracks.files.keys()]).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps every track while a run list is set aside', async () => {
+    const storage = loadedStorage({ [RUN_SUMMARIES_KEY]: '[]', [RUNS_REJECTED_KEY]: 'not json' });
+    const tracks = withTracks(['a']);
+    expect(await sweepTracks(storage, tracks.store)).toBe(0);
+    expect([...tracks.files.keys()]).toEqual(['a']);
   });
 
   it('goes on when a delete fails', async () => {

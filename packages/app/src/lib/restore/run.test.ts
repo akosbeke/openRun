@@ -14,11 +14,21 @@ vi.mock('@capacitor/core', () => ({
 // Files by path, as in the iOS library folder
 const files = vi.hoisted(() => new Map<string, string>());
 const fs = vi.hoisted(() => ({
-  readFile: vi.fn(async ({ path }: { path: string }) => ({ data: files.get(path) })),
+  readFile: vi.fn(async ({ path }: { path: string }) => {
+    const data = files.get(path);
+    if (data === undefined) {
+      throw Object.assign(new Error('no such file'), { code: 'OS-PLUG-FILE-0008' });
+    }
+    return { data };
+  }),
   writeFile: vi.fn(
     async ({ path, data }: { path: string; data: string }) => void files.set(path, data),
   ),
   deleteFile: vi.fn(async ({ path }: { path: string }) => void files.delete(path)),
+  rename: vi.fn(async ({ from, to }: { from: string; to: string }) => {
+    files.set(to, files.get(from) ?? '');
+    files.delete(from);
+  }),
   readdir: vi.fn(async ({ path }: { path: string }) => ({
     files: [...files.keys()]
       .filter((file) => file.startsWith(`${path}/`))
@@ -116,6 +126,32 @@ describe('runRestore', () => {
     await expect(trackStore().write('late', '[]')).rejects.toThrow('on hold');
   });
 
+  it('puts a restore with tracks in place at the next launch on iOS', async () => {
+    native.on = true;
+    const { runRestore, file } = await launch();
+    expect(file.tracks.size).toBeGreaterThan(0);
+    expect(await runRestore(file, now)).toBe('restored');
+
+    const { loadRuns, sweepTracks, readStorage, trackStore } = await launch();
+    expect(await sweepTracks(readStorage, trackStore())).toBe(0);
+    expect(loadRuns(readStorage).runs).toEqual(file.snapshot.runs);
+    for (const [id, track] of file.tracks) {
+      expect(JSON.parse((await trackStore().read(id)) ?? '')).toEqual(track);
+    }
+    expect([...files.keys()].filter((path) => path.includes('openrun.restore.'))).toEqual([]);
+  });
+
+  it('keeps the track of a run whose unreadable list it replaced at the next launch', async () => {
+    const before = await launch();
+    await before.saveRuns(before.readWriteStorage, before.trackStore(), [imported]);
+    localStorage.setItem(SUMMARIES, '{ runs');
+    expect(await before.runRestore(before.file, now)).toBe('restored');
+
+    const { sweepTracks, readStorage, trackStore } = await launch();
+    expect(await sweepTracks(readStorage, trackStore())).toBe(0);
+    expect(await trackStore().read(imported.id)).toBe(JSON.stringify(imported.track));
+  });
+
   it('keeps a run imported after the preview', async () => {
     const app = await launch();
     await app.previewRestore(app.file, now);
@@ -150,6 +186,11 @@ describe('runRestore', () => {
     failSaveOf(trackKey('run-too-big'), full);
     expect(await runRestore({ ...file, tracks, snapshot: { ...file.snapshot, runs } }, now)).toBe(
       'noSpace',
+    );
+    expect(localStorage.setItem).toHaveBeenNthCalledWith(
+      1,
+      trackKey(tracked),
+      JSON.stringify(track),
     );
     expect(stored()).toEqual({});
   });
