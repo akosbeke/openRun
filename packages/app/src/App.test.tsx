@@ -729,6 +729,32 @@ describe('App', () => {
       await waitFor(() => expect(heading()).toBe('Today'));
     });
 
+    it('keeps a page that was just opened and is not on screen yet', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2026-12-11';
+      render(<App />);
+      await dateLabel('Friday 11 December');
+      // A view transition that never gets to its update, so the old page stays rendered
+      const startViewTransition = vi.fn(() => ({
+        ready: Promise.resolve(),
+        skipTransition: () => undefined,
+      }));
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        value: startViewTransition,
+      });
+      try {
+        act(() => goToHash('#/workout/2026-12-12-run-1?date=2026-12-11'));
+        expect(startViewTransition).toHaveBeenCalledOnce();
+        expect(heading()).toBe('Today');
+        comeBack('2026-12-12T07:00:00');
+        expect(window.location.hash).toBe('#/workout/2026-12-12-run-1?date=2026-12-12');
+        expect(screen.getByText('Sat 12 Dec 2026')).toBeTruthy();
+      } finally {
+        Reflect.deleteProperty(document, 'startViewTransition');
+      }
+    });
+
     it('moves on at midnight while it stays open, and to the recovery after race day', () => {
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
       vi.setSystemTime(new Date('2027-01-24T23:59:00'));

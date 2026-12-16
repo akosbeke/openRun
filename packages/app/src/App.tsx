@@ -73,7 +73,7 @@ import {
 } from './lib/planStore';
 import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
-import { setupHash, toHash } from './lib/route';
+import { parseHash, setupHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
 import { planName } from './lib/session';
@@ -486,14 +486,16 @@ export function App() {
   }, []);
 
   // A page on the day that was today moves to the new one; a day the runner chose stays. Before
-  // paint, so the old day is never shown as yesterday
+  // paint, so the old day is never shown as yesterday. The hash is read, as the rendered route is
+  // still the old one while a page transition waits
   const lastToday = useRef(today);
   useLayoutEffect(() => {
-    if (routeDate !== undefined && routeDate === lastToday.current && routeDate !== today) {
-      go(route, today, { replace: true });
+    const open = parseHash(window.location.hash);
+    if (open.date !== undefined && open.date === lastToday.current && open.date !== today) {
+      go(open.route, today, { replace: true });
     }
     lastToday.current = today;
-  }, [route, routeDate, today, go]);
+  }, [today, go]);
 
   // A notification can open another page under a preview, which was made for the page before
   const page = 'id' in route ? `${route.name}/${route.id}` : route.name;
