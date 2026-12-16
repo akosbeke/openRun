@@ -1,80 +1,194 @@
-import { logFor } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
-import { addDays, localToday, sessionsOn } from '../lib/dates';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { CSSProperties, KeyboardEvent, TouchEvent } from 'react';
+import type { IsoDate, Session } from '@openrun/engine';
+import { addDays, sessionsOn } from '../lib/dates';
+import { barHeight, barLook, dayLabel, sessionSeconds, sessionState } from '../lib/dayState';
+import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
-import { sessionBars } from '../lib/session';
-import { WorkoutShape } from './WorkoutShape';
+import { useUnit } from '../lib/unit';
+import { Icon } from './ui/Icon';
+
+// iOS 18 has no scrollend event, so a pause in the scroll events marks the end of a swipe
+const SETTLE_MS = 100;
+
+const ARROW_DAYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 function mondayOf(date: IsoDate): IsoDate {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   return addDays(date, -((weekday + 6) % 7));
 }
 
-// Ink tick for a done run, ink strike for a skipped one
-function LogMark({ status }: { status: 'done' | 'skipped' }) {
+type BarStyle = CSSProperties & { '--bar-colour': string };
+
+function Bar({ session, longest, ctx }: { session: Session; longest: number; ctx: DayContext }) {
+  const state = sessionState(session, ctx);
+  const isStrength = session.kind === 'strength';
+  const style: BarStyle = isStrength
+    ? { '--bar-colour': 'var(--ink)' }
+    : {
+        '--bar-colour': `var(--effort-${session.kind === 'run' ? session.effort : 5})`,
+        height: barHeight(sessionSeconds(session), longest),
+      };
   return (
-    <svg
-      className="weekstrip-mark"
-      viewBox="0 0 12 12"
-      width={12}
-      height={12}
-      role="img"
-      aria-label={status}
+    <span
+      className={`week-bar week-bar-${barLook(state)}${isStrength ? ' week-bar-strength' : ''}`}
+      style={style}
     >
-      <path
-        d={status === 'done' ? 'M2 6.5 L5 9.5 L10 2.5' : 'M2 6 L10 6'}
-        fill="none"
-        stroke="var(--ink)"
-        strokeWidth={1.5}
-      />
-    </svg>
+      {state === 'done' && <Icon name="check" size={16} />}
+    </span>
+  );
+}
+
+function WeekPage({
+  monday,
+  date,
+  shown,
+  ctx,
+  onPick,
+  onKeyDown,
+}: {
+  monday: IsoDate;
+  date: IsoDate;
+  shown: boolean;
+  ctx: DayContext;
+  onPick: (date: IsoDate) => void;
+  onKeyDown: (e: KeyboardEvent, day: IsoDate) => void;
+}) {
+  const unit = useUnit();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    return { day, sessions: sessionsOn(ctx.plan, day) };
+  });
+  // Strength bars have one height, so they don't count for the scale
+  const longest = Math.max(
+    0,
+    ...week.flatMap((d) => d.sessions.filter((s) => s.kind !== 'strength').map(sessionSeconds)),
+  );
+  return (
+    <div
+      className="week-page"
+      inert={!shown}
+      {...(shown && { role: 'group', 'aria-label': 'Week' })}
+    >
+      {week.map(({ day, sessions }) => (
+        <button
+          key={day}
+          type="button"
+          className="week-day"
+          aria-label={dayLabel(day, sessions, ctx, unit)}
+          aria-pressed={day === date}
+          aria-current={day === ctx.today ? 'date' : undefined}
+          onClick={() => onPick(day)}
+          onKeyDown={(e) => onKeyDown(e, day)}
+        >
+          {sessions.length === 0 && <span className="week-rest" />}
+          {sessions.map((s) => (
+            <Bar key={s.id} session={s} longest={longest} ctx={ctx} />
+          ))}
+          <span className="week-number">{formatDate(day, 'day')}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
 export function WeekStrip({
-  plan,
+  ctx,
   date,
   onPick,
 }: {
-  plan: Plan;
+  ctx: DayContext;
   date: IsoDate;
   onPick: (date: IsoDate) => void;
 }) {
   const monday = mondayOf(date);
-  const today = localToday(new Date());
+  const scroller = useRef<HTMLDivElement>(null);
+  const settling = useRef<number>(undefined);
+  const touching = useRef(false);
+  const focusShownDay = useRef(false);
+
+  // Before paint, so the new middle page takes the place of the one swiped to without a jump
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.clientWidth;
+  }, [monday]);
+
+  useLayoutEffect(() => {
+    if (!focusShownDay.current) return;
+    focusShownDay.current = false;
+    scroller.current
+      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.focus({ preventScroll: true });
+  }, [date]);
+
+  useEffect(() => () => window.clearTimeout(settling.current), []);
+
+  const settle = () => {
+    const el = scroller.current;
+    if (!el || touching.current) return;
+    const moved = el.scrollLeft - el.clientWidth;
+    const onNeighbour = Math.abs(Math.abs(moved) - el.clientWidth) <= 2;
+    if (moved !== 0 && onNeighbour) onPick(addDays(date, 7 * Math.sign(moved)));
+  };
+  const settleSoon = () => {
+    window.clearTimeout(settling.current);
+    settling.current = window.setTimeout(settle, SETTLE_MS);
+  };
+  const onTouch = (e: TouchEvent) => {
+    // A quick second swipe starts before the pause is over; without this it would run into the end
+    if (e.type === 'touchstart') settle();
+    touching.current = e.touches.length > 0;
+    if (!touching.current) settleSoon();
+  };
+  const onKeyDown = (e: KeyboardEvent, day: IsoDate) => {
+    const step = ARROW_DAYS[e.key];
+    if (step === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    focusShownDay.current = true;
+    onPick(addDays(day, step));
+  };
+
   return (
-    <div className="weekstrip" role="group" aria-label="Week">
-      {Array.from({ length: 7 }, (_, i) => {
-        const day = addDays(monday, i);
-        const sessions = sessionsOn(plan, day);
-        return (
-          <button
-            key={day}
-            type="button"
-            className="weekstrip-day"
-            aria-label={formatDate(day, 'long')}
-            aria-pressed={day === date}
-            aria-current={day === today ? 'date' : undefined}
-            onClick={() => onPick(day)}
-          >
-            <span className="weekstrip-weekday">{formatDate(day, 'weekday').charAt(0)}</span>
-            <span className="weekstrip-number">{formatDate(day, 'day')}</span>
-            <span className="weekstrip-shapes">
-              {sessions.length === 0 ? (
-                <span className="weekstrip-empty" />
-              ) : (
-                sessions.map((s) => (
-                  <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
-                ))
-              )}
-            </span>
-            {sessions.map((s) => {
-              const log = logFor(plan, s.id);
-              return log && <LogMark key={s.id} status={log.status} />;
-            })}
-          </button>
-        );
-      })}
+    <div className="week">
+      <button
+        type="button"
+        className="week-step"
+        aria-label="Previous week"
+        onClick={() => onPick(addDays(date, -7))}
+      >
+        <Icon name="back" />
+      </button>
+      <div
+        ref={scroller}
+        className="week-pages"
+        onScroll={settleSoon}
+        onTouchStart={onTouch}
+        onTouchEnd={onTouch}
+        onTouchCancel={onTouch}
+      >
+        {[-7, 0, 7].map((offset) => {
+          const start = addDays(monday, offset);
+          return (
+            <WeekPage
+              key={start}
+              monday={start}
+              date={date}
+              shown={offset === 0}
+              ctx={ctx}
+              onPick={onPick}
+              onKeyDown={onKeyDown}
+            />
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="week-step"
+        aria-label="Next week"
+        onClick={() => onPick(addDays(date, 7))}
+      >
+        <Icon name="chevron" />
+      </button>
     </div>
   );
 }

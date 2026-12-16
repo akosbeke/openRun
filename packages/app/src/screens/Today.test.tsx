@@ -21,14 +21,19 @@ import { Today } from './Today';
 
 const benchmark = fixturePlans.benchmark;
 
-const show = (date: IsoDate, plan: Plan = benchmark, importFailedAt?: string) => {
+const show = (
+  date: IsoDate,
+  plan: Plan = benchmark,
+  importFailedAt?: string,
+  pendingIds: string[] = [],
+) => {
   const go = vi.fn();
   render(
     <Today
       plan={plan}
       date={date}
       today={date}
-      pendingIds={[]}
+      pendingIds={pendingIds}
       go={go}
       propose={vi.fn()}
       update={vi.fn()}
@@ -296,14 +301,14 @@ describe('Today', () => {
     const go = show('2026-11-26');
     const strip = screen.getByRole('group', { name: 'Week' });
     const days = within(strip).getAllByRole('button');
-    expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Mon 23 Nov 2026',
-      'Tue 24 Nov 2026',
-      'Wed 25 Nov 2026',
-      'Thu 26 Nov 2026',
-      'Fri 27 Nov 2026',
-      'Sat 28 Nov 2026',
-      'Sun 29 Nov 2026',
+    expect(days.map((d) => d.getAttribute('aria-label')?.split(',')[0])).toEqual([
+      'Monday 23 November',
+      'Tuesday 24 November',
+      'Wednesday 25 November',
+      'Thursday 26 November',
+      'Friday 27 November',
+      'Saturday 28 November',
+      'Sunday 29 November',
     ]);
     expect(days[3]?.getAttribute('aria-pressed')).toBe('true');
     expect(days[0]?.getAttribute('aria-pressed')).toBe('false');
@@ -311,15 +316,11 @@ describe('Today', () => {
     expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-28');
   });
 
-  it('draws run shapes above strength shapes in the week strip', () => {
-    show('2026-11-26');
-    const thursday = screen.getByRole('button', { name: 'Thu 26 Nov 2026' });
-    const labels = within(thursday)
-      .getAllByRole('img')
-      .map((i) => i.getAttribute('aria-label'));
-    expect(labels).toHaveLength(2);
-    expect(labels[0]).toMatch(/^Effort shape/);
-    expect(labels[1]).toBe('Strength session');
+  it('shows a run that waits for its speeds as recorded in the week strip', () => {
+    const run = nextRunAfter(benchmark, '2026-11-22');
+    if (!run) throw new Error('expected a run');
+    show(run.date, benchmark, undefined, [run.id]);
+    expect(screen.getByRole('button', { name: /, recorded/ })).toBeTruthy();
   });
 
   it('marks the real today in the week strip', () => {

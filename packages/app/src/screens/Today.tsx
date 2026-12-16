@@ -317,7 +317,7 @@ export const Today: FC<{
           </button>
         )}
       </div>
-      <WeekStrip plan={shown} date={date} onPick={goTo} />
+      <WeekStrip ctx={{ plan: shown, today, pendingIds }} date={date} onPick={goTo} />
       <PaceSuggestion
         plan={plan}
         today={today}
