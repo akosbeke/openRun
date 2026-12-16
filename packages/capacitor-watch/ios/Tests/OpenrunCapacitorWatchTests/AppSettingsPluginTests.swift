@@ -58,4 +58,17 @@ final class AppSettingsPluginTests: XCTestCase {
         plugin.setStatusBar(call)
         XCTAssertEqual(code, "invalidStyle")
     }
+
+    func testRejectsAStatusBarStyleWithoutAScreen() throws {
+        let plugin = AppSettingsPlugin()
+        let rejected = expectation(description: "setStatusBar rejected")
+        var code: String?
+        let call = try XCTUnwrap(CAPPluginCall(
+            callbackId: "bar", methodName: "setStatusBar", options: ["style": "dark"],
+            success: { _, _ in XCTFail("setStatusBar resolved") },
+            error: { code = $0?.code; rejected.fulfill() }))
+        plugin.setStatusBar(call)
+        wait(for: [rejected], timeout: 5)
+        XCTAssertEqual(code, "failed")
+    }
 }

@@ -22,9 +22,11 @@ export function watchStatusBar(): () => void {
     const style = styleNow();
     if (style === shown) return;
     shown = style;
-    AppSettings.setStatusBar({ style }).catch((e: unknown) =>
-      console.error('Could not set the status bar style', e),
-    );
+    AppSettings.setStatusBar({ style }).catch((e: unknown) => {
+      console.error('Could not set the status bar style', e);
+      // The next update tries again
+      if (shown === style) shown = undefined;
+    });
   };
   update();
   const observer = new MutationObserver(update);

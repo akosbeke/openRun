@@ -93,6 +93,33 @@ it('logs when the phone refuses', async () => {
   error.mockRestore();
 });
 
+it('tries again at the next change after the phone refused', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { scrollTo } = addHero();
+  setStatusBar.mockRejectedValueOnce(new Error('nope'));
+  stop = watchStatusBar();
+  await vi.waitFor(() => expect(error).toHaveBeenCalled());
+  scrollTo(390);
+  expect(setStatusBar.mock.calls).toEqual([[{ style: 'dark' }], [{ style: 'dark' }]]);
+  scrollTo(380);
+  expect(setStatusBar).toHaveBeenCalledTimes(2);
+  error.mockRestore();
+});
+
+it('keeps a newer style when an older one is refused late', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let refuse: (e: Error) => void = () => undefined;
+  setStatusBar.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  const { scrollTo } = addHero();
+  stop = watchStatusBar();
+  scrollTo(0);
+  refuse(new Error('nope'));
+  await vi.waitFor(() => expect(error).toHaveBeenCalled());
+  scrollTo(-1);
+  expect(setStatusBar).toHaveBeenCalledTimes(2);
+  error.mockRestore();
+});
+
 it('does nothing on the web', () => {
   native.on = false;
   addHero();

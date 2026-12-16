@@ -41,10 +41,13 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("style must be default, light or dark", "invalidStyle")
         }
         DispatchQueue.main.async {
-            self.bridge?.statusBarStyle = style.uiStyle
+            guard let bridge = self.bridge else {
+                return call.reject("There is no screen whose status bar can change", "failed")
+            }
+            bridge.statusBarStyle = style.uiStyle
             // In the dark theme iOS darkens the page behind the bar, which would hide dark text
             if #available(iOS 26.0, *) {
-                self.bridge?.webView?.scrollView.topEdgeEffect.isHidden = style == .dark
+                bridge.webView?.scrollView.topEdgeEffect.isHidden = style == .dark
             }
             call.resolve()
         }
