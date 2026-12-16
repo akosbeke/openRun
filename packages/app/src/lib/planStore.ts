@@ -111,7 +111,12 @@ const isEntry = (v: unknown): v is HistoryEntry =>
 
 // What an error names, without the values its message may quote from stored data or a file
 export function describeError(e: unknown): string {
-  if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
+  // An unknown field is named by a key of the stored data
+  if (e instanceof InvalidRequestError) {
+    return /^(is not a known field|unknown field)/.test(e.message)
+      ? 'unknown field'
+      : `invalid ${e.field}`;
+  }
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
   if (e instanceof SyntaxError) return 'not valid JSON';
   return 'malformed';
@@ -171,20 +176,33 @@ function warnLogDropped(dropped: number): void {
   if (dropped > 0) console.warn(`Dropped ${dropped} unreadable log entries`);
 }
 
-// Undo installs an entry's plan, so it must pass the same checks as the current plan
-export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
-  let logDropped = 0;
-  const usable = entries.flatMap((e): HistoryEntry[] => {
+// Undo installs an entry's plan, so it must pass the same checks as the current plan. Newest
+// first, at most MAX_HISTORY; logDropped: the log entries lost from the entries kept
+export function readHistory(entries: readonly unknown[]): {
+  kept: HistoryEntry[];
+  logDropped: number;
+  unusable: number;
+} {
+  const usable = entries.flatMap((e): { entry: HistoryEntry; dropped: number }[] => {
     if (!isEntry(e)) return [];
     const read = readChecked(e.before);
     if (!read.ok) return [];
-    logDropped += read.dropped;
-    return [{ id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan }];
+    const entry = { id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan };
+    return [{ entry, dropped: read.dropped }];
   });
+  const kept = usable.slice(0, MAX_HISTORY);
+  return {
+    kept: kept.map((u) => u.entry),
+    logDropped: kept.reduce((sum, u) => sum + u.dropped, 0),
+    unusable: entries.length - usable.length,
+  };
+}
+
+export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
+  const { kept, logDropped, unusable } = readHistory(entries);
   warnLogDropped(logDropped);
-  const dropped = entries.length - usable.length;
-  if (dropped > 0) console.warn(`Dropped ${dropped} unreadable history entries`);
-  return usable.slice(0, MAX_HISTORY);
+  if (unusable > 0) console.warn(`Dropped ${unusable} unreadable history entries`);
+  return kept;
 }
 
 // A follower that cannot follow the current plan is dropped; it is rebuilt later

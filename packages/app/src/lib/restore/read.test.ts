@@ -544,4 +544,69 @@ describe('readRestoreFile', () => {
     expect(counts(result)).toEqual(['historyx3', 'history:plan-race-1x1']);
     expect(result.lost.has('history')).toBe(true);
   });
+
+  describe('two history entries with one id', () => {
+    // The copy holds a plan with a log whose logged run session is damaged
+    const damaged: [string, (s: Json) => void][] = [
+      ['a null step target', (s) => (s.blocks[0].steps[0].target = null)],
+      ['null steps', (s) => (s.blocks[0].steps = null)],
+      ['a null warm-up', (s) => (s.warmup = null)],
+      ['blocks "x"', (s) => (s.blocks = 'x')],
+      ['blocks {}', (s) => (s.blocks = {})],
+    ];
+    const withCopy = (history: Json[], edit: (s: Json) => void): Json[] => {
+      const copy = structuredClone(example.training.plan);
+      const logged = copy.log[0].sessionId;
+      edit(copy.weeks.flatMap((w: Json) => w.sessions).find((s: Json) => s.id === logged));
+      return [history[0] as Json, { ...structuredClone(history[0]), before: copy }];
+    };
+
+    it.each(damaged)('in the current plan, with %s', (_name, edit) => {
+      const file = clone();
+      file.training.history = withCopy(file.training.history, edit);
+      const result = readFile(file);
+      expect(result.snapshot.training?.history).toHaveLength(1);
+      expect(counts(result)).toEqual(['historyx1']);
+    });
+
+    it.each(damaged)('in a past plan, with %s', (_name, edit) => {
+      const file = clone();
+      file.pastPlans[2].history = withCopy(file.training.history, edit);
+      const result = readFile(file);
+      expect(result.snapshot.pastPlans[2]?.history).toHaveLength(1);
+      expect(counts(result)).toEqual(['history:plan-race-1x1']);
+    });
+  });
+
+  it('logs no key name taken from the file', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const file = clone();
+    file.fitness[0].SECRET = 1;
+    file.settings.heartRate = { SECRET: 1 };
+    file.training.linedUp = { ...file.training.linedUp, SECRET: 1 };
+    file.training.plan.request.SECRET = 1;
+    const result = readFile(file);
+    expect(result.lost.has('fitness')).toBe(true);
+    expect(result.lost.has('heartRate')).toBe(true);
+    expect(result.snapshot.training).toBeNull();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('SECRET');
+  });
+
+  it('counts history beyond the cap only for a plan that was kept', () => {
+    const file = clone();
+    const entry = file.training.history[0];
+    const many = (prefix: string) =>
+      Array.from({ length: 22 }, (_, i) => ({ ...entry, id: `${prefix}${i}` }));
+    file.training.plan.weeks = 'x';
+    file.training.history = many('h');
+    file.pastPlans[2].plan = { weeks: 'x' };
+    file.pastPlans[2].history = many('p');
+    file.pastPlans[1].history = many('q');
+    const result = readFile(file);
+    expect(counts(result)).toEqual([
+      'plan',
+      'pastPlan:plan-race-1',
+      'history:plan-recovery' + 'x2',
+    ]);
+  });
 });

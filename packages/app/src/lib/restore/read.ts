@@ -76,8 +76,6 @@ function writeTraining(raw: unknown, { data, gaps }: Parts): void {
   if (!Array.isArray(history)) {
     gaps.push({ kind: 'history', count: 1 });
     history = [];
-  } else if (history.length > MAX_HISTORY) {
-    gaps.push({ kind: 'history', count: history.length - MAX_HISTORY });
   }
   // A follower that is not an object is written so that it cannot be read, and the loader says so
   const follower = next === undefined ? undefined : isRecord(next) ? next : {};
@@ -99,24 +97,23 @@ function writeTraining(raw: unknown, { data, gaps }: Parts): void {
   saveChain({ setItem: write }, chainOf(training));
 }
 
-function writePastPlans(raw: unknown, { data, gaps }: Parts): void {
+// Returns the entries written, by id
+function writePastPlans(raw: unknown, { data, gaps }: Parts): Map<string, Record<string, unknown>> {
+  const written = new Map<string, Record<string, unknown>>();
   if (!Array.isArray(raw)) {
     data.set(ARCHIVE_KEY, 'null');
-    return;
+    return written;
   }
-  const ids = new Set<string>();
   for (const item of raw) {
     if (!isRecord(item) || !isSafeId(item.id)) gaps.push({ kind: 'pastPlan' });
-    else if (ids.has(item.id)) gaps.push({ kind: 'pastPlan', id: item.id });
+    else if (written.has(item.id)) gaps.push({ kind: 'pastPlan', id: item.id });
     else {
-      if (Array.isArray(item.history) && item.history.length > MAX_HISTORY) {
-        gaps.push({ kind: 'history', id: item.id, count: item.history.length - MAX_HISTORY });
-      }
-      ids.add(item.id);
+      written.set(item.id, item);
       data.set(archiveKey(item.id), JSON.stringify(item));
     }
   }
-  data.set(ARCHIVE_KEY, JSON.stringify([...ids]));
+  data.set(ARCHIVE_KEY, JSON.stringify([...written.keys()]));
+  return written;
 }
 
 function writeSettings(raw: unknown, { data, gaps }: Parts): void {
@@ -199,7 +196,7 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   const parts: Parts = { data: new Map(), gaps: [] };
   const tracks = new Map<string, readonly TrackPoint[]>();
   writeTraining(file.training, parts);
-  writePastPlans(file.pastPlans, parts);
+  const pastPlans = writePastPlans(file.pastPlans, parts);
   parts.data.set(FITNESS_KEY, JSON.stringify(file.fitness ?? null));
   writeSettings(file.settings, parts);
   writeRuns(file.runs, tracks, parts);
@@ -209,7 +206,23 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
     { getItem: (key) => data.get(key) ?? null, loaded: () => true },
     today,
   );
-  const unreadable = [...parts.gaps, ...snapshot.missing];
+  // Only a plan that was kept has history to lose beyond the cap
+  const beyondCap = (raw: unknown, id?: string): Missing[] =>
+    isRecord(raw) && Array.isArray(raw.history) && raw.history.length > MAX_HISTORY
+      ? [
+          {
+            kind: 'history',
+            ...(id !== undefined && { id }),
+            count: raw.history.length - MAX_HISTORY,
+          },
+        ]
+      : [];
+  const unreadable = [
+    ...parts.gaps,
+    ...snapshot.missing,
+    ...(snapshot.training ? beyondCap(file.training) : []),
+    ...snapshot.pastPlans.flatMap((p) => beyondCap(pastPlans.get(p.id), p.id)),
+  ];
   const listed = Array.isArray(file.missing) ? file.missing : [];
   const lost = new Set([...unreadable, ...listed].flatMap((entry) => kindOf(entry) ?? []));
   let planState: RestoreFile['planState'] = 'unreadable';

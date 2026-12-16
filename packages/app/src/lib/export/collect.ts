@@ -14,7 +14,7 @@ import { archiveKey, loadWholeArchive } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { MAX_HISTORY, PLAN_KEY, isPlan, isRecord, loadPlan } from '../planStore';
+import { MAX_HISTORY, PLAN_KEY, isPlan, isRecord, loadPlan, readHistory } from '../planStore';
 import type { ChainState, HistoryEntry, PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';
 import { THEME_KEY, loadTheme } from '../theme';
@@ -92,12 +92,9 @@ function documentGaps(
   const stored = Array.isArray(raw.history) ? raw.history : [];
   const lostHistory = Math.min(stored.length, MAX_HISTORY) - history.length;
   if (lostHistory > 0) missing.push({ kind: 'history', ...named, count: lostHistory });
-  const keptIds = new Set(history.map((e) => e.id));
-  const keptBefore = stored.flatMap((e: unknown) =>
-    isRecord(e) && typeof e.id === 'string' && keptIds.has(e.id) ? [e.before] : [],
-  );
-  const logPlans = [raw.plan, nextPlan, ...keptBefore].filter(isPlan);
-  const lostLog = logPlans.reduce((sum, plan) => sum + readableLog(plan).dropped, 0);
+  const lostLog =
+    [raw.plan, nextPlan].filter(isPlan).reduce((sum, plan) => sum + readableLog(plan).dropped, 0) +
+    readHistory(stored).logDropped;
   if (lostLog > 0) missing.push({ kind: 'log', ...named, count: lostLog });
   return missing;
 }
