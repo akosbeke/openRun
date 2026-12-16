@@ -10,6 +10,7 @@ import {
   validateRequest,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
+import { isInstant } from './dates';
 import { generateFromJson } from './planSource';
 import { invalidMessage } from './setup/errors';
 
@@ -79,7 +80,9 @@ export const isPlan = (v: unknown): v is Plan =>
   isRecord(v.request) &&
   Array.isArray(v.weeks) &&
   v.weeks.every((w) => isRecord(w) && Array.isArray(w.sessions) && w.sessions.every(isSession)) &&
+  isRecord(v.profile) &&
   Array.isArray(v.phases) &&
+  v.phases.every(isRecord) &&
   Array.isArray(v.warnings);
 
 export const isRaceResult = (v: unknown): v is RaceResult =>
@@ -93,6 +96,7 @@ const isEntry = (v: unknown): v is HistoryEntry =>
   typeof v.id === 'string' &&
   typeof v.label === 'string' &&
   typeof v.appliedAt === 'string' &&
+  isInstant(v.appliedAt) &&
   isPlan(v.before);
 
 function invalid(message: string, request?: PlanRequest): LoadedPlan {

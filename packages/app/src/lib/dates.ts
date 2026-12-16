@@ -24,6 +24,8 @@ export function isValidIsoDate(s: string): s is IsoDate {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && fromUtc(toUtc(s)) === s;
 }
 
+export const isInstant = (s: string) => !Number.isNaN(Date.parse(s));
+
 export function addDays(d: IsoDate, n: number): IsoDate {
   return fromUtc(toUtc(d) + n * DAY_MS);
 }

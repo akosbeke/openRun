@@ -305,6 +305,32 @@ describe('loadPlan', () => {
     expect(warn.mock.calls[0]?.[0]).toMatch(/3 /);
   });
 
+  it.each([
+    ['a null profile', { ...benchmark, profile: null }],
+    ['a null phase', { ...benchmark, phases: [null, ...benchmark.phases] }],
+  ])('a stored plan with %s is invalid, not an error', (_case, plan) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(loadPlan(stored({ version: 1, plan, history: [] })).status).toBe('invalid');
+  });
+
+  it('drops a history entry whose time is not a date', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const entry = (id: string, appliedAt: string) => ({
+      id,
+      label: id,
+      appliedAt,
+      before: benchmark,
+    });
+    const loaded = loadPlan(
+      stored({
+        version: 1,
+        plan: marathon,
+        history: [entry('a', 'soon'), entry('b', NOW.toISOString())],
+      }),
+    );
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['b']);
+  });
+
   it('a stored plan with a tune-up loads, as plan and as a History before', () => {
     const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
     const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: tuned };

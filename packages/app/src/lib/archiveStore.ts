@@ -2,7 +2,7 @@ import { cutPlanAt, readableLog } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { checked, isPlan, isRaceResult, isRecord, usableHistory } from './planStore';
 import type { HistoryEntry, PlanStorage } from './planStore';
-import { isValidIsoDate } from './dates';
+import { isInstant, isValidIsoDate } from './dates';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
@@ -50,6 +50,7 @@ function parseWhole(json: string): ArchivedPlan | string {
     typeof parsed.id !== 'string' ||
     (parsed.outcome !== 'completed' && parsed.outcome !== 'abandoned') ||
     typeof parsed.archivedAt !== 'string' ||
+    !isInstant(parsed.archivedAt) ||
     !isPlan(parsed.plan) ||
     !Array.isArray(parsed.history) ||
     (parsed.raceResult !== undefined && !isRaceResult(parsed.raceResult)) ||

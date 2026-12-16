@@ -167,6 +167,21 @@ function trainingOf(chain: ChainState): ExportTraining {
   };
 }
 
+export function chainOf(training: ExportTraining): ChainState {
+  return {
+    current: { plan: training.plan, history: training.history },
+    currentId: training.id,
+    fallback: training.fallback,
+    goalDismissed: training.goalDismissed,
+    ...(training.next !== undefined && {
+      next: { plan: training.next.plan, lined: training.next.linedUp, id: training.next.id },
+    }),
+    ...(training.linedUp !== undefined && { lined: training.linedUp }),
+    ...(training.raceResult !== undefined && { raceResult: training.raceResult }),
+    ...(training.racePlanId !== undefined && { raceId: training.racePlanId }),
+  };
+}
+
 export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot {
   const missing: Missing[] = [];
   if (!storage.loaded()) missing.push({ kind: 'storedFiles' });

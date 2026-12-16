@@ -185,6 +185,14 @@ describe('archive store', () => {
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
   });
 
+  it('drops an entry that was archived at a time that is not a date', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
+    storage.data.set(archiveKey('a'), JSON.stringify(entry('a', 'soon')));
+    expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+    expect(loadWholeArchive(storage).droppedIds).toEqual(['a']);
+  });
+
   it('loadWholeArchive keeps weeks after the end that loadArchive cuts', () => {
     const storage = memoryStorage();
     const end = plan.weeks[3]?.startDate as IsoDate;
