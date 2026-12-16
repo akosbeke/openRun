@@ -2,7 +2,7 @@ import {
   InvalidRequestError,
   PlanInvariantError,
   carryLog,
-  carryLogByPlan,
+  undoPlan,
   checkChain,
   checkPlan,
   isOpenEndedBase,
@@ -327,13 +327,20 @@ export function applyProposal(
   return recordChange(state, carryLog(proposal.proposed, state.plan), label, now);
 }
 
-// The logs follow their sessions by planned identity, as a move hands a session's id to the run
-// it swaps with
-export function undoTo(state: PlanState, entryId: string): PlanState {
+// Keeps the runs done since that the undone change had altered; pendingIds: the treadmill runs
+// waiting for their speeds
+export function undoTo(
+  state: PlanState,
+  entryId: string,
+  pendingIds: readonly string[],
+): PlanState {
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  return { plan: carryLogByPlan(entry.before, state.plan), history: state.history.slice(i + 1) };
+  return {
+    plan: undoPlan(entry.before, state.plan, pendingIds),
+    history: state.history.slice(i + 1),
+  };
 }
 
 export function updatePlan(state: PlanState, plan: Plan): PlanState {

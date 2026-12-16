@@ -67,6 +67,7 @@ export {
   runByPlannedId,
   unlinkRun,
 } from './log.js';
+export { undoPlan } from './undo.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
 export {

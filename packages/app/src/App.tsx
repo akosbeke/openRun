@@ -655,7 +655,7 @@ export function App() {
     return saveHrSetting(writeStorage, next);
   };
 
-  const undo = (id: string) => change((current) => undoTo(current, id));
+  const undo = (id: string) => change((current) => undoTo(current, id, pendingIds));
   const update = (plan: Plan) => change((current) => updatePlan(current, plan));
 
   // Treadmill speeds typed for a recorded run also go into that run's snapshot

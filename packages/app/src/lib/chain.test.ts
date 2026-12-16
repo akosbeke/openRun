@@ -670,7 +670,7 @@ describe("the app's unit", () => {
 
     const [entry] = miles.current.history;
     if (entry === undefined) throw new Error('expected a history entry');
-    const undone = undoTo(miles.current, entry.id);
+    const undone = undoTo(miles.current, entry.id, []);
     expect(undone.plan.request.unit).toBeUndefined();
     const stored = withCurrent(miles, undone, 'mi');
     expect(stored.current.plan.request.unit).toBe('mi');

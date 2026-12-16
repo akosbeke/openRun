@@ -129,7 +129,8 @@ or an AI proposal (in-app or through MCP).
   - Apply and Cancel.
   - "Edit" for manual tweaks.
   - Warnings in plain text, e.g. "Leg day is now 30 h before your long run."
-- Every applied change is kept in **Plan → History**, with undo.
+- Every applied change is kept in **Plan → History**, with undo. Undo keeps the runs
+  done since the change and gives back the days after them.
 
 MCP tools return the same preview as structured data, so Claude can show it before you agree.
 
