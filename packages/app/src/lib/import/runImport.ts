@@ -33,7 +33,7 @@ import type {
   Notice,
   RunImportPlugin,
 } from '@openrun/capacitor-watch';
-import { findSession, localToday } from '../dates';
+import { findSession, isInstant, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { shapeBars } from '../session';
@@ -244,14 +244,15 @@ export async function importPass(
   }
   for (const found of runs) {
     const run = normalised(found);
+    const hasEnd = isInstant(run.end);
     const entry = run.planId === undefined ? undefined : sent[run.planId];
     // Logged from a sent workout, or held until the sent record can be read
     const logs = run.planId !== undefined && !recordOnly && (entry !== undefined || !readable);
-    if (storedIds.has(run.workoutId) && (!logs || Number.isNaN(Date.parse(run.end)))) {
+    if (storedIds.has(run.workoutId) && (!logs || !hasEnd)) {
       handledWorkoutIds.push(run.workoutId);
       continue;
     }
-    if (Number.isNaN(Date.parse(run.end))) {
+    if (!hasEnd) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
       if (run.planId !== undefined && !recordOnly) {

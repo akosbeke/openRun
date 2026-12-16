@@ -136,7 +136,7 @@ function invalid(message: string, request?: PlanRequest, where = message): Loade
 type Checked = { ok: true } | { ok: false; message: string; where: string; request?: PlanRequest };
 
 // The checks read the request, so it must be valid before they run
-export function checked(plan: Plan): Checked {
+function checked(plan: Plan): Checked {
   let request: PlanRequest;
   try {
     request = validateRequest(plan.request);

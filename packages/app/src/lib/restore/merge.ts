@@ -178,16 +178,16 @@ function mergePastPlans(
   changes: Changes,
 ): Pick<RestoreSummary, 'toPastPlans' | 'pastPlansAdded'> {
   const { past, unreadable, listed, moved } = here;
+  const stored = (id: string) => storage.getItem(archiveKey(id));
   const used = new Set([...live.keys(), ...file.past.keys(), ...past.keys(), ...unreadable]);
   if (moved) used.add(moved.id);
   const freshId = () => {
     let id = newId(now);
-    while (used.has(id) || storage.getItem(archiveKey(id)) !== null) id = newId(now);
+    while (used.has(id) || stored(id) !== null) id = newId(now);
     used.add(id);
     return id;
   };
   const copies = fileCopies(file, live, here, freshId);
-  const stored = (id: string) => storage.getItem(archiveKey(id));
 
   // Past plans after the restore: when each was archived, and its text when it has to be written
   const final = new Map<string, { archivedAt: string; text?: string }>();

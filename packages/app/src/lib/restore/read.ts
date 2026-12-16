@@ -174,6 +174,13 @@ function writeRuns(raw: unknown, tracks: Map<string, readonly TrackPoint[]>, par
   parts.data.set(RUN_SUMMARIES_KEY, JSON.stringify([...summaries.values()]));
 }
 
+// The changes of a plan in the file that are more than the app keeps
+function beyondCap(raw: unknown, id?: string): Missing[] {
+  if (!isRecord(raw) || !Array.isArray(raw.history)) return [];
+  const count = raw.history.length - MAX_HISTORY;
+  return count > 0 ? [{ kind: 'history', ...(id !== undefined && { id }), count }] : [];
+}
+
 export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Refusal {
   let file: unknown;
   try {
@@ -206,20 +213,10 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
     { getItem: (key) => data.get(key) ?? null, loaded: () => true },
     today,
   );
-  // Only a plan that was kept has history to lose beyond the cap
-  const beyondCap = (raw: unknown, id?: string): Missing[] =>
-    isRecord(raw) && Array.isArray(raw.history) && raw.history.length > MAX_HISTORY
-      ? [
-          {
-            kind: 'history',
-            ...(id !== undefined && { id }),
-            count: raw.history.length - MAX_HISTORY,
-          },
-        ]
-      : [];
   const unreadable = [
     ...parts.gaps,
     ...snapshot.missing,
+    // Only a plan that was kept has history to lose beyond the cap
     ...(snapshot.training ? beyondCap(file.training) : []),
     ...snapshot.pastPlans.flatMap((p) => beyondCap(pastPlans.get(p.id), p.id)),
   ];

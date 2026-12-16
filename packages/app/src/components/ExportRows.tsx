@@ -7,9 +7,12 @@ import type { ExportKind, ExportNote } from '../lib/export/useExport';
 import type { RestoreSummary } from '../lib/restore/merge';
 import { useRestore } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
-import { RestoreFile, RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
+import { RestorePicker, RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 import { RestoreSheet } from './RestoreSheet';
 import { Chevron, Group, RowText } from './SettingsRow';
+
+type Exporter = ReturnType<typeof useExport>;
+type Restore = ReturnType<typeof useRestore>;
 
 const BUSY = 'Preparing…';
 const NOTES: Record<ExportNote, string> = {
@@ -26,7 +29,7 @@ const Note = ({ note }: { note: ExportNote | undefined }) =>
 
 type ExportButtonProps = {
   kind: ExportKind;
-  state: ReturnType<typeof useExport>;
+  state: Exporter;
   locked?: boolean; // a restore is running
   children: ReactNode;
 };
@@ -44,7 +47,7 @@ function ExportButton({ kind, state, locked = false, children }: ExportButtonPro
   );
 }
 
-const RESTORE_BUSY: Partial<Record<ReturnType<typeof useRestore>['phase'], string>> = {
+const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
   reading: 'Reading…',
   restoring: 'Restoring…',
 };
@@ -57,8 +60,8 @@ function RestorePreview({
   exporter,
 }: {
   summary: RestoreSummary;
-  restore: ReturnType<typeof useRestore>;
-  exporter: ReturnType<typeof useExport>;
+  restore: Restore;
+  exporter: Exporter;
 }): ReactNode {
   // An export note from before the sheet opened is not about this sheet
   const [exported, setExported] = useState(false);
@@ -134,17 +137,11 @@ function SetupExport({ version, locked }: { version: string; locked: boolean }):
 }
 
 // The first setup step, when there is no plan
-function SetupRestore({
-  version,
-  restore,
-}: {
-  version: string;
-  restore: ReturnType<typeof useRestore>;
-}): ReactNode {
+function SetupRestore({ version, restore }: { version: string; restore: Restore }): ReactNode {
   const exporter = useExport(version);
   return (
     <div>
-      <RestoreFile
+      <RestorePicker
         pick={(file) => void restore.pick(file)}
         disabled={restore.phase !== 'idle' || exporter.busy !== undefined}
         open={restore.summary !== undefined}
@@ -153,7 +150,7 @@ function SetupRestore({
           {RESTORE_BUSY[restore.phase] ?? 'Restore from a file'}
         </span>
         <Chevron />
-      </RestoreFile>
+      </RestorePicker>
       <StatusNotes notes={[restoreNote(restore.problem)]} />
       {restore.summary && (
         <RestorePreview summary={restore.summary} restore={restore} exporter={exporter} />

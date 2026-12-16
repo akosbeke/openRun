@@ -37,7 +37,7 @@ type PickerProps = {
 };
 
 // The button is the control; the input is only found by its name, not tabbed to
-export function RestoreFile({ pick, disabled, open, children }: PickerProps): ReactNode {
+export function RestorePicker({ pick, disabled, open, children }: PickerProps): ReactNode {
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(open);
@@ -82,9 +82,9 @@ export function RestoreRow({
   ...props
 }: Omit<PickerProps, 'children'> & { busy: string | undefined }): ReactNode {
   return (
-    <RestoreFile {...props}>
+    <RestorePicker {...props}>
       <RowText title="Restore from a file" value={busy ?? ''} />
       <Chevron />
-    </RestoreFile>
+    </RestorePicker>
   );
 }

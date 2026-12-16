@@ -592,7 +592,7 @@ describe('useRunImport', () => {
     expect(flushStorage).toHaveBeenCalledWith([RUN_SUMMARIES_KEY, PLAN_KEY]);
   });
 
-  it('gives the import the stored ids and the ids an earlier pass recorded', async () => {
+  it('gives the import the stored ids and the ids of runs an earlier pass recorded and acknowledged', async () => {
     runs.runIds = ['w2'];
     importPass.mockResolvedValueOnce(result({ records: [record] }));
     mount();
@@ -623,15 +623,6 @@ describe('useRunImport', () => {
     expect(runs.saveRuns).toHaveBeenCalledTimes(2);
     expect(plugin.markHandled).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
-  });
-
-  it('counts a record as stored once its run was acknowledged', async () => {
-    importPass.mockResolvedValueOnce(result({ records: [record] }));
-    mount();
-    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    act(() => listeners.get('runsChanged')?.({}));
-    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
-    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w1']));
   });
 
   it('keeps a record stored before the session as stored when a pass records it again', async () => {
