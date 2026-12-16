@@ -7,7 +7,7 @@ import { formatDate, formatRaceDistance } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { parseTime } from '../lib/setup/time';
-import { useUnit } from '../lib/unit';
+import { toKm, useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 
 const PRESETS = [
@@ -36,11 +36,11 @@ const DATE_MESSAGES: [string, string][] = [
   ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
 ];
 
-const kmToMetres = (text: string): number | undefined => {
+const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
   const trimmed = text.trim();
   if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
-  const km = Number(trimmed.replace(',', '.'));
-  return km > 0 ? Math.round(km * 1000) : undefined;
+  const value = Number(trimmed.replace(',', '.'));
+  return value > 0 ? Math.round(toKm(value, unit) * 1000) : undefined;
 };
 
 export const TuneUpSheet: FC<{
@@ -52,7 +52,7 @@ export const TuneUpSheet: FC<{
   const unit = useUnit();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
-  const [otherKm, setOtherKm] = useState('');
+  const [other, setOther] = useState('');
   const [typedName, setTypedName] = useState<string>();
   const [goalTime, setGoalTime] = useState('');
   const [error, setError] = useState<string>();
@@ -63,7 +63,7 @@ export const TuneUpSheet: FC<{
   const presets = PRESETS.filter((p) => p.distanceM < main.distanceM);
 
   const distanceM =
-    choice === OTHER ? kmToMetres(otherKm) : presets.find((p) => p.label === choice)?.distanceM;
+    choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
   const name =
     typedName ??
     (distanceM === undefined
@@ -146,14 +146,16 @@ export const TuneUpSheet: FC<{
             </div>
             {choice === OTHER && (
               <label className="setup-field">
-                <span className="setup-label">Other distance in km</span>
+                <span className="setup-label">
+                  {unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
+                </span>
                 <input
                   className="setup-input setup-input-num"
                   type="text"
                   inputMode="decimal"
                   placeholder="7.5"
-                  value={otherKm}
-                  onChange={(e) => changed(setOtherKm)(e.target.value)}
+                  value={other}
+                  onChange={(e) => changed(setOther)(e.target.value)}
                 />
               </label>
             )}

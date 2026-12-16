@@ -76,4 +76,10 @@ describe('StartStep', () => {
     expect(draft().startDate).toBe('2026-12-11');
     expect(row(/^Tomorrow/).getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('gives a limit in miles', () => {
+    const fitness = { result: 'none', weeklyVolumeKm: 400 } as const;
+    renderStep('start', { ...answers, fitness }, { unit: 'mi' });
+    expect(row(/^Today/).textContent).toContain('Weekly volume must be at most 186 mi.');
+  });
 });

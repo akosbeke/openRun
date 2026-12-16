@@ -5,12 +5,12 @@ import {
   PlanTooShortError,
   generatePlan,
 } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { addDays, nextMonday } from '../dates';
 import { formatDate } from '../format';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
-import { invalidMessage } from './errors';
+import { setupMessage } from './errors';
 
 type StartLabel = 'Today' | 'Tomorrow' | 'Next Monday' | 'Earliest sensible start';
 
@@ -30,7 +30,7 @@ function weeksFrom(d: SetupDraft, startDate: IsoDate): number {
   ).weeks.length;
 }
 
-function failure(e: unknown): { message: string; suggested?: IsoDate } {
+function failure(e: unknown, unit: DistanceUnit): { message: string; suggested?: IsoDate } {
   if (e instanceof PlanTooShortError) {
     return {
       message: `Too close to race day: this race needs at least ${e.minimumWeeks} weeks. Pick a later race date.`,
@@ -48,20 +48,20 @@ function failure(e: unknown): { message: string; suggested?: IsoDate } {
       message:
         e.field === 'race.date'
           ? 'The race is on or before this start date. Pick a later race date.'
-          : invalidMessage(e),
+          : setupMessage(e, unit),
     };
   }
   if (e instanceof EngineError) return { message: e.message };
   throw e;
 }
 
-export function startOptions(d: SetupDraft, today: IsoDate): StartOption[] {
+export function startOptions(d: SetupDraft, today: IsoDate, unit: DistanceUnit): StartOption[] {
   let suggested: IsoDate | undefined;
   const option = (label: StartLabel, date: IsoDate): StartOption => {
     try {
       return { label, date, ok: true, weeks: weeksFrom(d, date) };
     } catch (e) {
-      const f = failure(e);
+      const f = failure(e, unit);
       suggested ??= f.suggested;
       return { label, date, ok: false, message: f.message };
     }

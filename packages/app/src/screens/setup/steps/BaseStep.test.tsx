@@ -1,8 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { expectNoKm } from '../../../test/miles';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const ceiling = () => screen.getByLabelText('Weekly ceiling, km').textContent;
+const milesCeiling = () => screen.getByLabelText('Weekly ceiling, miles').textContent;
 
 describe('BaseStep', () => {
   it('saves the shown ceiling with the chosen length', () => {
@@ -35,5 +37,41 @@ describe('BaseStep', () => {
     expect(screen.getByRole('button', { name: /Open-ended/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+
+  it('starts the ceiling at 25 miles and saves it as km with the length', () => {
+    const { draft } = renderStep('base', { kind: 'base' }, { unit: 'mi' });
+    expect(milesCeiling()).toBe('25');
+    press('12 weeks');
+    expect(draft().base?.ceilingKm).toBeCloseTo(40.2336, 6);
+    expectNoKm();
+  });
+
+  it('shows a ceiling stored in km to the nearest 5 miles and steps from there', () => {
+    const { draft } = renderStep('base', { kind: 'base', base: { ceilingKm: 40 } }, { unit: 'mi' });
+    expect(milesCeiling()).toBe('25');
+    press('12 weeks');
+    expect(draft().base?.ceilingKm).toBe(40);
+    press('Higher ceiling');
+    expect(milesCeiling()).toBe('30');
+    expect(draft().base?.ceilingKm).toBeCloseTo(48.28032, 6);
+  });
+
+  it.each([
+    [5, 'Lower ceiling'],
+    [95, 'Higher ceiling'],
+  ])('stops the ceiling at %i miles', (miles, name) => {
+    const base = { ceilingKm: miles * 1.609344 };
+    renderStep('base', { kind: 'base', base }, { unit: 'mi' });
+    expect(milesCeiling()).toBe(String(miles));
+    expect(isDisabled(screen.getByRole('button', { name }))).toBe(true);
+  });
+
+  it('keeps the ceiling when the unit switches, within the range of the new unit', () => {
+    const base = { ceilingKm: 95 * 1.609344 };
+    const { draft, setUnit } = renderStep('base', { kind: 'base', base }, { unit: 'mi' });
+    setUnit('km');
+    expect(ceiling()).toBe('150');
+    expect(draft().base).toEqual(base);
   });
 });

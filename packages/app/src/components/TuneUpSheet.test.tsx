@@ -197,8 +197,11 @@ describe('TuneUpSheet', () => {
     );
     type('Date', '2026-12-19');
     pick('Other');
-    type('Other distance in km', '0.5');
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 0.3 mi');
+    type('Other distance in miles', '5');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 5 mi');
+    fireEvent.click(submit());
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({ distanceM: 8047 });
+    type('Other distance in miles', '0.3');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
       'Pick a distance of at least 0.7 mi, shorter than your race.',

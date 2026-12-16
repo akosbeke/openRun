@@ -1,9 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { toKm } from '../../../lib/unit';
 import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
 
@@ -207,5 +208,42 @@ describe('PreviewStep', () => {
       'Goal time must give a pace from 4:02 to 24:08 per mile.',
     );
     expectNoKm();
+  });
+
+  const withVolume = (km: number): SetupDraft => ({
+    ...draft,
+    fitness: { ...draft.fitness, weeklyVolumeKm: km },
+  });
+  const withLongest = (km: number): SetupDraft => ({
+    ...draft,
+    fitness: { ...draft.fitness, longestRunKm: km },
+  });
+  const withCustom = (km: number): SetupDraft => ({
+    ...draft,
+    race: { ...draft.race, distance: { customM: Math.round(km * 1000) } },
+  });
+
+  it.each([
+    ['km', withVolume, 300, 'Weekly volume must be at most 300 km.'],
+    ['mi', withVolume, 186, 'Weekly volume must be at most 186 mi.'],
+    ['km', withLongest, 100, 'Longest run must be at most 100 km.'],
+    ['mi', withLongest, 62, 'Longest run must be at most 62 mi.'],
+    ['km', withCustom, 50, 'Race distance must be more than 0 and at most 50 km.'],
+    ['mi', withCustom, 31, 'Race distance must be more than 0 and at most 31 mi.'],
+  ] as const)('in %s accepts the limit it names (%#)', (unit, withKm, limit, message) => {
+    renderStep('preview', withKm(toKm(limit, unit)), { unit });
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    renderStep('preview', withKm(toKm(limit + 1, unit)), { unit });
+    expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy();
+  });
+
+  it('says a race too short to predict plainly', () => {
+    renderStep('preview', withCustom(0.1), { unit: 'mi' });
+    expect(
+      within(screen.getByRole('alert')).getByText(
+        'Race distance is too short to predict a time for.',
+      ),
+    ).toBeTruthy();
   });
 });

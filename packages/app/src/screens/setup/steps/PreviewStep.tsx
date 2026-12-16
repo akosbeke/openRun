@@ -18,7 +18,7 @@ import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
-import { goalPaceMessage, invalidMessage } from '../../../lib/setup/errors';
+import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
 import { planName } from '../../../lib/session';
@@ -48,8 +48,11 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {
-      const message = e.field === 'race.goalTimeS' ? goalPaceMessage(unit) : invalidMessage(e);
-      return { ok: false, message, step: stepForField(e.field, request.kind) };
+      return {
+        ok: false,
+        message: setupMessage(e, unit),
+        step: stepForField(e.field, request.kind),
+      };
     }
     if (fixedStart && e instanceof PlanTooShortError) {
       const message = 'This race is too soon to fit after your current plan. Pick a later race.';

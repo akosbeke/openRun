@@ -3,11 +3,13 @@ import type { FC } from 'react';
 import { localToday } from '../../../lib/dates';
 import { formatDate } from '../../../lib/format';
 import { startOptions } from '../../../lib/setup/start';
+import { useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
 
 export const StartStep: FC<StepProps> = ({ draft, update }) => {
-  const options = startOptions(draft, localToday(new Date()));
+  const unit = useUnit();
+  const options = startOptions(draft, localToday(new Date()), unit);
   const okDates = options.flatMap((o) => (o.ok ? [o.date] : []));
   const stale = draft.startDate !== undefined && !okDates.includes(draft.startDate);
 

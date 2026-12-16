@@ -39,12 +39,14 @@ export function renderStep(
       />
     );
   };
-  render(
-    <UnitContext.Provider value={unit}>
+  const inUnit = (value: DistanceUnit) => (
+    <UnitContext.Provider value={value}>
       <Harness />
-    </UnitContext.Provider>,
+    </UnitContext.Provider>
   );
-  return { clear, onCreate, draft: () => current };
+  const { rerender } = render(inUnit(unit));
+  const setUnit = (value: DistanceUnit) => rerender(inUnit(value));
+  return { clear, onCreate, draft: () => current, setUnit };
 }
 
 export const continueButton = () => screen.getByRole('button', { name: 'Continue' });
