@@ -10,7 +10,7 @@ import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
-import { fixturePlans, raceChain, withTuneUp } from '../test/plans';
+import { customRacePlan, fixturePlans, raceChain, withTuneUp } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
@@ -639,6 +639,19 @@ describe('PlanScreen in miles', () => {
     expect(screen.getByText(/starts at about 20 mi a week/)).toBeTruthy();
     const link = within(screen.getByRole('region', { name: 'Past plans' })).getByRole('link');
     expect(link.textContent).toMatch(/^10K race.* · 0 mi of \d+(\.\d)? mi$/);
+    expectNoKm();
+  });
+
+  it('names an unnamed race of another length in its title and row', () => {
+    renderInMiles(
+      <PlanScreen
+        plan={customRacePlan()}
+        date="2027-01-10"
+        today="2027-01-10"
+        readOnly={{ title: 'Next', id: 'next' }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^Sun.*9\.3 mi race/ })).toBeTruthy();
     expectNoKm();
   });
 });

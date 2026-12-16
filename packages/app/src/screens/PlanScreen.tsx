@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { chainEnd, chainPart, explain } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
@@ -24,20 +24,12 @@ import {
   formatDuration,
   formatPace,
   formatPaceCeiling,
-  formatRaceDistance,
   formatRaceTime,
   paceUnit,
 } from '../lib/format';
 import type { ChainState, HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import {
-  KIND_NAMES,
-  PHASE_NAMES,
-  planName,
-  raceTitle,
-  sessionBars,
-  sessionRowText,
-} from '../lib/session';
+import { KIND_NAMES, PHASE_NAMES, planName, sessionBars, sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
 
 const ADJUSTMENT_NOTES = {
@@ -134,9 +126,7 @@ function Header({
       <header className="plan-header">
         <div className="plan-title">
           <p className="label">{formatDate(race.date, 'long')}</p>
-          <h1 className="title">
-            {raceTitle(plan, `${formatRaceDistance(race.distanceM, unit)} race`)}
-          </h1>
+          <h1 className="title">{planName(request, unit)}</h1>
           <p className="plan-countdown">{countdown(date, race.date)}</p>
         </div>
         {plans}
@@ -158,21 +148,21 @@ type SessionHref = (sessionId: string) => string;
 function SessionRow({
   session,
   weekday,
-  profile,
+  plan,
   href,
 }: {
   session: Session;
   weekday: string;
-  profile: Profile;
+  plan: Plan;
   href: SessionHref;
 }) {
   const unit = useUnit();
-  const { name, size, note } = sessionRowText(session, unit);
+  const { name, size, note } = sessionRowText(session, plan.request, unit);
   const content = (
     <>
       <span className="plan-weekday">{weekday}</span>
       <span className="plan-shape">
-        <WorkoutShape bars={sessionBars(session, profile)} size="row" />
+        <WorkoutShape bars={sessionBars(session, plan.profile)} size="row" />
       </span>
       <span className="plan-name">
         {name}
@@ -241,12 +231,7 @@ function WeekSection({
             }
             return sessions.map((s, j) => (
               <li key={s.id}>
-                <SessionRow
-                  session={s}
-                  weekday={j === 0 ? weekday : ''}
-                  profile={plan.profile}
-                  href={href}
-                />
+                <SessionRow session={s} weekday={j === 0 ? weekday : ''} plan={plan} href={href} />
               </li>
             ));
           })}

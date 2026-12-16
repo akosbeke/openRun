@@ -56,7 +56,7 @@ function RunDay({
   return (
     <section className="today-day">
       <div className="today-headline">
-        <h1 className="display">{headline(run, unit)}</h1>
+        <h1 className="display">{headline(run, plan.request, unit)}</h1>
         {purpose && <p className="today-purpose">{purpose}</p>}
       </div>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
@@ -108,7 +108,9 @@ function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
   if (next?.date === addDays(date, 1)) {
     return (
       <section className="today-day">
-        <h1 className="display">Rest. Tomorrow: {withoutPeriod(headline(next, unit))}.</h1>
+        <h1 className="display">
+          Rest. Tomorrow: {withoutPeriod(headline(next, plan.request, unit))}.
+        </h1>
       </section>
     );
   }
@@ -118,7 +120,7 @@ function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
         <h1 className="display">Rest.</h1>
         {next && (
           <p className="today-purpose">
-            Next: {formatDate(next.date, 'weekday')} {headline(next, unit)}
+            Next: {formatDate(next.date, 'weekday')} {headline(next, plan.request, unit)}
           </p>
         )}
       </div>
@@ -153,7 +155,9 @@ function DayContent({
       {(main?.kind === 'race' || main?.kind === 'tuneUp') && (
         <RaceDay plan={plan} race={main} date={date} today={today} />
       )}
-      {!main && firstStrength && <h1 className="display">{headline(firstStrength, unit)}</h1>}
+      {!main && firstStrength && (
+        <h1 className="display">{headline(firstStrength, plan.request, unit)}</h1>
+      )}
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
       {strength.map((s) => (
         <div key={s.id} className="today-strength">

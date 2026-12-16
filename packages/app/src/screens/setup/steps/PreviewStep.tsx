@@ -12,7 +12,7 @@ import type { DistanceUnit, Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { planRange, raceSession } from '../../../lib/dates';
-import { formatDate, formatDistance, formatRaceDistance } from '../../../lib/format';
+import { formatDate, formatDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
 import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
@@ -21,7 +21,7 @@ import type { SetupDraft } from '../../../lib/setup/draft';
 import { goalPaceMessage, invalidMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
-import { KIND_NAMES, raceTitle } from '../../../lib/session';
+import { planName } from '../../../lib/session';
 import { useUnit } from '../../../lib/unit';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
@@ -73,13 +73,6 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
   }
 }
 
-function planName(plan: Plan, unit: DistanceUnit): string {
-  const race = raceSession(plan);
-  if (plan.request.kind !== 'race') return KIND_NAMES[plan.request.kind];
-  if (!race) throw new Error('Race plan has no race session');
-  return raceTitle(plan, `${formatRaceDistance(race.distanceM, unit)} race`);
-}
-
 function summary(plan: Plan, unit: DistanceUnit): string {
   const { start, end } = planRange(plan);
   const last = raceSession(plan)?.date ?? end;
@@ -127,7 +120,7 @@ export const PreviewStep: FC<{
   return (
     <SetupFrame
       {...frame}
-      title={preview.ok ? planName(preview.plan, unit) : frame.title}
+      title={preview.ok ? planName(preview.request, unit) : frame.title}
       footer={footer}
     >
       {preview.ok ? (

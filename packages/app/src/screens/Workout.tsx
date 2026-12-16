@@ -213,7 +213,7 @@ function RunPage({
   return (
     <Page session={run} readOnly={readOnly}>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
-      <h1 className="display">{headline(run, unit)}</h1>
+      <h1 className="display">{headline(run, plan.request, unit)}</h1>
       <RunStats run={run} mode={mode} />
       <section className="workout-steps" aria-labelledby={stepsId}>
         <div className="workout-steps-head">
@@ -427,7 +427,7 @@ export const Workout: FC<
       const purpose = purposeText(session, unit);
       return (
         <Page session={session} readOnly={readOnly}>
-          <h1 className="display">{headline(session, unit)}</h1>
+          <h1 className="display">{headline(session, plan.request, unit)}</h1>
           <StrengthBlock session={session} items={strengthChecklist(plan, session.id)} />
           <Why texts={purpose ? [purpose] : []} />
           {!readOnly && <Move session={session} {...move} />}

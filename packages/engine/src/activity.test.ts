@@ -241,18 +241,32 @@ describe('unitSplits', () => {
   });
 });
 
+const MILE_KM = 1.609344;
+
 describe('unitSplits in miles', () => {
+  it('keeps a 7:30 mile at 7:30', () => {
+    const [split] = unitSplits(
+      [
+        { t: 0, d: 0 },
+        { t: 450, d: 1609.344 },
+      ],
+      'mi',
+    );
+    expect((split?.paceS ?? NaN) * MILE_KM).toBeCloseTo(450, 6);
+  });
+
   it('splits an even 5 km run into three miles and a remainder at the same pace per km', () => {
     const splits = unitSplits(steady(5, 300), 'mi');
     expect(splits.map((s) => s.index)).toEqual([1, 2, 3, 4]);
     for (const s of splits.slice(0, 3)) expect(s.distanceM).toBeCloseTo(1609.344, 6);
     expect(splits[3]?.distanceM).toBeCloseTo(171.968, 6);
-    expect(splits.map((s) => s.paceS)).toEqual([300, 300, 300, 300]);
+    // 8:03 a mile, kept per km
+    expect(splits.map((s) => s.paceS * MILE_KM)).toEqual(Array(4).fill(expect.closeTo(483, 6)));
     expect(splits.slice(1).map((s) => s.deltaS)).toEqual([0, 0, 0]);
     expect(splits[0]?.movingS).toBeCloseTo(482.8, 1);
   });
 
-  it('gives exact times, paces and deltas when the speed changes inside mile 1', () => {
+  it('gives exact times, and paces and deltas in whole seconds per mile, when the speed changes inside mile 1', () => {
     // 1 km at 300 s/km, then 360 s/km to 500 m past mile 2
     const endM = 2 * 1609.344 + 500;
     const splits = unitSplits(
@@ -266,8 +280,14 @@ describe('unitSplits in miles', () => {
     const movingS = [519.36384, 579.36384, 180];
     expect(splits).toHaveLength(3);
     splits.forEach((s, i) => expect(s.movingS).toBeCloseTo(movingS[i] as number, 6));
-    expect(splits.map((s) => s.paceS)).toEqual([323, 360, 360]);
-    expect(splits.map((s) => s.deltaS)).toEqual([undefined, -37, 0]);
+    expect(splits.map((s) => s.paceS * MILE_KM)).toEqual([
+      expect.closeTo(519, 6),
+      expect.closeTo(579, 6),
+      expect.closeTo(579, 6),
+    ]);
+    expect(splits[0]).not.toHaveProperty('deltaS');
+    expect((splits[1]?.deltaS ?? NaN) * MILE_KM).toBeCloseTo(-60, 6);
+    expect(splits[2]?.deltaS).toBe(0);
   });
 
   it.each([
@@ -287,7 +307,7 @@ describe('unitSplits in miles', () => {
       { t: 360, d: 1200 },
     ];
     expect(unitSplits(track, 'mi')).toEqual([
-      { index: 1, distanceM: 1200, movingS: 360, paceS: 300 },
+      { index: 1, distanceM: 1200, movingS: 360, paceS: expect.closeTo(483 / MILE_KM, 6) },
     ]);
   });
 
@@ -471,14 +491,20 @@ describe('repResults', () => {
 });
 
 describe('averagePaceS', () => {
+  it('keeps whole seconds per mile, given per km', () => {
+    const pace = averagePaceS({ distanceM: 3 * 1609.344, movingS: 1350 }, 'mi');
+    expect((pace ?? NaN) * MILE_KM).toBeCloseTo(450, 6);
+  });
+
   it('average pace of 5000 m in 1500 s is 300', () => {
-    expect(averagePaceS({ distanceM: 5000, movingS: 1500 })).toBe(300);
+    expect(averagePaceS({ distanceM: 5000, movingS: 1500 }, 'km')).toBe(300);
+    expect(averagePaceS({ distanceM: 5000, movingS: 1502 }, 'km')).toBe(300);
   });
   it('no average pace under 10 m', () => {
-    expect(averagePaceS({ distanceM: 9, movingS: 60 })).toBeUndefined();
+    expect(averagePaceS({ distanceM: 9, movingS: 60 }, 'km')).toBeUndefined();
   });
   it('no average pace without moving time', () => {
-    expect(averagePaceS({ distanceM: 5000, movingS: 0 })).toBeUndefined();
+    expect(averagePaceS({ distanceM: 5000, movingS: 0 }, 'km')).toBeUndefined();
   });
 });
 

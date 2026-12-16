@@ -1,6 +1,7 @@
-import { explain } from '@openrun/engine';
-import type { RunSession, Session, Step } from '@openrun/engine';
+import { explain, generatePlan } from '@openrun/engine';
+import type { DistanceUnit, RunSession, Session, Step } from '@openrun/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
+import { raceSession } from './dates';
 import { formatPaceRange, formatRaceTime, formatSpeedRange } from './format';
 import {
   headline,
@@ -8,6 +9,7 @@ import {
   planName,
   purposeText,
   sessionBars,
+  sessionName,
   sessionRowText,
   shapeBars,
   stepName,
@@ -26,6 +28,8 @@ function findRun(id: keyof typeof fixturePlans, templateId: string): RunSession 
   if (!s || s.kind !== 'run') throw new Error(`no ${templateId} session in ${id}`);
   return s;
 }
+
+const { request } = fixturePlans.benchmark;
 
 const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
 
@@ -54,7 +58,7 @@ describe('sessionRowText for strength', () => {
     const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');
     if (!s || s.kind !== 'strength') throw new Error('no strength session');
     const words = { lower: 'lower body', upper: 'upper body', full: 'full body', core: 'core' };
-    expect(sessionRowText(s, 'km')).toEqual({
+    expect(sessionRowText(s, request, 'km')).toEqual({
       name: 'Strength',
       size: `${s.minutes} min`,
       note: `${words[s.type]}, ${s.intensity}`,
@@ -64,7 +68,7 @@ describe('sessionRowText for strength', () => {
 
 describe('headline', () => {
   it('names a run with its distance', () => {
-    expect(headline(findRun('benchmark', 'long-easy'), 'km')).toMatch(
+    expect(headline(findRun('benchmark', 'long-easy'), request, 'km')).toMatch(
       /^Long run, \d+(\.\d)? km\.$/,
     );
   });
@@ -72,19 +76,19 @@ describe('headline', () => {
   it('names a strength session by body area', () => {
     const lower = sessionsOf('benchmark').find((s) => s.kind === 'strength' && s.type === 'lower');
     if (!lower) throw new Error('no lower strength session');
-    expect(headline(lower, 'km')).toBe('Strength, lower body.');
+    expect(headline(lower, request, 'km')).toBe('Strength, lower body.');
   });
 
   it('names a race with its distance', () => {
     const race = sessionsOf('benchmark').find((s) => s.kind === 'race');
     if (!race) throw new Error('no race session');
-    expect(headline(race, 'km')).toMatch(/, \d+(\.\d)? km\.$/);
+    expect(headline(race, request, 'km')).toMatch(/, \d+(\.\d)? km\.$/);
   });
 
   it('gives a run/walk session a size in minutes', () => {
     const s = findRun('runWalkFirstTimer', 'run-walk');
     expect(s.estimatedDistanceM).toBeUndefined();
-    expect(headline(s, 'km')).toMatch(/, \d+ min\.$/);
+    expect(headline(s, request, 'km')).toMatch(/, \d+ min\.$/);
   });
 });
 
@@ -225,7 +229,7 @@ describe('tune-up text', () => {
   if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
 
   it('a row names the tune-up with its distance and predicted time', () => {
-    expect(sessionRowText(tuneUp, 'km')).toEqual({
+    expect(sessionRowText(tuneUp, request, 'km')).toEqual({
       name: 'Parkrun',
       size: '5 km',
       note: `Tune-up · Predicted ${formatRaceTime(tuneUp.targetTimeS)}`,
@@ -240,8 +244,8 @@ describe('tune-up text', () => {
 describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
-    expect(headline(s, 'mi')).toMatch(/^Long run, \d+(\.\d)? mi\.$/);
-    expect(sessionRowText(s, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
+    expect(headline(s, request, 'mi')).toMatch(/^Long run, \d+(\.\d)? mi\.$/);
+    expect(sessionRowText(s, request, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
     expect(mainPaceText(s, 'outdoor', 'mi')).toMatch(/^no faster than \d+:\d\d \/mi$/);
     expect(mainPaceText(s, 'treadmill', 'mi')).toMatch(/^up to \d+\.\d mph$/);
   });
@@ -255,9 +259,58 @@ describe('in miles', () => {
   it('names a race by its distance in its row and plan name, and gives its length in the headline', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
-    expect(sessionRowText(race, 'mi').size).toBe('10K');
-    expect(headline(race, 'mi')).toMatch(/, 6\.2 mi\.$/);
+    expect(sessionRowText(race, request, 'mi').size).toBe('10K');
+    expect(headline(race, request, 'mi')).toMatch(/, 6\.2 mi\.$/);
     expect(planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
     expect(planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
+  });
+});
+
+describe('sessionName of the goal race', () => {
+  if (request.kind !== 'race') throw new Error('benchmark is a race');
+  const raceOf = (race: Partial<(typeof request)['race']>, planUnit: DistanceUnit = 'km') => {
+    const plan = generatePlan({
+      ...request,
+      unit: planUnit,
+      race: { ...request.race, ...race },
+    });
+    const session = raceSession(plan);
+    if (!session) throw new Error('expected a race');
+    return (unit: DistanceUnit) => sessionName(session, plan.request, unit);
+  };
+
+  it.each(['km', 'mi'] as const)('names a custom race in the app unit in a plan in %s', (unit) => {
+    const name = raceOf({ distance: { customM: 15000 } }, unit);
+    expect(name('km')).toBe('15 km race');
+    expect(name('mi')).toBe('9.3 mi race');
+  });
+
+  it('keeps every decimal of a distance typed in km', () => {
+    expect(raceOf({ distance: { customM: 21082 } })('km')).toBe('21.082 km race');
+  });
+
+  it.each([
+    ['10k', '2027-01-24', '10K race'],
+    ['half', '2027-03-21', 'Half marathon'],
+    ['marathon', '2027-04-18', 'Marathon'],
+  ] as const)('keeps the name of a %s on %s in both units', (distance, date, text) => {
+    const name = raceOf({ distance, date });
+    expect([name('km'), name('mi')]).toEqual([text, text]);
+  });
+
+  it('never changes a name the runner typed', () => {
+    const name = raceOf({ name: 'Park 15 km race', distance: { customM: 15000 } });
+    expect(name('mi')).toBe('Park 15 km race');
+  });
+
+  it('shows in the row and the headline', () => {
+    const plan = generatePlan({
+      ...request,
+      race: { ...request.race, distance: { customM: 15000 } },
+    });
+    const race = raceSession(plan);
+    if (!race) throw new Error('expected a race');
+    expect(sessionRowText(race, plan.request, 'mi').name).toBe('9.3 mi race');
+    expect(headline(race, plan.request, 'mi')).toBe('9.3 mi race, 9.3 mi.');
   });
 });

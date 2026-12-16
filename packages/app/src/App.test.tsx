@@ -1352,7 +1352,10 @@ describe('App', () => {
       window.location.hash = `#/today?date=${run.date}`;
     });
     expect(
-      await screen.findByRole('heading', { level: 1, name: headline(run, 'km') }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: headline(run, stored.plan.request, 'km'),
+      }),
     ).toBeTruthy();
   });
 

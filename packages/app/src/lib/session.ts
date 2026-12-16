@@ -5,7 +5,6 @@ import type {
   Effort,
   PhaseName,
   PlanKind,
-  Plan,
   PlanRequest,
   Profile,
   Reason,
@@ -76,13 +75,33 @@ export function sessionSize(s: RunSession, unit: DistanceUnit): string {
 export const tuneUpTarget = (s: TuneUpSession): string =>
   `${s.goal ? 'Goal' : 'Predicted'} ${formatRaceTime(s.targetTimeS)}`;
 
-export const sessionName = (s: Session): string => (s.kind === 'strength' ? 'Strength' : s.name);
+// As the plan header names it: the race's name, else its distance, else the kind of plan
+export function planName(request: PlanRequest, unit: DistanceUnit): string {
+  if (request.kind !== 'race') return KIND_NAMES[request.kind];
+  return (
+    request.race.name || `${formatRaceDistance(distanceMetres(request.race.distance), unit)} race`
+  );
+}
+
+// request: of the session's plan. The engine names an unnamed race of another length in the
+// plan's unit, so that name is built again in the app unit
+export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
+  if (s.kind === 'strength') return 'Strength';
+  if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
+    const { distance } = request.race;
+    if (typeof distance === 'string') return s.name || planName(request, unit);
+    // In km with every decimal, as the engine writes it
+    return unit === 'km' ? `${distance.customM / 1000} km race` : planName(request, unit);
+  }
+  return s.name;
+}
 
 export function sessionRowText(
   s: Session,
+  request: PlanRequest,
   unit: DistanceUnit,
 ): { name: string; size: string; note?: string } {
-  const name = sessionName(s);
+  const name = sessionName(s, request, unit);
   switch (s.kind) {
     case 'run':
       return { name, size: sessionSize(s, unit) };
@@ -108,29 +127,16 @@ export function strengthItemText(item: StrengthItem): string {
   return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
-export function headline(s: Session, unit: DistanceUnit): string {
+export function headline(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   switch (s.kind) {
     case 'run':
       return `${s.name}, ${sessionSize(s, unit)}.`;
     case 'race':
     case 'tuneUp':
-      return `${s.name}, ${formatDistance(s.distanceM, unit)}.`;
+      return `${sessionName(s, request, unit)}, ${formatDistance(s.distanceM, unit)}.`;
     case 'strength':
       return `Strength, ${STRENGTH_WORDS[s.type]}.`;
   }
-}
-
-// An empty race name counts as no name.
-export function raceTitle(plan: Plan, fallback: string): string {
-  return (plan.request.kind === 'race' && plan.request.race.name) || fallback;
-}
-
-// As the plan header names it: the race's name, else its distance, else the kind of plan
-export function planName(request: PlanRequest, unit: DistanceUnit): string {
-  if (request.kind !== 'race') return KIND_NAMES[request.kind];
-  return (
-    request.race.name || `${formatRaceDistance(distanceMetres(request.race.distance), unit)} race`
-  );
 }
 
 export function mainPaceText(s: RunSession, mode: Mode, unit: DistanceUnit): string | undefined {

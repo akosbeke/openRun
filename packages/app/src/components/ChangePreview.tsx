@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { explain } from '@openrun/engine';
-import type { IsoDate, PlanDiff, Profile, Proposal, Session } from '@openrun/engine';
+import type { IsoDate, Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { sessionBars, sessionRowText } from '../lib/session';
@@ -37,22 +37,22 @@ function weeksText(groups: readonly WeekGroup[]): string {
 
 function Side({
   sessions,
-  profile,
+  plan,
   side,
 }: {
   sessions: readonly Session[];
-  profile: Profile;
+  plan: Plan;
   side: 'before' | 'after';
 }) {
   const unit = useUnit();
   if (sessions.length === 0) {
     return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
   }
-  const texts = sessions.map((s) => sessionRowText(s, unit));
+  const texts = sessions.map((s) => sessionRowText(s, plan.request, unit));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) => (
-        <WorkoutShape key={s.id} bars={sessionBars(s, profile)} size="micro" />
+        <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
       ))}
       <span className="preview-name">{texts.map((t) => t.name).join(' + ')}</span>
       <span className="preview-size">{texts.map((t) => t.size).join(' · ')}</span>
@@ -60,15 +60,15 @@ function Side({
   );
 }
 
-function DayRow({ day, profile }: { day: Day; profile: Profile }) {
+function DayRow({ day, plan }: { day: Day; plan: Plan }) {
   return (
     <li className="preview-row">
       <span className="preview-date">{dayText(day.date)}</span>
-      <Side sessions={day.before} profile={profile} side="before" />
+      <Side sessions={day.before} plan={plan} side="before" />
       <span className="preview-arrow" aria-hidden="true">
         →
       </span>
-      <Side sessions={day.after} profile={profile} side="after" />
+      <Side sessions={day.after} plan={plan} side="after" />
     </li>
   );
 }
@@ -87,7 +87,7 @@ export const ChangePreview: FC<{
   const groups = groupByWeek(proposal);
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
   const hidden = groups.length - shown.length;
-  const profile = proposal.proposed.profile;
+  const { proposed } = proposal;
   const empty = groups.length === 0;
 
   return (
@@ -106,7 +106,7 @@ export const ChangePreview: FC<{
                 {groups.length > 1 && <h3 className="preview-week-heading">Week {group.index}</h3>}
                 <ul aria-label={`Week ${group.index} changes`}>
                   {group.days.map((day) => (
-                    <DayRow key={day.date} day={day} profile={profile} />
+                    <DayRow key={day.date} day={day} plan={proposed} />
                   ))}
                 </ul>
               </section>

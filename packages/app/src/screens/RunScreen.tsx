@@ -170,7 +170,7 @@ export function RunScreen({
 }) {
   const unit = useUnit();
   const { planned } = run;
-  const pace = averagePaceS(run);
+  const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
   const hr = hrSummary(points);
   const linked = linkedLog(run, plan);

@@ -17,7 +17,7 @@ const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't 
 
 function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
   const unit = useUnit();
-  const pace = averagePaceS(run);
+  const pace = averagePaceS(run, unit);
   return (
     <li>
       <a className="activity-row" href={toHash({ name: 'run', id: run.id }, date)}>

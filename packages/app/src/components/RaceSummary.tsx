@@ -1,7 +1,7 @@
 import type { IsoDate, Plan, RaceSession, TuneUpSession } from '@openrun/engine';
 import { formatDistance, formatRaceDistance, formatRaceRange, formatRaceTime } from '../lib/format';
 import { fitnessSourceLines } from '../lib/raceStats';
-import { raceTitle, tuneUpTarget } from '../lib/session';
+import { sessionName, tuneUpTarget } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { StatBlock } from './StatBlock';
 
@@ -48,8 +48,8 @@ export function RaceSummary({
   today: IsoDate;
 }) {
   const unit = useUnit();
-  const fallback = race.name || `${formatRaceDistance(race.distanceM, unit)} race`;
-  const title = race.kind === 'race' ? raceTitle(plan, fallback) : fallback;
+  const title =
+    sessionName(race, plan.request, unit) || `${formatRaceDistance(race.distanceM, unit)} race`;
   return (
     <>
       {race.kind === 'tuneUp' && <p className="label">Tune-up</p>}

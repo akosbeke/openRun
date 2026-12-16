@@ -357,6 +357,20 @@ describe('RunScreen', () => {
     expectNoKm();
   });
 
+  it('shows a run averaging 7:30 a mile as 7:30', () => {
+    renderInMiles(
+      <RunScreen
+        run={{ ...summarize(tempo), distanceM: 3 * 1609.344, movingS: 1350 }}
+        track={{ kind: 'loading' }}
+        zones={ZONES}
+        date={DATE}
+        back={ACTIVITY}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(stat('Avg pace')).toBe('Avg pace7:30 /mi');
+  });
+
   it('shows rep paces and their range per mile', () => {
     const { planned } = tempo;
     if (!planned) throw new Error('fixture has a snapshot');

@@ -21,6 +21,13 @@ describe('SplitsTable', () => {
     expectNoKm();
   });
 
+  it('shows a 7:30 mile as 7:30, and changes that add up with the paces', () => {
+    const times = [450, 467, 441].reduce<number[]>((t, s) => [...t, (t.at(-1) ?? 0) + s], [0]);
+    const uneven = times.map((t, i) => ({ t, d: i * MILE_M }));
+    renderInMiles(<SplitsTable splits={unitSplits(uneven, 'mi')} />);
+    expect(rows().slice(1)).toEqual(['17:30–', '27:47+0:17–', '37:21−0:26–']);
+  });
+
   it('numbers full km and shows their pace per km', () => {
     render(<SplitsTable splits={unitSplits(track, 'km').slice(0, 1)} />);
     expect(rows()).toEqual(['KmPace±HR', '15:28–']);

@@ -2,10 +2,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
 import type { Proposal, Reason } from '@openrun/engine';
 import { vi } from 'vitest';
+import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
 import { expectNoKm, renderInMiles } from '../test/miles';
-import { fixturePlans } from '../test/plans';
+import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
 import { Sheet } from './Sheet';
 
@@ -42,11 +43,11 @@ describe('ChangePreview', () => {
     const thuRow = rows()[0];
     if (!thuRow) throw new Error('expected a row');
     expect(within(thuRow).getByText('Thu 31')).toBeTruthy();
-    const [intervals, legs] = thu.before.map((s) => sessionRowText(s, 'km'));
+    const [intervals, legs] = thu.before.map((s) => sessionRowText(s, benchmark.request, 'km'));
     if (!intervals || !legs) throw new Error('expected a run and a strength session');
     expect(within(thuRow).getByText(`${intervals.name} + ${legs.name}`)).toBeTruthy();
     expect(within(thuRow).getByText(`${intervals.size} · ${legs.size}`)).toBeTruthy();
-    const easy = thu.after.map((s) => sessionRowText(s, 'km'));
+    const easy = thu.after.map((s) => sessionRowText(s, benchmark.request, 'km'));
     expect(within(thuRow).getByText(easy.map((t) => t.name).join(' + '))).toBeTruthy();
     expect(within(rows()[1] as HTMLElement).getByText('Sat 2')).toBeTruthy();
   });
@@ -228,6 +229,22 @@ describe('ChangePreview in miles', () => {
     expect(
       screen.getByText(/starts at about 20 mi a week instead of the 10 mi you gave/),
     ).toBeTruthy();
+    expectNoKm();
+  });
+
+  it('names an unnamed race of another length on both sides', () => {
+    const plan = customRacePlan();
+    const race = raceSession(plan);
+    if (!race) throw new Error('expected a race');
+    const proposal: Proposal = {
+      ...swap(),
+      proposed: plan,
+      diff: { ...swap().diff, days: [{ date: race.date, before: [race], after: [race] }] },
+    };
+    renderInMiles(
+      <ChangePreview proposal={proposal} label="Move" onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.getAllByText('9.3 mi race')).toHaveLength(2);
     expectNoKm();
   });
 });

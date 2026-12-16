@@ -55,3 +55,13 @@ export function withTreadmillLogs(
   );
   return { plan: logged, today: last.date };
 }
+
+// The benchmark as an unnamed 15 km race, which the engine names in km
+export const customRacePlan = (): Plan => {
+  const { request } = fixturePlans.benchmark;
+  if (request.kind !== 'race') throw new Error('benchmark is a race');
+  return generatePlan({
+    ...request,
+    race: { ...request.race, distance: { customM: 15_000 } },
+  });
+};

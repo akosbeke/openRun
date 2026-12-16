@@ -13,6 +13,7 @@ import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
 import { sessionName } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 
 export const MoveSheet: FC<{
@@ -25,6 +26,7 @@ export const MoveSheet: FC<{
   onMoved: (newId: string) => void;
   onClose: () => void;
 }> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
+  const unit = useUnit();
   const [error, setError] = useState<string>();
   // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
@@ -74,7 +76,9 @@ export const MoveSheet: FC<{
       </header>
       <ul className="adjust-options">
         {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
-          const names = week.sessions.filter((s) => s.date === date).map(sessionName);
+          const names = week.sessions
+            .filter((s) => s.date === date)
+            .map((s) => sessionName(s, plan.request, unit));
           return (
             <li key={date}>
               <button
