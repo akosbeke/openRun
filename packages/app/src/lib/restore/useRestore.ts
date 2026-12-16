@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { localToday } from '../dates';
+import { restartApp } from '../restart';
 import { readStorage } from '../storage';
 import type { RestoreSummary } from './merge';
 import { readRestoreFile } from './read';
@@ -18,12 +19,6 @@ type RestoreState =
     };
 
 const IDLE: RestoreState = { phase: 'idle' };
-
-// Today takes the place of the page the restore was made from, so Back does not return to it
-function restartApp(): void {
-  window.history.replaceState(window.history.state, '', '#/today');
-  window.location.reload();
-}
 
 // Lets the browser paint before work that blocks it
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

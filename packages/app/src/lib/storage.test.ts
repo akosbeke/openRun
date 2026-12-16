@@ -32,12 +32,30 @@ const fs = vi.hoisted(() => {
         .filter((file) => file.startsWith(`${path}/`))
         .map((file) => ({ name: file.slice(path.length + 1) })),
     })),
+    mkdir: vi.fn(async () => undefined),
+    rmdir: vi.fn(async ({ path }: { path: string; directory: string }) => {
+      const inside = [...files.keys()].filter((file) => file.startsWith(`${path}/`));
+      if (inside.length === 0) throw missing();
+      inside.forEach((file) => files.delete(file));
+    }),
   };
 });
 vi.mock('@capacitor/filesystem', () => ({
-  Directory: { Library: 'LIBRARY' },
+  Directory: { Library: 'LIBRARY', Cache: 'CACHE' },
   Encoding: { UTF8: 'utf8' },
   Filesystem: fs,
+}));
+
+const plugins = vi.hoisted(() => ({
+  reset: vi.fn(async () => undefined),
+  setTheme: vi.fn(async () => undefined),
+  status: vi.fn(async () => ({ supported: false, authorization: 'notDetermined' })),
+  replaceAll: vi.fn(async () => ({ scheduled: [] })),
+}));
+vi.mock('@openrun/capacitor-watch', () => ({
+  RunImport: { reset: plugins.reset },
+  AppSettings: { setTheme: plugins.setTheme },
+  WatchScheduler: { status: plugins.status, replaceAll: plugins.replaceAll },
 }));
 
 // A fresh module is a fresh launch
@@ -59,8 +77,12 @@ beforeEach(() => {
   native.on = false;
   files.clear();
   localStorage.clear();
+  sessionStorage.clear();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
 
 describe.each([
   ['web', false],
@@ -213,5 +235,187 @@ describe('native commit', () => {
     const next = await launch();
     expect(next.restored).toBe(true);
     expect(next.readStorage.getItem('openrun.plan')).toBe('new plan');
+  });
+});
+
+describe('a delete at launch on native storage', () => {
+  const MARKER = 'openrun-delete';
+  const CLEAR_PENDING = 'openrun/openrun.watch.clearPending.json';
+  let error: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    native.on = true;
+    files.set('openrun/openrun.plan.json', 'old plan');
+    files.set('openrun/openrun.plan.rejected.json', 'damaged');
+    files.set('openrun-tracks/a.json', '[1]');
+    files.set('openrun-export/openrun.json', '{}');
+  });
+
+  it('deletes everything at the launch after a delete was asked for', async () => {
+    files.set(MARKER, 'delete');
+    const { readStorage, writeStorage, trackStore, wiped } = await launch();
+    expect(wiped).toBe('done');
+    expect(readStorage.getItem('openrun.plan')).toBeNull();
+    expect(await trackStore().list()).toEqual([]);
+    expect([...files.keys()]).toEqual([]);
+    expect(plugins.reset).toHaveBeenCalledTimes(1);
+    expect(plugins.setTheme).toHaveBeenCalledExactlyOnceWith({ theme: 'system' });
+    expect(fs.rmdir.mock.calls.map(([{ path, directory }]) => [path, directory])).toEqual([
+      ['openrun', 'LIBRARY'],
+      ['openrun-tracks', 'LIBRARY'],
+      ['openrun-export', 'CACHE'],
+    ]);
+    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect((await launch()).wiped).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('wins over a restore that waits to be finished', async () => {
+    await (await launch()).holdStorage().commit(CHANGES);
+    files.set(MARKER, 'delete');
+    const { restored, wiped } = await launch();
+    expect({ restored, wiped }).toEqual({ restored: false, wiped: 'done' });
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('ignores a marker that was not written whole', async () => {
+    files.set(MARKER, 'del');
+    const { readStorage, wiped } = await launch();
+    expect(wiped).toBeUndefined();
+    expect(readStorage.getItem('openrun.plan')).toBe('old plan');
+    expect(plugins.reset).not.toHaveBeenCalled();
+  });
+
+  it('finishes a delete that the device marked', async () => {
+    const { capacitorWipeDevice } = await import('./wipe/device');
+    await capacitorWipeDevice().mark();
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('takes a mark back, also when there is none', async () => {
+    const { capacitorWipeDevice } = await import('./wipe/device');
+    const device = capacitorWipeDevice();
+    await device.mark();
+    await device.unmark();
+    await device.unmark();
+    expect(files.has(MARKER)).toBe(false);
+  });
+
+  it('shows and saves nothing when a folder stays, and finishes at the next launch', async () => {
+    files.set(MARKER, 'delete');
+    fs.rmdir.mockRejectedValueOnce(new Error('old plan'));
+    const { holdStorage, readStorage, writeStorage, trackStore, wiped } = await launch();
+    expect(wiped).toBe('failed');
+    expect(readStorage.getItem('openrun.plan')).toBeNull();
+    expect(readStorage.loaded()).toBe(false);
+    expect(writeStorage.setItem('openrun.plan', 'new')).toBe(false);
+    for (const tracks of [trackStore(), holdStorage().tracks]) {
+      expect(await tracks.list()).toEqual([]);
+      expect(await tracks.read('a')).toBeUndefined();
+      await expect(tracks.write('b', '[2]')).rejects.toThrow();
+      await expect(tracks.remove('a')).rejects.toThrow();
+    }
+    expect(files.get('openrun-tracks/a.json')).toBe('[1]');
+    expect(files.has('openrun-tracks/b.json')).toBe(false);
+    expect(error.mock.calls).toEqual([
+      ['Could not finish deleting the data (removeFolders): Error'],
+    ]);
+
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it.each([0, 1, 2])('finishes after a stop at folder %i', async (done) => {
+    files.set(MARKER, 'delete');
+    const rmdir = fs.rmdir.getMockImplementation();
+    if (!rmdir) throw new Error('no fake rmdir');
+    for (let i = 0; i < done; i++) fs.rmdir.mockImplementationOnce(rmdir);
+    fs.rmdir.mockRejectedValueOnce(new Error('io'));
+    expect((await launch()).wiped).toBe('failed');
+    expect(files.has(MARKER)).toBe(true);
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('finishes after a stop at the marker', async () => {
+    files.set(MARKER, 'delete');
+    fs.deleteFile.mockRejectedValueOnce(new Error('io'));
+    expect((await launch()).wiped).toBe('failed');
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('shows nothing and leaves a restore waiting when the marker cannot be read', async () => {
+    await (await launch()).holdStorage().commit(CHANGES);
+    files.set(MARKER, 'delete');
+    fs.readFile.mockRejectedValueOnce(new Error('locked'));
+    const { readStorage, writeStorage, trackStore, restored, wiped } = await launch();
+    expect({ restored, wiped }).toEqual({ restored: false, wiped: 'failed' });
+    expect(readStorage.getItem('openrun.plan')).toBeNull();
+    expect(readStorage.loaded()).toBe(false);
+    expect(writeStorage.setItem('openrun.plan', 'new')).toBe(false);
+    expect(await trackStore().list()).toEqual([]);
+    expect(files.get('openrun/openrun.plan.json')).toBe('old plan');
+    expect(error.mock.calls).toEqual([['Could not finish deleting the data (marked): Error']]);
+
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('empties the watch', async () => {
+    files.set(MARKER, 'delete');
+    plugins.status.mockResolvedValueOnce({ supported: true, authorization: 'authorized' });
+    expect((await launch()).wiped).toBe('done');
+    expect(plugins.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [] });
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it.each([
+    ['cannot be emptied', 'authorized'],
+    ['is off limits', 'denied'],
+  ])('notes to empty the watch later when it %s', async (_case, authorization) => {
+    files.set(MARKER, 'delete');
+    plugins.status.mockResolvedValueOnce({ supported: true, authorization });
+    if (authorization === 'authorized') {
+      plugins.replaceAll.mockRejectedValueOnce(new Error('watch is away'));
+    }
+    const { readStorage, wiped } = await launch();
+    expect(wiped).toBe('doneExceptWatch');
+    expect([...files]).toEqual([[CLEAR_PENDING, '1']]);
+    expect(readStorage.getItem('openrun.watch.clearPending')).toBe('1');
+    expect(error.mock.calls).toEqual([
+      [
+        authorization === 'authorized'
+          ? 'Could not empty the watch: Error'
+          : 'Could not empty the watch: denied',
+      ],
+    ]);
+  });
+
+  it.each([
+    ['not supported', { supported: false, authorization: 'authorized' }],
+    ['never asked for', { supported: true, authorization: 'notDetermined' }],
+  ])('leaves the watch alone when it is %s', async (_case, status) => {
+    files.set(MARKER, 'delete');
+    plugins.status.mockResolvedValueOnce(status);
+    expect((await launch()).wiped).toBe('done');
+    expect(plugins.replaceAll).not.toHaveBeenCalled();
+    expect([...files.keys()]).toEqual([]);
+  });
+});
+
+describe('a delete in the browser', () => {
+  it('is reported once, at the launch after it', async () => {
+    sessionStorage.setItem('openrun-deleted', '1');
+    expect((await launch()).wiped).toBe('done');
+    expect((await launch()).wiped).toBeUndefined();
+  });
+
+  it('is not reported when session storage is denied', async () => {
+    vi.spyOn(sessionStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    expect((await launch()).wiped).toBeUndefined();
   });
 });

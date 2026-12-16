@@ -6,6 +6,8 @@ import { addDays, findSession } from '../dates';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
+// Set while the watch still has to be emptied after turning off or a delete
+export const CLEAR_KEY = 'openrun.watch.clearPending';
 
 export type WatchErrorCode = 'unsupported' | 'notAuthorized' | 'invalidWorkout' | 'failed';
 export type SyncResult =

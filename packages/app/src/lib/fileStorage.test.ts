@@ -77,6 +77,20 @@ describe('file storage', () => {
     await vi.waitFor(() => expect(files.has('k.json')).toBe(false));
   });
 
+  it('reads and saves nothing when opened empty', async () => {
+    const { files, backend } = fakeBackend({ 'openrun.plan.json': 'old' });
+    const list = vi.spyOn(backend, 'list');
+    const read = vi.spyOn(backend, 'read');
+    const storage = await createFileStorage(backend, { empty: true });
+    expect(storage.getItem('openrun.plan')).toBeNull();
+    expect(storage.loaded()).toBe(false);
+    expect(storage.setItem('openrun.plan', 'new')).toBe(false);
+    expect(storage.removeItem('openrun.plan')).toBe(false);
+    expect(list).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(files.get('openrun.plan.json')).toBe('old');
+  });
+
   it('goes read-only when listing files fails, so no save overwrites unread data', async () => {
     const { files, backend } = fakeBackend({ 'openrun.plan.json': 'saved' });
     backend.list = async () => {

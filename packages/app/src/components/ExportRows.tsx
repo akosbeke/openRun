@@ -1,36 +1,31 @@
-import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { localToday } from '../lib/dates';
-import { collectExport, hasOtherData } from '../lib/export/collect';
 import { useExport } from '../lib/export/useExport';
 import type { ExportKind, ExportNote } from '../lib/export/useExport';
+import { EXPORT_NOTES, useSheetExport } from '../lib/export/useSheetExport';
+import type { Exporter } from '../lib/export/useSheetExport';
 import type { RestoreSummary } from '../lib/restore/merge';
 import { useRestore } from '../lib/restore/useRestore';
-import { readStorage } from '../lib/storage';
+import { useWipe } from '../lib/wipe/useWipe';
+import { DeleteRow } from './DeleteRow';
 import { RestorePicker, RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 import { RestoreSheet } from './RestoreSheet';
 import { Chevron, Group, RowText } from './SettingsRow';
 
-type Exporter = ReturnType<typeof useExport>;
 type Restore = ReturnType<typeof useRestore>;
 
 const BUSY = 'Preparing…';
-const NOTES: Record<ExportNote, string> = {
-  gaps: "Some data couldn't be read and isn't in the file.",
-  failed: "Couldn't make the file. Try again, and free up some space if it keeps failing.",
-};
 
 const Note = ({ note }: { note: ExportNote | undefined }) =>
   note && (
     <div role="status">
-      <p className="settings-note body">{NOTES[note]}</p>
+      <p className="settings-note body">{EXPORT_NOTES[note]}</p>
     </div>
   );
 
 type ExportButtonProps = {
   kind: ExportKind;
   state: Exporter;
-  locked?: boolean; // a restore is running
+  locked?: boolean; // a restore or delete is running
   children: ReactNode;
 };
 
@@ -52,8 +47,7 @@ const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
   restoring: 'Restoring…',
 };
 
-// The preview of a restore, with the export that keeps what is here. Mounted only while it is open,
-// so each opening starts without the last one's state
+// The preview of a restore, with the export that keeps what is here
 function RestorePreview({
   summary,
   restore,
@@ -63,23 +57,11 @@ function RestorePreview({
   restore: Restore;
   exporter: Exporter;
 }): ReactNode {
-  // An export note from before the sheet opened is not about this sheet
-  const [exported, setExported] = useState(false);
-  const canExport = useMemo(() => {
-    const snapshot = collectExport(readStorage, localToday(new Date()));
-    return snapshot.training !== null || hasOtherData(snapshot);
-  }, []);
   return (
     <RestoreSheet
       summary={summary}
       restoring={restore.phase === 'restoring'}
-      exporting={exporter.busy !== undefined}
-      exportNote={exported && exporter.note ? NOTES[exporter.note] : undefined}
-      canExport={canExport}
-      onExport={() => {
-        setExported(true);
-        void exporter.run('json');
-      }}
+      {...useSheetExport(exporter)}
       onRestore={() => void restore.confirm()}
       onCancel={restore.cancel}
     />
@@ -89,7 +71,10 @@ function RestorePreview({
 export function ExportRows({ version }: { version: string }): ReactNode {
   const state = useExport(version);
   const restore = useRestore();
-  const locked = restore.phase !== 'idle';
+  const wipe = useWipe();
+  const restoring = restore.phase !== 'idle';
+  const locked = restoring || wipe.phase === 'deleting';
+  const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   const row = (kind: ExportKind, title: string, value: string) => (
     <ExportButton kind={kind} state={state} locked={locked}>
       <RowText title={title} value={state.busy === kind ? BUSY : value} />
@@ -105,13 +90,14 @@ export function ExportRows({ version }: { version: string }): ReactNode {
         open={restore.summary !== undefined}
         busy={RESTORE_BUSY[restore.phase]}
       />
+      <DeleteRow wipe={wipe} exporter={state} disabled={restoring || state.busy !== undefined} />
       <p className="settings-note body">
         The files include your heart rate and training history. They go only where you save them.
       </p>
       <StatusNotes
         notes={[
           restoreNote(restore.problem),
-          restore.summary === undefined && state.note ? NOTES[state.note] : undefined,
+          !sheetOpen && state.note ? EXPORT_NOTES[state.note] : undefined,
         ]}
       />
       {restore.summary && (
@@ -122,8 +108,15 @@ export function ExportRows({ version }: { version: string }): ReactNode {
 }
 
 // The first setup step, when the plan can't be read but other data is stored
-function SetupExport({ version, locked }: { version: string; locked: boolean }): ReactNode {
-  const state = useExport(version);
+function SetupExport({
+  state,
+  locked,
+  sheetOpen,
+}: {
+  state: Exporter;
+  locked: boolean;
+  sheetOpen: boolean; // it shows the note of its own export
+}): ReactNode {
   return (
     <div>
       <ExportButton kind="json" state={state} locked={locked}>
@@ -131,19 +124,26 @@ function SetupExport({ version, locked }: { version: string; locked: boolean }):
           {state.busy === undefined ? 'Export your data' : BUSY}
         </span>
       </ExportButton>
-      <Note note={state.note} />
+      <Note note={sheetOpen ? undefined : state.note} />
     </div>
   );
 }
 
 // The first setup step, when there is no plan
-function SetupRestore({ version, restore }: { version: string; restore: Restore }): ReactNode {
-  const exporter = useExport(version);
+function SetupRestore({
+  restore,
+  exporter,
+  deleting,
+}: {
+  restore: Restore;
+  exporter: Exporter;
+  deleting: boolean;
+}): ReactNode {
   return (
     <div>
       <RestorePicker
         pick={(file) => void restore.pick(file)}
-        disabled={restore.phase !== 'idle' || exporter.busy !== undefined}
+        disabled={deleting || restore.phase !== 'idle' || exporter.busy !== undefined}
         open={restore.summary !== undefined}
       >
         <span className="settings-title">
@@ -159,19 +159,35 @@ function SetupRestore({ version, restore }: { version: string; restore: Restore 
   );
 }
 
-// Export and restore share their busy state, so each waits for the other
+// Export, restore and delete share their busy state, so each waits for the others
 export function SetupData({
   version,
   exportable,
+  deletable,
 }: {
   version: string;
   exportable: boolean;
+  deletable: boolean;
 }): ReactNode {
+  const exporter = useExport(version);
   const restore = useRestore();
+  const wipe = useWipe();
+  const restoring = restore.phase !== 'idle';
+  const deleting = wipe.phase === 'deleting';
+  const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <>
-      {exportable && <SetupExport version={version} locked={restore.phase !== 'idle'} />}
-      <SetupRestore version={version} restore={restore} />
+      {exportable && (
+        <SetupExport state={exporter} locked={restoring || deleting} sheetOpen={sheetOpen} />
+      )}
+      <SetupRestore restore={restore} exporter={exporter} deleting={deleting} />
+      {deletable && (
+        <DeleteRow
+          wipe={wipe}
+          exporter={exporter}
+          disabled={restoring || exporter.busy !== undefined}
+        />
+      )}
     </>
   );
 }

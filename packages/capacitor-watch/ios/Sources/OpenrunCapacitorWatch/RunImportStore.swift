@@ -2,6 +2,15 @@ import Foundation
 
 let importKeepDays = 14
 
+// What a reset left to ask again: no (nothing), readBack (the Watch and Health permission only),
+// all (past runs for Progress too). While it is above no, nothing reads Health.
+enum AskAgain: String, Codable { case no, readBack, all }
+
+// What status reports from the iOS answers: Health looks unasked until it is allowed again.
+func askedStatus(_ level: AskAgain, readBack: Bool, history: Bool) -> (asked: Bool, historyAsked: Bool) {
+    (readBack && level == .no, history && level != .all)
+}
+
 // Run import bookkeeping kept natively: the on/off switch, the workouts the web app handled,
 // each with its end date so it can be dropped once outside the import window, and the
 // HealthKit anchor up to which the app has removed deleted workouts.
@@ -12,6 +21,10 @@ final class RunImportStore {
         // Set when a broken file was replaced: workouts that ended earlier count as handled.
         var handledBefore: Date?
         var deletionAnchor: Data?
+        // nil, from a record written before resets existed, reads as no.
+        var askAgain: AskAgain?
+        // Set by a reset: the plans of workouts that started earlier are deleted.
+        var resetAt: Date?
     }
 
     let file: URL
@@ -45,6 +58,39 @@ final class RunImportStore {
         }
     }
 
+    func askAgain() throws -> AskAgain {
+        try locked { try read().askAgain ?? .no }
+    }
+
+    // The broken record is not read, so nothing of it is reported or kept.
+    func reset() throws {
+        try locked {
+            try write(State(askAgain: .all, resetAt: now()))
+            if FileManager.default.fileExists(atPath: corruptFile.path) {
+                try FileManager.default.removeItem(at: corruptFile)
+            }
+        }
+    }
+
+    // Allowing past runs for Progress lifts the level for past runs only.
+    func historyAllowed() throws {
+        try locked {
+            var state = try read()
+            guard state.askAgain == .all else { return }
+            state.askAgain = .readBack
+            try write(state)
+        }
+    }
+
+    func readBackAllowed() throws {
+        try locked {
+            var state = try read()
+            guard let level = state.askAgain, level != .no else { return }
+            state.askAgain = .no
+            try write(state)
+        }
+    }
+
     func handledIds() throws -> Set<String> {
         try locked { Set(try read().handled.keys) }
     }
@@ -53,13 +99,19 @@ final class RunImportStore {
         try locked { try read().handledBefore }
     }
 
+    func resetAt() throws -> Date? {
+        try locked { try read().resetAt }
+    }
+
     func deletionAnchor() throws -> Data? {
         try locked { try read().deletionAnchor }
     }
 
+    // A write that arrives after a reset, from a read begun before it, is dropped.
     func setDeletionAnchor(_ anchor: Data) throws {
         try locked {
             var state = try read()
+            guard state.askAgain != .all else { return }
             state.deletionAnchor = anchor
             try write(state)
         }
@@ -69,6 +121,7 @@ final class RunImportStore {
         let cutoff = now.addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
         try locked {
             var state = try read()
+            guard state.askAgain != .all else { return }
             state.handled.merge(ended) { _, new in new }
             state.handled = state.handled.filter { $0.value >= cutoff }
             try write(state)

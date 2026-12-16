@@ -408,7 +408,9 @@ _New look to come._
 - **Appearance:** theme, haptics.
 - **Data:** export is built (Export everything as JSON, Export runs as CSV, through the share
   sheet), and so is restore (Restore from a file, with a preview; also on the first setup step when
-  there is no plan). Delete is next.
+  there is no plan). The last row, Delete my data, opens a sheet that lists what is deleted and what
+  isn't, offers the export first and then deletes everything; without a plan it is on the first setup
+  step while data is still stored.
 - **About:** licence and source link.
 
 ## 6. On the watch (WorkoutKit)

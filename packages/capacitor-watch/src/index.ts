@@ -65,6 +65,9 @@ export interface RunImportPlugin {
   // Reads workouts, distance and heart rate; asks for no notifications
   requestHistoryAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
+  // Forgets everything about imported runs and treats Health as never asked, until one of the
+  // request methods is called again; also removes openRun's notifications
+  reset(): Promise<void>;
   // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
   // counts the workouts skipped this pass because their plan could not be read; unreadable lists
   // workouts whose plan is still unreadable a day after they ended, for the app to record without

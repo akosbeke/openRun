@@ -5,12 +5,10 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
-import { createWatchSync, saveSyncResult, watchErrorCode } from './sync';
+import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
 import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
-// Set while the watch still has to be emptied after turning off
-export const CLEAR_KEY = 'openrun.watch.clearPending';
 
 // Not now and the off switch turn off the whole loop: sending workouts and logging runs in the
 // plan; runs are still recorded when Progress has Health access; the off switch in Settings
@@ -95,11 +93,13 @@ export function useWatchSync(
   const apply = useCallback(
     async ({ supported, authorization, askReadBack }: Status) => {
       if (!supported) return fail('unsupported');
-      if (authorization === 'notDetermined') return show({ kind: 'needsPermission' });
+      // Asked also with the watch denied: runs are read back without it
+      if (authorization === 'notDetermined' || askReadBack) {
+        return show({ kind: 'needsPermission' });
+      }
       if (authorization === 'denied' || authorization === 'restricted') {
         return show({ kind: 'denied' });
       }
-      if (askReadBack) return show({ kind: 'needsPermission' });
       const { plans, indoor, skip, unit } = latest.current;
       // Turning off while the status call was in flight must not fill the watch again
       if (plans === undefined || isWatchOff()) return;
@@ -139,7 +139,9 @@ export function useWatchSync(
   );
 
   const check = useCallback(() => {
-    if (native && isWatchOff() && readWriteStorage.getItem(CLEAR_KEY) !== null) {
+    // Without a plan the watch is not filled, so a mark left by a delete is acted on too
+    const noPlan = latest.current.plans === undefined;
+    if (native && (isWatchOff() || noPlan) && readWriteStorage.getItem(CLEAR_KEY) !== null) {
       void clearWatch();
     }
     if (native && !isWatchOff()) {

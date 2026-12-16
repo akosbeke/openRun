@@ -5,8 +5,8 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
-import { SYNC_KEY } from './sync';
-import { CLEAR_KEY, OFF_KEY, useWatchSync } from './useWatchSync';
+import { CLEAR_KEY, SYNC_KEY } from './sync';
+import { OFF_KEY, useWatchSync } from './useWatchSync';
 
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),
@@ -112,6 +112,49 @@ describe('useWatchSync', () => {
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  // As after a delete of all data: the watch answer stays, Health is to be asked again
+  it.each(['denied', 'restricted'] as const)(
+    'still asks for run read-back with the watch permission %s',
+    async (a) => {
+      plugin.status.mockResolvedValue(status(a));
+      plugin.requestAuthorization.mockResolvedValue(status(a));
+      runImport.status.mockResolvedValue({ available: true, asked: false });
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+      await act(() => result.current.askPermission());
+      expect(runImport.requestAuthorization).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toEqual({ kind: 'denied' });
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not ask again at the next launch once run read-back was asked with the watch denied', async () => {
+    plugin.status.mockResolvedValue(status('denied'));
+    plugin.requestAuthorization.mockResolvedValue(status('denied'));
+    runImport.status.mockResolvedValue({ available: true, asked: false });
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    await act(() => first.result.current.askPermission());
+    first.unmount();
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
+  });
+
+  it('stays off at the next launch after Not now with the watch denied', async () => {
+    plugin.status.mockResolvedValue(status('denied'));
+    runImport.status.mockResolvedValue({ available: true, asked: false });
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    act(() => first.result.current.notNow());
+    first.unmount();
+
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
   });
 
   it('remembers Not now until the watch is turned on again', async () => {
@@ -373,5 +416,40 @@ describe('useWatchSync', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
+  });
+
+  describe('after a delete, with no plan', () => {
+    it('empties the watch once and drops the mark', async () => {
+      localStorage.setItem(CLEAR_KEY, '1');
+      renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+      expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [] });
+    });
+
+    it('keeps the mark when it fails and tries again on return', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      localStorage.setItem(CLEAR_KEY, '1');
+      plugin.replaceAll.mockRejectedValueOnce(new Error('watch unreachable'));
+      const { result } = renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+      expect(localStorage.getItem(CLEAR_KEY)).toBe('1');
+      expect(result.current.clearFailed).toBe(false);
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the watch alone without a mark', async () => {
+      renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(plugin.status).toHaveBeenCalled());
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+    });
+  });
+
+  it('with a plan and the watch on, a mark never sends an empty schedule', async () => {
+    localStorage.setItem(CLEAR_KEY, '1');
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    expect(emptyCalls()).toHaveLength(0);
   });
 });

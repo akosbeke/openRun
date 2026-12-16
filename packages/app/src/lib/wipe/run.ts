@@ -1,0 +1,76 @@
+import { Capacitor } from '@capacitor/core';
+import { flushStorage, holdStorage } from '../storage';
+import type { StorageHold } from '../storage';
+import { DELETED_FLAG, capacitorWipeDevice } from './device';
+import { errorName, type WipeDevice } from './launch';
+
+const OPENRUN_KEY = /^openrun\./;
+
+function logFailure(step: string, e: unknown): void {
+  console.error(`Could not delete the data (${step}): ${errorName(e)}`);
+}
+
+// One synchronous run after the keys are listed, so no other code sees or saves anything halfway
+function wipeWeb(): void {
+  const keys = Object.keys(localStorage).filter((key) => OPENRUN_KEY.test(key));
+  for (const key of keys) localStorage.removeItem(key);
+  try {
+    // Only so the next launch can say it is done
+    sessionStorage.setItem(DELETED_FLAG, '1');
+  } catch (e) {
+    logFailure('note', e);
+  }
+}
+
+// A missing marker reads as false, so one that cannot be read is there
+async function mayBeMarked(device: WipeDevice): Promise<boolean> {
+  try {
+    return await device.marked();
+  } catch (e) {
+    logFailure('marked', e);
+    return true;
+  }
+}
+
+async function markDevice(): Promise<void> {
+  const device = capacitorWipeDevice();
+  try {
+    await flushStorage();
+  } catch (e) {
+    // The files are deleted anyway
+    logFailure('flush', e);
+  }
+  try {
+    await device.mark();
+  } catch (e) {
+    // The write is not atomic: the whole marker may be there despite the error
+    try {
+      await device.unmark();
+    } catch (unmarkError) {
+      logFailure('unmark', unmarkError);
+      // Then the next launch decides, so this is not a failure that changed nothing
+      if (await mayBeMarked(device)) return logFailure('mark', e);
+    }
+    throw e;
+  }
+}
+
+// After 'deleted' the storage stays on hold, so the app must restart: iOS deletes at the next launch
+export async function runWipe(): Promise<'deleted' | 'failed'> {
+  let hold: StorageHold;
+  try {
+    hold = holdStorage();
+  } catch (e) {
+    logFailure('hold', e);
+    return 'failed';
+  }
+  try {
+    if (Capacitor.isNativePlatform()) await markDevice();
+    else wipeWeb();
+    return 'deleted';
+  } catch (e) {
+    logFailure('delete', e);
+    hold.release();
+    return 'failed';
+  }
+}

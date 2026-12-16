@@ -65,7 +65,7 @@ const runImport = vi.hoisted(() => ({
   historyRuns: vi.fn(),
   requestAuthorization: vi.fn(),
 }));
-const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: async () => {} }));
+const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: vi.fn(async () => {}) }));
 vi.mock('@openrun/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
@@ -548,6 +548,69 @@ describe('App', () => {
     render(<App />);
     await screen.findByRole('button', { name: /Train for a race/ });
     expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull();
+  });
+
+  it('offers the delete on the first setup step only when something is stored', async () => {
+    window.location.hash = '#/setup/kind';
+    const { unmount } = render(<App />);
+    await screen.findByRole('button', { name: 'Restore from a file' });
+    expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
+    unmount();
+    localStorage.setItem(PLAN_KEY, 'garbage');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<App />);
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete my data' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
+  });
+
+  it.each([
+    [false, 'done', 'Your data is deleted from this browser.'],
+    [true, 'done', 'Your data is deleted from this iPhone.'],
+    [
+      true,
+      'doneExceptWatch',
+      'Your data is deleted from this iPhone. Workouts may still be on your Watch. openRun will keep trying to remove them.',
+    ],
+  ] as const)(
+    'says on the first setup step what is deleted (native: %s, %s)',
+    async (on, wiped, text) => {
+      native.on = on;
+      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+      runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      appSettings.region.mockResolvedValue({ region: 'DE' });
+      render(<App wiped={wiped} />);
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
+    },
+  );
+
+  it('says the data is deleted before it says a plan cannot be read', async () => {
+    localStorage.setItem(PLAN_KEY, 'garbage');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<App wiped="done" />);
+    expect(await screen.findByText('Your data is deleted from this browser.')).toBeTruthy();
+    expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
+  });
+
+  it('shows only that a delete could not be finished, and starts nothing', async () => {
+    native.on = true;
+    storeFixture('benchmark');
+    window.location.hash = '#/setup/kind';
+    render(<App wiped="failed" />);
+    await act(async () => undefined);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      "Couldn't finish deleting your data. Reopen openRun to try again.",
+    );
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(window.location.hash).toBe('#/setup/kind');
+    for (const plugin of [watchPlugin, runImport, appSettings]) {
+      for (const method of Object.values(plugin)) expect(method).not.toHaveBeenCalled();
+    }
+    expect(importPass).not.toHaveBeenCalled();
   });
 
   it('redirects #/today to the kind step when no plan is stored', async () => {
@@ -2851,7 +2914,8 @@ describe('App Health history', () => {
     localStorage.setItem(OFF_KEY, '1');
     render(<App />);
     expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
-    expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
+    // Called by an effect, which can run after the heading shows
+    await waitFor(() => expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false }));
     expect(importPass).not.toHaveBeenCalled();
   });
 });
