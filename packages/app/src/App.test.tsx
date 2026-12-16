@@ -18,6 +18,7 @@ import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
+import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
@@ -685,6 +686,64 @@ describe('App', () => {
     expect(storedRequest()?.kind).toBe('recovery');
   });
 
+  describe('when the day changes with the app open', () => {
+    const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+    const comeBack = (at: string) => {
+      vi.setSystemTime(new Date(at));
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    };
+
+    it.each([
+      ['opened without a date', '', ''],
+      ['on the date of the day before', '#/today?date=2026-12-11', '#/today?date=2026-12-12'],
+    ])('Today %s moves to the new day, without a step in the history', async (_, from, to) => {
+      storeFixture('benchmark');
+      window.location.hash = from;
+      render(<App />);
+      await dateLabel('Friday 11 December');
+      const { length } = window.history;
+      comeBack('2026-12-12T07:00:00');
+      expect(heading()).toBe('Today');
+      expect(await dateLabel('Saturday 12 December')).toBeTruthy();
+      expect(window.location.hash).toBe(to);
+      expect(window.history.length).toBe(length);
+    });
+
+    it('a chosen day stays, and is named from the new day', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2026-12-13';
+      render(<App />);
+      await waitFor(() => expect(heading()).toBe('Sunday'));
+      comeBack('2026-12-12T07:00:00');
+      expect(heading()).toBe('Tomorrow');
+      expect(window.location.hash).toBe('#/today?date=2026-12-13');
+    });
+
+    it('another tab takes the new day along to Today', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/plan?date=2026-12-11';
+      render(<App />);
+      comeBack('2026-12-12T07:00:00');
+      expect(window.location.hash).toBe('#/plan?date=2026-12-12');
+      fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+      await waitFor(() => expect(heading()).toBe('Today'));
+    });
+
+    it('moves on at midnight while it stays open, and to the recovery after race day', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2027-01-24T23:59:00'));
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2027-01-24';
+      render(<App />);
+      expect(heading()).toBe('Today');
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(heading()).toBe('Today');
+      expect(window.location.hash).toBe('#/today?date=2027-01-25');
+      expect(storedRequest()?.kind).toBe('recovery');
+      expect(screen.queryByText(/^Outside this plan/)).toBeNull();
+    });
+  });
+
   it('the switch waits for the first import pass on native', async () => {
     vi.setSystemTime(AFTER_RACE);
     native.on = true;
@@ -835,6 +894,45 @@ describe('App', () => {
     fireEvent.click(within(preview).getByRole('button', { name: 'Change goal time' }));
     expect(screen.queryByRole('dialog', { name: 'Proposed change' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
+  });
+
+  it.each([
+    [
+      'another screen',
+      '#/plan?date=2026-12-11',
+      '#/today?date=2026-12-11',
+      ['Adjust', /^Not feeling 100%/, 'Preview change'],
+    ],
+    [
+      'another workout',
+      '#/workout/2026-12-26-run-1?date=2026-12-11',
+      '#/workout/2026-12-12-run-1?date=2026-12-11',
+      ['More', /^Friday/],
+    ],
+  ])('a notification that opens %s closes the change preview', async (_, from, to, presses) => {
+    storeFixture('benchmark');
+    window.location.hash = from;
+    render(<App />);
+    for (const name of presses) fireEvent.click(await screen.findByRole('button', { name }));
+    expect(screen.getByRole('dialog', { name: 'Proposed change' })).toBeTruthy();
+    act(() => goToHash(to));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Nor does it come back with the page it was made on
+    act(() => goToHash(from));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedChain().history).toHaveLength(0);
+  });
+
+  it('a notification that opens another screen closes the goal time sheet', async () => {
+    const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
+    saveChain(writeStorage, newChainState(withGoal));
+    render(<App />);
+    await dateLabel('Friday 11 December');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change goal time' }));
+    expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
+    act(() => goToHash('#/workout/2026-12-12-run-1'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a late ease back in without a goal time expects a slower race', async () => {
@@ -2878,6 +2976,7 @@ describe('App units', () => {
     ]);
     expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
     vi.setSystemTime(new Date('2026-11-25T12:00:00'));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await open(`#/workout/${cruise.id}?date=2026-11-25`);
     fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);

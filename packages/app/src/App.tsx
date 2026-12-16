@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -88,6 +88,7 @@ import {
 } from './lib/storage';
 import { UnitContext, deviceUnit, loadUnit, saveUnit } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
+import { useToday } from './lib/useToday';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import { Activity } from './screens/Activity';
@@ -260,6 +261,7 @@ export function App() {
     loadHrSetting(readStorage, localToday(new Date())),
   );
   const { route, date: routeDate, go } = useHashRoute();
+  const today = useToday();
   const healthBirthDate = useHealthBirthDate(
     route.name === 'run' || route.name === 'zones' || route.name === 'settings',
   );
@@ -483,6 +485,23 @@ export function App() {
     });
   }, []);
 
+  // A page on the day that was today moves to the new one; a day the runner chose stays. Before
+  // paint, so the old day is never shown as yesterday
+  const lastToday = useRef(today);
+  useLayoutEffect(() => {
+    if (routeDate !== undefined && routeDate === lastToday.current && routeDate !== today) {
+      go(route, today, { replace: true });
+    }
+    lastToday.current = today;
+  }, [route, routeDate, today, go]);
+
+  // A notification can open another page under a preview, which was made for the page before
+  const page = 'id' in route ? `${route.name}/${route.id}` : route.name;
+  useLayoutEffect(() => {
+    setPending(undefined);
+    setGoalTimeOpen(false);
+  }, [page]);
+
   // While runs are imported, the passes advance the chain as they end
   useEffect(() => {
     if (importing) return;
@@ -492,7 +511,7 @@ export function App() {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [importing]);
+  }, [importing, today]);
 
   // A plan that cannot be archived is not replaced
   const selectRequest = (next: Loaded) => {
@@ -535,7 +554,6 @@ export function App() {
 
   const { plan, history } = loadedPlan.current;
   const { request } = plan;
-  const today = localToday(new Date());
   const date = routeDate ?? defaultDate(plan, today);
   const newPlan = () => {
     saveDraft(writeStorage, requestToDraft(request));

@@ -47,6 +47,33 @@ test.describe('the day on Today', () => {
     await expect(page.getByRole('button', { name: 'Log run' })).toHaveCount(0);
   });
 
+  test('at midnight the open page moves to the new day, and Back does not see it', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    const day = isoDaysFromToday(20);
+    const next = isoDaysFromToday(21);
+    await page.clock.install({ time: new Date(`${day}T23:58:00`) });
+    await page.goto(`/#/today?date=${day}`);
+    await page.reload();
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('Today');
+    const entries = await page.evaluate(() => history.length);
+
+    await page.clock.runFor('03:00');
+    await expect(page).toHaveURL(new RegExp(`date=${next}$`));
+    await expect(title).toHaveText('Today');
+    const shown = page.getByRole('group', { name: 'Week' }).locator('[aria-pressed="true"]');
+    await expect(shown).toHaveAttribute('aria-current', 'date');
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+
+    // A day the runner chose stays
+    await page.goto(`/#/today?date=${isoDaysFromToday(24)}`);
+    await page.clock.runFor('24:00:00');
+    await expect(title).not.toHaveText('Today');
+    await expect(page).toHaveURL(new RegExp(`date=${isoDaysFromToday(24)}$`));
+  });
+
   test('a rest day in Plan opens on Today, and the Today button returns', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
