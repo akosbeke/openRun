@@ -1194,8 +1194,7 @@ describe('App', () => {
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       '#/today?date=2026-12-11',
     );
-    const tabs = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a');
-    expect([...tabs].filter((a) => a.hasAttribute('aria-current'))).toHaveLength(0);
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
   });
 
   it('walks a complete draft from kind to Create and lands on Today', async () => {
@@ -2369,6 +2368,7 @@ describe('fitness log', () => {
     expect(screen.getByRole('cell', { name: new RegExp(LABEL) })).toBeTruthy();
     await waitFor(() => expect(storedLog()).toHaveLength(2));
 
+    await open(() => screen.getByRole('link', { name: 'Activity' }), 'Activity');
     await openPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await openActivity();
@@ -2480,26 +2480,6 @@ describe('fitness log', () => {
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(storedLog()).toHaveLength(2);
     expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
-  });
-
-  it('shows the Records page under the Activity tab', () => {
-    storeFixture('benchmark');
-    window.location.hash = '#/records?date=2026-12-11';
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Records', level: 1 })).toBeTruthy();
-    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-  });
-
-  it('the Fitness page marks the Activity tab current', () => {
-    storeFixture('benchmark');
-    window.location.hash = '#/fitness?date=2026-12-11';
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Fitness', level: 1 })).toBeTruthy();
-    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
   });
 });
 
@@ -2980,6 +2960,144 @@ describe('App units', () => {
       render(<App />);
       screen.getByRole('button', { name: /Train for a race/ });
       expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+    });
+  });
+});
+
+describe('App tab bar and warnings', () => {
+  const bar = () => screen.queryByRole('navigation', { name: 'Main' });
+  const WORKOUT = '#/workout/2026-12-26-run-1?date=2026-12-11';
+
+  it.each(['#/today', '#/plan', '#/activity'])('shows the tab bar on %s', (hash) => {
+    storeFixture('benchmark');
+    window.location.hash = `${hash}?date=2026-12-11`;
+    render(<App />);
+    expect(bar()).not.toBeNull();
+  });
+
+  it('marks the open tab as the current page', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    const links = within(bar()!).getAllByRole('link');
+    expect(links.map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
+      ['Today', null],
+      ['Plan', null],
+      ['Activity', 'page'],
+    ]);
+  });
+
+  it.each([
+    ['a workout', WORKOUT],
+    ['a missing workout', '#/workout/nope?date=2026-12-11'],
+    ['Settings', '#/settings?date=2026-12-11'],
+    ['Fitness', '#/fitness?date=2026-12-11'],
+    ['Records', '#/records?date=2026-12-11'],
+    ['a run', '#/run/nope?date=2026-12-11'],
+    ['zones', '#/zones?date=2026-12-11'],
+    ['insights', '#/insights?date=2026-12-11'],
+    ['plans', '#/plans?date=2026-12-11'],
+    ['a past plan', '#/past/nope?date=2026-12-11'],
+    ['the next plan', '#/next?date=2026-12-11'],
+    ['a past workout', '#/past/nope/workout/nope?date=2026-12-11'],
+    ['setup', '#/setup/kind'],
+  ])('hides the tab bar on %s', (_name, hash) => {
+    storeFixture('benchmark');
+    window.location.hash = hash;
+    render(<App />);
+    expect(bar()).toBeNull();
+  });
+
+  it('gives the plan picker a way back to Plan', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plans?date=2026-12-11';
+    render(<App />);
+    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Plan' });
+    expect(back.getAttribute('href')).toBe('#/plan?date=2026-12-11');
+  });
+
+  describe('the five warnings', () => {
+    const UNSAVED =
+      "Couldn't save on this device. This change will be lost when you close the app.";
+    const LOG_UNSAVED =
+      "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
+    const RESULT_UNARCHIVED =
+      "Your result is saved on your plan but couldn't be added to Past plans.";
+    const LINED_DROPPED =
+      "Your lined-up plan couldn't be restored: Start date not a real calendar date.";
+    const warnings = () => screen.queryAllByRole('status').map((n) => n.textContent);
+    const silence = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    type Warning = { text: string; arrange: () => void; trigger?: () => void };
+    const unsaved: Warning = {
+      text: UNSAVED,
+      arrange: () => storeFixture('benchmark'),
+      trigger: () => act(() => writeErrorListeners.forEach((listener) => listener())),
+    };
+    const logUnsaved: Warning = {
+      text: LOG_UNSAVED,
+      arrange: () => {
+        storeFixture('benchmark');
+        silence();
+        const setItem = localStorage.setItem.bind(localStorage);
+        vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+          if (key === FITNESS_KEY) throw new DOMException('full', 'QuotaExceededError');
+          setItem(key, value);
+        });
+      },
+    };
+    const linedDropped: Warning = {
+      text: LINED_DROPPED,
+      arrange: () => {
+        silence();
+        const lined = { ...draftToRequest(completeDraft('next')), startDate: '2027-13-01' };
+        saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), lined });
+      },
+    };
+    const archiveFailed: Warning = {
+      text: ARCHIVE_FAILED_NOTICE,
+      arrange: () => {
+        vi.setSystemTime(AFTER_RACE);
+        storeFixture('benchmark');
+        fullArchive();
+      },
+    };
+
+    it.each([
+      ['the save warning', unsaved],
+      ['the fitness history warning', logUnsaved],
+      ['the lined-up plan warning', linedDropped],
+      ['the archive warning', archiveFailed],
+    ])('shows %s on Today and on a workout', async (_name, w) => {
+      w.arrange();
+      window.location.hash = '#/today?date=2026-12-11';
+      const { unmount } = render(<App />);
+      w.trigger?.();
+      await waitFor(() => expect(warnings()).toContain(w.text));
+      unmount();
+
+      window.location.hash = WORKOUT;
+      render(<App />);
+      w.trigger?.();
+      await waitFor(() => expect(warnings()).toContain(w.text));
+    });
+
+    it('shows the unarchived result warning on Today and on a workout', async () => {
+      vi.setSystemTime(AFTER_RACE);
+      const { recovery } = raceChain();
+      saveChain(writeStorage, newChainState(recovery));
+      window.location.hash = '#/today';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add your race result' }));
+      const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+      fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+      expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
+
+      const session = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+      window.location.hash = `#/workout/${session?.id}`;
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
     });
   });
 });

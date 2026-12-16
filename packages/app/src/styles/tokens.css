@@ -5,6 +5,8 @@
   --ink: #141416;
   --ink-2: #62626a;
   --line: #e3e3e0;
+  --bar: #ffffff;
+  --bar-active: #ecece9;
   --effort-1: #93a6b4;
   --effort-2: #5fa88a;
   --effort-3: #d4a93a;
@@ -56,6 +58,8 @@
   --ink: #ffffff;
   --ink-2: #a5a5ae;
   --line: #303036;
+  --bar: #28282d;
+  --bar-active: #48484f;
   --effort-1: #7f94a3;
   --effort-2: #6dbb9a;
   --effort-3: #e0b84e;
@@ -71,6 +75,10 @@
     --ink: #ffffff;
     --ink-2: #a5a5ae;
     --line: #303036;
+    --bar: #28282d;
+    --bar-active: #48484f;
+    --bar: #28282d;
+    --bar-active: #48484f;
     --effort-1: #7f94a3;
     --effort-2: #6dbb9a;
     --effort-3: #e0b84e;

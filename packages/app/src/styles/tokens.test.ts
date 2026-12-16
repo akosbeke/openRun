@@ -52,6 +52,18 @@ describe('colour tokens', () => {
     });
   });
 
+  describe.each([
+    ['light', light],
+    ['dark', dark],
+  ])('%s tab bar', (_, theme) => {
+    it.each([
+      ['--ink', '--bar-active'],
+      ['--ink-2', '--bar'],
+    ])('%s is readable on %s', (ink, ground) => {
+      expect(contrast(token(theme, ink), token(theme, ground))).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
   it.each([1, 2, 3, 4, 5])('text is readable on panel fill %i', (n) => {
     expect(contrast(token(light, '--on-fill'), token(light, `--fill-${n}`))).toBeGreaterThanOrEqual(
       4.5,

@@ -329,3 +329,49 @@ button.row {
   line-height: 22px;
   font-weight: 500;
 }
+
+/* Tab bar */
+
+:root {
+  --tabbar-height: 62px;
+}
+
+.tabbar {
+  position: fixed;
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 2 * var(--space-12));
+  max-width: 330px;
+  height: var(--tabbar-height);
+  display: flex;
+  padding: 5px;
+  border-radius: 31px;
+  background: color-mix(in srgb, var(--bar) 96%, transparent);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.28);
+}
+
+.tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 26px;
+  text-decoration: none;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.tabbar a[aria-current='page'] {
+  background: var(--bar-active);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tabbar a[aria-current='page'] .icon {
+  stroke-width: 2.2;
+}

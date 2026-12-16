@@ -40,7 +40,12 @@ a {
   min-height: 100vh;
   margin: 0 auto;
   padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--margin)
-    calc(var(--space-12) + var(--space-8));
+    calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+
+/* Clears the floating tab bar: its height, its gap to the edge and a little air */
+.shell-tabs {
+  padding-bottom: calc(var(--tabbar-height) + var(--space-6) + env(safe-area-inset-bottom));
 }
 
 .display {
@@ -74,35 +79,6 @@ a {
   font-size: 44px;
   line-height: 48px;
   font-weight: 500;
-}
-
-.tabbar {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 430px;
-  display: flex;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.tabbar a {
-  flex: 1;
-  padding: var(--space-4) 0;
-  text-align: center;
-  text-decoration: none;
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-.tabbar a[aria-current='page'] {
-  color: var(--ink);
-  box-shadow: inset 0 2px 0 var(--ink);
 }
 
 .stat {

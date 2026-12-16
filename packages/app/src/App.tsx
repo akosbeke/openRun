@@ -31,6 +31,7 @@ import { SetupExport } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
+import { AppNotices } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
 import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -138,25 +139,6 @@ function viewedId(route: Route): string | undefined {
       return route.plan;
     default:
       return undefined;
-  }
-}
-
-// The read-only plan views sit under the Plan tab, the Fitness and Records pages under Activity
-function activeTab(route: Route): 'today' | 'plan' | 'activity' | null {
-  switch (route.name) {
-    case 'today':
-    case 'plan':
-    case 'activity':
-      return route.name;
-    case 'fitness':
-    case 'records':
-      return 'activity';
-    case 'past':
-    case 'next':
-    case 'pastWorkout':
-      return 'plan';
-    default:
-      return null;
   }
 }
 
@@ -711,35 +693,23 @@ export function App() {
     return true;
   };
 
+  const notices = [
+    ...(unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
+    // The plan notice already covers a change whose plan was not saved
+    ...(logUnsaved && !(unsaved || writeFailed) ? [LOG_UNSAVED_NOTICE] : []),
+    ...(resultUnarchived === loadedPlan.currentId ? [RESULT_UNARCHIVED_NOTICE] : []),
+    ...(linedDropped === undefined
+      ? []
+      : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
+    ...(archiveFailed ? [ARCHIVE_FAILED_NOTICE] : []),
+  ];
+
+  const tabbed = route.name === 'today' || route.name === 'plan' || route.name === 'activity';
+
   return (
     <UnitContext.Provider value={unit}>
-      <main className="shell">
-        {(unsaved || writeFailed) && (
-          <p role="status" className="setup-notice">
-            {UNSAVED_NOTICE}
-          </p>
-        )}
-        {/* The plan notice already covers a change whose plan was not saved */}
-        {logUnsaved && !(unsaved || writeFailed) && (
-          <p role="status" className="setup-notice">
-            {LOG_UNSAVED_NOTICE}
-          </p>
-        )}
-        {resultUnarchived === loadedPlan.currentId && (
-          <p role="status" className="setup-notice">
-            {RESULT_UNARCHIVED_NOTICE}
-          </p>
-        )}
-        {linedDropped !== undefined && (
-          <p role="status" className="setup-notice">
-            {`Your lined-up plan couldn't be restored: ${linedDropped}`}
-          </p>
-        )}
-        {archiveFailed && (
-          <p role="status" className="setup-notice">
-            {ARCHIVE_FAILED_NOTICE}
-          </p>
-        )}
+      <main className={tabbed ? 'shell shell-tabs' : 'shell'}>
+        <AppNotices notices={notices} />
         {route.name === 'today' && (
           <Today
             plan={plan}
@@ -880,7 +850,12 @@ export function App() {
             version={__APP_VERSION__}
           />
         )}
-        {route.name === 'plans' && <Picker current={request} onSelect={pickPlan} />}
+        {route.name === 'plans' && (
+          <>
+            <BackLink href={toHash({ name: 'plan' }, date)} label="Plan" />
+            <Picker current={request} onSelect={pickPlan} />
+          </>
+        )}
         {route.name === 'workout' && (
           <Workout
             plan={plan}
@@ -913,7 +888,7 @@ export function App() {
           />
         )}
       </main>
-      {route.name !== 'setup' && <TabBar active={activeTab(route)} date={date} />}
+      {tabbed && <TabBar active={route.name} date={date} />}
       {watch.kind === 'needsPermission' && (
         <WatchPermissionSheet
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
