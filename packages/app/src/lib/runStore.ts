@@ -5,6 +5,8 @@ import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
 
 export const RUN_SUMMARIES_KEY = 'openrun.runSummaries'; // JSON array of run summaries
+// A copy of an unreadable list, kept when a restore replaces it
+export const RUNS_REJECTED_KEY = 'openrun.runSummaries.rejected';
 
 type Read = Pick<PlanStorage, 'getItem'>;
 

@@ -83,7 +83,7 @@ export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
 }
 
 // end: the day an open-ended base stopped because its follower took over
-function archived(
+export function archived(
   state: ChainState,
   outcome: ArchivedPlan['outcome'],
   now: Date,
