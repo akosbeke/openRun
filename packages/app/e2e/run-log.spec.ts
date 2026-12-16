@@ -29,7 +29,7 @@ test.describe('run log and pace check', () => {
     await logTreadmillRun(page, second, false);
 
     await page.goto(`/#/today?date=${second.date}`);
-    const card = page.locator('.pace-suggestion');
+    const card = page.getByRole('region', { name: 'Pace suggestion' });
     await expect(card).toContainText(
       /Your last sessions look easier than planned\. Update paces to VDOT \d+\.\d\?/,
     );
@@ -58,7 +58,7 @@ test.describe('run log and pace check', () => {
     );
 
     await page.goto(`/#/today?date=${second.date}`);
-    await expect(page.locator('.pace-suggestion')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Pace suggestion' })).toBeVisible();
     for (const run of [first, second]) {
       await page.goto(`/#/workout/${encodeURIComponent(run.id)}?date=${run.date}`);
       await expect(page.getByText('Done · treadmill · effort 4')).toBeVisible();

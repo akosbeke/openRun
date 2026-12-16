@@ -85,21 +85,22 @@ export async function createPlan(page: Page) {
 
 const RUN_SEARCH_DAYS = 14;
 
+// The panel of the day's run on Today, which opens its workout
+export const runPanel = (page: Page) =>
+  page.locator('a[href*="-run-"]').filter({ has: page.getByRole('heading', { level: 2 }) });
+
 // Today must show a run session: from the opening day, step forward past rest and strength days to the first run
 export async function expectToday(page: Page) {
   await expect(page).toHaveURL(/#\/today/);
-  const heading = page.getByRole('heading', { level: 1 });
-  const fullWorkout = page.getByRole('link', { name: 'Full workout' });
-  await expect(heading).toBeVisible();
-  for (let i = 0; i < RUN_SEARCH_DAYS && !(await fullWorkout.isVisible()); i++) {
+  const shownDay = page.getByRole('group', { name: 'Week' }).locator('[aria-pressed="true"]');
+  await expect(shownDay).toBeVisible();
+  for (let i = 0; i < RUN_SEARCH_DAYS && !(await runPanel(page).isVisible()); i++) {
     const url = page.url();
-    await page.getByRole('button', { name: 'Next day' }).click();
+    await shownDay.press('ArrowRight');
     await expect(page).not.toHaveURL(url);
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
   }
-  await expect(fullWorkout).toBeVisible();
-  await expect(heading).not.toHaveText(/^Rest\./);
-  await expect(heading).not.toHaveText('');
+  await expect(runPanel(page)).toBeVisible();
 }
 
 export async function chooseUnit(page: Page, unit: Unit) {
@@ -115,18 +116,18 @@ export async function chooseKind(page: Page, label: string, unit?: Unit) {
   await cont(page);
 }
 
-export async function raceStep(page: Page) {
+export async function raceStep(page: Page, name = 'Spring 10K') {
   await expectStep(page, 'race');
-  await page.getByLabel('Name').fill('Spring 10K');
+  await page.getByLabel('Name').fill(name);
   await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
   await page.getByRole('group', { name: 'Distance' }).getByRole('button', { name: '10K' }).click();
   await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
   await cont(page);
 }
 
-export async function createRacePlan(page: Page, unit?: Unit) {
+export async function createRacePlan(page: Page, unit?: Unit, name?: string) {
   await chooseKind(page, 'Train for a race', unit);
-  await raceStep(page);
+  await raceStep(page, name);
   await you(page);
   await week(page);
   await fitness(page, unit);

@@ -65,6 +65,10 @@ export function sessionSeconds(s: Session): number {
   }
 }
 
+// What the day is about: its race, else its run, else its strength. A week lists a day's run first
+export const mainSession = (sessions: readonly Session[]): Session | undefined =>
+  sessions.find((s) => s.kind === 'race' || s.kind === 'tuneUp') ?? sessions[0];
+
 // The scale is the longest session of the week, but at least an hour
 export function barHeight(seconds: number, longest: number): number {
   return Math.max(MIN_BAR, Math.round((seconds / Math.max(longest, MIN_SCALE_S)) * MAX_BAR));

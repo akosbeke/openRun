@@ -113,6 +113,20 @@
   background: var(--inset);
 }
 
+/* In a header or a row a button is only as wide as its text */
+.screen-header > .button,
+.row > .button {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-size: 15px;
+}
+
+.screen-header > .button {
+  background: var(--panel);
+}
+
 .button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -162,6 +176,11 @@
   font-size: 20px;
   line-height: 26px;
   font-weight: 650;
+}
+
+/* Its rows can all have nothing to show */
+.panel:empty {
+  display: none;
 }
 
 .row {
@@ -248,8 +267,21 @@ button.row {
   stroke-width: 2;
 }
 
+.row-check {
+  color: var(--effort-2);
+}
+
+.row-check .icon {
+  stroke-width: 2.4;
+}
+
 .notice {
   gap: 14px;
+}
+
+/* The app-wide warnings above the screen */
+.shell > .notice {
+  margin-bottom: 18px;
 }
 
 .notice-text {
@@ -302,6 +334,7 @@ button.row {
 }
 
 .hero-kicker .icon {
+  margin-left: auto;
   stroke-width: 2.4;
 }
 
@@ -311,7 +344,9 @@ button.row {
   gap: 6px;
 }
 
+/* The size stands on its own line */
 .hero-title {
+  white-space: pre-line;
   font-size: 50px;
   line-height: 50px;
   font-weight: 800;
@@ -327,6 +362,58 @@ button.row {
 .hero-sub {
   font-size: 16px;
   line-height: 22px;
+  font-weight: 500;
+}
+
+.effort-panel:not(.on-fill) {
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.effort-panel:not(.on-fill) :is(.hero-kicker, .hero-sub) {
+  color: var(--ink-2);
+}
+
+.fill-shape {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.fill-shape span {
+  flex: 1 1 0;
+  min-width: 2px;
+  background: var(--on-fill);
+  border-radius: 7px;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.figure-label {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.figure-value {
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.figure-value .measure-unit {
+  font-size: 14px;
   font-weight: 500;
 }
 

@@ -3,6 +3,8 @@ import { dismissMissedSuggestion, easeBackIn, missedSuggestion } from '@openrun/
 import type { IsoDate, Plan } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 
 export const MissedSuggestion: FC<{
   plan: Plan;
@@ -16,32 +18,28 @@ export const MissedSuggestion: FC<{
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
   return (
-    <section className="pace-suggestion">
-      <p className="body">
-        {fullWeek
-          ? 'You’ve missed a week of runs.'
-          : `You’ve missed ${missed} runs since ${formatDate(since, 'weekday')} ${formatDate(since, 'short')}.`}
-      </p>
-      <p className="body">Ease back in?</p>
-      <div className="pace-suggestion-actions">
-        <button
-          type="button"
-          className="pace-suggestion-review"
-          onClick={() => propose(easeBackIn(plan, today, pendingIds), 'Ease back in')}
-        >
-          Ease back in
-        </button>
-        <button type="button" className="today-link" onClick={() => goTo(since)}>
-          I ran them
-        </button>
-        <button
-          type="button"
-          className="today-link"
-          onClick={() => update(dismissMissedSuggestion(plan, today, pendingIds))}
-        >
-          Not now
-        </button>
-      </div>
-    </section>
+    <Notice
+      label="Missed runs"
+      text={
+        <>
+          <p>
+            {fullWeek
+              ? 'You’ve missed a week of runs.'
+              : `You’ve missed ${missed} runs since ${formatDate(since, 'weekday')} ${formatDate(since, 'short')}.`}
+          </p>
+          <p>Ease back in?</p>
+        </>
+      }
+    >
+      <Button onClick={() => propose(easeBackIn(plan, today, pendingIds), 'Ease back in')}>
+        Ease back in
+      </Button>
+      <Button kind="quiet" onClick={() => goTo(since)}>
+        I ran them
+      </Button>
+      <Button kind="quiet" onClick={() => update(dismissMissedSuggestion(plan, today, pendingIds))}>
+        Not now
+      </Button>
+    </Notice>
   );
 };

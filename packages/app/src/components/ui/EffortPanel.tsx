@@ -31,6 +31,7 @@ function useTitleFit(title: string) {
   return ref;
 }
 
+// effort left out: a panel in the neutral colour
 export function EffortPanel({
   effort,
   kicker,
@@ -41,8 +42,8 @@ export function EffortPanel({
   morph = false,
   children,
 }: {
-  effort: Effort;
-  kicker: string;
+  effort?: Effort;
+  kicker?: string;
   icon: IconName;
   title: string;
   sub?: string;
@@ -51,12 +52,13 @@ export function EffortPanel({
   children?: ReactNode;
 }) {
   const titleRef = useTitleFit(title);
-  const className = `effort-panel on-fill${morph ? ' session-panel' : ''}`;
-  const style = { background: `var(--fill-${effort})` };
+  const filled = effort !== undefined;
+  const className = `effort-panel${filled ? ' on-fill' : ''}${morph ? ' session-panel' : ''}`;
+  const style = filled ? { background: `var(--fill-${effort})` } : undefined;
   const content = (
     <>
       <div className="hero-kicker">
-        <span>{kicker}</span>
+        {kicker !== undefined && <span>{kicker}</span>}
         <Icon name={icon} />
       </div>
       <div className="hero-text">

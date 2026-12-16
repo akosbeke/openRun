@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, runPanel } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -49,7 +49,7 @@ test.describe('navigation', () => {
   test('a workout opened from Today goes back to the same date', async ({ page }) => {
     await createRacePlan(page);
     const today = hash(page);
-    await page.getByRole('link', { name: 'Full workout' }).click();
+    await runPanel(page).click();
     await expect(page).toHaveURL(/#\/workout\//);
     await expect(backLink(page)).toHaveText('Back');
     await backLink(page).click();
@@ -161,7 +161,7 @@ test.describe('navigation', () => {
 
   test('after browser Forward, Back names the tab the page now follows', async ({ page }) => {
     await createRacePlan(page);
-    await page.getByRole('link', { name: 'Full workout' }).click();
+    await runPanel(page).click();
     await expect(page).toHaveURL(/#\/workout\//);
     await page.goBack();
     await expect(page).toHaveURL(/#\/today/);

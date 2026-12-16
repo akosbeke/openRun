@@ -57,7 +57,7 @@ export const PHASE_NAMES: Record<PhaseName, string> = {
   recovery: 'Recovery',
 };
 
-const STRENGTH_WORDS = {
+export const STRENGTH_WORDS = {
   lower: 'lower body',
   upper: 'upper body',
   full: 'full body',

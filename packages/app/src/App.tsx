@@ -590,6 +590,8 @@ export function App() {
       chain.raceId !== undefined && setArchivedResult(readWriteStorage, chain.raceId, result);
     setResultUnarchived(saved && !archived ? chain.currentId : undefined);
   };
+  // After the race the stored result is of the plan before this one
+  const goalResult = request.kind === 'race' ? loadedPlan.raceResult : undefined;
   const goal =
     loadedPlan.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
       ? { onPick: setUpNext, onDismiss: () => store(dismissGoal(currentChain())) }
@@ -717,9 +719,14 @@ export function App() {
             date={date}
             today={today}
             go={go}
+            runs={runs}
             pendingIds={pendingIds}
+            pendingTreadmill={pendingTreadmill}
+            indoor={indoor}
+            goalResult={goalResult}
             propose={propose}
             update={update}
+            saveLog={saveLog}
             watch={watch}
             onTurnOn={turnOn}
             importSettled={importSettled}
@@ -873,7 +880,7 @@ export function App() {
             watch={watch}
             onTurnOn={turnOn}
             onRaceResult={request.kind === 'race' ? saveRaceResult : undefined}
-            raceResult={request.kind === 'race' ? loadedPlan.raceResult : undefined}
+            raceResult={goalResult}
           />
         )}
         {route.name === 'setup' && (

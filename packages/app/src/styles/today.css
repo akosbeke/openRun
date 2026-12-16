@@ -1,10 +1,58 @@
+/* The panels stand 16 from the edge, the header's text 20 */
+.shell:has(> .today) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* The next run, under a rest day */
+
+.next-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 18px 22px;
+  text-decoration: none;
+  border-radius: 28px;
+}
+
+.next-run-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.next-run-day {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.next-run-name {
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.next-run .icon {
+  stroke-width: 2.4;
+}
+
 /* The week: three pages side by side, the shown one in the middle */
 
 .week {
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0 calc(-1 * var(--space-1));
 }
 
 .week-pages {
@@ -127,7 +175,7 @@
 /* In the page's margin, and only where the days stay 44 wide, also beside a scrollbar */
 @media (hover: hover) and (min-width: 420px) {
   .week {
-    margin: 0 -16px;
+    margin: 0 -12px;
   }
 
   .week-step {

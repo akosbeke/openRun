@@ -13,7 +13,7 @@ import type {
 } from '@openrun/engine';
 import { logFor, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
-import { LogSheet } from '../components/LogSheet';
+import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceSummary } from '../components/RaceSummary';
@@ -23,6 +23,7 @@ import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
 import { WorkoutShape } from '../components/WorkoutShape';
+import { Panel } from '../components/ui/Panel';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { formatDate, formatLog, formatRaceTime } from '../lib/format';
@@ -176,10 +177,7 @@ function Log({
           plan={plan}
           run={run}
           today={today}
-          initialWhere={pending || mode === 'treadmill' ? 'treadmill' : 'outdoors'}
-          {...(pending?.effort !== undefined && { initialEffort: pending.effort })}
-          {...(pending?.workoutId !== undefined &&
-            runIds.includes(pending.workoutId) && { runId: pending.workoutId })}
+          {...logStart(mode === 'treadmill', pending, runIds)}
           onSave={update}
           onClose={() => setOpen(false)}
         />
@@ -234,7 +232,9 @@ function RunPage({
         <StepList session={run} mode={mode} />
       </section>
       {!readOnly && !logFor(plan, run.id) && (
-        <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
+        <Panel>
+          <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
+        </Panel>
       )}
       <Why texts={allWhy(run, unit)} />
       <Log

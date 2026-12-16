@@ -8,6 +8,8 @@ import {
 import type { IsoDate, Plan } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 
 const LABEL = 'Update paces from training';
 
@@ -38,27 +40,14 @@ export const PaceSuggestion: FC<{
   const feel = suggestion.direction === 'up' ? 'easier' : 'harder';
   const text = `Your last sessions look ${feel} than planned. Update paces to VDOT ${suggestion.toVdot.toFixed(1)}?`;
   return (
-    <section className="pace-suggestion">
-      <p className="body">{text}</p>
-      <div className="pace-suggestion-actions">
-        <button
-          type="button"
-          className="pace-suggestion-review"
-          onClick={() => propose(proposal, LABEL)}
-        >
-          Review
-        </button>
-        <button
-          type="button"
-          className="today-link"
-          onClick={() => update(dismissPaceSuggestion(plan, today))}
-        >
-          Not now
-        </button>
-        <a className="today-link" href={toHash({ name: 'insights' }, date)}>
-          Why
-        </a>
-      </div>
-    </section>
+    <Notice label="Pace suggestion" text={text}>
+      <Button onClick={() => propose(proposal, LABEL)}>Review</Button>
+      <Button kind="quiet" onClick={() => update(dismissPaceSuggestion(plan, today))}>
+        Not now
+      </Button>
+      <Button kind="quiet" href={toHash({ name: 'insights' }, date)}>
+        Why
+      </Button>
+    </Notice>
   );
 };

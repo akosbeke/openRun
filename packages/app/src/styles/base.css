@@ -214,35 +214,6 @@ a {
   color: var(--effort-5);
 }
 
-.today {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.today-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.today-header-links {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.today-settings {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-right: calc(-1 * var(--space-3));
-  color: var(--ink);
-}
-
-.today-plans,
 .plan-plans {
   font-size: 13px;
   line-height: 16px;
@@ -264,49 +235,6 @@ button.plan-plans {
   cursor: pointer;
 }
 
-.datecontrol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.datecontrol button,
-.datecontrol input {
-  padding: var(--space-1) var(--space-2);
-  font: inherit;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.today-day {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding-top: var(--space-2);
-}
-
-.today-day .display {
-  letter-spacing: -0.02em;
-}
-
-.today-headline {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.today-purpose {
-  font-size: 17px;
-  line-height: 25px;
-  color: var(--ink-2);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -316,18 +244,6 @@ button.plan-plans {
 
 .stats-stacked {
   grid-template-columns: 1fr;
-}
-
-.today-why {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.today-strength {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .today-link {
@@ -341,35 +257,6 @@ button.plan-plans {
   text-underline-offset: 3px;
   background: none;
   border: 0;
-  cursor: pointer;
-}
-
-.pace-suggestion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-}
-
-.pace-suggestion-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.pace-suggestion-review {
-  height: 40px;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--paper);
-  background: var(--ink);
-  border: 0;
-  border-radius: var(--radius-s);
   cursor: pointer;
 }
 

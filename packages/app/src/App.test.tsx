@@ -16,7 +16,7 @@ import runFixture from './test/fixtures/run.json';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
-import { headline } from './lib/session';
+import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
@@ -168,7 +168,7 @@ describe('App', () => {
   it('does not call the watch plugin on the web', async () => {
     storeFixture('benchmark');
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(watchPlugin.status).not.toHaveBeenCalled();
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
@@ -449,7 +449,7 @@ describe('App', () => {
   it('opens on today when today is inside the plan', async () => {
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
   });
 
   it('keeps the date when switching tabs', async () => {
@@ -468,7 +468,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     expect(storedRequest()).toEqual(fixture('marathon315').request);
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     window.location.hash = '#/plans';
     const row = await screen.findByRole('button', { name: /Marathon, 3:15/ });
     expect(row.getAttribute('aria-current')).toBe('true');
@@ -486,7 +486,7 @@ describe('App', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(warn).toHaveBeenCalledOnce();
   });
 
@@ -608,7 +608,7 @@ describe('App', () => {
       }),
     );
     render(<App />);
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(after.request);
   });
 
@@ -637,7 +637,7 @@ describe('App', () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Mon 25 Jan 2027')).toBeTruthy();
+    expect(await dateLabel('Monday 25 January')).toBeTruthy();
     expect(storedRequest()?.kind).toBe('recovery');
     const { entries } = loadArchive(localStorage);
     expect(entries.map((e) => [e.plan.request.kind, e.outcome])).toEqual([['race', 'completed']]);
@@ -646,7 +646,7 @@ describe('App', () => {
   it('switches to the recovery when the app comes back after race day', async () => {
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
     vi.setSystemTime(AFTER_RACE);
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(storedRequest()?.kind).toBe('recovery');
@@ -791,7 +791,7 @@ describe('App', () => {
     const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
     saveChain(writeStorage, newChainState(withGoal));
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(
@@ -807,7 +807,7 @@ describe('App', () => {
   it('a late ease back in without a goal time expects a slower race', async () => {
     storeFixture('benchmark');
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(
@@ -845,7 +845,7 @@ describe('App', () => {
         }),
     );
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     await waitFor(() => expect(importPass).toHaveBeenCalledOnce());
     expect(screen.queryByText('Ease back in?')).toBeNull();
     release();
@@ -1182,7 +1182,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/today?date=abc';
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
   });
 
   it('says a session is not in the plan, with an impossible date replaced by the default', () => {
@@ -1213,7 +1213,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
@@ -1240,7 +1240,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     const { entries } = loadArchive(localStorage);
@@ -1380,8 +1380,8 @@ describe('App', () => {
     });
     expect(
       await screen.findByRole('heading', {
-        level: 1,
-        name: headline(run, stored.plan.request, 'km'),
+        level: 2,
+        name: `${run.name}\n${sessionSize(run, 'km')}`,
       }),
     ).toBeTruthy();
   });
@@ -1438,6 +1438,10 @@ describe('App', () => {
     };
     expect(onRace.raceResult).toEqual(result);
     expect(onRace.next?.plan.request.fitness.results).toContainEqual(result);
+    act(() => {
+      window.location.hash = `#/today?date=${race.date}`;
+    });
+    expect(await screen.findByRole('button', { name: /^Sunday 24 January.*, done$/ })).toBeTruthy();
     unmount();
 
     vi.setSystemTime(AFTER_RACE);
@@ -2014,6 +2018,30 @@ describe('App run screen', () => {
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
     expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', repKph: speeds });
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+  });
+
+  it('logs the speeds from Today and links and completes the recorded run', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+      }),
+    );
+    window.location.hash = '#/today?date=2026-11-26';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+    const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
+    await waitFor(() =>
+      expect(storedRun()?.planned?.reps).toMatchObject(speeds.map((kph) => ({ kph }))),
+    );
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', effort: 7 });
   });
 
   it('writes the unit of speeds typed in mph into the run’s snapshot', async () => {

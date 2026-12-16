@@ -184,6 +184,8 @@ export function formatDateRange(start: IsoDate, end: IsoDate): string {
     : `${first}–${last}`;
 }
 
+export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 export const SKIP_WORDS: Record<SkipReason, string> = {
   ill: 'ill',
   injured: 'injured',

@@ -53,10 +53,14 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
           plan={plan}
           date={date}
           today={date}
+          runs={[]}
           pendingIds={[]}
+          pendingTreadmill={[]}
+          indoor={[]}
           go={go}
           propose={vi.fn()}
           update={vi.fn()}
+          saveLog={vi.fn()}
           watch={{ kind: 'idle' }}
           onTurnOn={vi.fn()}
           importSettled

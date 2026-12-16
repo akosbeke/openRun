@@ -31,6 +31,7 @@ describe('WatchStatus', () => {
   it('says the run is on the watch when it was sent', () => {
     show(synced({ at: AT, sessionIds: [inWindow.id] }));
     expect(screen.getByText('On your Apple Watch')).toBeTruthy();
+    expect(document.querySelector('.row-check')).toBeTruthy();
   });
 
   it('says a run beyond the window goes to the watch in the week before', () => {

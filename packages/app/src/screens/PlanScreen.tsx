@@ -176,17 +176,20 @@ function SessionRow({
   );
 }
 
-// until: the plan's last day, when its follower takes over within the week
+// until: the plan's last day, when its follower takes over within the week; restLinks: rest days
+// open on Today, which shows only the current plan
 function WeekSection({
   week,
   plan,
   href,
   until,
+  restLinks,
 }: {
   week: Week;
   plan: Plan;
   href: SessionHref;
   until: IsoDate | undefined;
+  restLinks: boolean;
 }) {
   const unit = useUnit();
   const total =
@@ -222,8 +225,20 @@ function WeekSection({
             const sessions = week.sessions.filter((s) => s.date === day);
             if (sessions.length === 0) {
               return (
-                <li key={day} className="plan-row plan-rest">
-                  <span className="plan-weekday">{weekday}</span>
+                <li key={day}>
+                  {restLinks ? (
+                    <a
+                      className="plan-row plan-rest"
+                      href={toHash({ name: 'today' }, day)}
+                      aria-label={`${formatDate(day, 'full')}, rest`}
+                    >
+                      <span className="plan-weekday">{weekday}</span>
+                    </a>
+                  ) : (
+                    <div className="plan-row plan-rest">
+                      <span className="plan-weekday">{weekday}</span>
+                    </div>
+                  )}
                 </li>
               );
             }
@@ -471,7 +486,14 @@ export const PlanScreen: FC<
   );
   const weeks = (shown: Plan, href: SessionHref, until?: IsoDate) =>
     shown.weeks.map((week) => (
-      <WeekSection key={week.index} week={week} plan={shown} href={href} until={until} />
+      <WeekSection
+        key={week.index}
+        week={week}
+        plan={shown}
+        href={href}
+        until={until}
+        restLinks={!readOnly}
+      />
     ));
   if (readOnly) {
     return (

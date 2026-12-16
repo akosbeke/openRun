@@ -7,7 +7,7 @@ test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
-    const rows = page.locator('a.plan-row');
+    const rows = page.locator('a.plan-row[href*="/workout/"]');
     await expect(rows.first()).toBeVisible();
     const found = await rows.evaluateAll((els) =>
       els.map((el) => ({

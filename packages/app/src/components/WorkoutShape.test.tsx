@@ -77,4 +77,21 @@ describe('WorkoutShape', () => {
     render(<WorkoutShape bars="strength" size="micro" />);
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Strength session');
   });
+
+  it('on a filled panel draws dark bars that get taller and stronger with effort', () => {
+    render(<WorkoutShape bars={bars} size="panel" tone="onFill" />);
+    const shape = screen.getByRole('img', { name: 'Effort shape: easy, hard, recovery' });
+    const drawn = [...shape.children] as HTMLElement[];
+    expect(drawn).toHaveLength(bars.length);
+    expect(drawn.map((b) => Number(b.style.flexGrow))).toEqual(bars.map((b) => b.weight));
+    const [easy, hard, rest] = drawn.map((b) => ({
+      height: parseFloat(b.style.height),
+      opacity: Number(b.style.opacity),
+    }));
+    if (!easy || !hard || !rest) throw new Error('expected three bars');
+    expect([rest.height, easy.height, hard.height]).toEqual([16, 32, 80]);
+    expect(rest.opacity).toBeLessThan(easy.opacity);
+    expect(easy.opacity).toBeLessThan(hard.opacity);
+    expect(hard.opacity).toBe(1);
+  });
 });

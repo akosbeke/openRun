@@ -25,7 +25,7 @@ test.describe('change running days', () => {
       page
         .locator('.plan-week')
         .nth(3)
-        .locator('a.plan-row')
+        .locator('a.plan-row[href*="/workout/"]')
         .filter({ has: page.locator('.plan-weekday', { hasText: new RegExp(`^${weekday}$`) }) });
     await expect(run('Wed')).toHaveCount(1);
     await expect(run('Thu')).toHaveCount(0);
