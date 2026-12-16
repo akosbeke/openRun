@@ -332,10 +332,6 @@ button.row {
 
 /* Tab bar */
 
-:root {
-  --tabbar-height: 62px;
-}
-
 .tabbar {
   position: fixed;
   bottom: calc(var(--space-2) + env(safe-area-inset-bottom));

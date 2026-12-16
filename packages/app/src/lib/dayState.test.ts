@@ -175,6 +175,12 @@ describe('restLine', () => {
     expect(restLine('2020-01-02', ctx('2020-01-02'))).toBe('Nothing planned today.');
   });
 
+  it('says nothing planned for a past day, even after a hard one', () => {
+    const p = logged(plan, hardRun, 'done');
+    const day = addDays(hardRun.date, 1);
+    expect(restLine(day, ctx(addDays(day, 1), { plan: p }))).toBe('Nothing planned.');
+  });
+
   it('says nothing planned for a day after today', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
@@ -187,7 +193,7 @@ describe('dayLabel', () => {
     const p = logged(plan, run, 'done');
     const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km');
     expect(label).toBe(
-      `${formatDate(run.date, 'long')}, ${run.name} ${sessionSize(run, 'km')}, done`,
+      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done`,
     );
   });
 
@@ -201,13 +207,13 @@ describe('dayLabel', () => {
       'km',
     );
     expect(label).toBe(
-      `${formatDate(run.date, 'long')}, ${run.name} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
+      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
     );
   });
 
   it('says rest for a day with no session', () => {
     expect(dayLabel('2020-01-02', [], ctx('2020-01-02'), 'km')).toBe(
-      `${formatDate('2020-01-02', 'long')}, rest`,
+      `${formatDate('2020-01-02', 'full')}, rest`,
     );
   });
 

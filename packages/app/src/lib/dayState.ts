@@ -91,11 +91,11 @@ export function dayLabel(
           const word = STATE_WORDS[sessionState(s, ctx)];
           return [`${name} ${size}`, word].filter(Boolean).join(', ');
         });
-  return [formatDate(date, 'long'), ...parts].join(', ');
+  return [formatDate(date, 'full'), ...parts].join(', ');
 }
 
 export function restLine(date: IsoDate, ctx: DayContext): string {
-  if (date > ctx.today) return 'Nothing planned.';
+  if (date !== ctx.today) return 'Nothing planned.';
   const hard = sessionsOn(ctx.plan, addDays(date, -1)).some(
     (s) =>
       s.kind === 'race' ||

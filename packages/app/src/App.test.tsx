@@ -2979,7 +2979,9 @@ describe('App tab bar and warnings', () => {
     storeFixture('benchmark');
     window.location.hash = '#/activity?date=2026-12-11';
     render(<App />);
-    const links = within(bar()!).getAllByRole('link');
+    const main = bar();
+    if (main === null) throw new Error('no tab bar');
+    const links = within(main).getAllByRole('link');
     expect(links.map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
       ['Today', null],
       ['Plan', null],

@@ -43,6 +43,7 @@
 
 :root {
   color-scheme: light dark;
+  --tabbar-height: 62px;
 }
 
 :root[data-theme='light'] {
@@ -75,8 +76,6 @@
     --ink: #ffffff;
     --ink-2: #a5a5ae;
     --line: #303036;
-    --bar: #28282d;
-    --bar-active: #48484f;
     --bar: #28282d;
     --bar-active: #48484f;
     --effort-1: #7f94a3;
