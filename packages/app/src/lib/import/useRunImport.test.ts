@@ -198,6 +198,38 @@ describe('useRunImport', () => {
     expect(plugin.markHandled).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['acknowledges the runs once a plan refused before is saved', true],
+    ['keeps the runs unhandled while a plan refused before is refused again', false],
+  ])('%s, though the next pass changes nothing', async (_name, kept) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const save = vi.fn(() => kept).mockReturnValueOnce(false);
+    const { rerender } = renderHook((props) => useRunImport({ ...props, save, ...runs }), {
+      initialProps: { plan, enabled: true },
+    });
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+
+    // The app shows the plan it could not save, and the runs are already logged in it
+    rerender({ plan: imported, enabled: true });
+    importPass.mockResolvedValue(result({ moved: [] }));
+    await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(imported, undefined, []);
+    expect(plugin.markHandled).toHaveBeenCalledTimes(kept ? 1 : 0);
+    if (!kept) return;
+    expect(save.mock.invocationCallOrder[1]).toBeLessThan(
+      plugin.markHandled.mock.invocationCallOrder[0] ?? 0,
+    );
+
+    // Saved now, so a pass that changes nothing saves nothing
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(3));
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves the runs unhandled until the saved plan is on disk', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     flushStorage.mockResolvedValueOnce(undefined).mockRejectedValue(new Error('disk full'));

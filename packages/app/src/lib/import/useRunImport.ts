@@ -98,6 +98,10 @@ export function useRunImport({
   // Records saved by passes the app may not have re-rendered with yet
   const recorded = useRef(new Set<string>());
 
+  // True while the app holds plans its last save did not keep. A later pass finds their runs already
+  // logged, so it must save them even when it changes nothing
+  const unsaved = useRef(false);
+
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
   const again = useRef(false);
@@ -162,8 +166,14 @@ export function useRunImport({
       throw new Error('The import state was not saved');
     }
     await flushStorage([IMPORT_KEY]);
-    if (result.plan !== start.plan || result.next !== undefined || result.moved.length > 0) {
+    if (
+      unsaved.current ||
+      result.plan !== start.plan ||
+      result.next !== undefined ||
+      result.moved.length > 0
+    ) {
       const kept = saveRef.current(result.plan, result.next, result.moved);
+      unsaved.current = !kept;
       current.current = { plan: result.plan, next: result.next ?? start.next };
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
