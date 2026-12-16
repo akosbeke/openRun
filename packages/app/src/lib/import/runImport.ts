@@ -8,6 +8,7 @@ import {
   countsForPaceCheck,
   deepEqual,
   importRun,
+  isInstant,
   logFor,
   logSession,
   paceCheck,
@@ -33,7 +34,7 @@ import type {
   Notice,
   RunImportPlugin,
 } from '@openrun/capacitor-watch';
-import { findSession, isInstant, localToday } from '../dates';
+import { findSession, localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { shapeBars } from '../session';

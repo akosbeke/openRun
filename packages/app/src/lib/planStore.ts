@@ -5,12 +5,12 @@ import {
   undoPlan,
   checkChain,
   checkPlan,
+  isInstant,
   isOpenEndedBase,
   readableLog,
   validateRequest,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
-import { isInstant } from './dates';
 import { generateFromJson } from './planSource';
 import { invalidMessage } from './setup/errors';
 

@@ -25,6 +25,11 @@ export function parseIsoDate(s: string): number {
   return day;
 }
 
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+// An ISO 8601 date and time with its zone. Date.parse alone also takes free text
+export const isInstant = (s: string): boolean => INSTANT.test(s) && !Number.isNaN(Date.parse(s));
+
 export function toIsoDate(days: number): IsoDate {
   return new Date(days * MS_PER_DAY).toISOString().slice(0, 10);
 }

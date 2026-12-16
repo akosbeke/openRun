@@ -71,8 +71,8 @@ function rowOf(
   return line([
     text(run.id),
     run.date,
-    run.start,
-    run.end,
+    text(run.start),
+    text(run.end),
     text(run.source.app),
     run.location,
     run.distanceM,

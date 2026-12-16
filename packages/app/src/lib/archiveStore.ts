@@ -1,4 +1,4 @@
-import { cutPlanAt } from '@openrun/engine';
+import { cutPlanAt, isInstant } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import {
   describeError,
@@ -9,7 +9,7 @@ import {
   usableHistory,
 } from './planStore';
 import type { HistoryEntry, PlanStorage } from './planStore';
-import { isInstant, isValidIsoDate } from './dates';
+import { isValidIsoDate } from './dates';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;

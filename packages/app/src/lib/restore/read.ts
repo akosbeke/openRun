@@ -1,7 +1,12 @@
-import { InvalidRequestError, checkRunRecord, checkRunSummary, summarize } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  checkRunRecord,
+  checkRunSummary,
+  isInstant,
+  summarize,
+} from '@openrun/engine';
 import type { IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
-import { isInstant } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect';
 import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
