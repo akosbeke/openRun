@@ -10,9 +10,8 @@ struct CapacitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
+            CapacitorView(interfaceStyle: theme.interfaceStyle)
                 .ignoresSafeArea()
-                .preferredColorScheme(theme.colorScheme)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

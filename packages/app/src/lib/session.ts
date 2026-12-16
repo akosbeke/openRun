@@ -13,6 +13,7 @@ import type {
   ShapeBar,
   Step,
   StrengthItem,
+  StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
 import {
@@ -57,13 +58,14 @@ export const PHASE_NAMES: Record<PhaseName, string> = {
   recovery: 'Recovery',
 };
 
-const STRENGTH_WORDS = {
+export const STRENGTH_WORDS = {
   lower: 'lower body',
   upper: 'upper body',
   full: 'full body',
   core: 'core',
 } as const;
 
+const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 const FALLBACK_PACE = 420;
 const OPEN_STEP_S = 300;
 
@@ -126,28 +128,6 @@ export function strengthItemText(item: StrengthItem): string {
   return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
-export function headline(s: Session, request: PlanRequest, unit: DistanceUnit): string {
-  switch (s.kind) {
-    case 'run':
-      return `${s.name}, ${sessionSize(s, unit)}.`;
-    case 'race':
-    case 'tuneUp':
-      return `${sessionName(s, request, unit)}, ${formatDistance(s.distanceM, unit)}.`;
-    case 'strength':
-      return `Strength, ${STRENGTH_WORDS[s.type]}.`;
-  }
-}
-
-export function mainPaceText(s: RunSession, mode: Mode, unit: DistanceUnit): string | undefined {
-  let main: Step | undefined;
-  for (const step of s.blocks.flatMap((b) => b.steps)) {
-    if (!main || step.target.effort > main.target.effort) main = step;
-  }
-  if (main?.target.pace || main?.target.paceCeiling !== undefined)
-    return stepTarget(main, mode, unit);
-  return undefined;
-}
-
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
 
 export function purposeText(s: Session, unit: DistanceUnit): string | undefined {
@@ -180,6 +160,36 @@ export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] 
     Array.from({ length: b.repeat }, () => b.steps.map(bar)).flat(),
   );
   return [...(s.warmup ? [bar(s.warmup)] : []), ...main, ...(s.cooldown ? [bar(s.cooldown)] : [])];
+}
+
+// How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
+// it spends the most time at, so a few strides don't make an easy run hard. Walks and jogs between
+// easy running don't make it a recovery run, however long they are
+export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
+  if (s.kind !== 'run' || s.quality) return s.effort;
+  const bars = shapeBars(s, profile);
+  const share = (effort: Effort) =>
+    bars.reduce((sum, b) => (b.effort === effort ? sum + b.weight : sum), 0);
+  const most = EFFORTS.reduce((top, effort) => (share(effort) > share(top) ? effort : top));
+  return most === 1 && share(2) > 0 ? 2 : most;
+}
+
+// The pace of the part that gives the day its effort; of several such steps, the longest
+export function mainPaceText(
+  s: RunSession,
+  profile: Profile,
+  mode: Mode,
+  unit: DistanceUnit,
+): string | undefined {
+  const effort = dayEffort(s, profile);
+  let main: Step | undefined;
+  for (const step of [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown]) {
+    if (step?.target.effort !== effort) continue;
+    if (!main || stepDurationS(step, profile) > stepDurationS(main, profile)) main = step;
+  }
+  if (main?.target.pace || main?.target.paceCeiling !== undefined)
+    return stepTarget(main, mode, unit);
+  return undefined;
 }
 
 const RACE_BARS: readonly ShapeBar[] = [{ weight: 1, effort: 5, rest: false }];

@@ -9,6 +9,8 @@ import { sessionName } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { AwaySheet } from './AwaySheet';
 import { EaseSheet } from './EaseSheet';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 
 export const SkipSuggestion: FC<{
   plan: Plan;
@@ -25,23 +27,23 @@ export const SkipSuggestion: FC<{
   const close = () => setOpen(false);
   const away = suggestion.kind === 'away';
   return (
-    <section className="pace-suggestion">
-      <p className="body">
-        {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionName(session, plan.request, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
-      </p>
-      <p className="body">{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
-      <div className="pace-suggestion-actions">
-        <button type="button" className="pace-suggestion-review" onClick={() => setOpen(true)}>
-          {away ? 'Take days off' : 'Ease off'}
-        </button>
-        <button
-          type="button"
-          className="today-link"
-          onClick={() => update(dismissSkipSuggestion(plan, today))}
-        >
+    <>
+      <Notice
+        label="Skipped run"
+        text={
+          <>
+            <p>
+              {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionName(session, plan.request, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
+            </p>
+            <p>{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
+          </>
+        }
+      >
+        <Button onClick={() => setOpen(true)}>{away ? 'Take days off' : 'Ease off'}</Button>
+        <Button kind="quiet" onClick={() => update(dismissSkipSuggestion(plan, today))}>
           Not now
-        </button>
-      </div>
+        </Button>
+      </Notice>
       {open && suggestion.kind === 'away' && (
         <AwaySheet
           plan={plan}
@@ -62,6 +64,6 @@ export const SkipSuggestion: FC<{
           onClose={close}
         />
       )}
-    </section>
+    </>
   );
 };

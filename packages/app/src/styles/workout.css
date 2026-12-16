@@ -1,0 +1,146 @@
+/* The hero reaches the edges and the top; the panels under it stand 16 from the edge, as on Today */
+.shell:has(> .workout-page) {
+  padding-top: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.workout-page,
+.workout-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.workout-body {
+  padding: 0 16px;
+}
+
+.effort-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: var(--hero-top) 22px 24px;
+  border-radius: 0 0 36px 36px;
+  --hero-top: max(var(--space-6), calc(var(--space-2) + env(safe-area-inset-top)));
+}
+
+/* Keeps the clock readable: the text of the hero scrolls under it. As wide as that text, so it stays
+   clear of the round corners; its margins take it out of the column */
+.effort-hero.on-fill::before {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex: none;
+  height: env(safe-area-inset-top);
+  margin: calc(-1 * var(--hero-top)) 0 calc(var(--hero-top) - env(safe-area-inset-top) - 18px);
+  pointer-events: none;
+  content: '';
+  background: inherit;
+}
+
+.effort-hero .icon-button {
+  background: var(--inset);
+}
+
+.effort-hero.on-fill .icon-button {
+  background: rgb(21 7 3 / 0.14);
+}
+
+/* Steps */
+
+.step-section + .step-section,
+.step-block + .step-block {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.step-times {
+  padding-top: var(--space-1);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.step-tick {
+  position: relative;
+  flex: none;
+  width: 8px;
+  margin-right: var(--space-1);
+  border-radius: 4px;
+}
+
+.step-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.step-name h2 {
+  display: inline;
+  font: inherit;
+}
+
+.step-goal {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.step-goal .measure-unit {
+  font-size: inherit;
+}
+
+.step-target {
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-2);
+}
+
+/* Reasons and the strength checklist */
+
+.workout-texts,
+.checklist {
+  display: flex;
+  flex-direction: column;
+  font-size: 16px;
+  line-height: 23px;
+}
+
+.workout-texts {
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+
+.checklist {
+  gap: var(--space-3);
+}
+
+.checklist li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.checklist li::before {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  content: '';
+  border: 2px solid var(--ink-2);
+  border-radius: 5px;
+}

@@ -16,9 +16,40 @@ import { sessionName } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 
+type Movable = RunSession | StrengthSession;
+
+// By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
+function weekOf(plan: Plan, session: Movable): Plan['weeks'][number] {
+  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
+  if (!week) throw new Error(`No week holds session ${session.id}`);
+  return week;
+}
+
+// The days a session can move to. Same range as the engine (week start to Sunday, before the race,
+// up to until), not in the past, not a tune-up day, and for a run not a day whose logged run would
+// have to swap away
+export function moveDays(plan: Plan, session: Movable, today: IsoDate, until?: IsoDate): IsoDate[] {
+  const week = weekOf(plan, session);
+  const monday = addDays(weekEnd(week), -6);
+  const race = week.sessions.find((s) => s.kind === 'race');
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter(
+    (date) =>
+      date !== session.date &&
+      !week.sessions.some(
+        (s) =>
+          s.date === date &&
+          (s.kind === 'tuneUp' || (session.kind === 'run' && logFor(plan, s.id) !== undefined)),
+      ) &&
+      date >= today &&
+      date >= week.startDate &&
+      (until === undefined || date <= until) &&
+      (race === undefined || date < race.date),
+  );
+}
+
 export const MoveSheet: FC<{
   plan: Plan;
-  session: RunSession | StrengthSession;
+  session: Movable;
   today: IsoDate;
   // The plan's last day in its chain, as when a lined-up plan takes over mid-week
   until?: IsoDate;
@@ -28,24 +59,9 @@ export const MoveSheet: FC<{
 }> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
   const unit = useUnit();
   const [error, setError] = useState<string>();
-  // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
-  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
-  if (!week) throw new Error(`No week holds session ${session.id}`);
+  const week = weekOf(plan, session);
   const monday = addDays(weekEnd(week), -6);
-  const race = week.sessions.find((s) => s.kind === 'race');
-  // Same range as the engine (week start to Sunday, before the race, up to until), not in the past,
-  // not a tune-up day, and for a run not a day whose logged run would have to swap away
-  const movable = (date: IsoDate) =>
-    date !== session.date &&
-    !week.sessions.some(
-      (s) =>
-        s.date === date &&
-        (s.kind === 'tuneUp' || (session.kind === 'run' && logFor(plan, s.id) !== undefined)),
-    ) &&
-    date >= today &&
-    date >= week.startDate &&
-    (until === undefined || date <= until) &&
-    (race === undefined || date < race.date);
+  const days = moveDays(plan, session, today, until);
 
   const move = (toDate: IsoDate) => {
     try {
@@ -84,7 +100,7 @@ export const MoveSheet: FC<{
               <button
                 type="button"
                 className="adjust-option"
-                disabled={!movable(date)}
+                disabled={!days.includes(date)}
                 onClick={() => move(date)}
               >
                 <span className="adjust-option-title">

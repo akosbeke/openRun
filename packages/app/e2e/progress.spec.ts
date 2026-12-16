@@ -75,10 +75,7 @@ test.describe('Progress', () => {
 
     await page.getByRole('link', { name: 'All records' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
-    await expect(tabs.getByRole('link', { name: 'Activity' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(tabs).toBeHidden();
     await page.getByRole('main').getByRole('link', { name: 'Activity' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
     await expect(period.getByRole('button', { name: 'All time' })).toHaveAttribute(

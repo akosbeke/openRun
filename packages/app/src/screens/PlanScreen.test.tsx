@@ -196,6 +196,13 @@ describe('PlanScreen', () => {
     expect(friday?.textContent).toBe('Fri');
   });
 
+  it('opens a rest day of the current plan on Today', () => {
+    show(benchmark, '2026-11-23');
+    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
+    const rest = within(week1).getByRole('link', { name: 'Friday 27 November, rest' });
+    expect(rest.getAttribute('href')).toBe('#/today?date=2026-11-27');
+  });
+
   it('ends a mid-week lead-in week on its Sunday and marks week 1 from its Monday', () => {
     const request = FIXTURES.find((f) => f.id === 'marathon315')?.request;
     if (!request) throw new Error('no marathon fixture');
@@ -600,6 +607,7 @@ describe('PlanScreen chain', () => {
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toContain(
       toHash({ name: 'pastWorkout', plan: 'a1', id: first.id }, '2027-03-01'),
     );
+    expect(screen.queryByRole('link', { name: /, rest$/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Fitness today/ })).toBeNull();
   });
 });

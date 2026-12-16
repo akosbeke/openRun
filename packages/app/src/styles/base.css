@@ -40,7 +40,12 @@ a {
   min-height: 100vh;
   margin: 0 auto;
   padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--margin)
-    calc(var(--space-12) + var(--space-8));
+    calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+
+/* Clears the floating tab bar: its height, its gap to the edge and a little air */
+.shell-tabs {
+  padding-bottom: calc(var(--tabbar-height) + var(--space-6) + env(safe-area-inset-bottom));
 }
 
 .display {
@@ -65,45 +70,15 @@ a {
   font-size: 13px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
 .num-xl {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 44px;
   line-height: 48px;
   font-weight: 500;
-}
-
-.tabbar {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 430px;
-  display: flex;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.tabbar a {
-  flex: 1;
-  padding: var(--space-4) 0;
-  text-align: center;
-  text-decoration: none;
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-.tabbar a[aria-current='page'] {
-  color: var(--ink);
-  box-shadow: inset 0 2px 0 var(--ink);
 }
 
 .stat {
@@ -133,33 +108,13 @@ a {
 
 .measure-num {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 .measure-unit {
   font-family: var(--font-text);
   font-size: 0.75em;
   color: var(--ink-2);
-}
-
-.checklist {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.checklist li {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.checklist li::before {
-  content: '';
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
-  border: 1px solid var(--ink);
-  border-radius: 3px;
 }
 
 .picker {
@@ -206,7 +161,7 @@ a {
 .picker-json {
   width: 100%;
   padding: var(--space-3);
-  font-family: var(--font-num);
+  font-family: ui-monospace, 'SF Mono', monospace;
   font-size: 13px;
   line-height: 18px;
   color: var(--ink);
@@ -238,35 +193,6 @@ a {
   color: var(--effort-5);
 }
 
-.today {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.today-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.today-header-links {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.today-settings {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-right: calc(-1 * var(--space-3));
-  color: var(--ink);
-}
-
-.today-plans,
 .plan-plans {
   font-size: 13px;
   line-height: 16px;
@@ -288,113 +214,6 @@ button.plan-plans {
   cursor: pointer;
 }
 
-.datecontrol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.datecontrol button,
-.datecontrol input {
-  padding: var(--space-1) var(--space-2);
-  font: inherit;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.weekstrip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--line);
-}
-
-.weekstrip-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: var(--space-1) 0;
-  font: inherit;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.weekstrip-day[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--surface);
-  border-color: var(--line);
-}
-
-.weekstrip-weekday {
-  font-size: 11px;
-  line-height: 14px;
-}
-
-.weekstrip-number {
-  padding: 0 2px;
-  font-family: var(--font-num);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 500;
-  border-bottom: 2px solid transparent;
-}
-
-.weekstrip-day[aria-current='date'] .weekstrip-number {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-
-.weekstrip-shapes {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 0 2px;
-}
-
-.weekstrip-empty {
-  height: 12px;
-  border-bottom: 1px dashed var(--line);
-}
-
-.weekstrip-mark {
-  display: block;
-}
-
-.today-day {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding-top: var(--space-2);
-}
-
-.today-day .display {
-  letter-spacing: -0.02em;
-}
-
-.today-headline {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.today-purpose {
-  font-size: 17px;
-  line-height: 25px;
-  color: var(--ink-2);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -404,18 +223,6 @@ button.plan-plans {
 
 .stats-stacked {
   grid-template-columns: 1fr;
-}
-
-.today-why {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.today-strength {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .today-link {
@@ -429,35 +236,6 @@ button.plan-plans {
   text-underline-offset: 3px;
   background: none;
   border: 0;
-  cursor: pointer;
-}
-
-.pace-suggestion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-}
-
-.pace-suggestion-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.pace-suggestion-review {
-  height: 40px;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--paper);
-  background: var(--ink);
-  border: 0;
-  border-radius: var(--radius-s);
   cursor: pointer;
 }
 
@@ -508,6 +286,7 @@ button.plan-plans {
 .pace-chart-date,
 .pace-chart-effort {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   fill: var(--ink-3);
 }
@@ -580,6 +359,7 @@ button.plan-plans {
 .timeline-weeks button {
   padding: var(--space-1) 0;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--ink-2);
   background: none;
@@ -641,6 +421,7 @@ a.plan-row:hover {
 
 .plan-weekday {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -666,6 +447,7 @@ a.plan-row:hover {
 
 .plan-size {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   color: var(--ink-2);
 }
@@ -743,6 +525,7 @@ a.past-row:hover {
 
 .history-date {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   color: var(--ink-2);
 }
@@ -792,6 +575,7 @@ a.past-row:hover {
 
 .plan-table td {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   text-align: right;
 }
@@ -846,132 +630,6 @@ a.past-row:hover {
 .workout-back::before {
   content: '‹' / '';
   font-size: 22px;
-}
-
-.workout-steps-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.segmented {
-  display: flex;
-  overflow: hidden;
-  border: 1px solid var(--ink);
-  border-radius: var(--radius-s);
-}
-
-.segmented button {
-  height: 36px;
-  padding: 0 14px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.segmented button[aria-pressed='true'] {
-  color: var(--paper);
-  background: var(--ink);
-}
-
-.steplist {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.step-title {
-  padding-bottom: 6px;
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 600;
-}
-
-.step-rows {
-  flex: 1;
-  min-width: 0;
-}
-
-.step-section > .step-rows,
-.step-repeat {
-  border-top: 1px solid var(--line);
-}
-
-.step-section:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 48px;
-}
-
-.step + .step {
-  border-top: 1px solid var(--line);
-}
-
-.step-tick {
-  position: relative;
-  flex: none;
-  width: 4px;
-  border-radius: 2px;
-}
-
-.step-name {
-  flex: 1;
-  font-size: 16px;
-}
-
-.step-target {
-  font-family: var(--font-num);
-}
-
-.step-target {
-  font-size: 14px;
-  color: var(--ink-2);
-  text-align: right;
-}
-
-.step-repeat {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.step-repeat-count {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  margin: var(--space-2) 0;
-  font-family: var(--font-num);
-  font-size: 16px;
-  font-weight: 500;
-  border-right: 2px solid var(--ink);
-}
-
-.workout-why {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.workout-why ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.workout-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
 .activity {
@@ -1035,6 +693,7 @@ a.past-row:hover {
 
 .activity-num {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
 
@@ -1079,6 +738,7 @@ a.past-row:hover {
 
 .history-card-count {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--ink-2);
 }
@@ -1134,6 +794,7 @@ a.past-row:hover {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
 
@@ -1218,6 +879,7 @@ a.past-row:hover {
   padding: 0;
   list-style: none;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--ink-2);
 }
@@ -1265,6 +927,7 @@ a.past-row:hover {
 
 .zones-max-value {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 34px;
   line-height: 40px;
   font-weight: 500;
@@ -1295,7 +958,7 @@ a.past-row:hover {
 }
 
 .zones-step button:disabled {
-  color: var(--ink-3);
+  opacity: 0.4;
   cursor: default;
 }
 
@@ -1342,6 +1005,7 @@ a.past-row:hover {
 
 .zones-range {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   color: var(--ink-2);
 }
@@ -1350,6 +1014,7 @@ a.past-row:hover {
   width: 56px;
   height: 36px;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 15px;
   font-weight: 500;
   text-align: center;
@@ -1419,6 +1084,7 @@ a.past-row:hover {
 .fitness-time-value {
   margin: 0;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 16px;
   font-weight: 500;
 }
@@ -1477,6 +1143,7 @@ a.past-row:hover {
 
 .fitness-chart-text {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 .fitness-log {
@@ -1512,6 +1179,7 @@ a.past-row:hover {
   width: 22%;
   text-align: right;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
@@ -1552,6 +1220,7 @@ a.past-row:hover {
 
 .records-time {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
@@ -1677,6 +1346,7 @@ td.records-none {
 
 .volume-stat-value {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
   line-height: 28px;
   font-weight: 500;
@@ -1712,6 +1382,7 @@ td.records-none {
 .volume-value {
   text-align: center;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--ink-2);
 }
@@ -1724,6 +1395,7 @@ td.records-none {
 .volume-labels {
   display: grid;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--ink-2);
 }
@@ -1802,36 +1474,10 @@ td.records-none {
   color: var(--ink-2);
 }
 
-.segmented label {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 12px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.segmented input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.segmented label:has(input:checked) {
-  color: var(--paper);
-  background: var(--ink);
-}
-
-.segmented label:has(input:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: -4px;
-}
-
 .settings-footer {
   margin: var(--space-6) 0 0;
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--ink-2);
   text-align: center;

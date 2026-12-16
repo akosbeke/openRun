@@ -17,6 +17,7 @@ import type {
   SkipReason,
 } from '@openrun/engine';
 import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/format';
+import type { PendingTreadmill } from '../lib/import/importState';
 import { invalidMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
@@ -63,18 +64,36 @@ const FIELD_MESSAGES: Record<string, string> = {
   'entry.skipReason': 'Pick a reason for skipping.',
 };
 
-export const LogSheet: FC<{
-  plan: Plan;
-  run: RunSession;
-  today: IsoDate;
+type LogStart = {
   initialWhere: Where;
   // The Watch rating of a treadmill run waiting for its speeds
   initialEffort?: number;
   // The Watch run this log was recorded from.
   runId?: string;
-  onSave: (plan: Plan) => void;
-  onClose: () => void;
-}> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
+};
+
+// What the log of a run opens with. pending: the run waits for its treadmill speeds; runIds: the
+// stored run records, as a log links only to a run that was kept
+export const logStart = (
+  treadmill: boolean,
+  pending: PendingTreadmill | undefined,
+  runIds: readonly string[],
+): LogStart => ({
+  initialWhere: pending || treadmill ? 'treadmill' : 'outdoors',
+  ...(pending?.effort !== undefined && { initialEffort: pending.effort }),
+  ...(pending?.workoutId !== undefined &&
+    runIds.includes(pending.workoutId) && { runId: pending.workoutId }),
+});
+
+export const LogSheet: FC<
+  LogStart & {
+    plan: Plan;
+    run: RunSession;
+    today: IsoDate;
+    onSave: (plan: Plan) => void;
+    onClose: () => void;
+  }
+> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
   const unit = useUnit();
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;

@@ -1,14 +1,17 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
 import type { Proposal, Reason } from '@openrun/engine';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { sessionRowText } from '../lib/session';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
-import { Sheet } from './Sheet';
+
+const tapHaptic = vi.hoisted(() => vi.fn());
+vi.mock('../lib/haptics', () => ({ tapHaptic }));
+afterEach(() => tapHaptic.mockReset());
 
 const { benchmark } = fixturePlans;
 
@@ -179,6 +182,7 @@ describe('ChangePreview', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(onApply).toHaveBeenCalledOnce();
+    expect(tapHaptic).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();
@@ -190,44 +194,6 @@ describe('ChangePreview', () => {
     expect(screen.getByRole('dialog', { name: 'Proposed change' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCancel).toHaveBeenCalledOnce();
-  });
-});
-
-describe('Sheet', () => {
-  const open = (onClose = vi.fn()) =>
-    render(
-      <Sheet title="Adjust" onClose={onClose}>
-        <button type="button">Inside</button>
-      </Sheet>,
-    );
-
-  it('is a modal dialog named by its title that takes focus', () => {
-    open();
-    const dialog = screen.getByRole('dialog', { name: 'Adjust' });
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.contains(document.activeElement)).toBe(true);
-  });
-
-  it('Escape and a backdrop click close it, a click inside does not', () => {
-    const onClose = vi.fn();
-    open(onClose);
-    fireEvent.click(screen.getByRole('button', { name: 'Inside' }));
-    expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledOnce();
-    const backdrop = screen.getByRole('dialog').parentElement;
-    if (!backdrop) throw new Error('expected a backdrop');
-    fireEvent.click(backdrop);
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it('gives focus back when it closes', () => {
-    render(<button type="button">Opener</button>);
-    const opener = screen.getByRole('button', { name: 'Opener' });
-    opener.focus();
-    const { unmount } = open();
-    unmount();
-    expect(document.activeElement).toBe(opener);
   });
 });
 

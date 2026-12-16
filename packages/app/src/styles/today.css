@@ -1,0 +1,189 @@
+/* The panels stand 16 from the edge, the header's text 20 */
+.shell:has(> .today) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* The next run, under a rest day */
+
+.next-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 18px 22px;
+  text-decoration: none;
+  border-radius: 28px;
+}
+
+.next-run-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.next-run-day {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.next-run-name {
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.next-run .icon {
+  stroke-width: 2.4;
+}
+
+/* The week: three pages side by side, the shown one in the middle */
+
+.week {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.week-pages {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.week-page {
+  display: flex;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* A run bar of 56 over a strength bar of 10, then the number: the same height every week */
+.week-day {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  height: 104px;
+  padding: 2px var(--space-1);
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-l);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.week-day:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.week-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  color: var(--on-fill);
+  background: var(--bar-colour);
+  border-radius: 9px;
+}
+
+.week-bar .icon {
+  stroke-width: 3;
+}
+
+.week-bar-dim {
+  opacity: 0.4;
+}
+
+.week-bar-outline {
+  background: none;
+  border: 2px solid var(--bar-colour);
+}
+
+.week-bar-strength {
+  height: 10px;
+}
+
+.week-rest {
+  flex: none;
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  border-radius: 3px;
+}
+
+.week-number {
+  flex: none;
+  width: 28px;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  line-height: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: 12px;
+}
+
+.week-day[aria-current='date'] .week-number {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.week-day[aria-pressed='true'] .week-number {
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.week .icon-button {
+  background: var(--inset);
+}
+
+/* In the page's margin, and only where the days stay 44 wide, also beside a scrollbar */
+@media (hover: hover) and (min-width: 420px) {
+  .week {
+    margin: 0 -12px;
+  }
+
+  .week .icon-button {
+    background: none;
+  }
+}
+
+/* Elsewhere a keyboard or VoiceOver still reaches the buttons */
+@media not ((hover: hover) and (min-width: 420px)) {
+  .week .icon-button {
+    position: absolute;
+    z-index: 1;
+  }
+
+  .week .icon-button:last-child {
+    right: 0;
+  }
+
+  .week .icon-button:not(:focus) {
+    clip-path: inset(50%);
+  }
+}

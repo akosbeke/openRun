@@ -34,7 +34,7 @@ const inHalfMiles = (miles: number) => Math.abs(miles * 2 - Math.round(miles * 2
 
 async function expectMilesOnly(page: Page, unit: 'mi' | 'mph') {
   const body = page.locator('body');
-  await expect(body).toContainText(new RegExp(`\\b${unit}\\b`));
+  await expect.poll(() => body.innerText()).toMatch(new RegExp(`\\b${unit}\\b`));
   expect(await body.innerText()).not.toMatch(/\bkm\b/);
 }
 

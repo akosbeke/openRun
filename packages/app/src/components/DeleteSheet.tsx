@@ -27,7 +27,7 @@ export const DeleteSheet: FC<{
 }) => {
   const busy = deleting || exporting;
   return (
-    <Sheet title={TITLE} onClose={busy ? () => undefined : onCancel}>
+    <Sheet title={TITLE} onClose={busy ? undefined : onCancel}>
       <div className="race-time">
         <div className="adjust-head">
           <h2 className="adjust-title">{TITLE}</h2>

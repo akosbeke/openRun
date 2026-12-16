@@ -1,0 +1,218 @@
+import { isChangingPage } from './pageTransition';
+import { parseHash } from './route';
+import type { Route } from './route';
+
+export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
+
+// Kept in history.state; from: the hash before a push
+export interface Entry {
+  index: number;
+  from?: string;
+}
+
+// The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
+// the app moves from the last page to this one
+export interface Place extends Entry {
+  hash: string;
+  nav: NavKind;
+  animated: boolean;
+  scrollY?: number;
+}
+
+export const isTab = (route: Route): boolean =>
+  route.name === 'today' || route.name === 'plan' || route.name === 'activity';
+
+export function navKind(
+  from: { route: Route; index: number },
+  to: { route: Route; index: number | undefined },
+): NavKind {
+  if (to.index === undefined || to.index > from.index) return 'push';
+  if (to.index < from.index) return 'pop';
+  return isTab(from.route) && isTab(to.route) && from.route.name !== to.route.name
+    ? 'tab'
+    : 'replace';
+}
+
+export function scrollAfter(
+  nav: NavKind,
+  sameScreen: boolean,
+  remembered: number | undefined,
+): number | undefined {
+  if (nav === 'pop') return remembered ?? 0;
+  return nav === 'replace' && sameScreen ? undefined : 0;
+}
+
+const GROW_LIMIT_MS = 2000;
+const SCROLL_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+// Scrolls to y, and again as the page grows, since a page can open short while its data loads. Ends
+// once there, when the runner takes over, or after a while. Returns a function that ends it
+export function scrollToPlace(y: number): () => void {
+  window.scrollTo(0, y);
+  const there = () => Math.abs(window.scrollY - y) <= 1;
+  if (there() || typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(() => {
+    window.scrollTo(0, y);
+    if (there()) end();
+  });
+  const timer = window.setTimeout(end, GROW_LIMIT_MS);
+  function end() {
+    observer.disconnect();
+    window.clearTimeout(timer);
+    for (const type of SCROLL_INPUTS) window.removeEventListener(type, end);
+  }
+  for (const type of SCROLL_INPUTS) window.addEventListener(type, end, { passive: true });
+  observer.observe(document.body);
+  return end;
+}
+
+const PLACE_NAMES: Partial<Record<Route['name'], string>> = {
+  today: 'Today',
+  plan: 'Plan',
+  activity: 'Activity',
+  records: 'Records',
+  fitness: 'Fitness',
+  settings: 'Settings',
+  run: 'Run',
+  workout: 'Workout',
+  pastWorkout: 'Workout',
+  past: 'Past plan',
+};
+
+// undefined for a screen Back does not name
+export const placeName = (route: Route): string | undefined => PLACE_NAMES[route.name];
+
+function readEntry(): Entry | undefined {
+  const state: unknown = window.history.state;
+  if (typeof state !== 'object' || state === null) return undefined;
+  if (!('index' in state) || typeof state.index !== 'number') return undefined;
+  return 'from' in state && typeof state.from === 'string'
+    ? { index: state.index, from: state.from }
+    : { index: state.index };
+}
+
+// The hash this page was pushed from
+export const cameFromHash = (): string | undefined => readEntry()?.from;
+
+let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
+let onChange: ((place: Place) => void) | undefined;
+// True from goBack until the app has gone back
+let goingBack = false;
+const scrolls = new Map<number, number>();
+
+const ownEntry = (): Entry =>
+  here.from === undefined ? { index: here.index } : { index: here.index, from: here.from };
+// The app opens without a hash, which no link can point to
+const nextEntry = (): Entry => ({ index: here.index + 1, from: here.hash || '#/' });
+
+const stamp = (entry: Entry) => window.history.replaceState(entry, '');
+
+// A change by the app between two screens. Setup is left at once, as the plan it made has replaced
+// its answers by then
+const isAnimated = (nav: NavKind, from: Route, to: Route): boolean =>
+  from.name !== to.name && from.name !== 'setup' && (nav !== 'replace' || goingBack);
+
+// Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
+// which the system has animated already
+function arrive(bySystem = false) {
+  const { hash } = window.location;
+  let entry = readEntry();
+  const from = parseHash(here.hash).route;
+  const to = parseHash(hash).route;
+  const nav = navKind({ route: from, index: here.index }, { route: to, index: entry?.index });
+  const next = nextEntry();
+  // The browser made this entry, or went Forward to it from a page replaced since
+  if (entry === undefined || (entry.index === next.index && entry.from !== next.from)) {
+    stamp(next);
+    entry = next;
+  }
+  // A page that never came on screen would have opened at its own scroll
+  scrolls.set(here.index, (isChangingPage() ? here.scrollY : undefined) ?? window.scrollY);
+  const scrollY = scrollAfter(nav, from.name === to.name, scrolls.get(entry.index));
+  const animated = !bySystem && isAnimated(nav, from, to);
+  goingBack = false;
+  here = { ...entry, hash, nav, animated, ...(scrollY !== undefined && { scrollY }) };
+  onChange?.(here);
+}
+
+// Fires for links, Back and Forward; one change can fire both popstate and hashchange
+function onBrowserChange() {
+  const entry = readEntry();
+  if (window.location.hash === here.hash) {
+    if (entry?.index === here.index) return;
+    // A link to the open page replaced its entry
+    if (entry === undefined) {
+      stamp(ownEntry());
+      return;
+    }
+  }
+  // A link makes an entry without a state
+  arrive(entry !== undefined && !goingBack);
+}
+
+export function pushHash(hash: string) {
+  if (hash === window.location.hash) return;
+  window.history.pushState(nextEntry(), '', hash);
+  arrive();
+}
+
+export function replaceHash(hash: string) {
+  if (hash === window.location.hash) return;
+  window.history.replaceState(ownEntry(), '', hash);
+  arrive();
+}
+
+const staysOnTabs = (hash: string): boolean =>
+  isTab(parseHash(here.hash).route) && isTab(parseHash(hash).route);
+
+// Tabs and dates leave no trail in the history
+export function goToHash(hash: string) {
+  if (staysOnTabs(hash)) replaceHash(hash);
+  else pushHash(hash);
+}
+
+// Goes to the page this one was opened from, or to parent with nothing before it. The browser goes
+// back later, and the old page stays a moment longer, so a double click would go back twice
+export function goBack(parent: string) {
+  if (goingBack || isChangingPage()) return;
+  goingBack = true;
+  if (cameFromHash() === undefined) replaceHash(parent);
+  else window.history.back();
+}
+
+export const isPlainClick = (
+  e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
+): boolean => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+function onClick(e: MouseEvent) {
+  if (e.defaultPrevented || !isPlainClick(e) || !(e.target instanceof Element)) return;
+  const hash = e.target.closest('a[href^="#"]')?.getAttribute('href');
+  if (hash === null || hash === undefined || !staysOnTabs(hash)) return;
+  e.preventDefault();
+  replaceHash(hash);
+}
+
+// The page the app opens on
+export function openPlace(): Place {
+  const entry = readEntry() ?? { index: 0 };
+  stamp(entry);
+  goingBack = false;
+  here = { ...entry, hash: window.location.hash, nav: 'replace', animated: false };
+  return here;
+}
+
+export function followPlace(listener: (place: Place) => void): () => void {
+  window.history.scrollRestoration = 'manual';
+  onChange = listener;
+  // A screen may have changed the route in its own effect, before this one
+  listener(here);
+  window.addEventListener('popstate', onBrowserChange);
+  window.addEventListener('hashchange', onBrowserChange);
+  document.addEventListener('click', onClick);
+  return () => {
+    onChange = undefined;
+    window.removeEventListener('popstate', onBrowserChange);
+    window.removeEventListener('hashchange', onBrowserChange);
+    document.removeEventListener('click', onClick);
+  };
+}

@@ -16,8 +16,9 @@ import runFixture from './test/fixtures/run.json';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
-import { headline } from './lib/session';
+import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
+import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
 import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
@@ -64,7 +65,7 @@ const runImport = vi.hoisted(() => ({
   historyRuns: vi.fn(),
   requestAuthorization: vi.fn(),
 }));
-const appSettings = vi.hoisted(() => ({ region: vi.fn() }));
+const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: vi.fn(async () => {}) }));
 vi.mock('@openrun/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
@@ -169,7 +170,7 @@ describe('App', () => {
   it('does not call the watch plugin on the web', async () => {
     storeFixture('benchmark');
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(watchPlugin.status).not.toHaveBeenCalled();
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
@@ -450,7 +451,7 @@ describe('App', () => {
   it('opens on today when today is inside the plan', async () => {
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
   });
 
   it('keeps the date when switching tabs', async () => {
@@ -469,7 +470,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     expect(storedRequest()).toEqual(fixture('marathon315').request);
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     window.location.hash = '#/plans';
     const row = await screen.findByRole('button', { name: /Marathon, 3:15/ });
     expect(row.getAttribute('aria-current')).toBe('true');
@@ -487,7 +488,7 @@ describe('App', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(warn).toHaveBeenCalledOnce();
   });
 
@@ -704,7 +705,7 @@ describe('App', () => {
       }),
     );
     render(<App />);
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(after.request);
   });
 
@@ -733,7 +734,7 @@ describe('App', () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Mon 25 Jan 2027')).toBeTruthy();
+    expect(await dateLabel('Monday 25 January')).toBeTruthy();
     expect(storedRequest()?.kind).toBe('recovery');
     const { entries } = loadArchive(localStorage);
     expect(entries.map((e) => [e.plan.request.kind, e.outcome])).toEqual([['race', 'completed']]);
@@ -742,10 +743,94 @@ describe('App', () => {
   it('switches to the recovery when the app comes back after race day', async () => {
     storeFixture('benchmark');
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
     vi.setSystemTime(AFTER_RACE);
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(storedRequest()?.kind).toBe('recovery');
+  });
+
+  describe('when the day changes with the app open', () => {
+    const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+    const comeBack = (at: string) => {
+      vi.setSystemTime(new Date(at));
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    };
+
+    it.each([
+      ['opened without a date', '', ''],
+      ['on the date of the day before', '#/today?date=2026-12-11', '#/today?date=2026-12-12'],
+    ])('Today %s moves to the new day, without a step in the history', async (_, from, to) => {
+      storeFixture('benchmark');
+      window.location.hash = from;
+      render(<App />);
+      await dateLabel('Friday 11 December');
+      const { length } = window.history;
+      comeBack('2026-12-12T07:00:00');
+      expect(heading()).toBe('Today');
+      expect(await dateLabel('Saturday 12 December')).toBeTruthy();
+      expect(window.location.hash).toBe(to);
+      expect(window.history.length).toBe(length);
+    });
+
+    it('a chosen day stays, and is named from the new day', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2026-12-13';
+      render(<App />);
+      await waitFor(() => expect(heading()).toBe('Sunday'));
+      comeBack('2026-12-12T07:00:00');
+      expect(heading()).toBe('Tomorrow');
+      expect(window.location.hash).toBe('#/today?date=2026-12-13');
+    });
+
+    it('another tab takes the new day along to Today', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/plan?date=2026-12-11';
+      render(<App />);
+      comeBack('2026-12-12T07:00:00');
+      expect(window.location.hash).toBe('#/plan?date=2026-12-12');
+      fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+      await waitFor(() => expect(heading()).toBe('Today'));
+    });
+
+    it('keeps a page that was just opened and is not on screen yet', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2026-12-11';
+      render(<App />);
+      await dateLabel('Friday 11 December');
+      // A view transition that never gets to its update, so the old page stays rendered
+      const startViewTransition = vi.fn(() => ({
+        ready: Promise.resolve(),
+        skipTransition: () => undefined,
+      }));
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        value: startViewTransition,
+      });
+      try {
+        act(() => goToHash('#/workout/2026-12-12-run-1?date=2026-12-11'));
+        expect(startViewTransition).toHaveBeenCalledOnce();
+        expect(heading()).toBe('Today');
+        comeBack('2026-12-12T07:00:00');
+        expect(window.location.hash).toBe('#/workout/2026-12-12-run-1?date=2026-12-12');
+        expect(screen.getByText('Sat 12 Dec 2026')).toBeTruthy();
+      } finally {
+        Reflect.deleteProperty(document, 'startViewTransition');
+      }
+    });
+
+    it('moves on at midnight while it stays open, and to the recovery after race day', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2027-01-24T23:59:00'));
+      storeFixture('benchmark');
+      window.location.hash = '#/today?date=2027-01-24';
+      render(<App />);
+      expect(heading()).toBe('Today');
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(heading()).toBe('Today');
+      expect(window.location.hash).toBe('#/today?date=2027-01-25');
+      expect(storedRequest()?.kind).toBe('recovery');
+      expect(screen.queryByText(/^Outside this plan/)).toBeNull();
+    });
   });
 
   it('the switch waits for the first import pass on native', async () => {
@@ -887,7 +972,7 @@ describe('App', () => {
     const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
     saveChain(writeStorage, newChainState(withGoal));
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(
@@ -900,10 +985,49 @@ describe('App', () => {
     expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
   });
 
+  it.each([
+    [
+      'another screen',
+      '#/plan?date=2026-12-11',
+      '#/today?date=2026-12-11',
+      ['Adjust', /^Not feeling 100%/, 'Preview change'],
+    ],
+    [
+      'another workout',
+      '#/workout/2026-12-26-run-1?date=2026-12-11',
+      '#/workout/2026-12-12-run-1?date=2026-12-11',
+      ['More', /^Friday/],
+    ],
+  ])('a notification that opens %s closes the change preview', async (_, from, to, presses) => {
+    storeFixture('benchmark');
+    window.location.hash = from;
+    render(<App />);
+    for (const name of presses) fireEvent.click(await screen.findByRole('button', { name }));
+    expect(screen.getByRole('dialog', { name: 'Proposed change' })).toBeTruthy();
+    act(() => goToHash(to));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Nor does it come back with the page it was made on
+    act(() => goToHash(from));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedChain().history).toHaveLength(0);
+  });
+
+  it('a notification that opens another screen closes the goal time sheet', async () => {
+    const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
+    saveChain(writeStorage, newChainState(withGoal));
+    render(<App />);
+    await dateLabel('Friday 11 December');
+    fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change goal time' }));
+    expect(screen.getByRole('dialog', { name: 'Goal time' })).toBeTruthy();
+    act(() => goToHash('#/workout/2026-12-12-run-1'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a late ease back in without a goal time expects a slower race', async () => {
     storeFixture('benchmark');
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(
@@ -941,7 +1065,7 @@ describe('App', () => {
         }),
     );
     render(<App />);
-    await dateLabel('Fri 11 Dec 2026');
+    await dateLabel('Friday 11 December');
     await waitFor(() => expect(importPass).toHaveBeenCalledOnce());
     expect(screen.queryByText('Ease back in?')).toBeNull();
     release();
@@ -1048,9 +1172,9 @@ describe('App', () => {
     if (!session) throw new Error('expected a link to the first session');
     fireEvent.click(session);
     await waitFor(() => expect(window.location.hash).toContain('/workout/'));
-    await screen.findByRole('link', { name: 'Back' });
+    const back = await screen.findByRole('link', { name: 'Back to Past plan' });
     expect(screen.queryByRole('button', { name: /^(Log run|Edit)$/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(pastHash);
+    expect(back.getAttribute('href')).toBe(pastHash);
   });
 
   it('the Then row opens the recovery read-only', async () => {
@@ -1264,11 +1388,11 @@ describe('App', () => {
   });
 
   it('opens setup when storage cannot be read', async () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => {
-        throw new DOMException('blocked', 'SecurityError');
-      },
-    });
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
@@ -1278,7 +1402,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/today?date=abc';
     render(<App />);
-    expect(await dateLabel('Fri 11 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Friday 11 December')).toBeTruthy();
   });
 
   it('says a session is not in the plan, with an impossible date replaced by the default', () => {
@@ -1290,8 +1414,7 @@ describe('App', () => {
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       '#/today?date=2026-12-11',
     );
-    const tabs = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a');
-    expect([...tabs].filter((a) => a.hasAttribute('aria-current'))).toHaveLength(0);
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
   });
 
   it('walks a complete draft from kind to Create and lands on Today', async () => {
@@ -1310,7 +1433,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
@@ -1337,7 +1460,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Mon 14 Dec 2026')).toBeTruthy();
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
     expect(storedRequest()).toEqual(draftToRequest(draft));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     const { entries } = loadArchive(localStorage);
@@ -1477,8 +1600,8 @@ describe('App', () => {
     });
     expect(
       await screen.findByRole('heading', {
-        level: 1,
-        name: headline(run, stored.plan.request, 'km'),
+        level: 2,
+        name: `${run.name}\n${sessionSize(run, 'km')}`,
       }),
     ).toBeTruthy();
   });
@@ -1535,6 +1658,10 @@ describe('App', () => {
     };
     expect(onRace.raceResult).toEqual(result);
     expect(onRace.next?.plan.request.fitness.results).toContainEqual(result);
+    act(() => {
+      window.location.hash = `#/today?date=${race.date}`;
+    });
+    expect(await screen.findByRole('button', { name: /^Sunday 24 January.*, done$/ })).toBeTruthy();
     unmount();
 
     vi.setSystemTime(AFTER_RACE);
@@ -1858,7 +1985,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(within(preview).getByText('Move Split tempo to Friday')).toBeTruthy();
@@ -1870,6 +1997,28 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
   });
 
+  it('a moved session takes the place of the old page, so Back returns to Plan', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    const row = (await screen.findAllByRole('link')).find((a) =>
+      a.getAttribute('href')?.startsWith('#/workout/2026-12-26-run-1?'),
+    );
+    if (!row) throw new Error('expected the session on Plan');
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
+    expect(window.history.length).toBe(length);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Plan' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/plan?date=2026-12-11');
+  });
+
   it('a move on easy running stays before the day a lined-up plan takes over, and the plan still follows', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
@@ -1877,7 +2026,7 @@ describe('App', () => {
     saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     const sheet = screen.getByRole('dialog', { name: 'Move to another day' });
     const offered = within(sheet)
       .getAllByRole('button')
@@ -1907,7 +2056,7 @@ describe('App', () => {
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
     const moveTo = async (day: RegExp) => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
       fireEvent.click(screen.getByRole('button', { name: day }));
       const preview = screen.getByRole('dialog', { name: 'Proposed change' });
       fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -1928,7 +2077,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     act(() => writeErrorListeners.forEach((listener) => listener()));
     expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
 
@@ -1966,7 +2115,7 @@ describe('App', () => {
     window.location.hash = `#/workout/${id}?date=2026-12-11`;
     render(<App />);
     const heading = (await screen.findByRole('heading', { level: 1 })).textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: day }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -2000,6 +2149,48 @@ describe('App', () => {
     window.location.hash = '#/insights?date=2026-12-11';
     render(<App />);
     expect((await screen.findByRole('status')).textContent).toBe('No paced runs since 15 Nov');
+  });
+});
+
+describe('App when a notification opens another page of the same kind', () => {
+  const [A, B] = ['2026-12-08-run-1', '2026-12-10-run-1'];
+
+  it('closes the log sheet of a workout, so nothing is logged on the other', async () => {
+    storeFixture('benchmark');
+    window.location.hash = `#/workout/${A}?date=2026-12-11`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    act(() => goToHash(`#/workout/${B}?date=2026-12-11`));
+    expect(screen.getByText('Thu 10 Dec 2026')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(save);
+    expect(storedChain().plan.log ?? []).toEqual([]);
+  });
+
+  it('closes the move sheet of a workout', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-12-run-1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    act(() => goToHash('#/workout/2026-12-26-run-1?date=2026-12-11'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the delete sheet of a run, so the other run is not deleted', async () => {
+    storeFixture('benchmark');
+    const run = summarize(runFixture as RunRecord);
+    const ids = ['w1', 'w2'];
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(ids.map((id) => ({ ...run, id }))));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    act(() => goToHash('#/run/w2?date=2026-12-11'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(confirm);
+    await act(() => Promise.resolve());
+    expect(storedSummaries()?.map((r) => r.id)).toEqual(ids);
   });
 });
 
@@ -2076,7 +2267,7 @@ describe('App run screen', () => {
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
@@ -2089,6 +2280,30 @@ describe('App run screen', () => {
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
     expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', repKph: speeds });
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+  });
+
+  it('logs the speeds from Today and links and completes the recorded run', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+      }),
+    );
+    window.location.hash = '#/today?date=2026-11-26';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+    const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
+    await waitFor(() =>
+      expect(storedRun()?.planned?.reps).toMatchObject(speeds.map((kph) => ({ kph }))),
+    );
+    const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+    expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', effort: 7 });
   });
 
   it('writes the unit of speeds typed in mph into the run’s snapshot', async () => {
@@ -2135,7 +2350,7 @@ describe('App run screen', () => {
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('link', { name: 'View run' })).toBeTruthy();
     expect(storedRun()).toEqual(summarize(record(false)));
@@ -2267,6 +2482,18 @@ describe('App run screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
     expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+  });
+
+  it('a deleted run leaves no page behind', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(window.history.length).toBe(length);
   });
 
   it('keeps the chosen period after opening a run', async () => {
@@ -2431,6 +2658,7 @@ describe('fitness log', () => {
     expect(screen.getByRole('cell', { name: new RegExp(LABEL) })).toBeTruthy();
     await waitFor(() => expect(storedLog()).toHaveLength(2));
 
+    await open(() => screen.getByRole('link', { name: 'Activity' }), 'Activity');
     await openPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await openActivity();
@@ -2542,26 +2770,6 @@ describe('fitness log', () => {
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(storedLog()).toHaveLength(2);
     expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
-  });
-
-  it('shows the Records page under the Activity tab', () => {
-    storeFixture('benchmark');
-    window.location.hash = '#/records?date=2026-12-11';
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Records', level: 1 })).toBeTruthy();
-    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-  });
-
-  it('the Fitness page marks the Activity tab current', () => {
-    storeFixture('benchmark');
-    window.location.hash = '#/fitness?date=2026-12-11';
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Fitness', level: 1 })).toBeTruthy();
-    expect(tabBar().getByRole('link', { name: 'Activity' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
   });
 });
 
@@ -2757,8 +2965,8 @@ describe('App units', () => {
     expect(storedChain().plan).toEqual(fixturePlans.benchmark);
     await open('#/workout/2026-12-12-run-1?date=2026-12-11');
     const text = () => document.body.textContent;
-    await waitFor(() => expect(text()).toMatch(/\d mi\b/));
-    expect(text()).not.toMatch(/\d km\b/);
+    await waitFor(() => expect(text()).toMatch(/\d mi(?!n)/));
+    expect(text()).not.toMatch(/\d km/);
     cleanup();
     openSettings();
     expect(unit('miles').checked).toBe(true);
@@ -2901,7 +3109,7 @@ describe('App units', () => {
     expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
     vi.setSystemTime(new Date('2026-11-25T12:00:00'));
     await open(`#/workout/${cruise.id}?date=2026-11-25`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);
   });
 
@@ -3042,6 +3250,169 @@ describe('App units', () => {
       render(<App />);
       screen.getByRole('button', { name: /Train for a race/ });
       expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+    });
+  });
+});
+
+describe('App tab bar and warnings', () => {
+  const bar = () => screen.queryByRole('navigation', { name: 'Main' });
+  const WORKOUT = '#/workout/2026-12-26-run-1?date=2026-12-11';
+
+  it.each(['#/today', '#/plan', '#/activity'])('shows the tab bar on %s', (hash) => {
+    storeFixture('benchmark');
+    window.location.hash = `${hash}?date=2026-12-11`;
+    render(<App />);
+    expect(bar()).not.toBeNull();
+  });
+
+  it('marks the open tab as the current page', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/activity?date=2026-12-11';
+    render(<App />);
+    const main = bar();
+    if (main === null) throw new Error('no tab bar');
+    const links = within(main).getAllByRole('link');
+    expect(links.map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
+      ['Today', null],
+      ['Plan', null],
+      ['Activity', 'page'],
+    ]);
+  });
+
+  it.each([
+    ['a workout', WORKOUT],
+    ['a missing workout', '#/workout/nope?date=2026-12-11'],
+    ['Settings', '#/settings?date=2026-12-11'],
+    ['Fitness', '#/fitness?date=2026-12-11'],
+    ['Records', '#/records?date=2026-12-11'],
+    ['a run', '#/run/nope?date=2026-12-11'],
+    ['zones', '#/zones?date=2026-12-11'],
+    ['insights', '#/insights?date=2026-12-11'],
+    ['plans', '#/plans?date=2026-12-11'],
+    ['a past plan', '#/past/nope?date=2026-12-11'],
+    ['the next plan', '#/next?date=2026-12-11'],
+    ['a past workout', '#/past/nope/workout/nope?date=2026-12-11'],
+    ['setup', '#/setup/kind'],
+  ])('hides the tab bar on %s', (_name, hash) => {
+    storeFixture('benchmark');
+    window.location.hash = hash;
+    render(<App />);
+    expect(bar()).toBeNull();
+  });
+
+  it('gives the plan picker a way back to Plan', () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plans?date=2026-12-11';
+    render(<App />);
+    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Plan' });
+    expect(back.getAttribute('href')).toBe('#/plan?date=2026-12-11');
+  });
+
+  describe('the five warnings', () => {
+    const UNSAVED =
+      "Couldn't save on this device. This change will be lost when you close the app.";
+    const LOG_UNSAVED =
+      "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
+    const RESULT_UNARCHIVED =
+      "Your result is saved on your plan but couldn't be added to Past plans.";
+    const LINED_DROPPED =
+      "Your lined-up plan couldn't be restored: Start date not a real calendar date.";
+    const warnings = () => screen.queryAllByRole('status').map((n) => n.textContent);
+    const silence = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    type Warning = { text: string; arrange: () => void; trigger?: () => void };
+    const unsaved: Warning = {
+      text: UNSAVED,
+      arrange: () => storeFixture('benchmark'),
+      trigger: () => act(() => writeErrorListeners.forEach((listener) => listener())),
+    };
+    const logUnsaved: Warning = {
+      text: LOG_UNSAVED,
+      arrange: () => {
+        storeFixture('benchmark');
+        silence();
+        const setItem = localStorage.setItem.bind(localStorage);
+        vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+          if (key === FITNESS_KEY) throw new DOMException('full', 'QuotaExceededError');
+          setItem(key, value);
+        });
+      },
+    };
+    const linedDropped: Warning = {
+      text: LINED_DROPPED,
+      arrange: () => {
+        silence();
+        const lined = { ...draftToRequest(completeDraft('next')), startDate: '2027-13-01' };
+        saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), lined });
+      },
+    };
+    const archiveFailed: Warning = {
+      text: ARCHIVE_FAILED_NOTICE,
+      arrange: () => {
+        vi.setSystemTime(AFTER_RACE);
+        storeFixture('benchmark');
+        fullArchive();
+      },
+    };
+
+    it.each([
+      ['the save warning', unsaved],
+      ['the fitness history warning', logUnsaved],
+      ['the lined-up plan warning', linedDropped],
+      ['the archive warning', archiveFailed],
+    ])('shows %s on Today and on a workout', async (_name, w) => {
+      w.arrange();
+      window.location.hash = '#/today?date=2026-12-11';
+      const { unmount } = render(<App />);
+      w.trigger?.();
+      await waitFor(() => expect(warnings()).toContain(w.text));
+      unmount();
+
+      window.location.hash = WORKOUT;
+      render(<App />);
+      w.trigger?.();
+      await waitFor(() => expect(warnings()).toContain(w.text));
+    });
+
+    it('shows a warning on a workout once, under its hero', async () => {
+      unsaved.arrange();
+      window.location.hash = WORKOUT;
+      render(<App />);
+      unsaved.trigger?.();
+      await waitFor(() => expect(warnings()).toEqual([UNSAVED]));
+      const hero = screen.getByRole('heading', { level: 1 }).closest('.effort-hero');
+      const notice = screen.getByText(UNSAVED);
+      expect(hero?.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it.each([
+      ['a missing workout', '#/workout/nope?date=2026-12-11'],
+      ['a workout of a missing plan', '#/past/nope/workout/nope?date=2026-12-11'],
+      ['Plan', '#/plan?date=2026-12-11'],
+    ])('shows a warning once on %s', async (_name, hash) => {
+      unsaved.arrange();
+      window.location.hash = hash;
+      render(<App />);
+      unsaved.trigger?.();
+      await waitFor(() => expect(warnings()).toEqual([UNSAVED]));
+    });
+
+    it('shows the unarchived result warning on Today and on a workout', async () => {
+      vi.setSystemTime(AFTER_RACE);
+      const { recovery } = raceChain();
+      saveChain(writeStorage, newChainState(recovery));
+      window.location.hash = '#/today';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add your race result' }));
+      const sheet = screen.getByRole('dialog', { name: 'Your race result' });
+      fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+      expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
+
+      const session = recovery.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+      window.location.hash = `#/workout/${session?.id}`;
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
     });
   });
 });

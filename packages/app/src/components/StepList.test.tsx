@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { RunSession } from '@openrun/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -45,5 +45,16 @@ describe('StepList', () => {
     };
     rerender(<StepList session={fiveKm} mode="outdoor" />);
     expect(goals()).toEqual(['3.1 mi']);
+  });
+
+  it('groups repeats under how often they run, and leaves single steps out of a group', () => {
+    const run = session('intervals-1000');
+    render(<StepList session={run} mode="outdoor" />);
+    const repeats = run.blocks.filter((b) => b.repeat > 1);
+    expect(repeats.length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('group')).toHaveLength(repeats.length);
+    const group = screen.getByRole('group', { name: `${repeats[0]?.repeat} times` });
+    const warmup = screen.getByRole('heading', { level: 2, name: 'Warm-up' });
+    expect(group.contains(warmup)).toBe(false);
   });
 });

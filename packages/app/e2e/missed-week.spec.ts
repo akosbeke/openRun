@@ -27,7 +27,7 @@ test.describe('missed runs', () => {
     await createRacePlan(page);
     await daysAfterLastRun(page, 10);
 
-    const card = page.locator('.pace-suggestion');
+    const card = page.getByRole('region', { name: 'Missed runs' });
     await expect(card).toContainText('Ease back in?');
     await card.getByRole('button', { name: 'Ease back in' }).click();
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
@@ -35,7 +35,7 @@ test.describe('missed runs', () => {
     await expect(preview.locator('.preview-row').first()).toBeVisible();
     await preview.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.locator('.pace-suggestion')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Missed runs' })).toHaveCount(0);
 
     await page.goto('/#/plan');
     await expect(
@@ -47,14 +47,17 @@ test.describe('missed runs', () => {
     await expect(page.locator('.history-label')).toHaveCount(0);
     await expect(page.locator('.plan-week-note', { hasText: 'Building back' })).toHaveCount(0);
     await page.goto('/#/today');
-    await expect(page.locator('.pace-suggestion')).toContainText('Ease back in?');
+    await expect(page.getByRole('region', { name: 'Missed runs' })).toContainText('Ease back in?');
   });
 
   test('two weeks off warns about race day without a goal time to change', async ({ page }) => {
     await createRacePlan(page);
     await daysAfterLastRun(page, 15);
 
-    await page.locator('.pace-suggestion').getByRole('button', { name: 'Ease back in' }).click();
+    await page
+      .getByRole('region', { name: 'Missed runs' })
+      .getByRole('button', { name: 'Ease back in' })
+      .click();
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
     await expect(preview).toContainText(
       'This leaves little time before race day. Expect a slower race than planned.',

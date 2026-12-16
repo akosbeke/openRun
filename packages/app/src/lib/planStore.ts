@@ -133,6 +133,21 @@ function invalid(message: string, request?: PlanRequest, where = message): Loade
     : { status: 'invalid', message, request };
 }
 
+const isEffort = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5;
+
+// The engine checks take efforts as they are, and the screens put them in their styles
+function hasEfforts(plan: Plan): boolean {
+  return plan.weeks
+    .flatMap((w) => w.sessions)
+    .every((s) => {
+      if (s.kind === 'strength') return true;
+      if (!isEffort(s.effort)) return false;
+      if (s.kind !== 'run') return true;
+      const steps = [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown];
+      return steps.every((step) => step === undefined || isEffort(step.target.effort));
+    });
+}
+
 type Checked = { ok: true } | { ok: false; message: string; where: string; request?: PlanRequest };
 
 // The checks read the request, so it must be valid before they run
@@ -153,6 +168,10 @@ function checked(plan: Plan): Checked {
       return { ok: false, message: e.message, where: describeError(e), request };
     }
     throw e;
+  }
+  if (!hasEfforts(plan)) {
+    const message = 'an effort is not a whole number from 1 to 5';
+    return { ok: false, message, where: message, request };
   }
   // The request the follower is built from
   if (plan.nextPlan !== undefined) {

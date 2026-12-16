@@ -1,0 +1,261 @@
+import { logSession } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/engine';
+import { describe, expect, it } from 'vitest';
+import { fixturePlans, withTuneUp } from '../test/plans';
+import { addDays, planRange } from './dates';
+import { formatDate } from './format';
+import { sessionSize } from './session';
+import {
+  barHeight,
+  barLook,
+  dayLabel,
+  dayTitle,
+  restLine,
+  sessionSeconds,
+  sessionState,
+} from './dayState';
+import type { DayContext } from './dayState';
+
+const plan = fixturePlans.benchmark;
+const sessions = plan.weeks.flatMap((w) => w.sessions);
+const run = sessions.find((s): s is RunSession => s.kind === 'run' && s.effort <= 3);
+const hardRun = sessions.find((s): s is RunSession => s.kind === 'run' && s.effort >= 4);
+const race = sessions.find((s) => s.kind === 'race');
+const strength = sessions.find((s) => s.kind === 'strength');
+if (!run || !hardRun || race?.kind !== 'race' || !strength)
+  throw new Error('fixture lacks a session kind');
+
+const ctx = (today: IsoDate, over: Partial<DayContext> = {}): DayContext => ({
+  plan,
+  today,
+  pendingIds: [],
+  ...over,
+});
+const logged = (p: Plan, s: RunSession, status: 'done' | 'skipped'): Plan =>
+  logSession(
+    p,
+    {
+      sessionId: s.id,
+      date: s.date,
+      status,
+      ...(status === 'done' ? { effort: 3 } : { skipReason: 'ill' as const }),
+    },
+    s.date,
+  );
+const tuned = withTuneUp(plan, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+const tuneUp = tuned.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'tuneUp');
+if (tuneUp?.kind !== 'tuneUp') throw new Error('no tune-up');
+const result: RaceResult = { distanceM: 10_000, timeS: 3000, date: race.date };
+
+const runOf = (p: Plan, templateId: RunSession['templateId']): RunSession => {
+  const found = p.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'run' && s.templateId === templateId);
+  if (found?.kind !== 'run') throw new Error(`no ${templateId} run`);
+  return found;
+};
+
+describe('sessionState', () => {
+  it('is done for a run logged done', () => {
+    const p = logged(plan, run, 'done');
+    expect(sessionState(run, ctx(run.date, { plan: p }))).toBe('done');
+  });
+
+  it('is skipped for a run logged skipped', () => {
+    const p = logged(plan, run, 'skipped');
+    expect(sessionState(run, ctx(run.date, { plan: p }))).toBe('skipped');
+  });
+
+  it('is waiting for a past run whose treadmill speeds are pending', () => {
+    expect(sessionState(run, ctx(addDays(run.date, 1), { pendingIds: [run.id] }))).toBe('waiting');
+  });
+
+  it('is waiting for a run today whose treadmill speeds are pending', () => {
+    expect(sessionState(run, ctx(run.date, { pendingIds: [run.id] }))).toBe('waiting');
+  });
+
+  it('is missed for a past run with no log', () => {
+    expect(sessionState(run, ctx(addDays(run.date, 1)))).toBe('missed');
+  });
+
+  it('is today for a run today and upcoming for a run later', () => {
+    expect(sessionState(run, ctx(run.date))).toBe('today');
+    expect(sessionState(run, ctx(addDays(run.date, -1)))).toBe('upcoming');
+  });
+
+  it('is past for a race with no result and done with one', () => {
+    const after = addDays(race.date, 1);
+    expect(sessionState(race, ctx(after))).toBe('past');
+    expect(sessionState(race, ctx(after, { goalResult: result }))).toBe('done');
+  });
+
+  it('is past for a tune-up before today', () => {
+    expect(sessionState(tuneUp, ctx(addDays(tuneUp.date, 1), { plan: tuned }))).toBe('past');
+  });
+
+  it('is past for strength before today', () => {
+    expect(sessionState(strength, ctx(addDays(strength.date, 1)))).toBe('past');
+  });
+});
+
+describe('barLook', () => {
+  it('shows full colour for done, waiting, past and today', () => {
+    for (const s of ['done', 'waiting', 'past', 'today'] as const) expect(barLook(s)).toBe('full');
+  });
+
+  it('dims upcoming and outlines skipped and missed', () => {
+    expect(barLook('upcoming')).toBe('dim');
+    expect(barLook('skipped')).toBe('outline');
+    expect(barLook('missed')).toBe('outline');
+  });
+});
+
+describe('barHeight', () => {
+  it('is 56 for the longest session of an hour or more', () => {
+    expect(barHeight(5400, 5400)).toBe(56);
+    expect(barHeight(3600, 3600)).toBe(56);
+  });
+
+  it('scales against at least 60 minutes', () => {
+    expect(barHeight(1800, 1800)).toBe(28);
+  });
+
+  it('has a minimum of 10', () => {
+    expect(barHeight(60, 7200)).toBe(10);
+  });
+});
+
+describe('sessionSeconds', () => {
+  it('uses duration for a run, target time for a race and minutes for strength', () => {
+    expect(sessionSeconds(run)).toBe(run.estimatedDurationS);
+    expect(sessionSeconds(race)).toBe(race.targetTimeS);
+    if (strength.kind !== 'strength') throw new Error('strength');
+    expect(sessionSeconds(strength)).toBe(strength.minutes * 60);
+  });
+});
+
+describe('dayTitle', () => {
+  it('names today, yesterday, tomorrow and otherwise the weekday', () => {
+    expect(dayTitle('2026-11-26', '2026-11-26')).toBe('Today');
+    expect(dayTitle('2026-11-25', '2026-11-26')).toBe('Yesterday');
+    expect(dayTitle('2026-11-27', '2026-11-26')).toBe('Tomorrow');
+    expect(dayTitle('2026-11-28', '2026-11-26')).toBe('Saturday');
+  });
+});
+
+describe('restLine', () => {
+  const rest = (s: Session, today: IsoDate) => restLine(addDays(s.date, 1), ctx(today));
+
+  it('says the hard day pays off after a done run of effort 4 or 5', () => {
+    const p = logged(plan, hardRun, 'done');
+    const day = addDays(hardRun.date, 1);
+    expect(restLine(day, ctx(day, { plan: p }))).toBe(
+      'Yesterday was hard. Today is when it pays off.',
+    );
+  });
+
+  it('says it after a race', () => {
+    expect(rest(race, addDays(race.date, 1))).toBe(
+      'Yesterday was hard. Today is when it pays off.',
+    );
+  });
+
+  it('says it after a tune-up', () => {
+    const day = addDays(tuneUp.date, 1);
+    expect(restLine(day, ctx(day, { plan: tuned }))).toBe(
+      'Yesterday was hard. Today is when it pays off.',
+    );
+  });
+
+  it('says nothing planned after an easy run', () => {
+    const p = logged(plan, run, 'done');
+    const day = addDays(run.date, 1);
+    expect(restLine(day, ctx(day, { plan: p }))).toBe('Nothing planned today.');
+  });
+
+  it('says nothing planned after a done easy run with strides', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const strides = runOf(base, 'easy-strides');
+    const day = addDays(strides.date, 1);
+    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }))).toBe(
+      'Nothing planned today.',
+    );
+  });
+
+  it('says nothing planned after a missed hard run', () => {
+    const day = addDays(hardRun.date, 1);
+    expect(restLine(day, ctx(day))).toBe('Nothing planned today.');
+  });
+
+  it('says nothing planned after nothing', () => {
+    expect(restLine('2020-01-02', ctx('2020-01-02'))).toBe('Nothing planned today.');
+  });
+
+  it('says nothing planned for a past day, even after a hard one', () => {
+    const p = logged(plan, hardRun, 'done');
+    const day = addDays(hardRun.date, 1);
+    expect(restLine(day, ctx(addDays(day, 1), { plan: p }))).toBe('Nothing planned.');
+  });
+
+  it('says nothing planned for a day after today', () => {
+    const p = logged(plan, hardRun, 'done');
+    const day = addDays(hardRun.date, 1);
+    expect(restLine(day, ctx(hardRun.date, { plan: p }))).toBe('Nothing planned.');
+  });
+});
+
+describe('dayLabel', () => {
+  it('names the date, then each session with its size and state', () => {
+    const p = logged(plan, run, 'done');
+    const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km');
+    expect(label).toBe(
+      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done`,
+    );
+  });
+
+  it('joins several sessions with a comma and says nothing of a past strength state', () => {
+    const label = dayLabel(
+      run.date,
+      [run, strength],
+      ctx(addDays(strength.date > run.date ? strength.date : run.date, 1), {
+        plan: logged(plan, run, 'done'),
+      }),
+      'km',
+    );
+    expect(label).toBe(
+      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
+    );
+  });
+
+  it('says rest for a day with no session', () => {
+    expect(dayLabel('2026-11-27', [], ctx('2026-11-27'), 'km')).toBe('Friday 27 November, rest');
+  });
+
+  it('says a day outside the plan is outside it, not rest', () => {
+    const { start, end } = planRange(plan);
+    for (const date of [addDays(start, -1), addDays(end, 1)]) {
+      expect(dayLabel(date, [], ctx(start), 'km')).toBe(
+        `${formatDate(date, 'full')}, outside this plan`,
+      );
+    }
+    for (const date of [start, end]) {
+      expect(dayLabel(date, [], ctx(start), 'km')).toMatch(/, rest$/);
+    }
+  });
+
+  it('says the days a follower takes from the last week are outside the plan', () => {
+    const { start } = planRange(plan);
+    const cut = ctx(start, { end: addDays(start, 2) });
+    expect(dayLabel(addDays(start, 2), [], cut, 'km')).toMatch(/, rest$/);
+    expect(dayLabel(addDays(start, 3), [], cut, 'km')).toMatch(/, outside this plan$/);
+  });
+
+  it('uses the words skipped, recorded, missed and planned', () => {
+    const at = (c: DayContext) => dayLabel(run.date, [run], c, 'km');
+    expect(at(ctx(run.date, { plan: logged(plan, run, 'skipped') }))).toMatch(/, skipped$/);
+    expect(at(ctx(run.date, { pendingIds: [run.id] }))).toMatch(/, recorded$/);
+    expect(at(ctx(addDays(run.date, 1)))).toMatch(/, missed$/);
+    expect(at(ctx(run.date))).toMatch(/, planned$/);
+    expect(at(ctx(addDays(run.date, -1)))).toMatch(/, planned$/);
+  });
+});

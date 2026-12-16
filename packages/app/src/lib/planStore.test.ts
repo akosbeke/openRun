@@ -841,3 +841,102 @@ describe('undoTo', () => {
     expect(() => undoTo(newPlanState(benchmark), 'nope', [])).toThrow(Error);
   });
 });
+
+describe('efforts of a plan from outside', () => {
+  const EVIL = '0,url(https://evil.example/x)';
+  type Parts = Record<string, unknown> & { target: { effort: unknown } };
+  type Json = {
+    kind: string;
+    effort: unknown;
+    warmup?: Parts;
+    cooldown?: Parts;
+    blocks: { steps: Parts[] }[];
+  };
+  const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+
+  // A copy of the plan with one effort changed
+  const withEffort = (where: (s: Json) => { effort: unknown } | undefined, effort: unknown) => {
+    const plan = structuredClone(tuned);
+    const spot = (plan.weeks.flatMap((w) => w.sessions) as unknown as Json[])
+      .map(where)
+      .find((at) => at !== undefined);
+    if (!spot) throw new Error('no such effort');
+    spot.effort = effort;
+    return plan;
+  };
+  const ofRun = (s: Json) => (s.kind === 'run' ? s : undefined);
+  const places: [string, (s: Json) => { effort: unknown } | undefined][] = [
+    ['a run', ofRun],
+    ['a race', (s) => (s.kind === 'race' ? s : undefined)],
+    ['a tune-up', (s) => (s.kind === 'tuneUp' ? s : undefined)],
+    ['a warm-up', (s) => s.warmup?.target],
+    ['a step of a block', (s) => s.blocks?.[0]?.steps.at(-1)?.target],
+    ['a cool-down', (s) => s.cooldown?.target],
+  ];
+
+  const everyPlan: [string, Plan][] = [
+    ...Object.entries(fixturePlans),
+    ['with a tune-up', tuned],
+    ['in miles', milesPlan()],
+    ['with a repeated week', repeatedWeekPlan()],
+    ['a recovery', generatePlan(followOn(benchmark))],
+    [
+      'with days off and an easy week',
+      easeOff(
+        goAway(benchmark, { start: '2026-12-21', end: '2026-12-27', running: 'easy' }, '2026-12-11')
+          .proposed,
+        { start: '2027-01-04', days: 5 },
+        '2026-12-11',
+      ).proposed,
+    ],
+  ];
+  it.each(everyPlan)('reads the plan the engine makes: %s', (_, plan) => {
+    expect(readChecked(plan)).toEqual({ ok: true, plan, dropped: 0 });
+  });
+
+  it.each(places)('refuses a plan with a crafted effort on %s', (_, where) => {
+    expect(readChecked(withEffort(where, 0)).ok).toBe(false);
+    const read = readChecked(withEffort(where, EVIL));
+    expect(read.ok).toBe(false);
+    // The reason is logged, so it never quotes the file
+    expect(JSON.stringify(read.ok ? '' : [read.message, read.where])).not.toContain('evil');
+  });
+
+  it.each([0, 6, 2.5, '2', null, undefined, [2]])('refuses the effort %j', (effort) => {
+    expect(readChecked(withEffort(ofRun, effort)).ok).toBe(false);
+  });
+
+  it('refuses it as the current plan, and drops it as the next one and from the history', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const bad = withEffort(ofRun, EVIL);
+    const load = (change: Record<string, unknown>) =>
+      loadPlan(
+        stored({ version: 2, ...newChainState(tuned), plan: tuned, history: [], ...change }),
+      );
+    expect(load({})).toMatchObject({ status: 'ok' });
+    const invalid = load({ plan: bad });
+    expect(invalid).toMatchObject({ status: 'invalid', request: tuned.request });
+
+    const recovery = generatePlan(followOn(tuned));
+    const next = (plan: unknown) => ({ plan, lined: false, id: 'next-1' });
+    expect(load({ next: next(recovery) })).toHaveProperty('next');
+    const badNext = structuredClone(recovery) as unknown as {
+      weeks: { sessions: { kind: string; effort: unknown }[] }[];
+    };
+    const run = badNext.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (!run) throw new Error('no run');
+    run.effort = EVIL;
+    const dropped = load({ next: next(badNext) });
+    expect(dropped.status).toBe('ok');
+    expect(dropped).not.toHaveProperty('next');
+
+    const entry = (id: string, before: unknown) => ({
+      id,
+      label: id,
+      appliedAt: NOW.toISOString(),
+      before,
+    });
+    const kept = load({ history: [entry('a', bad), entry('b', benchmark)] });
+    expect(kept.status === 'ok' && kept.current.history.map((e) => e.id)).toEqual(['b']);
+  });
+});

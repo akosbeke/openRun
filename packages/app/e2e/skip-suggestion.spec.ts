@@ -31,7 +31,7 @@ test.describe('skip suggestion', () => {
     const run = await firstRun(page);
     await skipRun(page, run, 'Tired or sore');
 
-    const card = page.locator('.pace-suggestion');
+    const card = page.getByRole('region', { name: 'Skipped run' });
     await expect(card).toContainText('Ease off for a few days?');
     await card.getByRole('button', { name: 'Ease off' }).click();
     const sheet = page.getByRole('dialog', { name: 'Not feeling 100%' });
@@ -41,7 +41,7 @@ test.describe('skip suggestion', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    await expect(page.locator('.pace-suggestion')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Skipped run' })).toHaveCount(0);
     await page.goto(`/#/plan?date=${run.date}`);
     await expect(page.locator('.history-label')).toHaveText(/^Not feeling 100%/);
   });
@@ -53,13 +53,13 @@ test.describe('skip suggestion', () => {
     const run = await firstRun(page);
     await skipRun(page, run, 'Ill');
 
-    const card = page.locator('.pace-suggestion');
+    const card = page.getByRole('region', { name: 'Skipped run' });
     await expect(card).toContainText('Take a few days off?');
     await card.getByRole('button', { name: 'Not now' }).click();
     await expect(card).toHaveCount(0);
 
     await page.reload();
-    await expect(page.locator('.today-day')).toBeVisible();
-    await expect(page.locator('.pace-suggestion')).toHaveCount(0);
+    await expect(page.getByText('Skipped', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Skipped run' })).toHaveCount(0);
   });
 });

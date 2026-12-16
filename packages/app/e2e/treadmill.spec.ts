@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, runPanel } from './helpers';
 
 test('the treadmill choice of a session survives a reload', async ({ page }) => {
   await createRacePlan(page);
-  await page.getByRole('link', { name: 'Full workout' }).click();
+  await runPanel(page).click();
   const treadmill = page.getByRole('button', { name: 'Treadmill' });
   await treadmill.click();
   await expect(treadmill).toHaveAttribute('aria-pressed', 'true');

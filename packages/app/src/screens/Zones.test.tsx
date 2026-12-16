@@ -19,7 +19,7 @@ const show = (
       healthBirthDate={health ?? undefined}
       today={TODAY}
       onSave={onSave}
-      back={{ label: 'Run', href: '#/run/r1' }}
+      date={TODAY}
     />,
   );
   return { onSave, view };
@@ -40,7 +40,9 @@ describe('Zones', () => {
     expect(screen.getByText('up to 120')).toBeTruthy();
     expect(screen.getByText('121–149')).toBeTruthy();
     expect(screen.getByText('179 and up')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Run' }).getAttribute('href')).toBe('#/run/r1');
+    expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+      `#/activity?date=${TODAY}`,
+    );
   });
 
   it('asks for a birth date when Health has none', () => {

@@ -2,12 +2,26 @@ import Capacitor
 import Foundation
 import UIKit
 
+enum StatusBarStyle: String {
+    case `default`, light, dark
+
+    var uiStyle: UIStatusBarStyle {
+        switch self {
+        case .default: .default
+        case .light: .lightContent
+        case .dark: .darkContent
+        }
+    }
+}
+
 @objc(AppSettingsPlugin)
 public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppSettingsPlugin"
     public let jsName = "AppSettings"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setStatusBar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "region", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise)
     ]
@@ -18,6 +32,30 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         DispatchQueue.main.async {
             ThemeStore.shared.set(theme)
+            call.resolve()
+        }
+    }
+
+    @objc func setStatusBar(_ call: CAPPluginCall) {
+        guard let style = call.getString("style").flatMap(StatusBarStyle.init(rawValue:)) else {
+            return call.reject("style must be default, light or dark", "invalidStyle")
+        }
+        DispatchQueue.main.async {
+            guard let bridge = self.bridge else {
+                return call.reject("There is no screen whose status bar can change", "failed")
+            }
+            bridge.statusBarStyle = style.uiStyle
+            // In the dark theme iOS darkens the page behind the bar, which would hide dark text
+            if #available(iOS 26.0, *) {
+                bridge.webView?.scrollView.topEdgeEffect.isHidden = style == .dark
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func tap(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             call.resolve()
         }
     }

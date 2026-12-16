@@ -120,11 +120,25 @@ export function formatRaceRange(fastS: number, slowS: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function formatDate(
   iso: IsoDate,
-  style: 'day' | 'short' | 'long' | 'weekday' | 'dayName',
+  style: 'day' | 'short' | 'long' | 'full' | 'weekday' | 'dayName',
 ): string {
   const d = new Date(`${iso}T00:00:00Z`);
   const day = d.getUTCDate();
@@ -137,6 +151,8 @@ export function formatDate(
       return `${day} ${month}`;
     case 'long':
       return `${weekday} ${day} ${month} ${d.getUTCFullYear()}`;
+    case 'full':
+      return `${DAY_NAMES[d.getUTCDay()]} ${day} ${MONTH_NAMES[d.getUTCMonth()]}`;
     case 'weekday':
       return `${weekday}`;
     case 'dayName':
@@ -167,6 +183,8 @@ export function formatDateRange(start: IsoDate, end: IsoDate): string {
     ? `${formatDate(start, 'day')}–${last}`
     : `${first}–${last}`;
 }
+
+export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const SKIP_WORDS: Record<SkipReason, string> = {
   ill: 'ill',

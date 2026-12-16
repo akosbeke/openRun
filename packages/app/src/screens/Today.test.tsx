@@ -1,412 +1,413 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession, strengthChecklist } from '@openrun/engine';
-import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { generatePlan, logFor, logSession, summarize } from '@openrun/engine';
+import type { IsoDate, Plan, RunRecord, RunSession, SessionLog, Session } from '@openrun/engine';
+import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
-import {
-  addDays,
-  localToday,
-  nextRunAfter,
-  planRange,
-  raceSession,
-  sessionsOn,
-} from '../lib/dates';
-import { formatRaceTime } from '../lib/format';
-import { headline, strengthItemText } from '../lib/session';
+import { raceSession, sessionsOn } from '../lib/dates';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
-import { expectNoKm, renderInMiles } from '../test/miles';
-import { customRacePlan, fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
+import runFixture from '../test/fixtures/run.json';
+import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
 
-const benchmark = fixturePlans.benchmark;
+const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn() }));
+vi.mock('../lib/storage', async (original) => ({
+  ...(await original<typeof import('../lib/storage')>()),
+  trackStore: () => tracks,
+}));
 
-const show = (date: IsoDate, plan: Plan = benchmark, importFailedAt?: string) => {
+const benchmark = fixturePlans.benchmark;
+const record = runFixture as RunRecord;
+// A run with lower body strength, 2026-11-26
+const RUN_DAY = '2026-11-26';
+
+const runOn = (date: IsoDate, plan: Plan = benchmark): RunSession => {
+  const run = sessionsOn(plan, date).find((s) => s.kind === 'run');
+  if (!run) throw new Error(`expected a run on ${date}`);
+  return run;
+};
+const cruise = runOn(RUN_DAY);
+const logged = (entry: Partial<SessionLog>): Plan =>
+  logSession(benchmark, { sessionId: cruise.id, date: RUN_DAY, status: 'done', ...entry }, RUN_DAY);
+
+type Props = ComponentProps<typeof Today>;
+
+// Today as it opens on a day, which is also the real day unless `over` says otherwise
+const view = (date: IsoDate, over: Partial<Props> = {}) => (
+  <Today
+    plan={benchmark}
+    date={date}
+    today={date}
+    go={vi.fn()}
+    runs={[]}
+    pendingIds={over.pendingTreadmill?.map((t) => t.sessionId) ?? []}
+    pendingTreadmill={[]}
+    indoor={[]}
+    propose={vi.fn()}
+    update={vi.fn()}
+    saveLog={vi.fn()}
+    watch={{ kind: 'idle' }}
+    onTurnOn={vi.fn()}
+    importSettled
+    {...over}
+  />
+);
+
+const show = (date: IsoDate, over: Partial<Props> = {}) => {
   const go = vi.fn();
-  render(
-    <Today
-      plan={plan}
-      date={date}
-      today={date}
-      pendingIds={[]}
-      go={go}
-      propose={vi.fn()}
-      update={vi.fn()}
-      watch={{ kind: 'idle' }}
-      onTurnOn={vi.fn()}
-      importSettled
-      {...(importFailedAt !== undefined && { importFailedAt })}
-    />,
-  );
-  return go;
+  const saveLog = vi.fn();
+  render(view(date, { go, saveLog, ...over }));
+  return { go, saveLog };
 };
 
-describe('Today on a tune-up day', () => {
-  const tuned = withTuneUp(
-    benchmark,
-    { date: '2026-11-28', distanceM: 5000, name: 'Parkrun' },
-    '2026-11-23',
-  );
-  const tuneUp = sessionsOn(tuned, '2026-11-28').find(
-    (s): s is TuneUpSession => s.kind === 'tuneUp',
-  );
-  if (!tuneUp) throw new Error('expected a tune-up on 2026-11-28');
+const dayPanel = () => screen.getByRole('heading', { level: 2 });
+const workout = (s: Session, date: IsoDate) => toHash({ name: 'workout', id: s.id }, date);
+const isAfter = (a: Node, b: Node) =>
+  Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('shows the tune-up like a race, with a link to its details', () => {
-    show('2026-11-28', tuned);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun');
-    expect(screen.getByText('Tune-up')).toBeTruthy();
-    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance5 km');
-    expect(screen.getByText('Predicted').parentElement?.textContent).toBe(
-      `Predicted ${formatRaceTime(tuneUp.targetTimeS)}`,
-    );
-    const link = screen.getByRole('link', { name: 'Full details' });
-    expect(link.getAttribute('href')).toBe(
-      toHash({ name: 'workout', id: tuneUp.id }, '2026-11-28'),
-    );
+describe('Today header', () => {
+  it('names the day, with the date under it', () => {
+    show(RUN_DAY);
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.textContent).toBe('Today');
+    expect(title.nextElementSibling?.textContent).toBe('Thursday 26 November');
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
   });
 
-  it('names the tune-up as the next session on the rest day before it', () => {
-    show('2026-11-27', tuned);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Rest. Tomorrow: Parkrun, 5 km.',
+  it('offers the way back to today on another day', () => {
+    const { go } = show('2026-11-28', { today: RUN_DAY });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Saturday');
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(go).toHaveBeenCalledWith({ name: 'today' }, RUN_DAY);
+  });
+
+  it.each(['2026-11-28', '2026-12-05'])(
+    'moves focus to today in the week when the button leaves with %s',
+    (other) => {
+      function Opened() {
+        const [date, setDate] = useState<IsoDate>(other);
+        return view(date, { today: RUN_DAY, go: (_route, to) => setDate(to ?? RUN_DAY) });
+      }
+      render(<Opened />);
+      const button = screen.getByRole('button', { name: 'Today' });
+      button.focus();
+      fireEvent.click(button);
+      expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /^Thursday 26 November/ }),
+      );
+    },
+  );
+
+  it('links to Settings with the date, and no longer to the plans', () => {
+    show(RUN_DAY);
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      toHash({ name: 'settings' }, RUN_DAY),
     );
+    expect(screen.queryByRole('link', { name: 'Plans' })).toBeNull();
+  });
+
+  it('has no controls to pick a date beside the week', () => {
+    show(RUN_DAY);
+    expect(screen.queryByLabelText('Date')).toBeNull();
+    for (const name of ['Previous day', 'Next day', 'Plan start', 'Race day']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });
 
 describe('Today', () => {
-  it('shows a pace suggestion above the day content', () => {
-    const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
-    render(
-      <Today
-        plan={plan}
-        date={today}
-        today={today}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />,
-    );
-    const card = screen.getByText(/^Your last sessions look easier than planned\./);
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(card.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('goes to a day tapped in the week', () => {
+    const { go } = show(RUN_DAY);
+    const week = screen.getByRole('group', { name: 'Week' });
+    fireEvent.click(within(week).getByRole('button', { name: /^Saturday 28 November/ }));
+    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-28');
   });
 
-  it('shows no pace suggestion without logged sessions', () => {
-    show('2026-11-26');
-    expect(screen.queryByText(/^Your last sessions/)).toBeNull();
-  });
-
-  it('shows a run day with its pace, a link to the workout and the strength below', () => {
-    show('2026-11-26');
-    const run = sessionsOn(benchmark, '2026-11-26').find((s) => s.kind === 'run');
-    if (!run) throw new Error('expected a run on 2026-11-26');
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(title.textContent).toMatch(/^Cruise kilometres/);
-    expect(screen.getByText(/\/km$/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Full workout' });
-    expect(link.getAttribute('href')).toBe(toHash({ name: 'workout', id: run.id }, '2026-11-26'));
-    const strength = screen.getByText(/^Strength · lower/);
-    expect(link.compareDocumentPosition(strength) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('makes the strength block the main content on a strength-only day', () => {
-    show('2026-11-25');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strength, upper body.');
-    expect(screen.getByText(/^Strength · upper/)).toBeTruthy();
-    expect(screen.queryByText(/^Rest\./)).toBeNull();
-  });
-
-  it('lists the derived strength items and the session length', () => {
-    show('2026-11-25');
-    const s = sessionsOn(benchmark, '2026-11-25').find((x) => x.kind === 'strength');
-    if (!s || s.kind !== 'strength') throw new Error('expected strength on 2026-11-25');
-    for (const item of strengthChecklist(benchmark, s.id)) {
-      expect(screen.getByText(strengthItemText(item))).toBeTruthy();
-    }
-    expect(screen.getByText(new RegExp(`${s.minutes} min$`))).toBeTruthy();
-  });
-
-  it('links each strength session to its detail page', () => {
-    show('2026-11-26');
-    const strength = sessionsOn(benchmark, '2026-11-26').find((s) => s.kind === 'strength');
-    if (!strength) throw new Error('expected strength on 2026-11-26');
-    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(
-      toHash({ name: 'workout', id: strength.id }, '2026-11-26'),
-    );
-  });
-
-  it('names tomorrow’s run on a rest day before it', () => {
-    show('2026-11-27');
-    const next = nextRunAfter(benchmark, '2026-11-27');
-    if (!next) throw new Error('expected a next run');
-    const text = `Rest. Tomorrow: ${headline(next, benchmark.request, 'km').slice(0, -1)}.`;
-    expect(text).toBe('Rest. Tomorrow: Structured fartlek, 6.1 km.');
-    expect(screen.getByText(text)).toBeTruthy();
-  });
-
-  it('names the weekday of the next run when it is not tomorrow', () => {
-    const { start, end } = planRange(benchmark);
-    let rest: IsoDate | undefined;
-    for (let d = start; d <= end && !rest; d = addDays(d, 1)) {
-      const next = nextRunAfter(benchmark, d);
-      if (sessionsOn(benchmark, d).length === 0 && next && next.date > addDays(d, 1)) rest = d;
-    }
-    if (!rest) throw new Error('expected a rest day two or more days before a run');
-    show(rest);
-    expect(screen.getByText('Rest.')).toBeTruthy();
-    expect(screen.getByText(/^Next: (Mon|Tue|Wed|Thu|Fri|Sat|Sun) .+\.$/)).toBeTruthy();
-  });
-
-  it('shows the race name, distance and target time on race day', () => {
+  it('marks the goal race with a saved result as done in the week', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');
-    show(race.date);
-    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
-    expect(screen.getByText('Distance').nextElementSibling?.textContent).toBe('10 km');
-    expect(screen.getByRole('link', { name: 'Full details' }).getAttribute('href')).toBe(
-      toHash({ name: 'workout', id: race.id }, race.date),
-    );
-  });
-
-  it('judges the time-trial line against the real today, not the viewed date', () => {
-    const trial = benchmark.weeks
-      .flatMap((w) => w.sessions)
-      .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k');
-    const race = raceSession(benchmark);
-    if (!trial || !race) throw new Error('expected a time trial and a race');
-    render(
-      <Today
-        plan={benchmark}
-        date={race.date}
-        today={trial.date}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />,
-    );
-    expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
-  });
-
-  it('shows a race name that looks like HTML as literal text', () => {
-    const request = benchmark.request;
-    if (request.kind !== 'race') throw new Error('benchmark is a race');
-    const plan = generatePlan({ ...request, race: { ...request.race, name: '<b>Fut</b>' } });
-    const race = raceSession(plan);
-    if (!race) throw new Error('expected a race');
-    const { container } = render(
-      <Today
-        plan={plan}
-        date={race.date}
-        today={race.date}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />,
-    );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>');
-    expect(container.querySelector('b')).toBeNull();
-  });
-
-  it('falls back to the distance on race day when the race name is empty', () => {
-    const request = benchmark.request;
-    if (request.kind !== 'race') throw new Error('benchmark is a race');
-    const plan = generatePlan({ ...request, race: { ...request.race, name: '' } });
-    const race = raceSession(plan);
-    if (!race) throw new Error('expected a race');
-    show(race.date, plan);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
-  });
-
-  it('offers a race-day jump only when the plan has a race', () => {
-    const go = show('2026-11-26');
-    fireEvent.click(screen.getByRole('button', { name: 'Race day' }));
-    expect(go).toHaveBeenCalledWith({ name: 'today' }, '2027-01-24');
-    render(
-      <Today
-        plan={fixturePlans.baseOpenEnded}
-        date="2026-12-15"
-        today="2026-12-15"
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />,
-    );
-    expect(screen.getAllByRole('button', { name: 'Race day' })).toHaveLength(1);
+    const day = () => screen.getByRole('button', { name: /^Sunday 24 January/ });
+    const { rerender } = render(view(race.date));
+    expect(day().getAttribute('aria-label')).not.toMatch(/, done$/);
+    const goalResult = { distanceM: 10_000, timeS: 3000, date: race.date };
+    rerender(view(race.date, { goalResult }));
+    expect(day().getAttribute('aria-label')).toMatch(/, done$/);
   });
 
   it('says when the date is outside the plan and jumps to its start', () => {
-    const go = show('2026-11-01');
-    expect(screen.getByText(/^Outside this plan \(.+ – .+\)\.$/)).toBeTruthy();
+    const { go } = show('2026-11-01');
+    expect(screen.getByText('Outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Go to plan start' }));
     expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-23');
   });
 
-  it('moves one day with the previous and next buttons', () => {
-    const go = show('2026-11-01');
-    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
-    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-02');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-10-31');
-    fireEvent.click(screen.getByRole('button', { name: 'Plan start' }));
-    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-23');
+  it('names the days a lined-up plan takes over as outside this plan, in the week too', () => {
+    const { request } = benchmark;
+    if (request.kind !== 'race') throw new Error('benchmark is a race request');
+    // A Wednesday
+    const startDate = '2027-01-06';
+    const next = generatePlan({
+      ...request,
+      startDate,
+      race: { ...request.race, date: '2027-05-02' },
+    });
+    expect(next.weeks[0]?.sessions.some((s) => s.date <= '2027-01-10')).toBe(true);
+    show('2027-01-05', { plan: fixturePlans.baseOpenEnded, next });
+    const day = (name: RegExp) => screen.getByRole('button', { name });
+    expect(day(/^Tuesday 5 January, rest$/)).toBeTruthy();
+    for (const name of [/^Wednesday 6 January/, /^Sunday 10 January/]) {
+      expect(day(name).getAttribute('aria-label')).toMatch(/, outside this plan$/);
+      expect(day(name).querySelector('.week-bar, .week-rest')).toBeNull();
+    }
   });
 
-  it('goes to a picked date and ignores an empty one', () => {
-    const go = show('2026-11-26');
-    const input = screen.getByLabelText('Date');
-    fireEvent.change(input, { target: { value: '2026-12-03' } });
-    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-12-03');
-    go.mockClear();
-    fireEvent.change(input, { target: { value: '' } });
-    expect(go).not.toHaveBeenCalled();
-  });
-
-  it('links the Plans button to the picker with the current date', () => {
-    show('2026-11-26');
-    expect(screen.getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe(
-      toHash({ name: 'plans' }, '2026-11-26'),
-    );
-  });
-
-  it('links the profile button to Settings with the current date', () => {
-    show('2026-11-26');
-    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
-      toHash({ name: 'settings' }, '2026-11-26'),
-    );
-  });
-
-  it('shows the viewed week Monday to Sunday and jumps to a tapped day', () => {
-    const go = show('2026-11-26');
-    const strip = screen.getByRole('group', { name: 'Week' });
-    const days = within(strip).getAllByRole('button');
-    expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Mon 23 Nov 2026',
-      'Tue 24 Nov 2026',
-      'Wed 25 Nov 2026',
-      'Thu 26 Nov 2026',
-      'Fri 27 Nov 2026',
-      'Sat 28 Nov 2026',
-      'Sun 29 Nov 2026',
-    ]);
-    expect(days[3]?.getAttribute('aria-pressed')).toBe('true');
-    expect(days[0]?.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(days[5] as HTMLElement);
-    expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-28');
-  });
-
-  it('draws run shapes above strength shapes in the week strip', () => {
-    show('2026-11-26');
-    const thursday = screen.getByRole('button', { name: 'Thu 26 Nov 2026' });
-    const labels = within(thursday)
-      .getAllByRole('img')
-      .map((i) => i.getAttribute('aria-label'));
-    expect(labels).toHaveLength(2);
-    expect(labels[0]).toMatch(/^Effort shape/);
-    expect(labels[1]).toBe('Strength session');
-  });
-
-  it('marks the real today in the week strip', () => {
-    const today = localToday(new Date());
-    show(today);
-    const marked = screen
-      .getAllByRole('button')
-      .filter((b) => b.getAttribute('aria-current') === 'date');
-    expect(marked).toHaveLength(1);
+  it('shows the recorded run behind a done run', async () => {
+    tracks.read.mockResolvedValue(JSON.stringify(record.track));
+    const other = { ...summarize(record), id: 'other', movingS: 60 };
+    show(RUN_DAY, {
+      plan: logged({ runId: record.id, effort: 6 }),
+      runs: [other, summarize(record)],
+    });
+    await act(async () => undefined);
+    expect(dayPanel().textContent).toBe(`${cruise.name}\n5.00 km`);
+    expect(screen.getByText('27:30')).toBeTruthy();
   });
 });
 
-describe('Today watch status', () => {
-  const RUN_DAY = '2026-12-01';
-  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
-  const showWatch = (watch: WatchState, plan: Plan = benchmark, date: IsoDate = RUN_DAY) => {
-    const onTurnOn = vi.fn();
-    render(
-      <Today
-        plan={plan}
-        date={date}
-        today={date}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={watch}
-        onTurnOn={onTurnOn}
-        importSettled
-      />,
-    );
-    return onTurnOn;
-  };
+// RUN_DAY with the run of the Saturday after it as its second run
+function withTwoRuns(): { plan: Plan; second: RunSession } {
+  const other = runOn('2026-11-28');
+  const second: RunSession = { ...other, id: 'second', date: RUN_DAY };
+  const weeks = benchmark.weeks.map((w) => ({
+    ...w,
+    sessions: w.sessions.flatMap((s) => (s === cruise ? [s, second] : s === other ? [] : [s])),
+  }));
+  return { plan: { ...benchmark, weeks }, second };
+}
 
-  it('shows the watch line under the run', () => {
-    showWatch({ kind: 'denied' });
-    expect(screen.getByText(DENIED)).toBeTruthy();
+describe('Today rows under the panel', () => {
+  const sheet = () => screen.getByRole('dialog', { name: 'Log run' });
+  const pressed = (group: string, name: string) =>
+    within(within(sheet()).getByRole('group', { name: group }))
+      .getByRole('button', { name })
+      .getAttribute('aria-pressed');
+
+  it.each([
+    ['today', RUN_DAY],
+    ['missed', '2026-11-27'],
+  ])('logs a run %s through the log sheet', (_state, today) => {
+    const { saveLog } = show(RUN_DAY, { today });
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    expect(pressed('Where you ran', 'Outdoors')).toBe('true');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [plan, id] = saveLog.mock.calls[0] as [Plan, string];
+    expect(id).toBe(cruise.id);
+    expect(logFor(plan, cruise.id)?.status).toBe('done');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('turns sync on from the status line', () => {
-    const onTurnOn = showWatch({ kind: 'off' });
+  it('opens the log on the treadmill when the runner chose it for the run', () => {
+    show(RUN_DAY, { indoor: [cruise.id] });
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    expect(pressed('Where you ran', 'Treadmill')).toBe('true');
+  });
+
+  it('offers no log for a run to come or one already logged', () => {
+    const { rerender } = render(view(RUN_DAY, { today: '2026-11-25' }));
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+    rerender(view(RUN_DAY, { plan: logged({ effort: 6 }) }));
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'How did it feel?' })).toBeNull();
+    const skipped = logged({ status: 'skipped', skipReason: 'ill' });
+    rerender(view(RUN_DAY, { plan: skipped }));
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'How did it feel?' })).toBeNull();
+  });
+
+  it('asks for the speeds of a recorded treadmill run and links the run on Save', () => {
+    const { saveLog } = show(RUN_DAY, {
+      today: '2026-11-27',
+      runs: [{ ...summarize(record), id: 'w1' }],
+      pendingTreadmill: [
+        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1', effort: 8 },
+      ],
+    });
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
+    expect(pressed('Where you ran', 'Treadmill')).toBe('true');
+    expect(pressed('Effort', '8')).toBe('true');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [plan] = saveLog.mock.calls[0] as [Plan];
+    expect(logFor(plan, cruise.id)).toMatchObject({ runId: 'w1', effort: 8, where: 'treadmill' });
+  });
+
+  it('logs the main run of a day with two, and leaves the other', () => {
+    const { plan, second } = withTwoRuns();
+    const { saveLog } = show(RUN_DAY, { plan });
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [saved, id] = saveLog.mock.calls[0] as [Plan, string];
+    expect(id).toBe(cruise.id);
+    expect(logFor(saved, cruise.id)?.status).toBe('done');
+    expect(logFor(saved, second.id)).toBeUndefined();
+  });
+
+  it('logs a waiting treadmill run without a link when its record is not stored', () => {
+    const { saveLog } = show(RUN_DAY, {
+      runs: [{ ...summarize(record), id: 'other' }],
+      pendingTreadmill: [
+        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1', effort: 8 },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [saved] = saveLog.mock.calls[0] as [Plan];
+    expect(logFor(saved, cruise.id)).toMatchObject({ status: 'done', where: 'treadmill' });
+    expect(logFor(saved, cruise.id)).not.toHaveProperty('runId');
+  });
+
+  it('asks how a done run felt while its log has no effort, and keeps the linked run', () => {
+    const { saveLog } = show(RUN_DAY, { plan: logged({ where: 'outdoors', runId: 'w1' }) });
+    fireEvent.click(screen.getByRole('button', { name: 'How did it feel?' }));
+    fireEvent.click(
+      within(within(sheet()).getByRole('group', { name: 'Effort' })).getByRole('button', {
+        name: '4',
+      }),
+    );
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [plan] = saveLog.mock.calls[0] as [Plan];
+    expect(logFor(plan, cruise.id)).toMatchObject({ effort: 4, runId: 'w1' });
+  });
+
+  it('saves a log into the whole plan when a follower cuts the shown one short', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const req = benchmark.request;
+    if (req.kind !== 'race') throw new Error('benchmark is a race request');
+    const next = generatePlan({
+      ...req,
+      startDate: '2027-01-06',
+      race: { ...req.race, date: '2027-05-02' },
+    });
+    const run = base.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    if (!run) throw new Error('expected a run');
+    const { saveLog } = show(run.date, { plan: base, next });
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [plan] = saveLog.mock.calls[0] as [Plan];
+    expect(plan.weeks).toEqual(base.weeks);
+  });
+
+  it('closes the log sheet when the day changes', () => {
+    const { rerender } = render(view(RUN_DAY));
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    rerender(view('2026-11-28', { today: '2026-11-28' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('links the strength of a run day to its page, under the run', () => {
+    show(RUN_DAY);
+    const strength = sessionsOn(benchmark, RUN_DAY).find((s) => s.kind === 'strength');
+    if (strength?.kind !== 'strength') throw new Error('expected strength');
+    const row = screen.getByRole('link', { name: /^Strength/ });
+    expect(row.textContent).toContain(`Strength, ${strength.minutes} min`);
+    expect(row.textContent).toContain(`Lower body, ${strength.intensity}`);
+    expect(row.getAttribute('href')).toBe(workout(strength, RUN_DAY));
+    expect(isAfter(row, dayPanel())).toBe(true);
+  });
+
+  it('shows a strength-only day once, in the panel', () => {
+    show('2026-11-25');
+    const strength = sessionsOn(benchmark, '2026-11-25')[0];
+    if (strength?.kind !== 'strength') throw new Error('expected strength');
+    const links = screen.getAllByRole('link', { name: /Strength/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toContain('Upper body');
+    expect(links[0]?.textContent).toContain(`${strength.minutes} min`);
+  });
+
+  it('shows a further run of the day as a row with a link', () => {
+    const { plan, second } = withTwoRuns();
+    show(RUN_DAY, { plan });
+    expect(dayPanel().textContent).toContain(cruise.name);
+    const row = screen.getByRole('link', { name: /^Structured fartlek/ });
+    expect(row.getAttribute('href')).toBe(workout(second, RUN_DAY));
+  });
+});
+
+describe('Today watch row', () => {
+  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
+  const denied: WatchState = { kind: 'denied' };
+
+  it('comes last under a run', () => {
+    show(RUN_DAY, { watch: denied });
+    expect(isAfter(screen.getByText(DENIED), screen.getByRole('link', { name: /^Strength/ }))).toBe(
+      true,
+    );
+  });
+
+  it('turns sync on', () => {
+    const onTurnOn = vi.fn();
+    show(RUN_DAY, { watch: { kind: 'off' }, onTurnOn });
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(onTurnOn).toHaveBeenCalledOnce();
   });
 
-  it('shows no watch line on the web', () => {
-    showWatch({ kind: 'idle' });
-    expect(screen.queryByText(DENIED)).toBeNull();
-    expect(screen.queryByText(/Apple Watch/)).toBeNull();
+  it('is absent while a recorded treadmill run waits for its speeds', () => {
+    show(RUN_DAY, {
+      watch: { kind: 'synced', result: { at: '2026-11-26T08:00:00Z', sessionIds: [] } },
+      pendingTreadmill: [
+        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1' },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
+    expect(screen.queryByText(/watch/i)).toBeNull();
   });
 
-  it('shows no watch line for a logged run', () => {
-    const { plan, today } = withTreadmillLogs(benchmark, [5]);
-    showWatch({ kind: 'denied' }, plan, today);
-    expect(screen.queryByText(DENIED)).toBeNull();
+  it('is absent on the web, on a past run, on a logged run, a race and a tune-up', () => {
+    const { rerender } = render(view(RUN_DAY));
+    const expectNone = () => expect(screen.queryByText(/Watch/)).toBeNull();
+    expectNone();
+    rerender(view(RUN_DAY, { watch: denied, today: '2026-11-27' }));
+    expectNone();
+    rerender(view(RUN_DAY, { watch: denied, plan: logged({ where: 'outdoors' }) }));
+    expectNone();
+    rerender(view(raceSession(benchmark)?.date ?? '', { watch: denied }));
+    expectNone();
+    const tuned = withTuneUp(
+      benchmark,
+      { date: '2026-11-28', distanceM: 5000, name: 'Parkrun' },
+      '2026-11-23',
+    );
+    rerender(view('2026-11-28', { watch: denied, plan: tuned }));
+    expect(dayPanel().textContent).toContain('Parkrun');
+    expectNone();
   });
 });
 
-describe('Today import failure line', () => {
+describe('Today notices', () => {
   const at = '2026-12-13T13:02:00Z';
   const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const line = `Runs couldn't be imported (last tried ${time})`;
-  const restDay = planRange(benchmark).start;
 
-  it('shows the import failure line at the top', () => {
-    const { start } = planRange(benchmark);
-    const day = sessionsOn(benchmark, start).some((s) => s.kind === 'run')
-      ? start
-      : addDays(start, 1);
-    show(day, benchmark, at);
-    const status = screen.getByRole('status');
-    expect(status.textContent).toBe(line);
-    expect(status.parentElement?.firstElementChild).toBe(status);
+  it('stand between the week and the day', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
+    show(today, { plan, importFailedAt: at });
+    const week = screen.getByRole('group', { name: 'Week' });
+    const failed = screen.getByRole('status');
+    const pace = screen.getByRole('region', { name: 'Pace suggestion' });
+    expect(failed.textContent).toBe(`Runs couldn't be imported (last tried ${time})`);
+    expect(within(pace).getByText(/^Your last sessions look easier than planned\./)).toBeTruthy();
+    expect(isAfter(failed, week)).toBe(true);
+    expect(isAfter(pace, failed)).toBe(true);
+    expect(isAfter(dayPanel(), pace)).toBe(true);
   });
 
-  it('shows it on a rest day too', () => {
-    const rest = Array.from({ length: 14 }, (_, i) => addDays(restDay, i)).find(
-      (d) => sessionsOn(benchmark, d).length === 0,
-    );
-    if (!rest) throw new Error('expected a rest day');
-    show(rest, benchmark, at);
-    expect(screen.getByRole('status').textContent).toBe(line);
-  });
-
-  it('is not shown without importFailedAt', () => {
-    show(restDay);
+  it('show no failed import and no pace suggestion without one', () => {
+    show(RUN_DAY);
     expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
   });
 });
 
@@ -419,8 +420,9 @@ describe('Today after a tired or sore skip', () => {
       { sessionId: run.id, date: '2026-12-10', status: 'skipped', skipReason: 'tiredOrSore' },
       '2026-12-10',
     );
-    show('2026-12-10', plan);
-    expect(screen.getByText('Ease off for a few days?')).toBeTruthy();
+    show('2026-12-10', { plan });
+    const card = screen.getByRole('region', { name: 'Skipped run' });
+    expect(within(card).getByText('Ease off for a few days?')).toBeTruthy();
   });
 
   it('shows only the skip card when runs were missed too', () => {
@@ -431,7 +433,7 @@ describe('Today after a tired or sore skip', () => {
       { sessionId: run.id, date: '2026-12-12', status: 'skipped', skipReason: 'ill' },
       '2026-12-13',
     );
-    show('2026-12-13', plan);
+    show('2026-12-13', { plan });
     expect(screen.getByText('Take a few days off?')).toBeTruthy();
     expect(screen.queryByText('Ease back in?')).toBeNull();
   });
@@ -439,48 +441,23 @@ describe('Today after a tired or sore skip', () => {
 
 describe('Today after missed runs', () => {
   it('I ran them opens the day of the first missed run', () => {
-    const go = show('2026-12-02');
-    expect(screen.getByText('You’ve missed 6 runs since Mon 23 Nov.')).toBeTruthy();
+    const { go } = show('2026-12-02');
+    const card = screen.getByRole('region', { name: 'Missed runs' });
+    expect(within(card).getByText('You’ve missed 6 runs since Mon 23 Nov.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'I ran them' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, '2026-11-23');
   });
 
   it('waits for the launch Health import before offering to ease back in', () => {
-    const props = {
-      plan: benchmark,
-      date: '2026-12-02',
-      today: '2026-12-02',
-      go: vi.fn(),
-      pendingIds: [],
-      propose: vi.fn(),
-      update: vi.fn(),
-      watch: { kind: 'idle' },
-      onTurnOn: vi.fn(),
-    } as const;
-    const { rerender } = render(<Today {...props} importSettled={false} />);
+    const { rerender } = render(view('2026-12-02', { importSettled: false }));
     expect(screen.queryByText('Ease back in?')).toBeNull();
-    rerender(<Today {...props} importSettled />);
+    rerender(view('2026-12-02'));
     expect(screen.getByText('Ease back in?')).toBeTruthy();
   });
 });
 
 describe('Today cards for the next goal and the race result', () => {
-  const render2 = (extra: Partial<ComponentProps<typeof Today>>) =>
-    render(
-      <Today
-        plan={benchmark}
-        date="2026-12-11"
-        today="2026-12-11"
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-        {...extra}
-      />,
-    );
+  const render2 = (extra: Partial<Props>) => render(view('2026-12-11', extra));
 
   it('offers to pick the next goal, or not now', () => {
     const goal = { onPick: vi.fn(), onDismiss: vi.fn() };
@@ -524,77 +501,7 @@ describe('Today on an open-ended base with a follower', () => {
       startDate: '2027-01-06',
       race: { ...req.race, date: '2027-05-02' },
     });
-    render(
-      <Today
-        plan={base}
-        next={next}
-        date="2027-01-07"
-        today="2027-01-05"
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />,
-    );
+    show('2027-01-07', { plan: base, next, today: '2027-01-05' });
     expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
-  });
-});
-
-describe('Today in miles', () => {
-  it('shows a run and the next run in miles', () => {
-    const today = (date: IsoDate) => (
-      <Today
-        plan={benchmark}
-        date={date}
-        today={date}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />
-    );
-    const { rerender } = renderInMiles(today('2026-11-26'));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, \d+(\.\d)? mi\.$/);
-    expect(screen.getByText(/\/mi$/)).toBeTruthy();
-    expectNoKm();
-    const rest = benchmark.weeks
-      .flatMap((w) => w.sessions)
-      .map((s) => addDays(s.date, 1))
-      .find((d) => sessionsOn(benchmark, d).length === 0 && nextRunAfter(benchmark, d));
-    if (rest === undefined) throw new Error('expected a rest day');
-    rerender(today(rest));
-    expect(screen.getByText(/^(Rest\. Tomorrow|Next): .* mi\.$/)).toBeTruthy();
-    expectNoKm();
-  });
-
-  it('names an unnamed race of another length the day before it', () => {
-    const plan = customRacePlan();
-    const race = raceSession(plan);
-    if (!race) throw new Error('expected a race');
-    const shown = (date: IsoDate) => (
-      <Today
-        plan={plan}
-        date={date}
-        today={date}
-        pendingIds={[]}
-        go={vi.fn()}
-        propose={vi.fn()}
-        update={vi.fn()}
-        watch={{ kind: 'idle' }}
-        onTurnOn={vi.fn()}
-        importSettled
-      />
-    );
-    renderInMiles(shown(addDays(race.date, -1)));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Rest. Tomorrow: 9.3 mi race, 9.3 mi.',
-    );
-    expectNoKm();
   });
 });

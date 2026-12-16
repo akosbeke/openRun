@@ -1,10 +1,11 @@
 import { useId } from 'react';
 import { EFFORT_NAMES } from '../lib/session';
-import type { ShapeBar } from '@openrun/engine';
+import type { Effort, ShapeBar } from '@openrun/engine';
 
-const HEIGHTS = { micro: 12, row: 20, hero: 64 } as const;
+const HEIGHTS = { micro: 12, row: 20, panel: 80, hero: 88 } as const;
 const WIDTH = 300;
 const STRENGTH_WIDTH = 120;
+const FILL_OPACITY: Record<Effort, number> = { 1: 0.48, 2: 0.61, 3: 0.74, 4: 0.87, 5: 1 };
 
 function label(bars: readonly ShapeBar[]): string {
   const names = [...new Set(bars.map((b) => EFFORT_NAMES[b.effort].toLowerCase()))];
@@ -14,9 +15,12 @@ function label(bars: readonly ShapeBar[]): string {
 export function WorkoutShape({
   bars,
   size,
+  tone = 'effort',
 }: {
   bars: readonly ShapeBar[] | 'strength' | 'unplanned';
   size: keyof typeof HEIGHTS;
+  // onFill: dark bars for a panel that is filled with the effort colour already
+  tone?: 'effort' | 'onFill';
 }) {
   const patternId = useId();
   const height = HEIGHTS[size];
@@ -68,6 +72,26 @@ export function WorkoutShape({
           opacity={0.5}
         />
       </svg>
+    );
+  }
+
+  if (tone === 'onFill') {
+    return (
+      <div className="fill-shape" role="img" aria-label={label(bars)}>
+        {bars.map((b, i) => {
+          const effort = b.rest ? 1 : b.effort;
+          return (
+            <span
+              key={i}
+              style={{
+                flexGrow: b.weight,
+                height: (height * effort) / 5,
+                opacity: FILL_OPACITY[effort],
+              }}
+            />
+          );
+        })}
+      </div>
     );
   }
 

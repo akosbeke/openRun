@@ -49,6 +49,21 @@ const counts = (file: RestoreFile) =>
   );
 
 describe('readRestoreFile', () => {
+  it('leaves out every plan of a file whose efforts are not efforts', () => {
+    const evil = '0,url(https://evil.example/x)';
+    const file = clone();
+    runSession(file.training.plan).effort = evil;
+    for (const past of file.pastPlans)
+      runSession(past.plan).blocks[0].steps[0].target.effort = evil;
+    const result = readFile(file);
+    expect(result.planState).toBe('unreadable');
+    expect(result.snapshot.training).toBeNull();
+    expect(result.snapshot.pastPlans).toEqual([]);
+    expect(file.pastPlans.length).toBeGreaterThan(0);
+    expect(JSON.stringify(result)).not.toContain('evil');
+    expectRestOf(result, ['training', 'pastPlans']);
+  });
+
   it.each([
     '',
     '[]',

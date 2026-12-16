@@ -7,7 +7,7 @@ test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
-    const rows = page.locator('a.plan-row');
+    const rows = page.locator('a.plan-row[href*="/workout/"]');
     await expect(rows.first()).toBeVisible();
     const found = await rows.evaluateAll((els) =>
       els.map((el) => ({
@@ -18,12 +18,12 @@ test.describe('adjusting a plan', () => {
 
     // The first run with a free day in its week; the last days of a week can have none
     const dialog = page.getByRole('dialog', { name: 'Move to another day' });
-    const options = dialog.getByRole('button').and(page.locator(':enabled'));
+    const options = dialog.getByRole('listitem').getByRole('button').and(page.locator(':enabled'));
     let original = '';
     let originalDay = '';
     for (const { href, weekday } of found.slice(0, MAX_ROWS)) {
       await page.goto(`/${href}`);
-      const move = page.getByRole('button', { name: 'Move to…' });
+      const move = page.getByRole('button', { name: 'More' });
       if (!(await move.isVisible())) continue;
       await move.click();
       if ((await options.count()) > 0) {

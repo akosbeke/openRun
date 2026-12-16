@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { chainEnd, chainPart, explain } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
@@ -12,7 +13,7 @@ import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { RaceFigures } from '../components/RaceSummary';
+import { RaceFigures } from '../components/RaceFigures';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';
@@ -71,9 +72,7 @@ function ReadOnlyHeader({
         {outcome && <p className="plan-countdown">{OUTCOME_NAMES[outcome]}</p>}
       </div>
       <div className="plan-actions">
-        <a className="plan-plans" href={toHash({ name: 'plan' }, date)}>
-          Back
-        </a>
+        <BackLink className="plan-plans" href={toHash({ name: 'plan' }, date)} label="Back" />
       </div>
     </header>
   );
@@ -177,17 +176,20 @@ function SessionRow({
   );
 }
 
-// until: the plan's last day, when its follower takes over within the week
+// until: the plan's last day, when its follower takes over within the week; restLinks: rest days
+// open on Today, which shows only the current plan
 function WeekSection({
   week,
   plan,
   href,
   until,
+  restLinks,
 }: {
   week: Week;
   plan: Plan;
   href: SessionHref;
   until: IsoDate | undefined;
+  restLinks: boolean;
 }) {
   const unit = useUnit();
   const total =
@@ -223,8 +225,20 @@ function WeekSection({
             const sessions = week.sessions.filter((s) => s.date === day);
             if (sessions.length === 0) {
               return (
-                <li key={day} className="plan-row plan-rest">
-                  <span className="plan-weekday">{weekday}</span>
+                <li key={day}>
+                  {restLinks ? (
+                    <a
+                      className="plan-row plan-rest"
+                      href={toHash({ name: 'today' }, day)}
+                      aria-label={`${formatDate(day, 'full')}, rest`}
+                    >
+                      <span className="plan-weekday">{weekday}</span>
+                    </a>
+                  ) : (
+                    <div className="plan-row plan-rest">
+                      <span className="plan-weekday">{weekday}</span>
+                    </div>
+                  )}
                 </li>
               );
             }
@@ -472,7 +486,14 @@ export const PlanScreen: FC<
   );
   const weeks = (shown: Plan, href: SessionHref, until?: IsoDate) =>
     shown.weeks.map((week) => (
-      <WeekSection key={week.index} week={week} plan={shown} href={href} until={until} />
+      <WeekSection
+        key={week.index}
+        week={week}
+        plan={shown}
+        href={href}
+        until={until}
+        restLinks={!readOnly}
+      />
     ));
   if (readOnly) {
     return (

@@ -161,4 +161,17 @@ test.describe('restore', () => {
     await expect(preview(page)).toHaveCount(0);
     expect(await storedData(page)).toEqual(before);
   });
+
+  test('after a restore, Back goes past the page it was made from', async ({ page }) => {
+    await createRacePlan(page);
+    const saved = await exportText(page);
+    await page.goto('/#/today');
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await pickFile(page, saved);
+    await restore(page);
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/settings/);
+    await expectToday(page);
+  });
 });

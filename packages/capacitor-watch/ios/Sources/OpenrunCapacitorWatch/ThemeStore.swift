@@ -1,4 +1,5 @@
-import SwiftUI
+import Combine
+import UIKit
 
 public enum AppTheme: String {
     case system, light, dark
@@ -17,10 +18,9 @@ public final class ThemeStore: ObservableObject {
         theme = defaults.string(forKey: Self.key).flatMap(AppTheme.init(rawValue:)) ?? .system
     }
 
-    // nil follows the system setting
-    public var colorScheme: ColorScheme? {
+    public var interfaceStyle: UIUserInterfaceStyle {
         switch theme {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
         }

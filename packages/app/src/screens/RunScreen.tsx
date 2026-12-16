@@ -11,6 +11,7 @@ import type {
   RunSummary,
   TrackPoint,
 } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { HrChart } from '../components/HrChart';
 import { Sheet } from '../components/Sheet';
 import { SplitsTable } from '../components/SplitsTable';
@@ -161,7 +162,6 @@ export function RunScreen({
   track,
   zones,
   date,
-  back,
   plan,
   onDelete,
 }: {
@@ -169,7 +169,6 @@ export function RunScreen({
   track: TrackState;
   zones: ResolvedZones | undefined;
   date: IsoDate;
-  back: { label: string; href: string };
   plan?: Plan;
   // Reports whether the run was deleted
   onDelete: () => Promise<boolean>;
@@ -186,9 +185,7 @@ export function RunScreen({
   return (
     <div className="workout run">
       <header className="workout-header">
-        <a className="workout-back" href={back.href}>
-          {back.label}
-        </a>
+        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
       </header>
       <div className="run-head">
         <p className="label">
@@ -237,7 +234,6 @@ export function RunScreen({
 
 export function RunRoute({
   run,
-  back,
   ...rest
 }: Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & { run: RunSummary | undefined }) {
   const track = useRunTrack(run);
@@ -245,11 +241,13 @@ export function RunRoute({
     return (
       <div className="workout">
         <p className="body">This run is no longer here.</p>
-        <a className="today-link" href={back.href}>
-          {back.label}
-        </a>
+        <BackLink
+          className="today-link"
+          href={toHash({ name: 'activity' }, rest.date)}
+          label="Activity"
+        />
       </div>
     );
   }
-  return <RunScreen run={run} track={track} back={back} {...rest} />;
+  return <RunScreen run={run} track={track} {...rest} />;
 }

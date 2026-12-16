@@ -1,3 +1,8 @@
+/* The page behind an open sheet stays where it is */
+html:has(.sheet-backdrop) {
+  overflow: hidden;
+}
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -5,34 +10,114 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: color-mix(in srgb, var(--ink) 40%, transparent);
-  animation: sheet-fade 200ms ease-out;
+  padding: var(--space-2);
+  background: var(--backdrop);
+  touch-action: none;
+  transition: background-color 250ms ease-out;
 }
 
+/* --pull: how far a finger has pulled the sheet down */
 .sheet {
   width: 100%;
   max-width: 430px;
   max-height: 90vh;
   overflow-y: auto;
-  padding: var(--space-6) var(--margin) calc(var(--space-6) + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
-  animation: sheet-slide 200ms ease-out;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--space-8);
+  padding: 0 var(--margin) max(var(--space-6), env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-radius: 36px;
+  translate: 0 var(--pull, 0);
+  transition: translate 250ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .sheet:focus {
   outline: none;
 }
 
-@keyframes sheet-fade {
-  from {
-    opacity: 0;
+.sheet-backdrop[data-pull='held'] .sheet {
+  transition: none;
+}
+
+.sheet-backdrop[data-pull='closing'] {
+  background: transparent;
+}
+
+.sheet-backdrop[data-pull='closing'] .sheet {
+  translate: 0 calc(100% + var(--space-2));
+  pointer-events: none;
+}
+
+@starting-style {
+  .sheet-backdrop {
+    background: transparent;
+  }
+
+  .sheet {
+    translate: 0 calc(100% + var(--space-2));
   }
 }
 
-@keyframes sheet-slide {
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: opacity 250ms ease-out;
+  }
+
+  .sheet-backdrop[data-pull='closing'] .sheet {
+    translate: 0 var(--pull);
+    opacity: 0;
+  }
+
+  @starting-style {
+    .sheet {
+      translate: 0;
+      opacity: 0;
+    }
+  }
+}
+
+/* Stays at the top while the sheet scrolls. A tap just above it lands on the backdrop, which
+   closes too, so the target is taller than the button */
+.sheet-grabber {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  width: calc(100% + 2 * var(--margin));
+  margin: 0 calc(-1 * var(--margin));
+  padding: 10px 0 16px;
+  background: var(--panel);
+  border: 0;
+  cursor: pointer;
+}
+
+.sheet-grabber::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto;
+  background: color-mix(in srgb, var(--ink-2) 50%, transparent);
+  border-radius: 3px;
+}
+
+.sheet-grabber:disabled {
+  cursor: default;
+}
+
+/* Around the bar, as the sheet's corners would cut a ring around the button */
+.sheet-grabber:focus-visible {
+  outline: none;
+}
+
+.sheet-grabber:focus-visible::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@keyframes sheet-fade {
   from {
-    transform: translateY(100%);
+    opacity: 0;
   }
 }
 
@@ -89,6 +174,7 @@
 
 .preview-date {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 500;
   text-transform: uppercase;
@@ -116,6 +202,7 @@
 
 .preview-size {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--ink-2);
 }
@@ -157,32 +244,40 @@
 
 .preview-actions {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
+/* The look of Button, until the sheets use it */
 .preview-apply,
 .preview-cancel {
-  flex: 1;
-  height: 46px;
+  flex: 1 1 auto;
+  min-height: 52px;
+  padding: var(--space-2) 20px;
   font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: 26px;
   cursor: pointer;
 }
 
 .preview-apply {
-  flex: 1.4;
-  color: var(--paper);
+  color: var(--bg);
   background: var(--ink);
 }
 
 .preview-cancel {
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: transparent;
+  background: var(--inset);
+}
+
+.preview-apply:disabled,
+.preview-cancel:disabled,
+.sheet-grabber:disabled::before {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .preview-note {
@@ -244,16 +339,14 @@
   color: var(--ink-2);
 }
 
+/* Only the title fades: the lines under it can say why it is off */
 .adjust-option:disabled {
-  color: var(--ink-3);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
   cursor: not-allowed;
 }
 
-.adjust-option:disabled .adjust-option-desc {
-  color: var(--ink-3);
-}
-
 .adjust-option-later {
+  color: var(--ink-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
@@ -271,10 +364,6 @@
   gap: var(--space-4);
 }
 
-.log .segmented {
-  align-self: flex-start;
-}
-
 .log-reps {
   padding: 0;
   margin: 0;
@@ -283,7 +372,7 @@
 
 .log-rep {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px 88px 36px 40px;
+  grid-template-columns: minmax(0, 1fr) 44px 88px 44px 40px;
   gap: var(--space-2);
   align-items: center;
   padding: var(--space-2) 0;
@@ -297,6 +386,7 @@
 .log-rep-speed,
 .log-rep-delta {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 15px;
   text-align: center;
 }
@@ -308,8 +398,8 @@
 }
 
 .log-step {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   font: inherit;
   font-size: 18px;
   color: var(--ink);
@@ -332,8 +422,8 @@
 }
 
 .log-choices button {
-  min-width: 36px;
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 var(--space-2);
   font: inherit;
   font-size: 14px;
@@ -345,20 +435,20 @@
   cursor: pointer;
 }
 
+.log-effort {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
 .log-effort button {
   font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 .log-choices button[aria-pressed='true'] {
   color: var(--paper);
   background: var(--ink);
   border-color: var(--ink);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sheet {
-    animation: sheet-fade 200ms ease-out;
-  }
 }
 
 .restore-list {
@@ -370,11 +460,9 @@
 
 .restore-label {
   margin-top: var(--space-3);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 

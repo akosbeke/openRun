@@ -10,6 +10,8 @@ import {
   setZoneLimits,
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
+import { toHash } from '../lib/route';
 
 const SAVE_FAILED = "Couldn't save on this device.";
 
@@ -39,14 +41,14 @@ export function Zones({
   healthBirthDate,
   today,
   onSave,
-  back,
+  date,
 }: {
   setting: HrSetting;
   healthBirthDate: IsoDate | undefined;
   today: IsoDate;
   // Reports whether the setting was saved
   onSave: (setting: HrSetting) => boolean;
-  back: { label: string; href: string };
+  date: IsoDate;
 }) {
   const [error, setError] = useState<string>();
   const zones = resolveZones(setting, healthBirthDate, today);
@@ -75,9 +77,7 @@ export function Zones({
   return (
     <div className="workout zones">
       <header className="workout-header">
-        <a className="workout-back" href={back.href}>
-          {back.label}
-        </a>
+        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
       </header>
       <h1 className="display">Heart rate zones</h1>
       {zones === undefined ? (

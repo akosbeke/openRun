@@ -1,18 +1,23 @@
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/inter/800.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/setup.css';
 import './styles/sheet.css';
+import './styles/ui.css';
+import './styles/today.css';
+import './styles/workout.css';
+import './styles/motion.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { clearExports } from './lib/export/saveFile';
 import { sweepTracks } from './lib/runStore';
+import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, trackStore } from './lib/storage';
 import { applyTheme, loadTheme } from './lib/theme';
 
@@ -24,6 +29,7 @@ if (restored) applyTheme(loadTheme(readStorage));
 await clearExports();
 // Before the first render, so no save can write a track while the sweep runs
 await sweepTracks(readStorage, trackStore());
+watchStatusBar();
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>

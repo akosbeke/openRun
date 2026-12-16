@@ -1,22 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { IsoDate } from '@openrun/engine';
+import { followPlace, goToHash, openPlace, replaceHash, scrollToPlace } from './lib/navigation';
+import type { NavKind } from './lib/navigation';
+import { changePage } from './lib/pageTransition';
 import { parseHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 
-export type Go = (route: Route, date: IsoDate) => void;
+export type Go = (route: Route, date: IsoDate, how?: { replace?: boolean }) => void;
 
-export function useHashRoute(): { route: Route; date: IsoDate | undefined; go: Go } {
-  const [hash, setHash] = useState(() => window.location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
+export function useHashRoute(): {
+  route: Route;
+  date: IsoDate | undefined;
+  go: Go;
+  nav: NavKind;
+} {
+  const [place, setPlace] = useState(openPlace);
+  useEffect(() => followPlace((next) => changePage(next, () => setPlace(next))), []);
+  // Before paint, so a page never shows at the scroll of the one before it
+  useLayoutEffect(() => {
+    if (place.scrollY !== undefined) return scrollToPlace(place.scrollY);
+  }, [place]);
+  // The route follows without the async hashchange. Between two screens the old one stays until the
+  // transition starts
+  const go = useCallback<Go>((route, date, { replace = false } = {}) => {
+    const hash = toHash(route, date);
+    if (replace) replaceHash(hash);
+    else goToHash(hash);
   }, []);
-  // The route follows at once, not on the async hashchange, so a screen never renders under the old route
-  const go = useCallback<Go>((route, date) => {
-    window.location.hash = toHash(route, date);
-    setHash(window.location.hash);
-  }, []);
-  const { route, date } = parseHash(hash);
-  return { route, date, go };
+  const { route, date } = parseHash(place.hash);
+  return { route, date, go, nav: place.nav };
 }

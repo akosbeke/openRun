@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import type { Loaded } from '../../lib/planSource';
+import { replaceHash } from '../../lib/navigation';
 import { parseHash, setupHash } from '../../lib/route';
 import { localToday } from '../../lib/dates';
 import { resumeDraft } from '../../lib/setup/draft';
@@ -52,7 +53,7 @@ export const SetupRoute: FC<{
   // Leaving setup (Close) empties the draft before the route changes; that must not pull the user back
   useEffect(() => {
     const inSetup = parseHash(window.location.hash).route.name === 'setup';
-    if (target !== undefined && inSetup) window.location.replace(setupHash(target));
+    if (target !== undefined && inSetup) replaceHash(setupHash(target));
   }, [target]);
 
   if (!open) return null;

@@ -21,7 +21,10 @@ function show(over: Partial<Parameters<typeof DeleteSheet>[0]> = {}) {
 
 // The text beside a label
 const line = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
-const buttons = () => screen.getAllByRole('button') as HTMLButtonElement[];
+// Without the handle every sheet has
+const buttons = () =>
+  (screen.getAllByRole('button') as HTMLButtonElement[]).filter((b) => b !== handle());
+const handle = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Dismiss' });
 const tryToClose = () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   fireEvent.click(document.querySelector('.sheet-backdrop') as HTMLElement);
@@ -85,6 +88,7 @@ describe('DeleteSheet', () => {
     const { onCancel } = show({ [busy]: true });
     expect(buttons().map((b) => b.textContent)).toEqual(names);
     expect(buttons().map((b) => b.disabled)).toEqual([true, true, true]);
+    expect(handle().disabled).toBe(true);
     tryToClose();
     expect(onCancel).not.toHaveBeenCalled();
   });

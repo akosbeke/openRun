@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { checkRunRecord, summarize } from '@openrun/engine';
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 // Local calendar date, n days from today, as the YYYY-MM-DD a date input takes
@@ -11,6 +11,49 @@ export function isoDaysFromToday(n: number): string {
   const pad = (v: number) => String(v).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// A page that still moves in takes no taps, and Playwright scrolls it to look for a way to click
+export async function expectStill(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.activeViewTransition)).toBeNull();
+}
+
+// Until the page has drawn some more frames, so what the last input set off is on screen
+export const frames = (page: Page, count = 2) =>
+  page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  }, count);
+
+const DRAG_STEPS = 12;
+const FRAME_S = 0.016;
+
+// A finger that moves by dx and dy, a frame per step, and rests for restS before it lifts. The
+// times are sent with the touches, so a slow machine gives the same speed
+export async function dragFinger(
+  cdp: CDPSession,
+  from: { x: number; y: number },
+  { dx = 0, dy = 0, restS = FRAME_S }: { dx?: number; dy?: number; restS?: number },
+  whileHeld = async () => {},
+) {
+  let timestamp = Date.now() / 1000;
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [], timestamp });
+  await send('touchStart', from);
+  for (let i = 1; i <= DRAG_STEPS; i++) {
+    timestamp += FRAME_S;
+    await send('touchMove', {
+      x: from.x + (dx * i) / DRAG_STEPS,
+      y: from.y + (dy * i) / DRAG_STEPS,
+    });
+  }
+  await whileHeld();
+  timestamp += restS;
+  await send('touchEnd');
+}
+
+export const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+
+export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 export async function cont(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -88,21 +131,22 @@ export async function createPlan(page: Page) {
 
 const RUN_SEARCH_DAYS = 14;
 
+// The panel of the day's run on Today, which opens its workout
+export const runPanel = (page: Page) =>
+  page.locator('a[href*="-run-"]').filter({ has: page.getByRole('heading', { level: 2 }) });
+
 // Today must show a run session: from the opening day, step forward past rest and strength days to the first run
 export async function expectToday(page: Page) {
   await expect(page).toHaveURL(/#\/today/);
-  const heading = page.getByRole('heading', { level: 1 });
-  const fullWorkout = page.getByRole('link', { name: 'Full workout' });
-  await expect(heading).toBeVisible();
-  for (let i = 0; i < RUN_SEARCH_DAYS && !(await fullWorkout.isVisible()); i++) {
+  const shownDay = page.getByRole('group', { name: 'Week' }).locator('[aria-pressed="true"]');
+  await expect(shownDay).toBeVisible();
+  for (let i = 0; i < RUN_SEARCH_DAYS && !(await runPanel(page).isVisible()); i++) {
     const url = page.url();
-    await page.getByRole('button', { name: 'Next day' }).click();
+    await shownDay.press('ArrowRight');
     await expect(page).not.toHaveURL(url);
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
   }
-  await expect(fullWorkout).toBeVisible();
-  await expect(heading).not.toHaveText(/^Rest\./);
-  await expect(heading).not.toHaveText('');
+  await expect(runPanel(page)).toBeVisible();
 }
 
 export async function chooseUnit(page: Page, unit: Unit) {
@@ -118,18 +162,18 @@ export async function chooseKind(page: Page, label: string, unit?: Unit) {
   await cont(page);
 }
 
-export async function raceStep(page: Page) {
+export async function raceStep(page: Page, name = 'Spring 10K') {
   await expectStep(page, 'race');
-  await page.getByLabel('Name').fill('Spring 10K');
+  await page.getByLabel('Name').fill(name);
   await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
   await page.getByRole('group', { name: 'Distance' }).getByRole('button', { name: '10K' }).click();
   await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
   await cont(page);
 }
 
-export async function createRacePlan(page: Page, unit?: Unit) {
+export async function createRacePlan(page: Page, unit?: Unit, name?: string) {
   await chooseKind(page, 'Train for a race', unit);
-  await raceStep(page);
+  await raceStep(page, name);
   await you(page);
   await week(page);
   await fitness(page, unit);

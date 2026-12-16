@@ -44,6 +44,10 @@ test.describe('delete', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
     await expectOnlyOtherKeys(page);
 
+    await page.goBack();
+    await expectStep(page, 'kind');
+    await expect(deleteRow(page)).toHaveCount(0);
+
     await page.reload();
     await expectStep(page, 'kind');
     await expect(page.getByRole('button', { name: /^Train for a race/ })).toBeVisible();

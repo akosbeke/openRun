@@ -1,0 +1,51 @@
+import type { ReactNode } from 'react';
+import { Icon } from './Icon';
+import type { IconName } from './Icon';
+
+export function Button({
+  kind = 'primary',
+  onClick,
+  href,
+  disabled = false,
+  children,
+}: {
+  kind?: 'primary' | 'quiet';
+  onClick?: () => void;
+  href?: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const className = `button button-${kind}`;
+  // A link cannot be disabled, so a disabled one is a button
+  return href !== undefined && !disabled ? (
+    <a className={className} href={href} onClick={onClick}>
+      {children}
+    </a>
+  ) : (
+    <button type="button" className={className} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({
+  icon,
+  label,
+  href,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}) {
+  return href === undefined ? (
+    <button type="button" className="icon-button" aria-label={label} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  ) : (
+    <a className="icon-button" aria-label={label} href={href} onClick={onClick}>
+      <Icon name={icon} />
+    </a>
+  );
+}

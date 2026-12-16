@@ -1,0 +1,276 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
+import { Button, IconButton } from './Button';
+import { EffortPanel } from './EffortPanel';
+import { Notice } from './Notice';
+import { PageHeader } from './PageHeader';
+import { Panel } from './Panel';
+import { Row } from './Row';
+import { ScreenHeader } from './ScreenHeader';
+import { Segmented } from './Segmented';
+
+const tapHaptic = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/haptics', () => ({ tapHaptic }));
+afterEach(() => tapHaptic.mockReset());
+
+describe('Row', () => {
+  it('is one link named by its title, sub line and value when it has a target', () => {
+    render(<Row icon="watch" title="Zones" sub="From your age" value="Max 188" href="#/zones" />);
+    const link = screen.getByRole('link', { name: 'Zones From your age Max 188' });
+    expect(link.getAttribute('href')).toBe('#/zones');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('is a button when it has an action', () => {
+    const onClick = vi.fn();
+    render(<Row title="Log run" onClick={onClick} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('is plain text without a chevron when it does nothing', () => {
+    const { container } = render(<Row title="Ready" sub="On your watch" />);
+    expect(screen.getByText('Ready')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it('shows a chevron when it opens something, unless it has its own end', () => {
+    const { container, rerender } = render(<Row title="Zones" href="#/zones" />);
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    rerender(<Row title="Zones" href="#/zones" end={<span>New</span>} />);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.getByText('New')).toBeTruthy();
+  });
+});
+
+describe('EffortPanel', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('is one link that holds the title as a heading', () => {
+    render(
+      <EffortPanel
+        effort={4}
+        kicker="Threshold"
+        icon="chevron"
+        title="Tempo 8 km"
+        sub="Strong and steady."
+        href="#/workout/a"
+      >
+        <p>48 min</p>
+      </EffortPanel>,
+    );
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('href')).toBe('#/workout/a');
+    expect(within(link).getByRole('heading', { level: 2, name: 'Tempo 8 km' })).toBeTruthy();
+    for (const text of ['Threshold', 'Strong and steady.', '48 min'])
+      expect(within(link).getByText(text)).toBeTruthy();
+  });
+
+  it('is not a link without a target', () => {
+    render(<EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Easy run' })).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('makes a title over two lines smaller, and a shorter one large again', () => {
+    // 10 characters a line. The last line's descenders stick out of its box
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Math.ceil((this.textContent ?? '').length / 10) * 50 + 5;
+    });
+    const panel = (title: string) => (
+      <>
+        <style>{'.hero-title { line-height: 50px }'}</style>
+        <EffortPanel effort={5} kicker="Race" icon="flag" title={title} />
+      </>
+    );
+    const isSmall = () => screen.getByRole('heading').classList.contains('hero-title-small');
+    const { rerender } = render(panel('Two lines of title'));
+    expect(isSmall()).toBe(false);
+    rerender(panel('Frankfurt Mainova Half Marathon'));
+    expect(isSmall()).toBe(true);
+    rerender(panel('Spring 10K'));
+    expect(isSmall()).toBe(false);
+  });
+
+  it('fits the title again when the panel gets wider or narrower', () => {
+    let width = 300;
+    let resized = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() =>
+      width < 250 ? 150 : 100,
+    );
+    const { unmount } = render(
+      <>
+        <style>{'.hero-title { line-height: 50px }'}</style>
+        <EffortPanel effort={5} kicker="Race" icon="flag" title="Spring Half" />
+      </>,
+    );
+    const isSmall = () => screen.getByRole('heading').classList.contains('hero-title-small');
+    expect(isSmall()).toBe(false);
+    width = 200;
+    resized();
+    expect(isSmall()).toBe(true);
+    width = 300;
+    resized();
+    expect(isSmall()).toBe(false);
+    unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('works where the browser cannot observe sizes', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    render(<EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" />);
+    expect(screen.getByRole('heading', { name: 'Easy run' })).toBeTruthy();
+  });
+});
+
+describe('Segmented', () => {
+  const options = [
+    { value: 'outdoor', label: 'Outdoor' },
+    { value: 'treadmill', label: 'Treadmill' },
+  ] as const;
+
+  it('is a named group with the chosen option pressed', () => {
+    render(<Segmented label="Where" options={options} value="outdoor" onChange={() => {}} />);
+    const group = screen.getByRole('group', { name: 'Where' });
+    const pressed = within(group)
+      .getAllByRole('button')
+      .map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+    expect(pressed).toEqual([
+      ['Outdoor', 'true'],
+      ['Treadmill', 'false'],
+    ]);
+  });
+
+  it('reports a new choice, but not the one already made', () => {
+    const onChange = vi.fn();
+    render(<Segmented label="Where" options={options} value="outdoor" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Outdoor' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(tapHaptic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('treadmill');
+    expect(tapHaptic).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('IconButton', () => {
+  it('is named by its label, with the icon hidden from screen readers', () => {
+    const onClick = vi.fn();
+    render(<IconButton icon="more" label="More" onClick={onClick} />);
+    const button = screen.getByRole('button', { name: 'More' });
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('is a link when it has a target', () => {
+    render(<IconButton icon="profile" label="Settings" href="#/settings" />);
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('#/settings');
+  });
+});
+
+describe('Button', () => {
+  it('is a button for an action and a link for a target', () => {
+    const onClick = vi.fn();
+    render(
+      <>
+        <Button onClick={onClick}>Save</Button>
+        <Button kind="quiet" href="#/plan">
+          See the plan
+        </Button>
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'See the plan' }).getAttribute('href')).toBe('#/plan');
+  });
+
+  it('cannot be followed or pressed while disabled', () => {
+    const onClick = vi.fn();
+    render(
+      <Button href="#/plan" onClick={onClick} disabled>
+        See the plan
+      </Button>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See the plan' }));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notice', () => {
+  it('is a region with its label as the name, and holds its buttons', () => {
+    render(
+      <Notice label="Pace suggestion" text="Your last runs were faster.">
+        <Button>Review</Button>
+      </Notice>,
+    );
+    const region = screen.getByRole('region', { name: 'Pace suggestion' });
+    expect(within(region).getByText('Your last runs were faster.')).toBeTruthy();
+    expect(within(region).getByRole('button', { name: 'Review' })).toBeTruthy();
+  });
+
+  it('can be announced when it appears', () => {
+    render(<Notice role="status" text="Saved." />);
+    expect(screen.getByRole('status').textContent).toBe('Saved.');
+  });
+});
+
+describe('headers', () => {
+  it('a screen header has the title as h1, a sub line and its controls', () => {
+    render(
+      <ScreenHeader
+        title="Today"
+        sub="Saturday 19 December"
+        aside={<button>Back to now</button>}
+        action={<IconButton icon="profile" label="Settings" href="#/settings" />}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    expect(screen.getByText('Saturday 19 December')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to now' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy();
+  });
+
+  it('a page header has an h1 only when it has a title', () => {
+    const back = <a href="#/today">Back to Today</a>;
+    const { rerender } = render(<PageHeader back={back} title="Settings" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    rerender(<PageHeader back={back} sub="Thursday 17 December" />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByText('Thursday 17 December')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Today' })).toBeTruthy();
+  });
+});
+
+describe('Panel', () => {
+  it('shows its title as a heading and is a region when it has a label', () => {
+    render(
+      <Panel title="Records" label="Your records">
+        <p>5K</p>
+      </Panel>,
+    );
+    const region = screen.getByRole('region', { name: 'Your records' });
+    expect(within(region).getByRole('heading', { level: 2, name: 'Records' })).toBeTruthy();
+    expect(within(region).getByText('5K')).toBeTruthy();
+  });
+});

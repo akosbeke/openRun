@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { RaceEstimates } from '../components/FitnessSummary';
 import {
   basisLine,
@@ -70,9 +71,7 @@ export const Fitness: FC<{
   return (
     <div className="fitness">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'activity' }, date)}>
-          Activity
-        </a>
+        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
       </header>
       <h1 className="title">Fitness</h1>
       {last ? (
