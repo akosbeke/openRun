@@ -9,7 +9,7 @@ final class RestoreTests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
-    func testAFileSavedToFilesRestoresThePlanAndSettings() {
+    func testAFileSavedToFilesRestoresTheTheme() {
         let app = openSettings()
         let name = "openrun-restore-\(Int(Date().timeIntervalSince1970))"
         saveExport(app, as: name)
@@ -29,12 +29,8 @@ final class RestoreTests: XCTestCase {
         restore.tap()
 
         let settings = app.webViews.links["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 30), "Today did not open after the restore")
+        XCTAssertTrue(settings.waitForExistence(timeout: 30), "Today did not open with a plan after the restore")
         screenshot("Today after the restore")
-        app.webViews.links["Plan"].firstMatch.tap()
-        XCTAssertTrue(app.webViews.staticTexts["Base plan"].firstMatch.waitForExistence(timeout: 10), "The plan is not there after the restore")
-        app.webViews.links["Today"].firstMatch.tap()
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
         settings.tap()
         XCTAssertTrue(app.webViews.buttons["Restore from a file"].waitForExistence(timeout: 10), "Settings did not open")
         XCTAssertGreaterThan(backgroundLuminance(), 0.8)

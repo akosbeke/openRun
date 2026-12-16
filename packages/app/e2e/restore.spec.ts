@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { checkRunRecord, summarize } from '@openrun/engine';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -48,8 +49,23 @@ async function seedRun(page: Page) {
   await page.reload();
 }
 
+// Effects write the plan and the fitness log, so wait for both, and until nothing more is written
+async function storedData(page: Page): Promise<Record<string, string>> {
+  const read = () => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
+  let data: Record<string, string> = {};
+  await expect
+    .poll(async () => {
+      const last = data;
+      data = await read();
+      return 'openrun.plan' in data && 'openrun.fitness' in data && isDeepStrictEqual(data, last);
+    })
+    .toBe(true);
+  return data;
+}
+
 async function exportText(page: Page): Promise<string> {
   await page.goto('/#/settings');
+  await storedData(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Export everything/ }).click();
   return readFile(await (await download).path(), 'utf8');
@@ -81,15 +97,6 @@ async function clearAndReload(page: Page) {
   await page.goto('/');
   await page.reload();
   await expectStep(page, 'kind');
-}
-
-// Effects write the plan and the fitness log, so wait for both
-async function storedData(page: Page): Promise<Record<string, string>> {
-  const read = () => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
-  await expect
-    .poll(async () => Object.keys(await read()))
-    .toEqual(expect.arrayContaining(['openrun.plan', 'openrun.fitness']));
-  return read();
 }
 
 test.describe('restore', () => {

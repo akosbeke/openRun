@@ -35,6 +35,8 @@ The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
   how the app shows values and the unit new plans are built in, such as whole miles for a run.
   Stored values stay metric.
 - Dates are ISO: `2026-12-15` for a day, `2026-12-15T07:00:00.000Z` for an instant (UTC).
+  In a file to restore, an instant may also have an offset, such as `+01:00`, but not leave out the
+  zone.
 - A field marked optional is left out when it has no value. It is never `null`, with the two
   exceptions marked below (`settings.unit` and `training`).
 - The file is UTF-8 JSON. Each run is on one line of its own, so a large file can be read line by
@@ -206,7 +208,8 @@ Also left out:
 - Why a next plan couldn't be built, or an open-ended plan couldn't be extended. openRun works it out
   again.
 - The raw text of data openRun couldn't read. It stays on the device. A run list or a list of past
-  plans that can't be read is copied aside before a restore replaces it.
+  plans that can't be read, or a run list with a run that can't be read, is copied aside before a
+  restore replaces it. Only the latest copy of each list is kept.
 - A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
 
 ## Restoring
@@ -241,12 +244,14 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 - **Settings and fitness history:** replaced by the file's. `unit`, `theme` or `heartRate` stays as it
   is on the device when the file's value couldn't be read. A fitness history that couldn't be read is
   built again from the plans.
-- **Runs:** merged by `id`; none is deleted. For a run in both, the device's copy is kept. The file
-  only fills in a missing `effort`, `steps`, `planned` or track.
-- **Past plans:** merged by `id`; none is deleted. When two plans share an `id` but differ in `plan`,
-  `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the one on the device;
-  it is the file's past plan when the `id` belongs to a current or next plan, or to the race plan a
-  recovery on the device points to. Equal plans are kept once.
+- **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
+  kept. The file only fills in a missing `effort`, `steps`, `planned` or track.
+- **Past plans:** merged by `id`; none that can be read is deleted. When two plans share an `id` but
+  differ in `plan`, `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the
+  one on the device; it is the file's past plan when the `id` belongs to a current or next plan, to a
+  plan in the file that has ended since, or to the race plan a recovery on the device points to. Equal
+  plans are kept once. A past plan on the device that can't be read is replaced when the file has one
+  with its `id`.
 - Logs made after the file was saved aren't added to the restored plan. They stay with the plan that
   moved to past plans, and their runs stay.
 
