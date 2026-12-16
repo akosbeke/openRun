@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass | TestClass/testMethod]
 # Each test method runs in its own xcodebuild invocation on a freshly
-# reinstalled App, then its file checks run. HealthSeeder is built and installed first.
+# reinstalled App that already holds a plan, except in the tests of setup; then its file checks
+# run. HealthSeeder is built and installed first.
 # Needs Node 24 and a booted iPhone simulator.
 set -euo pipefail
 
@@ -81,6 +82,21 @@ app_path="$dd/Build/Products/Debug-iphonesimulator/App.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
 mkdir -p "$out"
 
+# Tests that start in setup. The others get a plan first, as tapping through setup takes 35 s.
+starts_without_plan() {
+  case "$1" in
+    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitSetupStartsIn) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Written before each test, so the plan starts on the day the test runs.
+write_plan() {
+  local data
+  data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
+  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/openrun"
+}
+
 check_file() {
   [ -e "$1" ] || { echo "Missing file: $1" >&2; exit 1; }
 }
@@ -137,6 +153,7 @@ for test in "${tests[@]}"; do
   name="${test/\//-}"
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app_path"
+  if ! starts_without_plan "$test"; then write_plan; fi
   bundle="$ios/build/simtest/$stamp-$name.xcresult"
   status=0
   xcodebuild test-without-building -project "$ios/App/App.xcodeproj" -scheme AppUITests \

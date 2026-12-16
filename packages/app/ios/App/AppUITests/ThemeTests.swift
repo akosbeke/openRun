@@ -37,8 +37,8 @@ final class ThemeTests: XCTestCase {
         app.webViews.links["Today"].tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertGreaterThan(clockLuminance().max, 0.8, "The clock is not white on Today")
-        // Every Sunday has a run
-        tap(app, "Sunday")
+        // A first week has a run on Saturday, unless the plan starts on the Sunday
+        tap(app, Calendar.current.component(.weekday, from: Date()) == 1 ? "Sunday" : "Saturday")
         app.webViews.links.matching(NSPredicate(format: "label CONTAINS %@", " km")).firstMatch.tap()
         XCTAssertTrue(app.webViews.links["Back to Today"].waitForExistence(timeout: 10), "The workout did not open")
         Thread.sleep(forTimeInterval: 1)

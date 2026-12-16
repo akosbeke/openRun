@@ -52,6 +52,16 @@ extension XCTestCase {
         return app.webViews.links.matching(predicate).firstMatch
     }
 
+    // The script put a plan into the app, so it opens on Today with the Apple Watch sheet up
+    func launchWithPlan() -> XCUIApplication {
+        let app = OpenRunApp.launchFresh()
+        XCTAssertTrue(
+            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
+            "The Apple Watch permission sheet did not appear; was the plan written by scripts/ios-simtest.sh?")
+        return app
+    }
+
+    // packages/app/scripts/simtestPlan.ts writes the same plan
     func createBasePlan(_ app: XCUIApplication) {
         tap(app, "Build a base")
         tap(app, "Continue")
@@ -105,17 +115,11 @@ extension XCTestCase {
         }
     }
 
-    // Seeds the scenarios into Health, creates a plan, answers the prompts and opens Activity after the import.
+    // Seeds the scenarios into Health, opens the app with a plan, answers the prompts and opens Activity after the import.
     func importScenarios(_ names: [String]) -> XCUIApplication {
         Seeder.clear()
         for name in names { Seeder.run(name) }
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-
-        XCTAssertTrue(
-            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
-            "The Apple Watch permission sheet did not appear")
-
+        let app = launchWithPlan()
         allowHealthAndNotifications(app)
         app.terminate()
         app.launch()
@@ -126,12 +130,10 @@ extension XCTestCase {
         return app
     }
 
-    // Creates a base plan and opens Settings from Today
+    // Opens the app with a plan, then Settings from Today
     func openSettings() -> XCUIApplication {
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-        let notNow = app.webViews.buttons["Not now"]
-        if notNow.waitForExistence(timeout: 20) { notNow.tap() }
+        let app = launchWithPlan()
+        app.webViews.buttons["Not now"].tap()
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
         settings.tap()

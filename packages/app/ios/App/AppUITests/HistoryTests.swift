@@ -58,12 +58,7 @@ final class HistoryTests: XCTestCase {
     private func readPastRuns(_ names: [String]) -> XCUIApplication {
         Seeder.clear()
         for name in names { Seeder.run(name) }
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-
-        XCTAssertTrue(
-            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
-            "The Apple Watch permission sheet did not appear")
+        let app = launchWithPlan()
         app.webViews.buttons["Not now"].tap()
 
         let activity = app.webViews.links["Activity"]

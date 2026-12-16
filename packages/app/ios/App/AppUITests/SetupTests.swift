@@ -22,11 +22,8 @@ final class SetupTests: XCTestCase {
 
     // WebKit decides between a scroll and a pull on the first moves, which Chromium's tests don't show
     func testASheetIsPulledAway() {
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-
+        let app = launchWithPlan()
         let title = app.webViews.staticTexts["Runs on your Apple Watch"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "The Apple Watch permission sheet did not appear")
         let resting = title.frame.minY
 
         pull(app.webViews.buttons["Not now"], by: 60)

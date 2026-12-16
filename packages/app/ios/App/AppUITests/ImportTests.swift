@@ -15,12 +15,7 @@ final class ImportTests: XCTestCase {
     func testNoImportBeforeHealthIsAsked() {
         Seeder.clear()
         Seeder.run("outdoorRun")
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-
-        XCTAssertTrue(
-            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
-            "The Apple Watch permission sheet did not appear")
+        let app = launchWithPlan()
         app.webViews.buttons["Not now"].tap()
 
         // Imports start on open: reopen, let one run its course, then look for traces of it
