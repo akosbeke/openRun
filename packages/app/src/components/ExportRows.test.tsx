@@ -54,7 +54,7 @@ describe('ExportRows', () => {
     state(undefined, 'failed');
     render(<ExportRows version="1.0.0" />);
     expect(screen.getByRole('status').textContent).toBe(
-      "Couldn't make the file. Free up some space and try again.",
+      "Couldn't make the file. Try again, and free up some space if it keeps failing.",
     );
   });
 });

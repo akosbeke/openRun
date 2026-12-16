@@ -157,7 +157,9 @@ describe('saving an export', () => {
       const blob = (urls.create.mock.calls[0] as unknown as [Blob])[0];
       expect(await blob.text()).toBe('{"a":1}');
       expect(blob.type).toBe('application/json');
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(urls.revoke).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       expect(urls.revoke).toHaveBeenCalledWith('blob:export');
     } finally {
       vi.useRealTimers();

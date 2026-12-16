@@ -6,7 +6,7 @@ import { Group, RowText } from './SettingsRow';
 const BUSY = 'Preparing…';
 const NOTES: Record<ExportNote, string> = {
   gaps: "Some data couldn't be read and isn't in the file.",
-  failed: "Couldn't make the file. Free up some space and try again.",
+  failed: "Couldn't make the file. Try again, and free up some space if it keeps failing.",
 };
 
 const Note = ({ note }: { note: ExportNote | undefined }) =>

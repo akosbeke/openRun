@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runFixture from '../../test/fixtures/run.json';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { PLAN_KEY } from '../planStore';
+import { UNIT_KEY } from '../unit';
 import { saveFile } from './saveFile';
 import type { ExportFile } from './saveFile';
-import { useExport } from './useExport';
+import { resetExport, useExport } from './useExport';
 
 vi.mock('./saveFile', () => ({ saveFile: vi.fn() }));
 
@@ -25,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  act(resetExport);
   save.mockReset();
 });
 
@@ -65,6 +67,54 @@ describe('useExport', () => {
     });
     expect(save).toHaveBeenCalledOnce();
     expect(result.current.busy).toBeUndefined();
+  });
+
+  it('keeps the export going and its note when the runner leaves and comes back', async () => {
+    localStorage.setItem(PLAN_KEY, '{broken');
+    const sheet = gate();
+    save.mockImplementation(async (file, chunks) => {
+      await drain(file, chunks);
+      await sheet.closed;
+    });
+    const left = renderHook(() => useExport('1.0.0'));
+    let first: Promise<void> = Promise.resolve();
+    act(() => {
+      first = left.result.current.run('json');
+    });
+    left.unmount();
+
+    const { result } = renderHook(() => useExport('1.0.0'));
+    expect(result.current.busy).toBe('json');
+    await act(() => result.current.run('csv'));
+    expect(save).toHaveBeenCalledOnce();
+    expect(result.current.busy).toBe('json');
+
+    await act(async () => {
+      sheet.open();
+      await first;
+    });
+    expect(result.current.busy).toBeUndefined();
+    expect(result.current.note).toBe('gaps');
+
+    localStorage.clear();
+    act(() => {
+      first = result.current.run('csv');
+    });
+    expect(result.current.note).toBeUndefined();
+    await act(() => first);
+  });
+
+  it('notes a gap under the CSV only when it touches the CSV', async () => {
+    const { result } = renderHook(() => useExport('1.0.0'));
+    localStorage.setItem(UNIT_KEY, 'furlong');
+    await act(() => result.current.run('csv'));
+    expect(result.current.note).toBeUndefined();
+    await act(() => result.current.run('json'));
+    expect(result.current.note).toBe('gaps');
+
+    localStorage.setItem(RUN_SUMMARIES_KEY, '{}');
+    await act(() => result.current.run('csv'));
+    expect(result.current.note).toBe('gaps');
   });
 
   it('reports gaps found in storage or while writing', async () => {

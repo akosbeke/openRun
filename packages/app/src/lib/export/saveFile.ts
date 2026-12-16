@@ -11,6 +11,8 @@ export type ExportFile = {
 const FOLDER = 'openrun-export';
 // UTF-16 units per write, so the bridge never carries a string of several MB
 const PIECE = 1_000_000;
+// A browser may still be reading the file after the click
+const REVOKE_AFTER_MS = 60_000;
 
 async function* pieces(chunks: AsyncIterable<string>): AsyncGenerator<string> {
   let buffer = '';
@@ -69,7 +71,7 @@ async function download(file: ExportFile, chunks: AsyncIterable<string>): Promis
   link.href = url;
   link.download = file.name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
 // Native: the share sheet, where the runner picks where the file goes. Web: a download.
