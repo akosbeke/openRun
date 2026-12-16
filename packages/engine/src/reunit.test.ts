@@ -221,6 +221,25 @@ describe('a later adjustment keeps the miles', () => {
   });
 });
 
+describe('an adjustment across the Monday of the switch', () => {
+  const start = addDays(monday, -4);
+  const trip = { start, end: addDays(monday, 4), running: 'easy' } as const;
+  it.each<[string, 'AWAY_EASY' | 'EASING', (plan: Plan) => Plan]>([
+    ['a trip', 'AWAY_EASY', (plan) => goAway(plan, trip, today).proposed],
+    ['an ease-off', 'EASING', (plan) => easeOff(plan, { start, days: 9 }, today).proposed],
+  ])('%s keeps km before it and is in half miles from it', (_name, code, adjust) => {
+    const inKm = adjust(bench);
+    const touched = (weeks: Week[]) =>
+      weeks.flatMap(runsOf).filter((s) => s.why.some((r) => r.code === code));
+    for (const plan of [adjust(milesFrom(bench, monday)), milesFrom(inKm, monday)]) {
+      expect(until(plan, monday)).toEqual(until(inKm, monday));
+      expectMiles(since(plan, monday));
+      expect(touched(until(plan, monday)).length).toBeGreaterThan(0);
+      expect(touched(since(plan, monday)).length).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('regenerateFrom with a unit', () => {
   it('refuses an unknown unit and a Monday before the plan', () => {
     expect(() => regenerateFrom(bench, monday, { unit: 'm' as never })).toThrow(

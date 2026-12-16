@@ -462,6 +462,25 @@ describe('buildRunSession: miles', () => {
     expect(cool?.type === 'distance' && [MILE_M / 2, MILE_M].includes(cool.metres)).toBe(true);
   });
 
+  it.each([
+    ['5 min', 300, 1, 0.5],
+    ['20 min', 1200, 1.5, 0.5],
+    ['31 min', 1860, 2, 1],
+    ['80 min', 4800, 2, 1],
+  ])('sizes the warm-up and cool-down of a %s main set', (_n, mainS, warmMi, coolMi) => {
+    const template = {
+      ...getTemplate('tempo-continuous'),
+      params: { kind: 'continuous' as const, mainS: [mainS, mainS] as [number, number] },
+    };
+    const s = buildRunSession({ ...baseInput(), template, unit: 'mi' });
+    expect(metresOf(must(s.warmup).goal)).toBeCloseTo(warmMi * 1609.344, 6);
+    expect(metresOf(must(s.cooldown).goal)).toBeCloseTo(coolMi * 1609.344, 6);
+  });
+
+  it('never sizes a run under half a mile', () => {
+    expect(distanceGoals(build('easy', { unit: 'mi', targetS: 60 }))).toEqual([804.672]);
+  });
+
   it('keeps the 5 km time trial at 5000 m with a half-mile warm-up', () => {
     const s = build('time-trial-5k', { unit: 'mi' });
     expect(repGoal(s)).toEqual({ type: 'distance', metres: 5000 });

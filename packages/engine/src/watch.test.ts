@@ -256,6 +256,16 @@ describe('watchSchedule', () => {
     expect(w?.warmup?.name).toBe('Warm-up, up to 6.0 mph');
   });
 
+  it('leaves km-planned goals in metres when the unit is miles', () => {
+    const goal = (metres: number) => run({ goal: { type: 'distance', metres } });
+    const steps = [goal(5500), goal(804.672)];
+    const p = planOf([on(0, 'a', { warmup: goal(1500), blocks: [{ repeat: 1, steps }] })]);
+    const [w] = watchSchedule([p], today, [], 'mi');
+    expect(w?.warmup).not.toHaveProperty('goalUnit');
+    expect(w?.blocks[0]?.steps[0]).not.toHaveProperty('goalUnit');
+    expect(w?.blocks[0]?.steps[1]?.goalUnit).toBe('mi');
+  });
+
   it('ignores indoor ids that are not in the window', () => {
     expect(ids(planOf([on(0, 'a')]), ['zzz', 'a'])).toEqual(['a']);
   });

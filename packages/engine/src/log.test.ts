@@ -189,6 +189,10 @@ describe('logSession', () => {
       }
     });
 
+    it.each([1.8, 15.6])('rejects %f mph, outside the range in km/h', (mph) =>
+      rejects(atMph(mph), 'entry.repKph[0]'),
+    );
+
     it('rejects a speed between two 0.1 mph steps', () => {
       rejects(atMph(8.15), 'entry.repKph[0]');
       expect(() => logSession(plan, atMph(8.15), run.date)).toThrow(

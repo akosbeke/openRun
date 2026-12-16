@@ -6,11 +6,24 @@ import { countsForPaceCheck, logFor, pacedReps, plannedSteps, runById, stepPace 
 import { moveSession, plannedId, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import { importRun } from './runimport.js';
-import type { FoundRun, IsoDate, RunSession, SentWorkout, WatchMode } from './types.js';
+import type {
+  Block,
+  DistanceUnit,
+  FoundRun,
+  IsoDate,
+  Plan,
+  RunSession,
+  SentWorkout,
+  Step,
+  WatchMode,
+} from './types.js';
+import { changeUnit } from './reunit.js';
 import { watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
-const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+const runsIn = (p: Plan): RunSession[] =>
+  p.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+const runs = runsIn(plan);
 const quality = runs.find(
   (s) => countsForPaceCheck(s) && pacedReps(s, 'km').every((r) => r.goal.type === 'time'),
 ) as RunSession;
@@ -24,13 +37,16 @@ const midweek = runs.find(
 ) as RunSession;
 const today = '2027-12-31';
 
+const goalSeconds = ({ goal }: Step, kph: number): number =>
+  goal.type === 'distance' ? (goal.metres / kph) * 3.6 : 300;
+
 // Warm-up, cool-down and walks at 6 km/h, each paced rep at its planned speed
 function recorded(session: RunSession): FoundRun['steps'] {
   const reps = pacedReps(session, 'km');
   let rep = 0;
   return plannedSteps(session).map((step) => {
     const kph = stepPace(step) ? (reps[rep++]?.plannedKph ?? 0) : 6;
-    const seconds = step.goal.type === 'time' ? step.goal.seconds : 300;
+    const seconds = step.goal.type === 'time' ? step.goal.seconds : goalSeconds(step, kph);
     return { durationS: seconds, distanceM: (kph / 3.6) * seconds };
   });
 }
@@ -146,6 +162,66 @@ describe('importRun', () => {
     if (result.kind !== 'logged') throw new Error('not logged');
     expect(logFor(result.plan, session.id)).toHaveProperty('repKph');
   });
+
+  describe('a session planned in miles', () => {
+    const miles = generatePlan({ ...benchmarkRequest(), unit: 'mi' });
+    const session = runsIn(miles).find(
+      (s) => countsForPaceCheck(s) && pacedReps(s, 'mi').every((r) => r.goal.type === 'time'),
+    ) as RunSession;
+    const logAfter = (sent: RunSession, unit: DistanceUnit) => {
+      const workout = watchWorkout(sent, 'outdoor', unit);
+      const result = importRun(miles, { plannedId: session.id, workout }, found(session), today);
+      if (result.kind !== 'logged') throw new Error('not logged');
+      return logFor(result.plan, session.id);
+    };
+    const withBlocks = (change: (b: Block) => Block): RunSession => ({
+      ...session,
+      blocks: session.blocks.map(change),
+    });
+
+    it('keeps rep speeds when it was sent in km', () => {
+      expect(logAfter(session, 'km')?.repKph).toHaveLength(pacedReps(session, 'mi').length);
+    });
+
+    it.each([
+      ['a repeat', withBlocks((b) => ({ ...b, repeat: b.repeat + 1 }))],
+      [
+        'a goal',
+        withBlocks((b) => ({
+          ...b,
+          steps: b.steps.map((s) => ({ ...s, goal: { type: 'time', seconds: 90 } })),
+        })),
+      ],
+    ])('is logged without rep speeds when %s changed since it was sent', (_what, older) => {
+      const entry = logAfter(older, 'mi');
+      expect(entry).toMatchObject({ sessionId: session.id, status: 'done' });
+      expect(entry).not.toHaveProperty('repKph');
+    });
+  });
+
+  it.each([
+    ['name', 'cruise-1k', true],
+    ['goals', 'tempo-continuous', false],
+  ])(
+    'logs a workout sent in km before a switch to miles changed its %s, without rep speeds',
+    (_what, templateId, renamed) => {
+      const start = plan.request.startDate;
+      const switched = changeUnit(plan, { from: start, unit: 'mi' }, start).proposed;
+      const before = runs.find((s) => s.templateId === templateId) as RunSession;
+      const after = runById(switched, before.id) as RunSession;
+      expect(after.templateId).toBe(templateId);
+      expect(after.name !== before.name).toBe(renamed);
+      const entryFor = (sent: SentWorkout) => {
+        const result = importRun(switched, sent, found(after), today);
+        if (result.kind !== 'logged') throw new Error('not logged');
+        expect(result.sessionId).toBe(before.id);
+        return logFor(result.plan, before.id);
+      };
+      expect(entryFor(sentOf(before))).not.toHaveProperty('repKph');
+      // The same run keeps its speeds when the session was sent after the switch
+      expect(entryFor(sentOf(after))).toHaveProperty('repKph');
+    },
+  );
 
   it('logs a session renamed only without rep speeds', () => {
     const renamed = {

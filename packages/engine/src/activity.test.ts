@@ -251,6 +251,60 @@ describe('unitSplits in miles', () => {
     expect(splits.slice(1).map((s) => s.deltaS)).toEqual([0, 0, 0]);
     expect(splits[0]?.movingS).toBeCloseTo(482.8, 1);
   });
+
+  it('gives exact times, paces and deltas when the speed changes inside mile 1', () => {
+    // 1 km at 300 s/km, then 360 s/km to 500 m past mile 2
+    const endM = 2 * 1609.344 + 500;
+    const splits = unitSplits(
+      [
+        { t: 0, d: 0 },
+        { t: 300, d: 1000 },
+        { t: 300 + (endM - 1000) * 0.36, d: endM },
+      ],
+      'mi',
+    );
+    const movingS = [519.36384, 579.36384, 180];
+    expect(splits).toHaveLength(3);
+    splits.forEach((s, i) => expect(s.movingS).toBeCloseTo(movingS[i] as number, 6));
+    expect(splits.map((s) => s.paceS)).toEqual([323, 360, 360]);
+    expect(splits.map((s) => s.deltaS)).toEqual([undefined, -37, 0]);
+  });
+
+  it.each([
+    [5, 1],
+    [11, 2],
+  ])('ends %i m past a mile with %i split(s)', (pastM, count) => {
+    const track = [
+      { t: 0, d: 0 },
+      { t: 500, d: 1609.344 + pastM },
+    ];
+    expect(unitSplits(track, 'mi')).toHaveLength(count);
+  });
+
+  it('gives a run under a mile one partial split', () => {
+    const track = [
+      { t: 0, d: 0 },
+      { t: 360, d: 1200 },
+    ];
+    expect(unitSplits(track, 'mi')).toEqual([
+      { index: 1, distanceM: 1200, movingS: 360, paceS: 300 },
+    ]);
+  });
+
+  it('splits one sample pair that crosses two mile boundaries', () => {
+    const splits = unitSplits(
+      [
+        { t: 0, d: 0 },
+        { t: 1250, d: 2.5 * 1609.344 },
+      ],
+      'mi',
+    );
+    expect(splits).toHaveLength(3);
+    [1, 1, 0.5].forEach((miles, i) => {
+      expect(splits[i]?.distanceM).toBeCloseTo(miles * 1609.344, 6);
+      expect(splits[i]?.movingS).toBeCloseTo(miles * 500, 6);
+    });
+  });
 });
 
 describe('hrSummary', () => {

@@ -28,6 +28,10 @@ describe('judgeSession', () => {
     expect(judgeSession(reps(13.3, 13.3), 6, 'quality', 'treadmill', 'mi')).toBe('runningFast');
   });
 
+  it('judges a rep 0.09 below the band slow when typed in mph', () => {
+    expect(judgeSession(reps(12.51), 6, 'quality', 'treadmill', 'mi')).toBe('struggling');
+  });
+
   it('outdoors a rep 0.3 above the band is in band, 0.4 above is fast', () => {
     expect(judgeSession(reps(13.5, 13.5), 6, 'quality', 'outdoors')).toBe('onTarget');
     expect(judgeSession(reps(13.6, 13.6), 6, 'quality', 'outdoors')).toBe('runningFast');
@@ -107,6 +111,23 @@ describe('paceCheck', () => {
     expect(under).toBeLessThan(0.0805);
     const p = logSession(plan, { ...treadmill(run, 6), repKph, repUnit: 'mi' }, run.date);
     expect(paceCheck(p, run.date)?.sessions[0]?.verdict).toBe('onTarget');
+  });
+
+  it('judges each log of a window in km and miles with its own tolerance', () => {
+    const [inKm, inMiles] = ['cruise-1k', 'tempo-continuous'].map((id) =>
+      counted(plan).find((s) => s.templateId === id),
+    ) as [RunSession, RunSession];
+    const at = (s: RunSession, kph: number) => pacedReps(s, 'km').map(() => kph);
+    // 11.8 km/h is 0.072 over the band and 6.8 mph 0.067 under it: out in km, in with mph
+    const band = { minKph: expect.closeTo(11.0104, 3), maxKph: expect.closeTo(11.7278, 3) };
+    expect([inKm, inMiles].map((s) => pacedReps(s, 'km')[0]?.band)).toEqual([band, band]);
+    const entries: SessionLog[] = [
+      { ...treadmill(inKm, 6), repKph: at(inKm, 11.8) },
+      { ...treadmill(inMiles, 6), repKph: at(inMiles, 6.8 * 1.609344), repUnit: 'mi' },
+    ];
+    const p = entries.reduce((acc, e) => logSession(acc, e, inMiles.date), plan);
+    const verdicts = paceCheck(p, inMiles.date)?.sessions.map((s) => s.verdict);
+    expect(verdicts).toEqual(['runningFast', 'onTarget']);
   });
 
   it('two easy sessions of the last three suggest +0.5 VDOT', () => {
