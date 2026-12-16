@@ -85,14 +85,12 @@ export function formatAbout(seconds: number): string {
   return `about ${formatDuration(seconds)}`;
 }
 
-const TIME_TRIAL_M = distanceMetres('5k');
-
 function formatStepDistance(goalM: number, unit: DistanceUnit): string {
   const metres = Math.round(goalM);
   if (unit === 'km') return metres < 1000 ? `${metres} m` : formatDistance(metres, unit);
   // Track reps keep their metres, as "800 m" says more than "0.5 mi"
   if (metres < MILE_M && metres % 100 === 0) return `${metres} m`;
-  return metres === TIME_TRIAL_M ? '5K' : formatDistance(goalM, unit);
+  return formatDistance(goalM, unit);
 }
 
 export function formatStepGoal(goal: StepGoal, unit: DistanceUnit): string {

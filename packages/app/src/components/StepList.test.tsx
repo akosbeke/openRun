@@ -27,4 +27,23 @@ describe('StepList', () => {
     expect(screen.getAllByText(/ mph$/).length).toBeGreaterThan(0);
     expectNoKm();
   });
+
+  it('names the time trial 5K in miles, and an easy run of the same length by its distance', () => {
+    const goals = () =>
+      [...document.querySelectorAll('.step-goal')].map((goal) => goal.textContent?.trim());
+    const { rerender } = renderInMiles(
+      <StepList session={session('time-trial-5k')} mode="outdoor" />,
+    );
+    expect(goals()).toContain('5K');
+    const easy = session('easy');
+    const fiveKm: RunSession = {
+      ...easy,
+      blocks: easy.blocks.map((block) => ({
+        ...block,
+        steps: block.steps.map((step) => ({ ...step, goal: { type: 'distance', metres: 5000 } })),
+      })),
+    };
+    rerender(<StepList session={fiveKm} mode="outdoor" />);
+    expect(goals()).toEqual(['3.1 mi']);
+  });
 });

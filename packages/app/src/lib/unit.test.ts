@@ -7,7 +7,7 @@ vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { region } }));
 const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, repeatedWeekPlan } from '../test/plans';
 import {
   UNIT_KEY,
   deviceUnit,
@@ -132,7 +132,7 @@ const logFirstRun = (plan: Plan, from: IsoDate): Plan => {
 
 describe('unitMondays', () => {
   it('lists the Mondays from today on', () => {
-    expect(unitMondays(benchmark, TODAY)).toEqual([
+    expect(unitMondays(benchmark, TODAY, [])).toEqual([
       '2026-12-14',
       '2026-12-21',
       '2026-12-28',
@@ -143,32 +143,51 @@ describe('unitMondays', () => {
   });
 
   it('leaves out a Monday whose week holds a logged run', () => {
-    expect(unitMondays(logFirstRun(benchmark, '2026-12-14'), '2026-12-14')[0]).toBe('2026-12-21');
+    expect(unitMondays(logFirstRun(benchmark, '2026-12-14'), '2026-12-14', [])[0]).toBe(
+      '2026-12-21',
+    );
   });
 
   it('leaves out every Monday up to a later logged week', () => {
-    expect(unitMondays(logFirstRun(benchmark, '2026-12-21'), '2026-12-14')[0]).toBe('2026-12-28');
+    expect(unitMondays(logFirstRun(benchmark, '2026-12-21'), '2026-12-14', [])[0]).toBe(
+      '2026-12-28',
+    );
+  });
+
+  it('leaves out every Monday up to the planned day of a treadmill run waiting for its speeds', () => {
+    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-15-run-1'])[0]).toBe('2026-12-21');
+    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-21-run-1'])[0]).toBe('2026-12-28');
+    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-12-run-1'])[0]).toBe('2026-12-14');
   });
 });
 
 describe('planCanFollow', () => {
   it('is true for a plan by distance in the other unit', () => {
-    expect(planCanFollow(benchmark, 'mi', TODAY)).toBe(true);
-    expect(planCanFollow(benchmark, 'km', TODAY)).toBe(false);
+    expect(planCanFollow(benchmark, 'mi', TODAY, [])).toBe(true);
+    expect(planCanFollow(benchmark, 'km', TODAY, [])).toBe(false);
   });
 
   it('is false for a plan by time', () => {
     const walk = fixturePlans.runWalkFirstTimer;
-    expect(planCanFollow(walk, 'mi', walk.request.startDate)).toBe(false);
+    expect(planCanFollow(walk, 'mi', walk.request.startDate, [])).toBe(false);
   });
 
   it('is false once no Monday is left', () => {
-    expect(planCanFollow(benchmark, 'mi', '2027-01-18')).toBe(true);
-    expect(planCanFollow(benchmark, 'mi', '2027-01-19')).toBe(false);
+    expect(planCanFollow(benchmark, 'mi', '2027-01-18', [])).toBe(true);
+    expect(planCanFollow(benchmark, 'mi', '2027-01-19', [])).toBe(false);
   });
 
   it('is false when the last week left holds a logged run', () => {
-    expect(planCanFollow(logFirstRun(benchmark, '2027-01-18'), 'mi', '2027-01-18')).toBe(false);
+    expect(planCanFollow(logFirstRun(benchmark, '2027-01-18'), 'mi', '2027-01-18', [])).toBe(false);
+  });
+
+  it('is false when the last week left holds a treadmill run waiting for its speeds', () => {
+    expect(planCanFollow(benchmark, 'mi', '2027-01-18', ['2027-01-18-run-1'])).toBe(false);
+  });
+
+  it('is true for a plan with a repeated week, so the sheet can say why it cannot change', () => {
+    const repeated = repeatedWeekPlan();
+    expect(planCanFollow(repeated, 'mi', repeated.request.startDate, [])).toBe(true);
   });
 
   it('is false when only the race is left', () => {
@@ -177,18 +196,18 @@ describe('planCanFollow', () => {
     const plan = generatePlan({ ...request, race: { ...request.race, date: '2027-01-25' } });
     const runs = plan.weeks.at(-1)?.sessions.filter((s) => s.kind !== 'strength');
     expect(runs?.map((s) => s.kind)).toEqual(['race']);
-    expect(planCanFollow(plan, 'mi', '2027-01-18')).toBe(true);
-    expect(planCanFollow(plan, 'mi', '2027-01-19')).toBe(false);
+    expect(planCanFollow(plan, 'mi', '2027-01-18', [])).toBe(true);
+    expect(planCanFollow(plan, 'mi', '2027-01-19', [])).toBe(false);
   });
 
   it('after a switch from a later Monday, only the way back is left', () => {
     const { proposed } = changeUnit(benchmark, { from: '2026-12-28', unit: 'mi' }, TODAY);
-    expect(planCanFollow(proposed, 'mi', TODAY)).toBe(false);
-    expect(planCanFollow(proposed, 'km', TODAY)).toBe(true);
+    expect(planCanFollow(proposed, 'mi', TODAY, [])).toBe(false);
+    expect(planCanFollow(proposed, 'km', TODAY, [])).toBe(true);
   });
 
   it('lets an engine bug through', () => {
     const broken = { ...benchmark, profile: undefined } as unknown as Plan;
-    expect(() => planCanFollow(broken, 'mi', TODAY)).toThrow(TypeError);
+    expect(() => planCanFollow(broken, 'mi', TODAY, [])).toThrow(TypeError);
   });
 });

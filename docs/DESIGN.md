@@ -248,14 +248,14 @@ examples below are in km. Race names (5K, 10K) and short track reps (800 m) read
 - **Answers are big, tappable rows,** not a form.
 - **Each screen has one sentence of why it's asked** (e.g. injury history: "We'll ramp more
   gently and keep more easy days").
+- **Units (km or miles)** sit above the plan kinds in the first setup only, preselected from the
+  phone's region.
 - **The fitness step shows the estimate from Apple Health** as a sentence: "Your recent runs
   suggest about 52:00 for 10K." It's editable inline.
 - **Final screen:**
   - The plan timeline preview with phases and volume.
   - A "Built from" list of sentences, each tappable to edit.
   - "Create plan".
-- **Units (km or miles)** sit under the plan kinds in the first setup only, preselected from the
-  phone's region.
 - **Second plan:** a single summary screen with your previous answers prefilled.
 
 ### Settings

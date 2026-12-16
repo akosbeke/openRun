@@ -24,6 +24,7 @@ import {
   formatRaceTime,
   formatSpeed,
   formatSpeedRange,
+  formatStepGoal,
 } from './format';
 
 export type Mode = 'outdoor' | 'treadmill';
@@ -84,14 +85,12 @@ export function planName(request: PlanRequest, unit: DistanceUnit): string {
 }
 
 // request: of the session's plan. The engine names an unnamed race of another length in the
-// plan's unit, so that name is built again in the app unit
+// plan's unit, so it is named as the plan header names it
 export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   if (s.kind === 'strength') return 'Strength';
   if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
-    const { distance } = request.race;
-    if (typeof distance === 'string') return s.name || planName(request, unit);
-    // In km with every decimal, as the engine writes it
-    return unit === 'km' ? `${distance.customM / 1000} km race` : planName(request, unit);
+    const standard = typeof request.race.distance === 'string';
+    return (standard && s.name) || planName(request, unit);
   }
   return s.name;
 }
@@ -204,6 +203,15 @@ export function stepSections(s: RunSession): StepSection[] {
   if (s.blocks.length > 0) sections.push({ title: 'Main', blocks: s.blocks });
   if (s.cooldown) sections.push({ title: 'Cool-down', blocks: [single(s.cooldown)] });
   return sections;
+}
+
+// s: the session the step is in. The 5 km of a time trial is named as a race
+export function stepGoal(step: Step, s: RunSession, unit: DistanceUnit): string {
+  const { goal } = step;
+  const trial = s.templateId === 'time-trial-5k' && s.blocks.some((b) => b.steps.includes(step));
+  return trial && goal.type === 'distance'
+    ? formatRaceDistance(goal.metres, unit)
+    : formatStepGoal(goal, unit);
 }
 
 export function stepTarget(step: Step, mode: Mode, unit: DistanceUnit): string {

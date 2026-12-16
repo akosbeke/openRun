@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
+  generatePlan,
   logFor,
   logSession,
   moveSession,
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
-import { addDays, raceSession } from './lib/dates';
+import { addDays, findSession, raceSession } from './lib/dates';
 import { headline } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { FIXTURES } from './lib/planSource';
@@ -2681,14 +2682,81 @@ describe('App units', () => {
     expect(storedChain().plan.log).toEqual(logged.log);
   });
 
-  it('says when the choice could not be saved', () => {
-    storeFixture('benchmark');
+  it('keeps the week of a treadmill run waiting for its speeds through a switch', async () => {
+    vi.setSystemTime(new Date('2026-11-23T12:00:00'));
+    const { request } = fixturePlans.benchmark;
+    const plan = generatePlan({
+      ...request,
+      runner: { ...request.runner, availableDays: ['mon', 'wed', 'fri', 'sat'] },
+    });
+    // Planned for Wednesday and run on Monday
+    const cruise = findSession(plan, '2026-11-25-run-1');
+    if (cruise?.kind !== 'run') throw new Error('expected a run');
+    expect(cruise.name).toBe('Cruise kilometres');
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: cruise.id, date: '2026-11-23' }],
+      }),
+    );
+    saveChain(writeStorage, newChainState(plan));
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Preview change');
+    apply();
+    expect(storedChain().plan.adjustments).toEqual([
+      { kind: 'unit', from: '2026-11-30', unit: 'mi' },
+    ]);
+    expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'));
+    await open(`#/workout/${cruise.id}?date=2026-11-25`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);
+  });
+
+  it.each([
+    ['mi', 'mi'],
+    ['km', undefined],
+  ] as const)('a launch in %s builds the plan that follows again in that unit', (stored, built) => {
+    vi.setSystemTime(AFTER_RACE);
+    const other = stored === 'mi' ? 'km' : 'mi';
+    saveChain(writeStorage, rebuildNext(newChainState(fixturePlans.benchmark), other));
+    localStorage.setItem(UNIT_KEY, stored);
+    openSettings();
+    // The race is over, so the launch stores the follower it built as the current plan
+    expect(storedRequest()?.kind).toBe('recovery');
+    expect(storedRequest()?.unit).toBe(built);
+  });
+
+  // Storage refuses the unit until the returned spy is restored
+  const refuseUnit = () => {
     const setItem = localStorage.setItem.bind(localStorage);
-    const full = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    return vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
       if (key === UNIT_KEY) throw new DOMException('full', 'QuotaExceededError');
       setItem(key, value);
     });
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  };
+
+  it('keeps the unsaved notice through a treadmill choice until the unit is saved', async () => {
+    storeFixture('benchmark');
+    const full = refuseUnit();
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Not now');
+    await open('#/workout/2026-12-12-run-1?date=2026-12-11');
+    fireEvent.click(await screen.findByRole('button', { name: 'Treadmill' }));
+    expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device.");
+    full.mockRestore();
+    press('Outdoor');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+  });
+
+  it('says when the choice could not be saved', () => {
+    storeFixture('benchmark');
+    const full = refuseUnit();
     openSettings();
     fireEvent.click(unit('miles'));
     expect(unit('miles').checked).toBe(true);

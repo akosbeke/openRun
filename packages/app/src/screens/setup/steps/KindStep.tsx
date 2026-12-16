@@ -26,6 +26,7 @@ export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
   const unit = useUnit();
   return (
     <>
+      {onUnit && <UnitControl unit={unit} onUnit={onUnit} />}
       <div className="choice-list">
         {KINDS.map(({ kind, label, detail }) => (
           <ChoiceRow
@@ -39,7 +40,6 @@ export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
           />
         ))}
       </div>
-      {onUnit && <UnitControl unit={unit} onUnit={onUnit} />}
     </>
   );
 };

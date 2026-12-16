@@ -285,8 +285,8 @@ describe('sessionName of the goal race', () => {
     expect(name('mi')).toBe('9.3 mi race');
   });
 
-  it('keeps every decimal of a distance typed in km', () => {
-    expect(raceOf({ distance: { customM: 21082 } })('km')).toBe('21.082 km race');
+  it('gives an odd distance one decimal, as the plan header does', () => {
+    expect(raceOf({ distance: { customM: 21082 } })('km')).toBe('21.1 km race');
   });
 
   it.each([

@@ -262,7 +262,7 @@ describe('miles', () => {
     [804.672, '0.5 mi'],
     [1609.344, '1 mi'],
     [2000, '1.2 mi'],
-    [5000, '5K'],
+    [5000, '3.1 mi'],
     [8046.72, '5 mi'],
   ])('shows a %s m step as %s', (metres, text) => {
     expect(formatStepGoal({ type: 'distance', metres }, 'mi')).toBe(text);

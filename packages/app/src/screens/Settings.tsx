@@ -144,6 +144,8 @@ export type SettingsProps = {
   native: boolean;
   plan: Plan;
   today: IsoDate;
+  // The sessions of treadmill runs waiting for their speeds
+  pendingIds: readonly string[];
   propose: Propose;
   unit: DistanceUnit;
   onUnit(unit: DistanceUnit): void;
@@ -167,6 +169,7 @@ export function Settings({
   native,
   plan,
   today,
+  pendingIds,
   propose,
   unit,
   onUnit,
@@ -182,7 +185,10 @@ export function Settings({
 }: SettingsProps) {
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
-  const canFollow = useMemo(() => planCanFollow(plan, unit, today), [plan, unit, today]);
+  const canFollow = useMemo(
+    () => planCanFollow(plan, unit, today, pendingIds),
+    [plan, unit, today, pendingIds],
+  );
   const { access, readBackAsked } = health;
   // iOS only says whether Health was asked; the row is left out until that is known
   const showHealth =
@@ -200,7 +206,7 @@ export function Settings({
           unit={unit}
           onUnit={(next) => {
             onUnit(next);
-            setUnitOpen(planCanFollow(plan, next, today));
+            setUnitOpen(planCanFollow(plan, next, today, pendingIds));
           }}
         />
         {canFollow && (
@@ -267,6 +273,7 @@ export function Settings({
           plan={plan}
           unit={unit}
           today={today}
+          pendingIds={pendingIds}
           propose={propose}
           onClose={() => setUnitOpen(false)}
         />

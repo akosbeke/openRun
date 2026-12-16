@@ -443,7 +443,7 @@ export function App() {
     onPassEnd: () => advanceRef.current(),
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
-  const skip = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
+  const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
   const currentPlan = loadedPlan?.current.plan;
   const nextPlan = loadedPlan?.next?.plan;
   // The watch week runs on into the follower
@@ -461,7 +461,7 @@ export function App() {
   } = useWatchSync(
     watchPlans,
     indoor,
-    skip,
+    pendingIds,
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
@@ -643,7 +643,7 @@ export function App() {
       today,
     );
     const next = on ? [...others, sessionId] : others;
-    setUnsaved(!saveIndoor(writeStorage, next));
+    setUnsaved(!saveIndoor(writeStorage, next) || !keepUnit());
     setIndoor(next);
   };
 
@@ -873,6 +873,7 @@ export function App() {
             native={Capacitor.isNativePlatform()}
             plan={plan}
             today={today}
+            pendingIds={pendingIds}
             propose={propose}
             unit={unit}
             onUnit={chooseUnit}

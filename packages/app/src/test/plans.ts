@@ -5,6 +5,7 @@ import {
   generatePlan,
   logSession,
   pacedReps,
+  repeatWeek,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { FIXTURES } from '../lib/planSource';
@@ -67,4 +68,10 @@ export const customRacePlan = (): Plan => {
     ...request,
     race: { ...request.race, distance: { customM: 15_000 } },
   });
+};
+
+// A plan by distance with its second week repeated. The app only repeats weeks of plans by time
+export const repeatedWeekPlan = (): Plan => {
+  const plan = repeatWeek(fixturePlans.runWalkFirstTimer, 2).proposed;
+  return { ...plan, profile: { ...plan.profile, planBy: 'distance' } };
 };

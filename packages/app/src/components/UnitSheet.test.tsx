@@ -19,8 +19,28 @@ const show = (
 ) => {
   const propose = vi.fn();
   const onClose = vi.fn();
-  render(<UnitSheet plan={plan} unit={unit} today={today} propose={propose} onClose={onClose} />);
-  return { propose, onClose };
+  const sheet = (shown: Plan) => (
+    <UnitSheet
+      plan={shown}
+      unit={unit}
+      today={today}
+      pendingIds={[]}
+      propose={propose}
+      onClose={onClose}
+    />
+  );
+  const { rerender, container } = render(sheet(plan));
+  return { propose, onClose, container, setPlan: (next: Plan) => rerender(sheet(next)) };
+};
+
+// The benchmark with the run planned on that day logged
+const withRunLogged = (date: IsoDate): Plan => {
+  const plan = fixturePlans.benchmark;
+  const run = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'run' && s.date === date);
+  if (run === undefined) throw new Error(`no run on ${date}`);
+  return logSession(plan, { sessionId: run.id, date, status: 'done', effort: 3 }, date);
 };
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -70,19 +90,27 @@ describe('UnitSheet', () => {
   });
 
   it('starts after a week that already holds a logged run', () => {
-    const plan = fixturePlans.benchmark;
-    const today = '2026-12-14';
-    const run = plan.weeks
-      .flatMap((w) => w.sessions)
-      .find((s) => s.kind === 'run' && s.date === today);
-    if (run === undefined) throw new Error('no run today');
-    show(
-      logSession(plan, { sessionId: run.id, date: today, status: 'done', effort: 3 }, today),
-      'mi',
-      today,
-    );
+    show(withRunLogged('2026-12-14'), 'mi', '2026-12-14');
     const options = screen.getAllByRole('option').map((o) => (o as HTMLOptionElement).value);
     expect(options[0]).toBe('2026-12-21');
+  });
+
+  it('falls back to the first Monday left when a run logged meanwhile takes the picked one', () => {
+    const { setPlan } = show();
+    const starting = () => screen.getByLabelText('Starting') as HTMLSelectElement;
+    fireEvent.change(starting(), { target: { value: '2026-12-21' } });
+    const logged = withRunLogged('2026-12-21');
+    setPlan(logged);
+    expect(starting().value).toBe('2026-12-28');
+    press('Preview change');
+    expect(changeUnit).toHaveBeenLastCalledWith(logged, { from: '2026-12-28', unit: 'mi' }, TODAY);
+  });
+
+  it('shows nothing once a run logged meanwhile leaves no Monday', () => {
+    const { setPlan, container } = show();
+    setPlan(withRunLogged('2027-01-18'));
+    expect(container.innerHTML).toBe('');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('says in plain words when the picked weeks have nothing to change', () => {

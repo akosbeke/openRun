@@ -1,11 +1,11 @@
 import type { RunSession, Step } from '@openrun/engine';
-import { formatStepGoal, splitMeasure } from '../lib/format';
-import { EFFORT_NAMES, stepName, stepSections, stepTarget } from '../lib/session';
+import { splitMeasure } from '../lib/format';
+import { EFFORT_NAMES, stepGoal, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';
 
-function StepRow({ step, mode }: { step: Step; mode: Mode }) {
+function StepRow({ step, session, mode }: { step: Step; session: RunSession; mode: Mode }) {
   const unit = useUnit();
   const { effort } = step.target;
   return (
@@ -19,7 +19,7 @@ function StepRow({ step, mode }: { step: Step; mode: Mode }) {
       <span className="step-name">
         {stepName(step, mode)}{' '}
         <span className="step-goal">
-          <Measure parts={splitMeasure(formatStepGoal(step.goal, unit)).parts} />
+          <Measure parts={splitMeasure(stepGoal(step, session, unit)).parts} />
         </span>
       </span>
       <span className="step-target">{stepTarget(step, mode, unit)}</span>
@@ -27,11 +27,19 @@ function StepRow({ step, mode }: { step: Step; mode: Mode }) {
   );
 }
 
-function StepRows({ steps, mode }: { steps: readonly Step[]; mode: Mode }) {
+function StepRows({
+  steps,
+  session,
+  mode,
+}: {
+  steps: readonly Step[];
+  session: RunSession;
+  mode: Mode;
+}) {
   return (
     <ul className="step-rows">
       {steps.map((step, i) => (
-        <StepRow key={i} step={step} mode={mode} />
+        <StepRow key={i} step={step} session={session} mode={mode} />
       ))}
     </ul>
   );
@@ -47,10 +55,10 @@ export function StepList({ session, mode }: { session: RunSession; mode: Mode })
             block.repeat > 1 ? (
               <div key={i} className="step-repeat">
                 <span className="step-repeat-count">{block.repeat}×</span>
-                <StepRows steps={block.steps} mode={mode} />
+                <StepRows steps={block.steps} session={session} mode={mode} />
               </div>
             ) : (
-              <StepRows key={i} steps={block.steps} mode={mode} />
+              <StepRows key={i} steps={block.steps} session={session} mode={mode} />
             ),
           )}
         </section>

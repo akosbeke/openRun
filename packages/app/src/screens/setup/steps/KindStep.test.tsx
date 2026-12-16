@@ -50,6 +50,11 @@ describe('KindStep', () => {
     expect(radio('miles').checked).toBe(true);
     fireEvent.click(radio('km'));
     expect(onUnit).toHaveBeenCalledWith('km');
+    // Above the plan kinds, where the Continue footer cannot cut it
+    const units = screen.getByRole('radiogroup', { name: 'Units' });
+    expect(
+      units.compareDocumentPosition(kindRow(/Train for a race/)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     cleanup();
     renderStep('kind');
     expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();

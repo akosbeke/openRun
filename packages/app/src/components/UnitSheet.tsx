@@ -13,19 +13,22 @@ const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
   // A week with only a race holds nothing to re-plan
   change: 'This change does not affect the weeks left in your plan.',
+  'plan.weeks': 'A repeated week in your plan cannot change its units.',
 };
 
 const WORDS: Record<DistanceUnit, string> = { km: 'kilometres', mi: 'miles' };
 
-// Only for a plan that can follow the unit (planCanFollow)
+// Only for a plan that can follow the unit (planCanFollow). pendingIds: the treadmill runs waiting
+// for their speeds
 export const UnitSheet: FC<{
   plan: Plan;
   unit: DistanceUnit;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose(): void;
-}> = ({ plan, unit, today, propose, onClose }) => {
-  const mondays = unitMondays(plan, today);
+}> = ({ plan, unit, today, pendingIds, propose, onClose }) => {
+  const mondays = unitMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away

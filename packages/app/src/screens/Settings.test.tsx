@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
-import { fixturePlans, milesPlan } from '../test/plans';
+import { fixturePlans, milesPlan, repeatedWeekPlan } from '../test/plans';
 import { Settings } from './Settings';
 
 type Props = ComponentProps<typeof Settings>;
@@ -12,6 +12,7 @@ const show = (overrides: Partial<Props> = {}) => {
     native: true,
     plan: fixturePlans.benchmark,
     today: '2026-12-15',
+    pendingIds: [],
     propose: vi.fn(),
     unit: 'km',
     onUnit: vi.fn(),
@@ -182,6 +183,17 @@ describe('Settings', () => {
     show({ plan: milesPlan() });
     fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in miles · Change' }));
     screen.getByRole('dialog', { name: 'Plan in kilometres too?' });
+  });
+
+  it('says why a plan with a repeated week keeps its units', () => {
+    const plan = repeatedWeekPlan();
+    const props = show({ plan, today: plan.request.startDate, unit: 'mi' });
+    fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in km · Change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'A repeated week in your plan cannot change its units.',
+    );
+    expect(props.propose).not.toHaveBeenCalled();
   });
 
   it('links to the source code', () => {
