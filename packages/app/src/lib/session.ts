@@ -163,13 +163,15 @@ export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] 
 }
 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
-// it spends the most time at, so a few strides don't make an easy run hard
+// it spends the most time at, so a few strides don't make an easy run hard. Walks and jogs between
+// easy running don't make it a recovery run, however long they are
 export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
   if (s.kind !== 'run' || s.quality) return s.effort;
   const bars = shapeBars(s, profile);
   const share = (effort: Effort) =>
     bars.reduce((sum, b) => (b.effort === effort ? sum + b.weight : sum), 0);
-  return EFFORTS.reduce((most, effort) => (share(effort) > share(most) ? effort : most));
+  const most = EFFORTS.reduce((top, effort) => (share(effort) > share(top) ? effort : top));
+  return most === 1 && share(2) > 0 ? 2 : most;
 }
 
 // The pace of the part that gives the day its effort; of several such steps, the longest

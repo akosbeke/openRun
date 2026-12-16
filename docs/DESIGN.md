@@ -60,7 +60,9 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
   `effort-2`. Some warnings and errors on screens without the new look still break this.
 - **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
   other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
-  its strides show in the shape and the steps.
+  its strides show in the shape and the steps. A run with any easy running is never Recovery, however
+  long its walks and jogs are: a first run/walk is Easy. Recovery is for a walk and for a run that has
+  no easy part.
 - **Strength** has no effort colour. It's a neutral panel, an `ink` bar in the week, and diagonal
   hatching in a shape, so it reads as "load, but not running".
 - **Rest, strength and skipped runs** have a neutral panel.

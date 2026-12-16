@@ -92,6 +92,50 @@ describe('dayEffort', () => {
     ).toBe(2);
   });
 
+  it.each([
+    ['walks more than it runs', 0],
+    ['walks as long as it runs', 1],
+  ])('is Easy for a run/walk session that %s', (_, canRunContinuouslyMinutes) => {
+    const { request: base } = fixturePlans.runWalkFirstTimer;
+    const { weeks, profile } = generatePlan({
+      ...base,
+      runner: { ...base.runner, canRunContinuouslyMinutes },
+    });
+    const s = weeks[0]?.sessions.find((x) => x.kind === 'run');
+    if (s?.kind !== 'run') throw new Error('no run in the first week');
+    expect(dayEffort(s, profile)).toBe(2);
+  });
+
+  it('is Easy for a light fartlek that jogs for longest, with the pace of its easy part', () => {
+    const { request: base } = fixturePlans.baseOpenEnded;
+    const { weeks, profile } = generatePlan({
+      ...base,
+      runner: { ...base.runner, level: 1 },
+      fitness: { ...base.fitness, weeklyVolumeKm: 5 },
+    });
+    const fartleks = weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && s.templateId === 'fartlek-light');
+    expect(fartleks.length).toBeGreaterThan(0);
+    for (const s of fartleks) {
+      expect(dayEffort(s, profile)).toBe(2);
+      expect(mainPaceText(s, profile, 'outdoor', 'km')).toMatch(/^no faster than /);
+    }
+  });
+
+  it('is Recovery for a walk, and for a recovery run with strides', () => {
+    const { profile } = fixturePlans.benchmark;
+    const step = (effort: Effort, seconds: number): Step => ({
+      kind: 'run',
+      goal: { type: 'time', seconds },
+      target: { effort },
+    });
+    const strides = findRun('baseOpenEnded', 'easy-strides');
+    const run = (...steps: Step[]): RunSession => ({ ...strides, blocks: [{ repeat: 1, steps }] });
+    expect(dayEffort(run(step(1, 1200)), profile)).toBe(1);
+    expect(dayEffort(run(step(1, 1200), step(5, 20)), profile)).toBe(1);
+  });
+
   it('stays the hardest effort for a quality run, however short its hard part', () => {
     const reps = findRun('benchmark', 'reps-200');
     expect(reps.quality).toBe(true);
