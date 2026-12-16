@@ -2005,7 +2005,7 @@ describe('App run screen', () => {
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
@@ -2088,7 +2088,7 @@ describe('App run screen', () => {
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('link', { name: 'View run' })).toBeTruthy();
     expect(storedRun()).toEqual(summarize(record(false)));
@@ -2846,7 +2846,7 @@ describe('App units', () => {
     expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
     vi.setSystemTime(new Date('2026-11-25T12:00:00'));
     await open(`#/workout/${cruise.id}?date=2026-11-25`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);
   });
 

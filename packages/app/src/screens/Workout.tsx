@@ -190,6 +190,7 @@ function RunPage({
   const [open, setOpen] = useState<'log' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const pendingIds = pendingTreadmill.map((t) => t.sessionId);
+  const pending = pendingTreadmill.find((t) => t.sessionId === run.id);
   const log = logFor(plan, run.id);
   const record = runs.find((r) => r.id === log?.runId);
   const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
@@ -206,13 +207,13 @@ function RunPage({
       <Panel label="Steps">
         <StepList session={run} mode={mode} />
       </Panel>
-      {!readOnly && !log && !pendingIds.includes(run.id) && (
+      {!readOnly && !log && !pending && (
         <Panel>
           <WatchStatus state={watch} session={run} today={today} onTurnOn={onTurnOn} />
         </Panel>
       )}
       <Why session={run} hero={hero} />
-      {today >= run.date && (
+      {today >= run.date && (log || !readOnly) && (
         <Panel>
           {log ? (
             <Row
@@ -227,7 +228,11 @@ function RunPage({
               }
             />
           ) : (
-            !readOnly && <Row icon="activity" title="Log run" onClick={() => setOpen('log')} />
+            <Row
+              icon={pending ? 'sliders' : 'activity'}
+              title={pending ? 'Add your treadmill speeds' : 'Log run'}
+              onClick={() => setOpen('log')}
+            />
           )}
           {record && (
             <Row
@@ -248,7 +253,7 @@ function RunPage({
           today={today}
           {...logStart(
             mode === 'treadmill',
-            pendingTreadmill.find((t) => t.sessionId === run.id),
+            pending,
             runs.map((r) => r.id),
           )}
           onSave={update}

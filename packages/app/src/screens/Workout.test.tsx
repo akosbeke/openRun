@@ -361,7 +361,7 @@ describe('Workout logging', () => {
       />,
     );
     expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     const pressed = (group: string, name: string) =>
       within(within(dialog).getByRole('group', { name: group }))
@@ -452,7 +452,7 @@ describe('Workout logging', () => {
         runs={[recorded('w1')]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const [plan] = update.mock.calls[0] as [Plan];
     expect(logFor(plan, CRUISE)?.runId).toBe('w1');
@@ -473,7 +473,7 @@ describe('Workout logging', () => {
         runs={[]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const [plan] = update.mock.calls[0] as [Plan];
     expect(logFor(plan, CRUISE)).not.toHaveProperty('runId');
@@ -814,6 +814,23 @@ describe('Workout read-only', () => {
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
   });
 
+  it('a past workout that was never logged has no empty panel', () => {
+    const run = intervals();
+    const { container } = render(
+      <Workout
+        plan={benchmark}
+        date="2027-03-01"
+        id={run.id}
+        {...props}
+        today="2027-03-01"
+        readOnly={{ back }}
+      />,
+    );
+    const panels = [...container.querySelectorAll('.panel')];
+    expect(panels.length).toBeGreaterThan(0);
+    expect(panels.filter((panel) => panel.childElementCount === 0)).toEqual([]);
+  });
+
   it('a workout of the next plan shows no watch line or Move', () => {
     const s = intervals();
     render(
@@ -975,7 +992,7 @@ describe('Workout hero', () => {
     });
     expect(kicker()).toBe('Recorded');
     expect(screen.queryByText(/Connected Apps/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Log run' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
   });
 
   it('shows the race without a shape, with where its fitness comes from under it', () => {
