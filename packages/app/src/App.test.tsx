@@ -516,6 +516,26 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 
+  it('offers the restore on the kind step of the first setup, and on no other step', async () => {
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Restore from a file' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Train for a race/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull(),
+    );
+  });
+
+  it('does not offer the restore in setup when a plan exists', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    await screen.findByRole('button', { name: /Train for a race/ });
+    expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull();
+  });
+
   it('redirects #/today to the kind step when no plan is stored', async () => {
     window.location.hash = '#/today?date=2026-12-01';
     render(<App />);

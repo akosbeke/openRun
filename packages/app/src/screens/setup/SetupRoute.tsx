@@ -25,8 +25,8 @@ export const SetupRoute: FC<{
   // Given in the first setup only, where the runner picks the unit
   onUnit?: (unit: DistanceUnit) => void;
   notice?: string | undefined;
-  // Offered on the first step of the first setup
-  exportData?: ReactNode;
+  // Export and restore, offered on the first step of the first setup
+  dataActions?: ReactNode;
 }> = ({
   step,
   hasPlan,
@@ -36,7 +36,7 @@ export const SetupRoute: FC<{
   onLineUp,
   onUnit,
   notice,
-  exportData,
+  dataActions,
 }) => {
   const [draft, update, clear] = useSetupDraft(() =>
     resumeDraft(
@@ -75,7 +75,7 @@ export const SetupRoute: FC<{
       onCreate={create}
       onUnit={onUnit}
       notice={notice}
-      exportData={exportData}
+      dataActions={dataActions}
     />
   );
 };
