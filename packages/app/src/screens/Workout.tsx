@@ -24,7 +24,7 @@ import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
 import { Button, IconButton } from '../components/ui/Button';
-import { HeroHead } from '../components/ui/EffortPanel';
+import { HeroHead, fillProps } from '../components/ui/EffortPanel';
 import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -118,14 +118,9 @@ function Page({
   const { plan, date, today, until, propose, go } = move;
   const [moving, setMoving] = useState(false);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
-  const filled = effort !== undefined;
   return (
     <div className="workout-page">
-      <div
-        className={filled ? 'effort-hero on-fill' : 'effort-hero'}
-        style={filled ? { background: `var(--fill-${effort})` } : undefined}
-        data-session={session.id}
-      >
+      <div {...fillProps('effort-hero', effort)} data-session={session.id}>
         <PageHeader
           back={
             <BackLink

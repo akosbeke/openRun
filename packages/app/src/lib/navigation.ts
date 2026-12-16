@@ -91,13 +91,8 @@ function readEntry(): Entry | undefined {
     : { index: state.index };
 }
 
+// The hash this page was pushed from
 export const cameFromHash = (): string | undefined => readEntry()?.from;
-
-// The route this page was pushed from
-export function cameFrom(): Route | undefined {
-  const from = cameFromHash();
-  return from === undefined ? undefined : parseHash(from).route;
-}
 
 let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;

@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { CDPSession, Page } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, scrollY } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true });
 
 const week = (page: Page) => page.getByRole('group', { name: 'Week' });
 const shownDate = (page: Page) => new URL(page.url()).hash.split('date=')[1] ?? '';
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 function addDays(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Effort } from '@openrun/engine';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
@@ -29,6 +29,16 @@ function useTitleFit(title: string) {
     return () => observer.disconnect();
   }, [title]);
   return ref;
+}
+
+// The class and colour of a panel filled with its effort's colour; without an effort it is neutral
+export function fillProps(
+  className: string,
+  effort: Effort | undefined,
+): { className: string; style?: CSSProperties } {
+  return effort === undefined
+    ? { className }
+    : { className: `${className} on-fill`, style: { background: `var(--fill-${effort})` } };
 }
 
 // The words of a filled panel. page: the panel is the top of its page, so the title is the page's
@@ -84,9 +94,7 @@ export function EffortPanel({
   session?: string;
   children?: ReactNode;
 }) {
-  const filled = effort !== undefined;
-  const className = `effort-panel${filled ? ' on-fill' : ''}`;
-  const style = filled ? { background: `var(--fill-${effort})` } : undefined;
+  const fill = fillProps('effort-panel', effort);
   const content = (
     <>
       <HeroHead kicker={kicker} icon={icon} title={title} sub={sub} />
@@ -94,11 +102,11 @@ export function EffortPanel({
     </>
   );
   return href === undefined ? (
-    <div className={className} style={style} data-session={session}>
+    <div {...fill} data-session={session}>
       {content}
     </div>
   ) : (
-    <a className={className} style={style} href={href} data-session={session}>
+    <a {...fill} href={href} data-session={session}>
       {content}
     </a>
   );

@@ -13,7 +13,7 @@ import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { RaceFigures } from '../components/RaceSummary';
+import { RaceFigures } from '../components/RaceFigures';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';

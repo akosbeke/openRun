@@ -9,6 +9,7 @@ async function addNotch(page: Page) {
   await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH } });
 }
 
+// Never on a Sunday, so the run has a day left to move to
 async function openQualityRun(page: Page) {
   const [run] = await pacedQualityRuns(page);
   if (!run) throw new Error('The plan has no paced quality run');
@@ -25,7 +26,6 @@ test.describe('the top of a workout', () => {
   test('Back and More take taps at their top edge under a notch', async ({ page }) => {
     await createRacePlan(page);
     await addNotch(page);
-    // Never on a Sunday, so it has a day left to move to
     await openQualityRun(page);
     const back = page.getByRole('link', { name: 'Back to Today' });
     const top = async () => (await back.boundingBox())?.y ?? 0;

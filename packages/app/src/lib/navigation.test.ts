@@ -2,7 +2,7 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { useHashRoute } from '../useHashRoute';
 import {
-  cameFrom,
+  cameFromHash,
   isTab,
   navKind,
   placeName,
@@ -70,19 +70,19 @@ describe('history entries', () => {
 
   it('a page opened with nothing before it came from nowhere', () => {
     openAt('#/workout/a');
-    expect(cameFrom()).toBeUndefined();
+    expect(cameFromHash()).toBeUndefined();
   });
 
   it('ignores history state it did not write', () => {
     history.replaceState({ index: 'x', from: '#/plan' }, '', '#/workout/a');
-    expect(cameFrom()).toBeUndefined();
+    expect(cameFromHash()).toBeUndefined();
   });
 
   it('a push remembers the page it left', () => {
     const result = openAt('#/plan?date=2026-12-11');
     act(() => pushHash('#/workout/a?date=2026-12-11'));
     expect(result.current).toMatchObject({ route: WORKOUT, nav: 'push' });
-    expect(cameFrom()).toEqual(PLAN);
+    expect(cameFromHash()).toBe('#/plan?date=2026-12-11');
   });
 
   it('an entry the browser made, as for a link, is a push', () => {
@@ -115,7 +115,7 @@ describe('history entries', () => {
     const { length } = history;
     act(() => replaceHash('#/workout/b'));
     expect(history.length).toBe(length);
-    expect(cameFrom()).toEqual(PLAN);
+    expect(cameFromHash()).toBe('#/plan');
   });
 
   it('remembers the scroll of each page for the way back', () => {

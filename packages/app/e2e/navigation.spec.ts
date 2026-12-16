@@ -1,16 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStill, runPanel } from './helpers';
+import { createRacePlan, expectStill, runPanel, scrollY, tab } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
-const tab = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
 const backLink = (page: Page) => page.locator('.workout-back');
 // A workout's Back is an icon that says where it goes
 const backTo = (page: Page, place: string) =>
   page.getByRole('link', { name: `Back to ${place}`, exact: true });
-const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 const hash = (page: Page) => new URL(page.url()).hash;
 
 async function openWeek6Run(page: Page) {

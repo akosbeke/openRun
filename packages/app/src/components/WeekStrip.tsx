@@ -6,6 +6,7 @@ import { barHeight, barLook, dayLabel, sessionSeconds, sessionState } from '../l
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
 import { useUnit } from '../lib/unit';
+import { IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';
 
 // iOS 18 has no scrollend event, so a pause in the scroll events marks the end of a swipe
@@ -169,14 +170,7 @@ export function WeekStrip({
 
   return (
     <div className="week">
-      <button
-        type="button"
-        className="week-step"
-        aria-label="Previous week"
-        onClick={() => onPick(addDays(date, -7))}
-      >
-        <Icon name="back" />
-      </button>
+      <IconButton icon="back" label="Previous week" onClick={() => onPick(addDays(date, -7))} />
       <div
         ref={scroller}
         className="week-pages"
@@ -200,14 +194,7 @@ export function WeekStrip({
           );
         })}
       </div>
-      <button
-        type="button"
-        className="week-step"
-        aria-label="Next week"
-        onClick={() => onPick(addDays(date, 7))}
-      >
-        <Icon name="chevron" />
-      </button>
+      <IconButton icon="chevron" label="Next week" onClick={() => onPick(addDays(date, 7))} />
     </div>
   );
 }

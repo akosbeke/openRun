@@ -14,6 +14,11 @@ export async function expectStill(page: Page) {
   await expect.poll(() => page.evaluate(() => document.activeViewTransition)).toBeNull();
 }
 
+export const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+
+export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+
 export async function cont(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
 }

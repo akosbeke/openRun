@@ -157,19 +157,8 @@
   background: var(--ink);
 }
 
-.week-step {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  color: var(--ink);
+.week .icon-button {
   background: var(--inset);
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
 }
 
 /* In the page's margin, and only where the days stay 44 wide, also beside a scrollbar */
@@ -178,23 +167,23 @@
     margin: 0 -12px;
   }
 
-  .week-step {
+  .week .icon-button {
     background: none;
   }
 }
 
 /* Elsewhere a keyboard or VoiceOver still reaches the buttons */
 @media not ((hover: hover) and (min-width: 420px)) {
-  .week-step {
+  .week .icon-button {
     position: absolute;
     z-index: 1;
   }
 
-  .week-step:last-child {
+  .week .icon-button:last-child {
     right: 0;
   }
 
-  .week-step:not(:focus) {
+  .week .icon-button:not(:focus) {
     clip-path: inset(50%);
   }
 }

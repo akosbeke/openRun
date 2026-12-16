@@ -5,16 +5,14 @@
   padding-left: 0;
 }
 
-.workout-page {
+.workout-page,
+.workout-body {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
 .workout-body {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
   padding: 0 16px;
 }
 
@@ -119,12 +117,12 @@
 .checklist {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   font-size: 16px;
   line-height: 23px;
 }
 
 .workout-texts {
+  gap: var(--space-2);
   color: var(--ink-2);
 }
 

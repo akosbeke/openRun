@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { generatePlan } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
 import { fixturePlans } from '../test/plans';
-import { RaceFigures } from './RaceSummary';
+import { RaceFigures } from './RaceFigures';
 
 const { benchmark } = fixturePlans;
 

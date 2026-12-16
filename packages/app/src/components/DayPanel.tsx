@@ -5,7 +5,7 @@ import type { DayContext } from '../lib/dayState';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
-import { EffortPanel } from './ui/EffortPanel';
+import { EffortPanel, fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
 
 const workoutHref = (session: { id: string }, date: IsoDate) =>
@@ -35,11 +35,7 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   const next = nextRunAfter(ctx.plan, date);
   if (!next) return null;
   return (
-    <a
-      className="next-run on-fill"
-      style={{ background: `var(--fill-${next.effort})` }}
-      href={workoutHref(next, date)}
-    >
+    <a {...fillProps('next-run', next.effort)} href={workoutHref(next, date)}>
       <span className="next-run-text">
         <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
         <span className="next-run-name">{nameAndSize(next, ctx.plan.request, unit, ', ')}</span>

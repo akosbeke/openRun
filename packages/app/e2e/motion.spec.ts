@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStill, runPanel } from './helpers';
+import { createRacePlan, expectStill, runPanel, scrollY, tab } from './helpers';
 
 // Keeps the running animations of every page change, as "pseudo-element name duration"
 async function recordMoves(page: Page) {
@@ -34,9 +34,6 @@ const nextMove = async (page: Page, count: number) => {
 };
 
 const back = (page: Page) => page.getByRole('link', { name: 'Back to Today', exact: true });
-const tab = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
-const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 test.describe('page changes', () => {
   test("Today's panel grows into the workout and shrinks back, as the pages slide", async ({
