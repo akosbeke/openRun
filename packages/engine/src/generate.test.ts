@@ -283,7 +283,7 @@ describe('generatePlan', () => {
       ...plan.warnings,
       ...plan.weeks.flatMap((w) => w.sessions.flatMap((s) => s.why)),
     ];
-    for (const r of reasons) expect(explain(r).length).toBeGreaterThan(0);
+    for (const r of reasons) expect(explain(r, 'km').length).toBeGreaterThan(0);
   });
 
   it('tags every week-specific warning with the week it describes', () => {
@@ -989,7 +989,7 @@ describe('generatePlan', () => {
       expect(raised).toMatchObject({
         params: { fromKm: LEVEL_LIMITS[1].defaultStartKm, stated: false },
       });
-      expect(explain(raised as Reason)).not.toMatch(/you gave/);
+      expect(explain(raised as Reason, 'km')).not.toMatch(/you gave/);
     });
 
     it('does not report a raise that stays within the volume the runner gave', () => {

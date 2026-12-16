@@ -1,6 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
-import { byDate, countsForPaceCheck, pacedReps, runById } from './log.js';
+import { byDate, countsForPaceCheck, pacedBands, runById } from './log.js';
 import { checkedInput, isoDate } from './operations.js';
 import { fitnessBasis, goalDistanceM } from './profile.js';
 import {
@@ -33,13 +33,18 @@ export function repVerdict(kph: number, band: PacedRep['band'], toleranceKph: nu
   return 'inBand';
 }
 
+export function repTolerance(where: 'treadmill' | 'outdoors', repUnit?: 'mi'): number {
+  return where === 'treadmill' ? REP_TOLERANCE_KPH[repUnit ?? 'km'] : OUTDOOR_REP_TOLERANCE_KPH;
+}
+
 export function judgeSession(
   reps: readonly { kph: number; band: PacedRep['band'] }[],
   effort: number | undefined,
   role: 'quality' | 'long',
   where: 'treadmill' | 'outdoors',
+  repUnit?: 'mi',
 ): SessionVerdict {
-  const tolerance = where === 'treadmill' ? REP_TOLERANCE_KPH : OUTDOOR_REP_TOLERANCE_KPH;
+  const tolerance = repTolerance(where, repUnit);
   const verdicts = reps.map((r) => repVerdict(r.kph, r.band, tolerance));
   const slow = verdicts.filter((v) => v === 'slow').length;
   const fast = verdicts.filter((v) => v === 'fast').length;
@@ -73,13 +78,13 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
     if (!entry.repKph || !entry.where) {
       return [{ session: base, hasReps: false }];
     }
-    const bands = pacedReps(run).map((r) => r.band);
+    const bands = pacedBands(run);
     const kph = entry.repKph;
     const reps = bands.map((band, i) => ({ kph: kph[i] as number, band }));
     const session: PaceSession = {
       ...base,
       reps: { fastestKph: Math.max(...kph), slowestKph: Math.min(...kph), bands },
-      verdict: judgeSession(reps, entry.effort, role, entry.where),
+      verdict: judgeSession(reps, entry.effort, role, entry.where, entry.repUnit),
     };
     return [{ session, hasReps: true }];
   });

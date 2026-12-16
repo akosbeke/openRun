@@ -518,14 +518,14 @@ export const MAX_SOURCE_LENGTH = 100;
 export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 10000, 21097.5, 42195];
 // Men's world-record times (s), same order: a best faster than this is a glitch, not a record
 export const RECORD_FLOOR_S: readonly number[] = [131, 223, 755, 1571, 3402, 7235];
-export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
 // A recorded paced step may miss its time or distance goal by this fraction
 export const RECORDED_GOAL_TOLERANCE = 0.1;
 // Counted sessions that are still not pace-check evidence
 export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 
-// Pace check: a rep within this of its band counts as in band (absorbs 0.1 display rounding)
-export const REP_TOLERANCE_KPH = 0.05;
+// Pace check: a rep within this of its band counts as in band (absorbs rounding to 0.1 of the unit
+// its speed was typed in)
+export const REP_TOLERANCE_KPH: Record<DistanceUnit, number> = { km: 0.05, mi: 0.0805 };
 // Outdoors, rep speeds come from recorded GPS data, which is noisier
 export const OUTDOOR_REP_TOLERANCE_KPH = 0.3;
 export const PACE_WINDOW = 3; // last counted logs with rep speeds judged together

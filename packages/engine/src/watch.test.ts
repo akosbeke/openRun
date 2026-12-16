@@ -12,7 +12,7 @@ import { watchSchedule, watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
-const banded = runs.find((s) => pacedReps(s).length > 0) as RunSession;
+const banded = runs.find((s) => pacedReps(s, 'km').length > 0) as RunSession;
 const bandedStep = (s: RunSession): Step => plannedSteps(s).find((x) => stepPace(x)) as Step;
 
 const effort = 2 as const;
@@ -48,13 +48,13 @@ describe('watchWorkout', () => {
         },
       ],
     });
-    const steps = watchWorkout(s, 'outdoor').blocks[0]?.steps.map((x) => x.purpose);
+    const steps = watchWorkout(s, 'outdoor', 'km').blocks[0]?.steps.map((x) => x.purpose);
     expect(steps).toEqual(['work', 'recovery', 'recovery']);
   });
 
   it('puts a speed alert with the pace band in km/h on banded steps outdoors', () => {
     const pace = stepPace(bandedStep(banded)) as { fast: number; slow: number };
-    const steps = watchWorkout(banded, 'outdoor').blocks.flatMap((b) => b.steps);
+    const steps = watchWorkout(banded, 'outdoor', 'km').blocks.flatMap((b) => b.steps);
     const alerted = steps.find((x) => x.speedAlert);
     expect(alerted?.speedAlert).toEqual({ minKph: 3600 / pace.slow, maxKph: 3600 / pace.fast });
   });
@@ -65,7 +65,7 @@ describe('watchWorkout', () => {
       blocks: [{ repeat: 1, steps: [run(), run({ kind: 'recover' })] }],
       cooldown: run(),
     });
-    const w = watchWorkout(s, 'outdoor');
+    const w = watchWorkout(s, 'outdoor', 'km');
     const all = [w.warmup, ...w.blocks.flatMap((b) => b.steps), w.cooldown];
     expect(all.every((x) => x !== undefined && x.speedAlert === undefined)).toBe(true);
   });
@@ -75,11 +75,14 @@ describe('watchWorkout', () => {
     const s = session({
       blocks: [{ repeat: 1, steps: [bandedStep(banded), run({ kind: 'recover' })] }],
     });
-    const w = watchWorkout(s, 'treadmill');
+    const w = watchWorkout(s, 'treadmill', 'km');
     const steps = w.blocks.flatMap((b) => b.steps);
     expect(w.location).toBe('indoor');
     expect(steps.every((x) => x.speedAlert === undefined)).toBe(true);
-    expect(steps.map((x) => x.name)).toEqual([`Run ${plannedKph(pace).toFixed(1)} km/h`, 'Walk']);
+    expect(steps.map((x) => x.name)).toEqual([
+      `Run ${plannedKph(pace, 'km').toFixed(1)} km/h`,
+      'Walk',
+    ]);
   });
 
   it('names ceiling-only steps "up to" on the treadmill', () => {
@@ -87,9 +90,41 @@ describe('watchWorkout', () => {
       warmup: run({}, ceiling),
       blocks: [{ repeat: 1, steps: [run({}, ceiling)] }],
     });
-    const w = watchWorkout(s, 'treadmill');
+    const w = watchWorkout(s, 'treadmill', 'km');
     expect(w.warmup?.name).toBe(`Warm-up, up to ${(3600 / 370).toFixed(1)} km/h`);
     expect(w.blocks[0]?.steps[0]?.name).toBe(`Run, up to ${(3600 / 370).toFixed(1)} km/h`);
+  });
+
+  it('gives treadmill speeds in mph in miles', () => {
+    const pace = stepPace(bandedStep(banded)) as { fast: number; slow: number };
+    const s = session({
+      warmup: run({}, ceiling),
+      blocks: [{ repeat: 1, steps: [bandedStep(banded), run({ kind: 'recover' })] }],
+    });
+    const w = watchWorkout(s, 'treadmill', 'mi');
+    const mph = (plannedKph(pace, 'mi') / 1.609344).toFixed(1);
+    expect(w.warmup?.name).toBe('Warm-up, up to 6.0 mph');
+    expect(w.blocks[0]?.steps.map((x) => x.name)).toEqual([`Run ${mph} mph`, 'Walk']);
+    expect(JSON.stringify(w)).not.toContain('km/h');
+  });
+
+  it('marks distance goals of whole half miles in miles, keeping their metres', () => {
+    const metres = [1609.344, 804.672, 5.5 * 1609.344, 800, 1000, 5000];
+    const s = session({
+      blocks: [
+        {
+          repeat: 1,
+          steps: [...metres.map((m) => run({ goal: { type: 'distance', metres: m } })), run()],
+        },
+      ],
+    });
+    const steps = watchWorkout(s, 'outdoor', 'mi').blocks[0]?.steps ?? [];
+    expect(steps.map((x) => x.goalUnit)).toEqual(['mi', 'mi', 'mi', ...Array(4).fill(undefined)]);
+    for (const x of steps.slice(3)) expect(x).not.toHaveProperty('goalUnit');
+    expect(steps.map((x) => x.goal)).toEqual(s.blocks[0]?.steps.map((x) => x.goal));
+    for (const x of watchWorkout(s, 'outdoor', 'km').blocks[0]?.steps ?? []) {
+      expect(x).not.toHaveProperty('goalUnit');
+    }
   });
 
   it("keeps a run-walk session's repeats and purposes, with no alerts", () => {
@@ -100,7 +135,7 @@ describe('watchWorkout', () => {
       longer: false,
       profile: { vdotEstimated: false, planBy: 'time' },
     });
-    const w = watchWorkout(runWalk, 'outdoor');
+    const w = watchWorkout(runWalk, 'outdoor', 'km');
     expect(w.blocks.map((b) => b.repeat)).toEqual(runWalk.blocks.map((b) => b.repeat));
     const steps = w.blocks.flatMap((b) => b.steps);
     expect(steps.map((x) => x.purpose)).toEqual(
@@ -117,7 +152,7 @@ describe('watchWorkout', () => {
         plannedSteps(s).some((x) => !stepPace(x)),
     ) as RunSession;
     expect(long).toBeDefined();
-    const w = watchWorkout(long, 'outdoor');
+    const w = watchWorkout(long, 'outdoor', 'km');
     const out = [w.warmup, ...w.blocks.flatMap((b) => b.steps), w.cooldown];
     const src = [long.warmup, ...long.blocks.flatMap((b) => b.steps), long.cooldown];
     expect(out.map((x) => x?.speedAlert !== undefined)).toEqual(
@@ -126,7 +161,7 @@ describe('watchWorkout', () => {
   });
 
   it('copies goals, repeats, the session name, id and date unchanged', () => {
-    const w = watchWorkout(banded, 'outdoor');
+    const w = watchWorkout(banded, 'outdoor', 'km');
     expect(w).toMatchObject({
       sessionId: banded.id,
       date: banded.date,
@@ -142,7 +177,7 @@ describe('watchWorkout', () => {
   });
 
   it('refuses a session with no steps, a zero repeat or a non-positive goal', () => {
-    const bad = (s: RunSession) => () => watchWorkout(s, 'outdoor');
+    const bad = (s: RunSession) => () => watchWorkout(s, 'outdoor', 'km');
     expect(bad(session({}))).toThrow(InvalidRequestError);
     expect(bad(session({ blocks: [{ repeat: 0, steps: [run()] }] }))).toThrow(InvalidRequestError);
     expect(bad(session({ blocks: [{ repeat: 1.5, steps: [run()] }] }))).toThrow(
@@ -156,14 +191,14 @@ describe('watchWorkout', () => {
 
   it('refuses a block with no steps', () => {
     const s = session({ warmup: run(), blocks: [{ repeat: 1, steps: [] }] });
-    expect(() => watchWorkout(s, 'outdoor')).toThrow(InvalidRequestError);
+    expect(() => watchWorkout(s, 'outdoor', 'km')).toThrow(InvalidRequestError);
   });
 
   it('accepts an open-goal step and copies it unchanged', () => {
     const pace = { fast: 300, slow: 320 };
     const open = run({ goal: { type: 'open' } }, { effort, pace });
     const s = session({ blocks: [{ repeat: 1, steps: [open] }] });
-    const step = watchWorkout(s, 'outdoor').blocks[0]?.steps[0];
+    const step = watchWorkout(s, 'outdoor', 'km').blocks[0]?.steps[0];
     expect(step?.goal).toEqual({ type: 'open' });
     expect(step?.speedAlert).toEqual({ minKph: 3600 / 320, maxKph: 3600 / 300 });
   });
@@ -171,7 +206,7 @@ describe('watchWorkout', () => {
   it('maps every run session of the benchmark plan in both modes without throwing', () => {
     for (const s of runs) {
       for (const mode of ['outdoor', 'treadmill'] as const) {
-        expect(() => watchWorkout(s, mode)).not.toThrow();
+        expect(() => watchWorkout(s, mode, 'km')).not.toThrow();
       }
     }
   });
@@ -187,7 +222,7 @@ describe('watchSchedule', () => {
     log,
   });
   const ids = (p: Plan, indoor: string[] = []): string[] =>
-    watchSchedule([p], today, indoor).map((w) => w.sessionId);
+    watchSchedule([p], today, indoor, 'km').map((w) => w.sessionId);
 
   it('schedules run sessions from today through six days ahead', () => {
     const p = planOf([on(6, 'd6'), on(-1, 'yesterday'), on(7, 'd7'), on(0, 'd0'), on(3, 'd3')]);
@@ -211,8 +246,14 @@ describe('watchSchedule', () => {
   });
 
   it('sends sessions in the indoor list as treadmill workouts', () => {
-    const w = watchSchedule([planOf([on(0, 'a'), on(1, 'b')])], today, ['b']);
+    const w = watchSchedule([planOf([on(0, 'a'), on(1, 'b')])], today, ['b'], 'km');
     expect(w.map((x) => x.location)).toEqual(['outdoor', 'indoor']);
+  });
+
+  it('builds the workouts in the given unit', () => {
+    const p = planOf([on(0, 'a', { warmup: run({}, ceiling) })]);
+    const [w] = watchSchedule([p], today, ['a'], 'mi');
+    expect(w?.warmup?.name).toBe('Warm-up, up to 6.0 mph');
   });
 
   it('ignores indoor ids that are not in the window', () => {
@@ -220,7 +261,7 @@ describe('watchSchedule', () => {
   });
 
   it('rejects a malformed today', () => {
-    expect(() => watchSchedule([planOf([])], '2026-13-45', [])).toThrow(InvalidRequestError);
+    expect(() => watchSchedule([planOf([])], '2026-13-45', [], 'km')).toThrow(InvalidRequestError);
   });
 
   // A Wednesday race, so the recovery's first run falls in the watch week
@@ -244,7 +285,9 @@ describe('watchSchedule', () => {
       ...runsOf(recovery).filter((s) => inWeek(s, last)),
     ].map((s) => s.id);
     expect(runsOf(recovery).some((s) => inWeek(s, last))).toBe(true);
-    expect(watchSchedule([race, recovery], from, []).map((w) => w.sessionId)).toEqual(expected);
+    expect(watchSchedule([race, recovery], from, [], 'km').map((w) => w.sessionId)).toEqual(
+      expected,
+    );
   });
 
   it('a base followed by a lined-up plan sends no base session after the base ends', () => {
@@ -255,7 +298,7 @@ describe('watchSchedule', () => {
     const next = generatePlan({ ...req, startDate: start });
     const end = chainEnd(base, next);
     const from = addDays(end, -2);
-    const sent = watchSchedule([base, next], from, []);
+    const sent = watchSchedule([base, next], from, [], 'km');
     const fromBase = new Set(
       runsOf(base)
         .filter((s) => s.date > end)
@@ -279,7 +322,11 @@ describe('watchSchedule', () => {
       log: [{ sessionId: first.id, date: first.date, status: 'skipped' }],
     };
     const from = addDays(first.date, -1);
-    expect(watchSchedule([race, logged], from, []).map((w) => w.sessionId)).not.toContain(first.id);
-    expect(watchSchedule([race, recovery], from, []).map((w) => w.sessionId)).toContain(first.id);
+    expect(watchSchedule([race, logged], from, [], 'km').map((w) => w.sessionId)).not.toContain(
+      first.id,
+    );
+    expect(watchSchedule([race, recovery], from, [], 'km').map((w) => w.sessionId)).toContain(
+      first.id,
+    );
   });
 });

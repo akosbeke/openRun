@@ -167,8 +167,8 @@ describe('Workout', () => {
   it('explains the session with every reason exactly once, purpose first', () => {
     const s = intervals();
     show(s.id);
-    const purpose = s.why.filter((r) => r.code === 'SESSION_PURPOSE').map(explain);
-    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map(explain);
+    const purpose = s.why.filter((r) => r.code === 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
+    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
     expect(purpose).toHaveLength(1);
     expect(whyItems()).toEqual([...purpose, ...rest]);
   });
@@ -211,7 +211,8 @@ describe('Workout', () => {
     }
     expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
     expect(screen.getByText(new RegExp(`${s.minutes} min$`))).toBeTruthy();
-    for (const text of s.why.map(explain)) expect(screen.getAllByText(text)).toHaveLength(1);
+    for (const text of s.why.map((r) => explain(r, 'km')))
+      expect(screen.getAllByText(text)).toHaveLength(1);
   });
 
   it('shows the race name, date, distance, target time and why', () => {
@@ -222,7 +223,7 @@ describe('Workout', () => {
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(screen.getByText('Distance').nextElementSibling?.textContent).toBe('10 km');
     expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
-    expect(whyItems()).toEqual(race.why.map(explain));
+    expect(whyItems()).toEqual(race.why.map((r) => explain(r, 'km')));
   });
 
   it('shows a race name that looks like HTML as literal text', () => {

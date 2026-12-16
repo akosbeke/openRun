@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { hrSummary, kmSplits, logSession, summarize, timeInZones } from '@openrun/engine';
+import { hrSummary, logSession, summarize, timeInZones, unitSplits } from '@openrun/engine';
 import type { Plan, ResolvedZones, RunRecord, RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { toHash } from '../lib/route';
@@ -122,7 +122,7 @@ describe('RunScreen', () => {
 
   it('shows km splits with ± and heart rate for an outdoor run', () => {
     show();
-    const splits = kmSplits(tempo.track);
+    const splits = unitSplits(tempo.track, 'km');
     const rows = within(region('Splits')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(splits.length);
     const [first, second] = splits;

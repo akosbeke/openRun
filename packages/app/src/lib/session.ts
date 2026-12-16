@@ -132,12 +132,12 @@ const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
 
 export function purposeText(s: Session): string | undefined {
   const purpose = s.why.find(isPurpose);
-  return purpose && explain(purpose);
+  return purpose && explain(purpose, 'km');
 }
 
 export function whyTexts(s: Session): string[] {
   const purpose = s.why.find(isPurpose);
-  return s.why.filter((r) => r !== purpose).map(explain);
+  return s.why.filter((r) => r !== purpose).map((r) => explain(r, 'km'));
 }
 
 export function stepDurationS(step: Step, profile: Profile): number {

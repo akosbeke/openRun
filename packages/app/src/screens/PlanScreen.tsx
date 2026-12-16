@@ -424,7 +424,7 @@ function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
           <ul>
             {plan.warnings.map((w, i) => (
               <li key={i} className="body">
-                {explain(w)}
+                {explain(w, 'km')}
               </li>
             ))}
           </ul>

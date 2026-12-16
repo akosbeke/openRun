@@ -1,6 +1,7 @@
 import { countsForPaceCheck, plannedSteps, stepPace } from './log.js';
-import { MAX_RECORDED_STEPS, RECORDED_GOAL_TOLERANCE, REP_KPH_RANGE } from './tables.js';
+import { MAX_RECORDED_STEPS, RECORDED_GOAL_TOLERANCE } from './tables.js';
 import type { RecordedRun, RecordedStep, RecordingMatch, RunSession, Step } from './types.js';
+import { REP_KPH_RANGE } from './units.js';
 import { array, num, object } from './validate.js';
 
 export function checkedSteps(v: unknown, path: string): readonly RecordedStep[] {

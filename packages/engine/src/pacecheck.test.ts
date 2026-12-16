@@ -18,6 +18,16 @@ describe('judgeSession', () => {
     expect(judgeSession(reps(13.3, 13.3), 6, 'quality', 'treadmill')).toBe('runningFast');
   });
 
+  it('allows for rounding to 0.1 mph only when the speeds were typed in mph', () => {
+    const fast = reps(13.27, 13.27);
+    expect(judgeSession(fast, 6, 'quality', 'treadmill')).toBe('runningFast');
+    expect(judgeSession(fast, 6, 'quality', 'treadmill', 'mi')).toBe('onTarget');
+    const slow = reps(12.53, 12.53);
+    expect(judgeSession(slow, 6, 'quality', 'treadmill')).toBe('struggling');
+    expect(judgeSession(slow, 6, 'quality', 'treadmill', 'mi')).toBe('onTarget');
+    expect(judgeSession(reps(13.3, 13.3), 6, 'quality', 'treadmill', 'mi')).toBe('runningFast');
+  });
+
   it('outdoors a rep 0.3 above the band is in band, 0.4 above is fast', () => {
     expect(judgeSession(reps(13.5, 13.5), 6, 'quality', 'outdoors')).toBe('onTarget');
     expect(judgeSession(reps(13.6, 13.6), 6, 'quality', 'outdoors')).toBe('runningFast');
@@ -65,7 +75,7 @@ const treadmill = (s: RunSession, effort: number): SessionLog => ({
   status: 'done',
   where: 'treadmill',
   effort,
-  repKph: pacedReps(s).map((r) => r.plannedKph),
+  repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
 });
 
 // Logs the first counted sessions of `p` on a treadmill, one per effort, at the planned speeds
@@ -84,6 +94,19 @@ describe('paceCheck', () => {
     expect(check?.suggestion).toBeUndefined();
     expect(check?.sessions).toHaveLength(3);
     expect(check?.sinceDate).toBe('2026-11-15');
+  });
+
+  it('judges speeds typed in mph with the mph tolerance', () => {
+    const run = counted(plan)[0] as RunSession;
+    // The 0.1 mph step just under the band: 0.067 km/h too slow
+    const repKph = pacedReps(run, 'mi').map(
+      (r) => (Math.floor((r.band.minKph / 1.609344) * 10) / 10) * 1.609344,
+    );
+    const under = (pacedReps(run, 'mi')[0]?.band.minKph ?? 0) - (repKph[0] ?? 0);
+    expect(under).toBeGreaterThan(0.055);
+    expect(under).toBeLessThan(0.0805);
+    const p = logSession(plan, { ...treadmill(run, 6), repKph, repUnit: 'mi' }, run.date);
+    expect(paceCheck(p, run.date)?.sessions[0]?.verdict).toBe('onTarget');
   });
 
   it('two easy sessions of the last three suggest +0.5 VDOT', () => {
@@ -119,7 +142,7 @@ describe('paceCheck', () => {
     const [first, second] = counted(plan) as [RunSession, RunSession];
     const slow = (s: RunSession): SessionLog => ({
       ...treadmill(s, 6),
-      repKph: pacedReps(s).map((r) => Math.floor((r.band.minKph - 0.3) * 10) / 10),
+      repKph: pacedReps(s, 'km').map((r) => Math.floor((r.band.minKph - 0.3) * 10) / 10),
     });
     const p = logSession(logSession(plan, slow(first), second.date), slow(second), second.date);
     const check = paceCheck(p, second.date);
@@ -144,7 +167,7 @@ describe('paceCheck', () => {
   it('reports a rep summary, kind and effort per session', () => {
     const { plan: p, today } = logged(plan, [6]);
     const [s] = counted(plan) as [RunSession];
-    const planned = pacedReps(s);
+    const planned = pacedReps(s, 'km');
     expect(paceCheck(p, today)?.sessions).toEqual([
       {
         sessionId: s.id,
@@ -195,7 +218,7 @@ describe('paceCheck', () => {
     status: 'done',
     where: 'outdoors',
     ...(effort !== undefined && { effort }),
-    repKph: pacedReps(s).map((r) => Math.round((r.plannedKph + offsetKph) * 10) / 10),
+    repKph: pacedReps(s, 'km').map((r) => Math.round((r.plannedKph + offsetKph) * 10) / 10),
   });
 
   it('outdoor logs with rep speeds are judged and share the window with treadmill logs', () => {

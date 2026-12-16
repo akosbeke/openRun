@@ -4,7 +4,7 @@ import {
   checkRunRecord,
   checkRunSummary,
   hrSummary,
-  kmSplits,
+  unitSplits,
   plannedSnapshot,
   repResults,
   sourceApp,
@@ -152,41 +152,47 @@ function steady(km: number, paceS: number, hr?: number, from?: TrackPoint): Trac
   return points;
 }
 
-describe('kmSplits', () => {
+describe('unitSplits', () => {
   it('splits a steady 2.5 km run into two full km and a 500 m remainder', () => {
-    expect(kmSplits(steady(2.5, 300))).toEqual([
-      { km: 1, distanceM: 1000, movingS: 300, paceS: 300 },
-      { km: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
-      { km: 3, distanceM: 500, movingS: 150, paceS: 300, deltaS: 0 },
+    expect(unitSplits(steady(2.5, 300), 'km')).toEqual([
+      { index: 1, distanceM: 1000, movingS: 300, paceS: 300 },
+      { index: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
+      { index: 3, distanceM: 500, movingS: 150, paceS: 300, deltaS: 0 },
     ]);
   });
 
   it('marks a faster km with a positive delta', () => {
     const first = steady(1, 360);
     const track = [...first, ...steady(1, 315, undefined, first[first.length - 1])];
-    const splits = kmSplits(track);
+    const splits = unitSplits(track, 'km');
     expect(splits[0]?.paceS).toBe(360);
     expect(splits[1]?.paceS).toBe(315);
     expect(splits[1]?.deltaS).toBe(45);
   });
 
   it('interpolates the time at each km boundary', () => {
-    const splits = kmSplits([
-      { t: 0, d: 0 },
-      { t: 200, d: 800 },
-      { t: 400, d: 1200 },
-      { t: 700, d: 2000 },
-    ]);
+    const splits = unitSplits(
+      [
+        { t: 0, d: 0 },
+        { t: 200, d: 800 },
+        { t: 400, d: 1200 },
+        { t: 700, d: 2000 },
+      ],
+      'km',
+    );
     // 1000 m is reached at t = 200 + 200 * (200 / 400) = 300
     expect(splits.map((s) => s.movingS)).toEqual([300, 400]);
   });
 
   it('leaves out a remainder under 10 m', () => {
-    const splits = kmSplits([
-      { t: 0, d: 0 },
-      { t: 300, d: 1000 },
-      { t: 303, d: 1009 },
-    ]);
+    const splits = unitSplits(
+      [
+        { t: 0, d: 0 },
+        { t: 300, d: 1000 },
+        { t: 303, d: 1009 },
+      ],
+      'km',
+    );
     expect(splits).toHaveLength(1);
   });
 
@@ -198,37 +204,52 @@ describe('kmSplits', () => {
       { t: 450, d: 1500, hr: 160 },
       { t: 600, d: 2000, hr: 171 },
     ];
-    expect(kmSplits(track).map((s) => s.avgHr)).toEqual([130, 166]);
+    expect(unitSplits(track, 'km').map((s) => s.avgHr)).toEqual([130, 166]);
   });
 
   it('omits avgHr when a km has no heart rate', () => {
-    const [split] = kmSplits(steady(1, 300));
+    const [split] = unitSplits(steady(1, 300), 'km');
     expect(split).toBeDefined();
     expect(split).not.toHaveProperty('avgHr');
   });
 
   it('returns no splits for an empty track', () => {
-    expect(kmSplits([])).toEqual([]);
+    expect(unitSplits([], 'km')).toEqual([]);
   });
 
   it('splits one sample pair that crosses two km boundaries', () => {
     expect(
-      kmSplits([
-        { t: 0, d: 0 },
-        { t: 600, d: 2400 },
-      ]),
+      unitSplits(
+        [
+          { t: 0, d: 0 },
+          { t: 600, d: 2400 },
+        ],
+        'km',
+      ),
     ).toEqual([
-      { km: 1, distanceM: 1000, movingS: 250, paceS: 250 },
-      { km: 2, distanceM: 1000, movingS: 250, paceS: 250, deltaS: 0 },
-      { km: 3, distanceM: 400, movingS: 100, paceS: 250, deltaS: 0 },
+      { index: 1, distanceM: 1000, movingS: 250, paceS: 250 },
+      { index: 2, distanceM: 1000, movingS: 250, paceS: 250, deltaS: 0 },
+      { index: 3, distanceM: 400, movingS: 100, paceS: 250, deltaS: 0 },
     ]);
   });
 
   it('adds no remainder for a track ending exactly on a km', () => {
-    expect(kmSplits(steady(2, 300))).toEqual([
-      { km: 1, distanceM: 1000, movingS: 300, paceS: 300 },
-      { km: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
+    expect(unitSplits(steady(2, 300), 'km')).toEqual([
+      { index: 1, distanceM: 1000, movingS: 300, paceS: 300 },
+      { index: 2, distanceM: 1000, movingS: 300, paceS: 300, deltaS: 0 },
     ]);
+  });
+});
+
+describe('unitSplits in miles', () => {
+  it('splits an even 5 km run into three miles and a remainder at the same pace per km', () => {
+    const splits = unitSplits(steady(5, 300), 'mi');
+    expect(splits.map((s) => s.index)).toEqual([1, 2, 3, 4]);
+    for (const s of splits.slice(0, 3)) expect(s.distanceM).toBeCloseTo(1609.344, 6);
+    expect(splits[3]?.distanceM).toBeCloseTo(171.968, 6);
+    expect(splits.map((s) => s.paceS)).toEqual([300, 300, 300, 300]);
+    expect(splits.slice(1).map((s) => s.deltaS)).toEqual([0, 0, 0]);
+    expect(splits[0]?.movingS).toBeCloseTo(482.8, 1);
   });
 });
 
@@ -274,9 +295,9 @@ describe('timeInZones', () => {
 const quality = generatePlan(benchmarkRequest())
   .weeks.flatMap((w) => w.sessions)
   .find(
-    (s): s is RunSession => s.kind === 'run' && s.quality && pacedReps(s).length > 0,
+    (s): s is RunSession => s.kind === 'run' && s.quality && pacedReps(s, 'km').length > 0,
   ) as RunSession;
-const repCount = pacedReps(quality).length;
+const repCount = pacedReps(quality, 'km').length;
 const doneLog = (patch: Partial<SessionLog> = {}): SessionLog => ({
   sessionId: quality.id,
   date: quality.date,
@@ -286,12 +307,12 @@ const doneLog = (patch: Partial<SessionLog> = {}): SessionLog => ({
 
 describe('plannedSnapshot', () => {
   it('snapshots the session name and one rep per paced rep, with logged speeds', () => {
-    const repKph = pacedReps(quality).map((r) => r.plannedKph);
+    const repKph = pacedReps(quality, 'km').map((r) => r.plannedKph);
     const planned = plannedSnapshot(quality, doneLog({ where: 'outdoors', repKph }));
     expect(planned.sessionName).toBe(quality.name);
     expect(planned.where).toBe('outdoors');
     expect(planned.reps.map((r) => r.kph)).toEqual(repKph);
-    expect(planned.reps.map((r) => r.band)).toEqual(pacedReps(quality).map((r) => r.band));
+    expect(planned.reps.map((r) => r.band)).toEqual(pacedReps(quality, 'km').map((r) => r.band));
   });
 
   it('snapshots a treadmill run without speeds', () => {
@@ -299,6 +320,15 @@ describe('plannedSnapshot', () => {
     expect(planned.where).toBe('treadmill');
     expect(planned.reps).toHaveLength(repCount);
     expect(planned.reps.every((r) => !('kph' in r))).toBe(true);
+  });
+
+  it('keeps the unit the speeds were typed in', () => {
+    const repKph = pacedReps(quality, 'mi').map((r) => r.plannedKph);
+    const log = doneLog({ where: 'treadmill', repKph, repUnit: 'mi' });
+    expect(plannedSnapshot(quality, log).repUnit).toBe('mi');
+    expect(plannedSnapshot(quality, doneLog({ where: 'treadmill', repKph }))).not.toHaveProperty(
+      'repUnit',
+    );
   });
 
   it('defaults to outdoors without a log', () => {
@@ -315,6 +345,19 @@ describe('withRepKph', () => {
     expect(filled.planned?.where).toBe('treadmill');
     expect(filled.planned?.reps.map((r) => r.kph)).toEqual(speeds);
     expect(checkRunRecord(filled)).toEqual(filled);
+  });
+
+  it('sets the unit of the new speeds and drops the unit of the old ones', () => {
+    const miles = withRepKph(withPlan, speeds, 'treadmill', 'mi');
+    expect(miles.planned?.repUnit).toBe('mi');
+    expect(checkRunRecord(miles)).toEqual(miles);
+    expect(withRepKph(miles, speeds, 'treadmill').planned).not.toHaveProperty('repUnit');
+  });
+
+  it('keeps the shape of the planned session', () => {
+    const shape = [{ weight: 600, effort: 2, rest: false }] as const;
+    const shaped = { ...withPlan, planned: { ...(withPlan.planned as RunPlanned), shape } };
+    expect(withRepKph(shaped, speeds, 'treadmill').planned?.shape).toEqual(shape);
   });
 
   it('throws when the count differs from the snapshot', () => {
@@ -348,6 +391,13 @@ describe('repResults', () => {
 
   it('judges treadmill reps with the tight tolerance', () => {
     expect(repResults(planned(11.85, 'treadmill'))[0]?.verdict).toBe('fast');
+  });
+
+  it('widens the treadmill tolerance for speeds typed in mph', () => {
+    const over = planned(11.67, 'treadmill');
+    expect(repResults(over)[0]?.verdict).toBe('fast');
+    expect(repResults({ ...over, repUnit: 'mi' })[0]?.verdict).toBe('inBand');
+    expect(repResults({ ...planned(11.7, 'treadmill'), repUnit: 'mi' })[0]?.verdict).toBe('fast');
   });
 
   it('leaves out the verdict when a rep has no speed', () => {
@@ -419,6 +469,18 @@ describe('run summaries', () => {
 
   it('round-trips a summary through checkRunSummary', () => {
     expect(checkRunSummary(JSON.parse(JSON.stringify(summary)))).toEqual(summary);
+  });
+
+  it('keeps the unit of typed treadmill speeds and rejects any other use of it', () => {
+    const planned = { ...record.planned, where: 'treadmill', repUnit: 'mi' };
+    const withPlanned = (p: object) => () => checkRunSummary({ ...summary, planned: p });
+    expect(withPlanned(planned)().planned).toEqual(planned);
+    const at = 'summary.planned.repUnit';
+    expect(field(withPlanned({ ...planned, repUnit: 'km' }))).toBe(at);
+    expect(field(withPlanned({ ...planned, where: 'outdoors' }))).toBe(at);
+    expect(field(withPlanned({ ...planned, reps: [{ band: { minKph: 10, maxKph: 12 } }] }))).toBe(
+      at,
+    );
   });
 
   it('round-trips an outdoor run with its best efforts', () => {

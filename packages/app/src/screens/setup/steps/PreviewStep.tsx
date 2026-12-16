@@ -132,7 +132,7 @@ export const PreviewStep: FC<{
           {preview.plan.warnings.length > 0 && (
             <ul className="setup-warnings" aria-label="Warnings">
               {preview.plan.warnings.map((w, i) => (
-                <li key={i}>{explain(w)}</li>
+                <li key={i}>{explain(w, 'km')}</li>
               ))}
             </ul>
           )}

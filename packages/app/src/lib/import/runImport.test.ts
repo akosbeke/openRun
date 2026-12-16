@@ -54,7 +54,7 @@ function endOn(date: IsoDate): string {
 // Steps as the watch records them: paced reps at the planned speed plus `offsetKph`,
 // everything else at 6 km/h
 function recorded(session: RunSession, workout: WatchWorkout, offsetKph = 0) {
-  const reps = pacedReps(session);
+  const reps = pacedReps(session, 'km');
   let rep = 0;
   const steps = [
     ...(workout.warmup ? [workout.warmup] : []),
@@ -129,7 +129,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
     finds(...list: Run[]) {
       const sent: Record<string, unknown> = JSON.parse(storage.getItem(SENT_KEY) ?? '{}');
       found = list.map(({ session, workoutId, planIds, legacy, native, ...run }) => {
-        const workout = run.workout ?? watchWorkout(session, 'outdoor');
+        const workout = run.workout ?? watchWorkout(session, 'outdoor', 'km');
         const ids = planIds ?? [`plan-${workoutId}`];
         for (const id of ids) {
           sent[id] = {
@@ -202,7 +202,7 @@ const fastLog = (s: RunSession): SessionLog => ({
   date: s.date,
   status: 'done',
   where: 'outdoors',
-  repKph: pacedReps(s).map((r) => Math.round((r.plannedKph + 1) * 10) / 10),
+  repKph: pacedReps(s, 'km').map((r) => Math.round((r.plannedKph + 1) * 10) / 10),
 });
 const handLogged = (p: Plan, ...logs: SessionLog[]) =>
   logs.reduce((acc, l) => logSession(acc, l, TODAY), p);
@@ -256,7 +256,7 @@ describe('importPass across a plan boundary', () => {
     t.finds({
       session: followerFirst,
       workoutId: 'w1',
-      workout: watchWorkout(followerFirst, 'treadmill'),
+      workout: watchWorkout(followerFirst, 'treadmill', 'km'),
     });
     const result = await t.pass();
     expect(result.state.treadmill.map((x) => x.plannedId)).toEqual([followerFirst.id]);
@@ -354,7 +354,7 @@ describe('importPass', () => {
       status: 'done',
       where: 'outdoors',
       effort: 6,
-      repKph: pacedReps(first).map((r) => r.plannedKph),
+      repKph: pacedReps(first, 'km').map((r) => r.plannedKph),
     });
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
@@ -550,7 +550,7 @@ describe('importPass', () => {
 
   it('keeps a treadmill run pending with its watch effort and notifies once', async () => {
     const t = setup();
-    const indoor = watchWorkout(first, 'treadmill');
+    const indoor = watchWorkout(first, 'treadmill', 'km');
     t.finds({ session: first, workoutId: 'w1', workout: indoor, effort: 6 });
     const result = await t.pass();
     expect(result.plan).toBe(plan);
@@ -579,7 +579,7 @@ describe('importPass', () => {
     t.finds({
       session: first,
       workoutId: 'w1',
-      workout: watchWorkout(first, 'treadmill'),
+      workout: watchWorkout(first, 'treadmill', 'km'),
       date: day,
     });
     const result = await t.pass();
@@ -711,7 +711,7 @@ describe('importPass', () => {
     const rated = await t.pass();
     expect(logFor(rated.plan, first.id)).toMatchObject({
       effort: 7,
-      repKph: pacedReps(first).map((r) => r.plannedKph),
+      repKph: pacedReps(first, 'km').map((r) => r.plannedKph),
     });
     expect(rated.state.fromWatch).toEqual([
       {
@@ -930,7 +930,7 @@ describe('importPass run records', () => {
     const result = await t.pass();
     const log = logFor(result.plan, first.id);
     expect(log?.runId).toBe('w1');
-    const steps = recorded(first, watchWorkout(first, 'outdoor'));
+    const steps = recorded(first, watchWorkout(first, 'outdoor', 'km'));
     expect(result.records).toEqual([
       {
         id: 'w1',
@@ -956,7 +956,7 @@ describe('importPass run records', () => {
     t.finds({
       session: first,
       workoutId: 'w1',
-      workout: watchWorkout(first, 'treadmill'),
+      workout: watchWorkout(first, 'treadmill', 'km'),
       native: { indoor: true },
     });
     const result = await t.pass();
@@ -965,7 +965,7 @@ describe('importPass run records', () => {
     expect(result.records[0]?.planned).toEqual({
       sessionName: first.name,
       where: 'treadmill',
-      reps: pacedReps(first).map((r) => ({ band: r.band })),
+      reps: pacedReps(first, 'km').map((r) => ({ band: r.band })),
       shape: shapeBars(first, plan.profile),
     });
   });

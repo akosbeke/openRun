@@ -5,49 +5,54 @@ import { weekdayOf } from '../src/dates.js';
 import { EngineError, InvalidRequestError } from '../src/errors.js';
 import { explain } from '../src/explain.js';
 import { generatePlan } from '../src/generate.js';
-import type { Plan, Session, Week } from '../src/types.js';
+import type { DistanceUnit, Plan, Session, Week } from '../src/types.js';
+import { metresPer } from '../src/units.js';
 
-const km = (m: number): string => `${(m / 1000).toFixed(1)} km`;
+const distance = (m: number, unit: DistanceUnit): string =>
+  `${(m / metresPer(unit)).toFixed(1)} ${unit}`;
 const minutes = (s: number): string => `${Math.round(s / 60)} min`;
 
-function volume(s: Session): string {
-  if (s.kind === 'race' || s.kind === 'tuneUp') return km(s.distanceM);
+function volume(s: Session, unit: DistanceUnit): string {
+  if (s.kind === 'race' || s.kind === 'tuneUp') return distance(s.distanceM, unit);
   if (s.kind === 'strength') return '';
   return s.estimatedDistanceM === undefined
     ? minutes(s.estimatedDurationS)
-    : km(s.estimatedDistanceM);
+    : distance(s.estimatedDistanceM, unit);
 }
 
-function weekHeader(w: Week): string {
+function weekHeader(w: Week, unit: DistanceUnit): string {
   const total =
-    w.plannedDistanceM === undefined ? minutes(w.plannedDurationS) : km(w.plannedDistanceM);
+    w.plannedDistanceM === undefined
+      ? minutes(w.plannedDurationS)
+      : distance(w.plannedDistanceM, unit);
   const cutback = w.isCutback ? '  Cutback' : '';
   return `Week ${w.index}  ${w.startDate}  ${w.phase}  ${total}${cutback}`;
 }
 
-function row(s: Session): string[] {
+function row(s: Session, unit: DistanceUnit): string[] {
   const name = s.kind === 'strength' ? 'Strength' : s.name;
   const effort = s.kind === 'strength' ? '' : `E${s.effort}`;
   const strength = s.kind === 'strength' ? `${s.type}, ${s.intensity}` : '';
-  return [s.date, weekdayOf(s.date), name, volume(s), effort, strength];
+  return [s.date, weekdayOf(s.date), name, volume(s, unit), effort, strength];
 }
 
 export function formatPlan(plan: Plan, opts: { why: boolean }): string {
-  const rows = plan.weeks.flatMap((w) => w.sessions.map(row));
+  const unit = plan.request.unit ?? 'km';
+  const rows = plan.weeks.flatMap((w) => w.sessions.map((s) => row(s, unit)));
   const widths = [0, 1, 2, 3, 4].map((c) => Math.max(...rows.map((r) => (r[c] ?? '').length)));
   const out: string[] = [];
   for (const w of plan.weeks) {
-    out.push('', weekHeader(w));
+    out.push('', weekHeader(w, unit));
     for (const s of w.sessions) {
-      const cells = row(s);
+      const cells = row(s, unit);
       const line = cells.map((c, i) => (i < 5 ? c.padEnd(widths[i] ?? 0) : c)).join('  ');
       out.push(`  ${line.trimEnd()}`);
-      if (opts.why) for (const r of s.why) out.push(`      Why: ${explain(r)}`);
+      if (opts.why) for (const r of s.why) out.push(`      Why: ${explain(r, unit)}`);
     }
   }
   if (plan.warnings.length > 0) {
     out.push('', 'Warnings');
-    for (const r of plan.warnings) out.push(`  ${explain(r)}`);
+    for (const r of plan.warnings) out.push(`  ${explain(r, unit)}`);
   }
   return out.join('\n').trimStart();
 }

@@ -33,7 +33,7 @@ describe('StyleStep', () => {
       } as SetupDraft),
     );
     expect(style.volume).toBe('progressive');
-    expect(screen.getByText(explain(reason))).toBeTruthy();
+    expect(screen.getByText(explain(reason, 'km'))).toBeTruthy();
     expect(
       group('Weekly distance').getByRole('button', { name: /^Progressive/ }).textContent,
     ).toContain('Recommended');

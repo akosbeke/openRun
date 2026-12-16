@@ -71,28 +71,28 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
 
 describe('explain', () => {
   it.each(Object.values(SAMPLES))('renders $code as filled-in English', (reason) => {
-    const text = explain(reason);
+    const text = explain(reason, 'km');
     expect(text.trim().length).toBeGreaterThan(0);
     expect(text).not.toMatch(/[{}]/);
     expect(text).not.toContain('undefined');
   });
 
   it('words the forecast span in singular and plural weeks', () => {
-    const forecast = (weeks: number) => explain({ code: 'RACE_FORECAST', params: { weeks } });
+    const forecast = (weeks: number) => explain({ code: 'RACE_FORECAST', params: { weeks } }, 'km');
     expect(forecast(1)).toContain('over 1 week of training');
     expect(forecast(12)).toContain('over 12 weeks of training');
   });
 
   it('words the tune-up reasons', () => {
-    expect(explain(SAMPLES.TUNE_UP)).toBe('A tune-up race: a rehearsal and a fitness check.');
-    expect(explain(SAMPLES.TUNE_UP_BEFORE)).toBe('Easy before your tune-up race.');
-    expect(explain(SAMPLES.TUNE_UP_AFTER)).toBe('Recovering from your tune-up race.');
+    expect(explain(SAMPLES.TUNE_UP, 'km')).toBe('A tune-up race: a rehearsal and a fitness check.');
+    expect(explain(SAMPLES.TUNE_UP_BEFORE, 'km')).toBe('Easy before your tune-up race.');
+    expect(explain(SAMPLES.TUNE_UP_AFTER, 'km')).toBe('Recovering from your tune-up race.');
   });
 
   it('fills parameters into the text', () => {
-    expect(explain(SAMPLES.RESULT_OLD)).toContain('100');
-    expect(explain(SAMPLES.RUN_WALK_WEEK)).toContain('3');
-    expect(explain(SAMPLES.QUALITY_REDUCED)).toMatch(/2.*1/);
+    expect(explain(SAMPLES.RESULT_OLD, 'km')).toContain('100');
+    expect(explain(SAMPLES.RUN_WALK_WEEK, 'km')).toContain('3');
+    expect(explain(SAMPLES.QUALITY_REDUCED, 'km')).toMatch(/2.*1/);
   });
 
   it.each([
@@ -102,64 +102,91 @@ describe('explain', () => {
     'RUNS_REDUCED',
     'QUALITY_FIT_TO_WEEK',
   ] as const)('names the week of a %s warning', (code) => {
-    expect(explain(SAMPLES[code])).toContain('Week 7');
+    expect(explain(SAMPLES[code], 'km')).toContain('Week 7');
   });
 
   it("presents a level default start volume as a default, not as the runner's", () => {
-    const stated = explain(SAMPLES.START_VOLUME_RAISED);
-    const fallback = explain({
-      code: 'START_VOLUME_RAISED',
-      params: { fromKm: 8, toKm: 10, stated: false },
-    });
+    const stated = explain(SAMPLES.START_VOLUME_RAISED, 'km');
+    const fallback = explain(
+      {
+        code: 'START_VOLUME_RAISED',
+        params: { fromKm: 8, toKm: 10, stated: false },
+      },
+      'km',
+    );
     expect(stated).toContain('4.5 km you gave');
     expect(fallback).not.toContain('you gave');
     expect(fallback).toContain('8 km');
     expect(fallback).toMatch(/level/);
   });
 
+  it('words a raised start volume in the given unit', () => {
+    const raised: Reason = {
+      code: 'START_VOLUME_RAISED',
+      params: { fromKm: 16.1, toKm: 24.1, stated: true },
+    };
+    expect(explain(raised, 'mi')).toContain('about 15 mi a week');
+    expect(explain(raised, 'mi')).toContain('the 10 mi you gave');
+    expect(explain(raised, 'mi')).not.toContain('km');
+    expect(explain(raised, 'km')).toContain('about 24.1 km a week');
+    expect(explain(raised, 'km')).toContain('the 16.1 km you gave');
+    const byLevel: Reason = { ...raised, params: { ...raised.params, stated: false } };
+    expect(explain(byLevel, 'mi')).toContain('the 10 mi a week your level');
+  });
+
+  it("names a session by the plan's unit, whatever unit the text is in", () => {
+    const planned: Reason = {
+      code: 'SESSION_PURPOSE',
+      params: { templateId: 'cruise-1k', purpose: 'threshold', unit: 'mi' },
+    };
+    expect(explain(planned, 'mi')).toMatch(/^Cruise miles /);
+    expect(explain(planned, 'km')).toMatch(/^Cruise miles /);
+    expect(explain(SAMPLES.SESSION_PURPOSE, 'mi')).toMatch(/^Cruise kilometres /);
+  });
+
   it('words the warnings for moved sessions with weekday names', () => {
-    expect(explain(SAMPLES.MOVED_HARD_ADJACENT)).toBe(
+    expect(explain(SAMPLES.MOVED_HARD_ADJACENT, 'km')).toBe(
       'Hard sessions on Thursday and Friday are now back to back.',
     );
-    expect(explain(SAMPLES.MOVED_STRENGTH_AFTER_LONG)).toBe(
+    expect(explain(SAMPLES.MOVED_STRENGTH_AFTER_LONG, 'km')).toBe(
       'Leg day on Monday is now the day after your long run.',
     );
-    expect(explain(SAMPLES.MOVED_STRENGTH_BEFORE_HARD)).toBe(
+    expect(explain(SAMPLES.MOVED_STRENGTH_BEFORE_HARD, 'km')).toBe(
       'Leg day on Friday is now the day before a hard session.',
     );
-    expect(explain(SAMPLES.MOVED_RUN_UNAVAILABLE)).toBe(
+    expect(explain(SAMPLES.MOVED_RUN_UNAVAILABLE, 'km')).toBe(
       "Wednesday is a day you said you can't run.",
     );
   });
 
   it('words the reasons for adjusted weeks', () => {
-    expect(explain(SAMPLES.AWAY_EASY)).toBe("Easy running while you're away.");
-    expect(explain(SAMPLES.EASING)).toBe(
+    expect(explain(SAMPLES.AWAY_EASY, 'km')).toBe("Easy running while you're away.");
+    expect(explain(SAMPLES.EASING, 'km')).toBe(
       "Easier while you're not feeling 100%. Run by feel; no pace targets.",
     );
-    expect(explain(SAMPLES.RETURN)).toBe('Building back after time off.');
+    expect(explain(SAMPLES.RETURN, 'km')).toBe('Building back after time off.');
   });
 
   it('words the late return warning by how long the runner was off', () => {
-    expect(explain(SAMPLES.REALIGN_LATE)).toBe(
+    expect(explain(SAMPLES.REALIGN_LATE, 'km')).toBe(
       'This leaves little time before race day. Consider a slower goal time.',
     );
-    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: true } })).toBe(
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: true } }, 'km')).toBe(
       'After this long off, the plan may need rethinking. Consider a slower goal time.',
     );
   });
 
   it('words the late return warning without a goal time as an expectation', () => {
-    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 14, goal: false } })).toBe(
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 14, goal: false } }, 'km')).toBe(
       'This leaves little time before race day. Expect a slower race than planned.',
     );
-    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: false } })).toBe(
+    expect(explain({ code: 'REALIGN_LATE', params: { daysOff: 29, goal: false } }, 'km')).toBe(
       'After this long off, the plan may need rethinking. Expect a slower race than planned.',
     );
   });
 
   it('names both strength sessions of a downgrade in words', () => {
-    expect(explain(SAMPLES.STRENGTH_DOWNGRADED)).toBe(
+    expect(explain(SAMPLES.STRENGTH_DOWNGRADED, 'km')).toBe(
       'Week 7: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
     );
   });
@@ -169,31 +196,33 @@ describe('explain', () => {
       code: 'STRENGTH_DOWNGRADED',
       params: { ...SAMPLES.STRENGTH_DOWNGRADED.params, from: { type: 'legs', intensity: 'light' } },
     } as unknown as Reason;
-    expect(() => explain(odd)).toThrow(InvalidRequestError);
+    expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
   });
 
   it.each(['runWalk', 'recovery', 'newer', 'injury', 'regular', 'experienced'] as const)(
     'gives a sentence for the %s style basis',
     (basis) => {
-      const text = explain({ code: 'STYLE_RECOMMENDED', params: { basis } });
+      const text = explain({ code: 'STYLE_RECOMMENDED', params: { basis } }, 'km');
       expect(text.trim().length).toBeGreaterThan(0);
       expect(text).not.toContain('undefined');
     },
   );
 
   it('counts the loaded weeks before a cutback from the table', () => {
-    expect(explain(SAMPLES.CUTBACK_WEEK)).toContain(`${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks`);
+    expect(explain(SAMPLES.CUTBACK_WEEK, 'km')).toContain(
+      `${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks`,
+    );
   });
 
   it('throws a typed error on an unknown reason code', () => {
     const unknown = { code: 'NOT_A_CODE' } as unknown as Reason;
-    expect(() => explain(unknown)).toThrow(InvalidRequestError);
+    expect(() => explain(unknown, 'km')).toThrow(InvalidRequestError);
   });
 
   it('names every placement reason and strength type in words', () => {
     for (const reason of ['withHardRun', 'qualityDay', 'restDay', 'easyDay'] as const) {
       for (const type of ['lower', 'upper', 'full', 'core'] as const) {
-        const text = explain({ code: 'STRENGTH_PLACEMENT', params: { type, reason } });
+        const text = explain({ code: 'STRENGTH_PLACEMENT', params: { type, reason } }, 'km');
         expect(text).not.toMatch(/withHardRun|qualityDay|restDay|easyDay/);
       }
     }

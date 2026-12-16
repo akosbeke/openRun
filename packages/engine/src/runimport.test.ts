@@ -12,7 +12,7 @@ import { watchWorkout } from './watch.js';
 const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
 const quality = runs.find(
-  (s) => countsForPaceCheck(s) && pacedReps(s).every((r) => r.goal.type === 'time'),
+  (s) => countsForPaceCheck(s) && pacedReps(s, 'km').every((r) => r.goal.type === 'time'),
 ) as RunSession;
 const easy = runs.find((s) => !countsForPaceCheck(s)) as RunSession;
 // An easy run the day after its week starts, so it can move a day early
@@ -26,7 +26,7 @@ const today = '2027-12-31';
 
 // Warm-up, cool-down and walks at 6 km/h, each paced rep at its planned speed
 function recorded(session: RunSession): FoundRun['steps'] {
-  const reps = pacedReps(session);
+  const reps = pacedReps(session, 'km');
   let rep = 0;
   return plannedSteps(session).map((step) => {
     const kph = stepPace(step) ? (reps[rep++]?.plannedKph ?? 0) : 6;
@@ -43,7 +43,7 @@ const found = (session: RunSession, over: Partial<FoundRun> = {}): FoundRun => (
 });
 const sentOf = (session: RunSession, mode: WatchMode = 'outdoor'): SentWorkout => ({
   plannedId: session.id,
-  workout: watchWorkout(session, mode),
+  workout: watchWorkout(session, mode, 'km'),
 });
 
 describe('importRun', () => {
@@ -78,7 +78,7 @@ describe('importRun', () => {
     if (result.kind !== 'logged') throw new Error('not logged');
     const entry = logFor(result.plan, quality.id);
     expect(entry).not.toHaveProperty('effort');
-    expect(entry?.repKph).toHaveLength(pacedReps(quality).length);
+    expect(entry?.repKph).toHaveLength(pacedReps(quality, 'km').length);
   });
 
   it('logs a run whose steps do not match without rep speeds', () => {
@@ -130,6 +130,23 @@ describe('importRun', () => {
     expect(logFor(result.plan, quality.id)).not.toHaveProperty('repKph');
   });
 
+  it('keeps rep speeds of a workout sent in miles', () => {
+    const miles = generatePlan({ ...benchmarkRequest(), unit: 'mi' });
+    const session = miles.weeks
+      .flatMap((w) => w.sessions)
+      .find(
+        (s): s is RunSession =>
+          s.kind === 'run' &&
+          countsForPaceCheck(s) &&
+          pacedReps(s, 'mi').every((r) => r.goal.type === 'time'),
+      ) as RunSession;
+    const workout = watchWorkout(session, 'outdoor', 'mi');
+    expect(workout.warmup?.goalUnit).toBe('mi');
+    const result = importRun(miles, { plannedId: session.id, workout }, found(session), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(logFor(result.plan, session.id)).toHaveProperty('repKph');
+  });
+
   it('logs a session renamed only without rep speeds', () => {
     const renamed = {
       ...sentOf(quality),
@@ -162,7 +179,7 @@ describe('importRun', () => {
     const later = addDays(quality.date, 1) as IsoDate;
     const sent = {
       ...sentOf(quality),
-      workout: watchWorkout(relocated(quality, later) as RunSession, 'outdoor'),
+      workout: watchWorkout(relocated(quality, later) as RunSession, 'outdoor', 'km'),
     };
     const result = importRun(plan, sent, found(quality), today);
     if (result.kind !== 'logged') throw new Error('not logged');

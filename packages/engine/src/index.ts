@@ -33,7 +33,7 @@ export {
 export { easeOff, goAway } from './adjust.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-export { MILE_M, metresPer } from './units.js';
+export { MILE_M, metresPer, stepSpeed } from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
@@ -75,12 +75,12 @@ export {
   checkTrack,
   hrSummary,
   isAppleSource,
-  kmSplits,
   plannedSnapshot,
   repResults,
   sourceApp,
   summarize,
   timeInZones,
+  unitSplits,
   withRepKph,
 } from './activity.js';
 export { bestEfforts } from './bests.js';

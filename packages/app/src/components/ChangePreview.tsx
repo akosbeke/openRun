@@ -118,7 +118,7 @@ export const ChangePreview: FC<{
         {proposal.warnings.length > 0 && (
           <div className="preview-warnings">
             {proposal.warnings.map((w, i) => (
-              <p key={i}>{explain(w)}</p>
+              <p key={i}>{explain(w, 'km')}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (

@@ -18,7 +18,7 @@ const logTreadmill = (plan: Plan, run: RunSession, repKph: readonly number[], ef
     run.date,
   );
 
-const atPlanned = (run: RunSession) => pacedReps(run).map((r) => r.plannedKph);
+const atPlanned = (run: RunSession) => pacedReps(run, 'km').map((r) => r.plannedKph);
 
 // The engine decides whether a counted run is speed or long work
 function kindOf(plan: Plan, run: RunSession) {
@@ -111,7 +111,7 @@ describe('PaceInsights', () => {
   });
 
   it('a session with spread reps draws a bar, a single speed draws a dot', () => {
-    const run = countedRuns(benchmark, 'speed').find((s) => pacedReps(s).length > 1);
+    const run = countedRuns(benchmark, 'speed').find((s) => pacedReps(s, 'km').length > 1);
     if (!run) throw new Error('expected a run with several reps');
     const planned = atPlanned(run);
     const even = show(

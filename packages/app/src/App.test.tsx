@@ -375,7 +375,7 @@ describe('App', () => {
   it('does not send a treadmill run still waiting for its speeds to the watch', async () => {
     native.on = true;
     storeFixture('benchmark');
-    const [pending, other] = watchSchedule([fixturePlans.benchmark], '2026-12-11', []);
+    const [pending, other] = watchSchedule([fixturePlans.benchmark], '2026-12-11', [], 'km');
     if (!pending || !other) throw new Error('expected two workouts to send');
     localStorage.setItem(
       IMPORT_KEY,
@@ -1821,7 +1821,7 @@ describe('App run screen', () => {
       planned: {
         sessionName: cruise().name,
         where: 'outdoors' as const,
-        reps: pacedReps(cruise()).map((r) => ({ band: r.band })),
+        reps: pacedReps(cruise(), 'km').map((r) => ({ band: r.band })),
       },
     }),
     track: [
@@ -1876,7 +1876,7 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const speeds = pacedReps(cruise()).map((r) => r.plannedKph);
+    const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
     await waitFor(() =>
       expect(storedRun()?.planned).toMatchObject({
         where: 'treadmill',

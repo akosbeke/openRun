@@ -1,8 +1,9 @@
 import { weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
-import { getTemplate } from './library.js';
+import { getTemplate, inUnit } from './library.js';
 import { LOADED_WEEKS_BEFORE_CUTBACK, REALIGN_MAX_DAYS_OFF } from './tables.js';
 import type {
+  DistanceUnit,
   IsoDate,
   PhaseName,
   Purpose,
@@ -12,6 +13,7 @@ import type {
   StrengthSession,
   StyleBasis,
 } from './types.js';
+import { metresPer } from './units.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
@@ -79,12 +81,20 @@ function strengthLabel({ type, intensity }: StrengthKind): string {
   return `${intensity} ${STRENGTH_TEXT[type].toLowerCase()}`;
 }
 
-export function explain(reason: Reason): string {
+// 16.1 -> "16.1 km" or "10 mi"
+function distanceText(km: number, unit: DistanceUnit): string {
+  return `${Math.round((km * 10000) / metresPer(unit)) / 10} ${unit}`;
+}
+
+export function explain(reason: Reason, unit: DistanceUnit): string {
   switch (reason.code) {
     case 'PHASE_PURPOSE':
       return PHASE_TEXT[reason.params.phase];
-    case 'SESSION_PURPOSE':
-      return `${getTemplate(reason.params.templateId).name} ${PURPOSE_TEXT[reason.params.purpose]}.`;
+    case 'SESSION_PURPOSE': {
+      const { templateId, purpose, unit: planUnit } = reason.params;
+      const { name } = inUnit(getTemplate(templateId), planUnit ?? 'km');
+      return `${name} ${PURPOSE_TEXT[purpose]}.`;
+    }
     case 'CUTBACK_WEEK':
       return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
     case 'TIME_TRIAL_RECALIBRATE':
@@ -135,10 +145,11 @@ export function explain(reason: Reason): string {
       return 'Recovering from your tune-up race.';
     case 'START_VOLUME_RAISED': {
       const { fromKm, toKm, stated } = reason.params;
+      const given = distanceText(fromKm, unit);
       const from = stated
-        ? `the ${fromKm} km you gave`
-        : `the ${fromKm} km a week your level usually starts from`;
-      return `The plan starts at about ${toKm} km a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
+        ? `the ${given} you gave`
+        : `the ${given} a week your level usually starts from`;
+      return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
     }
     case 'QUALITY_FIT_TO_WEEK':
       return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;

@@ -1,8 +1,8 @@
 import { bestEfforts } from './bests.js';
 import { InvalidRequestError } from './errors.js';
-import { pacedReps } from './log.js';
+import { pacedBands } from './log.js';
 import { isoDate } from './operations.js';
-import { repVerdict } from './pacecheck.js';
+import { repTolerance, repVerdict } from './pacecheck.js';
 import { checkedSteps } from './recording.js';
 import {
   EFFORT_RANGE,
@@ -12,12 +12,11 @@ import {
   MAX_RUN_ID_LENGTH,
   MAX_SOURCE_LENGTH,
   MAX_TRACK_POINTS,
-  OUTDOOR_REP_TOLERANCE_KPH,
   RECORD_DISTANCES_M,
-  REP_TOLERANCE_KPH,
 } from './tables.js';
 import type {
   BestEffort,
+  DistanceUnit,
   PlannedRep,
   RepResult,
   RunPlanned,
@@ -31,6 +30,7 @@ import type {
   TrackPoint,
   ZoneLimits,
 } from './types.js';
+import { metresPer } from './units.js';
 import { array, bool, int, num, object, oneOf } from './validate.js';
 
 function fail(field: string, message: string): never {
@@ -65,7 +65,7 @@ export function checkTrack(v: unknown, path: string): TrackPoint[] {
 }
 
 function checkedPlanned(v: unknown, path: string): RunPlanned {
-  const planned = object(v, path, ['sessionName', 'where', 'reps', 'shape']);
+  const planned = object(v, path, ['sessionName', 'where', 'reps', 'repUnit', 'shape']);
   const reps = array(planned.reps, `${path}.reps`, MAX_RECORDED_STEPS).map((x, i) => {
     const p = `${path}.reps[${i}]`;
     const rep = object(x, p, ['band', 'kph']);
@@ -76,10 +76,18 @@ function checkedPlanned(v: unknown, path: string): RunPlanned {
     const kph = rep.kph === undefined ? undefined : num(rep.kph, `${p}.kph`, 0, Infinity, true);
     return { band: { minKph, maxKph }, ...(kph !== undefined && { kph }) } satisfies PlannedRep;
   });
+  const where = oneOf(planned.where, `${path}.where`, ['treadmill', 'outdoors'] as const);
+  const repUnit =
+    planned.repUnit === undefined
+      ? undefined
+      : oneOf(planned.repUnit, `${path}.repUnit`, ['mi'] as const);
+  if (repUnit !== undefined && (where !== 'treadmill' || reps.every((r) => r.kph === undefined)))
+    fail(`${path}.repUnit`, 'is only for speeds typed on a treadmill');
   return {
     sessionName: text(planned.sessionName, `${path}.sessionName`, MAX_RUN_ID_LENGTH),
-    where: oneOf(planned.where, `${path}.where`, ['treadmill', 'outdoors'] as const),
+    where,
     reps,
+    ...(repUnit !== undefined && { repUnit }),
     ...(planned.shape !== undefined && { shape: checkedShape(planned.shape, `${path}.shape`) }),
   };
 }
@@ -209,21 +217,25 @@ function meanHr(points: readonly TrackPoint[], after: number, upTo: number): num
   return hrs.length === 0 ? undefined : Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length);
 }
 
-export function kmSplits(track: readonly TrackPoint[]): Split[] {
+export function unitSplits(track: readonly TrackPoint[], unit: DistanceUnit): Split[] {
+  const unitM = metresPer(unit);
   const last = track[track.length - 1];
   if (!last) return [];
-  // Time at each full-km boundary, interpolated between the points around it.
+  // Time at each full km or mile, interpolated between the points around it.
   const boundaries: number[] = [];
-  for (let i = 1; i < track.length && boundaries.length < Math.floor(last.d / 1000); i++) {
+  for (let i = 1; i < track.length && boundaries.length < Math.floor(last.d / unitM); i++) {
     const a = track[i - 1] as TrackPoint;
     const b = track[i] as TrackPoint;
-    const target = (boundaries.length + 1) * 1000;
+    const target = (boundaries.length + 1) * unitM;
     if (b.d < target) continue;
     boundaries.push(a.t + ((b.t - a.t) * (target - a.d)) / (b.d - a.d));
     i--; // the same pair may cross more than one boundary
   }
-  const edges = [{ t: -Infinity, at: 0 }, ...boundaries.map((t, i) => ({ t, at: (i + 1) * 1000 }))];
-  const remainderM = last.d - boundaries.length * 1000;
+  const edges = [
+    { t: -Infinity, at: 0 },
+    ...boundaries.map((t, i) => ({ t, at: (i + 1) * unitM })),
+  ];
+  const remainderM = last.d - boundaries.length * unitM;
   if (remainderM >= MIN_REMAINDER_M) edges.push({ t: last.t, at: last.d });
   const splits: Split[] = [];
   for (let k = 1; k < edges.length; k++) {
@@ -235,7 +247,7 @@ export function kmSplits(track: readonly TrackPoint[]): Split[] {
     const previous = splits[k - 2];
     const avgHr = meanHr(track, from.t, to.t);
     splits.push({
-      km: k,
+      index: k,
       distanceM,
       movingS,
       paceS,
@@ -277,10 +289,11 @@ export function plannedSnapshot(session: RunSession, log: SessionLog | undefined
   return {
     sessionName: session.name,
     where: log?.where ?? 'outdoors',
-    reps: pacedReps(session).map((rep, i): PlannedRep => ({
-      band: rep.band,
+    reps: pacedBands(session).map((band, i): PlannedRep => ({
+      band,
       ...(log?.repKph?.[i] !== undefined && { kph: log.repKph[i] }),
     })),
+    ...(log?.repUnit !== undefined && { repUnit: log.repUnit }),
   };
 }
 
@@ -288,6 +301,7 @@ export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
   record: T,
   repKph: readonly number[],
   where: 'treadmill' | 'outdoors',
+  repUnit?: 'mi',
 ): T {
   const { planned } = record;
   if (!planned) fail('repKph', 'the run has no planned snapshot');
@@ -297,15 +311,17 @@ export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
   return {
     ...record,
     planned: {
-      ...planned,
+      sessionName: planned.sessionName,
       where,
       reps: planned.reps.map((r, i) => ({ ...r, kph: repKph[i] as number })),
+      ...(repUnit !== undefined && { repUnit }),
+      ...(planned.shape !== undefined && { shape: planned.shape }),
     },
   };
 }
 
 export function repResults(planned: RunPlanned): RepResult[] {
-  const tolerance = planned.where === 'treadmill' ? REP_TOLERANCE_KPH : OUTDOOR_REP_TOLERANCE_KPH;
+  const tolerance = repTolerance(planned.where, planned.repUnit);
   return planned.reps.map((r) =>
     r.kph === undefined
       ? { band: r.band }

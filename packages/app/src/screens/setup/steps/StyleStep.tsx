@@ -21,7 +21,7 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   const shown = style ?? recommended;
   return (
     <div className="setup-fields">
-      <p className="setup-hint">{explain(reason)}</p>
+      <p className="setup-hint">{explain(reason, 'km')}</p>
       <ChoiceGroup label="Weekly distance">
         {VOLUMES.map(({ value, label, detail }) => (
           <ChoiceRow

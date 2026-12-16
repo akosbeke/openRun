@@ -14,6 +14,7 @@ import {
   logFor,
   logSession,
   pacedReps,
+  plannedKph,
   pruneLog,
   readableLog,
   runByPlannedId,
@@ -33,7 +34,7 @@ const find = (p: Plan, templateId: TemplateId): RunSession => {
   return s;
 };
 
-const run = runsOf(plan).find((s) => s.quality && pacedReps(s).length > 0) as RunSession;
+const run = runsOf(plan).find((s) => s.quality && pacedReps(s, 'km').length > 0) as RunSession;
 const easy = find(plan, 'easy');
 const stridesPlan = generatePlan(RUNNERS.half205Hilly as typeof plan.request);
 const strides = find(stridesPlan, 'easy-strides');
@@ -44,7 +45,7 @@ const treadmill = (s: RunSession, overrides: Partial<SessionLog> = {}): SessionL
   status: 'done',
   where: 'treadmill',
   effort: 7,
-  repKph: pacedReps(s).map((r) => r.plannedKph),
+  repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
   ...overrides,
 });
 
@@ -82,7 +83,7 @@ const expectField = (fn: () => unknown, field: string): void => {
 
 describe('pacedReps', () => {
   it('pacedReps expands repeats and skips warm-up, cool-down and recoveries', () => {
-    const reps = pacedReps(run);
+    const reps = pacedReps(run, 'km');
     const expected = run.blocks.reduce(
       (n, b) => n + b.repeat * b.steps.filter((s) => s.kind === 'run' && s.target.pace).length,
       0,
@@ -93,6 +94,14 @@ describe('pacedReps', () => {
       expect(r.plannedKph).toBeLessThanOrEqual(r.band.maxKph + 0.05);
       expect(Math.round(r.plannedKph * 10) / 10).toBe(r.plannedKph);
     }
+  });
+});
+
+describe('plannedKph', () => {
+  it('rounds the middle of the pace band to 0.1 in the unit', () => {
+    const pace = { fast: 290, slow: 300 }; // 12.41 and 12 km/h: 12.2 km/h, 7.58 mph
+    expect(plannedKph(pace, 'km')).toBe(12.2);
+    expect(plannedKph(pace, 'mi')).toBeCloseTo(7.6 * 1.609344, 9);
   });
 });
 
@@ -129,7 +138,7 @@ describe('logSession', () => {
       date: run.date,
       status: 'done',
       where: 'outdoors',
-      repKph: pacedReps(run).map((r) => r.plannedKph),
+      repKph: pacedReps(run, 'km').map((r) => r.plannedKph),
     };
     expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
   });
@@ -156,6 +165,61 @@ describe('logSession', () => {
     expect(logFor(logSession(plan, entry, run.date), run.id)).toEqual(entry);
   });
 
+  describe('speeds typed in mph', () => {
+    const atMph = (mph: number, over: Partial<SessionLog> = {}): SessionLog =>
+      treadmill(run, {
+        repKph: pacedReps(run, 'mi').map(() => mph * 1.609344),
+        repUnit: 'mi',
+        ...over,
+      });
+    const rejects = (entry: SessionLog, field: string) =>
+      expectField(() => logSession(plan, entry, run.date), field);
+
+    it('keeps 0.1 mph speeds and their unit', () => {
+      const entry = atMph(8.1);
+      const logged = logSession(plan, entry, run.date);
+      expect(logFor(logged, run.id)).toEqual(entry);
+      expect(readableLog(logged)).toEqual({ plan: logged, dropped: 0 });
+      expect(logFor(carryLogByPlan(plan, logged), run.id)).toEqual(entry);
+    });
+
+    it('accepts every speed the stepper can reach', () => {
+      for (let tenths = 19; tenths <= 155; tenths++) {
+        expect(() => logSession(plan, atMph(tenths / 10), run.date)).not.toThrow();
+      }
+    });
+
+    it('rejects a speed between two 0.1 mph steps', () => {
+      rejects(atMph(8.15), 'entry.repKph[0]');
+      expect(() => logSession(plan, atMph(8.15), run.date)).toThrow(
+        'must be a multiple of 0.1 mph',
+      );
+    });
+
+    it('keeps the 0.1 km/h rule and its message without a unit', () => {
+      const inKph = Object.fromEntries(
+        Object.entries(atMph(8.1)).filter(([k]) => k !== 'repUnit'),
+      ) as unknown as SessionLog;
+      rejects(inKph, 'entry.repKph[0]');
+      expect(() => logSession(plan, inKph, run.date)).toThrow(/^must be a multiple of 0\.1$/);
+    });
+
+    it('rejects a unit other than miles', () =>
+      rejects(atMph(8.1, { repUnit: 'km' as 'mi' }), 'entry.repUnit'));
+
+    it('rejects a unit without speeds', () =>
+      rejects(
+        { sessionId: easy.id, date: easy.date, status: 'done', where: 'treadmill', repUnit: 'mi' },
+        'entry.repUnit',
+      ));
+
+    it('rejects a unit on outdoor speeds', () =>
+      rejects(treadmill(run, { where: 'outdoors', repUnit: 'mi' }), 'entry.repUnit'));
+
+    it('rejects a unit on a skipped log', () =>
+      rejects({ ...skipped(run), repUnit: 'mi' }, 'entry.repUnit'));
+  });
+
   describe('logSession rejects', () => {
     const outdoors: SessionLog = {
       sessionId: run.id,
@@ -166,7 +230,7 @@ describe('logSession', () => {
     };
     const reject = (entry: unknown, field: string, today = run.date): void =>
       expectField(() => logSession(plan, entry as SessionLog, today), field);
-    const reps = pacedReps(run).map((r) => r.plannedKph);
+    const reps = pacedReps(run, 'km').map((r) => r.plannedKph);
     const withFirst = (v: number): SessionLog => treadmill(run, { repKph: [v, ...reps.slice(1)] });
 
     it('effort missing on a counted treadmill log', () =>
@@ -353,7 +417,7 @@ describe('pruneLog', () => {
       date: run.date,
       status: 'done',
       where: 'outdoors',
-      repKph: pacedReps(run).map((r) => r.plannedKph),
+      repKph: pacedReps(run, 'km').map((r) => r.plannedKph),
     };
     const logged = { ...logSession(plan, entry, run.date), paceDismissed: dismissalOf(run.id) };
     const [first] = run.blocks;
@@ -377,7 +441,7 @@ describe('pruneLog', () => {
     const { proposed } = easeOff(logged, { start: run.date, days: 3 }, run.date);
     expect(() => checkPlan(proposed)).not.toThrow();
     const eased = runsOf(proposed).find((s) => s.id === run.id) as RunSession;
-    expect(pacedReps(eased)).not.toHaveLength(pacedReps(run).length);
+    expect(pacedReps(eased, 'km')).not.toHaveLength(pacedReps(run, 'km').length);
     expect(logFor(proposed, run.id)).toBeUndefined();
   });
 

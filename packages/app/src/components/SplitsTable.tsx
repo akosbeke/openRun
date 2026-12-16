@@ -13,7 +13,7 @@ function change(deltaS: number | undefined): string {
 // A split that shows as 1.00 km is labelled with its number, like every full km.
 function kmLabel(s: Split): string {
   const km = (s.distanceM / 1000).toFixed(2);
-  return km === '1.00' ? String(s.km) : km;
+  return km === '1.00' ? String(s.index) : km;
 }
 
 export function SplitsTable({ splits }: { splits: readonly Split[] }) {
@@ -29,7 +29,7 @@ export function SplitsTable({ splits }: { splits: readonly Split[] }) {
       </thead>
       <tbody>
         {splits.map((s) => (
-          <tr key={s.km}>
+          <tr key={s.index}>
             <th scope="row">{kmLabel(s)}</th>
             <td>{formatPace(s.paceS)}</td>
             <td className="run-table-faint">{change(s.deltaS)}</td>
