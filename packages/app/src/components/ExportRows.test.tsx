@@ -202,6 +202,22 @@ describe('the restore preview from Settings', () => {
       "Couldn't make the file.",
     );
   });
+
+  it('opens without the note of an export started from an earlier preview', () => {
+    state(undefined, 'failed');
+    saveFitnessLog(readWriteStorage, fitness);
+    restoreState('preview', undefined, nothing);
+    const { rerender } = render(<ExportRows version="1.0.0" />);
+    fireEvent.click(screen.getByRole('button', { name: "Export what's here now" }));
+    expect(within(screen.getByRole('dialog')).getByText(/Couldn't make the file/)).toBeTruthy();
+
+    restoreState();
+    rerender(<ExportRows version="1.0.0" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    restoreState('preview', undefined, { ...nothing });
+    rerender(<ExportRows version="1.0.0" />);
+    expect(within(screen.getByRole('dialog')).queryByText(/Couldn't make the file/)).toBeNull();
+  });
 });
 
 describe('SetupData', () => {

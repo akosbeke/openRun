@@ -4,6 +4,7 @@ import { localToday } from '../lib/dates';
 import { collectExport, hasOtherData } from '../lib/export/collect';
 import { useExport } from '../lib/export/useExport';
 import type { ExportKind, ExportNote } from '../lib/export/useExport';
+import type { RestoreSummary } from '../lib/restore/merge';
 import { useRestore } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
 import { RestoreFile, RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
@@ -48,23 +49,23 @@ const RESTORE_BUSY: Partial<Record<ReturnType<typeof useRestore>['phase'], strin
   restoring: 'Restoring…',
 };
 
-// The preview of a restore, with the export that keeps what is here
+// The preview of a restore, with the export that keeps what is here. Mounted only while it is open,
+// so each opening starts without the last one's state
 function RestorePreview({
+  summary,
   restore,
   exporter,
 }: {
+  summary: RestoreSummary;
   restore: ReturnType<typeof useRestore>;
   exporter: ReturnType<typeof useExport>;
 }): ReactNode {
-  const { summary } = restore;
   // An export note from before the sheet opened is not about this sheet
   const [exported, setExported] = useState(false);
   const canExport = useMemo(() => {
-    if (summary === undefined) return false;
     const snapshot = collectExport(readStorage, localToday(new Date()));
     return snapshot.training !== null || hasOtherData(snapshot);
-  }, [summary]);
-  if (summary === undefined) return null;
+  }, []);
   return (
     <RestoreSheet
       summary={summary}
@@ -110,7 +111,9 @@ export function ExportRows({ version }: { version: string }): ReactNode {
           restore.summary === undefined && state.note ? NOTES[state.note] : undefined,
         ]}
       />
-      <RestorePreview restore={restore} exporter={state} />
+      {restore.summary && (
+        <RestorePreview summary={restore.summary} restore={restore} exporter={state} />
+      )}
     </Group>
   );
 }
@@ -152,7 +155,9 @@ function SetupRestore({
         <Chevron />
       </RestoreFile>
       <StatusNotes notes={[restoreNote(restore.problem)]} />
-      <RestorePreview restore={restore} exporter={exporter} />
+      {restore.summary && (
+        <RestorePreview summary={restore.summary} restore={restore} exporter={exporter} />
+      )}
     </div>
   );
 }
