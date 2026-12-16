@@ -270,7 +270,12 @@ export function useRunImport({
 
   useEffect(() => {
     if (!native) return;
-    return listen(() => RunImport.addListener('notificationTap', ({ route }) => goToHash(route)));
+    return listen(() =>
+      RunImport.addListener('notificationTap', ({ route }) => {
+        if (route.startsWith('#/')) goToHash(route);
+        else console.error('Ignoring a notification whose route is not a page of the app');
+      }),
+    );
   }, [native]);
 
   const pending = useMemo(

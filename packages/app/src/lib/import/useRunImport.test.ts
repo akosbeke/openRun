@@ -762,4 +762,20 @@ describe('useRunImport', () => {
     expect(window.location.hash).toBe(`#/plan?date=${run.date}`);
     expect(window.history.length).toBe(length + added);
   });
+
+  it.each(['https://example.com/#/plan', 'javascript:alert(1)', '/plan', '#plan', ''])(
+    'ignores a tapped notification whose route is not one of the app: %s',
+    async (route) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      window.history.replaceState(null, '', '#/settings');
+      openPlace();
+      mount();
+      await waitFor(() => expect(listeners.has('notificationTap')).toBe(true));
+      const { length } = window.history;
+      act(() => listeners.get('notificationTap')?.({ route }));
+      expect(window.location.hash).toBe('#/settings');
+      expect(window.history.length).toBe(length);
+      expect(error).toHaveBeenCalledOnce();
+    },
+  );
 });
