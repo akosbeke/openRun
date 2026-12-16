@@ -111,7 +111,8 @@ test.describe('miles', () => {
     await page.reload();
     await expectMilesOnly(page, 'mi');
     await openRun();
-    await expect(heading).toContainText(`${Number(before.miles.toFixed(1))} mi`);
+    const miles = String(Number(before.miles.toFixed(1))).replace('.', '\\.');
+    await expect(heading).toHaveText(new RegExp(`(?<![\\d.])${miles} mi\\b`));
     await page.goto('/#/settings');
     await expect(
       page.getByRole('button', { name: 'Your plan is still in km · Change' }),

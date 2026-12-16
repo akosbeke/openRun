@@ -642,7 +642,7 @@ describe('PlanScreen in miles', () => {
     expectNoKm();
   });
 
-  it('names an unnamed race of another length in its title and row', () => {
+  it('names an unnamed race of another length in its row', () => {
     renderInMiles(
       <PlanScreen
         plan={customRacePlan()}

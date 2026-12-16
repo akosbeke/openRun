@@ -460,66 +460,68 @@ describe('importPass', () => {
     warn.mockRestore();
   });
 
-  it.each<[DistanceUnit, DistanceUnit]>([
-    ['km', 'mi'],
-    ['mi', 'km'],
-  ])('logs a run of a workout sent in %s before the unit became %s', async (before, after) => {
-    const miles = milesPlan();
-    const session = miles.weeks
-      .flatMap((w) => w.sessions)
-      .find(
-        (s): s is RunSession =>
-          s.kind === 'run' &&
-          countsForPaceCheck(s) &&
-          pacedReps(s, 'mi').every((r) => r.goal.type === 'time'),
-      );
-    if (session === undefined) throw new Error('expected a session with timed reps');
-    const t = setup(miles, { today: session.date });
-    let n = 0;
-    const watch = createWatchSync({
-      plugin: {
-        status: vi.fn(),
-        requestAuthorization: vi.fn(),
-        replaceAll: async ({ workouts }) => ({
-          scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: `p${n++}` })),
-        }),
-      },
-      storage: t.storage,
-      now: () => new Date(),
-    });
-    await watch.sync([miles], session.date, [], [], before);
-    await watch.sync([miles], session.date, [], [], after);
-
-    const entries = Object.entries(loadSent(t.storage)).filter(
-      ([, e]) => e.plannedId === plannedId(session),
-    );
-    expect(entries.map(([, e]) => e.workout)).toEqual([
-      watchWorkout(session, 'outdoor', before),
-      watchWorkout(session, 'outdoor', after),
-    ]);
-    expect(entries[0]?.[1].workout).not.toEqual(entries[1]?.[1].workout);
-    const [planId, { workout }] = entries[0] as (typeof entries)[number];
-    t.plugin.foundRuns.mockResolvedValue({
-      runs: [
-        {
-          ...trackless,
-          workoutId: 'w1',
-          planId,
-          end: endOn(session.date),
-          steps: recorded(session, workout),
+  const timedReps = (s: RunSession) => pacedReps(s, 'mi').every((r) => r.goal.type === 'time');
+  const cruise = (s: RunSession) => s.templateId === 'cruise-1k';
+  it.each<[string, DistanceUnit, DistanceUnit, (s: RunSession) => boolean]>([
+    ['timed', 'km', 'mi', timedReps],
+    ['timed', 'mi', 'km', timedReps],
+    ['mile', 'km', 'mi', cruise],
+    ['mile', 'mi', 'km', cruise],
+  ])(
+    'logs a run with %s reps sent in %s before the unit became %s',
+    async (_, before, after, picked) => {
+      const miles = milesPlan();
+      const session = miles.weeks
+        .flatMap((w) => w.sessions)
+        .find((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s) && picked(s));
+      if (session === undefined) throw new Error('expected a session with these reps');
+      const t = setup(miles, { today: session.date });
+      let n = 0;
+      const watch = createWatchSync({
+        plugin: {
+          status: vi.fn(),
+          requestAuthorization: vi.fn(),
+          replaceAll: async ({ workouts }) => ({
+            scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: `p${n++}` })),
+          }),
         },
-      ],
-      failed: 0,
-      unreadable: [],
-    });
+        storage: t.storage,
+        now: () => new Date(),
+      });
+      await watch.sync([miles], session.date, [], [], before);
+      await watch.sync([miles], session.date, [], [], after);
 
-    const result = await t.pass();
-    expect(result.handledWorkoutIds).toEqual(['w1']);
-    expect(result.handledPlanIds).toEqual(entries.map(([id]) => id));
-    const log = logFor(result.plan, session.id);
-    expect(log).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(log?.repKph).toHaveLength(pacedReps(session, 'mi').length);
-  });
+      const entries = Object.entries(loadSent(t.storage)).filter(
+        ([, e]) => e.plannedId === plannedId(session),
+      );
+      expect(entries.map(([, e]) => e.workout)).toEqual([
+        watchWorkout(session, 'outdoor', before),
+        watchWorkout(session, 'outdoor', after),
+      ]);
+      expect(entries[0]?.[1].workout).not.toEqual(entries[1]?.[1].workout);
+      const [planId, { workout }] = entries[0] as (typeof entries)[number];
+      t.plugin.foundRuns.mockResolvedValue({
+        runs: [
+          {
+            ...trackless,
+            workoutId: 'w1',
+            planId,
+            end: endOn(session.date),
+            steps: recorded(session, workout),
+          },
+        ],
+        failed: 0,
+        unreadable: [],
+      });
+
+      const result = await t.pass();
+      expect(result.handledWorkoutIds).toEqual(['w1']);
+      expect(result.handledPlanIds).toEqual(entries.map(([id]) => id));
+      const log = logFor(result.plan, session.id);
+      expect(log).toMatchObject({ status: 'done', runId: 'w1' });
+      expect(log?.repKph).toHaveLength(pacedReps(session, 'mi').length);
+    },
+  );
 
   it('does not report waiting when the sent record is unreadable but no run is found', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

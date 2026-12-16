@@ -214,4 +214,28 @@ describe('TuneUpSheet', () => {
     );
     expectNoKm();
   });
+
+  it('accepts the least distance it names in miles and refuses one under 1 km', () => {
+    const propose = vi.fn();
+    renderInMiles(
+      <TuneUpSheet
+        plan={fixturePlans.benchmark}
+        today={TODAY}
+        propose={propose}
+        onClose={vi.fn()}
+      />,
+    );
+    type('Date', '2026-12-19');
+    pick('Other');
+    type('Other distance in miles', '0.62');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Pick a distance of at least 0.7 mi, shorter than your race.',
+    );
+    expect(propose).not.toHaveBeenCalled();
+    type('Other distance in miles', '0.7');
+    fireEvent.click(submit());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(propose).toHaveBeenCalledOnce();
+  });
 });

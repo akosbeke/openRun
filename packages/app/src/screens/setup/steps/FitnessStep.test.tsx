@@ -125,4 +125,16 @@ describe('FitnessStep', () => {
     renderStep('fitness', { kind: 'race', fitness: { weeklyVolumeKm: 32.18688 } });
     expect(input('Weekly km, last 4 wks').value).toBe('32.187');
   });
+
+  it('keeps a distance typed in miles through km and back', () => {
+    const { draft, setUnit } = renderStep('fitness', { kind: 'race' }, { unit: 'mi' });
+    type('Weekly miles, last 4 wks', '20');
+    const typed = draft();
+    setUnit('km');
+    expect(input('Weekly km, last 4 wks').value).toBe('32.187');
+    expect(draft()).toEqual(typed);
+    setUnit('mi');
+    expect(input('Weekly miles, last 4 wks').value).toBe('20');
+    expect(draft()).toEqual(typed);
+  });
 });

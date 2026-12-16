@@ -3,6 +3,7 @@ import * as engine from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
 import { renderInMiles } from '../test/miles';
+import { milesPlan } from '../test/plans';
 import type { Loaded } from '../lib/planSource';
 import { Picker } from './Picker';
 
@@ -94,5 +95,11 @@ describe('Picker', () => {
     const { request, plan } = onSelect.mock.calls[0]?.[0] as Loaded;
     expect(request.unit).toBe('mi');
     expect(plan.request.unit).toBe('mi');
+  });
+
+  it('marks the current fixture when the stored plan is in miles', () => {
+    render(<Picker current={milesPlan().request} onSelect={vi.fn()} />);
+    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
+    expect(row.getAttribute('aria-current')).toBe('true');
   });
 });

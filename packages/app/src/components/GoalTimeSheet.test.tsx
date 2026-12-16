@@ -76,4 +76,21 @@ describe('GoalTimeSheet', () => {
     );
     expectNoKm();
   });
+
+  it('accepts the fastest mile pace it names and refuses one second a mile faster', () => {
+    const propose = vi.fn();
+    renderInMiles(
+      <GoalTimeSheet plan={fixturePlans.benchmark} propose={propose} onClose={vi.fn()} />,
+    );
+    // 10K at 4:01 per mile
+    type('24:58');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(propose).not.toHaveBeenCalled();
+    // 10K at 4:02 per mile
+    type('25:04');
+    fireEvent.click(submit());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(propose).toHaveBeenCalledOnce();
+  });
 });

@@ -646,7 +646,10 @@ describe("the app's unit", () => {
     const state = withNext(chainOf(fixturePlans.benchmark), loggedFollower());
     const next = withCurrent(state, state.current, 'mi');
     expect(nextUnit(next)).toBe('mi');
-    expect(logFor(next.next?.plan as Plan, firstRun(loggedFollower()).id)).toMatchObject({
+    const run = firstRun(loggedFollower());
+    expect(logFor(next.next?.plan as Plan, run.id)).toMatchObject({
+      sessionId: run.id,
+      date: run.date,
       status: 'done',
     });
   });
