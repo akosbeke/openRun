@@ -28,6 +28,7 @@ import {
   updatePlan,
 } from './planStore';
 import type { ChainState, PlanState } from './planStore';
+import { findSession } from './dates';
 import { FIXTURES } from './planSource';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -657,7 +658,7 @@ describe('undoTo', () => {
     state = applyProposal(state, proposalTo(half, benchmark), 'third', NOW);
     const second = state.history[1];
     if (second === undefined) throw new Error('no entry');
-    const undone = undoTo(state, second.id);
+    const undone = undoTo(state, second.id, []);
     expect(undone.plan).toEqual(marathon);
     expect(undone.history.map((e) => e.label)).toEqual(['first']);
   });
@@ -672,7 +673,7 @@ describe('undoTo', () => {
     const { logged, id } = withRunLogged(first.plan);
     const entry = first.history[0];
     if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(updatePlan(first, logged), entry.id);
+    const undone = undoTo(updatePlan(first, logged), entry.id, []);
     expect(logFor(undone.plan, id)).toBeDefined();
   });
 
@@ -681,7 +682,7 @@ describe('undoTo', () => {
     const state = recordChange(newPlanState(benchmark), logged, 'moved', NOW);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(state, entry.id);
+    const undone = undoTo(state, entry.id, []);
     expect(logFor(undone.plan, originalId)).toEqual(done(originalId, plannedDate));
     expect(undone.plan.log).toHaveLength(1);
   });
@@ -691,7 +692,7 @@ describe('undoTo', () => {
     const state = recordChange(newPlanState(benchmark), logged, 'moved', NOW);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(state, entry.id);
+    const undone = undoTo(state, entry.id, []);
     expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date));
     expect(logFor(undone.plan, other.id)).toBeUndefined();
     expect(undone.plan.log).toHaveLength(1);
@@ -704,7 +705,7 @@ describe('undoTo', () => {
     if (entry === undefined) throw new Error('no entry');
     // The other run swapped back to the run's day under the run's id
     state = updatePlan(state, logSession(logged, done(run.id, run.date, 4), run.date));
-    const undone = undoTo(state, entry.id);
+    const undone = undoTo(state, entry.id, []);
     expect(logFor(undone.plan, other.id)).toEqual(done(other.id, other.date, 4));
     expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date));
     expect(undone.plan.log).toHaveLength(2);
@@ -723,7 +724,7 @@ describe('undoTo', () => {
     let plan = logSession(state.plan, done(movedId, other.date, 6), other.date);
     plan = logSession(plan, done(run.id, run.date, 4), run.date);
     state = updatePlan(state, plan);
-    const undone = undoTo(state, entry.id);
+    const undone = undoTo(state, entry.id, []);
     expect(logFor(undone.plan, other.id)).toEqual(done(other.id, other.date, 4));
     expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date, 6));
   });
@@ -735,7 +736,7 @@ describe('undoTo', () => {
     state = recordChange(state, logged, 'moved', NOW);
     const older = state.history[2];
     if (older === undefined) throw new Error('no entry');
-    const undone = undoTo(state, older.id);
+    const undone = undoTo(state, older.id, []);
     expect(undone.plan.request).toEqual(benchmark.request);
     expect(logFor(undone.plan, originalId)).toEqual(done(originalId, plannedDate));
   });
@@ -747,10 +748,39 @@ describe('undoTo', () => {
     const state = recordChange(newPlanState(benchmark), hand, 'moved', NOW);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
-    expect(undoTo(state, entry.id).plan.log).toEqual([done(other.id, other.date, 4)]);
+    expect(undoTo(state, entry.id, []).plan.log).toEqual([done(other.id, other.date, 4)]);
+  });
+
+  it('keeps a run done since that the undone change had altered, and gives back the rest', () => {
+    const hard = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.quality);
+    if (hard?.kind !== 'run') throw new Error('no hard run');
+    const eased = easeOff(benchmark, { start: hard.date, days: 7 }, hard.date);
+    const changed = applyProposal(newPlanState(benchmark), eased, 'easing', NOW);
+    const entry = changed.history[0];
+    if (entry === undefined) throw new Error('no entry');
+    const easedRun = findSession(changed.plan, hard.id);
+    expect(easedRun).not.toEqual(hard);
+    const later = (plan: Plan) =>
+      plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date > hard.date);
+
+    const ran = updatePlan(
+      changed,
+      logSession(changed.plan, done(hard.id, hard.date, 4), hard.date),
+    );
+    const undone = undoTo(ran, entry.id, []);
+    expect(findSession(undone.plan, hard.id)).toEqual(easedRun);
+    expect(undone.plan.log).toEqual(ran.plan.log);
+    expect(later(undone.plan)).toEqual(later(benchmark));
+    expect(undone.history).toEqual([]);
+
+    // Done, but still waiting for its treadmill speeds
+    expect(findSession(undoTo(changed, entry.id, [hard.id]).plan, hard.id)).toEqual(easedRun);
+    expect(undoTo(changed, entry.id, []).plan).toEqual(benchmark);
   });
 
   it('throws for an unknown entry', () => {
-    expect(() => undoTo(newPlanState(benchmark), 'nope')).toThrow(Error);
+    expect(() => undoTo(newPlanState(benchmark), 'nope', [])).toThrow(Error);
   });
 });

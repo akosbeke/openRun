@@ -92,7 +92,7 @@ describe('nextFitnessLog', () => {
     const changed = recalibrated(before, 3121, label);
     const log = nextFitnessLog(seedOf(benchmark), before, changed, today);
     const id = changed.current.history[0]?.id ?? '';
-    const undone = { ...changed, current: undoTo(changed.current, id) };
+    const undone = { ...changed, current: undoTo(changed.current, id, []) };
     expect(nextFitnessLog(log, changed, undone, today)).toEqual(seedOf(benchmark));
   });
 
@@ -104,7 +104,7 @@ describe('nextFitnessLog', () => {
     const withB = nextFitnessLog(withA, a, b, today);
     expect(withB).toHaveLength(3);
     const idA = a.current.history[0]?.id ?? '';
-    const undone = { ...b, current: undoTo(b.current, idA) };
+    const undone = { ...b, current: undoTo(b.current, idA, []) };
     expect(nextFitnessLog(withB, b, undone, today)).toEqual(seedOf(benchmark));
   });
 
