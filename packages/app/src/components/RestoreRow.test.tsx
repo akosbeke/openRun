@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
-import { RestoreRow } from './RestoreRow';
+import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 
 const pick = vi.fn();
-const draw = (problem?: RestoreProblem, disabled = false, busy?: string) =>
-  render(<RestoreRow pick={pick} problem={problem} disabled={disabled} busy={busy} />);
+const draw = (disabled = false, busy?: string, open = false) =>
+  render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} />);
 const input = () => screen.getByLabelText('Restore from a file') as HTMLInputElement;
 const file = () => new File(['{}'], 'openrun.json', { type: 'application/json' });
 
@@ -49,18 +49,38 @@ describe('RestoreRow', () => {
     ['failed', "Couldn't restore. Nothing was changed."],
     ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
     ['unreadableHere', "Some stored files can't be read right now. Reopen openRun and try again."],
-  ])('says %s in a status note', (problem, text) => {
-    draw(problem);
-    expect(screen.getByRole('status').textContent).toBe(text);
+  ])('says %s', (problem, text) => {
+    expect(restoreNote(problem)).toBe(text);
   });
 
-  it('shows no note without a problem', () => {
+  it('says nothing without a problem when stored files can be read', () => {
+    expect(restoreNote(undefined)).toBeUndefined();
+  });
+
+  it('keeps its status container mounted while empty, so a note is announced when it is filled', () => {
+    const { rerender } = render(<StatusNotes notes={[undefined]} />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    rerender(<StatusNotes notes={['First', undefined, 'Second']} />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('FirstSecond');
+  });
+
+  it('puts focus back on the button when the preview closes', () => {
+    const view = draw(true, undefined, true);
+    const button = screen.getByRole('button', { name: 'Restore from a file' });
+    expect(document.activeElement).not.toBe(button);
+    view.rerender(<RestoreRow pick={pick} disabled={false} busy={undefined} open={false} />);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not take focus when it was never open', () => {
     draw();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('is disabled while another save runs, and shows what it is busy with', () => {
-    draw(undefined, true, 'Reading…');
+    draw(true, 'Reading…');
     const button = screen.getByRole('button', { name: 'Restore from a file Reading…' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(input().disabled).toBe(true);
@@ -72,7 +92,7 @@ describe('RestoreRow', () => {
     expect(
       (screen.getByRole('button', { name: 'Restore from a file' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
+    expect(restoreNote(undefined)).toBe(
       "Some stored files can't be read right now. Reopen openRun and try again.",
     );
   });

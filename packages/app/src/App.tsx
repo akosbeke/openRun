@@ -26,7 +26,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
-import { SetupExport, SetupRestore } from './components/ExportRows';
+import { SetupData } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
@@ -559,12 +559,7 @@ export function App() {
               onCreate={selectRequest}
               onUnit={chooseUnit}
               notice={initial.invalid ? INVALID_NOTICE : undefined}
-              dataActions={
-                <>
-                  {offerExport && <SetupExport version={__APP_VERSION__} />}
-                  <SetupRestore version={__APP_VERSION__} />
-                </>
-              }
+              dataActions={<SetupData version={__APP_VERSION__} exportable={offerExport} />}
             />
           )}
         </main>

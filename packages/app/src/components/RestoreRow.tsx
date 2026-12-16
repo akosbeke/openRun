@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
@@ -12,21 +12,47 @@ const NOTES: Record<RestoreProblem, string> = {
   unreadableHere: "Some stored files can't be read right now. Reopen openRun and try again.",
 };
 
+export const restoreNote = (problem: RestoreProblem | undefined): string | undefined =>
+  problem === undefined && !readStorage.loaded() ? NOTES.unreadableHere : problem && NOTES[problem];
+
+// The container stays mounted and empty, so a screen reader announces a note when it is filled
+export const StatusNotes = ({ notes }: { notes: readonly (string | undefined)[] }): ReactNode => (
+  <div role="status">
+    {notes.map(
+      (note) =>
+        note && (
+          <p key={note} className="settings-note body">
+            {note}
+          </p>
+        ),
+    )}
+  </div>
+);
+
 type PickerProps = {
   pick: (file: File) => void;
-  problem: RestoreProblem | undefined;
   disabled: boolean;
+  open: boolean; // the preview is open
   children: ReactNode;
 };
 
 // The button is the control; the input is only found by its name, not tabbed to
-export function RestoreFile({ pick, problem, disabled, children }: PickerProps): ReactNode {
+export function RestoreFile({ pick, disabled, open, children }: PickerProps): ReactNode {
+  const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const wasOpen = useRef(open);
   const unreadable = !readStorage.loaded();
-  const shown = problem ?? (unreadable ? 'unreadableHere' : undefined);
+
+  // The button was disabled when the preview opened, so the sheet cannot hand focus back to it
+  useEffect(() => {
+    if (wasOpen.current && !open) button.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
   return (
     <>
       <button
+        ref={button}
         type="button"
         className="settings-row"
         disabled={disabled || unreadable}
@@ -47,11 +73,6 @@ export function RestoreFile({ pick, problem, disabled, children }: PickerProps):
           if (file) pick(file);
         }}
       />
-      {shown && (
-        <div role="status">
-          <p className="settings-note body">{NOTES[shown]}</p>
-        </div>
-      )}
     </>
   );
 }

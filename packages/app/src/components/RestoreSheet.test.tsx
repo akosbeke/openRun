@@ -252,6 +252,18 @@ describe('RestoreSheet', () => {
     expect(screen.getByRole('status').textContent).toBe("Couldn't make the file.");
   });
 
+  it('while exporting ignores Escape and the backdrop', () => {
+    const { onCancel } = show(summary(), { exporting: true });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(document.querySelector('.sheet-backdrop') as HTMLElement);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('keeps an empty status container ready for the export note', () => {
+    show(summary());
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
   it('wraps a very long race name instead of widening the sheet', () => {
     const long = named('x'.repeat(300), '2027-05-02');
     show(summary({ plan: { kind: 'restored', request: long, end: '2027-05-02' } }));

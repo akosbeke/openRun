@@ -79,6 +79,7 @@ const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./lib/import/runImport', () => ({ importPass }));
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
+import exampleExport from './lib/export/example-export.json';
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans, so the next plan hasn't started. Free up space on this device or reopen the app to try again.";
@@ -526,6 +527,18 @@ describe('App', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull(),
     );
+  });
+
+  it('opens the preview when a file is picked on the first setup step', async () => {
+    window.location.hash = '#/setup/kind';
+    render(<App />);
+    const input = await screen.findByLabelText('Restore from a file');
+    const file = new File([JSON.stringify(exampleExport)], 'openrun.json', {
+      type: 'application/json',
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    const sheet = await screen.findByRole('dialog', { name: 'Restore from a file' });
+    expect(within(sheet).getByRole('button', { name: 'Restore' })).toBeTruthy();
   });
 
   it('does not offer the restore in setup when a plan exists', async () => {
@@ -2873,13 +2886,12 @@ describe('App units', () => {
     openSettings();
     fireEvent.click(unit('miles'));
     expect(unit('miles').checked).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
-      "Couldn't save on this device. This change will be lost when you close the app.",
-    );
+    const lost = "Couldn't save on this device. This change will be lost when you close the app.";
+    expect(screen.getByText(lost).closest('[role="status"]')).toBeTruthy();
     full.mockRestore();
     press('Preview change');
     apply();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(lost)).toBeNull();
     expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
   });
 

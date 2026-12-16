@@ -113,11 +113,7 @@ export const RestoreSheet: FC<{
         {summary.incomplete && (
           <p className="preview-note">Some data was already missing when this file was saved.</p>
         )}
-        {exportNote !== undefined && (
-          <div role="status">
-            <p className="preview-note">{exportNote}</p>
-          </div>
-        )}
+        <div role="status">{exportNote && <p className="preview-note">{exportNote}</p>}</div>
         {canExport && (
           <button type="button" className="preview-cancel" disabled={busy} onClick={onExport}>
             {exporting ? 'Preparing…' : "Export what's here now"}
