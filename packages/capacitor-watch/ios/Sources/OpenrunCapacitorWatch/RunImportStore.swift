@@ -101,9 +101,11 @@ final class RunImportStore {
         try locked { try read().deletionAnchor }
     }
 
+    // A write that arrives after a reset, from a read begun before it, is dropped.
     func setDeletionAnchor(_ anchor: Data) throws {
         try locked {
             var state = try read()
+            guard state.askAgain != .all else { return }
             state.deletionAnchor = anchor
             try write(state)
         }
@@ -113,6 +115,7 @@ final class RunImportStore {
         let cutoff = now.addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
         try locked {
             var state = try read()
+            guard state.askAgain != .all else { return }
             state.handled.merge(ended) { _, new in new }
             state.handled = state.handled.filter { $0.value >= cutoff }
             try write(state)

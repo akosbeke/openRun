@@ -208,4 +208,13 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertTrue(askedStatus(.all, readBack: true, history: true) == (false, false))
         XCTAssertTrue(askedStatus(.no, readBack: false, history: true) == (false, true))
     }
+
+    func testALateAcknowledgementAfterAResetIsIgnored() throws {
+        let store = RunImportStore(directory: directory)
+        try store.reset()
+        try store.markHandled(["a": t0], now: t0)
+        try store.setDeletionAnchor(Data([1]))
+        XCTAssertEqual(try store.handledIds(), [])
+        XCTAssertNil(try store.deletionAnchor())
+    }
 }

@@ -101,9 +101,15 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             observers = [:]
         }
         gate.finishAll()
+        var firstError: Error?
         for type in observedTypes {
-            try await healthStore.disableBackgroundDelivery(for: type)
+            do {
+                try await healthStore.disableBackgroundDelivery(for: type)
+            } catch {
+                firstError = firstError ?? error
+            }
         }
+        if let firstError { throw firstError }
     }
 
     // Events are retained until the web app listens; before the plugin loads they wait here.
@@ -160,8 +166,8 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // Forgets the import record and treats Health as never asked. Nothing reads Health meanwhile,
-    // so a failed stop is only logged.
+    // Forgets the import record and treats Health as never asked. Every Health read starts only below
+    // the level this sets, so a failed stop is only logged.
     @objc func reset(_ call: CAPPluginCall) {
         run(call) {
             try RunImportStore.shared.reset()
@@ -305,6 +311,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("workoutIds must be an array of workout ids", "failed")
         }
         run(call, needsHealth: true) {
+            if try RunImportStore.shared.askAgain() == .all { return [:] }
             let predicate = HKQuery.predicateForObjects(with: Set(ids))
             let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
                 .result(for: Self.healthStore)
