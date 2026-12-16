@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { stepsFor } from '../../lib/setup/steps';
 import { continueButton, renderStep } from '../../test/setupFlow';
@@ -76,5 +76,14 @@ describe('SetupFlow', () => {
     renderStep('race', race);
     fireEvent.click(continueButton());
     expect(window.location.hash).toBe('#/setup/you');
+  });
+
+  it('shows the export under the notice on the first step only', () => {
+    const exportData = <button type="button">Export your data</button>;
+    renderStep('kind', {}, { exportData });
+    screen.getByRole('button', { name: 'Export your data' });
+    cleanup();
+    renderStep('race', { kind: 'race' }, { exportData });
+    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 });

@@ -210,3 +210,15 @@ describe('Settings', () => {
     screen.getByText('openRun 0.1.0 · open source · no tracking');
   });
 });
+
+describe('Settings data export', () => {
+  const labels = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+  it('puts Your data between Appearance and About, on the web too', () => {
+    show({ native: false });
+    expect(labels()).toEqual(['You', 'Appearance', 'Your data', 'About']);
+    cleanup();
+    show({ native: true });
+    expect(labels()).toEqual(['You', 'Watch & Health', 'Appearance', 'Your data', 'About']);
+  });
+});

@@ -12,6 +12,7 @@ import {
 import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
+import runFixture from './test/fixtures/run.json';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
@@ -495,6 +496,24 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/setup/kind');
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
     expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
+  });
+
+  it('offers the export in setup when the plan is unreadable but runs are stored', async () => {
+    localStorage.setItem(PLAN_KEY, '{broken');
+    localStorage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([summarize({ ...runFixture, id: 'w1' } as RunRecord)]),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(<App />);
+    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Export your data' })).toBeTruthy();
+  });
+
+  it('does not offer the export in setup on a clean first launch', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 
   it('redirects #/today to the kind step when no plan is stored', async () => {

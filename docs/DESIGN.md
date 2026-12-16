@@ -274,7 +274,8 @@ examples below are in km. Race names (5K, 10K) and short track reps (800 m) read
 - **Reminders** and their time.
 - **Connections:** your server, openGym, AI.
 - **Appearance:** theme, haptics.
-- **Data:** export, import, delete.
+- **Data:** export is built (Export everything as JSON, Export runs as CSV, through the share
+  sheet). Restore is next; delete after it.
 - **About:** licence and source link.
 
 ## 6. On the watch (WorkoutKit)

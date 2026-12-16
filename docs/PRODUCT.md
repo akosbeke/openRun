@@ -13,8 +13,9 @@ product and its own look. No points, no shop, no marketing.
    Adaptations say what changed and why, and you can undo them.
 3. **Readiness-aware.** It reads sleep, HRV and resting HR from Apple Health, which Runna doesn't.
    It *suggests* easing a session and never silently rewrites the plan.
-4. **Your data, open formats.** Local-first, with an optional self-hosted server. Plans export to
-   JSON, ICS calendar, and (later) FIT workout files.
+4. **Your data, open formats.** Local-first, with an optional self-hosted server. Everything you have
+   in openRun exports to JSON and your runs to CSV, from Settings (format in
+   [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)); calendar (ICS) and (later) FIT workout files follow.
 5. **Strength is part of the plan, not an add-on.** The engine places strength days around the
    runs on purpose (see "Strength and running together"). Each strength day is a simple checklist
    in openRun, with a link to openGym for real tracking.
