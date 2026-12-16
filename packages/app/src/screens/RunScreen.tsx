@@ -16,7 +16,13 @@ import { Sheet } from '../components/Sheet';
 import { SplitsTable } from '../components/SplitsTable';
 import { StatBlock } from '../components/StatBlock';
 import { ZoneBar } from '../components/ZoneBar';
-import { formatDate, formatPace, formatRaceTime, formatRunDistance, paceUnit } from '../lib/format';
+import {
+  formatDate,
+  formatPace,
+  formatPaceWithUnit,
+  formatRaceTime,
+  formatRunDistance,
+} from '../lib/format';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -197,7 +203,7 @@ export function RunScreen({
         <StatBlock label="Time" value={formatRaceTime(run.movingS)} />
         <StatBlock
           label="Avg pace"
-          value={pace === undefined ? '–' : `${formatPace(pace, unit)} ${paceUnit(unit)}`}
+          value={pace === undefined ? '–' : formatPaceWithUnit(pace, unit)}
         />
         {hr && <StatBlock label="Avg HR" value={`${hr.avg} bpm`} />}
         {effort !== undefined && <StatBlock label="Effort" value={`${effort} /10`} />}

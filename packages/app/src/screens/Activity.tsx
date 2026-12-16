@@ -8,7 +8,7 @@ import { RecordsSummary } from '../components/RecordsSummary';
 import { VolumeSection } from '../components/VolumeSection';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ProgressView } from '../components/VolumeSection';
-import { formatDate, formatPace, formatRaceTime, formatRunDistance, paceUnit } from '../lib/format';
+import { formatDate, formatPaceWithUnit, formatRaceTime, formatRunDistance } from '../lib/format';
 import { formatHours, formatVolume } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
@@ -35,7 +35,7 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
             <span className="activity-num">{formatRaceTime(run.movingS)}</span>
             {' · '}
             <span className="activity-num">
-              {pace === undefined ? '–' : `${formatPace(pace, unit)} ${paceUnit(unit)}`}
+              {pace === undefined ? '–' : formatPaceWithUnit(pace, unit)}
             </span>
           </span>
         </span>

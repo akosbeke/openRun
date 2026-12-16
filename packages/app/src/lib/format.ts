@@ -23,12 +23,16 @@ export function formatPace(sPerKm: number, unit: DistanceUnit): string {
   return minSec(sPerKm * kmPer(unit));
 }
 
+export function formatPaceWithUnit(sPerKm: number, unit: DistanceUnit): string {
+  return `${formatPace(sPerKm, unit)} ${paceUnit(unit)}`;
+}
+
 export function formatPaceCeiling(sPerKm: number, unit: DistanceUnit): string {
-  return `no faster than ${formatPace(sPerKm, unit)} ${paceUnit(unit)}`;
+  return `no faster than ${formatPaceWithUnit(sPerKm, unit)}`;
 }
 
 export function formatPaceRange(p: PaceRange, unit: DistanceUnit): string {
-  return `${formatPace(p.fast, unit)}–${formatPace(p.slow, unit)} ${paceUnit(unit)}`;
+  return `${formatPace(p.fast, unit)}–${formatPaceWithUnit(p.slow, unit)}`;
 }
 
 // A speed in km/h as a number in the unit, without its name

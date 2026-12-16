@@ -22,10 +22,9 @@ import {
   formatDateRange,
   formatDistance,
   formatDuration,
-  formatPace,
   formatPaceCeiling,
+  formatPaceWithUnit,
   formatRaceTime,
-  paceUnit,
 } from '../lib/format';
 import type { ChainState, HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -372,7 +371,7 @@ function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
   const unit = useUnit();
   const headingId = useId();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
-  const pace = (sPerKm: number) => `${formatPace(sPerKm, unit)} ${paceUnit(unit)}`;
+  const pace = (sPerKm: number) => formatPaceWithUnit(sPerKm, unit);
   const paceRows = paces && [
     ['Easy', formatPaceCeiling(paces.easyCeiling, unit)],
     ['Marathon', pace(paces.marathon)],

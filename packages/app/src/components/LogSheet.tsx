@@ -85,7 +85,7 @@ export const LogSheet: FC<{
   const [skipReason, setSkipReason] = useState(saved?.skipReason);
   const [speeds, setSpeeds] = useState<Speeds>(() =>
     saved?.repKph
-      ? { repKph: saved.repKph, ...(saved.repUnit !== undefined && { repUnit: saved.repUnit }) }
+      ? speedsIn(saved.repKph, saved.repUnit ?? 'km')
       : speedsIn(
           reps.map((r) => r.plannedKph),
           unit,
