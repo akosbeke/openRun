@@ -15,14 +15,17 @@ export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode
   const ref = useRef<HTMLDivElement>(null);
   const [pull, setPull] = useState<Pull>();
   const closing = pull?.phase === 'closing';
-  const latest = useRef({ onClose, closing });
-  latest.current = { onClose, closing };
+  const dismiss = () => {
+    if (!closing) onClose();
+  };
+  const latest = useRef({ onClose, dismiss });
+  latest.current = { onClose, dismiss };
 
   useEffect(() => {
     const opener = document.activeElement;
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !latest.current.closing) latest.current.onClose();
+      if (e.key === 'Escape') latest.current.dismiss();
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -55,7 +58,7 @@ export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode
       className="sheet-backdrop"
       data-pull={pull?.phase}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !closing) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
@@ -67,7 +70,13 @@ export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode
         tabIndex={-1}
         style={pull && ({ '--pull': `${pull.px}px` } as CSSProperties)}
       >
-        <div className="sheet-grabber" data-pull-handle aria-hidden="true" />
+        <button
+          type="button"
+          className="sheet-grabber"
+          data-pull-handle
+          aria-label="Dismiss"
+          onClick={dismiss}
+        />
         {children}
       </div>
     </div>

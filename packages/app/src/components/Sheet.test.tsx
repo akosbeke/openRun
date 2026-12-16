@@ -11,6 +11,8 @@ const open = (onClose = vi.fn()) => {
       <input type="range" aria-label="Range" />
       <input type="text" aria-label="Text" />
       <input type="date" aria-label="Date" />
+      <select aria-label="Select" />
+      <textarea aria-label="Text area" />
       <input type="radio" aria-label="Radio" />
       <ul data-testid="list" />
     </Sheet>,
@@ -26,11 +28,7 @@ function backdrop(): HTMLElement {
   return parent;
 }
 
-function grabber(): Element {
-  const found = dialog().querySelector('.sheet-grabber');
-  if (!found) throw new Error('expected a grabber');
-  return found;
-}
+const grabber = () => screen.getByRole('button', { name: 'Dismiss' });
 
 type Finger = { x?: number; y: number };
 
@@ -88,6 +86,14 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('starts with a Dismiss button that closes it, and keeps the focus on the sheet', () => {
+    const { onClose } = open();
+    expect(dialog().firstElementChild).toBe(grabber());
+    expect(document.activeElement).toBe(dialog());
+    fireEvent.click(grabber());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('gives focus back when it closes', () => {
     render(<button type="button">Opener</button>);
     const opener = screen.getByRole('button', { name: 'Opener' });
@@ -129,6 +135,27 @@ describe('Sheet', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
+    it('stays when the finger flicks back up before it lifts', () => {
+      const { onClose } = open();
+      touch('touchStart', grabber(), [{ y: START_Y }], 0);
+      touch('touchMove', grabber(), [{ y: START_Y + 260 }], 1000);
+      touch('touchMove', grabber(), [{ y: START_Y + 130 }], 1080);
+      touch('touchEnd', grabber(), [], 1085);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [10, 0],
+      [29, 0],
+      [30, 1],
+    ])('a fast slip of %i px closes it %i times', (dy, times) => {
+      const { onClose } = open();
+      drag(grabber(), dy, { ms: 10 });
+      settle();
+      expect(onClose).toHaveBeenCalledTimes(times);
+    });
+
     it('stays after a short drag slower than 0.5 px/ms', () => {
       const { onClose } = open();
       drag(grabber(), 60, { ms: 150 });
@@ -164,12 +191,15 @@ describe('Sheet', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
-    it.each(['Range', 'Text', 'Date'])('leaves a drag on the %s input alone', (label) => {
-      const { onClose } = open();
-      drag(screen.getByLabelText(label), 300);
-      settle();
-      expect(onClose).not.toHaveBeenCalled();
-    });
+    it.each(['Range', 'Text', 'Date', 'Select', 'Text area'])(
+      'leaves a drag on the %s field alone',
+      (label) => {
+        const { onClose } = open();
+        drag(screen.getByLabelText(label), 300);
+        settle();
+        expect(onClose).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['up', -300, 0],
@@ -226,6 +256,14 @@ describe('Sheet', () => {
       open();
       const end = drag(screen.getByRole('button', { name: 'Inside' }), 60);
       expect(end.defaultPrevented).toBe(true);
+    });
+
+    it('a click on Dismiss on its way out does not close it twice', () => {
+      const { onClose } = open();
+      drag(grabber(), 200);
+      fireEvent.click(grabber());
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
     });
 
     it('a second finger lets the sheet spring back', () => {

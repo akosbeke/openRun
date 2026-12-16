@@ -23,7 +23,7 @@ html:has(.sheet-backdrop) {
   max-height: 90vh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-top: var(--space-6);
+  scroll-padding-top: var(--space-8);
   padding: 0 var(--margin) max(var(--space-6), env(safe-area-inset-bottom));
   background: var(--panel);
   border-radius: 36px;
@@ -76,14 +76,19 @@ html:has(.sheet-backdrop) {
   }
 }
 
-/* Stays at the top while the sheet scrolls */
+/* Stays at the top while the sheet scrolls. A tap just above it lands on the backdrop, which
+   closes too, so the target is taller than the button */
 .sheet-grabber {
   position: sticky;
   top: 0;
   z-index: 1;
+  display: block;
+  width: calc(100% + 2 * var(--margin));
   margin: 0 calc(-1 * var(--margin));
-  padding: 10px 0 12px;
+  padding: 10px 0 16px;
   background: var(--panel);
+  border: 0;
+  cursor: pointer;
 }
 
 .sheet-grabber::before {
@@ -94,6 +99,16 @@ html:has(.sheet-backdrop) {
   margin: 0 auto;
   background: color-mix(in srgb, var(--ink-2) 50%, transparent);
   border-radius: 3px;
+}
+
+/* Around the bar, as the sheet's corners would cut a ring around the button */
+.sheet-grabber:focus-visible {
+  outline: none;
+}
+
+.sheet-grabber:focus-visible::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 
 @keyframes sheet-fade {
@@ -225,32 +240,38 @@ html:has(.sheet-backdrop) {
 
 .preview-actions {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
+/* The look of Button, until the sheets use it */
 .preview-apply,
 .preview-cancel {
-  flex: 1;
-  height: 46px;
+  flex: 1 1 auto;
+  min-height: 52px;
+  padding: var(--space-2) 20px;
   font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: 26px;
   cursor: pointer;
 }
 
 .preview-apply {
-  flex: 1.4;
-  color: var(--paper);
+  color: var(--bg);
   background: var(--ink);
 }
 
 .preview-cancel {
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: transparent;
+  background: var(--inset);
+}
+
+.preview-apply:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .preview-note {
@@ -345,7 +366,7 @@ html:has(.sheet-backdrop) {
 
 .log-rep {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px 88px 36px 40px;
+  grid-template-columns: minmax(0, 1fr) 44px 88px 44px 40px;
   gap: var(--space-2);
   align-items: center;
   padding: var(--space-2) 0;
@@ -371,8 +392,8 @@ html:has(.sheet-backdrop) {
 }
 
 .log-step {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   font: inherit;
   font-size: 18px;
   color: var(--ink);
@@ -395,8 +416,8 @@ html:has(.sheet-backdrop) {
 }
 
 .log-choices button {
-  min-width: 36px;
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 var(--space-2);
   font: inherit;
   font-size: 14px;
@@ -406,6 +427,11 @@ html:has(.sheet-backdrop) {
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
   cursor: pointer;
+}
+
+.log-effort {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .log-effort button {

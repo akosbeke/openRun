@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { AdjustSheet } from './AdjustSheet';
@@ -70,7 +70,7 @@ describe('AdjustSheet', () => {
   it('leaves out Update race time for a run/walk plan', () => {
     sheet(fixturePlans.runWalkFirstTimer);
     expect(screen.queryByRole('button', { name: /^Update race time/ })).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(6);
   });
 
   it('opens the matching sheet for Going away, Not feeling 100% and Add a tune-up race', () => {

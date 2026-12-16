@@ -18,7 +18,7 @@ test.describe('adjusting a plan', () => {
 
     // The first run with a free day in its week; the last days of a week can have none
     const dialog = page.getByRole('dialog', { name: 'Move to another day' });
-    const options = dialog.getByRole('button').and(page.locator(':enabled'));
+    const options = dialog.getByRole('listitem').getByRole('button').and(page.locator(':enabled'));
     let original = '';
     let originalDay = '';
     for (const { href, weekday } of found.slice(0, MAX_ROWS)) {

@@ -98,7 +98,27 @@ test.describe('a sheet', () => {
   test('closes from its grabber while it is scrolled', async ({ page }) => {
     const { sheet, cdp } = await openSheet(page, 'Add a tune-up race');
     await sheet.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await drag(page, cdp, await middle(sheet.locator('.sheet-grabber')), 200);
+    await drag(page, cdp, await middle(sheet.getByRole('button', { name: 'Dismiss' })), 200);
+    await expect(sheet).toBeHidden();
+  });
+
+  test('springs back after a short drag on Dismiss, and closes on a tap', async ({ page }) => {
+    const { sheet, cdp } = await openSheet(page, 'Going away');
+    const dismiss = sheet.getByRole('button', { name: 'Dismiss' });
+    await drag(page, cdp, await middle(dismiss), 60, () => pulledBy(sheet, 60));
+    await atRest(sheet);
+    await dismiss.tap();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('shows the focus on Dismiss', async ({ page }) => {
+    const { sheet } = await openSheet(page, 'Going away');
+    await page.keyboard.press('Tab');
+    const dismiss = sheet.getByRole('button', { name: 'Dismiss' });
+    await expect(dismiss).toBeFocused();
+    const ring = await dismiss.evaluate((el) => getComputedStyle(el, '::before').outlineStyle);
+    expect(ring).toBe('solid');
+    await page.keyboard.press('Enter');
     await expect(sheet).toBeHidden();
   });
 

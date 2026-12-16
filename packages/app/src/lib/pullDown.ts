@@ -1,6 +1,8 @@
 // Further than this, or faster than this, closes
 const CLOSE_PX = 120;
 const FLICK_PX_PER_MS = 0.5;
+// A tap that slips can be as fast as a flick, but is shorter
+const FLICK_MIN_PX = 30;
 // The speed of a flick is that of its last moments
 const FLICK_WINDOW_MS = 100;
 // A tap may shake this much. iOS starts its own scroll at 10
@@ -76,9 +78,12 @@ export function watchPullDown(
     // No click on what lies under the finger
     e.preventDefault();
     const last = path.at(-1)?.y ?? y;
+    const down = last - y;
     const from = path.find((p) => e.timeStamp - p.ms <= FLICK_WINDOW_MS);
     const speed = from ? (last - from.y) / (e.timeStamp - from.ms) : 0;
-    on.letGo(last - y > CLOSE_PX || speed > FLICK_PX_PER_MS);
+    const flicked = speed > FLICK_PX_PER_MS && down >= FLICK_MIN_PX;
+    // A flick back up takes the pull back
+    on.letGo(flicked || (down > CLOSE_PX && speed > -FLICK_PX_PER_MS));
   };
 
   panel.addEventListener('touchstart', start, { passive: true });
