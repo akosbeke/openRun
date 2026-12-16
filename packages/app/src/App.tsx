@@ -87,6 +87,8 @@ import { UnitContext, deviceUnit, loadUnit, saveUnit } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
+import type { Wiped } from './lib/wipe/launch';
+import { hasLeftovers } from './lib/wipe/leftovers';
 import { Activity } from './screens/Activity';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
@@ -111,6 +113,7 @@ type Pending = {
 };
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
+const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
 const LOG_UNSAVED_NOTICE =
@@ -231,7 +234,21 @@ function archiveAfterSaving(chain: ChainState): { archive: Archive; failed: () =
   return { archive, failed: () => failed };
 }
 
-export function App() {
+// After a delete that could not be finished nothing may be shown, read from Health or planned: what
+// is left is deleted at the next launch, and nothing can be saved until then
+export function App({ wiped }: { wiped?: Wiped | undefined }) {
+  if (wiped === 'failed') {
+    return (
+      <main className="shell">
+        <h1 className="title">{WIPE_FAILED_NOTICE}</h1>
+      </main>
+    );
+  }
+  return <OpenApp deleted={wiped === 'done'} />;
+}
+
+// deleted: this launch follows a delete of all data
+function OpenApp({ deleted }: { deleted: boolean }) {
   const [initial] = useState(loadInitial);
   const [loadedPlan, setLoadedPlan] = useState(initial.chain);
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
@@ -310,6 +327,7 @@ export function App() {
     () => noPlan && hasOtherData(collectExport(readStorage, localToday(new Date()))),
     [noPlan],
   );
+  const offerDelete = useMemo(() => noPlan && hasLeftovers(readStorage), [noPlan]);
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
@@ -548,6 +566,11 @@ export function App() {
   if (needsSetup) return null;
 
   if (loadedPlan === undefined) {
+    let notice: string | undefined;
+    if (deleted) {
+      const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
+      notice = `Your data is deleted from this ${device}.`;
+    } else if (initial.invalid) notice = INVALID_NOTICE;
     return (
       <UnitContext.Provider value={unit}>
         <main className="shell">
@@ -558,8 +581,14 @@ export function App() {
               hasPlan={false}
               onCreate={selectRequest}
               onUnit={chooseUnit}
-              notice={initial.invalid ? INVALID_NOTICE : undefined}
-              dataActions={<SetupData version={__APP_VERSION__} exportable={offerExport} />}
+              notice={notice}
+              dataActions={
+                <SetupData
+                  version={__APP_VERSION__}
+                  exportable={offerExport}
+                  deletable={offerDelete}
+                />
+              }
             />
           )}
         </main>

@@ -18,7 +18,7 @@ import { applyTheme, loadTheme } from './lib/theme';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
-const { restored } = await initStorage();
+const { restored, wiped } = await initStorage();
 // iOS keeps its own copy of the theme
 if (restored) applyTheme(loadTheme(readStorage));
 await clearExports();
@@ -27,7 +27,7 @@ await sweepTracks(readStorage, trackStore());
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <App wiped={wiped} />
     </ErrorBoundary>
   </StrictMode>,
 );

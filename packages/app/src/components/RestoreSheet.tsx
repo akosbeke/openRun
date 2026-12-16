@@ -42,7 +42,7 @@ function unreadableText(missing: readonly Missing[]): string {
 
 const runs = (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`;
 
-const Line: FC<{ label: string; lines: readonly string[] }> = ({ label, lines }) => (
+export const Line: FC<{ label: string; lines: readonly string[] }> = ({ label, lines }) => (
   <>
     <dt className="restore-label">{label}</dt>
     <dd className="restore-lines">
