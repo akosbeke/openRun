@@ -37,17 +37,22 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let viewController = self.bridge?.viewController else {
                 return call.reject("There is no screen to share from", "failed")
             }
+            guard viewController.presentedViewController == nil else {
+                return call.reject("The screen is already showing something else", "failed")
+            }
             let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = viewController.view
             sheet.popoverPresentationController?.sourceRect = CGRect(
                 x: viewController.view.bounds.midX, y: viewController.view.bounds.midY,
                 width: 0, height: 0)
             sheet.popoverPresentationController?.permittedArrowDirections = []
-            sheet.completionWithItemsHandler = { _, _, _, error in
-                if let error {
-                    call.reject(error.localizedDescription, "failed", error)
-                } else {
-                    call.resolve()
+            let outcome = ShareOutcome()
+            sheet.completionWithItemsHandler = { [weak sheet] _, completed, _, error in
+                let gone = sheet.map { $0.presentingViewController == nil || $0.isBeingDismissed } ?? true
+                switch outcome.report(error: error, completed: completed, sheetGone: gone) {
+                case nil: break
+                case .resolved?: call.resolve()
+                case .failed(let error)?: call.reject(error.localizedDescription, "failed", error)
                 }
             }
             viewController.present(sheet, animated: true)
