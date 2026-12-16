@@ -31,6 +31,38 @@ function useTitleFit(title: string) {
   return ref;
 }
 
+// The words of a filled panel. page: the panel is the top of its page, so the title is the page's
+export function HeroHead({
+  kicker,
+  icon,
+  title,
+  sub,
+  page = false,
+}: {
+  kicker?: string | undefined;
+  icon?: IconName | undefined;
+  title: string;
+  sub?: string | undefined;
+  page?: boolean;
+}) {
+  const titleRef = useTitleFit(title);
+  const Title = page ? 'h1' : 'h2';
+  return (
+    <>
+      <div className="hero-kicker">
+        {kicker !== undefined && <span>{kicker}</span>}
+        {icon !== undefined && <Icon name={icon} />}
+      </div>
+      <div className="hero-text">
+        <Title className="hero-title" ref={titleRef}>
+          {title}
+        </Title>
+        {sub !== undefined && <p className="hero-sub">{sub}</p>}
+      </div>
+    </>
+  );
+}
+
 // effort left out: a panel in the neutral colour
 export function EffortPanel({
   effort,
@@ -51,22 +83,12 @@ export function EffortPanel({
   morph?: boolean;
   children?: ReactNode;
 }) {
-  const titleRef = useTitleFit(title);
   const filled = effort !== undefined;
   const className = `effort-panel${filled ? ' on-fill' : ''}${morph ? ' session-panel' : ''}`;
   const style = filled ? { background: `var(--fill-${effort})` } : undefined;
   const content = (
     <>
-      <div className="hero-kicker">
-        {kicker !== undefined && <span>{kicker}</span>}
-        <Icon name={icon} />
-      </div>
-      <div className="hero-text">
-        <h2 className="hero-title" ref={titleRef}>
-          {title}
-        </h2>
-        {sub !== undefined && <p className="hero-sub">{sub}</p>}
-      </div>
+      <HeroHead kicker={kicker} icon={icon} title={title} sub={sub} />
       {children}
     </>
   );

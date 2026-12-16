@@ -706,12 +706,16 @@ export function App() {
     ...(archiveFailed ? [ARCHIVE_FAILED_NOTICE] : []),
   ];
 
+  const warnings = <AppNotices notices={notices} />;
+  // A workout shows them itself, under its hero
+  const onWorkout =
+    route.name === 'workout' || (route.name === 'pastWorkout' && view !== undefined);
   const tabbed = route.name === 'today' || route.name === 'plan' || route.name === 'activity';
 
   return (
     <UnitContext.Provider value={unit}>
       <main className={tabbed ? 'shell shell-tabs' : 'shell'}>
-        <AppNotices notices={notices} />
+        {!onWorkout && warnings}
         {route.name === 'today' && (
           <Today
             plan={plan}
@@ -778,7 +782,8 @@ export function App() {
             indoor={indoor}
             setTreadmill={refuse}
             pendingTreadmill={[]}
-            runIds={runIds}
+            runs={runs}
+            notices={warnings}
             watch={watch}
             onTurnOn={refuse}
             readOnly={{
@@ -876,7 +881,8 @@ export function App() {
             indoor={indoor}
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
-            runIds={runIds}
+            runs={runs}
+            notices={warnings}
             watch={watch}
             onTurnOn={turnOn}
             onRaceResult={request.kind === 'race' ? saveRaceResult : undefined}

@@ -952,9 +952,9 @@ describe('App', () => {
     if (!session) throw new Error('expected a link to the first session');
     fireEvent.click(session);
     await waitFor(() => expect(window.location.hash).toContain('/workout/'));
-    await screen.findByRole('link', { name: 'Back' });
+    const back = await screen.findByRole('link', { name: 'Back to Past plan' });
     expect(screen.queryByRole('button', { name: /^(Log run|Edit)$/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(pastHash);
+    expect(back.getAttribute('href')).toBe(pastHash);
   });
 
   it('the Then row opens the recovery read-only', async () => {
@@ -1765,7 +1765,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(within(preview).getByText('Move Split tempo to Friday')).toBeTruthy();
@@ -1786,7 +1786,7 @@ describe('App', () => {
     );
     if (!row) throw new Error('expected the session on Plan');
     fireEvent.click(row);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     const { length } = window.history;
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
@@ -1794,7 +1794,7 @@ describe('App', () => {
     expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
     expect(window.history.length).toBe(length);
 
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Plan' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Plan' }));
     expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
     expect(window.location.hash).toBe('#/plan?date=2026-12-11');
   });
@@ -1806,7 +1806,7 @@ describe('App', () => {
     saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     const sheet = screen.getByRole('dialog', { name: 'Move to another day' });
     const offered = within(sheet)
       .getAllByRole('button')
@@ -1836,7 +1836,7 @@ describe('App', () => {
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
     const moveTo = async (day: RegExp) => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
       fireEvent.click(screen.getByRole('button', { name: day }));
       const preview = screen.getByRole('dialog', { name: 'Proposed change' });
       fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -1857,7 +1857,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     act(() => writeErrorListeners.forEach((listener) => listener()));
     expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
 
@@ -1895,7 +1895,7 @@ describe('App', () => {
     window.location.hash = `#/workout/${id}?date=2026-12-11`;
     render(<App />);
     const heading = (await screen.findByRole('heading', { level: 1 })).textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Move to…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: day }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -2702,8 +2702,8 @@ describe('App units', () => {
     expect(storedChain().plan).toEqual(fixturePlans.benchmark);
     await open('#/workout/2026-12-12-run-1?date=2026-12-11');
     const text = () => document.body.textContent;
-    await waitFor(() => expect(text()).toMatch(/\d mi\b/));
-    expect(text()).not.toMatch(/\d km\b/);
+    await waitFor(() => expect(text()).toMatch(/\d mi(?!n)/));
+    expect(text()).not.toMatch(/\d km/);
     cleanup();
     openSettings();
     expect(unit('miles').checked).toBe(true);
@@ -3110,6 +3110,29 @@ describe('App tab bar and warnings', () => {
       render(<App />);
       w.trigger?.();
       await waitFor(() => expect(warnings()).toContain(w.text));
+    });
+
+    it('shows a warning on a workout once, under its hero', async () => {
+      unsaved.arrange();
+      window.location.hash = WORKOUT;
+      render(<App />);
+      unsaved.trigger?.();
+      await waitFor(() => expect(warnings()).toEqual([UNSAVED]));
+      const hero = screen.getByRole('heading', { level: 1 }).closest('.effort-hero');
+      const notice = screen.getByText(UNSAVED);
+      expect(hero?.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it.each([
+      ['a missing workout', '#/workout/nope?date=2026-12-11'],
+      ['a workout of a missing plan', '#/past/nope/workout/nope?date=2026-12-11'],
+      ['Plan', '#/plan?date=2026-12-11'],
+    ])('shows a warning once on %s', async (_name, hash) => {
+      unsaved.arrange();
+      window.location.hash = hash;
+      render(<App />);
+      unsaved.trigger?.();
+      await waitFor(() => expect(warnings()).toEqual([UNSAVED]));
     });
 
     it('shows the unarchived result warning on Today and on a workout', async () => {

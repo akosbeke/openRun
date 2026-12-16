@@ -1,0 +1,141 @@
+/* The hero reaches the edges and the top; the panels under it stand 16 from the edge, as on Today */
+.shell:has(> .workout-page) {
+  padding-top: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.workout-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.workout-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 16px;
+}
+
+.effort-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: max(var(--space-6), calc(var(--space-2) + env(safe-area-inset-top))) 22px 24px;
+  border-radius: 0 0 36px 36px;
+}
+
+/* In the dark theme the phone writes the time in white, which the effort colours are too light for */
+.effort-hero.on-fill::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(1.5 * env(safe-area-inset-top));
+  content: '';
+  background: linear-gradient(var(--status-scrim) 48%, transparent);
+}
+
+.effort-hero .icon-button {
+  background: var(--inset);
+}
+
+.effort-hero.on-fill .icon-button {
+  background: rgb(21 7 3 / 0.14);
+}
+
+/* Steps */
+
+.step-section + .step-section,
+.step-block + .step-block {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.step-times {
+  padding-top: var(--space-1);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.step-tick {
+  position: relative;
+  flex: none;
+  width: 8px;
+  border-radius: 4px;
+}
+
+.step-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.step-name h2 {
+  display: inline;
+  font: inherit;
+}
+
+.step-goal {
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.step-goal .measure-unit {
+  font-size: inherit;
+}
+
+.step-target {
+  font-size: 16px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-2);
+}
+
+/* Reasons and the strength checklist */
+
+.workout-texts,
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 16px;
+  line-height: 23px;
+}
+
+.workout-texts {
+  color: var(--ink-2);
+}
+
+.checklist {
+  gap: var(--space-3);
+}
+
+.checklist li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.checklist li::before {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  content: '';
+  border: 2px solid var(--ink-2);
+  border-radius: 5px;
+}

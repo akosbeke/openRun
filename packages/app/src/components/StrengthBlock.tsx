@@ -1,33 +1,14 @@
-import type { StrengthItem, StrengthSession } from '@openrun/engine';
-import { strengthItemText, whyTexts } from '../lib/session';
-import { useUnit } from '../lib/unit';
+import type { StrengthItem } from '@openrun/engine';
+import { strengthItemText } from '../lib/session';
+import { Panel } from './ui/Panel';
 
-export function StrengthBlock({
-  session,
-  items,
-}: {
-  session: StrengthSession;
-  items: readonly StrengthItem[];
-}) {
-  const unit = useUnit();
-  return (
-    <section>
-      <p className="label">
-        Strength · {session.type} · {session.intensity} · {session.minutes} min
-      </p>
-      {whyTexts(session, unit).map((text) => (
-        <p key={text} className="body">
-          {text}
-        </p>
+export const StrengthBlock = ({ items }: { items: readonly StrengthItem[] }) => (
+  <Panel>
+    <ul className="checklist">
+      <li>Warm up: 5 min easy cardio and leg swings.</li>
+      {items.map((item) => (
+        <li key={item.exerciseId}>{strengthItemText(item)}</li>
       ))}
-      <ul className="checklist">
-        <li className="body">Warm up: 5 min easy cardio and leg swings.</li>
-        {items.map((item) => (
-          <li key={item.exerciseId} className="body">
-            {strengthItemText(item)}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+    </ul>
+  </Panel>
+);

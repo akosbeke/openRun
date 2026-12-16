@@ -34,7 +34,7 @@ describe('WorkoutShape', () => {
     const { container } = render(<WorkoutShape bars={bars} size="hero" />);
     const rest = container.querySelectorAll('rect')[2];
     expect(rest?.getAttribute('fill')).toBe('var(--effort-1)');
-    expect(Number(rest?.getAttribute('height'))).toBeLessThan(64 / 4);
+    expect(Number(rest?.getAttribute('height'))).toBeLessThan(88 / 4);
   });
 
   it('draws a run with no planned session as one neutral bar at easy height', () => {

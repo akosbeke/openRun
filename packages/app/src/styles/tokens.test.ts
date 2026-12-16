@@ -70,6 +70,21 @@ describe('colour tokens', () => {
     );
   });
 
+  // The phone's clock is white in the dark theme, over the scrim at the top of a workout
+  it.each([1, 2, 3, 4, 5])('the status bar is readable on panel fill %i in the dark theme', (n) => {
+    const scrim = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(token(dark, '--status-scrim'));
+    if (!scrim) throw new Error('expected a scrim with an opacity');
+    const [r = 0, g = 0, b = 0, alpha = 0] = scrim.slice(1).map(Number);
+    const fill = token(light, `--fill-${n}`);
+    const mixed = [r, g, b].map((over, i) => {
+      const under = parseInt(fill.slice(1 + i * 2, 3 + i * 2), 16);
+      return Math.round(over * alpha + under * (1 - alpha))
+        .toString(16)
+        .padStart(2, '0');
+    });
+    expect(contrast('#ffffff', `#${mixed.join('')}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('keeps the same fills in both themes', () => {
     expect(Object.keys(dark).filter((name) => /fill/.test(name))).toEqual([]);
   });

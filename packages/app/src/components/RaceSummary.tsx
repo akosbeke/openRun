@@ -1,7 +1,6 @@
-import type { IsoDate, Plan, RaceSession, TuneUpSession } from '@openrun/engine';
-import { formatDistance, formatRaceDistance, formatRaceRange, formatRaceTime } from '../lib/format';
+import type { IsoDate, Plan, RaceSession } from '@openrun/engine';
+import { formatRaceRange, formatRaceTime } from '../lib/format';
 import { fitnessSourceLines } from '../lib/raceStats';
-import { sessionName, tuneUpTarget } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { StatBlock } from './StatBlock';
 
@@ -34,34 +33,6 @@ export function RaceFigures({
       {race.goalTimeS !== undefined && (
         <StatBlock label="Your goal" value={formatRaceTime(race.goalTimeS)} />
       )}
-    </>
-  );
-}
-
-export function RaceSummary({
-  plan,
-  race,
-  today,
-}: {
-  plan: Plan;
-  race: RaceSession | TuneUpSession;
-  today: IsoDate;
-}) {
-  const unit = useUnit();
-  const title =
-    sessionName(race, plan.request, unit) || `${formatRaceDistance(race.distanceM, unit)} race`;
-  return (
-    <>
-      {race.kind === 'tuneUp' && <p className="label">Tune-up</p>}
-      <h1 className="display">{title}</h1>
-      <div className={race.kind === 'race' ? 'stats stats-stacked' : 'stats'}>
-        <StatBlock label="Distance" value={formatDistance(race.distanceM, unit)} />
-        {race.kind === 'tuneUp' ? (
-          <StatBlock label="Target" value={tuneUpTarget(race)} />
-        ) : (
-          <RaceFigures plan={plan} race={race} today={today} />
-        )}
-      </div>
     </>
   );
 }

@@ -4,6 +4,7 @@ import './styles/setup.css';
 import './styles/sheet.css';
 import './styles/ui.css';
 import './styles/today.css';
+import './styles/workout.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

@@ -365,12 +365,12 @@ button.row {
   font-weight: 500;
 }
 
-.effort-panel:not(.on-fill) {
+:is(.effort-panel, .effort-hero):not(.on-fill) {
   color: var(--ink);
   background: var(--panel);
 }
 
-.effort-panel:not(.on-fill) :is(.hero-kicker, .hero-sub) {
+:is(.effort-panel, .effort-hero):not(.on-fill) :is(.hero-kicker, .hero-sub) {
   color: var(--ink-2);
 }
 

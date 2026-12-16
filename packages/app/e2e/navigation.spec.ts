@@ -7,6 +7,9 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
 const backLink = (page: Page) => page.locator('.workout-back');
+// A workout's Back is an icon that says where it goes
+const backTo = (page: Page, place: string) =>
+  page.getByRole('link', { name: `Back to ${place}`, exact: true });
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 const hash = (page: Page) => new URL(page.url()).hash;
 
@@ -31,8 +34,7 @@ test.describe('navigation', () => {
     const { before } = await openWeek6Run(page);
     expect(await scrollY(page)).toBe(0);
 
-    await expect(backLink(page)).toHaveText('Plan');
-    await backLink(page).click();
+    await backTo(page, 'Plan').click();
 
     await expect(page).toHaveURL(/#\/plan/);
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
@@ -51,8 +53,7 @@ test.describe('navigation', () => {
     const today = hash(page);
     await runPanel(page).click();
     await expect(page).toHaveURL(/#\/workout\//);
-    await expect(backLink(page)).toHaveText('Back');
-    await backLink(page).click();
+    await backTo(page, 'Today').click();
     await expect.poll(() => hash(page)).toBe(today);
   });
 
@@ -64,10 +65,10 @@ test.describe('navigation', () => {
     const date = /\d{4}-\d{2}-\d{2}/.exec(href)?.[0];
     await page.goto('about:blank');
     await page.goto(`/${href}`);
-    await expect(backLink(page)).toHaveText('Back');
+    await expect(backTo(page, 'Today')).toBeVisible();
     const length = await page.evaluate(() => history.length);
 
-    await backLink(page).click();
+    await backTo(page, 'Today').click();
 
     await expect.poll(() => hash(page)).toBe(`#/today?date=${date}`);
     expect(await page.evaluate(() => history.length)).toBe(length);
@@ -77,8 +78,7 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await openWeek6Run(page);
     await page.reload();
-    await expect(backLink(page)).toHaveText('Plan');
-    await backLink(page).click();
+    await backTo(page, 'Plan').click();
     await expect(page).toHaveURL(/#\/plan/);
   });
 
@@ -139,7 +139,7 @@ test.describe('navigation', () => {
   test('a moved session never leaves a dead page behind', async ({ page }) => {
     await createRacePlan(page);
     const { href } = await openWeek6Run(page);
-    await page.getByRole('button', { name: 'Move to…' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     await page
       .getByRole('dialog', { name: 'Move to another day' })
       .getByRole('button')
@@ -153,7 +153,7 @@ test.describe('navigation', () => {
     await expect.poll(() => hash(page)).not.toBe(href);
     await expect(page.getByText('not in the current plan')).toHaveCount(0);
 
-    await backLink(page).click();
+    await backTo(page, 'Plan').click();
 
     await expect(page).toHaveURL(/#\/plan/);
     await expect(page.getByText('not in the current plan')).toHaveCount(0);
@@ -169,8 +169,7 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/#\/plan/);
     await page.goForward();
     await expect(page).toHaveURL(/#\/workout\//);
-    await expect(backLink(page)).toHaveText('Plan');
-    await backLink(page).click();
+    await backTo(page, 'Plan').click();
     await expect(page).toHaveURL(/#\/plan/);
   });
 

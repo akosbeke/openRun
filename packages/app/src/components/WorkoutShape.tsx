@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { EFFORT_NAMES } from '../lib/session';
 import type { Effort, ShapeBar } from '@openrun/engine';
 
-const HEIGHTS = { micro: 12, row: 20, hero: 64, panel: 80 } as const;
+const HEIGHTS = { micro: 12, row: 20, panel: 80, hero: 88 } as const;
 const WIDTH = 300;
 const STRENGTH_WIDTH = 120;
 const FILL_OPACITY: Record<Effort, number> = { 1: 0.48, 2: 0.61, 3: 0.74, 4: 0.87, 5: 1 };

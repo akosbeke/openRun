@@ -1,68 +1,81 @@
-import type { RunSession, Step } from '@openrun/engine';
+import { useId } from 'react';
+import type { Block, RunSession, Step } from '@openrun/engine';
 import { splitMeasure } from '../lib/format';
 import { EFFORT_NAMES, stepGoal, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';
 
-function StepRow({ step, session, mode }: { step: Step; session: RunSession; mode: Mode }) {
+type StepProps = { session: RunSession; mode: Mode };
+
+// heading: names the one step of a warm-up or cool-down, which says Walk only when it is walked
+function StepRow({
+  step,
+  heading,
+  session,
+  mode,
+}: StepProps & { step: Step; heading?: string | undefined }) {
   const unit = useUnit();
   const { effort } = step.target;
   return (
-    <li className="step">
+    <div className="step">
       <span
         className="step-tick"
-        style={{ height: 4 + effort * 4, background: `var(--effort-${effort})` }}
+        style={{ height: 6 + effort * 4, background: `var(--effort-${effort})` }}
       >
         <span className="visually-hidden">{EFFORT_NAMES[effort]}</span>
       </span>
-      <span className="step-name">
-        {stepName(step, mode)}{' '}
+      <div className="step-name">
+        {heading === undefined ? stepName(step, mode) : <h2>{heading}</h2>}{' '}
         <span className="step-goal">
+          {heading !== undefined && step.kind !== 'run' && `${stepName(step, mode)} `}
           <Measure parts={splitMeasure(stepGoal(step, session, unit)).parts} />
         </span>
-      </span>
+      </div>
       <span className="step-target">{stepTarget(step, mode, unit)}</span>
-    </li>
-  );
-}
-
-function StepRows({
-  steps,
-  session,
-  mode,
-}: {
-  steps: readonly Step[];
-  session: RunSession;
-  mode: Mode;
-}) {
-  return (
-    <ul className="step-rows">
-      {steps.map((step, i) => (
-        <StepRow key={i} step={step} session={session} mode={mode} />
-      ))}
-    </ul>
-  );
-}
-
-export function StepList({ session, mode }: { session: RunSession; mode: Mode }) {
-  return (
-    <div className="steplist">
-      {stepSections(session).map((section) => (
-        <section key={section.title} className="step-section">
-          <h2 className="step-title">{section.title}</h2>
-          {section.blocks.map((block, i) =>
-            block.repeat > 1 ? (
-              <div key={i} className="step-repeat">
-                <span className="step-repeat-count">{block.repeat}×</span>
-                <StepRows steps={block.steps} session={session} mode={mode} />
-              </div>
-            ) : (
-              <StepRows key={i} steps={block.steps} session={session} mode={mode} />
-            ),
-          )}
-        </section>
-      ))}
     </div>
   );
 }
+
+function StepBlock({ block, ...props }: StepProps & { block: Block }) {
+  const timesId = useId();
+  const steps = (
+    <ul>
+      {block.steps.map((step, i) => (
+        <li key={i}>
+          <StepRow step={step} {...props} />
+        </li>
+      ))}
+    </ul>
+  );
+  return block.repeat > 1 ? (
+    <div className="step-block" role="group" aria-labelledby={timesId}>
+      <p id={timesId} className="step-times">
+        {block.repeat} times
+      </p>
+      {steps}
+    </div>
+  ) : (
+    <div className="step-block">{steps}</div>
+  );
+}
+
+export const StepList = ({ session, mode }: StepProps) =>
+  stepSections(session).map(({ title, blocks }) => (
+    <section key={title} className="step-section">
+      {title === 'Main' ? (
+        <>
+          <h2 className="visually-hidden">{title}</h2>
+          {blocks.map((block, i) => (
+            <StepBlock key={i} block={block} session={session} mode={mode} />
+          ))}
+        </>
+      ) : (
+        blocks
+          .flatMap((block) => block.steps)
+          .map((step, i) => (
+            <StepRow key={i} step={step} heading={title} session={session} mode={mode} />
+          ))
+      )}
+    </section>
+  ));

@@ -13,7 +13,7 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 test.describe('the day on Today', () => {
-  test('a long race name wraps inside its panel on a small phone', async ({ page }) => {
+  test('a long race name wraps on Today and on its page on a small phone', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await createRacePlan(page, 'km', LONG_NAME);
     await page.goto(`/#/today?date=${isoDaysFromToday(84)}`);
@@ -25,6 +25,10 @@ test.describe('the day on Today', () => {
 
     await page.goto(`/#/today?date=${isoDaysFromToday(83)}`);
     await expect(page.getByRole('link', { name: new RegExp(LONG_NAME) })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    await page.goto(`/#/workout/${isoDaysFromToday(84)}-race-1`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(LONG_NAME);
     await expectNoSidewaysScroll(page);
   });
 

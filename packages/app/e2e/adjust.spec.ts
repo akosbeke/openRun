@@ -23,7 +23,7 @@ test.describe('adjusting a plan', () => {
     let originalDay = '';
     for (const { href, weekday } of found.slice(0, MAX_ROWS)) {
       await page.goto(`/${href}`);
-      const move = page.getByRole('button', { name: 'Move to…' });
+      const move = page.getByRole('button', { name: 'More' });
       if (!(await move.isVisible())) continue;
       await move.click();
       if ((await options.count()) > 0) {

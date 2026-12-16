@@ -4,7 +4,6 @@ import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
 import { formatPaceRange, formatRaceTime, formatSpeedRange } from './format';
 import {
-  headline,
   mainPaceText,
   planName,
   purposeText,
@@ -63,32 +62,6 @@ describe('sessionRowText for strength', () => {
       size: `${s.minutes} min`,
       note: `${words[s.type]}, ${s.intensity}`,
     });
-  });
-});
-
-describe('headline', () => {
-  it('names a run with its distance', () => {
-    expect(headline(findRun('benchmark', 'long-easy'), request, 'km')).toMatch(
-      /^Long run, \d+(\.\d)? km\.$/,
-    );
-  });
-
-  it('names a strength session by body area', () => {
-    const lower = sessionsOf('benchmark').find((s) => s.kind === 'strength' && s.type === 'lower');
-    if (!lower) throw new Error('no lower strength session');
-    expect(headline(lower, request, 'km')).toBe('Strength, lower body.');
-  });
-
-  it('names a race with its distance', () => {
-    const race = sessionsOf('benchmark').find((s) => s.kind === 'race');
-    if (!race) throw new Error('no race session');
-    expect(headline(race, request, 'km')).toMatch(/, \d+(\.\d)? km\.$/);
-  });
-
-  it('gives a run/walk session a size in minutes', () => {
-    const s = findRun('runWalkFirstTimer', 'run-walk');
-    expect(s.estimatedDistanceM).toBeUndefined();
-    expect(headline(s, request, 'km')).toMatch(/, \d+ min\.$/);
   });
 });
 
@@ -244,7 +217,6 @@ describe('tune-up text', () => {
 describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
-    expect(headline(s, request, 'mi')).toMatch(/^Long run, \d+(\.\d)? mi\.$/);
     expect(sessionRowText(s, request, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
     expect(mainPaceText(s, 'outdoor', 'mi')).toMatch(/^no faster than \d+:\d\d \/mi$/);
     expect(mainPaceText(s, 'treadmill', 'mi')).toMatch(/^up to \d+\.\d mph$/);
@@ -256,11 +228,10 @@ describe('in miles', () => {
     expect(stepTarget(s, 'treadmill', 'mi')).toBe('7.2–7.5 mph');
   });
 
-  it('names a race by its distance in its row and plan name, and gives its length in the headline', () => {
+  it('names a race by its distance in its row and plan name', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
     expect(sessionRowText(race, request, 'mi').size).toBe('10K');
-    expect(headline(race, request, 'mi')).toMatch(/, 6\.2 mi\.$/);
     expect(planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
     expect(planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
   });
@@ -303,7 +274,7 @@ describe('sessionName of the goal race', () => {
     expect(name('mi')).toBe('Park 15 km race');
   });
 
-  it('shows in the row and the headline', () => {
+  it('shows in the row', () => {
     const plan = generatePlan({
       ...request,
       race: { ...request.race, distance: { customM: 15000 } },
@@ -311,6 +282,5 @@ describe('sessionName of the goal race', () => {
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
     expect(sessionRowText(race, plan.request, 'mi').name).toBe('9.3 mi race');
-    expect(headline(race, plan.request, 'mi')).toBe('9.3 mi race, 9.3 mi.');
   });
 });

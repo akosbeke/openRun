@@ -126,18 +126,6 @@ export function strengthItemText(item: StrengthItem): string {
   return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
-export function headline(s: Session, request: PlanRequest, unit: DistanceUnit): string {
-  switch (s.kind) {
-    case 'run':
-      return `${s.name}, ${sessionSize(s, unit)}.`;
-    case 'race':
-    case 'tuneUp':
-      return `${sessionName(s, request, unit)}, ${formatDistance(s.distanceM, unit)}.`;
-    case 'strength':
-      return `Strength, ${STRENGTH_WORDS[s.type]}.`;
-  }
-}
-
 export function mainPaceText(s: RunSession, mode: Mode, unit: DistanceUnit): string | undefined {
   let main: Step | undefined;
   for (const step of s.blocks.flatMap((b) => b.steps)) {

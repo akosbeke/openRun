@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import type {
   DistanceUnit,
@@ -7,6 +7,7 @@ import type {
   RaceResult,
   RaceSession,
   RunSession,
+  RunSummary,
   Session,
   StrengthSession,
   TuneUpSession,
@@ -14,83 +15,75 @@ import type {
 import { logFor, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { LogSheet, logStart } from '../components/LogSheet';
-import { MoveSheet } from '../components/MoveSheet';
+import { MoveSheet, moveDays } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
-import { RaceSummary } from '../components/RaceSummary';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
-import { RunStats } from '../components/RunStats';
+import { HeroBody, useSessionHero } from '../components/SessionHero';
+import type { SessionHero } from '../components/SessionHero';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
-import { WorkoutShape } from '../components/WorkoutShape';
+import { Button, IconButton } from '../components/ui/Button';
+import { HeroHead } from '../components/ui/EffortPanel';
+import { Icon } from '../components/ui/Icon';
+import { Notice } from '../components/ui/Notice';
+import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
+import { Row } from '../components/ui/Row';
+import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { formatDate, formatLog, formatRaceTime } from '../lib/format';
+import { capitalized, formatDate, formatDistance, formatLog, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
+import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
-import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
+import { purposeText, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 import { MAIN } from './setup/steps/FitnessStep';
 
-const MODES: { mode: Mode; label: string }[] = [
-  { mode: 'outdoor', label: 'Outdoor' },
-  { mode: 'treadmill', label: 'Treadmill' },
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'outdoor', label: 'Outdoor' },
+  { value: 'treadmill', label: 'Treadmill' },
 ];
 
-const allWhy = (s: Session, unit: DistanceUnit) =>
-  [purposeText(s, unit), ...whyTexts(s, unit)].filter((t) => t !== undefined);
-
-function Why({ texts }: { texts: string[] }) {
-  const id = useId();
-  if (texts.length === 0) return null;
-  return (
-    <section className="workout-why" aria-labelledby={id}>
-      <h2 id={id} className="label">
-        Why this session
-      </h2>
-      <ul>
-        {texts.map((text, i) => (
-          <li key={i} className="body">
-            {text}
-          </li>
+const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }) =>
+  texts.length > 0 && (
+    <Panel title={title} label={title}>
+      <ul className="workout-texts">
+        {texts.map((text) => (
+          <li key={text}>{text}</li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
+
+// The reasons the hero does not show already
+function Why({ session, hero }: { session: Session; hero: SessionHero }) {
+  const unit = useUnit();
+  const texts = [purposeText(session, unit), ...whyTexts(session, unit)]
+    .filter((text) => text !== undefined)
+    .filter((text) => text !== hero.sub);
+  return <TextPanel title="Why this session" texts={texts} />;
 }
 
-// A workout of a past plan or of the follower: nothing on it can be changed. back: the plan's page
+// back: the plan's page
 type ReadOnly = { readOnly?: { back: string } | undefined };
 
-function Page({
-  session,
-  readOnly,
-  children,
-}: ReadOnly & { session: Session; children: ReactNode }) {
-  return (
-    <div className="workout">
-      <header className="workout-header">
-        <BackLink href={readOnly?.back ?? toHash({ name: 'today' }, session.date)} label="Back" />
-        <p className="label">{formatDate(session.date, 'long')}</p>
-      </header>
-      {children}
-    </div>
-  );
-}
+// notices: the app-wide warnings, shown under the hero
+type Notices = { notices?: ReactNode };
 
 type Update = (plan: Plan) => void;
 
 // indoor holds the ids of the sessions run on a treadmill; pendingTreadmill the treadmill runs
-// the watch recorded that wait for their speeds; runIds the stored run records
+// the watch recorded that wait for their speeds; runs the stored run records
 type Indoor = {
   indoor: readonly string[];
   setTreadmill: (sessionId: string, on: boolean) => void;
   pendingTreadmill: PendingTreadmill[];
-  runIds: readonly string[];
+  runs: readonly RunSummary[];
 };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
@@ -105,88 +98,82 @@ type MoveProps = {
   go: Go;
 };
 
-function Move({
+type PageProps = MoveProps & ReadOnly & Notices;
+
+// A move changes the session id, which would orphan its log
+const canMove = (session: RunSession | StrengthSession, { plan, today, until }: MoveProps) =>
+  session.date >= today &&
+  logFor(plan, session.id) === undefined &&
+  moveDays(plan, session, today, until).length > 0;
+
+// A workout of a past plan or of the follower is read-only: nothing on it can be changed
+function Page({
   session,
-  plan,
-  date,
-  today,
-  until,
-  propose,
-  go,
-}: MoveProps & { session: RunSession | StrengthSession }) {
-  const [open, setOpen] = useState(false);
-  // A move changes the session id, which would orphan its log
-  if (session.date < today || logFor(plan, session.id)) return null;
+  hero: { effort, bars, figures, mark, ...head },
+  readOnly,
+  notices,
+  children,
+  ...move
+}: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
+  const { plan, date, today, until, propose, go } = move;
+  const [moving, setMoving] = useState(false);
+  const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
+  const filled = effort !== undefined;
   return (
-    <>
-      <button type="button" className="today-link" onClick={() => setOpen(true)}>
-        Move to…
-      </button>
-      {open && (
+    <div className="workout-page">
+      <div
+        className={filled ? 'effort-hero on-fill' : 'effort-hero'}
+        style={filled ? { background: `var(--fill-${effort})` } : undefined}
+      >
+        <PageHeader
+          back={
+            <BackLink
+              className="icon-button"
+              href={readOnly?.back ?? toHash({ name: 'today' }, session.date)}
+              label="Back"
+            >
+              <Icon name="back" />
+            </BackLink>
+          }
+          sub={formatDate(session.date, 'long')}
+          action={
+            !readOnly &&
+            movable &&
+            canMove(movable, move) && (
+              <IconButton icon="more" label="More" onClick={() => setMoving(true)} />
+            )
+          }
+        />
+        <HeroHead {...head} icon={mark} page />
+        <HeroBody bars={bars} figures={figures} size="hero" />
+      </div>
+      <div className="workout-body">
+        {notices}
+        {children}
+      </div>
+      {moving && movable && (
         <MoveSheet
           plan={plan}
-          session={session}
+          session={movable}
           today={today}
           {...(until !== undefined && { until })}
           propose={propose}
           onMoved={(id) => go({ name: 'workout', id }, date, { replace: true })}
-          onClose={() => setOpen(false)}
+          onClose={() => setMoving(false)}
         />
       )}
-    </>
-  );
-}
-
-function Log({
-  run,
-  plan,
-  date,
-  today,
-  mode,
-  update,
-  pending,
-  runIds,
-  readOnly,
-}: Pick<MoveProps, 'plan' | 'date' | 'today'> & {
-  run: RunSession;
-  mode: Mode;
-  update: Update;
-  pending: PendingTreadmill | undefined;
-  runIds: readonly string[];
-  readOnly: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  if (today < run.date) return null;
-  const log = logFor(plan, run.id);
-  const runId = log?.runId;
-  return (
-    <>
-      {log && <p className="body">{formatLog(log)}</p>}
-      {runId !== undefined && runIds.includes(runId) && (
-        <a className="today-link" href={toHash({ name: 'run', id: runId }, date)}>
-          View run
-        </a>
-      )}
-      {!readOnly && (
-        <button type="button" className="today-link" onClick={() => setOpen(true)}>
-          {log ? 'Edit' : 'Log run'}
-        </button>
-      )}
-      {open && (
-        <LogSheet
-          plan={plan}
-          run={run}
-          today={today}
-          {...logStart(mode === 'treadmill', pending, runIds)}
-          onSave={update}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    </div>
   );
 }
 
 const TIME_TRIAL_M = 5000;
+
+// The distances Update race time offers
+const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
+
+// A tune-up takes its result from its day on
+const takesResult = (distanceM: number, date: IsoDate, today: IsoDate) =>
+  today >= date && RESULT_DISTANCES_M.includes(distanceM);
 
 function RunPage({
   run,
@@ -194,152 +181,92 @@ function RunPage({
   indoor,
   setTreadmill,
   pendingTreadmill,
-  runIds,
+  runs,
   watch,
   onTurnOn,
-  readOnly,
-  ...move
-}: MoveProps & Indoor & Watch & ReadOnly & { run: RunSession; update: Update }) {
-  const unit = useUnit();
-  const { plan } = move;
+  ...page
+}: PageProps & Indoor & Watch & { run: RunSession; update: Update }) {
+  const { plan, date, today, propose, readOnly } = page;
+  const [open, setOpen] = useState<'log' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
-  const stepsId = useId();
+  const pendingIds = pendingTreadmill.map((t) => t.sessionId);
+  const log = logFor(plan, run.id);
+  const record = runs.find((r) => r.id === log?.runId);
+  const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
   return (
-    <Page session={run} readOnly={readOnly}>
-      <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
-      <h1 className="display">{headline(run, plan.request, unit)}</h1>
-      <RunStats run={run} mode={mode} />
-      <section className="workout-steps" aria-labelledby={stepsId}>
-        <div className="workout-steps-head">
-          <p id={stepsId} className="label">
-            Steps
-          </p>
-          {!readOnly && (
-            <div className="segmented" role="group" aria-label="Where you run">
-              {MODES.map((m) => (
-                <button
-                  key={m.mode}
-                  type="button"
-                  aria-pressed={mode === m.mode}
-                  onClick={() => setTreadmill(run.id, m.mode === 'treadmill')}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <StepList session={run} mode={mode} />
-      </section>
-      {!readOnly && !logFor(plan, run.id) && (
-        <Panel>
-          <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
-        </Panel>
-      )}
-      <Why texts={allWhy(run, unit)} />
-      <Log
-        run={run}
-        plan={plan}
-        date={move.date}
-        today={move.today}
-        mode={mode}
-        update={update}
-        pending={pendingTreadmill.find((t) => t.sessionId === run.id)}
-        runIds={runIds}
-        readOnly={readOnly !== undefined}
-      />
-      {!readOnly && <Move session={run} {...move} />}
-      {!readOnly && run.templateId === 'time-trial-5k' && (
-        <AddResult
-          distanceM={TIME_TRIAL_M}
-          date={run.date}
-          source="timeTrial"
-          plan={plan}
-          today={move.today}
-          pendingIds={pendingTreadmill.map((t) => t.sessionId)}
-          propose={move.propose}
+    <Page {...page} session={run} hero={hero}>
+      {!readOnly && (
+        <Segmented
+          label="Where you run"
+          options={MODES}
+          value={mode}
+          onChange={(m) => setTreadmill(run.id, m === 'treadmill')}
         />
       )}
-    </Page>
-  );
-}
-
-// The distances Update race time offers
-const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
-
-function AddResult({
-  distanceM,
-  date,
-  source,
-  plan,
-  today,
-  pendingIds,
-  propose,
-}: Pick<MoveProps, 'plan' | 'today' | 'propose'> & {
-  pendingIds: readonly string[];
-  distanceM: number;
-  date: IsoDate;
-  source: 'timeTrial' | 'tuneUp';
-}) {
-  const [open, setOpen] = useState(false);
-  if (today < date || !RESULT_DISTANCES_M.includes(distanceM)) return null;
-  return (
-    <>
-      <button type="button" className="today-link" onClick={() => setOpen(true)}>
-        Add your result
-      </button>
-      {open && (
+      <Panel label="Steps">
+        <StepList session={run} mode={mode} />
+      </Panel>
+      {!readOnly && !log && !pendingIds.includes(run.id) && (
+        <Panel>
+          <WatchStatus state={watch} session={run} today={today} onTurnOn={onTurnOn} />
+        </Panel>
+      )}
+      <Why session={run} hero={hero} />
+      {today >= run.date && (
+        <Panel>
+          {log ? (
+            <Row
+              icon={log.status === 'done' ? 'check' : 'activity'}
+              title={formatLog(log)}
+              end={
+                !readOnly && (
+                  <Button kind="quiet" onClick={() => setOpen('log')}>
+                    Edit
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            !readOnly && <Row icon="activity" title="Log run" onClick={() => setOpen('log')} />
+          )}
+          {record && (
+            <Row
+              icon="activity"
+              title="View run"
+              href={toHash({ name: 'run', id: record.id }, date)}
+            />
+          )}
+          {!readOnly && run.templateId === 'time-trial-5k' && (
+            <Row icon="flag" title="Add your result" onClick={() => setOpen('result')} />
+          )}
+        </Panel>
+      )}
+      {open === 'log' && (
+        <LogSheet
+          plan={plan}
+          run={run}
+          today={today}
+          {...logStart(
+            mode === 'treadmill',
+            pendingTreadmill.find((t) => t.sessionId === run.id),
+            runs.map((r) => r.id),
+          )}
+          onSave={update}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
+      {open === 'result' && (
         <RaceTimeSheet
           plan={plan}
           today={today}
           pendingIds={pendingIds}
           propose={propose}
-          initial={{ distanceM, date }}
-          source={source}
-          onClose={() => setOpen(false)}
+          initial={{ distanceM: TIME_TRIAL_M, date: run.date }}
+          source="timeTrial"
+          onClose={() => setOpen(undefined)}
         />
       )}
-    </>
-  );
-}
-
-function GoalResult({
-  race,
-  today,
-  onRaceResult,
-  saved,
-}: {
-  race: RaceSession;
-  today: IsoDate;
-  onRaceResult: (result: RaceResult) => void;
-  saved: RaceResult | undefined;
-}) {
-  const [open, setOpen] = useState(false);
-  if (today < race.date) return null;
-  return (
-    <>
-      {saved ? (
-        <>
-          <p className="body">Your result: {formatRaceTime(saved.timeS)}</p>
-          <button type="button" className="today-link" onClick={() => setOpen(true)}>
-            Edit result
-          </button>
-        </>
-      ) : (
-        <button type="button" className="today-link" onClick={() => setOpen(true)}>
-          Add your result
-        </button>
-      )}
-      {open && (
-        <RaceResultSheet
-          distanceM={race.distanceM}
-          date={race.date}
-          {...(saved && { timeS: saved.timeS })}
-          onSave={onRaceResult}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    </Page>
   );
 }
 
@@ -350,32 +277,100 @@ type OnRaceResult = {
   raceResult?: RaceResult | undefined;
 };
 
+// The title can name a race by its distance alone, such as Marathon, so its length is a figure then
+function withDistance(hero: SessionHero, metres: number, unit: DistanceUnit): SessionHero {
+  const distance = formatDistance(metres, unit);
+  if (hero.title.includes(distance)) return hero;
+  const last = hero.figures.at(-1) ?? [];
+  return {
+    ...hero,
+    figures: [...hero.figures.slice(0, -1), [...last, { label: 'Distance', value: distance }]],
+  };
+}
+
 function RacePage({
   race,
-  readOnly,
   onRaceResult,
   raceResult,
-  ...move
-}: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
-  ReadOnly &
+  pendingIds,
+  ...page
+}: PageProps &
   OnRaceResult & { race: RaceSession | TuneUpSession; pendingIds: readonly string[] }) {
   const unit = useUnit();
+  const { plan, today, propose, readOnly } = page;
+  const [open, setOpen] = useState(false);
+  const ctx = { plan, today, pendingIds, goalResult: raceResult };
+  const hero = withDistance(useSessionHero(race, ctx, undefined), race.distanceM, unit);
+  const goalRace = race.kind === 'race';
+  const asksResult =
+    !readOnly &&
+    (goalRace
+      ? onRaceResult !== undefined && today >= race.date
+      : takesResult(race.distanceM, race.date, today));
+  const close = () => setOpen(false);
   return (
-    <Page session={race} readOnly={readOnly}>
-      <RaceSummary plan={move.plan} race={race} today={move.today} />
-      <Why texts={allWhy(race, unit)} />
-      {!readOnly && race.kind === 'tuneUp' && (
-        <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
+    <Page {...page} session={race} hero={hero}>
+      {goalRace && (
+        <TextPanel
+          title="Fitness today"
+          texts={fitnessSourceLines(plan, today, unit).map(capitalized)}
+        />
       )}
-      {!readOnly && race.kind === 'race' && onRaceResult && (
-        <GoalResult race={race} today={move.today} onRaceResult={onRaceResult} saved={raceResult} />
+      <Why session={race} hero={hero} />
+      {asksResult && (
+        <Panel>
+          {goalRace && raceResult ? (
+            <Row
+              icon="flag"
+              title={`Your result: ${formatRaceTime(raceResult.timeS)}`}
+              end={
+                <Button kind="quiet" onClick={() => setOpen(true)}>
+                  Edit result
+                </Button>
+              }
+            />
+          ) : (
+            <Row icon="flag" title="Add your result" onClick={() => setOpen(true)} />
+          )}
+        </Panel>
+      )}
+      {open && goalRace && onRaceResult && (
+        <RaceResultSheet
+          distanceM={race.distanceM}
+          date={race.date}
+          {...(raceResult && { timeS: raceResult.timeS })}
+          onSave={onRaceResult}
+          onClose={close}
+        />
+      )}
+      {open && !goalRace && (
+        <RaceTimeSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          initial={{ distanceM: race.distanceM, date: race.date }}
+          source="tuneUp"
+          onClose={close}
+        />
       )}
     </Page>
   );
 }
 
+function StrengthPage({ session, ...page }: PageProps & { session: StrengthSession }) {
+  const { plan, today } = page;
+  const hero = useSessionHero(session, { plan, today, pendingIds: [] }, undefined);
+  return (
+    <Page {...page} session={session} hero={hero}>
+      <StrengthBlock items={strengthChecklist(plan, session.id)} />
+      <Why session={session} hero={hero} />
+    </Page>
+  );
+}
+
 export const Workout: FC<
-  MoveProps & Indoor & Watch & ReadOnly & OnRaceResult & { id: string; update: Update }
+  PageProps & Indoor & Watch & OnRaceResult & { id: string; update: Update }
 > = ({
   id,
   onRaceResult,
@@ -384,75 +379,58 @@ export const Workout: FC<
   indoor,
   setTreadmill,
   pendingTreadmill,
-  runIds,
+  runs,
   watch,
   onTurnOn,
-  readOnly,
-  ...move
+  ...page
 }) => {
-  const unit = useUnit();
-  const { plan, date } = move;
+  const { plan, date, readOnly, notices } = page;
   const session = findSession(plan, id);
   switch (session?.kind) {
     case 'run':
       return (
         <RunPage
+          {...page}
           run={session}
           update={update}
           indoor={indoor}
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}
-          runIds={runIds}
+          runs={runs}
           watch={watch}
           onTurnOn={onTurnOn}
-          readOnly={readOnly}
-          {...move}
         />
       );
     case 'race':
     case 'tuneUp':
       return (
         <RacePage
+          {...page}
           race={session}
-          plan={plan}
-          today={move.today}
           pendingIds={pendingTreadmill.map((t) => t.sessionId)}
-          propose={move.propose}
-          readOnly={readOnly}
           onRaceResult={onRaceResult}
           raceResult={raceResult}
         />
       );
-    case 'strength': {
-      // StrengthBlock already lists the non-purpose reasons
-      const purpose = purposeText(session, unit);
-      return (
-        <Page session={session} readOnly={readOnly}>
-          <h1 className="display">{headline(session, plan.request, unit)}</h1>
-          <StrengthBlock session={session} items={strengthChecklist(plan, session.id)} />
-          <Why texts={purpose ? [purpose] : []} />
-          {!readOnly && <Move session={session} {...move} />}
-        </Page>
-      );
-    }
+    case 'strength':
+      return <StrengthPage {...page} session={session} />;
     case undefined:
       return (
         <div className="workout">
-          {readOnly ? (
-            <>
-              <p className="body">This session is not in this plan.</p>
-              <BackLink className="today-link" href={readOnly.back} label="Back" />
-            </>
-          ) : (
-            <>
-              <p className="body">This session is not in the current plan.</p>
-              <BackLink
-                className="today-link"
-                href={toHash({ name: 'today' }, date)}
-                label="Today"
-              />
-            </>
-          )}
+          {notices}
+          <Notice
+            text={
+              readOnly
+                ? 'This session is not in this plan.'
+                : 'This session is not in the current plan.'
+            }
+          >
+            <BackLink
+              className="button button-primary"
+              href={readOnly?.back ?? toHash({ name: 'today' }, date)}
+              label={readOnly ? 'Back' : 'Today'}
+            />
+          </Notice>
         </div>
       );
     default: {
