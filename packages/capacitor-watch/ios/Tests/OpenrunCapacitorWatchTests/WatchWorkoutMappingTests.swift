@@ -54,6 +54,36 @@ final class WatchWorkoutMappingTests: XCTestCase {
         XCTAssertEqual(block.steps.map(\.step.goal), [.distance(1000, .meters), .time(60, .seconds)])
     }
 
+    private func warmupGoal(_ metres: String, goalUnit: String?) throws -> WorkoutGoal? {
+        let unit = goalUnit.map { ",\"goalUnit\":\"\($0)\"" } ?? ""
+        let json = outdoorJSON.replacingOccurrences(
+            of: "\"metres\":2000}", with: "\"metres\":\(metres)}\(unit)")
+        return try makeCustomWorkout(decodeOne(json)).warmup?.goal
+    }
+
+    func testMapsAMileGoalToMiles() throws {
+        for (metres, miles) in [("804.672", 0.5), ("1609.344", 1), ("8851.392", 5.5)] {
+            guard case .distance(let value, let unit) = try warmupGoal(metres, goalUnit: "mi") else {
+                XCTFail("expected a distance goal for \(metres) m")
+                continue
+            }
+            XCTAssertEqual(unit, .miles)
+            XCTAssertEqual(value, miles, accuracy: 1e-9)
+        }
+        XCTAssertEqual(try warmupGoal("1609.344", goalUnit: "mi"), .distance(1, .miles))
+    }
+
+    func testMapsAGoalWithoutAUnitToMetres() throws {
+        XCTAssertEqual(try warmupGoal("1609.344", goalUnit: nil), .distance(1609.344, .meters))
+        XCTAssertEqual(try warmupGoal("8851.392", goalUnit: nil), .distance(8851.392, .meters))
+    }
+
+    func testRejectsAnUnknownGoalUnit() {
+        XCTAssertThrowsError(try warmupGoal("1609.344", goalUnit: "yd")) { error in
+            guard case WatchMappingError.invalid = error else { return XCTFail("expected .invalid, got \(error)") }
+        }
+    }
+
     func testMapsABandedStepToACurrentSpeedRangeAlertInKph() throws {
         let custom = try makeCustomWorkout(decodeOne(outdoorJSON))
         let steps = try XCTUnwrap(custom.blocks.first).steps

@@ -1,5 +1,5 @@
 import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
-import type { IsoDate, Plan, WatchWorkout } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
@@ -118,8 +118,9 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     today: IsoDate,
     indoor: readonly string[],
     skip: readonly string[],
+    unit: DistanceUnit,
   ): Promise<SyncResult> {
-    const workouts = watchSchedule(plans, today, indoor, 'km').filter(
+    const workouts = watchSchedule(plans, today, indoor, unit).filter(
       (w) => !skip.includes(w.sessionId),
     );
     // Only a plugin rejection becomes a stored error; a broken reply still throws
@@ -162,8 +163,9 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
       today: IsoDate,
       indoor: readonly string[],
       skip: readonly string[],
+      unit: DistanceUnit,
     ): Promise<SyncResult | undefined> {
-      return enqueue(() => run(plans, today, indoor, skip));
+      return enqueue(() => run(plans, today, indoor, skip, unit));
     },
     // Empties the watch in the same queue as the syncs, so the newest request decides what stays;
     // resolves whether it worked, or undefined when a newer request took its place

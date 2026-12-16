@@ -14,6 +14,9 @@ export const fixturePlans = Object.fromEntries(
   FIXTURES.map((f) => [f.id, generatePlan(f.request)]),
 ) as Record<FixtureId, Plan>;
 
+export const milesPlan = (): Plan =>
+  generatePlan({ ...fixturePlans.benchmark.request, unit: 'mi' });
+
 // The benchmark race plan and the recovery that follows it
 export const raceChain = (): { race: Plan; recovery: Plan } => {
   const race = fixturePlans.benchmark;

@@ -436,6 +436,7 @@ export function App() {
     indoor,
     skip,
     historyAccess === undefined ? undefined : historyAccess === 'asked',
+    UNIT,
   );
   const backfill = useBackfill({
     active: historyAccess === 'asked',
