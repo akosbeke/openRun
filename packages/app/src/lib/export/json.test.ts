@@ -174,7 +174,7 @@ describe('jsonChunks', () => {
   });
 
   it('logs no exported contents when a track fails', async () => {
-    const { context } = setup([outdoor('a')], async () => '{"secret":');
+    const { context } = setup([outdoor('a')], async () => '[1,secret]');
     await write(context);
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('secret');
   });

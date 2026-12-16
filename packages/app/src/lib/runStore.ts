@@ -141,7 +141,7 @@ export async function loadTrack(
     return checkTrack(JSON.parse(stored), `track ${id}`);
   } catch (e) {
     if (e instanceof InvalidRequestError || e instanceof SyntaxError) {
-      console.warn(`Ignoring the saved track of run ${id}: ${e.message}`);
+      console.warn(`Ignoring the saved track of run ${id}`);
       return undefined;
     }
     throw e;
