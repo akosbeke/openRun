@@ -65,10 +65,9 @@ describe('finishing a delete at launch', () => {
       fail(step);
       expect(await finishWipe(device)).toBe('failed');
       expect(calls.at(-1)).toBe(step);
-      const logged = JSON.stringify(error.mock.calls);
-      expect(logged).toContain(step);
-      expect(logged).toContain('TypeError');
-      expect(logged).not.toContain('private details');
+      expect(error.mock.calls).toEqual([
+        [`Could not finish deleting the data (${step}): TypeError`],
+      ]);
 
       fail(undefined);
       expect(await finishWipe(device)).toBe('done');

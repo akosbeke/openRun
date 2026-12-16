@@ -318,7 +318,9 @@ describe('a delete at launch on native storage', () => {
     }
     expect(files.get('openrun-tracks/a.json')).toBe('[1]');
     expect(files.has('openrun-tracks/b.json')).toBe(false);
-    expect(JSON.stringify(error.mock.calls)).not.toContain('old plan');
+    expect(error.mock.calls).toEqual([
+      ['Could not finish deleting the data (removeFolders): Error'],
+    ]);
 
     expect((await launch()).wiped).toBe('done');
     expect([...files.keys()]).toEqual([]);
@@ -376,8 +378,13 @@ describe('a delete at launch on native storage', () => {
     expect(wiped).toBe('done');
     expect([...files]).toEqual([[CLEAR_PENDING, '1']]);
     expect(readStorage.getItem('openrun.watch.clearPending')).toBe('1');
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(error.mock.calls)).not.toContain('watch is away');
+    expect(error.mock.calls).toEqual([
+      [
+        authorization === 'authorized'
+          ? 'Could not empty the watch: Error'
+          : 'Could not empty the watch: denied',
+      ],
+    ]);
   });
 
   it.each([

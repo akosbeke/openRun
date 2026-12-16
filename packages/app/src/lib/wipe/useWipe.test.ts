@@ -66,6 +66,7 @@ describe('useWipe', () => {
     expect(result.current).toMatchObject({ phase: 'open', failed: true });
     expect(restart).not.toHaveBeenCalled();
     act(() => result.current.cancel());
+    expect(result.current.phase).toBe('closed');
     act(() => result.current.open());
     expect(result.current).toMatchObject({ phase: 'open', failed: false });
   });

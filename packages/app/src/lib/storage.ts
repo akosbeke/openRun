@@ -144,7 +144,7 @@ function unheldTrackStore(): TrackStore {
 export function trackStore(): TrackStore {
   const store = unheldTrackStore();
   const checkNotHeld = () => {
-    if (held) throw new Error('Storage is on hold for a restore');
+    if (held) throw new Error('Storage is on hold');
   };
   return {
     ...store,
@@ -183,7 +183,7 @@ export type StorageHold = {
   readonly tracks: TrackStore; // still writes
   // All or nothing; rejects with nothing changed. On iOS the values change at the next launch.
   commit(changes: KeyChanges): Promise<void>;
-  // For a failed restore only: after a successful commit the hold must stay until the restart, or a
+  // For a failed restore or delete only: after a success the hold must stay until the restart, or a
   // save would mix old values into the restored ones
   release(): void;
 };

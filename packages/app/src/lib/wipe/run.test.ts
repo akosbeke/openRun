@@ -43,6 +43,13 @@ async function launch() {
   return { ...storage, ...(await import('./run')) };
 }
 
+// Every logged argument is text: an error object could carry stored data
+function logged(): unknown[][] {
+  const calls = vi.mocked(console.error).mock.calls;
+  for (const args of calls) for (const arg of args) expect(typeof arg).toBe('string');
+  return calls;
+}
+
 const denied = () => new DOMException('denied', 'SecurityError');
 
 beforeEach(() => {
@@ -87,7 +94,7 @@ describe('runWipe on iOS', () => {
     writeStorage.setItem('openrun.unit', 'mi');
     expect(await runWipe()).toBe('deleted');
     expect(device.mark).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('private details');
+    expect(logged()).toEqual([['Could not delete the data (flush): UnsavedFilesError']]);
   });
 
   it('tries to unmark and saves again when the marker cannot be written', async () => {
@@ -96,7 +103,7 @@ describe('runWipe on iOS', () => {
     expect(await runWipe()).toBe('failed');
     expect(device.unmark).toHaveBeenCalledTimes(1);
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('private details');
+    expect(logged()).toEqual([['Could not delete the data (delete): TypeError']]);
   });
 
   it('saves again when the marker can be neither written nor removed', async () => {
@@ -129,12 +136,25 @@ describe('runWipe in the browser', () => {
 
   it('fails and saves again when localStorage is denied', async () => {
     const { runWipe, writeStorage } = await launch();
-    vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {
-      throw denied();
-    });
-    localStorage.setItem('openrun.plan', 'x');
+    const items = new Map([['openrun.plan', 'x']]);
+    // Listing the keys is what a denied browser refuses
+    vi.stubGlobal(
+      'localStorage',
+      new Proxy(
+        {
+          getItem: (key: string) => items.get(key) ?? null,
+          setItem: (key: string, value: string) => void items.set(key, value),
+          removeItem: (key: string) => void items.delete(key),
+        },
+        {
+          ownKeys() {
+            throw denied();
+          },
+        },
+      ),
+    );
     expect(await runWipe()).toBe('failed');
-    vi.mocked(localStorage.removeItem).mockRestore();
+    expect(localStorage.getItem('openrun.plan')).toBe('x');
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
   });
 
