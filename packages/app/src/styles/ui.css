@@ -1,0 +1,331 @@
+.icon {
+  display: block;
+  flex: none;
+}
+
+/* Headers */
+
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.screen-header-text,
+.page-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.screen-title {
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.screen-sub {
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.page-title {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.page-sub {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+/* Without a title the sub line stands in the middle, between two round buttons */
+.page-header-untitled .page-header-text {
+  text-align: center;
+}
+
+.page-header-untitled .page-header-text:last-child {
+  padding-right: 58px;
+}
+
+.page-header-untitled .page-sub {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Buttons */
+
+.icon-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--panel);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) 20px;
+  font: inherit;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  border: 0;
+  border-radius: 26px;
+  cursor: pointer;
+}
+
+.button-primary {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.button-quiet {
+  color: var(--ink);
+  background: var(--inset);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Segmented: each button is 44 high, the filled thumb is 38 */
+
+.segments {
+  display: flex;
+  background: var(--inset);
+  border-radius: 22px;
+}
+
+.segments button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: transparent;
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 22px;
+  cursor: pointer;
+}
+
+.segments button[aria-pressed='true'] {
+  font-weight: 650;
+  color: var(--bg);
+  background-color: var(--ink);
+}
+
+/* Panels and rows */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  background: var(--panel);
+  border-radius: 28px;
+}
+
+.panel-title {
+  margin-bottom: var(--space-2);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-1) 0;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  background: none;
+  border: 0;
+}
+
+a.row,
+button.row {
+  cursor: pointer;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+/* A row brings its own height, so the panel's padding shrinks beside it */
+.panel > .row:first-child {
+  margin-top: -14px;
+}
+
+.panel > .row:last-child {
+  margin-bottom: -14px;
+}
+
+.row:has(> .row-icon) {
+  min-height: 68px;
+}
+
+.row-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--inset);
+  border-radius: 50%;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.row-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.row-sub {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.row-value {
+  font-size: 16px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.row-chevron {
+  color: var(--ink-2);
+}
+
+.row-chevron .icon {
+  stroke-width: 2;
+}
+
+.notice {
+  gap: 14px;
+}
+
+.notice-text {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.notice-actions > .button {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+/* Filled panels */
+
+/* Everything inside takes the dark text colour, also parts made for a plain panel */
+.on-fill {
+  --ink: var(--on-fill);
+  --ink-2: var(--on-fill);
+  --ink-3: var(--on-fill);
+  color: var(--on-fill);
+}
+
+.session-panel {
+  view-transition-name: session-panel;
+}
+
+.effort-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  text-decoration: none;
+  border-radius: 28px;
+}
+
+.hero-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.hero-kicker .icon {
+  stroke-width: 2.4;
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hero-title {
+  font-size: 50px;
+  line-height: 50px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  overflow-wrap: break-word;
+}
+
+.hero-title-small {
+  font-size: 38px;
+  line-height: 40px;
+}
+
+.hero-sub {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}

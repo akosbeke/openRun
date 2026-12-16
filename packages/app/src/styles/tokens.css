@@ -1,15 +1,28 @@
 :root {
-  --paper: #f5f2ec;
-  --surface: #ffffff;
-  --ink: #1c1b18;
-  --ink-2: #5f5b53;
-  --ink-3: #9a958b;
-  --line: #e3ded4;
+  --bg: #f3f3f1;
+  --panel: #ffffff;
+  --inset: #ecece9;
+  --ink: #141416;
+  --ink-2: #62626a;
+  --line: #e3e3e0;
   --effort-1: #93a6b4;
   --effort-2: #5fa88a;
   --effort-3: #d4a93a;
   --effort-4: #e0703a;
   --effort-5: #c23b36;
+
+  /* Filled panels: the same in both themes, so --on-fill stays readable */
+  --fill-1: #7f94a3;
+  --fill-2: #6dbb9a;
+  --fill-3: #e0b84e;
+  --fill-4: #ec8350;
+  --fill-5: #da5550;
+  --on-fill: #150703;
+
+  /* Old names, until every screen has the new look */
+  --paper: var(--bg);
+  --surface: var(--panel);
+  --ink-3: var(--ink-2);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -22,8 +35,8 @@
   --radius-s: 6px;
   --radius-l: 12px;
 
-  --font-text: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+  --font-text: -apple-system, system-ui, sans-serif;
+  --font-num: var(--font-text);
 }
 
 :root {
@@ -37,12 +50,12 @@
 /* The two dark token blocks below must stay in sync. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #14130f;
-  --surface: #1e1c17;
-  --ink: #f1ece2;
-  --ink-2: #ada799;
-  --ink-3: #6f6a5f;
-  --line: #2c2a23;
+  --bg: #0e0e10;
+  --panel: #1b1b1f;
+  --inset: #29292e;
+  --ink: #ffffff;
+  --ink-2: #a5a5ae;
+  --line: #303036;
   --effort-1: #7f94a3;
   --effort-2: #6dbb9a;
   --effort-3: #e0b84e;
@@ -52,12 +65,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --paper: #14130f;
-    --surface: #1e1c17;
-    --ink: #f1ece2;
-    --ink-2: #ada799;
-    --ink-3: #6f6a5f;
-    --line: #2c2a23;
+    --bg: #0e0e10;
+    --panel: #1b1b1f;
+    --inset: #29292e;
+    --ink: #ffffff;
+    --ink-2: #a5a5ae;
+    --line: #303036;
     --effort-1: #7f94a3;
     --effort-2: #6dbb9a;
     --effort-3: #e0b84e;
