@@ -21,6 +21,7 @@ import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
 import { placeTuneUp } from './tuneup.js';
 import type {
+  DistanceUnit,
   Fitness,
   IsoDate,
   Plan,
@@ -38,7 +39,7 @@ import type {
   TuneUpSession,
   Week,
 } from './types.js';
-import { style as checkStyle, validateRequest } from './validate.js';
+import { style as checkStyle, distanceUnit, validateRequest } from './validate.js';
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -224,12 +225,17 @@ function continued(
   });
 }
 
-// `changes.days` and `changes.style` replace the records of their kind from the regeneration
-// Monday on with one record
+// `changes.days`, `changes.style` and `changes.unit` replace the records of their kind from the
+// regeneration Monday on with one record
 export function regenerateFrom(
   stored: Plan,
   fromDate: IsoDate,
-  changes: { readonly fitness?: Fitness; readonly days?: RunDays; readonly style?: Style },
+  changes: {
+    readonly fitness?: Fitness;
+    readonly days?: RunDays;
+    readonly style?: Style;
+    readonly unit?: DistanceUnit;
+  },
 ): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
@@ -242,7 +248,7 @@ export function regenerateFrom(
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
   if (
-    (changes.days !== undefined || changes.style !== undefined) &&
+    (changes.days !== undefined || changes.style !== undefined || changes.unit !== undefined) &&
     monday < (stored.weeks[0] as Week).startDate
   ) {
     throw new InvalidRequestError('fromDate', 'must fall within the plan');
@@ -262,19 +268,20 @@ export function regenerateFrom(
       : checkRunDays(changes.days, stored.request.kind, 'changes.days');
   const style =
     changes.style === undefined ? undefined : checkStyle(changes.style, 'changes.style');
+  const unit = changes.unit === undefined ? undefined : distanceUnit(changes.unit, 'changes.unit');
+  const lasting: PlanRecord[] = [
+    ...(days ? [{ kind: 'days', from: monday, days } as const] : []),
+    ...(style ? [{ kind: 'style', from: monday, style } as const] : []),
+    ...(unit ? [{ kind: 'unit', from: monday, unit } as const] : []),
+  ];
   // A lasting change replaces the records of its kind from its Monday on
   const superseded = (a: PlanRecord): boolean =>
-    ((days !== undefined && a.kind === 'days') || (style !== undefined && a.kind === 'style')) &&
-    a.from >= monday;
+    lasting.some((l) => l.kind === a.kind) && 'from' in a && a.from >= monday;
   const plan: Plan =
-    days || style
+    lasting.length > 0
       ? {
           ...stored,
-          adjustments: [
-            ...(stored.adjustments ?? []).filter((a) => !superseded(a)),
-            ...(days ? [{ kind: 'days', from: monday, days } as const] : []),
-            ...(style ? [{ kind: 'style', from: monday, style } as const] : []),
-          ],
+          adjustments: [...(stored.adjustments ?? []).filter((a) => !superseded(a)), ...lasting],
         }
       : stored;
   const before = validateRequest(plan.request);

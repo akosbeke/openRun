@@ -4,12 +4,13 @@ import { addDays } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { inHalfMiles, isWhole, runsOf, sizedMetres } from './fixtures/weeks.js';
 import { generatePlan, generateWithHorizon } from './generate.js';
 import { getTemplate, inUnit } from './library.js';
 import { extendPlan, recalibrate, regenerateFrom } from './operations.js';
 import { easyStepS } from './steps.js';
 import { addTuneUp } from './tuneup.js';
-import type { DistanceUnit, Plan, PlanRequest, Reason, RunSession, Step, Week } from './types.js';
+import type { DistanceUnit, Plan, PlanRequest, Reason, RunSession, Week } from './types.js';
 import { MILE_M } from './units.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
@@ -19,19 +20,6 @@ const bench = benchmarkRequest() as RaceRequest;
 const base = RUNNERS.baseOpenEnded as BaseRequest;
 const inMiles = <R extends PlanRequest>(req: R): R => ({ ...req, unit: 'mi' });
 
-const runsOf = (w: Week): RunSession[] =>
-  w.sessions.filter((s): s is RunSession => s.kind === 'run');
-const stepsIn = (s: RunSession): Step[] => s.blocks.flatMap((b) => b.steps);
-
-// Distances of the steps sized in the plan's unit: warm-ups, cool-downs and easy or long running
-function sizedMetres(w: Week): number[] {
-  return runsOf(w)
-    .flatMap((s) => (s.quality ? [s.warmup, s.cooldown] : stepsIn(s)))
-    .flatMap((step) => (step?.goal.type === 'distance' ? [step.goal.metres] : []));
-}
-const isWhole = (metres: number, stepM: number): boolean =>
-  Math.abs(metres / stepM - Math.round(metres / stepM)) < 1e-6;
-const inHalfMiles = (w: Week): boolean => sizedMetres(w).every((m) => isWhole(m, MILE_M / 2));
 const dates = (plan: Plan): string[] =>
   plan.weeks.flatMap((w) => w.sessions.map((s) => `${s.date} ${s.kind}`));
 const weekShape = ({ index, startDate, phase, isCutback }: Week) => ({

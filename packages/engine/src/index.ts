@@ -38,6 +38,8 @@ export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
 export type { StyleChange } from './restyle.js';
+export { adoptUnit, changeUnit, withUnit } from './reunit.js';
+export type { UnitChange } from './reunit.js';
 export { setGoalTime } from './goal.js';
 export { addTuneUp } from './tuneup.js';
 export type { TuneUp } from './tuneup.js';
