@@ -23,13 +23,14 @@ vi.mock('@capacitor/filesystem', () => ({
 
 const device = vi.hoisted(() => ({
   calls: [] as string[],
+  marked: vi.fn(),
   mark: vi.fn(),
   unmark: vi.fn(),
 }));
 vi.mock('./device', () => ({
   DELETED_FLAG: 'openrun-deleted',
   capacitorWipeDevice: (): Partial<WipeDevice> => ({
-    marked: async () => false,
+    marked: device.marked,
     mark: device.mark,
     unmark: device.unmark,
   }),
@@ -54,6 +55,7 @@ const denied = () => new DOMException('denied', 'SecurityError');
 
 beforeEach(() => {
   native.on = false;
+  device.marked.mockReset().mockResolvedValue(false);
   device.mark.mockReset().mockResolvedValue(undefined);
   device.unmark.mockReset().mockResolvedValue(undefined);
   fs.writeFile.mockReset().mockResolvedValue(undefined);
@@ -106,12 +108,47 @@ describe('runWipe on iOS', () => {
     expect(logged()).toEqual([['Could not delete the data (delete): TypeError']]);
   });
 
-  it('saves again when the marker can be neither written nor removed', async () => {
-    const { runWipe, writeStorage } = await launch();
-    device.mark.mockRejectedValue(new TypeError('no'));
-    device.unmark.mockRejectedValue(new TypeError('no'));
-    expect(await runWipe()).toBe('failed');
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+  describe('when the marker can be neither written nor removed', () => {
+    // After the launch, which reads the marker too
+    async function failBoth() {
+      const launched = await launch();
+      device.mark.mockRejectedValue(new TypeError('private details'));
+      device.unmark.mockRejectedValue(new RangeError('private details'));
+      return launched;
+    }
+
+    it('saves again when there is no marker', async () => {
+      const { runWipe, writeStorage } = await failBoth();
+      expect(await runWipe()).toBe('failed');
+      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+      expect(logged()).toEqual([
+        ['Could not delete the data (unmark): RangeError'],
+        ['Could not delete the data (delete): TypeError'],
+      ]);
+    });
+
+    it('leaves the delete to the next launch when the whole marker is there', async () => {
+      const { runWipe, writeStorage } = await failBoth();
+      device.marked.mockResolvedValue(true);
+      expect(await runWipe()).toBe('deleted');
+      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+      expect(logged()).toEqual([
+        ['Could not delete the data (unmark): RangeError'],
+        ['Could not delete the data (mark): TypeError'],
+      ]);
+    });
+
+    it('leaves the delete to the next launch when the marker cannot be read', async () => {
+      const { runWipe, writeStorage } = await failBoth();
+      device.marked.mockRejectedValue(new SyntaxError('private details'));
+      expect(await runWipe()).toBe('deleted');
+      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+      expect(logged()).toEqual([
+        ['Could not delete the data (unmark): RangeError'],
+        ['Could not delete the data (marked): SyntaxError'],
+        ['Could not delete the data (mark): TypeError'],
+      ]);
+    });
   });
 
   it('does not mark twice while the storage is on hold', async () => {

@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
-import { errorName } from './launch';
+import { errorName, type WipeDevice } from './launch';
 
 const OPENRUN_KEY = /^openrun\./;
 
@@ -22,6 +22,16 @@ function wipeWeb(): void {
   }
 }
 
+// A missing marker reads as false, so one that cannot be read is there
+async function mayBeMarked(device: WipeDevice): Promise<boolean> {
+  try {
+    return await device.marked();
+  } catch (e) {
+    logFailure('marked', e);
+    return true;
+  }
+}
+
 async function markDevice(): Promise<void> {
   const device = capacitorWipeDevice();
   try {
@@ -38,6 +48,8 @@ async function markDevice(): Promise<void> {
       await device.unmark();
     } catch (unmarkError) {
       logFailure('unmark', unmarkError);
+      // Then the next launch decides, so this is not a failure that changed nothing
+      if (await mayBeMarked(device)) return logFailure('mark', e);
     }
     throw e;
   }

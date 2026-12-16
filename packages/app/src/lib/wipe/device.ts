@@ -25,11 +25,13 @@ async function ignoreMissing(task: Promise<unknown>): Promise<void> {
 const CLEAR_LIMIT_MS = 10_000;
 
 // The reason the watch could not be emptied, or undefined when it is empty or has nothing to empty
-async function emptyWatch(): Promise<string | undefined> {
+async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
   try {
     const { supported, authorization } = await WatchScheduler.status();
     if (!supported || authorization === 'notDetermined') return undefined;
     if (authorization !== 'authorized') return authorization;
+    // The app has moved on: the watch may hold the workouts of a new plan
+    if (limit.aborted) return 'timeout';
     await WatchScheduler.replaceAll({ workouts: [] });
     return undefined;
   } catch (e) {
@@ -68,11 +70,15 @@ export function capacitorWipeDevice(): WipeDevice {
     },
     async clearWatch() {
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const limit = new AbortController();
       // Runs before the first render, so a call that never answers must not block the launch
       const expired = new Promise<string>((resolve) => {
-        timer = setTimeout(resolve, CLEAR_LIMIT_MS, 'timeout');
+        timer = setTimeout(() => {
+          limit.abort();
+          resolve('timeout');
+        }, CLEAR_LIMIT_MS);
       });
-      const failure = await Promise.race([emptyWatch(), expired]).finally(() =>
+      const failure = await Promise.race([emptyWatch(limit.signal), expired]).finally(() =>
         clearTimeout(timer),
       );
       if (failure === undefined) return true;

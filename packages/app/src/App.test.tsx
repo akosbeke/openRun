@@ -564,19 +564,27 @@ describe('App', () => {
   });
 
   it.each([
-    [false, 'Your data is deleted from this browser.'],
-    [true, 'Your data is deleted from this iPhone.'],
-  ])('says on the first setup step that the data is deleted (native: %s)', async (on, text) => {
-    native.on = on;
-    watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
-    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
-    runImport.finished.mockResolvedValue(undefined);
-    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-    appSettings.region.mockResolvedValue({ region: 'DE' });
-    render(<App wiped="done" />);
-    expect(await screen.findByText(text)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
-  });
+    [false, 'done', 'Your data is deleted from this browser.'],
+    [true, 'done', 'Your data is deleted from this iPhone.'],
+    [
+      true,
+      'doneExceptWatch',
+      'Your data is deleted from this iPhone. Workouts may still be on your Watch. openRun will keep trying to remove them.',
+    ],
+  ] as const)(
+    'says on the first setup step what is deleted (native: %s, %s)',
+    async (on, wiped, text) => {
+      native.on = on;
+      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+      runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      appSettings.region.mockResolvedValue({ region: 'DE' });
+      render(<App wiped={wiped} />);
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
+    },
+  );
 
   it('says the data is deleted before it says a plan cannot be read', async () => {
     localStorage.setItem(PLAN_KEY, 'garbage');

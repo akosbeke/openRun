@@ -14,7 +14,7 @@ import {
   type TrackStore,
 } from './trackStore';
 import { DELETED_FLAG, capacitorWipeDevice } from './wipe/device';
-import { errorName, finishWipe, type Wiped } from './wipe/launch';
+import { finishWipe, type Wiped } from './wipe/launch';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
@@ -39,19 +39,10 @@ export async function initStorage(): Promise<{ restored: boolean; wiped: Wiped |
   if (!Capacitor.isNativePlatform()) return { restored: false, wiped: webWiped() };
   const backend = capacitorBackend();
   let restored = false;
-  let wiped: Wiped | undefined;
   let readOnly = false;
-  try {
-    wiped = await finishWipe(capacitorWipeDevice());
-  } catch (e) {
-    // A delete may be waiting, and the next launch would take anything saved now
-    readOnly = true;
-    console.error(
-      `Could not check for an unfinished delete; changes will not be saved: ${errorName(e)}`,
-    );
-  }
+  const wiped = await finishWipe(capacitorWipeDevice());
   wipeFailed = wiped === 'failed';
-  if (!readOnly && !wipeFailed) {
+  if (!wipeFailed) {
     try {
       restored = await finishStaged(backend);
     } catch (e) {

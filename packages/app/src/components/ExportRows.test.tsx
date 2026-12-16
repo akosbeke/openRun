@@ -314,6 +314,22 @@ describe('SetupData', () => {
     expect(screen.getByText(/Couldn't make the file\./)).toBeTruthy();
   });
 
+  it.each(['delete', 'restore'] as const)(
+    'shows an export note only in the %s sheet while it is open',
+    (sheet) => {
+      state(undefined, 'failed');
+      saveFitnessLog(readWriteStorage, fitness);
+      if (sheet === 'delete') wipeState('open');
+      else restoreState('preview', undefined, nothing);
+      render(<SetupData version="1.0.0" exportable deletable />);
+      expect(screen.queryAllByText(/Couldn't make the file/)).toHaveLength(0);
+      const dialog = within(screen.getByRole('dialog'));
+      fireEvent.click(dialog.getByRole('button', { name: /^Export/ }));
+      expect(screen.getAllByText(/Couldn't make the file/)).toHaveLength(1);
+      expect(dialog.getByText(/Couldn't make the file/)).toBeTruthy();
+    },
+  );
+
   it('offers the restore as a tappable row, and only offers the export when asked', () => {
     state();
     const { container } = render(

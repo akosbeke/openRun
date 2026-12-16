@@ -64,6 +64,18 @@ describe('emptying the watch at launch', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the watch alone when the status answers after the limit', async () => {
+    let answer: (status: typeof authorized) => void = () => undefined;
+    plugins.status.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const cleared = capacitorWipeDevice().clearWatch();
+    await vi.advanceTimersByTimeAsync(LIMIT);
+    expect(await cleared).toBe(false);
+    answer(authorized);
+    await vi.advanceTimersByTimeAsync(0);
+    // A new plan may be on the watch by now
+    expect(plugins.replaceAll).not.toHaveBeenCalled();
+  });
+
   it('stops the timer when the call answers in time', async () => {
     plugins.status.mockResolvedValue(authorized);
     plugins.replaceAll.mockResolvedValue({ scheduled: [] });

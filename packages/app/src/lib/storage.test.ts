@@ -346,15 +346,21 @@ describe('a delete at launch on native storage', () => {
     expect([...files.keys()]).toEqual([]);
   });
 
-  it('opens read-only and leaves a restore waiting when the marker cannot be read', async () => {
+  it('shows nothing and leaves a restore waiting when the marker cannot be read', async () => {
     await (await launch()).holdStorage().commit(CHANGES);
+    files.set(MARKER, 'delete');
     fs.readFile.mockRejectedValueOnce(new Error('locked'));
-    const { readStorage, writeStorage, restored, wiped } = await launch();
-    expect({ restored, wiped }).toEqual({ restored: false, wiped: undefined });
-    expect(readStorage.getItem('openrun.plan')).toBe('old plan');
+    const { readStorage, writeStorage, trackStore, restored, wiped } = await launch();
+    expect({ restored, wiped }).toEqual({ restored: false, wiped: 'failed' });
+    expect(readStorage.getItem('openrun.plan')).toBeNull();
     expect(readStorage.loaded()).toBe(false);
     expect(writeStorage.setItem('openrun.plan', 'new')).toBe(false);
-    expect((await launch()).restored).toBe(true);
+    expect(await trackStore().list()).toEqual([]);
+    expect(files.get('openrun/openrun.plan.json')).toBe('old plan');
+    expect(error.mock.calls).toEqual([['Could not finish deleting the data (marked): Error']]);
+
+    expect((await launch()).wiped).toBe('done');
+    expect([...files.keys()]).toEqual([]);
   });
 
   it('empties the watch', async () => {
@@ -375,7 +381,7 @@ describe('a delete at launch on native storage', () => {
       plugins.replaceAll.mockRejectedValueOnce(new Error('watch is away'));
     }
     const { readStorage, wiped } = await launch();
-    expect(wiped).toBe('done');
+    expect(wiped).toBe('doneExceptWatch');
     expect([...files]).toEqual([[CLEAR_PENDING, '1']]);
     expect(readStorage.getItem('openrun.watch.clearPending')).toBe('1');
     expect(error.mock.calls).toEqual([

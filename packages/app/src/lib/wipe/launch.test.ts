@@ -54,7 +54,7 @@ describe('finishing a delete at launch', () => {
 
   it('leaves a note to empty the watch later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ watchCleared: false });
-    expect(await finishWipe(device)).toBe('done');
+    expect(await finishWipe(device)).toBe('doneExceptWatch');
     expect(calls.slice(-3)).toEqual(['clearWatch', 'clearWatchLater', 'unmark']);
   });
 
@@ -70,15 +70,20 @@ describe('finishing a delete at launch', () => {
       ]);
 
       fail(undefined);
-      expect(await finishWipe(device)).toBe('done');
+      expect(await finishWipe(device)).toBe('doneExceptWatch');
       expect(await finishWipe(device)).toBeUndefined();
     },
   );
 
-  it('rejects when the marker cannot be read', async () => {
+  // A missing marker can be read as missing, so there is one
+  it('fails when the marker cannot be read, and finishes at the next launch', async () => {
     const { device, calls, fail } = fakeDevice();
     fail('marked');
-    await expect(finishWipe(device)).rejects.toThrow(TypeError);
+    expect(await finishWipe(device)).toBe('failed');
     expect(calls).toEqual(['marked']);
+    expect(error.mock.calls).toEqual([['Could not finish deleting the data (marked): TypeError']]);
+
+    fail(undefined);
+    expect(await finishWipe(device)).toBe('done');
   });
 });

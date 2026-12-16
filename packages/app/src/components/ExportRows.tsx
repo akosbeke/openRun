@@ -108,7 +108,15 @@ export function ExportRows({ version }: { version: string }): ReactNode {
 }
 
 // The first setup step, when the plan can't be read but other data is stored
-function SetupExport({ state, locked }: { state: Exporter; locked: boolean }): ReactNode {
+function SetupExport({
+  state,
+  locked,
+  sheetOpen,
+}: {
+  state: Exporter;
+  locked: boolean;
+  sheetOpen: boolean; // it shows the note of its own export
+}): ReactNode {
   return (
     <div>
       <ExportButton kind="json" state={state} locked={locked}>
@@ -116,7 +124,7 @@ function SetupExport({ state, locked }: { state: Exporter; locked: boolean }): R
           {state.busy === undefined ? 'Export your data' : BUSY}
         </span>
       </ExportButton>
-      <Note note={state.note} />
+      <Note note={sheetOpen ? undefined : state.note} />
     </div>
   );
 }
@@ -166,9 +174,12 @@ export function SetupData({
   const wipe = useWipe();
   const restoring = restore.phase !== 'idle';
   const deleting = wipe.phase === 'deleting';
+  const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <>
-      {exportable && <SetupExport state={exporter} locked={restoring || deleting} />}
+      {exportable && (
+        <SetupExport state={exporter} locked={restoring || deleting} sheetOpen={sheetOpen} />
+      )}
       <SetupRestore restore={restore} exporter={exporter} deleting={deleting} />
       {deletable && (
         <DeleteRow

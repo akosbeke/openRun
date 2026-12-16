@@ -114,6 +114,8 @@ type Pending = {
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
 const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
+const WATCH_LEFT_NOTICE =
+  'Workouts may still be on your Watch. openRun will keep trying to remove them.';
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
 const LOG_UNSAVED_NOTICE =
@@ -244,11 +246,11 @@ export function App({ wiped }: { wiped?: Wiped | undefined }) {
       </main>
     );
   }
-  return <OpenApp deleted={wiped === 'done'} />;
+  return <OpenApp deleted={wiped} />;
 }
 
-// deleted: this launch follows a delete of all data
-function OpenApp({ deleted }: { deleted: boolean }) {
+// deleted: how the delete of all data before this launch ended; undefined without one
+function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined }) {
   const [initial] = useState(loadInitial);
   const [loadedPlan, setLoadedPlan] = useState(initial.chain);
   // The newest chain, also before App re-renders with it, so a late save never undoes a newer one
@@ -570,6 +572,7 @@ function OpenApp({ deleted }: { deleted: boolean }) {
     if (deleted) {
       const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
       notice = `Your data is deleted from this ${device}.`;
+      if (deleted === 'doneExceptWatch') notice += ` ${WATCH_LEFT_NOTICE}`;
     } else if (initial.invalid) notice = INVALID_NOTICE;
     return (
       <UnitContext.Provider value={unit}>
