@@ -101,6 +101,10 @@ html:has(.sheet-backdrop) {
   border-radius: 3px;
 }
 
+.sheet-grabber:disabled {
+  cursor: default;
+}
+
 /* Around the bar, as the sheet's corners would cut a ring around the button */
 .sheet-grabber:focus-visible {
   outline: none;
@@ -269,7 +273,9 @@ html:has(.sheet-backdrop) {
   background: var(--inset);
 }
 
-.preview-apply:disabled {
+.preview-apply:disabled,
+.preview-cancel:disabled,
+.sheet-grabber:disabled::before {
   opacity: 0.4;
   cursor: default;
 }
@@ -454,11 +460,9 @@ html:has(.sheet-backdrop) {
 
 .restore-label {
   margin-top: var(--space-3);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 

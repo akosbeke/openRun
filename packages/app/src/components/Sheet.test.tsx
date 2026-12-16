@@ -333,4 +333,74 @@ describe('Sheet', () => {
       expect(dialog().style.getPropertyValue('--pull')).toBe('');
     });
   });
+
+  describe('locked, without an onClose', () => {
+    const sheet = (onClose: (() => void) | undefined) => (
+      <Sheet title="Adjust" onClose={onClose}>
+        <p>Some text</p>
+      </Sheet>
+    );
+    const atRest = () => {
+      expect(backdrop().dataset['pull']).toBeUndefined();
+      expect(dialog().style.getPropertyValue('--pull')).toBe('');
+    };
+
+    it('disables Dismiss, until it is unlocked', () => {
+      const { rerender } = render(sheet(undefined));
+      expect((grabber() as HTMLButtonElement).disabled).toBe(true);
+      rerender(sheet(vi.fn()));
+      expect((grabber() as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('stays on Escape and on a backdrop tap', () => {
+      render(sheet(undefined));
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.click(backdrop());
+      atRest();
+    });
+
+    it.each([
+      ['Dismiss', grabber],
+      ['its text', () => screen.getByText('Some text')],
+    ])('does not move with a pull on %s', (_, target) => {
+      render(sheet(undefined));
+      touch('touchStart', target(), [{ y: START_Y }], 0);
+      touch('touchMove', target(), [{ y: START_Y + 200 }], 100);
+      atRest();
+      touch('touchEnd', target(), [], 110);
+      atRest();
+    });
+
+    it('springs back when it is locked during a pull, and that pull no longer closes it', () => {
+      const onClose = vi.fn();
+      const { rerender } = render(sheet(onClose));
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      touch('touchMove', text, [{ y: START_Y + 200 }], 500);
+      rerender(sheet(undefined));
+      atRest();
+      rerender(sheet(onClose));
+      touch('touchMove', text, [{ y: START_Y + 300 }], 600);
+      touch('touchEnd', text, [], 700);
+      settle();
+      atRest();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('springs back when it is locked on its way out', () => {
+      const onClose = vi.fn();
+      const { rerender } = render(sheet(onClose));
+      drag(grabber(), 200);
+      expect(backdrop().dataset['pull']).toBe('closing');
+      rerender(sheet(undefined));
+      atRest();
+      settle();
+      rerender(sheet(onClose));
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+      drag(grabber(), 200);
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+  });
 });

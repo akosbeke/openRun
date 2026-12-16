@@ -7,16 +7,18 @@ const CLOSING_MS = 250;
 
 type Pull = { px: number; phase: 'held' | 'closing' };
 
-export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode }> = ({
-  title,
-  onClose,
-  children,
-}) => {
+// onClose: undefined while the sheet cannot be closed
+export const Sheet: FC<{
+  title: string;
+  onClose: (() => void) | undefined;
+  children: ReactNode;
+}> = ({ title, onClose, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [pull, setPull] = useState<Pull>();
   const closing = pull?.phase === 'closing';
+  const locked = onClose === undefined;
   const dismiss = () => {
-    if (!closing) onClose();
+    if (!closing) onClose?.();
   };
   const latest = useRef({ onClose, dismiss });
   latest.current = { onClose, dismiss };
@@ -35,19 +37,23 @@ export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode
   }, []);
 
   useEffect(() => {
+    if (locked) {
+      setPull(undefined);
+      return;
+    }
     if (!ref.current) throw new Error('The sheet is not on the page');
     return watchPullDown(ref.current, {
       pull: (px) => setPull({ px, phase: 'held' }),
       letGo: (closes) =>
         setPull((held) => (closes && held ? { px: held.px, phase: 'closing' } : undefined)),
     });
-  }, []);
+  }, [locked]);
 
   // A timer, not the end of the transition, which does not come when nothing moves
   useEffect(() => {
     if (!closing) return;
     const timer = setTimeout(() => {
-      latest.current.onClose();
+      latest.current.onClose?.();
       setPull(undefined);
     }, CLOSING_MS);
     return () => clearTimeout(timer);
@@ -75,6 +81,7 @@ export const Sheet: FC<{ title: string; onClose: () => void; children: ReactNode
           className="sheet-grabber"
           data-pull-handle
           aria-label="Dismiss"
+          disabled={locked}
           onClick={dismiss}
         />
         {children}

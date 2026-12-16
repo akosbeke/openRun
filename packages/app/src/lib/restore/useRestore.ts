@@ -19,8 +19,9 @@ type RestoreState =
 
 const IDLE: RestoreState = { phase: 'idle' };
 
+// Today takes the place of the page the restore was made from, so Back does not return to it
 function restartApp(): void {
-  window.location.hash = '#/today';
+  window.history.replaceState(window.history.state, '', '#/today');
   window.location.reload();
 }
 

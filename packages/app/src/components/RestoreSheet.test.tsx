@@ -234,7 +234,7 @@ describe('RestoreSheet', () => {
   it('while restoring says so, disables every button and ignores Escape and the backdrop', () => {
     const { onCancel } = show(summary(), { restoring: true });
     const buttons = screen.getAllByRole('button') as HTMLButtonElement[];
-    expect(buttons.map((b) => b.disabled)).toEqual([true, true, true]);
+    expect(buttons.map((b) => b.disabled)).toEqual([true, true, true, true]);
     screen.getByRole('button', { name: 'Restoring…' });
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(document.querySelector('.sheet-backdrop') as HTMLElement);
