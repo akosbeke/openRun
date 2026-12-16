@@ -40,7 +40,9 @@ const healthyBackend = (files: Map<string, string>): FileBackend => ({
   write: async (name, data) => void files.set(name, data),
   remove: async (name) => void files.delete(name),
   list: async () => [...files.keys()],
+  // As iOS does: the target goes first, even when there is nothing to move
   async rename(from, to) {
+    files.delete(to);
     const data = files.get(from);
     if (data === undefined) throw new Error('no such file');
     files.set(to, data);
@@ -152,24 +154,40 @@ describe('staged restore', () => {
     }
   });
 
-  it('rejects with the write error when the cleanup fails too, keeping values out of the log', async () => {
-    const files = filesOf(OLD);
+  // The marker is written whole, but its write fails and it cannot be removed
+  function stuckMarker(files: Map<string, string>, failure: Error, canOverwrite: boolean) {
     const backend = healthyBackend(files);
-    const failure = new Error('disk full');
+    let failed = false;
     backend.write = async (name, data) => {
+      if (failed && !canOverwrite) throw new Error('io');
       files.set(name, data);
-      if (name === MARKER) {
-        backend.remove = async (removed) => {
-          if (removed === MARKER) throw new Error('io');
-          files.delete(removed);
-        };
-        throw failure;
-      }
+      if (failed || name !== MARKER) return;
+      failed = true;
+      throw failure;
     };
-    await expect(commitStaged(backend, CHANGES)).rejects.toBe(failure);
+    backend.remove = async (name) => {
+      if (failed && name === MARKER) throw new Error('io');
+      files.delete(name);
+    };
+    return backend;
+  }
+
+  it('empties a marker it cannot remove, so the failed restore is not completed later', async () => {
+    const files = filesOf(OLD);
+    const failure = new Error('disk full');
+    await expect(commitStaged(stuckMarker(files, failure, true), CHANGES)).rejects.toBe(failure);
+    expect(files).toEqual(filesOf(OLD).set(MARKER, ''));
+    expect(await finishStaged(healthyBackend(files))).toBe(false);
+    expect(files).toEqual(filesOf(OLD));
+  });
+
+  it('keeps the staged files when the marker can be neither removed nor emptied', async () => {
+    const files = filesOf(OLD);
+    const failure = new Error('disk full');
+    await expect(commitStaged(stuckMarker(files, failure, false), CHANGES)).rejects.toBe(failure);
     expect(console.error).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('new plan');
-    // The marker is whole and could not be removed, so its staged files must still be there
+    // The marker is still whole, so its staged files must still be there
     expect(await finishStaged(healthyBackend(files))).toBe(true);
     expect(await stateOf(files)).toEqual(NEW);
   });

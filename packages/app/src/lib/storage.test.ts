@@ -22,6 +22,8 @@ const fs = vi.hoisted(() => {
       files.delete(path);
     }),
     rename: vi.fn(async ({ from, to }: { from: string; to: string }) => {
+      // As iOS does: the target goes first, even when there is nothing to move
+      files.delete(to);
       files.set(to, read(from));
       files.delete(from);
     }),
@@ -133,19 +135,26 @@ describe('web commit', () => {
     });
   });
 
+  const full = new DOMException('full', 'QuotaExceededError');
+  const unexpected = new Error('unexpected');
   it.each([
-    ['the browser is out of space', new DOMException('full', 'QuotaExceededError')],
-    ['any other error is thrown', new Error('unexpected')],
-  ])('keeps every old value when %s', async (_case, failure) => {
+    ['the browser is out of space', 1, full],
+    ['the browser is out of space', 2, full],
+    ['the browser is out of space', 3, full],
+    ['any other error is thrown', 1, unexpected],
+    ['any other error is thrown', 2, unexpected],
+    ['any other error is thrown', 3, unexpected],
+  ])('keeps every old value when %s at write %i', async (_case, failing, failure) => {
     const { holdStorage } = await launch();
+    const changes = { ...CHANGES, set: new Map([...CHANGES.set, ['openrun.runSummaries', '[]']]) };
     const setItem = localStorage.setItem.bind(localStorage);
     let calls = 0;
     vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-      if (++calls === 2) throw failure;
+      if (++calls === failing) throw failure;
       setItem(key, value);
     });
-    await expect(holdStorage().commit(CHANGES)).rejects.toBe(failure);
-    expect(calls).toBeGreaterThan(2);
+    await expect(holdStorage().commit(changes)).rejects.toBe(failure);
+    expect(calls).toBeGreaterThan(failing);
     vi.restoreAllMocks();
     expect({ ...localStorage }).toEqual(OLD);
   });

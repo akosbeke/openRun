@@ -40,7 +40,7 @@ export async function commitStaged(backend: FileBackend, changes: KeyChanges): P
   } catch (e) {
     try {
       // The marker first: a whole marker without its staged files would be half a restore
-      await backend.remove(MARKER);
+      await backend.remove(MARKER).catch(() => backend.write(MARKER, '')); // empty counts as absent
       for (const key of keys) await backend.remove(stagedName(key));
     } catch (cleanupError) {
       console.error('Could not clean up after a failed restore', cleanupError);
