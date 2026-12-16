@@ -1,4 +1,4 @@
-import { averagePaceS, logFor } from '@openrun/engine';
+import { averagePaceS, hrSummary, logFor } from '@openrun/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -9,7 +9,7 @@ import type {
   Session,
   ShapeBar,
 } from '@openrun/engine';
-import { averageHr, sessionState } from '../lib/dayState';
+import { dayEffort, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import {
   SKIP_WORDS,
@@ -71,7 +71,7 @@ function plannedFigures(run: RunSession, mode: Mode, unit: DistanceUnit): Figure
 
 function recordedFigures(run: RunSummary, track: TrackState, unit: DistanceUnit): Figure[] {
   const pace = averagePaceS(run, unit);
-  const hr = track.kind === 'ready' ? averageHr(track.track) : undefined;
+  const hr = track.kind === 'ready' ? hrSummary(track.track)?.avg : undefined;
   return [
     { label: 'Time', value: formatRaceTime(run.movingS) },
     ...(pace === undefined ? [] : [{ label: 'Pace', value: formatPaceWithUnit(pace, unit) }]),
@@ -122,12 +122,13 @@ export function useSessionHero(
         };
       }
       const purpose = purposeText(session, unit);
+      const effort = dayEffort(session, profile);
       const ran = state === 'done' || state === 'waiting';
       const word = state === 'done' ? 'Done' : 'Recorded';
       return {
-        effort: session.effort,
-        kicker: ran ? word : EFFORT_NAMES[session.effort],
-        ...(ran && { mark: 'check' }),
+        effort,
+        kicker: ran ? word : EFFORT_NAMES[effort],
+        ...(state === 'done' && { mark: 'check' }),
         title: `${name}\n${recorded ? formatRunDistance(recorded.distanceM, unit) : size}`,
         ...(purpose !== undefined && { sub: purpose }),
         bars: shapeBars(session, profile),

@@ -20,7 +20,7 @@ import type {
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { raceSession, sessionsOn } from '../lib/dates';
+import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -998,6 +998,7 @@ describe('Workout hero', () => {
       watch: { kind: 'denied' },
     });
     expect(kicker()).toBe('Recorded');
+    expect(hero().querySelector('.hero-kicker svg')).toBeNull();
     expect(screen.queryByText(/Connected Apps/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
   });
@@ -1010,6 +1011,31 @@ describe('Workout hero', () => {
     expect(hero().style.background).toBe('var(--fill-5)');
     const fitness = screen.getByRole('region', { name: 'Fitness today' });
     expect(within(fitness).getByText(/^From /)).toBeTruthy();
+  });
+
+  it('colours and names an easy run with strides as Easy, but keeps its hard steps', () => {
+    const plan = fixturePlans.baseOpenEnded;
+    const run = sessionsOn(plan, '2026-12-14')[0];
+    if (run?.kind !== 'run') throw new Error('expected a run');
+    expect(run.templateId).toBe('easy-strides');
+    render(<Workout plan={plan} date={run.date} id={run.id} {...props} today={run.date} />);
+    expect(kicker()).toBe('Easy');
+    expect(hero().style.background).toBe('var(--fill-2)');
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(within(steps).getAllByText('Hard').length).toBeGreaterThan(0);
+  });
+
+  it('judges the coming time trial against the real today, not the race’s date', () => {
+    const trial = sessions.find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k');
+    const race = raceSession(benchmark);
+    if (!trial || !race) throw new Error('expected a time trial and a race');
+    const at = (today: IsoDate) => (
+      <Workout plan={benchmark} date={race.date} id={race.id} {...props} today={today} />
+    );
+    const { rerender } = render(at(trial.date));
+    expect(screen.getByText(/^Time trial on .+ will check it$/)).toBeTruthy();
+    rerender(at(addDays(trial.date, 1)));
+    expect(screen.queryByText(/will check it$/)).toBeNull();
   });
 
   it('gives the length of a marathon beside its name', () => {

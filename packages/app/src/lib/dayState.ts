@@ -1,14 +1,25 @@
 import { logFor } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RaceResult, Session, TrackPoint } from '@openrun/engine';
-import { addDays, sessionsOn } from './dates';
+import type {
+  DistanceUnit,
+  Effort,
+  IsoDate,
+  Plan,
+  Profile,
+  RaceResult,
+  Session,
+  StrengthSession,
+} from '@openrun/engine';
+import { addDays, planRange, sessionsOn } from './dates';
 import { formatDate } from './format';
-import { sessionRowText } from './session';
+import { sessionRowText, shapeBars } from './session';
 
 export type SessionState =
   'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
 
+// end: the plan's last day, when the plan that follows takes over within its last week
 export interface DayContext {
   plan: Plan;
+  end?: IsoDate | undefined;
   today: IsoDate;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
@@ -24,6 +35,7 @@ const STATE_WORDS: Record<SessionState, string | undefined> = {
   upcoming: 'planned',
 };
 
+const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 const MIN_SCALE_S = 3600;
 const MAX_BAR = 56;
 const MIN_BAR = 10;
@@ -40,6 +52,26 @@ export function sessionState(s: Session, ctx: DayContext): SessionState {
     return 'past';
   }
   return s.date === ctx.today ? 'today' : 'upcoming';
+}
+
+// How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
+// it spends the most time at, so a few strides don't make an easy run hard
+export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
+  if (s.kind !== 'run' || s.quality) return s.effort;
+  const bars = shapeBars(s, profile);
+  const share = (effort: Effort) =>
+    bars.reduce((sum, b) => (b.effort === effort ? sum + b.weight : sum), 0);
+  return EFFORTS.reduce((most, effort) => (share(effort) > share(most) ? effort : most));
+}
+
+export function shownRange({ plan, end }: DayContext): { start: IsoDate; end: IsoDate } {
+  const range = planRange(plan);
+  return { start: range.start, end: end ?? range.end };
+}
+
+export function isOutside(date: IsoDate, ctx: DayContext): boolean {
+  const { start, end } = shownRange(ctx);
+  return date < start || date > end;
 }
 
 export function barLook(state: SessionState): 'full' | 'dim' | 'outline' {
@@ -89,7 +121,7 @@ export function dayLabel(
 ): string {
   const parts =
     sessions.length === 0
-      ? ['rest']
+      ? [isOutside(date, ctx) ? 'outside this plan' : 'rest']
       : sessions.map((s) => {
           const { name, size } = sessionRowText(s, ctx.plan.request, unit);
           const word = STATE_WORDS[sessionState(s, ctx)];
@@ -104,20 +136,7 @@ export function restLine(date: IsoDate, ctx: DayContext): string {
     (s) =>
       s.kind === 'race' ||
       s.kind === 'tuneUp' ||
-      (s.kind === 'run' && s.effort >= 4 && sessionState(s, ctx) === 'done'),
+      (s.kind === 'run' && dayEffort(s, ctx.plan.profile) >= 4 && sessionState(s, ctx) === 'done'),
   );
   return hard ? 'Yesterday was hard. Today is when it pays off.' : 'Nothing planned today.';
-}
-
-// Each point's hr is the average over the time since the previous point
-export function averageHr(track: readonly TrackPoint[]): number | undefined {
-  let sum = 0;
-  let span = 0;
-  track.forEach((p, i) => {
-    const prev = track[i - 1];
-    if (p.hr === undefined || prev === undefined) return;
-    sum += p.hr * (p.t - prev.t);
-    span += p.t - prev.t;
-  });
-  return span > 0 ? Math.round(sum / span) : undefined;
 }

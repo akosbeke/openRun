@@ -2,7 +2,15 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, Ref, TouchEvent } from 'react';
 import type { IsoDate, Session } from '@openrun/engine';
 import { addDays, sessionsOn } from '../lib/dates';
-import { barHeight, barLook, dayLabel, sessionSeconds, sessionState } from '../lib/dayState';
+import {
+  barHeight,
+  barLook,
+  dayEffort,
+  dayLabel,
+  isOutside,
+  sessionSeconds,
+  sessionState,
+} from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
 import { useUnit } from '../lib/unit';
@@ -27,7 +35,7 @@ function Bar({ session, longest, ctx }: { session: Session; longest: number; ctx
   const style: BarStyle = isStrength
     ? { '--bar-colour': 'var(--ink)' }
     : {
-        '--bar-colour': `var(--effort-${session.kind === 'run' ? session.effort : 5})`,
+        '--bar-colour': `var(--effort-${dayEffort(session, ctx.plan.profile)})`,
         height: barHeight(sessionSeconds(session), longest),
       };
   return (
@@ -82,7 +90,7 @@ function WeekPage({
           onClick={() => onPick(day)}
           onKeyDown={(e) => onKeyDown(e, day)}
         >
-          {sessions.length === 0 && <span className="week-rest" />}
+          {sessions.length === 0 && !isOutside(day, ctx) && <span className="week-rest" />}
           {sessions.map((s) => (
             <Bar key={s.id} session={s} longest={longest} ctx={ctx} />
           ))}

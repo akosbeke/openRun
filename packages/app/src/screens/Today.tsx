@@ -13,8 +13,8 @@ import type { WeekHandle } from '../components/WeekStrip';
 import { Button, IconButton } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { planRange, sessionsOn } from '../lib/dates';
-import { dayTitle, mainSession } from '../lib/dayState';
+import { sessionsOn } from '../lib/dates';
+import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
@@ -108,12 +108,16 @@ export const Today: FC<{
   // An open-ended base shows only the days before its follower takes over; the suggestions and the
   // log still change the whole plan
   const shown = chainPart(plan, next) ?? plan;
-  const start = planRange(shown).start;
-  const end = shown === plan ? planRange(plan).end : chainEnd(plan, next);
-  const ctx: DayContext = { plan: shown, today, pendingIds, goalResult };
+  const ctx: DayContext = {
+    plan: shown,
+    end: shown === plan ? undefined : chainEnd(plan, next),
+    today,
+    pendingIds,
+    goalResult,
+  };
+  const { start, end } = shownRange(ctx);
   const week = useRef<WeekHandle>(null);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
-  const outside = date < start || date > end;
   const main = mainSession(sessionsOn(shown, date));
   const runId = main && logFor(shown, main.id)?.runId;
   return (
@@ -169,7 +173,7 @@ export const Today: FC<{
       )}
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
-      {outside ? (
+      {isOutside(date, ctx) ? (
         <Notice
           text={`Outside this plan (${formatDate(start, 'long')} – ${formatDate(end, 'long')}).`}
         >

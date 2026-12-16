@@ -1,9 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession, summarize } from '@openrun/engine';
+import { generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
 import type { IsoDate, Plan, RunRecord, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
-import { averageHr } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatRaceRange, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -12,6 +11,8 @@ import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, withTuneUp } from '../test/plans';
 import { DayPanel } from './DayPanel';
+import { Icon } from './ui/Icon';
+import type { IconName } from './ui/Icon';
 
 const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn() }));
 vi.mock('../lib/storage', async (original) => ({
@@ -50,6 +51,9 @@ const logged = (entry: Partial<SessionLog>): Plan =>
 // The parts of the panel as a runner reads them
 const panel = () => screen.getByRole('heading', { level: 2 }).closest('.effort-panel');
 const kicker = () => panel()?.querySelector('.hero-kicker')?.textContent;
+const icon = () => panel()?.querySelector('.hero-kicker svg')?.innerHTML;
+const iconOf = (name: IconName) =>
+  render(<Icon name={name} />).container.querySelector('svg')?.innerHTML;
 const title = () => screen.getByRole('heading', { level: 2 }).textContent;
 const figures = () => [...(panel()?.querySelectorAll('.figure') ?? [])].map((f) => f.textContent);
 const target = (id: string, date: IsoDate) => toHash({ name: 'workout', id }, date);
@@ -93,7 +97,7 @@ describe('DayPanel on a run day', () => {
     expect(figures()).toEqual([
       'Time 27:30',
       'Pace 5:30 /km',
-      `Heart rate ${averageHr(record.track)} bpm`,
+      `Heart rate ${hrSummary(record.track)?.avg} bpm`,
     ]);
     expectLinkTo(cruise.id, RUN_DAY);
   });
@@ -111,6 +115,7 @@ describe('DayPanel on a run day', () => {
   it('keeps the planned figures of a done run without a record', () => {
     render(<DayPanel ctx={ctx(RUN_DAY, { plan: logged({ where: 'outdoors' }) })} date={RUN_DAY} />);
     expect(kicker()).toBe('Done');
+    expect(icon()).toBe(iconOf('check'));
     expect(title()).toBe(`${cruise.name}\n${sessionSize(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
@@ -119,6 +124,7 @@ describe('DayPanel on a run day', () => {
   it('says a treadmill run that waits for its speeds is recorded', () => {
     render(<DayPanel ctx={ctx('2026-12-01', { pendingIds: [cruise.id] })} date={RUN_DAY} />);
     expect(kicker()).toBe('Recorded');
+    expect(icon()).toBe(iconOf('chevron'));
     expect(title()).toBe(`${cruise.name}\n${sessionSize(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
@@ -134,6 +140,40 @@ describe('DayPanel on a run day', () => {
     expect(screen.queryByRole('img')).toBeNull();
     expect((panel() as HTMLElement).style.background).toBe('');
     expectLinkTo(cruise.id, RUN_DAY);
+  });
+
+  it('shows an easy run with strides as Easy, as a panel and as the next run', () => {
+    const plan = fixturePlans.baseOpenEnded;
+    const day = '2026-12-14';
+    expect(runOn(plan, day).templateId).toBe('easy-strides');
+    const { unmount } = render(<DayPanel ctx={ctx(day, { plan })} date={day} />);
+    expect(kicker()).toBe('Easy');
+    expect((panel() as HTMLElement).style.background).toBe('var(--fill-2)');
+    unmount();
+    const second = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.templateId === 'hill-sprints');
+    if (!second) throw new Error('expected hill sprints');
+    const eve = addDays(second.date, -1);
+    const rest: Plan = {
+      ...plan,
+      weeks: plan.weeks.map((w) => ({ ...w, sessions: w.sessions.filter((s) => s.date !== eve) })),
+    };
+    render(<DayPanel ctx={ctx(eve, { plan: rest })} date={eve} />);
+    expect(screen.getByRole('link', { name: /^Tomorrow/ }).style.background).toBe('var(--fill-2)');
+  });
+
+  it('gives the same average heart rate as the page of the run', async () => {
+    const track = [
+      { t: 0, d: 0, hr: 100 },
+      { t: 100, d: 300, hr: 140 },
+      { t: 400, d: 1200, hr: 160 },
+    ];
+    tracks.read.mockResolvedValue(JSON.stringify(track));
+    const plan = logged({ where: 'outdoors', runId: record.id });
+    render(<DayPanel ctx={ctx(RUN_DAY, { plan })} date={RUN_DAY} run={summarize(record)} />);
+    await act(async () => undefined);
+    expect(figures()).toContain(`Heart rate ${hrSummary(track)?.avg} bpm`);
   });
 
   it('sizes a run without a distance by its time', () => {

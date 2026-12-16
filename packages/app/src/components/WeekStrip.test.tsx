@@ -95,12 +95,14 @@ describe('WeekStrip', () => {
   it.each([
     ['missed', plan],
     ['skipped', logged('skipped')],
-  ])('draws a %s run as an outline, with no check', (_, p) => {
+  ])('draws a %s run as an outline, with no check, and names it so', (state, p) => {
     const ctx = ctxOn(addDays(run.date, 1), { plan: p });
     show(run.date, ctx);
     const [bar] = bars(day(run.date, ctx));
     expect(bar?.classList.contains('week-bar-outline')).toBe(true);
     expect(hasCheck(bar)).toBe(false);
+    const name = day(run.date, ctx).getAttribute('aria-label');
+    expect(name?.endsWith(`, ${state}`)).toBe(true);
   });
 
   it('draws a run that waits for its speeds full, with no check', () => {
@@ -121,6 +123,14 @@ describe('WeekStrip', () => {
     ]);
   });
 
+  it('draws an easy run with strides in the easy colour', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const ctx = ctxOn('2026-12-14', { plan: base });
+    show('2026-12-14', ctx);
+    const [bar] = bars(day('2026-12-14', ctx)) as HTMLElement[];
+    expect(bar?.style.getPropertyValue('--bar-colour')).toBe('var(--effort-2)');
+  });
+
   it('sizes the runs by the longest one of the week, whatever the strength takes', () => {
     const ctx = ctxOn(MONDAY);
     show(both.date, ctx);
@@ -133,17 +143,24 @@ describe('WeekStrip', () => {
     expect(strengthBar?.style.height).toBe('');
   });
 
-  it('draws a week outside the plan as seven rest days', () => {
+  it('draws nothing on the days of a week outside the plan', () => {
     show('2026-10-07');
     expect(days()).toHaveLength(7);
     for (const d of days()) {
-      expect(d.getAttribute('aria-label')).toMatch(/, rest$/);
+      expect(d.getAttribute('aria-label')).toMatch(/, outside this plan$/);
       expect(bars(d)).toHaveLength(0);
-      expect(d.querySelector('.week-rest')).toBeTruthy();
+      expect(d.querySelector('.week-rest')).toBeNull();
     }
   });
 
-  it('draws the days before a plan that starts mid-week as rest', () => {
+  it('draws a line on a rest day of the plan', () => {
+    const ctx = ctxOn(MONDAY);
+    show(MONDAY, ctx);
+    expect(day('2026-11-27', ctx).getAttribute('aria-label')).toBe('Friday 27 November, rest');
+    expect(day('2026-11-27', ctx).querySelector('.week-rest')).toBeTruthy();
+  });
+
+  it('draws nothing on the days before a plan that starts mid-week', () => {
     const late = fixturePlans.benchmark.weeks.slice(1);
     const first = late[0];
     if (!first) throw new Error('expected a second week');
@@ -157,7 +174,10 @@ describe('WeekStrip', () => {
     };
     expect(planRange(partial).start).toBe(startDate);
     show(startDate, ctxOn(startDate, { plan: partial }));
-    for (const d of days().slice(0, 3)) expect(d.getAttribute('aria-label')).toMatch(/, rest$/);
+    for (const d of days().slice(0, 3)) {
+      expect(d.getAttribute('aria-label')).toMatch(/, outside this plan$/);
+      expect(d.querySelector('.week-rest')).toBeNull();
+    }
   });
 });
 

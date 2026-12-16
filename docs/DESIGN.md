@@ -58,6 +58,9 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
   run. They are the same in both themes, always with `on-fill` (`#150703`) for text and icons.
 - **Never** use an effort colour for text, a button or a notice. The check mark in a row is
   `effort-2`. Some warnings and errors on screens without the new look still break this.
+- **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
+  other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
+  its strides show in the shape and the steps.
 - **Strength** has no effort colour. It's a neutral panel, an `ink` bar in the week, and diagonal
   hatching in a shape, so it reads as "load, but not running".
 - **Rest, strength and skipped runs** have a neutral panel.
@@ -166,7 +169,7 @@ Seven days, Mon–Sun, each with a bar over its date number.
 
 - **Height** is planned duration, not distance, as run/walk sessions have no distance. The longest
   run or race of the week is 56 pt, but the scale is at least an hour. No bar is under 10.
-- **Colour** is the session's effort; a race or tune-up is level 5.
+- **Colour** is the day's effort (section 2); a race or tune-up is level 5.
 
 | Day | Bar |
 | --- | --- |
@@ -178,13 +181,14 @@ Seven days, Mon–Sun, each with a bar over its date number.
 | Race or tune-up in the past | full colour; the goal race gets a check once its result is saved |
 | Strength | a 10 pt `ink` bar, under the run's if there is one; 40% when still to come, never done or missed |
 | Rest | a thin `line` |
+| Outside the plan | nothing |
 
 - The selected day has its number in a filled pill. Today, when not selected, has a ring.
 - **Tap** a day to show it. **Swipe** sideways for other weeks; the same weekday stays selected.
 - The arrow keys move by a day. Previous and next week are also buttons: visible with a mouse from
   420 pt wide, elsewhere only for VoiceOver and the keyboard.
 - Each day reads as its date, its sessions and their state: "Thursday 17 December, Tempo 8 km,
-  planned".
+  planned". A day without a session ends in "rest" or "outside this plan".
 
 ### 3.3 The change preview
 
@@ -256,6 +260,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
 
 - **Header:** "Today", "Tomorrow", "Yesterday" or the weekday, with the date under it. On another day
   a "Today" pill goes back. The round button opens Settings.
+- **A new day,** at midnight or when the app comes back: the page moves from the old today to the new
+  one. Another day that was opened stays.
 - **Other days** are reached through the week strip. Further away, Plan's rows open them: a session
   opens its workout, a rest day opens Today on that date.
 - **Notices:** failed import, pace suggestion, skipped run, missed runs, next goal, race result.
@@ -264,13 +270,15 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
     main pace.
   - **Done:** "Done" with a check, and the recorded distance, time, average pace and heart rate; the
     planned figures when no run is linked.
-  - **Waiting for treadmill speeds:** "Recorded" with a check, and the planned figures.
+  - **Waiting for treadmill speeds:** "Recorded" without a check, as it is not done yet, and the
+    planned figures.
   - **Skipped:** a neutral panel with the reason.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
   - **Strength only:** a neutral panel with type, minutes and intensity.
-- **Rest:** a neutral panel, not a link. "Yesterday was hard. Today is when it pays off." after a hard
-  run, a race or a tune-up, else "Nothing planned today." Under it, the next run in its own colour.
+- **Rest:** a neutral panel, not a link. "Yesterday was hard. Today is when it pays off." after a done
+  run whose day was Threshold or Hard, a race or a tune-up, else "Nothing planned today." Under it,
+  the next run in its own colour.
 - **Rows:**
   - "Log run" today and on a missed run, "Add your treadmill speeds" on a waiting one, "How did it
     feel?" on a done run without an effort.

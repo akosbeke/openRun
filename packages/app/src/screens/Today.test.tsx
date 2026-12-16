@@ -144,6 +144,26 @@ describe('Today', () => {
     expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-23');
   });
 
+  it('names the days a lined-up plan takes over as outside this plan, in the week too', () => {
+    const { request } = benchmark;
+    if (request.kind !== 'race') throw new Error('benchmark is a race request');
+    // A Wednesday
+    const startDate = '2027-01-06';
+    const next = generatePlan({
+      ...request,
+      startDate,
+      race: { ...request.race, date: '2027-05-02' },
+    });
+    expect(next.weeks[0]?.sessions.some((s) => s.date <= '2027-01-10')).toBe(true);
+    show('2027-01-05', { plan: fixturePlans.baseOpenEnded, next });
+    const day = (name: RegExp) => screen.getByRole('button', { name });
+    expect(day(/^Tuesday 5 January, rest$/)).toBeTruthy();
+    for (const name of [/^Wednesday 6 January/, /^Sunday 10 January/]) {
+      expect(day(name).getAttribute('aria-label')).toMatch(/, outside this plan$/);
+      expect(day(name).querySelector('.week-bar, .week-rest')).toBeNull();
+    }
+  });
+
   it('shows the recorded run behind a done run', async () => {
     tracks.read.mockResolvedValue(JSON.stringify(record.track));
     const other = { ...summarize(record), id: 'other', movingS: 60 };
@@ -156,6 +176,17 @@ describe('Today', () => {
     expect(screen.getByText('27:30')).toBeTruthy();
   });
 });
+
+// RUN_DAY with the run of the Saturday after it as its second run
+function withTwoRuns(): { plan: Plan; second: RunSession } {
+  const other = runOn('2026-11-28');
+  const second: RunSession = { ...other, id: 'second', date: RUN_DAY };
+  const weeks = benchmark.weeks.map((w) => ({
+    ...w,
+    sessions: w.sessions.flatMap((s) => (s === cruise ? [s, second] : s === other ? [] : [s])),
+  }));
+  return { plan: { ...benchmark, weeks }, second };
+}
 
 describe('Today rows under the panel', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'Log run' });
@@ -213,6 +244,31 @@ describe('Today rows under the panel', () => {
     expect(logFor(plan, cruise.id)).toMatchObject({ runId: 'w1', effort: 8, where: 'treadmill' });
   });
 
+  it('logs the main run of a day with two, and leaves the other', () => {
+    const { plan, second } = withTwoRuns();
+    const { saveLog } = show(RUN_DAY, { plan });
+    fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [saved, id] = saveLog.mock.calls[0] as [Plan, string];
+    expect(id).toBe(cruise.id);
+    expect(logFor(saved, cruise.id)?.status).toBe('done');
+    expect(logFor(saved, second.id)).toBeUndefined();
+  });
+
+  it('logs a waiting treadmill run without a link when its record is not stored', () => {
+    const { saveLog } = show(RUN_DAY, {
+      runs: [{ ...summarize(record), id: 'other' }],
+      pendingTreadmill: [
+        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1', effort: 8 },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    const [saved] = saveLog.mock.calls[0] as [Plan];
+    expect(logFor(saved, cruise.id)).toMatchObject({ status: 'done', where: 'treadmill' });
+    expect(logFor(saved, cruise.id)).not.toHaveProperty('runId');
+  });
+
   it('asks how a done run felt while its log has no effort, and keeps the linked run', () => {
     const { saveLog } = show(RUN_DAY, { plan: logged({ where: 'outdoors', runId: 'w1' }) });
     fireEvent.click(screen.getByRole('button', { name: 'How did it feel?' }));
@@ -264,19 +320,16 @@ describe('Today rows under the panel', () => {
 
   it('shows a strength-only day once, in the panel', () => {
     show('2026-11-25');
-    expect(screen.getAllByRole('link', { name: /Strength/ })).toHaveLength(1);
+    const strength = sessionsOn(benchmark, '2026-11-25')[0];
+    if (strength?.kind !== 'strength') throw new Error('expected strength');
+    const links = screen.getAllByRole('link', { name: /Strength/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toContain('Upper body');
+    expect(links[0]?.textContent).toContain(`${strength.minutes} min`);
   });
 
   it('shows a further run of the day as a row with a link', () => {
-    const other = runOn('2026-11-28');
-    const second: RunSession = { ...other, id: 'second', date: RUN_DAY };
-    const plan: Plan = {
-      ...benchmark,
-      weeks: benchmark.weeks.map((w) => ({
-        ...w,
-        sessions: w.sessions.flatMap((s) => (s === cruise ? [s, second] : s === other ? [] : [s])),
-      })),
-    };
+    const { plan, second } = withTwoRuns();
     show(RUN_DAY, { plan });
     expect(dayPanel().textContent).toContain(cruise.name);
     const row = screen.getByRole('link', { name: /^Structured fartlek/ });

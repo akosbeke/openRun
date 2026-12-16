@@ -1,14 +1,14 @@
 import { logSession } from '@openrun/engine';
-import type { IsoDate, Plan, RaceResult, RunSession, Session, TrackPoint } from '@openrun/engine';
+import type { Effort, IsoDate, Plan, RaceResult, RunSession, Session, Step } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withTuneUp } from '../test/plans';
-import { addDays } from './dates';
+import { addDays, planRange } from './dates';
 import { formatDate } from './format';
 import { sessionSize } from './session';
 import {
-  averageHr,
   barHeight,
   barLook,
+  dayEffort,
   dayLabel,
   dayTitle,
   restLine,
@@ -23,7 +23,8 @@ const run = sessions.find((s): s is RunSession => s.kind === 'run' && s.effort <
 const hardRun = sessions.find((s): s is RunSession => s.kind === 'run' && s.effort >= 4);
 const race = sessions.find((s) => s.kind === 'race');
 const strength = sessions.find((s) => s.kind === 'strength');
-if (!run || !hardRun || !race || !strength) throw new Error('fixture lacks a session kind');
+if (!run || !hardRun || race?.kind !== 'race' || !strength)
+  throw new Error('fixture lacks a session kind');
 
 const ctx = (today: IsoDate, over: Partial<DayContext> = {}): DayContext => ({
   plan,
@@ -44,8 +45,69 @@ const logged = (p: Plan, s: RunSession, status: 'done' | 'skipped'): Plan =>
   );
 const tuned = withTuneUp(plan, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
 const tuneUp = tuned.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'tuneUp');
-if (!tuneUp) throw new Error('no tune-up');
+if (tuneUp?.kind !== 'tuneUp') throw new Error('no tune-up');
 const result: RaceResult = { distanceM: 10_000, timeS: 3000, date: race.date };
+
+const runOf = (p: Plan, templateId: RunSession['templateId']): RunSession => {
+  const found = p.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'run' && s.templateId === templateId);
+  if (found?.kind !== 'run') throw new Error(`no ${templateId} run`);
+  return found;
+};
+
+describe('dayEffort', () => {
+  it('is Easy for an easy run with a few hard strides', () => {
+    const { baseOpenEnded } = fixturePlans;
+    const strides = runOf(baseOpenEnded, 'easy-strides');
+    expect(strides.effort).toBe(5);
+    expect(dayEffort(strides, baseOpenEnded.profile)).toBe(2);
+  });
+
+  it('is Easy for a long run with a fast finish', () => {
+    const long = runOf(plan, 'long-fast-finish');
+    expect(long.effort).toBe(4);
+    expect(dayEffort(long, plan.profile)).toBe(2);
+  });
+
+  it('is Easy for a run/walk session that runs more than it walks', () => {
+    const { runWalkFirstTimer } = fixturePlans;
+    expect(dayEffort(runOf(runWalkFirstTimer, 'run-walk'), runWalkFirstTimer.profile)).toBe(2);
+  });
+
+  it('stays the hardest effort for a quality run, however short its hard part', () => {
+    const reps = runOf(plan, 'reps-200');
+    expect(reps.quality).toBe(true);
+    expect(dayEffort(reps, plan.profile)).toBe(5);
+  });
+
+  it('is the lower of two efforts with the same share', () => {
+    const step = (effort: Effort): Step => ({
+      kind: 'run',
+      goal: { type: 'time', seconds: 600 },
+      target: { effort },
+    });
+    const even: RunSession = {
+      kind: 'run',
+      id: 'even',
+      date: run.date,
+      templateId: 'easy',
+      name: 'Even',
+      purpose: 'aerobic',
+      quality: false,
+      effort: 4,
+      why: [],
+      estimatedDurationS: 1200,
+      blocks: [{ repeat: 1, steps: [step(4), step(2)] }],
+    };
+    expect(dayEffort(even, plan.profile)).toBe(2);
+  });
+
+  it('is Hard for a race and a tune-up', () => {
+    expect(dayEffort(race, plan.profile)).toBe(5);
+    expect(dayEffort(tuneUp, plan.profile)).toBe(5);
+  });
+});
 
 describe('sessionState', () => {
   it('is done for a run logged done', () => {
@@ -120,7 +182,6 @@ describe('barHeight', () => {
 describe('sessionSeconds', () => {
   it('uses duration for a run, target time for a race and minutes for strength', () => {
     expect(sessionSeconds(run)).toBe(run.estimatedDurationS);
-    if (race.kind !== 'race') throw new Error('race');
     expect(sessionSeconds(race)).toBe(race.targetTimeS);
     if (strength.kind !== 'strength') throw new Error('strength');
     expect(sessionSeconds(strength)).toBe(strength.minutes * 60);
@@ -164,6 +225,15 @@ describe('restLine', () => {
     const p = logged(plan, run, 'done');
     const day = addDays(run.date, 1);
     expect(restLine(day, ctx(day, { plan: p }))).toBe('Nothing planned today.');
+  });
+
+  it('says nothing planned after a done easy run with strides', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const strides = runOf(base, 'easy-strides');
+    const day = addDays(strides.date, 1);
+    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }))).toBe(
+      'Nothing planned today.',
+    );
   });
 
   it('says nothing planned after a missed hard run', () => {
@@ -212,9 +282,26 @@ describe('dayLabel', () => {
   });
 
   it('says rest for a day with no session', () => {
-    expect(dayLabel('2020-01-02', [], ctx('2020-01-02'), 'km')).toBe(
-      `${formatDate('2020-01-02', 'full')}, rest`,
-    );
+    expect(dayLabel('2026-11-27', [], ctx('2026-11-27'), 'km')).toBe('Friday 27 November, rest');
+  });
+
+  it('says a day outside the plan is outside it, not rest', () => {
+    const { start, end } = planRange(plan);
+    for (const date of [addDays(start, -1), addDays(end, 1)]) {
+      expect(dayLabel(date, [], ctx(start), 'km')).toBe(
+        `${formatDate(date, 'full')}, outside this plan`,
+      );
+    }
+    for (const date of [start, end]) {
+      expect(dayLabel(date, [], ctx(start), 'km')).toMatch(/, rest$/);
+    }
+  });
+
+  it('says the days a follower takes from the last week are outside the plan', () => {
+    const { start } = planRange(plan);
+    const cut = ctx(start, { end: addDays(start, 2) });
+    expect(dayLabel(addDays(start, 2), [], cut, 'km')).toMatch(/, rest$/);
+    expect(dayLabel(addDays(start, 3), [], cut, 'km')).toMatch(/, outside this plan$/);
   });
 
   it('uses the words skipped, recorded, missed and planned', () => {
@@ -224,24 +311,5 @@ describe('dayLabel', () => {
     expect(at(ctx(addDays(run.date, 1)))).toMatch(/, missed$/);
     expect(at(ctx(run.date))).toMatch(/, planned$/);
     expect(at(ctx(addDays(run.date, -1)))).toMatch(/, planned$/);
-  });
-});
-
-describe('averageHr', () => {
-  it('is undefined with no heart rate', () => {
-    const points: TrackPoint[] = [
-      { t: 0, d: 0 },
-      { t: 10, d: 30 },
-    ];
-    expect(averageHr(points)).toBeUndefined();
-  });
-
-  it('weights each point by the moving time since the previous one', () => {
-    const points: TrackPoint[] = [
-      { t: 0, d: 0, hr: 100 },
-      { t: 100, d: 300, hr: 140 },
-      { t: 400, d: 1200, hr: 160 },
-    ];
-    expect(averageHr(points)).toBe(155);
   });
 });
