@@ -404,6 +404,8 @@ describe('buildRunSession: miles', () => {
   const wholeHalfMiles = (m: number) =>
     expect(halfMiles(m)).toBeCloseTo(Math.round(halfMiles(m)), 6);
   const repGoal = (s: RunSession) => must(s.blocks[0]?.steps[0]).goal;
+  const metresOf = (goal: Step['goal']): number =>
+    must(goal.type === 'distance' ? goal.metres : undefined);
 
   it.each(['easy', 'long-progressive'] as const)('rounds every %s goal to half miles', (id) => {
     const goals = distanceGoals(build(id, { unit: 'mi' }));
@@ -413,13 +415,7 @@ describe('buildRunSession: miles', () => {
 
   it('keeps the strides easy part to half miles in miles and exact in km', () => {
     const mi = build('easy-strides', { unit: 'mi' });
-    wholeHalfMiles(
-      must(
-        mi.blocks[0]?.steps[0]?.goal.type === 'distance'
-          ? mi.blocks[0].steps[0].goal.metres
-          : undefined,
-      ),
-    );
+    wholeHalfMiles(metresOf(repGoal(mi)));
     const km = build('easy-strides', { unit: 'km' });
     expect(km).toEqual(build('easy-strides'));
     const easyKm = km.blocks[0]?.steps[0]?.goal;
@@ -460,14 +456,14 @@ describe('buildRunSession: miles', () => {
     expect(warm?.type === 'distance' && warm.metres >= MILE_M && warm.metres <= 2 * MILE_M).toBe(
       true,
     );
-    wholeHalfMiles(must(warm?.type === 'distance' ? warm.metres : undefined));
+    wholeHalfMiles(metresOf(must(warm)));
     expect(cool?.type === 'distance' && [MILE_M / 2, MILE_M].includes(cool.metres)).toBe(true);
   });
 
   it('keeps the 5 km time trial at 5000 m with a half-mile warm-up', () => {
     const s = build('time-trial-5k', { unit: 'mi' });
     expect(repGoal(s)).toEqual({ type: 'distance', metres: 5000 });
-    wholeHalfMiles(must(s.warmup?.goal.type === 'distance' ? s.warmup.goal.metres : undefined));
+    wholeHalfMiles(metresOf(must(s.warmup).goal));
   });
 
   it('builds the same session in miles and km when planned by time', () => {

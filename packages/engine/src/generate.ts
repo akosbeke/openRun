@@ -902,6 +902,7 @@ function trialFitter(
 }
 
 function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
+  const unitAt = (weekIndex: number) => unitFor(req, options.unitOn, weekIndex);
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const canRun = req.runner.canRunContinuouslyMinutes;
@@ -928,7 +929,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const last = weekStarts.length - 1;
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
-  const race = raceSession(req, profile, unitFor(req, options.unitOn, weekStarts.length));
+  const race = raceSession(req, profile, unitAt(weekStarts.length));
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
     // Race week's volume includes the race. What is left for the runs may be less than one easy
@@ -996,7 +997,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const placement = timeTrialWeek(
     frames,
     profile,
-    trialFitter(profile, req.runner, req.startDate, (i) => unitFor(req, options.unitOn, i)),
+    trialFitter(profile, req.runner, req.startDate, unitAt),
   );
   const timeTrials = new Map<number, Reason>();
   if (placement && 'index' in placement) timeTrials.set(placement.index, placement.reason);
@@ -1039,7 +1040,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       recoveringFrom: { distance: req.race.distance, date: req.race.date },
     },
   };
-  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
+  checkPlan(plan, (w) => unitAt(w.index));
   return plan;
 }
 
@@ -1117,6 +1118,7 @@ function generateBasePlan(
   horizonWeeks: number | undefined,
   options: GenerateOptions,
 ): Plan {
+  const unitAt = (weekIndex: number) => unitFor(req, options.unitOn, weekIndex);
   const { profile, warnings: profileWarnings } = buildProfile(req);
   const conversionPace = requireConversionPace(profile);
   const weeks = horizonWeeks ?? req.base.weeks ?? BASE_OPEN_ENDED_WEEKS;
@@ -1160,7 +1162,7 @@ function generateBasePlan(
   const timeTrials = new Map<number, Reason>();
   const laid = layoutWeeks(req, weekStarts, 'base', curve, options, (layout, volume, index) => {
     if (!volume?.isCutback) return layout();
-    const trialS = trialDurationS(profile, req.startDate, unitFor(req, options.unitOn, index));
+    const trialS = trialDurationS(profile, req.startDate, unitAt(index));
     const longFloorS = Math.min(volume.longRunS, floorS);
     if (trialS + longFloorS <= volume.targetS) {
       const longRunS = Math.min(volume.longRunS, Math.max(longFloorS, volume.targetS - trialS));
@@ -1200,7 +1202,7 @@ function generateBasePlan(
     ],
     openEnded: req.base.weeks === undefined,
   };
-  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
+  checkPlan(plan, (w) => unitAt(w.index));
   return plan;
 }
 
