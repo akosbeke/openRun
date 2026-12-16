@@ -25,6 +25,7 @@ import type {
   RunRecord,
   RunSummary,
 } from '@openrun/engine';
+import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { SetupExport } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
@@ -58,6 +59,7 @@ import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
+import { replaceHash } from './lib/navigation';
 import type { Loaded } from './lib/planSource';
 import {
   applyProposal,
@@ -70,7 +72,7 @@ import {
 } from './lib/planStore';
 import type { ChainState, PlanState, Propose } from './lib/planStore';
 import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
-import { toHash } from './lib/route';
+import { setupHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
 import { planName } from './lib/session';
@@ -276,24 +278,6 @@ export function App() {
     loadHrSetting(readStorage, localToday(new Date())),
   );
   const { route, date: routeDate, go } = useHashRoute();
-  // The last run screen opened; the Zones back link returns there.
-  const lastRunId = useRef<string | undefined>(undefined);
-  if (route.name === 'run') lastRunId.current = route.id;
-  // The route before this render, and where the open run screen goes back to
-  const previousRoute = useRef<Route['name'] | undefined>(undefined);
-  const runFrom = useRef<'activity' | 'records'>('activity');
-  if (route.name === 'run' && previousRoute.current !== 'run') {
-    if (previousRoute.current === 'records') runFrom.current = 'records';
-    else if (previousRoute.current !== 'zones') runFrom.current = 'activity';
-  }
-  // Where the open Zones screen goes back to
-  const zonesFrom = useRef<'settings' | 'run'>('run');
-  if (route.name === 'zones' && previousRoute.current !== 'zones') {
-    zonesFrom.current = previousRoute.current === 'settings' ? 'settings' : 'run';
-  }
-  useEffect(() => {
-    previousRoute.current = route.name;
-  });
   const healthBirthDate = useHealthBirthDate(
     route.name === 'run' || route.name === 'zones' || route.name === 'settings',
   );
@@ -507,7 +491,7 @@ export function App() {
   }, [initialFitness]);
 
   useEffect(() => {
-    if (needsSetup) window.location.replace('#/setup/kind');
+    if (needsSetup) replaceHash(setupHash('kind'));
   }, [needsSetup]);
 
   useEffect(() => {
@@ -717,15 +701,13 @@ export function App() {
   const notViewed = typeof viewedPlan === 'string' && (
     <div className="workout">
       <p className="body">{viewedPlan}</p>
-      <a className="today-link" href={toHash({ name: 'plan' }, date)}>
-        Plan
-      </a>
+      <BackLink className="today-link" href={toHash({ name: 'plan' }, date)} label="Plan" />
     </div>
   );
 
   const deleteRun = async (id: string): Promise<boolean> => {
     if (!(await removeRuns([id], unlinkRun(plan, id)))) return false;
-    go({ name: 'activity' }, date);
+    go({ name: 'activity' }, date, { replace: true });
     return true;
   };
 
@@ -857,11 +839,6 @@ export function App() {
             run={runs.find((r) => r.id === route.id)}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
-            back={
-              runFrom.current === 'records'
-                ? { label: 'Records', href: toHash({ name: 'records' }, date) }
-                : { label: 'Activity', href: toHash({ name: 'activity' }, date) }
-            }
             plan={plan}
             onDelete={() => deleteRun(route.id)}
           />
@@ -872,13 +849,7 @@ export function App() {
             healthBirthDate={healthBirthDate}
             today={today}
             onSave={saveZones}
-            back={
-              zonesFrom.current === 'settings'
-                ? { label: 'Settings', href: toHash({ name: 'settings' }, date) }
-                : lastRunId.current === undefined
-                  ? { label: 'Activity', href: toHash({ name: 'activity' }, date) }
-                  : { label: 'Run', href: toHash({ name: 'run', id: lastRunId.current }, date) }
-            }
+            date={date}
           />
         )}
         {route.name === 'settings' && (

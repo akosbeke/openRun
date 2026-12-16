@@ -4,6 +4,7 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
 import type { Plan, RunRecord } from '@openrun/engine';
 import { localToday } from '../dates';
+import { pushHash } from '../navigation';
 import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
@@ -251,11 +252,7 @@ export function useRunImport({
 
   useEffect(() => {
     if (!native) return;
-    return listen(() =>
-      RunImport.addListener('notificationTap', ({ route }) => {
-        window.location.hash = route;
-      }),
-    );
+    return listen(() => RunImport.addListener('notificationTap', ({ route }) => pushHash(route)));
   }, [native]);
 
   const pending = useMemo(

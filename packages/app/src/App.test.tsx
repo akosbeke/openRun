@@ -1168,11 +1168,11 @@ describe('App', () => {
   });
 
   it('opens setup when storage cannot be read', async () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => {
-        throw new DOMException('blocked', 'SecurityError');
-      },
-    });
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
@@ -1774,6 +1774,28 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
   });
 
+  it('a moved session takes the place of the old page, so Back returns to Plan', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    const row = (await screen.findAllByRole('link')).find((a) =>
+      a.getAttribute('href')?.startsWith('#/workout/2026-12-26-run-1?'),
+    );
+    if (!row) throw new Error('expected the session on Plan');
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
+    expect(window.history.length).toBe(length);
+
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Plan' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/plan?date=2026-12-11');
+  });
+
   it('a move on easy running stays before the day a lined-up plan takes over, and the plan still follows', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
@@ -2171,6 +2193,18 @@ describe('App run screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
     expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+  });
+
+  it('a deleted run leaves no page behind', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(window.history.length).toBe(length);
   });
 
   it('keeps the chosen period after opening a run', async () => {

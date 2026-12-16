@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { formatDate } from '../../lib/format';
+import { pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -94,10 +95,6 @@ const SCREENS: Record<SetupStep, StepScreen> = {
   preview: { eyebrow: 'Your next plan', title: 'Your plan' },
 };
 
-const go = (hash: string) => {
-  window.location.hash = hash;
-};
-
 // fixedStart: the start of a next plan, shown instead of the start choices
 export const SetupFlow: FC<{
   draft: SetupDraft;
@@ -132,12 +129,12 @@ export const SetupFlow: FC<{
   const next = nextStep(draft, step);
   const hasPlan = draft.mode !== 'first';
   let back: (() => void) | undefined;
-  if (prev !== undefined) back = () => go(setupHash(prev));
-  else if (hasPlan) back = () => go('#/plan');
+  if (prev !== undefined) back = () => pushHash(setupHash(prev));
+  else if (hasPlan) back = () => pushHash('#/plan');
   const close = hasPlan
     ? () => {
         clear();
-        go('#/plan');
+        pushHash('#/plan');
       }
     : undefined;
   const fixed = step === 'start' ? fixedStart : undefined;
@@ -176,7 +173,7 @@ export const SetupFlow: FC<{
           className="setup-continue"
           disabled={!canContinue}
           onClick={() => {
-            if (next !== undefined) go(setupHash(next));
+            if (next !== undefined) pushHash(setupHash(next));
           }}
         >
           Continue

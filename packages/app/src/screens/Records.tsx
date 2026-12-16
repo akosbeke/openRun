@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { formatRaceTime } from '../lib/format';
 import { longestText, recordDate, recordName, runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
@@ -53,9 +54,7 @@ export const Records: FC<{
   return (
     <div className="records-page">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'activity' }, date)}>
-          Activity
-        </a>
+        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
       </header>
       <h1 className="title">Records</h1>
       <p className="fitness-note">

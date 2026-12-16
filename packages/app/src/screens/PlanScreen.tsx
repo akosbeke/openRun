@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { chainEnd, chainPart, explain } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
@@ -71,9 +72,7 @@ function ReadOnlyHeader({
         {outcome && <p className="plan-countdown">{OUTCOME_NAMES[outcome]}</p>}
       </div>
       <div className="plan-actions">
-        <a className="plan-plans" href={toHash({ name: 'plan' }, date)}>
-          Back
-        </a>
+        <BackLink className="plan-plans" href={toHash({ name: 'plan' }, date)} label="Back" />
       </div>
     </header>
   );

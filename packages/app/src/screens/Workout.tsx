@@ -12,6 +12,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { logFor, strengthChecklist } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { LogSheet } from '../components/LogSheet';
 import { MoveSheet } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
@@ -72,12 +73,7 @@ function Page({
   return (
     <div className="workout">
       <header className="workout-header">
-        <a
-          className="workout-back"
-          href={readOnly?.back ?? toHash({ name: 'today' }, session.date)}
-        >
-          Back
-        </a>
+        <BackLink href={readOnly?.back ?? toHash({ name: 'today' }, session.date)} label="Back" />
         <p className="label">{formatDate(session.date, 'long')}</p>
       </header>
       {children}
@@ -132,7 +128,7 @@ function Move({
           today={today}
           {...(until !== undefined && { until })}
           propose={propose}
-          onMoved={(id) => go({ name: 'workout', id }, date)}
+          onMoved={(id) => go({ name: 'workout', id }, date, { replace: true })}
           onClose={() => setOpen(false)}
         />
       )}
@@ -445,16 +441,16 @@ export const Workout: FC<
           {readOnly ? (
             <>
               <p className="body">This session is not in this plan.</p>
-              <a className="today-link" href={readOnly.back}>
-                Back
-              </a>
+              <BackLink className="today-link" href={readOnly.back} label="Back" />
             </>
           ) : (
             <>
               <p className="body">This session is not in the current plan.</p>
-              <a className="today-link" href={toHash({ name: 'today' }, date)}>
-                Today
-              </a>
+              <BackLink
+                className="today-link"
+                href={toHash({ name: 'today' }, date)}
+                label="Today"
+              />
             </>
           )}
         </div>

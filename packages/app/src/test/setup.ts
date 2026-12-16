@@ -5,3 +5,5 @@ import { afterEach } from 'vitest';
 Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'en-IE' });
 
 afterEach(cleanup);
+// happy-dom copies the entry's state to the next one when the hash is set; a browser starts it empty
+afterEach(() => history.replaceState(null, ''));

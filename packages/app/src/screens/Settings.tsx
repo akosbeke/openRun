@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
+import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
 import { Sheet } from '../components/Sheet';
 import { Chevron, Group, RowText } from '../components/SettingsRow';
@@ -168,9 +169,7 @@ export function Settings({
   return (
     <div className="workout settings">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'today' }, date)}>
-          Today
-        </a>
+        <BackLink href={toHash({ name: 'today' }, date)} label="Today" />
       </header>
       <h1 className="display">Settings</h1>
       <Group label="You">

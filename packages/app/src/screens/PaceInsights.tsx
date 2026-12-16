@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { paceCheck } from '@openrun/engine';
 import type { IsoDate, PaceCheck, PaceSession, Plan } from '@openrun/engine';
+import { BackLink } from '../components/BackLink';
 import { PaceChart, hasPaceData } from '../components/PaceChart';
 import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -79,9 +80,7 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
   return (
     <div className="insights">
       <header className="workout-header">
-        <a className="workout-back" href={toHash({ name: 'today' }, date)}>
-          Back
-        </a>
+        <BackLink href={toHash({ name: 'today' }, date)} label="Back" />
       </header>
       <h1 className="title">Pace check</h1>
       {check ? (

@@ -1,0 +1,150 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { createRacePlan } from './helpers';
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
+const backLink = (page: Page) => page.locator('.workout-back');
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+const hash = (page: Page) => new URL(page.url()).hash;
+
+async function openWeek6Run(page: Page) {
+  await tab(page, 'Plan').click();
+  const week = page.locator('section', { has: page.locator('#week-6') });
+  const row = week.locator('a.plan-row[href*="-run-"]').first();
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const before = await scrollY(page);
+  expect(before).toBeGreaterThan(300);
+  const href = await row.getAttribute('href');
+  if (!href) throw new Error('The row has no link');
+  await row.click();
+  await expect(page).toHaveURL(/#\/workout\//);
+  await expect(heading(page)).toBeVisible();
+  return { before, href };
+}
+
+test.describe('navigation', () => {
+  test('a workout opened from Plan goes back to the same place in Plan', async ({ page }) => {
+    await createRacePlan(page);
+    const { before } = await openWeek6Run(page);
+    expect(await scrollY(page)).toBe(0);
+
+    await expect(backLink(page)).toHaveText('Plan');
+    await backLink(page).click();
+
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+  });
+
+  test('browser Back also returns to the same place in Plan', async ({ page }) => {
+    await createRacePlan(page);
+    const { before } = await openWeek6Run(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+  });
+
+  test('a workout opened from Today goes back to the same date', async ({ page }) => {
+    await createRacePlan(page);
+    const today = hash(page);
+    await page.getByRole('link', { name: 'Full workout' }).click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expect(backLink(page)).toHaveText('Back');
+    await backLink(page).click();
+    await expect.poll(() => hash(page)).toBe(today);
+  });
+
+  test('a workout opened with nothing before it goes back to its day on Today', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    const { href } = await openWeek6Run(page);
+    const date = /\d{4}-\d{2}-\d{2}/.exec(href)?.[0];
+    await page.goto('about:blank');
+    await page.goto(`/${href}`);
+    await expect(backLink(page)).toHaveText('Back');
+    const length = await page.evaluate(() => history.length);
+
+    await backLink(page).click();
+
+    await expect.poll(() => hash(page)).toBe(`#/today?date=${date}`);
+    expect(await page.evaluate(() => history.length)).toBe(length);
+  });
+
+  test('a page reloaded still goes back to where it was opened', async ({ page }) => {
+    await createRacePlan(page);
+    await openWeek6Run(page);
+    await page.reload();
+    await expect(backLink(page)).toHaveText('Plan');
+    await backLink(page).click();
+    await expect(page).toHaveURL(/#\/plan/);
+  });
+
+  test('tabs leave no trail', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('about:blank');
+    await page.goto('/#/today');
+    const length = await page.evaluate(() => history.length);
+    await tab(page, 'Plan').click();
+    await expect(page).toHaveURL(/#\/plan/);
+    await tab(page, 'Activity').click();
+    await expect(page).toHaveURL(/#\/activity/);
+    expect(await page.evaluate(() => history.length)).toBe(length);
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+  });
+
+  test('a moved session never leaves a dead page behind', async ({ page }) => {
+    await createRacePlan(page);
+    const { href } = await openWeek6Run(page);
+    await page.getByRole('button', { name: 'Move to…' }).click();
+    await page
+      .getByRole('dialog', { name: 'Move to another day' })
+      .getByRole('button')
+      .and(page.locator('.adjust-option:enabled'))
+      .first()
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Proposed change' })
+      .getByRole('button', { name: 'Apply' })
+      .click();
+    await expect.poll(() => hash(page)).not.toBe(href);
+    await expect(page.getByText('not in the current plan')).toHaveCount(0);
+
+    await backLink(page).click();
+
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page.getByText('not in the current plan')).toHaveCount(0);
+  });
+
+  test('after browser Forward, Back names the tab the page now follows', async ({ page }) => {
+    await createRacePlan(page);
+    await page.getByRole('link', { name: 'Full workout' }).click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/today/);
+    await tab(page, 'Plan').click();
+    await expect(page).toHaveURL(/#\/plan/);
+    await page.goForward();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expect(backLink(page)).toHaveText('Plan');
+    await backLink(page).click();
+    await expect(page).toHaveURL(/#\/plan/);
+  });
+
+  test('the first open goes to setup without adding an entry', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/#\/setup\/kind$/);
+    expect(await page.evaluate(() => history.state)).toEqual({ index: 0 });
+  });
+
+  test('heart rate zones opened from Settings goes back to Settings', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('/#/settings');
+    await page.getByRole('link', { name: /^Heart rate zones/ }).click();
+    await expect(backLink(page)).toHaveText('Settings');
+    await backLink(page).click();
+    await expect(heading(page)).toHaveText('Settings');
+  });
+});
