@@ -20,12 +20,14 @@ const HEADER = [
   'session_name',
 ];
 
-// Marks a text cell a spreadsheet would run as a formula
-const FORMULA_START = /^[=+\-@\t\r]/;
-const NEEDS_QUOTES = /[",\r\n]/;
+// A spreadsheet that separates cells with `;` starts a new cell after one, quoted or not
+const FORMULA = /(^|;)(\s*)(?=[=+\-@])/g;
+const CONTROL_START = /^[\t\r]/;
+const NEEDS_QUOTES = /[",;\r\n]/;
 
 function text(value: string): string {
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  const guarded = value.replace(FORMULA, "$1$2'");
+  const safe = CONTROL_START.test(value) ? `'${guarded}` : guarded;
   return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

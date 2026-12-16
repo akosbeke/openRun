@@ -154,6 +154,12 @@ describe('csvChunks', () => {
     ['say "hi"', '"say ""hi"""'],
     ['a\nb', '"a\nb"'],
     ['=a,b', `"'=a,b"`],
+    ['X;=1+1;', `"X;'=1+1;"`],
+    ['X; @a;-b', `"X; '@a;'-b"`],
+    [' =1+1', " '=1+1"],
+    ['\t=1', "'\t'=1"],
+    ['A; B', '"A; B"'],
+    ['a-b+c', 'a-b+c'],
   ])('keeps the name %j in one harmless cell', async (name, written) => {
     const run = outdoor('r', { planned: { ...planned, sessionName: name } });
     const { text } = await write({ runs: [run] });
