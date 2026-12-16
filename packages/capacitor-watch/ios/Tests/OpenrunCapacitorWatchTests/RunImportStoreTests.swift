@@ -217,4 +217,32 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertEqual(try store.handledIds(), [])
         XCTAssertNil(try store.deletionAnchor())
     }
+
+    func testAResetKeepsItsTimeWhateverIsAllowedLater() throws {
+        let store = RunImportStore(directory: directory, now: { t0 })
+        XCTAssertNil(try store.resetAt())
+        try store.reset()
+        XCTAssertEqual(try store.resetAt(), t0)
+        try store.historyAllowed()
+        try store.readBackAllowed()
+        try store.setEnabled(false)
+        XCTAssertEqual(try store.resetAt(), t0)
+        XCTAssertEqual(try RunImportStore(directory: directory).resetAt(), t0)
+    }
+
+    func testARecordWithoutAResetTimeStillLoads() throws {
+        try writeFile("{\"enabled\": true, \"handled\": {}, \"askAgain\": \"all\"}")
+        var reported = false
+        let store = RunImportStore(directory: directory, onRecover: { _ in reported = true })
+        XCTAssertNil(try store.resetAt())
+        XCTAssertEqual(try store.askAgain(), .all)
+        XCTAssertFalse(reported)
+    }
+
+    func testOnlyWorkoutsStartedBeforeTheResetLoseTheirPlan() {
+        XCTAssertTrue(startedBeforeReset(t0.addingTimeInterval(-1), resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0, resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0.addingTimeInterval(1), resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0.addingTimeInterval(-day), resetAt: nil))
+    }
 }

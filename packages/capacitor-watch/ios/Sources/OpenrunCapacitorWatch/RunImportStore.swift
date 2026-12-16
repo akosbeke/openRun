@@ -23,6 +23,8 @@ final class RunImportStore {
         var deletionAnchor: Data?
         // nil, from a record written before resets existed, reads as no.
         var askAgain: AskAgain?
+        // Set by a reset: the plans of workouts that started earlier are deleted.
+        var resetAt: Date?
     }
 
     let file: URL
@@ -63,7 +65,7 @@ final class RunImportStore {
     // The broken record is not read, so nothing of it is reported or kept.
     func reset() throws {
         try locked {
-            try write(State(askAgain: .all))
+            try write(State(askAgain: .all, resetAt: now()))
             if FileManager.default.fileExists(atPath: corruptFile.path) {
                 try FileManager.default.removeItem(at: corruptFile)
             }
@@ -95,6 +97,10 @@ final class RunImportStore {
 
     func handledBefore() throws -> Date? {
         try locked { try read().handledBefore }
+    }
+
+    func resetAt() throws -> Date? {
+        try locked { try read().resetAt }
     }
 
     func deletionAnchor() throws -> Data? {

@@ -167,7 +167,8 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // Forgets the import record and treats Health as never asked. Every Health read starts only below
-    // the level this sets, so a failed stop is only logged.
+    // the level this sets, so a failed stop is only logged. A picked export that stays is health data,
+    // so that rejects.
     @objc func reset(_ call: CAPPluginCall) {
         run(call) {
             try RunImportStore.shared.reset()
@@ -181,6 +182,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             let center = UNUserNotificationCenter.current()
             center.removeAllPendingNotificationRequests()
             center.removeAllDeliveredNotifications()
+            try removePickedFiles(in: FileManager.default.temporaryDirectory)
             return [:]
         }
     }
@@ -192,6 +194,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             else { return ["runs": [JSObject](), "failed": 0, "unreadable": [JSObject]()] }
             let handled = try RunImportStore.shared.handledIds()
             let handledBefore = try RunImportStore.shared.handledBefore()
+            let resetAt = try RunImportStore.shared.resetAt()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForSamples(withStart: cutoff, end: nil),
@@ -206,9 +209,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             var unreadable: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                // A run started in the Workout app has no plan and no planned steps.
+                // A run started in the Workout app has no plan and no planned steps; one from before a
+                // reset counts as such, since its plan is deleted.
                 let planId: String?
-                switch try await lookUpPlan({ try await workout.workoutPlan }) {
+                switch try await startedBeforeReset(workout.startDate, resetAt: resetAt)
+                    ? .notFromPlan : lookUpPlan({ try await workout.workoutPlan }) {
                 case .found(let plan):
                     planId = plan.id.uuidString
                 case .notFromPlan:
@@ -682,6 +687,11 @@ func isLocked(_ error: Error) -> Bool {
 func endedBeforeRecovery(_ end: Date, handledBefore: Date?) -> Bool {
     guard let handledBefore else { return false }
     return end < handledBefore
+}
+
+func startedBeforeReset(_ start: Date, resetAt: Date?) -> Bool {
+    guard let resetAt else { return false }
+    return start < resetAt
 }
 
 func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {
