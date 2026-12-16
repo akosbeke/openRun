@@ -68,11 +68,21 @@ export type LoadedPlan =
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+// The engine makes at most a few dozen; the walks over a plan are linear in the repeats
+const MAX_REPEAT = 200;
+
+const isBlock = (v: unknown) =>
+  isRecord(v) &&
+  Number.isInteger(v.repeat) &&
+  (v.repeat as number) >= 1 &&
+  (v.repeat as number) <= MAX_REPEAT;
+
 const isSession = (v: unknown) =>
   isRecord(v) &&
   typeof v.id === 'string' &&
   typeof v.date === 'string' &&
-  typeof v.kind === 'string';
+  typeof v.kind === 'string' &&
+  (v.blocks === undefined || (Array.isArray(v.blocks) && v.blocks.every(isBlock)));
 
 // Deep enough that the engine checks can walk it; the checks judge the rest
 export const isPlan = (v: unknown): v is Plan =>
@@ -99,14 +109,26 @@ const isEntry = (v: unknown): v is HistoryEntry =>
   isInstant(v.appliedAt) &&
   isPlan(v.before);
 
-function invalid(message: string, request?: PlanRequest): LoadedPlan {
-  console.warn(`Ignoring the saved plan: ${message}`);
+// What an error names, without the values its message may quote from stored data or a file
+export function describeError(e: unknown): string {
+  if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
+  if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
+  if (e instanceof SyntaxError) return 'not valid JSON';
+  return 'malformed';
+}
+
+// The engine checks walk the plan, so a part of the wrong shape surfaces as one of these
+const isWalkError = (e: unknown) => e instanceof TypeError || e instanceof RangeError;
+
+// message is shown to the runner; where is logged
+function invalid(message: string, request?: PlanRequest, where = message): LoadedPlan {
+  console.warn(`Ignoring the saved plan: ${where}`);
   return request === undefined
     ? { status: 'invalid', message }
     : { status: 'invalid', message, request };
 }
 
-type Checked = { ok: true } | { ok: false; message: string; request?: PlanRequest };
+type Checked = { ok: true } | { ok: false; message: string; where: string; request?: PlanRequest };
 
 // The checks read the request, so it must be valid before they run
 export function checked(plan: Plan): Checked {
@@ -114,18 +136,34 @@ export function checked(plan: Plan): Checked {
   try {
     request = validateRequest(plan.request);
   } catch (e) {
-    if (e instanceof InvalidRequestError) return { ok: false, message: `request: ${e.message}` };
+    if (e instanceof InvalidRequestError) {
+      return { ok: false, message: `request: ${e.message}`, where: describeError(e) };
+    }
     throw e;
   }
   try {
     checkPlan(plan);
   } catch (e) {
     if (e instanceof PlanInvariantError || e instanceof InvalidRequestError) {
-      return { ok: false, message: e.message, request };
+      return { ok: false, message: e.message, where: describeError(e), request };
     }
     throw e;
   }
   return { ok: true };
+}
+
+// Plans from outside are walked by the checks; one of the wrong shape counts as invalid
+export function readChecked(
+  plan: Plan,
+): { ok: true; plan: Plan; dropped: number } | Extract<Checked, { ok: false }> {
+  try {
+    const read = readableLog(plan);
+    const result = checked(read.plan);
+    return result.ok ? { ok: true, plan: read.plan, dropped: read.dropped } : result;
+  } catch (e) {
+    if (!isWalkError(e)) throw e;
+    return { ok: false, message: 'malformed plan', where: 'malformed plan' };
+  }
 }
 
 // An unreadable log entry costs only itself, not the plan that holds it
@@ -138,8 +176,8 @@ export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
   let logDropped = 0;
   const usable = entries.flatMap((e): HistoryEntry[] => {
     if (!isEntry(e)) return [];
-    const read = readableLog(e.before);
-    if (!checked(read.plan).ok) return [];
+    const read = readChecked(e.before);
+    if (!read.ok) return [];
     logDropped += read.dropped;
     return [{ id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan }];
   });
@@ -161,18 +199,18 @@ function readNext(next: unknown, current: Plan): ChainState['next'] {
     console.warn('Dropping the saved next plan: not a plan');
     return undefined;
   }
-  const { plan, dropped } = readableLog(next.plan);
-  const result = checked(plan);
-  if (!result.ok) {
-    console.warn(`Dropping the saved next plan: ${result.message}`);
+  const read = readChecked(next.plan);
+  if (!read.ok) {
+    console.warn(`Dropping the saved next plan: ${read.where}`);
     return undefined;
   }
-  warnLogDropped(dropped);
+  const { plan } = read;
+  warnLogDropped(read.dropped);
   try {
     checkChain(current, plan);
   } catch (e) {
-    if (!(e instanceof PlanInvariantError)) throw e;
-    console.warn(`Dropping the saved next plan: ${e.message}`);
+    if (!(e instanceof PlanInvariantError || isWalkError(e))) throw e;
+    console.warn(`Dropping the saved next plan: ${describeError(e)}`);
     return undefined;
   }
   return { plan, lined: next.lined, id: next.id };
@@ -185,7 +223,7 @@ function readLined(lined: unknown): PlanRequest | string | undefined {
     return validateRequest(lined);
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
-    console.warn(`Dropping the saved lined-up request: ${e.message}`);
+    console.warn(`Dropping the saved lined-up request: ${describeError(e)}`);
     return invalidMessage(e);
   }
 }
@@ -195,7 +233,8 @@ function parseState(json: string): LoadedPlan {
   try {
     parsed = JSON.parse(json);
   } catch (e) {
-    if (e instanceof SyntaxError) return invalid(`Not valid JSON: ${e.message}`);
+    if (e instanceof SyntaxError)
+      return invalid(`Not valid JSON: ${e.message}`, undefined, describeError(e));
     throw e;
   }
   if (
@@ -214,10 +253,10 @@ function parseState(json: string): LoadedPlan {
   ) {
     return invalid('not a saved plan of version 2');
   }
-  const { plan, dropped } = readableLog(parsed.plan);
-  const result = checked(plan);
-  if (!result.ok) return invalid(result.message, result.request);
-  warnLogDropped(dropped);
+  const own = readChecked(parsed.plan);
+  if (!own.ok) return invalid(own.message, own.request, own.where);
+  const { plan } = own;
+  warnLogDropped(own.dropped);
   const current: PlanState = { plan, history: usableHistory(parsed.history) };
   if (parsed.version === 1) return { status: 'ok', ...newChainState(plan), current };
   const currentId = parsed.currentId as string;
@@ -281,7 +320,7 @@ export function loadPlan(storage: PlanStorage): LoadedPlan {
   const g = generateFromJson(legacy, 'km');
   if (!g.ok) {
     storage.removeItem(LEGACY_KEY);
-    return invalid(g.message);
+    return invalid(g.message, undefined, 'not a plan request');
   }
   const state = newChainState(g.plan);
   if (saveChain(storage, state)) storage.removeItem(LEGACY_KEY);

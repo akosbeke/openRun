@@ -1,5 +1,6 @@
 import { InvalidRequestError, checkRunSummary, checkTrack, summarize } from '@openrun/engine';
 import type { RunRecord, RunSummary, TrackPoint } from '@openrun/engine';
+import { describeError } from './planStore';
 import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
 
@@ -17,7 +18,7 @@ function readList(storage: Read): unknown[] | undefined {
     console.warn('Ignoring the saved run list: not a list');
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    console.warn(`Ignoring the saved run list: ${e.message}`);
+    console.warn(`Ignoring the saved run list: ${describeError(e)}`);
   }
   return undefined;
 }
@@ -40,7 +41,7 @@ export function loadRuns(storage: Read): {
       return [checkRunSummary(item)];
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
-      console.warn(`Dropping a saved run: ${e.message}`);
+      console.warn(`Dropping a saved run: ${describeError(e)}`);
       return [];
     }
   });

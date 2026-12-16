@@ -7,7 +7,7 @@ import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect'
 import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { isRecord, saveChain } from '../planStore';
+import { MAX_HISTORY, isRecord, saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
@@ -49,13 +49,12 @@ const MISSING_KINDS: Record<Missing['kind'], true> = {
 };
 
 const kindOf = (entry: unknown): Missing['kind'] | undefined =>
-  isRecord(entry) && typeof entry.kind === 'string' && entry.kind in MISSING_KINDS
+  isRecord(entry) && typeof entry.kind === 'string' && Object.hasOwn(MISSING_KINDS, entry.kind)
     ? (entry.kind as Missing['kind'])
     : undefined;
 
 type Parts = { readonly data: Map<string, string>; readonly gaps: Missing[] };
 
-// A part that is not an object is written as a follower that cannot be read, so the loader reports it
 function writeTraining(raw: unknown, { data, gaps }: Parts): void {
   if (raw === null) return;
   const t = isRecord(raw) ? raw : undefined;
@@ -77,7 +76,10 @@ function writeTraining(raw: unknown, { data, gaps }: Parts): void {
   if (!Array.isArray(history)) {
     gaps.push({ kind: 'history', count: 1 });
     history = [];
+  } else if (history.length > MAX_HISTORY) {
+    gaps.push({ kind: 'history', count: history.length - MAX_HISTORY });
   }
+  // A follower that is not an object is written so that it cannot be read, and the loader says so
   const follower = next === undefined ? undefined : isRecord(next) ? next : {};
   const training = {
     id: t.id,
@@ -107,6 +109,9 @@ function writePastPlans(raw: unknown, { data, gaps }: Parts): void {
     if (!isRecord(item) || !isSafeId(item.id)) gaps.push({ kind: 'pastPlan' });
     else if (ids.has(item.id)) gaps.push({ kind: 'pastPlan', id: item.id });
     else {
+      if (Array.isArray(item.history) && item.history.length > MAX_HISTORY) {
+        gaps.push({ kind: 'history', id: item.id, count: item.history.length - MAX_HISTORY });
+      }
       ids.add(item.id);
       data.set(archiveKey(item.id), JSON.stringify(item));
     }
@@ -118,10 +123,10 @@ function writeSettings(raw: unknown, { data, gaps }: Parts): void {
   const settings = isRecord(raw) ? raw : {};
   const { unit, theme, heartRate } = settings;
   // null is a unit never chosen; the loaders check the rest
-  if (unit === undefined) gaps.push({ kind: 'unit' });
-  else if (unit !== null) data.set(UNIT_KEY, String(unit));
-  if (theme === undefined) gaps.push({ kind: 'theme' });
-  else data.set(THEME_KEY, String(theme));
+  if (typeof unit === 'string') data.set(UNIT_KEY, unit);
+  else if (unit !== null) gaps.push({ kind: 'unit' });
+  if (typeof theme === 'string') data.set(THEME_KEY, theme);
+  else gaps.push({ kind: 'theme' });
   if (heartRate === undefined) gaps.push({ kind: 'heartRate' });
   else data.set(HR_KEY, JSON.stringify(heartRate));
 }

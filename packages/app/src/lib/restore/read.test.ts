@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from '../export/example-export.json';
 import { EXPORT_VERSION } from '../export/json';
 import { readRestoreFile } from './read';
+import type { Missing } from '../export/collect';
 import type { RestoreFile } from './read';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -32,6 +33,14 @@ function expectRestOf(file: RestoreFile, except: readonly string[]) {
   if (!except.includes('runs'))
     expect(runs.map((r) => r.id)).toEqual(['run-outdoor', 'run-treadmill']);
 }
+
+// A run session with a block
+const runSession = (plan: Json): Json =>
+  plan.weeks.flatMap((w: Json) => w.sessions).find((s: Json) => s.blocks?.length > 0);
+
+const fail = (): never => {
+  throw new Error('no such case');
+};
 
 const counts = (file: RestoreFile) =>
   file.unreadable.map(
@@ -359,31 +368,37 @@ describe('readRestoreFile', () => {
   });
 
   it('does not throw when one value of the plan, a run or a past plan is replaced', () => {
+    const hasBlocks = (s: Json) => Array.isArray(s.blocks) && s.blocks.length > 0 && s.warmup;
+    const pick = (key: string | number, list: Json[]) => {
+      if (key === 'weeks') return list.findIndex((w) => w.sessions.some(hasBlocks));
+      if (key === 'sessions') return list.findIndex(hasBlocks);
+      return 0;
+    };
     const paths: (string | number)[][] = [];
-    const walk = (value: unknown, path: (string | number)[], depth: number) => {
-      if (typeof value !== 'object' || value === null || depth > 4) return;
-      for (const [key, child] of Object.entries(value)) {
-        const here = [...path, Array.isArray(value) ? Number(key) : key];
+    const walk = (value: unknown, path: (string | number)[], depth: number, key?: string) => {
+      if (typeof value !== 'object' || value === null || depth > 14) return;
+      const entries = Array.isArray(value)
+        ? [[Math.max(pick(key ?? '', value), 0), value[Math.max(pick(key ?? '', value), 0)]]]
+        : Object.entries(value);
+      for (const [k, child] of entries) {
+        const here = [...path, k as string | number];
         paths.push(here);
-        if (!Array.isArray(child) || child.length > 0)
-          walk(Array.isArray(child) ? child.slice(0, 1) : child, here, depth + 1);
+        walk(child, here, depth + 1, typeof k === 'string' ? k : key);
       }
     };
-    walk({ training: example.training, run: example.runs[0], past: example.pastPlans[2] }, [], 0);
-    expect(paths.length).toBeGreaterThan(200);
+    walk(example, [], 0);
+    expect(paths.some((p) => p.includes('target') && p.includes('blocks'))).toBe(true);
+    expect(paths.some((p) => p.includes('warmup'))).toBe(true);
     for (const path of paths) {
       for (const bad of [null, 'x', {}]) {
-        const file: Json = { ...clone(), runs: [structuredClone(example.runs[0])] };
-        file.run = file.runs[0];
-        file.past = file.pastPlans[2];
-        const holder = { training: file.training, run: file.run, past: file.past };
-        let at: any = holder; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const file = clone();
+        let at: any = file; // eslint-disable-line @typescript-eslint/no-explicit-any
         for (const key of path.slice(0, -1)) at = at[key];
         at[path[path.length - 1] as string] = bad;
         expect(() => read(file), JSON.stringify([path, bad])).not.toThrow();
       }
     }
-  }, 30_000);
+  }, 60_000);
 
   it('never logs what the file holds', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -392,5 +407,141 @@ describe('readRestoreFile', () => {
     file.runs[0].source = { bundleId: 'SECRET-VALUE', app: 'SECRET-VALUE', extra: 1 };
     readFile(file);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('SECRET-VALUE');
+  });
+
+  describe('a session of the wrong shape', () => {
+    const session = runSession;
+    const edits: [string, (s: Json) => void][] = [
+      ['blocks null', (s) => (s.blocks = null)],
+      ['blocks "x"', (s) => (s.blocks = 'x')],
+      ['a null block', (s) => (s.blocks = [null])],
+      ['steps null', (s) => (s.blocks[0].steps = null)],
+      ['steps "x"', (s) => (s.blocks[0].steps = 'x')],
+      ['a null step', (s) => (s.blocks[0].steps = [null])],
+      ['a null target', (s) => (s.blocks[0].steps[0].target = null)],
+      ['a null warm-up', (s) => (s.warmup = null)],
+      ['a null warm-up target', (s) => (s.warmup = { ...s.blocks[0].steps[0], target: null })],
+      ['repeat 1e15', (s) => (s.blocks[0].repeat = 1e15)],
+      ['repeat 1e7', (s) => (s.blocks[0].repeat = 1e7)],
+      ['repeat 201', (s) => (s.blocks[0].repeat = 201)],
+      ['repeat 0', (s) => (s.blocks[0].repeat = 0)],
+      ['repeat 1.5', (s) => (s.blocks[0].repeat = 1.5)],
+    ];
+    const places: Record<string, [(f: Json, edit: (s: Json) => void) => void, Missing['kind']]> = {
+      'the current plan': [(f, edit) => edit(session(f.training.plan)), 'plan'],
+      'the next plan': [(f, edit) => edit(session(f.training.next.plan)), 'nextPlan'],
+      'a past plan': [(f, edit) => edit(session(f.pastPlans[2].plan)), 'pastPlan'],
+      'a history entry': [(f, edit) => edit(session(f.training.history[0].before)), 'history'],
+    };
+    const cases = Object.keys(places).flatMap((place) =>
+      edits.map(([name]) => [place, name] as const),
+    );
+
+    it.each(cases)('leaves out %s with %s', (place, name) => {
+      const [put, kind] = places[place] ?? fail();
+      const [, edit] = edits.find(([n]) => n === name) ?? fail();
+      const file = clone();
+      put(file, edit);
+      const started = Date.now();
+      const result = readFile(file);
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(result.unreadable.map((m) => m.kind)).toContain(kind);
+      if (kind === 'plan') expect(result.snapshot.training).toBeNull();
+      if (kind === 'nextPlan') expect(result.snapshot.training?.next).toBeUndefined();
+      if (kind === 'pastPlan') {
+        expect(result.snapshot.pastPlans.map((p) => p.id)).not.toContain('plan-race-1');
+      }
+      if (kind === 'history') expect(result.snapshot.training?.history).toEqual([]);
+    });
+  });
+
+  describe('what the file says never reaches the log', () => {
+    const secret = 'SECRET-VALUE';
+    const logged = (file: Json) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const result = readFile(file);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+      return result;
+    };
+
+    it('a plan that passes the shape check and fails the plan checks', () => {
+      const file = clone();
+      runSession(file.training.plan).templateId = secret;
+      expect(logged(file).planState).toBe('unreadable');
+    });
+
+    it('a past plan', () => {
+      const file = clone();
+      runSession(file.pastPlans[2].plan).templateId = secret;
+      expect(logged(file).snapshot.pastPlans.map((p) => p.id)).not.toContain('plan-race-1');
+    });
+
+    it('a history entry', () => {
+      const file = clone();
+      runSession(file.training.history[0].before).templateId = secret;
+      expect(logged(file).snapshot.training?.history).toEqual([]);
+    });
+
+    it('the plan that follows', () => {
+      const file = clone();
+      runSession(file.training.next.plan).templateId = secret;
+      expect(logged(file).snapshot.training?.next).toBeUndefined();
+    });
+
+    it('a follower that does not follow', () => {
+      const file = clone();
+      file.training.next.plan.request.startDate = secret;
+      expect(logged(file).snapshot.training?.next).toBeUndefined();
+    });
+
+    it('a lined-up request', () => {
+      const file = clone();
+      file.training.linedUp = { ...file.training.linedUp, kind: secret };
+      expect(logged(file).snapshot.training?.linedUp).toBeUndefined();
+    });
+
+    it('a fitness entry', () => {
+      const file = clone();
+      file.fitness[0].vdot = secret;
+      expect(logged(file).snapshot.fitness).toEqual([]);
+    });
+
+    it('a heart-rate setting', () => {
+      const file = clone();
+      file.settings.heartRate = { maxHr: secret };
+      expect([...logged(file).lost]).toEqual(['heartRate']);
+    });
+  });
+
+  it('does not take the name of an inherited property for a kind of gap', () => {
+    const file = clone();
+    file.missing = [{ kind: 'toString' }, { kind: 'constructor' }, { kind: '__proto__' }];
+    const result = readFile(file);
+    expect(result.lost.size).toBe(0);
+    expect(result.incomplete).toBe(true);
+  });
+
+  it.each([
+    ['unit', ['mi']],
+    ['unit', { toString: 'x' }],
+    ['theme', ['dark']],
+    ['theme', { toString: 'x' }],
+  ])('loses the %s setting when it is %j and not text', (kind, value) => {
+    const file = clone();
+    file.settings[kind] = value;
+    const result = readFile(file);
+    expect([...result.lost]).toEqual([kind]);
+    expect(counts(result)).toEqual([kind]);
+  });
+
+  it('counts the history entries beyond the cap as lost', () => {
+    const file = clone();
+    const entry = file.training.history[0];
+    file.training.history = Array.from({ length: 23 }, (_, i) => ({ ...entry, id: `h${i}` }));
+    file.pastPlans[2].history = Array.from({ length: 21 }, (_, i) => ({ ...entry, id: `p${i}` }));
+    const result = readFile(file);
+    expect(result.snapshot.training?.history).toHaveLength(20);
+    expect(counts(result)).toEqual(['historyx3', 'history:plan-race-1x1']);
+    expect(result.lost.has('history')).toBe(true);
   });
 });

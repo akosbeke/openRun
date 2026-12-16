@@ -1,6 +1,13 @@
-import { cutPlanAt, readableLog } from '@openrun/engine';
+import { cutPlanAt } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
-import { checked, isPlan, isRaceResult, isRecord, usableHistory } from './planStore';
+import {
+  describeError,
+  isPlan,
+  isRaceResult,
+  isRecord,
+  readChecked,
+  usableHistory,
+} from './planStore';
 import type { HistoryEntry, PlanStorage } from './planStore';
 import { isInstant, isValidIsoDate } from './dates';
 
@@ -31,7 +38,7 @@ function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
     console.warn('Ignoring the saved archive list: not a list of ids');
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    console.warn(`Ignoring the saved archive list: ${e.message}`);
+    console.warn(`Ignoring the saved archive list: ${describeError(e)}`);
   }
   return undefined;
 }
@@ -42,7 +49,7 @@ function parseWhole(json: string): ArchivedPlan | string {
   try {
     parsed = JSON.parse(json);
   } catch (e) {
-    if (e instanceof SyntaxError) return `not valid JSON: ${e.message}`;
+    if (e instanceof SyntaxError) return describeError(e);
     throw e;
   }
   if (
@@ -58,9 +65,9 @@ function parseWhole(json: string): ArchivedPlan | string {
   ) {
     return 'not an archived plan';
   }
-  const { plan } = readableLog(parsed.plan);
-  const result = checked(plan);
-  if (!result.ok) return result.message;
+  const read = readChecked(parsed.plan);
+  if (!read.ok) return read.where;
+  const { plan } = read;
   const end = parsed.end;
   const entry: ArchivedPlan = {
     id: parsed.id,
