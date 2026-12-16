@@ -2706,7 +2706,8 @@ describe('App Health history', () => {
     localStorage.setItem(OFF_KEY, '1');
     render(<App />);
     expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
-    expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
+    // Called by an effect, which can run after the heading shows
+    await waitFor(() => expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false }));
     expect(importPass).not.toHaveBeenCalled();
   });
 });
