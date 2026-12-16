@@ -5,9 +5,10 @@ import { localToday } from './dates';
 const untilMidnight = (now: Date) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 
-// Today, also once midnight has passed with the app open or away
+// Today, also once midnight has passed with the app open or away. Every render reads the clock; the
+// state only makes one happen
 export function useToday(): IsoDate {
-  const [today, setToday] = useState(() => localToday(new Date()));
+  const [, setToday] = useState(() => localToday(new Date()));
   useEffect(() => {
     let timer: number;
     const refresh = () => {
@@ -26,5 +27,5 @@ export function useToday(): IsoDate {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
-  return today;
+  return localToday(new Date());
 }

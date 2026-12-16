@@ -32,6 +32,13 @@ describe('useToday', () => {
     expect(result.current).toBe('2026-12-15');
   });
 
+  it('is the new day at any render, also when the timer is late', () => {
+    const { result, rerender } = renderHook(useToday);
+    vi.setSystemTime(new Date('2026-12-14T08:00:00'));
+    rerender();
+    expect(result.current).toBe('2026-12-14');
+  });
+
   it('leaves no timer behind', () => {
     const { unmount } = renderHook(useToday);
     unmount();

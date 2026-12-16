@@ -2976,7 +2976,6 @@ describe('App units', () => {
     ]);
     expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
     vi.setSystemTime(new Date('2026-11-25T12:00:00'));
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await open(`#/workout/${cruise.id}?date=2026-11-25`);
     fireEvent.click(await screen.findByRole('button', { name: 'Add your treadmill speeds' }));
     expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);
