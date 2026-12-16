@@ -1,6 +1,6 @@
 import { distanceMetres, fitnessBasis } from '@openrun/engine';
-import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
-import { formatDate, formatKm } from './format';
+import type { DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
+import { formatDate, formatDistance } from './format';
 
 const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
   [distanceMetres('5k'), '5K'],
@@ -9,10 +9,10 @@ const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
   [distanceMetres('marathon'), 'marathon'],
 ];
 
-export const distanceName = (metres: number): string =>
-  DISTANCE_NAMES.find(([m]) => Math.abs(m - metres) < 50)?.[1] ?? formatKm(metres);
+export const distanceName = (metres: number, unit: DistanceUnit): string =>
+  DISTANCE_NAMES.find(([m]) => Math.abs(m - metres) < 50)?.[1] ?? formatDistance(metres, unit);
 
-function sourceLine(plan: Plan, result: RaceResult | undefined): string {
+function sourceLine(plan: Plan, result: RaceResult | undefined, unit: DistanceUnit): string {
   if (plan.profile.vdotEstimated || !result) return 'from your level';
   const date = formatDate(result.date, 'short');
   if (result.source === 'timeTrial') return `from your time trial, ${date}`;
@@ -22,15 +22,15 @@ function sourceLine(plan: Plan, result: RaceResult | undefined): string {
       .flatMap((w) => w.sessions)
       .find((s) => s.kind === 'tuneUp' && s.date === result.date);
     const name = tuneUp?.kind === 'tuneUp' && tuneUp.name ? tuneUp.name : '';
-    return `from your ${name || distanceName(result.distanceM)}, ${date}`;
+    return `from your ${name || distanceName(result.distanceM, unit)}, ${date}`;
   }
-  return `from the ${distanceName(result.distanceM)} time you entered, ${date}`;
+  return `from the ${distanceName(result.distanceM, unit)} time you entered, ${date}`;
 }
 
 // Says where "Fitness today" comes from, and whether a coming time trial will check it
-export function fitnessSourceLines(plan: Plan, today: IsoDate): string[] {
+export function fitnessSourceLines(plan: Plan, today: IsoDate, unit: DistanceUnit): string[] {
   const result = fitnessBasis(plan.request);
-  const first = sourceLine(plan, result);
+  const first = sourceLine(plan, result, unit);
   if (result?.source) return [first];
   const trial = plan.weeks
     .flatMap((w) => w.sessions)

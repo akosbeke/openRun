@@ -2,9 +2,11 @@ import type { RunSession, Step } from '@openrun/engine';
 import { formatStepGoal, splitMeasure } from '../lib/format';
 import { EFFORT_NAMES, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';
 
 function StepRow({ step, mode }: { step: Step; mode: Mode }) {
+  const unit = useUnit();
   const { effort } = step.target;
   return (
     <li className="step">
@@ -17,10 +19,10 @@ function StepRow({ step, mode }: { step: Step; mode: Mode }) {
       <span className="step-name">
         {stepName(step, mode)}{' '}
         <span className="step-goal">
-          <Measure parts={splitMeasure(formatStepGoal(step.goal)).parts} />
+          <Measure parts={splitMeasure(formatStepGoal(step.goal, unit)).parts} />
         </span>
       </span>
-      <span className="step-target">{stepTarget(step, mode)}</span>
+      <span className="step-target">{stepTarget(step, mode, unit)}</span>
     </li>
   );
 }

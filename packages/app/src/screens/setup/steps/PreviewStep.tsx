@@ -6,21 +6,23 @@ import {
   PlanTooShortError,
   explain,
   generatePlan,
+  metresPer,
 } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import type { DistanceUnit, Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { planRange, raceSession } from '../../../lib/dates';
-import { formatDate, formatKm } from '../../../lib/format';
+import { formatDate, formatDistance, formatRaceDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
 import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
-import { invalidMessage } from '../../../lib/setup/errors';
+import { goalPaceMessage, invalidMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
 import { KIND_NAMES, raceTitle } from '../../../lib/session';
+import { useUnit } from '../../../lib/unit';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
@@ -40,13 +42,14 @@ const FIX_NAMES: Record<AnswerStep, string> = {
 };
 
 // fixedStart: the plan starts after the current one, so only the race date can make it fit
-function generate(draft: SetupDraft, fixedStart: boolean): Preview {
+function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): Preview {
   const request = draftToRequest(draft);
   try {
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {
-      return { ok: false, message: invalidMessage(e), step: stepForField(e.field, request.kind) };
+      const message = e.field === 'race.goalTimeS' ? goalPaceMessage(unit) : invalidMessage(e);
+      return { ok: false, message, step: stepForField(e.field, request.kind) };
     }
     if (fixedStart && e instanceof PlanTooShortError) {
       const message = 'This race is too soon to fit after your current plan. Pick a later race.';
@@ -70,20 +73,21 @@ function generate(draft: SetupDraft, fixedStart: boolean): Preview {
   }
 }
 
-function planName(plan: Plan): string {
+function planName(plan: Plan, unit: DistanceUnit): string {
   const race = raceSession(plan);
   if (plan.request.kind !== 'race') return KIND_NAMES[plan.request.kind];
   if (!race) throw new Error('Race plan has no race session');
-  return raceTitle(plan, `${formatKm(race.distanceM)} race`);
+  return raceTitle(plan, `${formatRaceDistance(race.distanceM, unit)} race`);
 }
 
-function summary(plan: Plan): string {
+function summary(plan: Plan, unit: DistanceUnit): string {
   const { start, end } = planRange(plan);
   const last = raceSession(plan)?.date ?? end;
   const length = plan.openEnded ? 'open-ended' : `${plan.weeks.length} weeks`;
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   const metres = plan.weeks.reduce((sum, w) => sum + (w.plannedDistanceM ?? 0), 0);
-  const total = byDistance ? [formatKm(Math.round(metres / 1000) * 1000)] : [];
+  const unitM = metresPer(unit);
+  const total = byDistance ? [formatDistance(Math.round(metres / unitM) * unitM, unit)] : [];
   return [`${formatDate(start, 'short')} – ${formatDate(last, 'short')}`, length, ...total].join(
     ' · ',
   );
@@ -97,8 +101,9 @@ export const PreviewStep: FC<{
   fixedStart: boolean;
   onCreate: (loaded: Loaded) => void;
 }> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
-  const preview = useMemo(() => generate(draft, fixedStart), [draft, fixedStart]);
-  const facts = useMemo(() => builtFrom(draft), [draft]);
+  const unit = useUnit();
+  const preview = useMemo(() => generate(draft, fixedStart, unit), [draft, fixedStart, unit]);
+  const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
   const [confirming, setConfirming] = useState(false);
 
   const create = () => {
@@ -122,17 +127,17 @@ export const PreviewStep: FC<{
   return (
     <SetupFrame
       {...frame}
-      title={preview.ok ? planName(preview.plan) : frame.title}
+      title={preview.ok ? planName(preview.plan, unit) : frame.title}
       footer={footer}
     >
       {preview.ok ? (
         <>
-          <p className="setup-summary">{summary(preview.plan)}</p>
+          <p className="setup-summary">{summary(preview.plan, unit)}</p>
           <PlanTimeline plan={preview.plan} current={undefined} onWeek={() => undefined} />
           {preview.plan.warnings.length > 0 && (
             <ul className="setup-warnings" aria-label="Warnings">
               {preview.plan.warnings.map((w, i) => (
-                <li key={i}>{explain(w, 'km')}</li>
+                <li key={i}>{explain(w, unit)}</li>
               ))}
             </ul>
           )}

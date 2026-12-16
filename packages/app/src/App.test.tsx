@@ -1351,7 +1351,9 @@ describe('App', () => {
     act(() => {
       window.location.hash = `#/today?date=${run.date}`;
     });
-    expect(await screen.findByRole('heading', { level: 1, name: headline(run) })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: headline(run, 'km') }),
+    ).toBeTruthy();
   });
 
   it('the goal card shows only on a fallback base and stays dismissed', async () => {

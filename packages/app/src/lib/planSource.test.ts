@@ -36,24 +36,25 @@ describe('FIXTURES', () => {
 
 describe('describeRequest', () => {
   it('describes a race request with distance, date and level', () => {
-    expect(describeRequest(fixture('benchmark').request)).toBe(
+    expect(describeRequest(fixture('benchmark').request, 'km')).toBe(
       'Race · 10K · 24 Jan 2027 · level 4',
     );
   });
 
-  it('labels a custom distance in km', () => {
+  it('labels a custom distance in the unit', () => {
     const r = fixture('benchmark').request;
     if (r.kind !== 'race') throw new Error('expected race');
     const custom: PlanRequest = { ...r, race: { ...r.race, distance: { customM: 15000 } } };
-    expect(describeRequest(custom)).toBe('Race · 15 km · 24 Jan 2027 · level 4');
+    expect(describeRequest(custom, 'km')).toBe('Race · 15 km · 24 Jan 2027 · level 4');
+    expect(describeRequest(custom, 'mi')).toBe('Race · 9.3 mi · 24 Jan 2027 · level 4');
   });
 
   it('describes open-ended base, run/walk and recovery', () => {
-    expect(describeRequest(fixture('baseOpenEnded').request)).toMatch(
+    expect(describeRequest(fixture('baseOpenEnded').request, 'km')).toMatch(
       /^Base · open-ended · level \d$/,
     );
-    expect(describeRequest(fixture('runWalkFirstTimer').request)).toBe('Run/walk · level 1');
-    expect(describeRequest(fixture('recoveryAfterMarathon').request)).toMatch(
+    expect(describeRequest(fixture('runWalkFirstTimer').request, 'km')).toBe('Run/walk · level 1');
+    expect(describeRequest(fixture('recoveryAfterMarathon').request, 'km')).toMatch(
       /^Recovery · after marathon · level \d$/,
     );
   });
@@ -61,9 +62,9 @@ describe('describeRequest', () => {
   it('describes a base request with a week count', () => {
     const r = fixture('baseOpenEnded').request;
     if (r.kind !== 'base') throw new Error('expected base');
-    expect(describeRequest({ ...r, base: { ceilingKm: r.base.ceilingKm, weeks: 8 } })).toMatch(
-      /^Base · 8 weeks · level \d$/,
-    );
+    expect(
+      describeRequest({ ...r, base: { ceilingKm: r.base.ceilingKm, weeks: 8 } }, 'km'),
+    ).toMatch(/^Base · 8 weeks · level \d$/);
   });
 });
 

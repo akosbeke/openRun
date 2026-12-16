@@ -3,6 +3,7 @@ import { logFor, logSession, pacedReps } from '@openrun/engine';
 import type { Plan, RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
+import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
 
@@ -434,5 +435,19 @@ describe('LogSheet', () => {
     save(dialog);
     const [plan] = onSave.mock.calls[0] ?? [];
     expect(plan && logFor(plan, CRUISE)).not.toHaveProperty('runId');
+  });
+
+  it('names the reps in miles', () => {
+    renderInMiles(
+      <LogSheet
+        plan={benchmark}
+        run={run(CRUISE)}
+        today={TODAY}
+        initialWhere="treadmill"
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('1000 m')).toHaveLength(3);
   });
 });

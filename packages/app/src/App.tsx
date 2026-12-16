@@ -15,6 +15,7 @@ import {
   withRepKph,
 } from '@openrun/engine';
 import type {
+  DistanceUnit,
   FitnessEntry,
   HrSetting,
   IsoDate,
@@ -80,6 +81,7 @@ import {
   trackStore,
   writeStorage,
 } from './lib/storage';
+import { UnitContext } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
@@ -110,6 +112,8 @@ const LOG_UNSAVED_NOTICE =
   "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
 const RESULT_UNARCHIVED_NOTICE =
   "Your result is saved on your plan but couldn't be added to Past plans.";
+// No control changes it yet
+const UNIT: DistanceUnit = 'km';
 // The plan id of the follower in a past workout route
 const NEXT = 'next';
 
@@ -497,17 +501,19 @@ export function App() {
 
   if (loadedPlan === undefined) {
     return (
-      <main className="shell">
-        {route.name === 'plans' && <Picker onSelect={selectRequest} />}
-        {route.name === 'setup' && (
-          <SetupRoute
-            step={route.step}
-            hasPlan={false}
-            onCreate={selectRequest}
-            notice={initial.invalid ? INVALID_NOTICE : undefined}
-          />
-        )}
-      </main>
+      <UnitContext.Provider value={UNIT}>
+        <main className="shell">
+          {route.name === 'plans' && <Picker onSelect={selectRequest} />}
+          {route.name === 'setup' && (
+            <SetupRoute
+              step={route.step}
+              hasPlan={false}
+              onCreate={selectRequest}
+              notice={initial.invalid ? INVALID_NOTICE : undefined}
+            />
+          )}
+        </main>
+      </UnitContext.Provider>
     );
   }
 
@@ -640,7 +646,9 @@ export function App() {
   ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | string => {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
-      return next ? { plan: next, title: planName(next.request) } : 'No plan follows this one yet.';
+      return next
+        ? { plan: next, title: planName(next.request, UNIT) }
+        : 'No plan follows this one yet.';
     }
     const loaded = loadArchived(readStorage, id);
     if (loaded.kind === 'missing') return 'This plan is not in Past plans.';
@@ -648,7 +656,7 @@ export function App() {
     const { entry } = loaded;
     return {
       plan: entry.plan,
-      title: planName(entry.plan.request),
+      title: planName(entry.plan.request, UNIT),
       outcome: entry.outcome,
       ...(entry.end !== undefined && { end: entry.end }),
     };
@@ -672,7 +680,7 @@ export function App() {
   };
 
   return (
-    <>
+    <UnitContext.Provider value={UNIT}>
       <main className="shell">
         {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
@@ -908,6 +916,6 @@ export function App() {
       {goalTimeOpen && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />
       )}
-    </>
+    </UnitContext.Provider>
   );
 }

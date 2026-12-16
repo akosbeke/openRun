@@ -1,17 +1,39 @@
 import type { FC } from 'react';
-import type { Level } from '@openrun/engine';
+import type { DistanceUnit, Level } from '@openrun/engine';
+import { useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
-const LEVELS: readonly { level: Level; label: string; detail: string }[] = [
-  { level: 1, label: 'New', detail: 'Just starting, or running under 15 km a week.' },
+const LEVELS: readonly {
+  level: Level;
+  label: string;
+  detail: string | Record<DistanceUnit, string>;
+}[] = [
+  {
+    level: 1,
+    label: 'New',
+    detail: {
+      km: 'Just starting, or running under 15 km a week.',
+      mi: 'Just starting, or running under 10 miles a week.',
+    },
+  },
   { level: 2, label: 'Returning', detail: 'You have run before and are building back up.' },
-  { level: 3, label: 'Regular', detail: 'You run most weeks and can do 5 km comfortably.' },
+  {
+    level: 3,
+    label: 'Regular',
+    detail: {
+      km: 'You run most weeks and can do 5 km comfortably.',
+      mi: 'You run most weeks and can do 3 miles comfortably.',
+    },
+  },
   {
     level: 4,
     label: 'Advanced',
-    detail: 'You regularly run 10 km+ and do some structured sessions.',
+    detail: {
+      km: 'You regularly run 10 km+ and do some structured sessions.',
+      mi: 'You regularly run 6 miles+ and do some structured sessions.',
+    },
   },
   {
     level: 5,
@@ -21,6 +43,7 @@ const LEVELS: readonly { level: Level; label: string; detail: string }[] = [
 ];
 
 export const YouStep: FC<StepProps> = ({ draft, update }) => {
+  const unit = useUnit();
   const you = draft.you ?? {};
   const set = <K extends keyof typeof you>(key: K, value: (typeof you)[K] | undefined) =>
     update({ you: setAnswer(you, key, value) });
@@ -37,7 +60,7 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
             key={level}
             variant="line"
             label={label}
-            detail={detail}
+            detail={typeof detail === 'string' ? detail : detail[unit]}
             selected={you.level === level}
             onSelect={() => setBasis('level', level)}
           />

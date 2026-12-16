@@ -1,4 +1,5 @@
 import { EngineError, InvalidRequestError, PlanInvariantError } from '@openrun/engine';
+import type { DistanceUnit } from '@openrun/engine';
 
 // Subjects for the request fields an answered draft can still get wrong; others fall back to the field's last name
 // A plan invariant broken by the engine's own output is a bug, not something the runner can fix
@@ -16,6 +17,12 @@ const SUBJECTS: Record<string, string> = {
   'entry.date': 'the run date',
   'entry.repKph': 'rep speed',
 };
+
+// The engine's goal pace range, 2:30 to 15:00 per km, rounded inwards in miles
+export const goalPaceMessage = (unit: DistanceUnit): string =>
+  unit === 'mi'
+    ? 'Goal time must give a pace from 4:02 to 24:08 per mile.'
+    : 'Goal time must give a pace from 2:30 to 15:00 per km.';
 
 const words = (id: string) =>
   id

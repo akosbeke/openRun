@@ -1,5 +1,6 @@
 import type { StrengthItem, StrengthSession } from '@openrun/engine';
 import { strengthItemText, whyTexts } from '../lib/session';
+import { useUnit } from '../lib/unit';
 
 export function StrengthBlock({
   session,
@@ -8,12 +9,13 @@ export function StrengthBlock({
   session: StrengthSession;
   items: readonly StrengthItem[];
 }) {
+  const unit = useUnit();
   return (
     <section>
       <p className="label">
         Strength · {session.type} · {session.intensity} · {session.minutes} min
       </p>
-      {whyTexts(session).map((text) => (
+      {whyTexts(session, unit).map((text) => (
         <p key={text} className="body">
           {text}
         </p>

@@ -10,6 +10,7 @@ import {
 import type { IsoDate, Plan, RunSession, SessionLog, SkipReason } from '@openrun/engine';
 import { formatDate, formatStepGoal } from '../lib/format';
 import { invalidMessage } from '../lib/setup/errors';
+import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 
 type Where = NonNullable<SessionLog['where']>;
@@ -63,6 +64,7 @@ export const LogSheet: FC<{
   onSave: (plan: Plan) => void;
   onClose: () => void;
 }> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
+  const unit = useUnit();
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
   const reps = pacedReps(run, 'km');
@@ -152,7 +154,7 @@ export const LogSheet: FC<{
                 edit(() => setRepKph(repKph.map((v, j) => (j === i ? step(v, tenths) : v))));
               return (
                 <li key={i} className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
-                  <span className="log-rep-goal">{formatStepGoal(rep.goal)}</span>
+                  <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
                   <button
                     type="button"
                     className="log-step"

@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '@openrun/engine';
 import { builtFrom } from './builtFrom';
 import type { SetupDraft } from './draft';
 
@@ -26,11 +27,12 @@ const race: SetupDraft = {
   style: { volume: 'progressive', difficulty: 'challenging' },
 };
 
-const text = (d: SetupDraft, step: string) => builtFrom(d).find((s) => s.step === step)?.text;
+const text = (d: SetupDraft, step: string, unit: DistanceUnit = 'km') =>
+  builtFrom(d, unit).find((s) => s.step === step)?.text;
 
 describe('builtFrom', () => {
   it('writes one sentence per answered step of a race plan, in path order', () => {
-    expect(builtFrom(race)).toEqual([
+    expect(builtFrom(race, 'km')).toEqual([
       { step: 'race', text: '10K on Sun 24 Jan, flat course.' },
       { step: 'you', text: 'Level 4, age 35, no injuries in the last year.' },
       { step: 'week', text: '4 runs a week on Mon, Tue, Thu, Sat, long run on Mon.' },
@@ -59,7 +61,7 @@ describe('builtFrom', () => {
 
   it('describes a base plan and its length', () => {
     const d: SetupDraft = { ...race, kind: 'base', base: { ceilingKm: 40, weeks: 12 } };
-    expect(builtFrom(d)[0]).toEqual({
+    expect(builtFrom(d, 'km')[0]).toEqual({
       step: 'base',
       text: 'Base building up to 40 km a week, for 12 weeks.',
     });
@@ -74,7 +76,7 @@ describe('builtFrom', () => {
       kind: 'recovery',
       recovery: { distance: 'half', date: '2026-11-15' },
     };
-    expect(builtFrom(d)[0]).toEqual({
+    expect(builtFrom(d, 'km')[0]).toEqual({
       step: 'recovery',
       text: 'Recovering from a half marathon on Sun 15 Nov.',
     });
@@ -82,7 +84,7 @@ describe('builtFrom', () => {
 
   it('describes run/walk without a fitness sentence', () => {
     const d: SetupDraft = { ...race, kind: 'runWalk', runWalk: { minutes: 5 } };
-    expect(builtFrom(d).map((s) => s.step)).toEqual([
+    expect(builtFrom(d, 'km').map((s) => s.step)).toEqual([
       'you',
       'week',
       'runWalk',
@@ -153,6 +155,33 @@ describe('builtFrom', () => {
   it('names no equipment as no equipment', () => {
     const strength = { ...race.strength, equipment: 'none' } as const;
     expect(text({ ...race, strength }, 'strength')).toContain(', no equipment, ');
+  });
+
+  it('gives distances in miles, as typed', () => {
+    const inMiles: SetupDraft = {
+      ...race,
+      race: { date: '2027-01-24', distance: { customM: 15000 }, elevation: 'flat' },
+      fitness: {
+        result: { distanceM: 8000, timeS: 3000, date: '2026-11-15' },
+        weeklyVolumeKm: 32.18688,
+        longestRunKm: 12.07008,
+      },
+    };
+    expect(text(inMiles, 'race', 'mi')).toBe('9.3 mi on Sun 24 Jan, flat course.');
+    expect(text(inMiles, 'fitness', 'mi')).toBe(
+      '5 mi in 50:00 on 15 Nov, 20 mi a week, longest run 7.5 mi.',
+    );
+    const base: SetupDraft = {
+      ...race,
+      kind: 'base',
+      base: { ceilingKm: 40.2336, weeks: 'open' },
+    };
+    expect(text(base, 'base', 'mi')).toBe('Base building up to 25 mi a week, open-ended.');
+  });
+
+  it('keeps race names in miles', () => {
+    expect(text(race, 'race', 'mi')).toBe('10K on Sun 24 Jan, flat course.');
+    expect(text(race, 'fitness', 'mi')).toContain('10K in 52:00');
   });
 
   it('says when strength is off', () => {

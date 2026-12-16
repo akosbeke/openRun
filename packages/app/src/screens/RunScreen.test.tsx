@@ -4,6 +4,7 @@ import type { Plan, ResolvedZones, RunRecord, RunSession } from '@openrun/engine
 import { vi } from 'vitest';
 import { toHash } from '../lib/route';
 import runFixture from '../test/fixtures/run.json';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { RunRoute, RunScreen } from './RunScreen';
 import type { TrackState } from '../lib/useRunTrack';
@@ -335,5 +336,43 @@ describe('RunScreen', () => {
     show({ ...tempo, source: { bundleId: 'com.runna.app', app: 'Runna' } });
     const source = screen.getByText('Source').closest('dl');
     expect(source?.querySelector('dd')?.textContent).toBe('Runna');
+  });
+
+  it('shows distance, pace and splits in miles', () => {
+    renderInMiles(
+      <RunScreen
+        run={summarize(tempo)}
+        track={{ kind: 'ready', track: tempo.track }}
+        zones={ZONES}
+        date={DATE}
+        back={ACTIVITY}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(stat('Distance')).toBe('Distance3.11 mi');
+    expect(stat('Avg pace')).toBe('Avg pace8:51 /mi');
+    const rows = within(region('Splits')).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(unitSplits(tempo.track, 'mi').length);
+    expect(within(region('Splits')).getByRole('columnheader', { name: 'Mile' })).toBeTruthy();
+    expectNoKm();
+  });
+
+  it('shows rep paces and their range per mile', () => {
+    const { planned } = tempo;
+    if (!planned) throw new Error('fixture has a snapshot');
+    const reps = [{ band: { minKph: 11.4, maxKph: 12 }, kph: 12 }];
+    renderInMiles(
+      <RunScreen
+        run={summarize({ ...tempo, planned: { ...planned, reps } })}
+        track={{ kind: 'loading' }}
+        zones={ZONES}
+        date={DATE}
+        back={ACTIVITY}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(within(region('Plan vs actual')).getAllByRole('row')[1]?.textContent).toBe(
+      'Rep 18:038:03–8:28✓ in range',
+    );
   });
 });

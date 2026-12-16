@@ -3,6 +3,7 @@ import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
 import { formatRaceTime } from '../lib/format';
 import { longestText, recordDate, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useUnit } from '../lib/unit';
 
 const SHOWN_DISTANCES_M = [5000, 10000];
 const NONE = '–';
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => {
+  const unit = useUnit();
   const rows = [
     ...SHOWN_DISTANCES_M.map((distanceM) => {
       const best = records.distances.find((d) => d.distanceM === distanceM)?.best;
@@ -26,7 +28,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
     }),
     {
       name: 'Longest run',
-      value: records.longest ? longestText(records.longest.distanceM) : NONE,
+      value: records.longest ? longestText(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },
   ];

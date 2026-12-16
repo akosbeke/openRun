@@ -5,10 +5,11 @@ import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import type { ArchivedPlan } from '../lib/archiveStore';
-import { formatKm, formatRaceRange, formatRaceTime } from '../lib/format';
+import { formatDistance, formatRaceRange, formatRaceTime } from '../lib/format';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, raceChain, withTuneUp } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
@@ -524,7 +525,7 @@ describe('PlanScreen chain', () => {
     expect(completed?.textContent).toContain('10 km race');
     expect(completed?.textContent).toContain('23 Nov–24 Jan');
     expect(completed?.textContent).toContain('Completed');
-    expect(completed?.textContent).toContain(`19 km of ${formatKm(plannedM)}`);
+    expect(completed?.textContent).toContain(`19 km of ${formatDistance(plannedM, 'km')}`);
     expect(completed?.textContent).toContain(formatRaceTime(2980));
   });
 
@@ -598,5 +599,46 @@ describe('PlanScreen chain', () => {
       toHash({ name: 'pastWorkout', plan: 'a1', id: first.id }, '2027-03-01'),
     );
     expect(screen.queryByRole('link', { name: /^Fitness today/ })).toBeNull();
+  });
+});
+
+describe('PlanScreen in miles', () => {
+  it('shows weeks, sessions, pace zones, warnings and past plans in miles', () => {
+    const warned: Plan = {
+      ...benchmark,
+      warnings: [
+        { code: 'START_VOLUME_RAISED', params: { fromKm: 16.09344, toKm: 32.18688, stated: true } },
+      ],
+    };
+    const past: ArchivedPlan = {
+      id: 'a1',
+      plan: benchmark,
+      history: [],
+      outcome: 'completed',
+      archivedAt: '2027-01-25T10:00:00.000Z',
+    };
+    renderInMiles(
+      <PlanScreen
+        plan={warned}
+        date="2027-01-10"
+        today="2027-01-10"
+        history={[]}
+        onNewPlan={vi.fn()}
+        onUndo={vi.fn()}
+        propose={vi.fn()}
+        chain={{}}
+        archive={{ entries: [past], dropped: 0, indexReadable: true }}
+        onLineUp={vi.fn()}
+        onRemoveLined={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
+    expect(weekHeadings()[1]?.textContent).toMatch(/ · \d+(\.\d)? mi · /);
+    const zones = within(screen.getByRole('table', { name: 'Pace zones' }));
+    expect(zones.getAllByRole('cell').every((c) => c.textContent?.endsWith(' /mi'))).toBe(true);
+    expect(screen.getByText(/starts at about 20 mi a week/)).toBeTruthy();
+    const link = within(screen.getByRole('region', { name: 'Past plans' })).getByRole('link');
+    expect(link.textContent).toMatch(/^10K race.* · 0 mi of \d+(\.\d)? mi$/);
+    expectNoKm();
   });
 });

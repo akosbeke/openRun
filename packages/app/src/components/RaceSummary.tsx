@@ -1,7 +1,8 @@
 import type { IsoDate, Plan, RaceSession, TuneUpSession } from '@openrun/engine';
-import { formatKm, formatRaceRange, formatRaceTime } from '../lib/format';
+import { formatDistance, formatRaceDistance, formatRaceRange, formatRaceTime } from '../lib/format';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { raceTitle, tuneUpTarget } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import { StatBlock } from './StatBlock';
 
 export function RaceFigures({
@@ -15,6 +16,7 @@ export function RaceFigures({
   today: IsoDate;
   fitnessHref?: string;
 }) {
+  const unit = useUnit();
   return (
     <>
       {race.forecast && (
@@ -26,7 +28,7 @@ export function RaceFigures({
       <StatBlock
         label="Fitness today"
         value={formatRaceTime(race.targetTimeS)}
-        note={fitnessSourceLines(plan, today)}
+        note={fitnessSourceLines(plan, today, unit)}
         {...(fitnessHref !== undefined && { href: fitnessHref })}
       />
       {race.goalTimeS !== undefined && (
@@ -45,14 +47,15 @@ export function RaceSummary({
   race: RaceSession | TuneUpSession;
   today: IsoDate;
 }) {
-  const fallback = race.name || `${formatKm(race.distanceM)} race`;
+  const unit = useUnit();
+  const fallback = race.name || `${formatRaceDistance(race.distanceM, unit)} race`;
   const title = race.kind === 'race' ? raceTitle(plan, fallback) : fallback;
   return (
     <>
       {race.kind === 'tuneUp' && <p className="label">Tune-up</p>}
       <h1 className="display">{title}</h1>
       <div className={race.kind === 'race' ? 'stats stats-stacked' : 'stats'}>
-        <StatBlock label="Distance" value={formatKm(race.distanceM)} />
+        <StatBlock label="Distance" value={formatDistance(race.distanceM, unit)} />
         {race.kind === 'tuneUp' ? (
           <StatBlock label="Target" value={tuneUpTarget(race)} />
         ) : (

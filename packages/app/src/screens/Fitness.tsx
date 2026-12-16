@@ -13,6 +13,7 @@ import {
 } from '../lib/fitnessTrend';
 import { formatDate, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
+import { useUnit } from '../lib/unit';
 
 const PLOT_W = 300;
 const PLOT_H = 150;
@@ -63,6 +64,7 @@ export const Fitness: FC<{
   // The stored history was unreadable and was rebuilt from the plans
   rebuilt?: boolean;
 }> = ({ log, date, today, rebuilt = false }) => {
+  const unit = useUnit();
   const last = log[log.length - 1];
   const change = tenKChange(log);
   return (
@@ -105,7 +107,7 @@ export const Fitness: FC<{
                     <th scope="row">{formatDate(e.date, 'short')}</th>
                     <td>
                       <span className="fitness-cause">{causeTitle(e)}</span>
-                      <span className="fitness-note">{basisLine(e)}</span>
+                      <span className="fitness-note">{basisLine(e, unit)}</span>
                     </td>
                     <td className="fitness-estimate">{tenKEstimate(e)}</td>
                   </tr>

@@ -4,19 +4,17 @@ import { setGoalTime } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { formatTime, parseTime } from '../lib/setup/time';
+import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
-
-const FIELD_MESSAGES = {
-  goalTimeS: 'Goal time must give a pace from 2:30 to 15:00 per km.',
-};
 
 export const GoalTimeSheet: FC<{
   plan: Plan;
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, propose, onClose }) => {
+  const unit = useUnit();
   const current = plan.request.kind === 'race' ? plan.request.race.goalTimeS : undefined;
   const [text, setText] = useState(current === undefined ? '' : formatTime(current));
   const [error, setError] = useState<string>();
@@ -32,7 +30,7 @@ export const GoalTimeSheet: FC<{
       );
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, FIELD_MESSAGES));
+      setError(engineErrorMessage(e, { goalTimeS: goalPaceMessage(unit) }));
     }
   };
 

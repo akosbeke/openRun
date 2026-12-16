@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { expectNoKm } from '../../../test/miles';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -64,5 +65,17 @@ describe('YouStep', () => {
     });
     press('Yes');
     expect(draft().style).toBeUndefined();
+  });
+
+  it('describes the abilities in miles', () => {
+    renderStep('you', { kind: 'race' }, { unit: 'mi' });
+    for (const text of [
+      'Just starting, or running under 10 miles a week.',
+      'You run most weeks and can do 3 miles comfortably.',
+      'You regularly run 6 miles+ and do some structured sessions.',
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expectNoKm();
   });
 });

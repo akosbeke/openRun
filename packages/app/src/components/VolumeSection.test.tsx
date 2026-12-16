@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { shiftPeriod } from '@openrun/engine';
 import type { VolumeRun } from '@openrun/engine';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { VolumeSection } from './VolumeSection';
 import type { ProgressView } from './VolumeSection';
 
@@ -108,5 +109,24 @@ describe('VolumeSection', () => {
         .map((b) => b.textContent),
     ).toEqual(['W', 'M', 'Y', 'All']);
     expect(screen.getByText('December 2026').getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('shows distances in miles', () => {
+    renderInMiles(
+      <VolumeSection
+        runs={runs}
+        view={{ period: 'week', anchor: '2026-12-10' }}
+        today={today}
+        onView={vi.fn()}
+      />,
+    );
+    expect(stat('Distance')).toContain('21.3 mi');
+    expect(
+      screen.getByRole('img', {
+        name: 'Miles per day, 7–13 Dec: Monday 6.2, Wednesday 5, Thursday 5.2, Sunday 5',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('6.2')).toBeTruthy();
+    expectNoKm();
   });
 });

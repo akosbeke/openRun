@@ -1,4 +1,5 @@
-import type { IsoDate, SessionLog, SkipReason, StepGoal } from '@openrun/engine';
+import { MILE_M, distanceMetres, metresPer } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, SessionLog, SkipReason, StepGoal } from '@openrun/engine';
 
 interface PaceRange {
   fast: number;
@@ -12,37 +13,61 @@ function minSec(totalSeconds: number): string {
   return `${Math.floor(rounded / 60)}:${pad2(rounded % 60)}`;
 }
 
-function km(metres: number): string {
-  return String(Number((metres / 1000).toFixed(1)));
+const kmPer = (unit: DistanceUnit) => metresPer(unit) / 1000;
+
+export const paceUnit = (unit: DistanceUnit): '/km' | '/mi' => (unit === 'mi' ? '/mi' : '/km');
+
+export const speedUnit = (unit: DistanceUnit): 'km/h' | 'mph' => (unit === 'mi' ? 'mph' : 'km/h');
+
+export function formatPace(sPerKm: number, unit: DistanceUnit): string {
+  return minSec(sPerKm * kmPer(unit));
 }
 
-export const formatPace = minSec;
-
-export function formatPaceCeiling(sPerKm: number): string {
-  return `no faster than ${formatPace(sPerKm)} /km`;
+export function formatPaceCeiling(sPerKm: number, unit: DistanceUnit): string {
+  return `no faster than ${formatPace(sPerKm, unit)} ${paceUnit(unit)}`;
 }
 
-export function formatPaceRange(p: PaceRange): string {
-  return `${formatPace(p.fast)}–${formatPace(p.slow)} /km`;
+export function formatPaceRange(p: PaceRange, unit: DistanceUnit): string {
+  return `${formatPace(p.fast, unit)}–${formatPace(p.slow, unit)} ${paceUnit(unit)}`;
 }
 
-const speed = (sPerKm: number) => (3600 / sPerKm).toFixed(1);
-
-export function formatSpeed(sPerKm: number): string {
-  return `${speed(sPerKm)} km/h`;
+// A speed in km/h as a number in the unit, without its name
+export function speedNumber(kph: number, unit: DistanceUnit): string {
+  return (kph / kmPer(unit)).toFixed(1);
 }
 
-export function formatSpeedRange(p: PaceRange): string {
-  return `${speed(p.slow)}–${speed(p.fast)} km/h`;
+export function formatSpeed(sPerKm: number, unit: DistanceUnit): string {
+  return `${speedNumber(3600 / sPerKm, unit)} ${speedUnit(unit)}`;
 }
 
-export function formatKm(metres: number): string {
-  return `${km(metres)} km`;
+export function formatSpeedRange(p: PaceRange, unit: DistanceUnit): string {
+  return `${speedNumber(3600 / p.slow, unit)}–${formatSpeed(p.fast, unit)}`;
 }
 
-// A recorded run's distance, to the 10 m
-export function formatRunKm(metres: number): string {
-  return `${(metres / 1000).toFixed(2)} km`;
+// A distance as a number in the unit, with one decimal unless it is whole
+export function distanceNumber(metres: number, unit: DistanceUnit): string {
+  return String(Number((metres / metresPer(unit)).toFixed(1)));
+}
+
+export function formatDistance(metres: number, unit: DistanceUnit): string {
+  return `${distanceNumber(metres, unit)} ${unit}`;
+}
+
+// A recorded run's distance, with two decimals
+export function formatRunDistance(metres: number, unit: DistanceUnit): string {
+  return `${(metres / metresPer(unit)).toFixed(2)} ${unit}`;
+}
+
+const RACE_NAMES: ReadonlyMap<number, string> = new Map([
+  [distanceMetres('5k'), '5K'],
+  [distanceMetres('10k'), '10K'],
+  [distanceMetres('half'), 'Half marathon'],
+  [distanceMetres('marathon'), 'Marathon'],
+]);
+
+// A distance that names a race: miles runners know the standard ones by name
+export function formatRaceDistance(metres: number, unit: DistanceUnit): string {
+  return (unit === 'mi' ? RACE_NAMES.get(metres) : undefined) ?? formatDistance(metres, unit);
 }
 
 export function formatDuration(seconds: number): string {
@@ -56,12 +81,20 @@ export function formatAbout(seconds: number): string {
   return `about ${formatDuration(seconds)}`;
 }
 
-export function formatStepGoal(goal: StepGoal): string {
+const TIME_TRIAL_M = distanceMetres('5k');
+
+function formatStepDistance(goalM: number, unit: DistanceUnit): string {
+  const metres = Math.round(goalM);
+  if (unit === 'km') return metres < 1000 ? `${metres} m` : formatDistance(metres, unit);
+  // Track reps keep their metres, as "800 m" says more than "0.5 mi"
+  if (metres < MILE_M && metres % 100 === 0) return `${metres} m`;
+  return metres === TIME_TRIAL_M ? '5K' : formatDistance(goalM, unit);
+}
+
+export function formatStepGoal(goal: StepGoal, unit: DistanceUnit): string {
   switch (goal.type) {
-    case 'distance': {
-      const metres = Math.round(goal.metres);
-      return metres < 1000 ? `${metres} m` : formatKm(metres);
-    }
+    case 'distance':
+      return formatStepDistance(goal.metres, unit);
     case 'time': {
       const seconds = Math.round(goal.seconds);
       if (seconds < 120) return `${seconds} s`;
@@ -111,7 +144,8 @@ export function formatDate(
 
 export type MeasurePart = { text: string; num: boolean };
 
-const NUMBER = /^[\d:.–]+$/;
+// A race name such as 5K counts as a number
+const NUMBER = /^[\d:.–]+K?$/;
 
 // Splits a formatted value so numbers can be set in mono and units or qualifiers in text.
 export function splitMeasure(text: string): { prefix: string; parts: MeasurePart[] } {

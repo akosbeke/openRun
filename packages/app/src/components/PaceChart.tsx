@@ -1,5 +1,6 @@
 import type { PaceSession } from '@openrun/engine';
-import { formatDate } from '../lib/format';
+import { formatDate, speedNumber, speedUnit } from '../lib/format';
+import { useUnit } from '../lib/unit';
 
 export type Paced = PaceSession & { reps: NonNullable<PaceSession['reps']> };
 
@@ -24,10 +25,11 @@ function yOf(kph: number, minKph: number, maxKph: number): number {
   return PAD + Math.min(PLOT_H, Math.max(0, y));
 }
 
-const kph = (n: number) => n.toFixed(1);
 const effortLevel = (rpe: number) => Math.min(5, Math.max(1, Math.ceil(rpe / 2)));
 
 function Column({ session, x }: { session: Paced; x: number }) {
+  const unit = useUnit();
+  const speed = (kph: number) => speedNumber(kph, unit);
   const { fastestKph, slowestKph, bands } = session.reps;
   const minKph = Math.min(...bands.map((b) => b.minKph));
   const maxKph = Math.max(...bands.map((b) => b.maxKph));
@@ -37,8 +39,8 @@ function Column({ session, x }: { session: Paced; x: number }) {
   const effortText = effort === undefined ? 'no effort' : `effort ${effort}`;
   const date = formatDate(session.date, 'short');
   const speeds =
-    fastestKph === slowestKph ? kph(fastestKph) : `${kph(slowestKph)}–${kph(fastestKph)}`;
-  const label = `${date}, ${effortText}: ${speeds} km/h against ${kph(minKph)}–${kph(maxKph)} km/h`;
+    fastestKph === slowestKph ? speed(fastestKph) : `${speed(slowestKph)}–${speed(fastestKph)}`;
+  const label = `${date}, ${effortText}: ${speeds} ${speedUnit(unit)} against ${speed(minKph)}–${speed(maxKph)} ${speedUnit(unit)}`;
   const top = yOf(fastestKph, minKph, maxKph);
   const bottom = yOf(slowestKph, minKph, maxKph);
   return (

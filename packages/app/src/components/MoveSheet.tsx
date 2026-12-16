@@ -12,7 +12,7 @@ import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
-import { sessionRowText } from '../lib/session';
+import { sessionName } from '../lib/session';
 import { Sheet } from './Sheet';
 
 export const MoveSheet: FC<{
@@ -74,9 +74,7 @@ export const MoveSheet: FC<{
       </header>
       <ul className="adjust-options">
         {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
-          const names = week.sessions
-            .filter((s) => s.date === date)
-            .map((s) => sessionRowText(s).name);
+          const names = week.sessions.filter((s) => s.date === date).map(sessionName);
           return (
             <li key={date}>
               <button

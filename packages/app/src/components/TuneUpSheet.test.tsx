@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { PlanInvariantError, addTuneUp } from '@openrun/engine';
 import { vi } from 'vitest';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { TuneUpSheet } from './TuneUpSheet';
 
@@ -183,5 +184,31 @@ describe('TuneUpSheet', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
     type('Date', '2026-12-19');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('names a typed race and its limits in miles', () => {
+    renderInMiles(
+      <TuneUpSheet
+        plan={fixturePlans.benchmark}
+        today={TODAY}
+        propose={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    type('Date', '2026-12-19');
+    pick('Other');
+    type('Other distance in km', '0.5');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 0.3 mi');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Pick a distance of at least 0.7 mi, shorter than your race.',
+    );
+    pick('5K');
+    type('Goal time', '5:00');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+    );
+    expectNoKm();
   });
 });

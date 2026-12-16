@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { RECORD_DISTANCES_M, summarize } from '@openrun/engine';
 import type { PersonalRecords, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { Records } from './Records';
 
 const base = summarize(runFixture as RunRecord);
@@ -88,5 +89,14 @@ describe('Records', () => {
     const old = run('old', '2024-11-14', 10000);
     show({ distances: [{ distanceM: 10000, best: { timeS: 1571, run: old } }], longest: old });
     expect(screen.getAllByText('14 Nov 2024')).toHaveLength(2);
+  });
+
+  it('shows the longest run in miles and keeps the record names', () => {
+    renderInMiles(
+      <Records records={records} pending={false} date="2026-12-15" today="2026-12-15" />,
+    );
+    expect(screen.getByText('9.9 mi')).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: '10K' })).toBeTruthy();
+    expectNoKm();
   });
 });

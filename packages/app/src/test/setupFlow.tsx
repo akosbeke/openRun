@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft, SetupStep } from '../lib/setup/draft';
+import { UnitContext } from '../lib/unit';
 import { SetupFlow } from '../screens/setup/SetupFlow';
 import { applyPatch } from '../screens/setup/useSetupDraft';
 import type { DraftPatch } from '../screens/setup/useSetupDraft';
@@ -13,7 +14,11 @@ import type { DraftPatch } from '../screens/setup/useSetupDraft';
 export function renderStep(
   step: SetupStep,
   initial: Partial<SetupDraft> = {},
-  { confirmReplace = false, fixedStart }: { confirmReplace?: boolean; fixedStart?: IsoDate } = {},
+  {
+    confirmReplace = false,
+    fixedStart,
+    unit = 'km',
+  }: { confirmReplace?: boolean; fixedStart?: IsoDate; unit?: DistanceUnit } = {},
 ) {
   const clear = vi.fn();
   const onCreate = vi.fn<(loaded: Loaded) => boolean>(() => true);
@@ -34,7 +39,11 @@ export function renderStep(
       />
     );
   };
-  render(<Harness />);
+  render(
+    <UnitContext.Provider value={unit}>
+      <Harness />
+    </UnitContext.Provider>,
+  );
   return { clear, onCreate, draft: () => current };
 }
 

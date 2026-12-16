@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { generatePlan } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { vi } from 'vitest';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { GoalTimeSheet } from './GoalTimeSheet';
 
@@ -62,5 +63,17 @@ describe('GoalTimeSheet', () => {
     type('fast');
     expect(submit().disabled).toBe(true);
     expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
+  });
+
+  it('gives the pace range per mile in miles', () => {
+    renderInMiles(
+      <GoalTimeSheet plan={fixturePlans.benchmark} propose={vi.fn()} onClose={vi.fn()} />,
+    );
+    type('10:00');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+    );
+    expectNoKm();
   });
 });

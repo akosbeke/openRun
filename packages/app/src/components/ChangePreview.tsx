@@ -5,6 +5,7 @@ import type { IsoDate, PlanDiff, Profile, Proposal, Session } from '@openrun/eng
 import { weekOn } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { sessionBars, sessionRowText } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 import { WorkoutShape } from './WorkoutShape';
 
@@ -43,10 +44,11 @@ function Side({
   profile: Profile;
   side: 'before' | 'after';
 }) {
+  const unit = useUnit();
   if (sessions.length === 0) {
     return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
   }
-  const texts = sessions.map(sessionRowText);
+  const texts = sessions.map((s) => sessionRowText(s, unit));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) => (
@@ -80,6 +82,7 @@ export const ChangePreview: FC<{
   onCancel: () => void;
   onChangeGoalTime?: () => void;
 }> = ({ proposal, label, onApply, onCancel, onChangeGoalTime }) => {
+  const unit = useUnit();
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
@@ -118,7 +121,7 @@ export const ChangePreview: FC<{
         {proposal.warnings.length > 0 && (
           <div className="preview-warnings">
             {proposal.warnings.map((w, i) => (
-              <p key={i}>{explain(w, 'km')}</p>
+              <p key={i}>{explain(w, unit)}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (

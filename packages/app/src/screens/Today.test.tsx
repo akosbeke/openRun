@@ -15,6 +15,7 @@ import { formatRaceTime } from '../lib/format';
 import { headline, strengthItemText } from '../lib/session';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
 
@@ -141,7 +142,7 @@ describe('Today', () => {
     show('2026-11-27');
     const next = nextRunAfter(benchmark, '2026-11-27');
     if (!next) throw new Error('expected a next run');
-    const text = `Rest. Tomorrow: ${headline(next).slice(0, -1)}.`;
+    const text = `Rest. Tomorrow: ${headline(next, 'km').slice(0, -1)}.`;
     expect(text).toBe('Rest. Tomorrow: Structured fartlek, 6.1 km.');
     expect(screen.getByText(text)).toBeTruthy();
   });
@@ -530,5 +531,35 @@ describe('Today on an open-ended base with a follower', () => {
       />,
     );
     expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
+  });
+});
+
+describe('Today in miles', () => {
+  it('shows a run and the next run in miles', () => {
+    const today = (date: IsoDate) => (
+      <Today
+        plan={benchmark}
+        date={date}
+        today={date}
+        go={vi.fn()}
+        propose={vi.fn()}
+        update={vi.fn()}
+        watch={{ kind: 'idle' }}
+        onTurnOn={vi.fn()}
+        importSettled
+      />
+    );
+    const { rerender } = renderInMiles(today('2026-11-26'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, \d+(\.\d)? mi\.$/);
+    expect(screen.getByText(/\/mi$/)).toBeTruthy();
+    expectNoKm();
+    const rest = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .map((s) => addDays(s.date, 1))
+      .find((d) => sessionsOn(benchmark, d).length === 0 && nextRunAfter(benchmark, d));
+    if (rest === undefined) throw new Error('expected a rest day');
+    rerender(today(rest));
+    expect(screen.getByText(/^(Rest\. Tomorrow|Next): .* mi\.$/)).toBeTruthy();
+    expectNoKm();
   });
 });

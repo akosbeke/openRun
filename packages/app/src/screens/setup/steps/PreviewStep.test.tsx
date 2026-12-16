@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
 
 const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
@@ -66,7 +67,7 @@ describe('PreviewStep', () => {
     const list = screen.getByRole('list', { name: 'Built from' });
     const links = within(list).getAllByRole('link');
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
-      builtFrom(draft).map((s) => [s.text, `#/setup/${s.step}`]),
+      builtFrom(draft, 'km').map((s) => [s.text, `#/setup/${s.step}`]),
     );
   });
 
@@ -183,5 +184,28 @@ describe('PreviewStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     expect(onCreate).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it('shows the plan and the answers in miles', () => {
+    const fitness = { ...draft.fitness, weeklyVolumeKm: 32.18688, longestRunKm: 11 };
+    renderStep('preview', { ...draft, fitness }, { unit: 'mi' });
+    expect(screen.getByText(/ weeks · \d+ mi$/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /20 mi a week, longest run 6\.84 mi\.$/ }),
+    ).toBeTruthy();
+    expectNoKm();
+  });
+
+  it('names a race without a name by its distance in miles', () => {
+    renderStep('preview', draft, { unit: 'mi' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
+  });
+
+  it('gives the goal pace range per mile in miles', () => {
+    renderStep('preview', { ...draft, race: { ...draft.race, goalTimeS: 600 } }, { unit: 'mi' });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+    );
+    expectNoKm();
   });
 });

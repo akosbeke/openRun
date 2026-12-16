@@ -5,10 +5,11 @@ import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
 import {
   bucketLabel,
   formatHours,
-  formatVolumeKm,
+  formatVolume,
   periodTitle,
   volumeLabel,
 } from '../lib/progressText';
+import { useUnit } from '../lib/unit';
 
 export interface ProgressView {
   readonly period: VolumePeriod;
@@ -32,6 +33,7 @@ interface Props {
 }
 
 export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
+  const unit = useUnit();
   const { period, anchor } = view;
   const volume = useMemo(
     () => periodVolume(runs, period, anchor, today),
@@ -102,8 +104,8 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
         <div className="volume-stat">
           <div className="volume-stat-label">Distance</div>
           <div className="volume-stat-value">
-            {formatVolumeKm(volume.distanceM)}
-            <span className="volume-unit"> km</span>
+            {formatVolume(volume.distanceM, unit)}
+            <span className="volume-unit"> {unit}</span>
           </div>
         </div>
         <div className="volume-stat">
@@ -122,13 +124,13 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
         <div
           className="volume-chart"
           role="img"
-          aria-label={volumeLabel(period, volume)}
+          aria-label={volumeLabel(period, volume, unit)}
           style={{ ...columns, gap }}
         >
           {volume.buckets.map((b) => (
             <div key={b.start} className="volume-column">
               {period !== 'year' && !b.future && b.distanceM > 0 ? (
-                <span className="volume-value">{formatVolumeKm(b.distanceM)}</span>
+                <span className="volume-value">{formatVolume(b.distanceM, unit)}</span>
               ) : null}
               {b.future ? null : (
                 <div
