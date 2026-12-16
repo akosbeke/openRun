@@ -22,8 +22,10 @@ final class DeleteDataTests: XCTestCase {
         screenshot("Delete sheet")
         delete.tap()
 
+        // With the Watch permission denied the message goes on about the Watch
+        let deleted = NSPredicate(format: "label BEGINSWITH %@", "Your data is deleted from this iPhone.")
         XCTAssertTrue(
-            app.webViews.staticTexts["Your data is deleted from this iPhone."].waitForExistence(timeout: 30),
+            app.webViews.staticTexts.matching(deleted).firstMatch.waitForExistence(timeout: 30),
             "Setup does not say the data is deleted")
         XCTAssertFalse(app.webViews.buttons["Delete my data"].exists, "Setup offers a delete with nothing left")
         screenshot("Setup after the delete")

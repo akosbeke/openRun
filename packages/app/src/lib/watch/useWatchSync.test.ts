@@ -130,6 +130,33 @@ describe('useWatchSync', () => {
     },
   );
 
+  it('does not ask again at the next launch once run read-back was asked with the watch denied', async () => {
+    plugin.status.mockResolvedValue(status('denied'));
+    plugin.requestAuthorization.mockResolvedValue(status('denied'));
+    runImport.status.mockResolvedValue({ available: true, asked: false });
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    await act(() => first.result.current.askPermission());
+    first.unmount();
+    runImport.status.mockResolvedValue({ available: true, asked: true });
+
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
+  });
+
+  it('stays off at the next launch after Not now with the watch denied', async () => {
+    plugin.status.mockResolvedValue(status('denied'));
+    runImport.status.mockResolvedValue({ available: true, asked: false });
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    act(() => first.result.current.notNow());
+    first.unmount();
+
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
+  });
+
   it('remembers Not now until the watch is turned on again', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
     const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));

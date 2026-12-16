@@ -105,6 +105,8 @@ check_files() {
       [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "An openrun-tracks/<id>.json file is left after the delete" >&2; exit 1; }
       local runs="$data/Library/openrun/openrun.runSummaries.json"
       [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "openrun.runSummaries.json should be missing or empty" >&2; exit 1; }
+      check_file "$data/Library/openrun/openrun.plan.json"
+      [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
       ;;
     SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | RestoreTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
