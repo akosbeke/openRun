@@ -180,12 +180,13 @@ type Key = keyof Chain;
 // Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
 // A run is logged in the plan of the chain that holds its planned session. Saves nothing: the
 // caller saves the result before it acknowledges the handled runs. In record-only mode every run
-// is recorded and none is logged.
+// is recorded and none is logged. A found run whose record is already stored (a restore on a new
+// phone) is acknowledged without a record or notice unless the pass logs it from a sent workout.
 export async function importPass(
   deps: Deps,
   start: Chain,
   today: IsoDate,
-  options: { recordOnly?: boolean } = {},
+  options: { recordOnly?: boolean; storedIds?: ReadonlySet<string> } = {},
 ): Promise<PassResult> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
@@ -228,12 +229,14 @@ export async function importPass(
   let waiting = false;
 
   const recordOnly = options.recordOnly === true;
+  const storedIds = options.storedIds ?? new Set<string>();
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
   // Recorded without a plan, so the run is not lost; only logging it is given up
   for (const found of unreadable) {
     const run = normalised({ ...found, steps: [] });
-    console.warn(`Not logging the workout ${run.workoutId}: its plan stayed unreadable`);
     handledWorkoutIds.push(run.workoutId);
+    if (storedIds.has(run.workoutId)) continue;
+    console.warn(`Not logging the workout ${run.workoutId}: its plan stayed unreadable`);
     const ended = Date.parse(run.end);
     const date = Number.isNaN(ended) ? today : localToday(new Date(ended));
     if (!Number.isNaN(ended)) record(run, date);
@@ -241,6 +244,13 @@ export async function importPass(
   }
   for (const found of runs) {
     const run = normalised(found);
+    const entry = run.planId === undefined ? undefined : sent[run.planId];
+    // Logged from a sent workout, or held until the sent record can be read
+    const logs = run.planId !== undefined && !recordOnly && (entry !== undefined || !readable);
+    if (storedIds.has(run.workoutId) && (!logs || Number.isNaN(Date.parse(run.end)))) {
+      handledWorkoutIds.push(run.workoutId);
+      continue;
+    }
     if (Number.isNaN(Date.parse(run.end))) {
       console.warn(`Skipping the run ${run.workoutId}: its end is not a date`);
       handledWorkoutIds.push(run.workoutId);
@@ -256,7 +266,6 @@ export async function importPass(
       record(run, date);
       continue;
     }
-    const entry = sent[run.planId];
     if (entry === undefined) {
       // Without the record the run may still match a sent workout: keep it for a later pass
       if (!readable) {

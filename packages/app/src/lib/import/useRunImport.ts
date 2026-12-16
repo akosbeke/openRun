@@ -143,7 +143,10 @@ export function useRunImport({
       { plugin: RunImport, storage: readWriteStorage },
       chain,
       today,
-      { recordOnly: recordOnlyRef.current },
+      {
+        recordOnly: recordOnlyRef.current,
+        storedIds: new Set([...runIdsRef.current, ...recorded.current]),
+      },
     );
     // The runner changed the plans meanwhile: this result would undo that, so pass again
     if (current.current !== start) {

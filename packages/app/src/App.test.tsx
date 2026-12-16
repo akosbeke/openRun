@@ -2633,7 +2633,7 @@ describe('App Health history', () => {
     localStorage.setItem(OFF_KEY, '1');
     render(<App />);
     await waitFor(() => expect(importPass).toHaveBeenCalled());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: true });
     expect(runImport.setEnabled).not.toHaveBeenCalledWith({ enabled: false });
   });

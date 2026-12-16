@@ -123,7 +123,7 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: plan });
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false, storedIds: new Set() });
     expect(save).toHaveBeenCalledWith(imported, undefined, result().moved);
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? 'null')).toEqual({
       fromWatch: [],
@@ -141,7 +141,7 @@ describe('useRunImport', () => {
     runs.recordOnly = true;
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true });
+    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
   });
 
   it('marks runs handled only after saving', async () => {
@@ -590,6 +590,17 @@ describe('useRunImport', () => {
     expect(plugin.markHandled.mock.invocationCallOrder[0]).toBeLessThan(removed);
     expect(removed).toBeLessThan(plugin.confirmDeleted.mock.invocationCallOrder[0] ?? 0);
     expect(flushStorage).toHaveBeenCalledWith([RUN_SUMMARIES_KEY, PLAN_KEY]);
+  });
+
+  it('gives the import the stored ids and the ids an earlier pass recorded', async () => {
+    runs.runIds = ['w2'];
+    importPass.mockResolvedValueOnce(result({ records: [record] }));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(importPass.mock.calls[0]?.[3].storedIds).toEqual(new Set(['w2']));
+    listeners.get('runsChanged')?.({});
+    await waitFor(() => expect(importPass).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w2', 'w1']));
   });
 
   it('follows the deletion of a run the same pass recorded', async () => {
