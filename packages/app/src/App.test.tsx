@@ -2063,6 +2063,48 @@ describe('App', () => {
   });
 });
 
+describe('App when a notification opens another page of the same kind', () => {
+  const [A, B] = ['2026-12-08-run-1', '2026-12-10-run-1'];
+
+  it('closes the log sheet of a workout, so nothing is logged on the other', async () => {
+    storeFixture('benchmark');
+    window.location.hash = `#/workout/${A}?date=2026-12-11`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    act(() => goToHash(`#/workout/${B}?date=2026-12-11`));
+    expect(screen.getByText('Thu 10 Dec 2026')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(save);
+    expect(storedChain().plan.log ?? []).toEqual([]);
+  });
+
+  it('closes the move sheet of a workout', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-12-run-1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    act(() => goToHash('#/workout/2026-12-26-run-1?date=2026-12-11'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the delete sheet of a run, so the other run is not deleted', async () => {
+    storeFixture('benchmark');
+    const run = summarize(runFixture as RunRecord);
+    const ids = ['w1', 'w2'];
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(ids.map((id) => ({ ...run, id }))));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    act(() => goToHash('#/run/w2?date=2026-12-11'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(confirm);
+    await act(() => Promise.resolve());
+    expect(storedSummaries()?.map((r) => r.id)).toEqual(ids);
+  });
+});
+
 describe('App run screen', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = (): RunSession => {

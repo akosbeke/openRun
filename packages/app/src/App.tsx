@@ -790,6 +790,7 @@ export function App() {
         )}
         {view && route.name === 'pastWorkout' && (
           <Workout
+            key={`${route.plan}/${route.id}`}
             plan={view.plan}
             date={date}
             id={route.id}
@@ -836,6 +837,7 @@ export function App() {
         )}
         {route.name === 'run' && (
           <RunRoute
+            key={route.id}
             run={runs.find((r) => r.id === route.id)}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
@@ -888,6 +890,8 @@ export function App() {
         )}
         {route.name === 'workout' && (
           <Workout
+            // The next plan can have a session of the same id
+            key={`${loadedPlan.currentId}/${route.id}`}
             plan={plan}
             date={date}
             id={route.id}
