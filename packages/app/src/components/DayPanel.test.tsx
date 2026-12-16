@@ -161,18 +161,23 @@ describe('DayPanel on a race day', () => {
   const named = (race: Partial<typeof request.race>): Plan =>
     generatePlan({ ...request, race: { ...request.race, ...race } });
 
-  it('shows the goal, the estimate and the fitness on race day', () => {
+  const figureRows = () =>
+    [...(panel()?.querySelectorAll('.figures') ?? [])].map((row) =>
+      [...row.querySelectorAll('.figure')].map((f) => f.textContent),
+    );
+
+  it('shows the goal beside the fitness, with the estimate under them, on race day', () => {
     const plan = named({ name: 'Spring 10K', goalTimeS: 3000 });
     const race = raceOf(plan);
     if (!race.forecast) throw new Error('expected a forecast');
     render(<DayPanel ctx={ctx(race.date, { plan })} date={race.date} />);
     expect(kicker()).toBe('Race day');
     expect(title()).toBe('Spring 10K\n10 km');
-    expect(figures()).toEqual([
-      'Goal 50:00',
-      `Estimated finish ${formatRaceRange(race.forecast.fastS, race.forecast.slowS)}`,
-      `Fitness today ${formatRaceTime(race.targetTimeS)}`,
+    expect(figureRows()).toEqual([
+      ['Goal 50:00', `Fitness today ${formatRaceTime(race.targetTimeS)}`],
+      [`Estimated finish ${formatRaceRange(race.forecast.fastS, race.forecast.slowS)}`],
     ]);
+    expect(screen.queryByRole('img')).toBeNull();
     expectLinkTo(race.id, race.date);
   });
 
@@ -180,7 +185,10 @@ describe('DayPanel on a race day', () => {
     const race = raceOf(benchmark);
     const { rerender } = render(<DayPanel ctx={ctx(RUN_DAY)} date={race.date} />);
     expect(kicker()).toBe('Race');
-    expect(figures().map((f) => f?.split(' ')[0])).toEqual(['Estimated', 'Fitness']);
+    expect(figureRows().map((row) => row.map((f) => f?.split(' ')[0]))).toEqual([
+      ['Fitness'],
+      ['Estimated'],
+    ]);
     rerender(<DayPanel ctx={ctx(addDays(race.date, 1))} date={race.date} />);
     expect(kicker()).toBe('Race');
   });
@@ -193,11 +201,26 @@ describe('DayPanel on a race day', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
-  it('does not repeat the distance of a race named after it', () => {
-    const plan = named({ name: '' });
+  it.each([
+    ['10k', '10K race'],
+    ['half', 'Half marathon'],
+    [{ customM: 15_000 }, '15 km race'],
+  ] as const)('does not repeat the distance of an unnamed race (%j)', (distance, name) => {
+    const plan = named({ distance });
+    const { date } = raceOf(plan);
+    const { unmount } = render(<DayPanel ctx={ctx(date, { plan })} date={date} />);
+    expect(title()).toBe(name);
+    unmount();
+    const eve = addDays(date, -1);
+    render(<DayPanel ctx={ctx(eve, { plan })} date={eve} />);
+    expect(screen.getByRole('link', { name: `Tomorrow ${name}` })).toBeTruthy();
+  });
+
+  it('keeps the distance of a race the runner named like one', () => {
+    const plan = named({ name: '10 km race' });
     const { date } = raceOf(plan);
     render(<DayPanel ctx={ctx(date, { plan })} date={date} />);
-    expect(title()).toBe('10 km race');
+    expect(title()).toBe('10 km race\n10 km');
   });
 
   it('shows a tune-up with its target', () => {
@@ -212,6 +235,7 @@ describe('DayPanel on a race day', () => {
     expect(kicker()).toBe('Tune-up');
     expect(title()).toBe('Parkrun\n5 km');
     expect(figures()).toEqual([`Predicted ${formatRaceTime(tuneUp.targetTimeS)}`]);
+    expect(screen.queryByRole('img')).toBeNull();
     expectLinkTo(tuneUp.id, '2026-11-28');
   });
 });

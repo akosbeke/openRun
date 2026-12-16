@@ -94,7 +94,7 @@ export function DayRows({
           .map((s) => (
             <SessionRow key={s.id} session={s} ctx={ctx} date={date} unit={unit} />
           ))}
-        {run && !logFor(plan, run.id) && (
+        {run && !logFor(plan, run.id) && sessionState(run, ctx) !== 'waiting' && (
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />
         )}
       </Panel>

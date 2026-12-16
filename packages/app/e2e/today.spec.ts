@@ -53,5 +53,7 @@ test.describe('the day on Today', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Rest' })).toBeVisible();
     await page.getByRole('button', { name: 'Today' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    const today = page.getByRole('group', { name: 'Week' }).locator('[aria-current="date"]');
+    await expect(today).toBeFocused();
   });
 });

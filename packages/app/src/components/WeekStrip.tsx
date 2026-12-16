@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { CSSProperties, KeyboardEvent, TouchEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import type { CSSProperties, KeyboardEvent, Ref, TouchEvent } from 'react';
 import type { IsoDate, Session } from '@openrun/engine';
 import { addDays, sessionsOn } from '../lib/dates';
 import { barHeight, barLook, dayLabel, sessionSeconds, sessionState } from '../lib/dayState';
@@ -92,11 +92,15 @@ function WeekPage({
   );
 }
 
+export type WeekHandle = { pickAndFocus: (date: IsoDate) => void };
+
 export function WeekStrip({
+  ref,
   ctx,
   date,
   onPick,
 }: {
+  ref?: Ref<WeekHandle>;
   ctx: DayContext;
   date: IsoDate;
   onPick: (date: IsoDate) => void;
@@ -147,17 +151,20 @@ export function WeekStrip({
     touching.current = e.touches.length > 0;
     if (!touching.current) settleSoon();
   };
-  const onKeyDown = (e: KeyboardEvent, day: IsoDate) => {
-    const step = ARROW_DAYS[e.key];
-    if (step === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault();
-    const target = addDays(day, step);
+  const pickAndFocus = (target: IsoDate) => {
     if (target === date) {
       focusShown();
       return;
     }
     focusShownDay.current = true;
     onPick(target);
+  };
+  useImperativeHandle(ref, () => ({ pickAndFocus }));
+  const onKeyDown = (e: KeyboardEvent, day: IsoDate) => {
+    const step = ARROW_DAYS[e.key];
+    if (step === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    pickAndFocus(addDays(day, step));
   };
 
   return (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate, Plan, RaceResult, RunSummary } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
@@ -9,6 +9,7 @@ import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { SkipSuggestion } from '../components/SkipSuggestion';
 import { WeekStrip } from '../components/WeekStrip';
+import type { WeekHandle } from '../components/WeekStrip';
 import { Button, IconButton } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -110,6 +111,7 @@ export const Today: FC<{
   const start = planRange(shown).start;
   const end = shown === plan ? planRange(plan).end : chainEnd(plan, next);
   const ctx: DayContext = { plan: shown, today, pendingIds, goalResult };
+  const week = useRef<WeekHandle>(null);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const outside = date < start || date > end;
   const main = mainSession(sessionsOn(shown, date));
@@ -121,7 +123,8 @@ export const Today: FC<{
         sub={formatDate(date, 'full')}
         aside={
           date !== today && (
-            <Button kind="quiet" onClick={() => goTo(today)}>
+            // The button leaves with the press, so the focus goes to the day
+            <Button kind="quiet" onClick={() => week.current?.pickAndFocus(today)}>
               Today
             </Button>
           )
@@ -130,7 +133,7 @@ export const Today: FC<{
           <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
         }
       />
-      <WeekStrip ctx={ctx} date={date} onPick={goTo} />
+      <WeekStrip ref={week} ctx={ctx} date={date} onPick={goTo} />
       {importFailedAt !== undefined && (
         <Notice
           role="status"

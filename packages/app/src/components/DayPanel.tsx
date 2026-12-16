@@ -1,9 +1,12 @@
 import { averagePaceS, logFor } from '@openrun/engine';
 import type {
+  DistanceUnit,
   IsoDate,
+  PlanRequest,
   RaceSession,
   RunSession,
   RunSummary,
+  Session,
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
@@ -25,7 +28,6 @@ import {
   STRENGTH_WORDS,
   mainPaceText,
   purposeText,
-  sessionBars,
   sessionRowText,
   shapeBars,
   tuneUpTarget,
@@ -43,9 +45,17 @@ type PanelProps<S> = { ctx: DayContext; date: IsoDate; session: S };
 const workoutHref = (session: { id: string }, date: IsoDate) =>
   toHash({ name: 'workout', id: session.id }, date);
 
-// A race without a name is named after its distance, so the distance is not repeated
-const joined = ({ name, size }: { name: string; size: string }, separator: string) =>
-  name === `${size} race` ? name : `${name}${separator}${size}`;
+// A race the runner gave no name is named after its distance, so the distance is not repeated
+function nameAndSize(
+  session: Session,
+  request: PlanRequest,
+  unit: DistanceUnit,
+  separator: string,
+): string {
+  const { name, size } = sessionRowText(session, request, unit);
+  const unnamed = session.kind === 'race' && request.kind === 'race' && !request.race.name;
+  return unnamed ? name : `${name}${separator}${size}`;
+}
 
 function RunPanel({
   ctx,
@@ -106,13 +116,24 @@ function RunPanel({
   );
 }
 
-const raceFigures = ({ goalTimeS, forecast, targetTimeS }: RaceSession): Figure[] => [
-  ...(goalTimeS === undefined ? [] : [{ label: 'Goal', value: formatRaceTime(goalTimeS) }]),
-  ...(forecast === undefined
-    ? []
-    : [{ label: 'Estimated finish', value: formatRaceRange(forecast.fastS, forecast.slowS) }]),
-  { label: 'Fitness today', value: formatRaceTime(targetTimeS) },
-];
+// In two rows, as the three figures don't fit beside each other on a small phone
+const RaceFigures = ({ goalTimeS, forecast, targetTimeS }: RaceSession) => (
+  <>
+    <Figures
+      figures={[
+        ...(goalTimeS === undefined ? [] : [{ label: 'Goal', value: formatRaceTime(goalTimeS) }]),
+        { label: 'Fitness today', value: formatRaceTime(targetTimeS) },
+      ]}
+    />
+    {forecast && (
+      <Figures
+        figures={[
+          { label: 'Estimated finish', value: formatRaceRange(forecast.fastS, forecast.slowS) },
+        ]}
+      />
+    )}
+  </>
+);
 
 function RacePanel({ ctx, date, session }: PanelProps<RaceSession | TuneUpSession>) {
   const unit = useUnit();
@@ -122,15 +143,14 @@ function RacePanel({ ctx, date, session }: PanelProps<RaceSession | TuneUpSessio
       effort={session.effort}
       kicker={session.kind === 'tuneUp' ? 'Tune-up' : goalRace}
       icon="flag"
-      title={joined(sessionRowText(session, ctx.plan.request, unit), '\n')}
+      title={nameAndSize(session, ctx.plan.request, unit, '\n')}
       href={workoutHref(session, date)}
     >
-      <WorkoutShape bars={sessionBars(session, ctx.plan.profile)} size="panel" tone="onFill" />
-      <Figures
-        figures={
-          session.kind === 'tuneUp' ? [{ value: tuneUpTarget(session) }] : raceFigures(session)
-        }
-      />
+      {session.kind === 'tuneUp' ? (
+        <Figures figures={[{ value: tuneUpTarget(session) }]} />
+      ) : (
+        <RaceFigures {...session} />
+      )}
     </EffortPanel>
   );
 }
@@ -157,9 +177,7 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
     >
       <span className="next-run-text">
         <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
-        <span className="next-run-name">
-          {joined(sessionRowText(next, ctx.plan.request, unit), ', ')}
-        </span>
+        <span className="next-run-name">{nameAndSize(next, ctx.plan.request, unit, ', ')}</span>
       </span>
       <Icon name="chevron" />
     </a>

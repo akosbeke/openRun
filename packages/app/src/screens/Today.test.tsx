@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, logFor, logSession, summarize } from '@openrun/engine';
 import type { IsoDate, Plan, RunRecord, RunSession, SessionLog, Session } from '@openrun/engine';
+import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 import { raceSession, sessionsOn } from '../lib/dates';
@@ -80,6 +81,24 @@ describe('Today header', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, RUN_DAY);
   });
+
+  it.each(['2026-11-28', '2026-12-05'])(
+    'moves focus to today in the week when the button leaves with %s',
+    (other) => {
+      function Opened() {
+        const [date, setDate] = useState<IsoDate>(other);
+        return view(date, { today: RUN_DAY, go: (_route, to) => setDate(to ?? RUN_DAY) });
+      }
+      render(<Opened />);
+      const button = screen.getByRole('button', { name: 'Today' });
+      button.focus();
+      fireEvent.click(button);
+      expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: /^Thursday 26 November/ }),
+      );
+    },
+  );
 
   it('links to Settings with the date, and no longer to the plans', () => {
     show(RUN_DAY);
@@ -281,6 +300,17 @@ describe('Today watch row', () => {
     show(RUN_DAY, { watch: { kind: 'off' }, onTurnOn });
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(onTurnOn).toHaveBeenCalledOnce();
+  });
+
+  it('is absent while a recorded treadmill run waits for its speeds', () => {
+    show(RUN_DAY, {
+      watch: { kind: 'synced', result: { at: '2026-11-26T08:00:00Z', sessionIds: [] } },
+      pendingTreadmill: [
+        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1' },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();
+    expect(screen.queryByText(/watch/i)).toBeNull();
   });
 
   it('is absent on the web, on a past run, on a logged run, a race and a tune-up', () => {
