@@ -8,7 +8,7 @@ export type ExportFile = {
   readonly type: 'application/json' | 'text/csv';
 };
 
-const FOLDER = 'openrun-export';
+export const EXPORT_FOLDER = 'openrun-export';
 // UTF-16 units per write, so the bridge never carries a string of several MB
 const PIECE = 1_000_000;
 // A browser may still be reading the file after the click
@@ -34,7 +34,7 @@ async function* pieces(chunks: AsyncIterable<string>): AsyncGenerator<string> {
 
 async function removeFolder(): Promise<void> {
   try {
-    await Filesystem.rmdir({ path: FOLDER, directory: Directory.Cache, recursive: true });
+    await Filesystem.rmdir({ path: EXPORT_FOLDER, directory: Directory.Cache, recursive: true });
   } catch (e) {
     if (!isNotFound(e)) console.warn('Could not remove the export folder.', e);
   }
@@ -48,7 +48,7 @@ export async function clearExports(): Promise<void> {
 async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
   await removeFolder();
   try {
-    const path = `${FOLDER}/${file.name}`;
+    const path = `${EXPORT_FOLDER}/${file.name}`;
     let first = true;
     for await (const data of pieces(chunks)) {
       const options = { path, data, directory: Directory.Cache, encoding: Encoding.UTF8 };

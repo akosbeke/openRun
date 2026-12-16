@@ -154,4 +154,95 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertEqual(notice.title, "Check your run log")
         XCTAssertEqual(notice.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
     }
+
+    func testAResetForgetsEverythingAndAsksAgain() throws {
+        let store = RunImportStore(directory: directory)
+        try store.markHandled(["a": t0], now: t0)
+        try store.setDeletionAnchor(Data([1]))
+        try store.setEnabled(false)
+        try store.reset()
+        let after = RunImportStore(directory: directory)
+        XCTAssertEqual(try after.handledIds(), [])
+        XCTAssertNil(try after.deletionAnchor())
+        XCTAssertTrue(try after.enabled())
+        XCTAssertEqual(try after.askAgain(), .all)
+    }
+
+    func testAResetReplacesABrokenRecordWithoutReportingIt() throws {
+        try writeFile("older")
+        _ = try RunImportStore(directory: directory).enabled() // leaves a corrupt copy
+        try writeFile("not json")
+        var reported = false
+        let store = RunImportStore(directory: directory, onRecover: { _ in reported = true })
+        try store.reset()
+        XCTAssertEqual(try store.askAgain(), .all)
+        XCTAssertFalse(reported)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("run-import.corrupt.json").path))
+    }
+
+    func testAResetWorksWithoutARecordAndTwice() throws {
+        let store = RunImportStore(directory: directory)
+        try store.reset()
+        try store.reset()
+        XCTAssertEqual(try store.askAgain(), .all)
+    }
+
+    func testAllowingLiftsOnlyWhatWasAllowed() throws {
+        let store = RunImportStore(directory: directory)
+        XCTAssertEqual(try store.askAgain(), .no)
+        try store.historyAllowed()
+        XCTAssertEqual(try store.askAgain(), .no) // never moves back up
+        try store.reset()
+        try store.setEnabled(true)
+        XCTAssertEqual(try store.askAgain(), .all) // the switch is not consent
+        try store.historyAllowed()
+        XCTAssertEqual(try store.askAgain(), .readBack)
+        try store.readBackAllowed()
+        XCTAssertEqual(try RunImportStore(directory: directory).askAgain(), .no)
+    }
+
+    func testHealthLooksUnaskedUntilAllowedAgain() {
+        XCTAssertTrue(askedStatus(.no, readBack: true, history: true) == (true, true))
+        XCTAssertTrue(askedStatus(.readBack, readBack: true, history: true) == (false, true))
+        XCTAssertTrue(askedStatus(.all, readBack: true, history: true) == (false, false))
+        XCTAssertTrue(askedStatus(.no, readBack: false, history: true) == (false, true))
+    }
+
+    func testALateAcknowledgementAfterAResetIsIgnored() throws {
+        let store = RunImportStore(directory: directory)
+        try store.reset()
+        try store.markHandled(["a": t0], now: t0)
+        try store.setDeletionAnchor(Data([1]))
+        XCTAssertEqual(try store.handledIds(), [])
+        XCTAssertNil(try store.deletionAnchor())
+    }
+
+    func testAResetKeepsItsTimeWhateverIsAllowedLater() throws {
+        let store = RunImportStore(directory: directory, now: { t0 })
+        XCTAssertNil(try store.resetAt())
+        try store.reset()
+        XCTAssertEqual(try store.resetAt(), t0)
+        try store.historyAllowed()
+        try store.readBackAllowed()
+        try store.setEnabled(false)
+        XCTAssertEqual(try store.resetAt(), t0)
+        XCTAssertEqual(try RunImportStore(directory: directory).resetAt(), t0)
+    }
+
+    func testARecordWithoutAResetTimeStillLoads() throws {
+        try writeFile("{\"enabled\": true, \"handled\": {}, \"askAgain\": \"all\"}")
+        var reported = false
+        let store = RunImportStore(directory: directory, onRecover: { _ in reported = true })
+        XCTAssertNil(try store.resetAt())
+        XCTAssertEqual(try store.askAgain(), .all)
+        XCTAssertFalse(reported)
+    }
+
+    func testOnlyWorkoutsStartedBeforeTheResetLoseTheirPlan() {
+        XCTAssertTrue(startedBeforeReset(t0.addingTimeInterval(-1), resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0, resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0.addingTimeInterval(1), resetAt: t0))
+        XCTAssertFalse(startedBeforeReset(t0.addingTimeInterval(-day), resetAt: nil))
+    }
 }

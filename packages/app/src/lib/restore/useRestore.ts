@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { localToday } from '../dates';
+import { restartApp } from '../restart';
 import { readStorage } from '../storage';
 import type { RestoreSummary } from './merge';
 import { readRestoreFile } from './read';
@@ -18,11 +19,6 @@ type RestoreState =
     };
 
 const IDLE: RestoreState = { phase: 'idle' };
-
-function restartApp(): void {
-  window.location.hash = '#/today';
-  window.location.reload();
-}
 
 // Lets the browser paint before work that blocks it
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

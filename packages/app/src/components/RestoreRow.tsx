@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
 import { Chevron, RowText } from './SettingsRow';
@@ -29,6 +29,18 @@ export const StatusNotes = ({ notes }: { notes: readonly (string | undefined)[] 
   </div>
 );
 
+// For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled or,
+// as in Safari, not focused by the tap
+export function useReturnFocus(open: boolean): RefObject<HTMLButtonElement | null> {
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) button.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  return button;
+}
+
 type PickerProps = {
   pick: (file: File) => void;
   disabled: boolean;
@@ -38,16 +50,9 @@ type PickerProps = {
 
 // The button is the control; the input is only found by its name, not tabbed to
 export function RestorePicker({ pick, disabled, open, children }: PickerProps): ReactNode {
-  const button = useRef<HTMLButtonElement>(null);
+  const button = useReturnFocus(open);
   const input = useRef<HTMLInputElement>(null);
-  const wasOpen = useRef(open);
   const unreadable = !readStorage.loaded();
-
-  // The button was disabled when the preview opened, so the sheet cannot hand focus back to it
-  useEffect(() => {
-    if (wasOpen.current && !open) button.current?.focus();
-    wasOpen.current = open;
-  }, [open]);
 
   return (
     <>

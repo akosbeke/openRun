@@ -1,6 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { isDeepStrictEqual } from 'node:util';
-import { checkRunRecord, summarize } from '@openrun/engine';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
@@ -11,7 +9,9 @@ import {
   expectStep,
   expectToday,
   fitness,
+  seedRun,
   start,
+  storedData,
   strengthOff,
   style,
   week,
@@ -34,33 +34,6 @@ async function createBasePlan(page: Page) {
   await style(page);
   await createPlan(page);
   await expectToday(page);
-}
-
-async function seedRun(page: Page) {
-  const { track, ...summary } = run;
-  const { hasTrack, bests } = summarize(checkRunRecord(run));
-  await page.evaluate(
-    ([id, trackText, runsText]) => {
-      localStorage.setItem(`openrun.track.${id}`, trackText);
-      localStorage.setItem('openrun.runSummaries', runsText);
-    },
-    [run.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
-  );
-  await page.reload();
-}
-
-// Effects write the plan and the fitness log, so wait for both, and until nothing more is written
-async function storedData(page: Page): Promise<Record<string, string>> {
-  const read = () => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
-  let data: Record<string, string> = {};
-  await expect
-    .poll(async () => {
-      const last = data;
-      data = await read();
-      return 'openrun.plan' in data && 'openrun.fitness' in data && isDeepStrictEqual(data, last);
-    })
-    .toBe(true);
-  return data;
 }
 
 async function exportText(page: Page): Promise<string> {

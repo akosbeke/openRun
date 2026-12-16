@@ -15,8 +15,8 @@ product and its own look. No points, no shop, no marketing.
    It *suggests* easing a session and never silently rewrites the plan.
 4. **Your data, open formats.** Local-first, with an optional self-hosted server. Everything you have
    in openRun exports to JSON and your runs to CSV, from Settings, and the JSON file restores it
-   (format in [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)); calendar (ICS) and (later) FIT workout files
-   follow.
+   (format in [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)). Settings can also delete it all; openRun then
+   asks again before it reads Apple Health. Calendar (ICS) and (later) FIT workout files follow.
 5. **Strength is part of the plan, not an add-on.** The engine places strength days around the
    runs on purpose (see "Strength and running together"). Each strength day is a simple checklist
    in openRun, with a link to openGym for real tracking.
@@ -40,7 +40,7 @@ product and its own look. No points, no shop, no marketing.
 | Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
-| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export and restore | Only what's needed |
+| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export, restore and delete | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
 | Calendar feed | ICS subscription for your calendar | |
 

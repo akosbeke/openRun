@@ -8,6 +8,8 @@ enum RunReadError: Error {
     case unfinishedStep
     // A run whose track was not read although the caller gave up on reading it
     case trackUnread
+    // Health is read again only after the runner allowed it
+    case askedAgain
 }
 
 @objc(RunImportPlugin)
@@ -19,6 +21,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestHistoryAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "historyCount", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "historyRuns", returnType: CAPPluginReturnPromise),
@@ -62,7 +65,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func observe() {
         do {
-            guard try RunImportStore.shared.enabled() else { return }
+            guard try RunImportStore.shared.enabled(), try RunImportStore.shared.askAgain() != .all else { return }
         } catch {
             return NSLog("RunImport: could not read the import switch: \(error.localizedDescription)")
         }
@@ -98,9 +101,15 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             observers = [:]
         }
         gate.finishAll()
+        var firstError: Error?
         for type in observedTypes {
-            try await healthStore.disableBackgroundDelivery(for: type)
+            do {
+                try await healthStore.disableBackgroundDelivery(for: type)
+            } catch {
+                firstError = firstError ?? error
+            }
         }
+        if let firstError { throw firstError }
     }
 
     // Events are retained until the web app listens; before the plugin loads they wait here.
@@ -126,6 +135,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func requestAuthorization(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
             try await Self.healthStore.requestAuthorization(toShare: [], read: Self.readTypes)
+            try RunImportStore.shared.readBackAllowed()
             try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             Self.startObserving()
             return try await Self.status()
@@ -135,6 +145,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func requestHistoryAuthorization(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
             try await Self.healthStore.requestAuthorization(toShare: [], read: Self.historyReadTypes)
+            try RunImportStore.shared.historyAllowed()
             Self.startObserving()
             return try await Self.status()
         }
@@ -155,12 +166,35 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // Forgets the import record and treats Health as never asked. Every Health read starts only below
+    // the level this sets, so a failed stop is only logged. A picked export that stays is health data,
+    // so that rejects.
+    @objc func reset(_ call: CAPPluginCall) {
+        run(call) {
+            try RunImportStore.shared.reset()
+            if HKHealthStore.isHealthDataAvailable() {
+                do {
+                    try await Self.stopObserving()
+                } catch {
+                    NSLog("RunImport: observers not stopped after a reset: \(error.localizedDescription)")
+                }
+            }
+            let center = UNUserNotificationCenter.current()
+            center.removeAllPendingNotificationRequests()
+            center.removeAllDeliveredNotifications()
+            try removePickedFiles(in: FileManager.default.temporaryDirectory)
+            return [:]
+        }
+    }
+
     @objc func foundRuns(_ call: CAPPluginCall) {
         Self.gate.claim()
         run(call, needsHealth: true) {
-            guard try RunImportStore.shared.enabled() else { return ["runs": [JSObject](), "failed": 0, "unreadable": [JSObject]()] }
+            guard try RunImportStore.shared.enabled(), try RunImportStore.shared.askAgain() != .all
+            else { return ["runs": [JSObject](), "failed": 0, "unreadable": [JSObject]()] }
             let handled = try RunImportStore.shared.handledIds()
             let handledBefore = try RunImportStore.shared.handledBefore()
+            let resetAt = try RunImportStore.shared.resetAt()
             let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForSamples(withStart: cutoff, end: nil),
@@ -175,9 +209,11 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             var unreadable: [JSObject] = []
             for workout in workouts where !handled.contains(workout.uuid.uuidString) {
                 if endedBeforeRecovery(workout.endDate, handledBefore: handledBefore) { continue }
-                // A run started in the Workout app has no plan and no planned steps.
+                // A run started in the Workout app has no plan and no planned steps; one from before a
+                // reset counts as such, since its plan is deleted.
                 let planId: String?
-                switch try await lookUpPlan({ try await workout.workoutPlan }) {
+                switch try await startedBeforeReset(workout.startDate, resetAt: resetAt)
+                    ? .notFromPlan : lookUpPlan({ try await workout.workoutPlan }) {
                 case .found(let plan):
                     planId = plan.id.uuidString
                 case .notFromPlan:
@@ -228,6 +264,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func historyCount(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
             let before = historyCutoff(now: Date())
+            if try RunImportStore.shared.askAgain() == .all {
+                return ["total": 0, "before": ISO8601DateFormatter().string(from: before)]
+            }
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
                 historyEnds(before: before)
@@ -250,6 +289,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("limit must be a whole number from 1 to 50", "failed")
         }
         run(call, needsHealth: true) {
+            if try RunImportStore.shared.askAgain() == .all { return ["runs": [JSObject]()] }
             // Inclusive: a copy ending in the same second as the last run of a page is read on the next.
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForWorkouts(with: .running),
@@ -276,6 +316,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("workoutIds must be an array of workout ids", "failed")
         }
         run(call, needsHealth: true) {
+            if try RunImportStore.shared.askAgain() == .all { return [:] }
             let predicate = HKQuery.predicateForObjects(with: Set(ids))
             let workouts = try await HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
                 .result(for: Self.healthStore)
@@ -293,6 +334,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     // removed the runs, so a pass that fails half way is reported again.
     @objc func deletedRuns(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
+            guard try RunImportStore.shared.askAgain() != .all else {
+                throw RunReadError.askedAgain
+            }
             let result = try await HKAnchoredObjectQueryDescriptor(
                 predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))],
                 anchor: try Self.storedDeletionAnchor()
@@ -337,6 +381,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("workoutIds must be an array of workout ids", "failed")
         }
         run(call, needsHealth: true) {
+            guard try RunImportStore.shared.askAgain() == .no else { return ["efforts": [JSObject]()] }
             let efforts = await lookUpEfforts(ids, effort: Self.effort(of:))
             return ["efforts": efforts.map { item -> JSObject in
                 var object: JSObject = ["workoutId": item.workoutId.uuidString]
@@ -348,6 +393,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func birthDate(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
+            guard try RunImportStore.shared.askAgain() == .no else { return [:] }
             do {
                 guard let birthDate = birthDateString(try Self.healthStore.dateOfBirthComponents()) else { return [:] }
                 return ["birthDate": birthDate]
@@ -408,7 +454,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let request = try await healthStore.statusForAuthorizationRequest(toShare: [], read: readTypes)
         let history = try await healthStore.statusForAuthorizationRequest(toShare: [], read: historyReadTypes)
-        return ["available": true, "asked": request == .unnecessary, "historyAsked": history == .unnecessary]
+        let (asked, historyAsked) = askedStatus(
+            try RunImportStore.shared.askAgain(), readBack: request == .unnecessary, history: history == .unnecessary)
+        return ["available": true, "asked": asked, "historyAsked": historyAsked]
     }
 
     private static func workoutIds(_ call: CAPPluginCall) -> [UUID]? {
@@ -449,8 +497,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             guard giveUpTrack else { return nil }
             run["track"] = [JSObject]()
         }
+        let readEfforts = try RunImportStore.shared.askAgain() == .no
         do {
-            if let effort = try await effort(of: workout.uuid) {
+            if readEfforts, let effort = try await effort(of: workout.uuid) {
                 run["effort"] = effort
             }
         } catch {
@@ -638,6 +687,11 @@ func isLocked(_ error: Error) -> Bool {
 func endedBeforeRecovery(_ end: Date, handledBefore: Date?) -> Bool {
     guard let handledBefore else { return false }
     return end < handledBefore
+}
+
+func startedBeforeReset(_ start: Date, resetAt: Date?) -> Bool {
+    guard let resetAt else { return false }
+    return start < resetAt
 }
 
 func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {

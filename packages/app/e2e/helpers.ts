@@ -1,5 +1,8 @@
+import { isDeepStrictEqual } from 'node:util';
+import { checkRunRecord, summarize } from '@openrun/engine';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 // Local calendar date, n days from today, as the YYYY-MM-DD a date input takes
 export function isoDaysFromToday(n: number): string {
@@ -155,4 +158,31 @@ export async function pacedQualityRuns(page: Page): Promise<Quality[]> {
       )
       .map((s: Quality) => ({ id: s.id, date: s.date }));
   });
+}
+
+export async function seedRun(page: Page) {
+  const { track, ...summary } = run;
+  const { hasTrack, bests } = summarize(checkRunRecord(run));
+  await page.evaluate(
+    ([id, trackText, runsText]) => {
+      localStorage.setItem(`openrun.track.${id}`, trackText);
+      localStorage.setItem('openrun.runSummaries', runsText);
+    },
+    [run.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
+  );
+  await page.reload();
+}
+
+// Effects write the plan and the fitness log, so wait for both, and until nothing more is written
+export async function storedData(page: Page): Promise<Record<string, string>> {
+  const read = () => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
+  let data: Record<string, string> = {};
+  await expect
+    .poll(async () => {
+      const last = data;
+      data = await read();
+      return 'openrun.plan' in data && 'openrun.fitness' in data && isDeepStrictEqual(data, last);
+    })
+    .toBe(true);
+  return data;
 }

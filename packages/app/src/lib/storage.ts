@@ -7,26 +7,52 @@ import {
 } from './fileStorage';
 import type { KeyChanges } from './restore/merge';
 import { commitStaged, finishStaged } from './restore/staged';
-import { capacitorTrackStore, webTrackStore, type TrackStore } from './trackStore';
+import {
+  capacitorTrackStore,
+  closedTrackStore,
+  webTrackStore,
+  type TrackStore,
+} from './trackStore';
+import { DELETED_FLAG, capacitorWipeDevice } from './wipe/device';
+import { finishWipe, type Wiped } from './wipe/launch';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
+// A delete could not be finished: what is left must not be shown or added to
+let wipeFailed = false;
+
+// The browser deletes before it restarts, so only the news is left to read, once
+function webWiped(): Wiped | undefined {
+  try {
+    if (sessionStorage.getItem(DELETED_FLAG) === null) return undefined;
+    sessionStorage.removeItem(DELETED_FLAG);
+    return 'done';
+  } catch (e) {
+    if (isStorageDenied(e)) return undefined;
+    throw e;
+  }
+}
 
 // restored: this launch completed a restore
-export async function initStorage(): Promise<{ restored: boolean }> {
-  if (!Capacitor.isNativePlatform()) return { restored: false };
+// wiped: how a delete that was asked for ended; undefined without one
+export async function initStorage(): Promise<{ restored: boolean; wiped: Wiped | undefined }> {
+  if (!Capacitor.isNativePlatform()) return { restored: false, wiped: webWiped() };
   const backend = capacitorBackend();
   let restored = false;
   let readOnly = false;
-  try {
-    restored = await finishStaged(backend);
-  } catch (e) {
-    // Nothing may be saved over a half-finished restore; the next launch finishes it
-    readOnly = true;
-    console.error('Could not finish a restore; changes will not be saved.', e);
+  const wiped = await finishWipe(capacitorWipeDevice());
+  wipeFailed = wiped === 'failed';
+  if (!wipeFailed) {
+    try {
+      restored = await finishStaged(backend);
+    } catch (e) {
+      // Nothing may be saved over a half-finished restore; the next launch finishes it
+      readOnly = true;
+      console.error('Could not finish a restore; changes will not be saved.', e);
+    }
   }
-  fileStorage = await createFileStorage(backend, { readOnly });
-  return { restored };
+  fileStorage = await createFileStorage(backend, { readOnly, empty: wipeFailed });
+  return { restored, wiped };
 }
 
 export function onStorageWriteError(listener: (e: unknown) => void): () => void {
@@ -100,6 +126,7 @@ function webKeys(): readonly string[] {
 
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 function unheldTrackStore(): TrackStore {
+  if (wipeFailed) return closedTrackStore;
   return fileStorage
     ? capacitorTrackStore()
     : webTrackStore({ ...readStorage, ...unheldStorage, keys: webKeys });
@@ -108,7 +135,7 @@ function unheldTrackStore(): TrackStore {
 export function trackStore(): TrackStore {
   const store = unheldTrackStore();
   const checkNotHeld = () => {
-    if (held) throw new Error('Storage is on hold for a restore');
+    if (held) throw new Error('Storage is on hold');
   };
   return {
     ...store,
@@ -147,7 +174,7 @@ export type StorageHold = {
   readonly tracks: TrackStore; // still writes
   // All or nothing; rejects with nothing changed. On iOS the values change at the next launch.
   commit(changes: KeyChanges): Promise<void>;
-  // For a failed restore only: after a successful commit the hold must stay until the restart, or a
+  // For a failed restore or delete only: after a success the hold must stay until the restart, or a
   // save would mix old values into the restored ones
   release(): void;
 };
