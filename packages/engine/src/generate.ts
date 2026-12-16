@@ -1039,7 +1039,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       recoveringFrom: { distance: req.race.distance, date: req.race.date },
     },
   };
-  checkPlan(plan);
+  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
   return plan;
 }
 
@@ -1108,7 +1108,7 @@ function generateRunWalkPlan(req: RunWalkRequest, options: GenerateOptions): Pla
       },
     },
   };
-  checkPlan(plan);
+  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
   return plan;
 }
 
@@ -1200,7 +1200,7 @@ function generateBasePlan(
     ],
     openEnded: req.base.weeks === undefined,
   };
-  checkPlan(plan);
+  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
   return plan;
 }
 
@@ -1251,7 +1251,7 @@ function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): P
     ],
     openEnded: false,
   };
-  checkPlan(plan);
+  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
   return plan;
 }
 

@@ -314,7 +314,14 @@ export function regenerateFrom(
   }
   if (!fresh) throw new EngineError('No week group to regenerate');
   // The latest group's plan gives the rest; the stored request keeps its own days
-  const regenerated: Plan = { ...fresh, request, weeks, warnings: [...wide, ...scoped] };
+  // The replays below read the week's unit from the records
+  const regenerated: Plan = {
+    ...fresh,
+    request,
+    weeks,
+    warnings: [...wide, ...scoped],
+    ...(plan.adjustments && { adjustments: plan.adjustments }),
+  };
   // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
   const spliced = plan.weeks
     .flatMap((w) => w.sessions)
@@ -343,7 +350,6 @@ export function regenerateFrom(
   const result = carryLog(
     {
       ...replayed,
-      ...(plan.adjustments && { adjustments: plan.adjustments }),
       ...(replayed.nextPlan && {
         nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
       }),

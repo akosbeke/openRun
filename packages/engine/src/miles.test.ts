@@ -1,4 +1,4 @@
-import { goAway } from './adjust.js';
+import { easeOff, goAway } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { addDays } from './dates.js';
 import { PlanInvariantError } from './errors.js';
@@ -8,7 +8,8 @@ import { generatePlan, generateWithHorizon } from './generate.js';
 import { getTemplate, inUnit } from './library.js';
 import { extendPlan, recalibrate, regenerateFrom } from './operations.js';
 import { easyStepS } from './steps.js';
-import type { DistanceUnit, Plan, PlanRequest, RunSession, Step, Week } from './types.js';
+import { addTuneUp } from './tuneup.js';
+import type { DistanceUnit, Plan, PlanRequest, Reason, RunSession, Step, Week } from './types.js';
 import { MILE_M } from './units.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
@@ -182,8 +183,10 @@ describe('the unit of a stored plan', () => {
 
   it('keeps the unit when a result updates the paces', () => {
     const result = { distanceM: 5000, timeS: 1450, date: '2026-12-12' };
-    const { proposed } = recalibrate(generatePlan(inMiles(bench)), result);
-    expect(proposed.weeks.every(inHalfMiles)).toBe(true);
+    const { proposed } = recalibrate(milesFrom(generatePlan(bench), 5), result);
+    const miles = proposed.weeks.filter((w) => w.index >= 5);
+    expect(miles.flatMap(sizedMetres).length).toBeGreaterThan(0);
+    expect(miles.every(inHalfMiles)).toBe(true);
   });
 
   it('extends a base in the unit of its last week', () => {
@@ -193,6 +196,102 @@ describe('the unit of a stored plan', () => {
     expect(added).toHaveLength(4);
     expect(added.flatMap(sizedMetres).length).toBeGreaterThan(0);
     expect(added.every(inHalfMiles)).toBe(true);
+  });
+
+  // Weeks that only pass the checks with the half-mile slack
+  const tight: [string, RaceRequest][] = [
+    [
+      'growth',
+      {
+        ...bench,
+        runner: {
+          ...bench.runner,
+          level: 5,
+          runsPerWeek: 5,
+          availableDays: ['mon', 'tue', 'thu', 'sat', 'sun'],
+          longRunDay: 'sun',
+        },
+        fitness: {
+          results: [{ distanceM: 5000, timeS: 1650, date: '2026-11-15' }],
+          weeklyVolumeKm: 10,
+        },
+        race: { date: '2027-04-24', distance: 'marathon', elevation: 'flat' },
+      },
+    ],
+    [
+      'the long-run share',
+      {
+        ...bench,
+        runner: {
+          ...bench.runner,
+          runsPerWeek: 2,
+          availableDays: ['wed', 'sat'],
+          longRunDay: 'sat',
+        },
+        fitness: { results: [{ distanceM: 5000, timeS: 1800, date: '2026-11-15' }] },
+        style: { ...bench.style, difficulty: 'balanced' },
+        race: { date: '2027-01-25', distance: '5k', elevation: 'flat' },
+      },
+    ],
+  ];
+
+  it.each(tight)(
+    'allows half-mile rounding in %s when only its weeks are in miles',
+    (_rule, req) => {
+      const miles = generatePlan(inMiles(req)).weeks;
+      expect(generateWithHorizon(req, undefined, { unitOn: () => 'mi' }).weeks).toEqual(miles);
+      expect(regenerateFrom(milesFrom(generatePlan(req), 1), req.startDate, {}).weeks).toEqual(
+        miles,
+      );
+    },
+  );
+
+  describe('when a regeneration re-applies an adjustment', () => {
+    const from = addDays(bench.startDate, 28); // week 5
+    const week6 = addDays(from, 7);
+    const week7 = addDays(from, 14);
+    const miles = regenerateFrom(milesFrom(generatePlan(bench), 5), from, {});
+    const eased = (plan: Plan, codes: readonly Reason['code'][]): Week[] =>
+      plan.weeks.map((w) => ({
+        ...w,
+        sessions: runsOf(w).filter((s) => s.why.some((r) => codes.includes(r.code))),
+      }));
+    const adjusted: [string, readonly Reason['code'][], () => Plan][] = [
+      [
+        'trip',
+        ['AWAY_EASY'],
+        () =>
+          goAway(miles, { start: week7, end: addDays(week7, 6), running: 'easy' }, from).proposed,
+      ],
+      ['easing', ['EASING'], () => easeOff(miles, { start: week6, days: 7 }, from).proposed],
+      [
+        'realign',
+        ['RETURN'],
+        () => ({
+          ...miles,
+          adjustments: [
+            ...(miles.adjustments ?? []),
+            { kind: 'realign', from: week6, daysOff: 10 } as const,
+          ],
+        }),
+      ],
+      [
+        'tune-up',
+        ['TUNE_UP_BEFORE', 'TUNE_UP_AFTER'],
+        () =>
+          addTuneUp(miles, { date: addDays(week6, 6), distanceM: 5000, name: 'Parkrun' }, from)
+            .proposed,
+      ],
+    ];
+
+    it.each(adjusted)('sizes the runs of a %s in half miles', (_kind, codes, adjust) => {
+      const plan = adjust();
+      const result = regenerateFrom(plan, from, {});
+      const weeks = eased(result, codes);
+      expect(weeks.flatMap(sizedMetres).length).toBeGreaterThan(0);
+      expect(weeks.flatMap(sizedMetres).filter((m) => !isWhole(m, MILE_M / 2))).toEqual([]);
+      expect(result.adjustments).toEqual(plan.adjustments);
+    });
   });
 });
 

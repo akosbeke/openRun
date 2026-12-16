@@ -25,6 +25,7 @@ import {
 } from './tables.js';
 import type {
   Adjustment,
+  DistanceUnit,
   IsoDate,
   PhaseName,
   Plan,
@@ -68,7 +69,8 @@ const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'tuneUp', 'return'
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
-type Check = (plan: Plan) => void;
+type UnitAt = (week: Week) => DistanceUnit;
+type Check = (plan: Plan, unitAt: UnitAt) => void;
 
 const isRun = (s: Session): s is RunSession => s.kind === 'run';
 const runsOf = (w: Week): RunSession[] => w.sessions.filter(isRun);
@@ -316,21 +318,22 @@ const checkTuneUp: Check = (plan) => {
 };
 
 // Half a rounding step; a half mile can take longer than the 5 minutes of the base slack
-function roundingPerRunS(plan: Plan, w: Week): number {
+function roundingPerRunS({ profile }: Plan, unit: DistanceUnit): number {
   const base = CHECK_TOLERANCE.roundingPerRunS;
-  return plan.profile.planBy === 'distance' && unitOn(plan, w.startDate) === 'mi'
-    ? Math.max(base, easyStepS(plan.profile, 'mi') / 2)
+  return profile.planBy === 'distance' && unit === 'mi'
+    ? Math.max(base, easyStepS(profile, 'mi') / 2)
     : base;
 }
 
 // Each run's goal is rounded, so low-volume weeks get an absolute slack per run as well
-const roundingSlackS = (plan: Plan, w: Week): number => runsOf(w).length * roundingPerRunS(plan, w);
+const roundingSlackS = (plan: Plan, w: Week, unit: DistanceUnit): number =>
+  runsOf(w).length * roundingPerRunS(plan, unit);
 
-const checkGrowth: Check = (plan) => {
+const checkGrowth: Check = (plan, unitAt) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   let previous: Week | undefined;
   for (const w of plan.weeks.filter(isLoaded)) {
-    const slackS = roundingSlackS(plan, w);
+    const slackS = roundingSlackS(plan, w, unitAt(w));
     if (previous) {
       // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
       const from = previous.index;
@@ -362,16 +365,16 @@ const checkCutback: Check = (plan) => {
   }
 };
 
-const checkLongRunShare: Check = (plan) => {
+const checkLongRunShare: Check = (plan, unitAt) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
   for (const w of plan.weeks) {
     if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
-    const perRunS = roundingPerRunS(plan, w);
+    const perRunS = roundingPerRunS(plan, unitAt(w));
     for (const s of runsOf(w).filter(isLong)) {
       // Least favourable rounding: the long run rounded up, every other run rounded down
       const longS = s.estimatedDurationS - perRunS;
-      const otherS = total - s.estimatedDurationS + roundingSlackS(plan, w) - perRunS;
+      const otherS = total - s.estimatedDurationS + roundingSlackS(plan, w, unitAt(w)) - perRunS;
       if (longS / (longS + otherS) > longRunShareCap + CHECK_TOLERANCE.longRunShare) {
         fail(
           'longRunShare',
@@ -520,7 +523,7 @@ function earlyRaceWeek(plan: Plan): Week | undefined {
   return race && isEarlyWeekRace(race.session.date) ? race.week : undefined;
 }
 
-const checkTaper: Check = (plan) => {
+const checkTaper: Check = (plan, unitAt) => {
   const exempt = earlyRaceWeek(plan);
   if (exempt && runsOf(exempt).length > 0) {
     fail(
@@ -548,7 +551,7 @@ const checkTaper: Check = (plan) => {
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
     if (w.adjustment !== undefined) return;
-    const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(plan, w);
+    const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(plan, w, unitAt(w));
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
       // A week that loses run days to the pre-race rest days, or runs on other days than the
@@ -571,7 +574,7 @@ const checkTaper: Check = (plan) => {
     // easy floor already outweigh it, the week holds only short easy runs before the race.
     const floorS = MIN_EASY_RUN_S[plan.request.runner.level];
     if (race.targetTimeS + floorS > expected) {
-      const longest = floorS + roundingPerRunS(plan, w);
+      const longest = floorS + roundingPerRunS(plan, unitAt(w));
       const heavy = runsOf(w).find(
         (s) => s.templateId !== 'easy' || s.estimatedDurationS > longest,
       );
@@ -640,8 +643,9 @@ const CHECKS: Record<Rule, Check> = {
   hardStepTargets: checkHardStepTargets,
 };
 
-export function checkPlan(plan: Plan): void {
-  for (const check of Object.values(CHECKS)) check(plan);
+// `unitAt` gives a week's unit for a plan that does not hold its unit records yet
+export function checkPlan(plan: Plan, unitAt: UnitAt = (w) => unitOn(plan, w.startDate)): void {
+  for (const check of Object.values(CHECKS)) check(plan, unitAt);
 }
 
 const firstDate = (v: Violation): IsoDate => v.involved.map((s) => s.date).sort()[0] as IsoDate;
