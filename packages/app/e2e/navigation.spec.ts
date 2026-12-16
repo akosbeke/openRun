@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan } from './helpers';
+import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const tab = (page: Page, name: string) =>
@@ -79,6 +80,46 @@ test.describe('navigation', () => {
     await expect(backLink(page)).toHaveText('Plan');
     await backLink(page).click();
     await expect(page).toHaveURL(/#\/plan/);
+  });
+
+  test('zones opened from a run goes back to the same place in the run', async ({ page }) => {
+    await createRacePlan(page);
+    await page.addInitScript((record) => {
+      const { track, ...summary } = record;
+      localStorage.setItem(`openrun.track.${record.id}`, JSON.stringify(track));
+      localStorage.setItem(
+        'openrun.runSummaries',
+        JSON.stringify([{ ...summary, hasTrack: true, bests: [] }]),
+      );
+    }, run);
+    await page.goto('about:blank');
+    await page.goto('/#/activity');
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    const zones = page.getByRole('link', { name: 'Set your max heart rate' });
+    await zones.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(300);
+    await zones.click();
+    await expect(page).toHaveURL(/#\/zones/);
+
+    await backLink(page).click();
+
+    await expect(page).toHaveURL(/#\/run\//);
+    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+  });
+
+  test('a double click on Back goes back one page', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('about:blank');
+    await page.goto('/#/settings');
+    await page.getByRole('link', { name: /^Heart rate zones/ }).click();
+    await expect(page).toHaveURL(/#\/zones/);
+    await backLink(page).evaluate((el: HTMLElement) => {
+      el.click();
+      el.click();
+    });
+    await expect(heading(page)).toHaveText('Settings');
+    await expect(page).toHaveURL(/#\/settings/);
   });
 
   test('tabs leave no trail', async ({ page }) => {

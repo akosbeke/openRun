@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { openPlace } from '../lib/navigation';
 import { BackLink } from './BackLink';
 
 const TODAY = '#/today?date=2026-12-12';
 
-const openFrom = (from: string | undefined) =>
+const openFrom = (from: string | undefined) => {
   history.replaceState(from === undefined ? { index: 0 } : { index: 1, from }, '', '#/workout/a');
+  openPlace();
+};
 
 describe('BackLink', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -18,6 +21,16 @@ describe('BackLink', () => {
     expect(followed).toBe(false);
     expect(back).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe('#/workout/a');
+  });
+
+  it('goes back only once for a double click', () => {
+    openFrom('#/plan');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    render(<BackLink href={TODAY} label="Back" />);
+    const link = screen.getByRole('link');
+    fireEvent.click(link);
+    expect(fireEvent.click(link)).toBe(false);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 
   it('with nothing before it, replaces the page with href', () => {

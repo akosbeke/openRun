@@ -130,6 +130,77 @@ describe('history entries', () => {
     expect(history.scrollRestoration).toBe('manual');
   });
 
+  describe('on a page that grows after it opened', () => {
+    let y = 0;
+    let max = 0;
+    let grow: () => void = () => undefined;
+    const disconnect = vi.fn();
+
+    // Back on Plan, which was left at 640, while it is only tall enough for max
+    const backOnPlan = () => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            grow = callback;
+          }
+          observe() {}
+          disconnect = disconnect;
+        },
+      );
+      vi.spyOn(window, 'scrollTo').mockImplementation(((_x: number, to: number) => {
+        y = Math.min(to, max);
+      }) as typeof window.scrollTo);
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+      y = 640;
+      max = 100;
+      disconnect.mockClear();
+      openAt('#/plan');
+      act(() => pushHash('#/workout/a'));
+      act(() => history.back());
+      expect(y).toBe(100);
+    };
+    const growTo = (height: number) => {
+      max = height;
+      grow();
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
+
+    it('reaches the remembered scroll once the page is tall enough, then lets go', () => {
+      backOnPlan();
+      growTo(300);
+      expect(y).toBe(300);
+      expect(disconnect).not.toHaveBeenCalled();
+      growTo(900);
+      expect(y).toBe(640);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['wheel', 'touchstart', 'pointerdown', 'keydown'])('lets go on %s', (type) => {
+      backOnPlan();
+      window.dispatchEvent(new Event(type));
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets go on the next navigation', () => {
+      backOnPlan();
+      act(() => pushHash('#/workout/b'));
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets go after a while', () => {
+      vi.useFakeTimers();
+      backOnPlan();
+      vi.advanceTimersByTime(1900);
+      expect(disconnect).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(200);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('go replaces between tabs and dates, and pushes a page', () => {
     const result = openAt('#/today?date=2026-12-11');
     const { length } = history;

@@ -10,6 +10,7 @@ import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
 import type { ImportState } from './importState';
 import type { PassResult } from './runImport';
+import { openPlace } from '../navigation';
 import { useRunImport } from './useRunImport';
 
 const plugin = vi.hoisted(() => ({
@@ -668,5 +669,19 @@ describe('useRunImport', () => {
       listeners.get('notificationTap')?.({ route: `#/workout/${run.id}?date=${run.date}` }),
     );
     expect(window.location.hash).toBe(`#/workout/${run.id}?date=${run.date}`);
+  });
+
+  it.each([
+    ['replaces another tab', '#/activity', 0],
+    ['adds to the history from a page', '#/settings', 1],
+  ])('a tapped notification for Plan %s', async (_case, from, added) => {
+    window.history.replaceState(null, '', from);
+    openPlace();
+    mount();
+    await waitFor(() => expect(listeners.has('notificationTap')).toBe(true));
+    const { length } = window.history;
+    act(() => listeners.get('notificationTap')?.({ route: `#/plan?date=${run.date}` }));
+    expect(window.location.hash).toBe(`#/plan?date=${run.date}`);
+    expect(window.history.length).toBe(length + added);
   });
 });

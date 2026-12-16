@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { cameFromHash, isPlainClick, placeName, replaceHash } from '../lib/navigation';
+import { cameFromHash, goBack, isPlainClick, placeName, replaceHash } from '../lib/navigation';
 import { parseHash } from '../lib/route';
 
 // Goes back to the page this one was opened from, or to href with nothing before it. label is for
@@ -25,7 +25,7 @@ export function BackLink({
     if (!isPlainClick(e)) return;
     e.preventDefault();
     if (from === undefined) replaceHash(href);
-    else window.history.back();
+    else goBack();
   };
   return children === undefined ? (
     <a className={className} href={target} onClick={onClick}>

@@ -39,6 +39,30 @@ export function scrollAfter(
   return nav === 'replace' && sameScreen ? undefined : 0;
 }
 
+const GROW_LIMIT_MS = 2000;
+const SCROLL_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+// Scrolls to y, and again as the page grows, since a page can open short while its data loads. Ends
+// once there, when the runner takes over, or after a while. Returns a function that ends it
+export function scrollToPlace(y: number): () => void {
+  window.scrollTo(0, y);
+  const there = () => Math.abs(window.scrollY - y) <= 1;
+  if (there() || typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(() => {
+    window.scrollTo(0, y);
+    if (there()) end();
+  });
+  const timer = window.setTimeout(end, GROW_LIMIT_MS);
+  function end() {
+    observer.disconnect();
+    window.clearTimeout(timer);
+    for (const type of SCROLL_INPUTS) window.removeEventListener(type, end);
+  }
+  for (const type of SCROLL_INPUTS) window.addEventListener(type, end, { passive: true });
+  observer.observe(document.body);
+  return end;
+}
+
 const PLACE_NAMES: Partial<Record<Route['name'], string>> = {
   today: 'Today',
   plan: 'Plan',
@@ -74,6 +98,8 @@ export function cameFrom(): Route | undefined {
 
 let here: Place = { hash: '', index: 0, nav: 'replace' };
 let onChange: ((place: Place) => void) | undefined;
+// True from goBack until the browser has gone back
+let goingBack = false;
 const scrolls = new Map<number, number>();
 
 const ownEntry = (): Entry =>
@@ -85,6 +111,7 @@ const stamp = (entry: Entry) => window.history.replaceState(entry, '');
 
 // Every route change, by the app or the browser, ends here
 function arrive() {
+  goingBack = false;
   const { hash } = window.location;
   let entry = readEntry();
   const from = parseHash(here.hash).route;
@@ -128,9 +155,21 @@ export function replaceHash(hash: string) {
   arrive();
 }
 
-// Tabs and dates leave no trail in the history
-export const staysOnTabs = (hash: string): boolean =>
+const staysOnTabs = (hash: string): boolean =>
   isTab(parseHash(here.hash).route) && isTab(parseHash(hash).route);
+
+// Tabs and dates leave no trail in the history
+export function goToHash(hash: string) {
+  if (staysOnTabs(hash)) replaceHash(hash);
+  else pushHash(hash);
+}
+
+// The browser goes back later, so a double click would go back twice
+export function goBack() {
+  if (goingBack) return;
+  goingBack = true;
+  window.history.back();
+}
 
 export const isPlainClick = (
   e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
@@ -148,6 +187,7 @@ function onClick(e: MouseEvent) {
 export function openPlace(): Place {
   const entry = readEntry() ?? { index: 0 };
   stamp(entry);
+  goingBack = false;
   here = { ...entry, hash: window.location.hash, nav: 'replace' };
   return here;
 }
