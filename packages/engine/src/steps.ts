@@ -1,5 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { HR_ZONE_FOR_EFFORT } from './hr.js';
+import { inUnit } from './library.js';
 import type { Template } from './library.js';
 import {
   EFFORT_BY_ZONE,
@@ -12,6 +13,7 @@ import {
 } from './tables.js';
 import type {
   Block,
+  DistanceUnit,
   Effort,
   IsoDate,
   Profile,
@@ -35,6 +37,7 @@ export interface SessionInput {
   isCutback: boolean;
   profile: Profile;
   why: Reason[];
+  unit?: DistanceUnit; // absent: km
 }
 
 // A step plus the pace used only to estimate its length
@@ -128,20 +131,23 @@ const distanceGoal = (metres: number): StepGoal => ({ type: 'distance', metres }
 function sizedGoal(input: SessionInput, zone: Zone, seconds: number): StepGoal {
   if (input.profile.planBy === 'time') return timeGoal(roundTo(seconds, GOAL_ROUNDING.timeS));
   const metres = (seconds / requirePace(input.profile, zone)) * 1000;
-  return distanceGoal(roundTo(metres, GOAL_ROUNDING.distanceM));
+  return distanceGoal(roundTo(metres, GOAL_ROUNDING.distanceM[input.unit ?? 'km']));
 }
 
 // The easy remainder of a session with reps, not rounded to a goal step, so the session fills its
 // target exactly
 function exactGoal(input: SessionInput, seconds: number): StepGoal {
   if (input.profile.planBy === 'time') return timeGoal(Math.round(seconds));
-  return distanceGoal(Math.round((seconds / requirePace(input.profile, 'E')) * 1000));
+  const metres = (seconds / requirePace(input.profile, 'E')) * 1000;
+  return distanceGoal(
+    input.unit === 'mi' ? roundTo(metres, GOAL_ROUNDING.distanceM.mi) : Math.round(metres),
+  );
 }
 
-export function easyStepS(profile: Profile): number {
+export function easyStepS(profile: Profile, unit: DistanceUnit): number {
   return profile.planBy === 'time'
     ? GOAL_ROUNDING.timeS
-    : (GOAL_ROUNDING.distanceM / 1000) * requirePace(profile, 'E');
+    : (GOAL_ROUNDING.distanceM[unit] / 1000) * requirePace(profile, 'E');
 }
 
 function rest(input: SessionInput, seconds: number, walk: boolean): Piece {
@@ -292,7 +298,7 @@ function warmupAndCooldown(input: SessionInput, mainS: number): { warmup: Piece;
       cooldown: piece(input, 'run', 'E', timeGoal(w.cooldownS)),
     };
   }
-  const w = WARMUP.distance;
+  const w = WARMUP.distance[input.unit ?? 'km'];
   const warmM = Math.min(w.maxM, w.baseM + w.perChunkM * chunks(w.chunkS));
   const coolM = mainS >= w.longMainS ? w.longCooldownM : w.cooldownM;
   return {
@@ -301,7 +307,8 @@ function warmupAndCooldown(input: SessionInput, mainS: number): { warmup: Piece;
   };
 }
 
-export function buildRunSession(input: SessionInput): RunSession {
+export function buildRunSession(rawInput: SessionInput): RunSession {
+  const input = { ...rawInput, template: inUnit(rawInput.template, rawInput.unit ?? 'km') };
   const { template, profile } = input;
   if (!(input.progress >= 0 && input.progress <= 1)) {
     throw new InvalidRequestError(

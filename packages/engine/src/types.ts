@@ -133,7 +133,11 @@ export interface StrengthKind {
 // Parameters per reason code; `undefined` marks a code without parameters
 export interface ReasonParams {
   readonly PHASE_PURPOSE: { readonly phase: PhaseName };
-  readonly SESSION_PURPOSE: { readonly templateId: TemplateId; readonly purpose: Purpose };
+  readonly SESSION_PURPOSE: {
+    readonly templateId: TemplateId;
+    readonly purpose: Purpose;
+    readonly unit?: DistanceUnit;
+  };
   readonly CUTBACK_WEEK: undefined;
   readonly TIME_TRIAL_RECALIBRATE: undefined;
   readonly TIME_TRIAL_ESTIMATED_FITNESS: undefined;

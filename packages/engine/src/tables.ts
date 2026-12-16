@@ -1,4 +1,5 @@
 import type {
+  DistanceUnit,
   Level,
   PhaseName,
   Purpose,
@@ -8,6 +9,7 @@ import type {
   StrengthSession,
   TemplateId,
 } from './types.js';
+import { MILE_M } from './units.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -389,7 +391,10 @@ export const PACE_WINDOW_S = 10;
 // Templates on a gradient: pace is meaningless there, so they carry effort and heart rate only.
 export const GRADIENT_TEMPLATES: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
 // Rounding of session-level goals: time in seconds, distance in metres.
-export const GOAL_ROUNDING = { timeS: GOAL_ROUNDING_TIME_S, distanceM: 500 } as const;
+export const GOAL_ROUNDING = {
+  timeS: GOAL_ROUNDING_TIME_S,
+  distanceM: { km: 500, mi: MILE_M / 2 } satisfies Record<DistanceUnit, number>,
+} as const;
 // Rep-style main sets are sized in whole minutes.
 export const MAIN_SET_ROUNDING_S = 60;
 export const TIME_TRIAL_DISTANCE_M = 5000;
@@ -397,15 +402,27 @@ export const TIME_TRIAL_DISTANCE_M = 5000;
 // ≈ Warm-up and cool-down of quality sessions; they grow with the main set.
 export const WARMUP = {
   distance: {
-    baseM: 1500,
-    perChunkM: 500,
-    chunkS: 1200,
-    maxM: 3000,
-    roundM: 100,
-    cooldownM: 1000,
-    longCooldownM: 2000,
-    longMainS: 1800,
-  },
+    km: {
+      baseM: 1500,
+      perChunkM: 500,
+      chunkS: 1200,
+      maxM: 3000,
+      roundM: 100,
+      cooldownM: 1000,
+      longCooldownM: 2000,
+      longMainS: 1800,
+    },
+    mi: {
+      baseM: MILE_M,
+      perChunkM: MILE_M / 2,
+      chunkS: 1200,
+      maxM: 2 * MILE_M,
+      roundM: MILE_M / 2,
+      cooldownM: MILE_M / 2,
+      longCooldownM: MILE_M,
+      longMainS: 1800,
+    },
+  } satisfies Record<DistanceUnit, object>,
   time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
 } as const;
 

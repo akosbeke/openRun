@@ -516,7 +516,7 @@ function runSessions(
   const reasons: Reason[] = [];
   const easyDays = [...plainDays];
   let longRunS = 0;
-  const stepS = easyStepS(profile);
+  const stepS = easyStepS(profile, 'km');
   if (longDay) {
     const long = select('long');
     history.long.push(long.id);
