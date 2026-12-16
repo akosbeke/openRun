@@ -48,11 +48,14 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
             sheet.popoverPresentationController?.permittedArrowDirections = []
             let outcome = ShareOutcome()
             sheet.completionWithItemsHandler = { [weak sheet] _, completed, _, error in
-                let gone = sheet.map { $0.presentingViewController == nil || $0.isBeingDismissed } ?? true
-                switch outcome.report(error: error, completed: completed, sheetGone: gone) {
-                case nil: break
-                case .resolved?: call.resolve()
-                case .failed(let error)?: call.reject(error.localizedDescription, "failed", error)
+                let sheetGone = { [weak sheet] in
+                    sheet.map { $0.presentingViewController == nil || $0.isBeingDismissed } ?? true
+                }
+                outcome.settle(error: error, completed: completed, sheetGone: sheetGone) { result in
+                    switch result {
+                    case .resolved: call.resolve()
+                    case .failed(let error): call.reject(error.localizedDescription, "failed", error)
+                    }
                 }
             }
             viewController.present(sheet, animated: true)
