@@ -3,7 +3,7 @@ import { InvalidRequestError } from './errors.js';
 import { addDays } from './dates.js';
 import { logFor, plannedKph, stepPace } from './log.js';
 import { isoDate } from './operations.js';
-import { GOAL_ROUNDING, WATCH_DAYS } from './tables.js';
+import { WATCH_DAYS } from './tables.js';
 import type {
   DistanceUnit,
   IsoDate,
@@ -15,7 +15,7 @@ import type {
   WatchStep,
   WatchWorkout,
 } from './types.js';
-import { kphPer } from './units.js';
+import { kphPer, MILE_M } from './units.js';
 
 function fail(message: string): never {
   throw new InvalidRequestError('session', message);
@@ -43,7 +43,7 @@ function speedText(kph: number, unit: DistanceUnit): string {
 
 function inHalfMiles(goal: StepGoal): boolean {
   if (goal.type !== 'distance') return false;
-  const halfMiles = goal.metres / GOAL_ROUNDING.distanceM.mi;
+  const halfMiles = goal.metres / (MILE_M / 2);
   return Math.abs(halfMiles - Math.round(halfMiles)) < 1e-6;
 }
 

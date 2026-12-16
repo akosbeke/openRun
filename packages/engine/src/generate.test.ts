@@ -334,6 +334,7 @@ describe('generatePlan', () => {
       isCutback: false,
       profile,
       why: [],
+      unit: 'km' as const,
     };
     const roomy = fitToBudget(input, Infinity);
     const tight = fitToBudget(input, roomy.estimatedDurationS - 600);
@@ -625,6 +626,7 @@ describe('generatePlan', () => {
         isCutback: false,
         profile,
         why: [],
+        unit: 'km',
       });
     const alternatives = ['cruise-1k', 'reps-200', 'intervals-1200'].map((id) =>
       getTemplate(id as Template['id']),

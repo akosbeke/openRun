@@ -615,7 +615,8 @@ function runSessions(
     Object.assign(slot, before);
     return false;
   };
-  // In miles the easy part of a run with reps rounds too: half a step less turns up into down
+  // In miles the easy part of a run with reps rounds too: half a step less turns up into down.
+  // Such a run may end under the easy floor (MIN_EASY_RUN_S), on purpose: the ceiling comes first
   for (const slot of slots) {
     const roundedUp =
       slot.template.params.kind === 'easyWithReps' &&

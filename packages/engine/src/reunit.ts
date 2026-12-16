@@ -13,7 +13,8 @@ export function changeUnit(plan: Plan, change: UnitChange, today: IsoDate): Prop
   const fields = object(change, 'change', ['from', 'unit']);
   const from = changeStart(plan, fields.from, today);
   const unit = distanceUnit(fields.unit, 'change.unit');
-  if (unit === unitOn(plan, from)) {
+  const later = plan.weeks.filter((w) => w.startDate >= from);
+  if (later.every((w) => unitOn(plan, w.startDate) === unit)) {
     throw new InvalidRequestError('change', 'changes nothing');
   }
   const proposed = regenerateLasting(plan, from, { unit }, 'unit');

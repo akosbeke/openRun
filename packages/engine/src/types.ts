@@ -60,6 +60,7 @@ interface RequestBase {
   readonly fitness: Fitness;
   readonly style: Style;
   readonly strength: StrengthPrefs;
+  // Absent means km, the same as 'km'; stored values stay metric
   readonly unit?: DistanceUnit;
 }
 export type PlanRequest =
@@ -438,6 +439,7 @@ export interface TrackPoint {
   readonly d: number; // cumulative metres
   readonly hr?: number; // bpm
 }
+// Pace and delta are per km whichever unit the split is in
 export interface Split {
   readonly index: number; // 1-based km or mile; the last split may be a partial one
   readonly distanceM: number;

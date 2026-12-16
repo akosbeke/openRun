@@ -308,14 +308,21 @@ export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
   if (repKph.length !== planned.reps.length) {
     fail('repKph', `must have ${planned.reps.length} speeds, one per paced rep`);
   }
+  if (repUnit !== undefined && where !== 'treadmill') {
+    fail('repUnit', 'is only for speeds typed on a treadmill');
+  }
+  // The old speeds' unit goes with them
+  const rest = Object.fromEntries(Object.entries(planned).filter(([k]) => k !== 'repUnit')) as Omit<
+    RunPlanned,
+    'repUnit'
+  >;
   return {
     ...record,
     planned: {
-      sessionName: planned.sessionName,
+      ...rest,
       where,
       reps: planned.reps.map((r, i) => ({ ...r, kph: repKph[i] as number })),
       ...(repUnit !== undefined && { repUnit }),
-      ...(planned.shape !== undefined && { shape: planned.shape }),
     },
   };
 }

@@ -37,7 +37,7 @@ function build(
     isCutback: over.isCutback ?? false,
     profile: over.profile ?? profile,
     why: [],
-    ...(over.unit ? { unit: over.unit } : {}),
+    unit: over.unit ?? 'km',
   });
 }
 
@@ -51,6 +51,7 @@ function baseInput() {
     isCutback: false,
     profile,
     why: [],
+    unit: 'km' as const,
   };
 }
 
@@ -345,6 +346,7 @@ describe('buildRunSession: targets and metadata', () => {
       isCutback: false,
       profile,
       why,
+      unit: 'km',
     });
     expect(s).toMatchObject({
       kind: 'run',
@@ -472,9 +474,5 @@ describe('buildRunSession: miles', () => {
         build(id, { profile: timeProfile }),
       );
     }
-  });
-
-  it('treats an explicit km unit like an absent one', () => {
-    expect(build('easy', { unit: 'km' })).toEqual(build('easy'));
   });
 });

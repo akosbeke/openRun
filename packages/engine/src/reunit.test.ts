@@ -141,6 +141,17 @@ describe('changeUnit', () => {
     expect(offStep(true, WARMUP.distance.km.roundM)).toEqual([]);
   });
 
+  it.each(['2026-11-23', '2026-11-30', '2026-12-07'])(
+    'takes back a later switch to miles from %s',
+    (from) => {
+      const start = bench.request.startDate;
+      const miles = changeUnit(bench, { from: '2026-12-14', unit: 'mi' }, start).proposed;
+      const { proposed } = changeUnit(miles, { from, unit: 'km' }, start);
+      expect(proposed.weeks).toEqual(bench.weeks);
+      expect(proposed.weeks.filter((w) => unitOn(proposed, w.startDate) === 'mi')).toEqual([]);
+    },
+  );
+
   it('replaces later unit records and keeps earlier ones', () => {
     const from7 = mondayOfWeek(bench, 7);
     const later = milesFrom(bench, from7);

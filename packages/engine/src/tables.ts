@@ -507,7 +507,7 @@ export const FORECAST_FULL_WEEKS = 12;
 // VDOT points added to each side of the forecast when the starting fitness is only estimated
 export const ESTIMATED_VDOT_SPREAD = 1.5;
 
-// Run log: RPE and treadmill speeds in km/h, in 0.1 steps
+// Run log: RPE
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
 // A recorded run: sanity caps on its track and id, and the heart rates a sample may carry
 export const MAX_TRACK_POINTS = 20_000;

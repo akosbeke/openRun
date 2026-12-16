@@ -354,6 +354,16 @@ describe('withRepKph', () => {
     expect(withRepKph(miles, speeds, 'treadmill').planned).not.toHaveProperty('repUnit');
   });
 
+  it('refuses a unit on outdoor speeds', () => {
+    expect(() => withRepKph(withPlan, speeds, 'outdoors', 'mi')).toThrow(
+      expect.objectContaining({
+        name: 'InvalidRequestError',
+        field: 'repUnit',
+        message: 'is only for speeds typed on a treadmill',
+      }),
+    );
+  });
+
   it('keeps the shape of the planned session', () => {
     const shape = [{ weight: 600, effort: 2, rest: false }] as const;
     const shaped = { ...withPlan, planned: { ...(withPlan.planned as RunPlanned), shape } };
