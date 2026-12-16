@@ -103,10 +103,9 @@ describe('csvChunks', () => {
     expect(chunks[0]?.startsWith('\uFEFF')).toBe(true);
     expect(text).toBe(
       `\uFEFF${HEADER}\r\n` +
-        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,${cell(text, 'avg_hr')},${cell(text, 'max_hr')},4,Tempo 2-1-1\r\n` +
+        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,162,175,4,Tempo 2-1-1\r\n` +
         `run-a,2026-12-10,2026-12-10T07:00:00.000Z,2026-12-10T07:28:30.000Z,Workout,outdoor,5000,1650,1710,330,,,,\r\n`,
     );
-    expect(cell(text, 'avg_hr')).toMatch(/^\d+$/);
   });
 
   it('uses the effort typed in the plan over the Watch rating', async () => {

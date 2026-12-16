@@ -25,10 +25,6 @@ async function* chunks(...parts: string[]) {
   for (const part of parts) yield part;
 }
 
-const written = () =>
-  [...fs.writeFile.mock.calls, ...fs.appendFile.mock.calls].map(
-    ([options]) => (options as { data: string }).data,
-  );
 // Pieces in the order they were written
 const pieces = () => {
   const order = [
@@ -116,7 +112,7 @@ describe('saving an export', () => {
 
   it('still creates a file when there are no chunks', async () => {
     await saveFile(FILE, chunks());
-    expect(written()).toEqual(['']);
+    expect(pieces()).toEqual(['']);
     expect(settings.shareFile).toHaveBeenCalledTimes(1);
   });
 

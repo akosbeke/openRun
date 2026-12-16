@@ -63,7 +63,7 @@ export async function* csvChunks(context: ExportContext): AsyncGenerator<string>
 
 function rowOf(
   run: RunSummary,
-  hr: ReturnType<typeof hrSummary>,
+  hr: { avg: number; max: number } | undefined,
   effort: number | undefined,
 ): string {
   return line([

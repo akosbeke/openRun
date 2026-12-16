@@ -16,17 +16,31 @@ const Note = ({ note }: { note: ExportNote | undefined }) =>
     </div>
   );
 
-export function ExportRows({ version }: { version: string }): ReactNode {
-  const { busy, note, run } = useExport(version);
-  const row = (kind: ExportKind, title: string, value: string) => (
+type ExportButtonProps = {
+  kind: ExportKind;
+  state: ReturnType<typeof useExport>;
+  children: ReactNode;
+};
+
+function ExportButton({ kind, state, children }: ExportButtonProps): ReactNode {
+  return (
     <button
       type="button"
       className="settings-row"
-      disabled={busy !== undefined}
-      onClick={() => void run(kind)}
+      disabled={state.busy !== undefined}
+      onClick={() => void state.run(kind)}
     >
-      <RowText title={title} value={busy === kind ? BUSY : value} />
+      {children}
     </button>
+  );
+}
+
+export function ExportRows({ version }: { version: string }): ReactNode {
+  const state = useExport(version);
+  const row = (kind: ExportKind, title: string, value: string) => (
+    <ExportButton kind={kind} state={state}>
+      <RowText title={title} value={state.busy === kind ? BUSY : value} />
+    </ExportButton>
   );
   return (
     <Group label="Your data">
@@ -35,25 +49,22 @@ export function ExportRows({ version }: { version: string }): ReactNode {
       <p className="settings-note body">
         The files include your heart rate and training history. They go only where you save them.
       </p>
-      <Note note={note} />
+      <Note note={state.note} />
     </Group>
   );
 }
 
 // The first setup step, when the plan can't be read but other data is stored
 export function SetupExport({ version }: { version: string }): ReactNode {
-  const { busy, note, run } = useExport(version);
+  const state = useExport(version);
   return (
     <div>
-      <button
-        type="button"
-        className="settings-row"
-        disabled={busy !== undefined}
-        onClick={() => void run('json')}
-      >
-        <span className="settings-title">{busy === undefined ? 'Export your data' : BUSY}</span>
-      </button>
-      <Note note={note} />
+      <ExportButton kind="json" state={state}>
+        <span className="settings-title">
+          {state.busy === undefined ? 'Export your data' : BUSY}
+        </span>
+      </ExportButton>
+      <Note note={state.note} />
     </div>
   );
 }
