@@ -25,6 +25,8 @@ The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
   trust a version number to mean one exact layout.
 - Check `format` and `version` before you read anything else. If `version` is higher than the
   one you wrote your code for, stop or read with care.
+- openRun itself reads its own version and older ones, and refuses a newer file (see
+  [Restoring](#restoring)).
 
 ## Conventions
 
@@ -105,7 +107,7 @@ Each element of `runs` is one run and sits on one line.
 
 | Field          | Meaning                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`           | Unique id, opaque text of at most 100 characters; it is what `log[].runId` points at.                                                                                                                                                                                                                                                                                                |
+| `id`           | Unique id (see [Ids](#ids)); it is what `log[].runId` points at.                                                                                                                                                                                                                                                                                                                     |
 | `source`       | `{ bundleId, app }`: the app that recorded the run (`app` is the name shown to the runner).                                                                                                                                                                                                                                                                                          |
 | `start`, `end` | Instants.                                                                                                                                                                                                                                                                                                                                                                            |
 | `date`         | The local day the run ended.                                                                                                                                                                                                                                                                                                                                                         |
@@ -157,9 +159,13 @@ for the log in the current plan, then `training.next.plan`, then in each `pastPl
 
 ## Ids
 
-Ids are opaque text: compare them, never parse them. A run `id` is at most 100 characters and
-unique across the file. A session id (the `sessionId` in a
-`log`, the `id` of a session) is unique inside its plan.
+Compare ids, never parse them. A run `id` is unique across the file.
+
+Restoring uses the ids of runs and plans as file names, so they may hold only the letters `A` to `Z`
+and `a` to `z`, digits and `-`, and 1 to 100 characters. This goes for the `id` of a run, of
+`training`, of `training.next` and of a past plan, and for `racePlanId`.
+
+A session id (the `sessionId` in a `log`, the `id` of a session) is unique inside its plan.
 
 ## `missing`
 
@@ -199,8 +205,53 @@ Also left out:
 
 - Why a next plan couldn't be built, or an open-ended plan couldn't be extended. openRun works it out
   again.
-- The raw copies openRun keeps of data it couldn't read.
+- The raw text of data openRun couldn't read. It stays on the device. A run list or a list of past
+  plans that can't be read is copied aside before a restore replaces it.
 - A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
+
+## Restoring
+
+"Restore from a file", in Settings and on the first setup step when there is no plan, reads the JSON
+file. The CSV can't be restored. openRun checks the whole file and shows a preview before it changes
+anything. A restore is all or nothing: when it fails, the data on the device stays as it was.
+
+### What is accepted
+
+- A file that isn't JSON, has another `format`, or has a `version` that isn't a whole number from 1
+  up is refused.
+- A newer openRun reads files of older versions. An older openRun refuses a file with a newer
+  `version` and asks for an update.
+- A part that fails its checks is left out and counted in the preview; the rest is restored. A run or
+  a past plan whose `id` breaks the rules in [Ids](#ids), or repeats an earlier one, is left out this
+  way. So is a run with a field this page doesn't list.
+- A run whose `track` fails its checks is kept without it, and the track is counted.
+- `bests` is worked out again from the track, whatever the file says. A run without a track keeps the
+  `bests` in the file, and is left out when they fail their checks.
+- `training` counts as "couldn't be read" when it fails its checks, when its `id` or the `id` of
+  `next` breaks the rules, or when it is `null` and `missing` lists `plan` or `storedFiles`. A `null`
+  without those means the file has no plan. In all these cases only the runs and past plans are
+  restored; the plan, fitness history and settings on the device stay.
+
+### What happens to the data on the device
+
+- **Plan, history and next plan:** replaced by the file's. The plan on the device moves to past plans,
+  unless it is the same plan. `training.next` is built again from the plan before it, with its `log`
+  kept. If the file's plan has ended since, openRun moves on to the plan that follows, and the ended
+  one goes to past plans.
+- **Settings and fitness history:** replaced by the file's. `unit`, `theme` or `heartRate` stays as it
+  is on the device when the file's value couldn't be read. A fitness history that couldn't be read is
+  built again from the plans.
+- **Runs:** merged by `id`; none is deleted. For a run in both, the device's copy is kept. The file
+  only fills in a missing `effort`, `steps`, `planned` or track.
+- **Past plans:** merged by `id`; none is deleted. When two plans share an `id` but differ in `plan`,
+  `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the one on the device;
+  it is the file's past plan when the `id` belongs to a current or next plan, or to the race plan a
+  recovery on the device points to. Equal plans are kept once.
+- Logs made after the file was saved aren't added to the restored plan. They stay with the plan that
+  moved to past plans, and their runs stay.
+
+In a browser, storage is usually limited to about 5 MB. A file that doesn't fit is refused whole;
+restore it on an iPhone.
 
 ## Runs CSV
 

@@ -56,32 +56,6 @@ final class ExportTests: XCTestCase {
         expectRowBack(app)
     }
 
-    private func openSettings() -> XCUIApplication {
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-        let notNow = app.webViews.buttons["Not now"]
-        if notNow.waitForExistence(timeout: 20) { notNow.tap() }
-        let settings = app.webViews.links["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
-        settings.tap()
-        return app
-    }
-
-    private func chooseSaveToFiles(_ app: XCUIApplication) {
-        let saveToFiles = app.cells["Save to Files"].firstMatch
-        XCTAssertTrue(saveToFiles.waitForExistence(timeout: 10), "The sheet has no Save to Files")
-        saveToFiles.tap()
-    }
-
-    private func sheetIsUp(_ app: XCUIApplication) -> Bool {
-        app.otherElements["ActivityListView"].exists
-    }
-
-    private func waitForSheet(_ app: XCUIApplication) {
-        let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "The share sheet did not open")
-    }
-
     // The compact sheet has no Close button; a tap on the dimmed page above it closes it.
     private func closeSheet(_ app: XCUIApplication) {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
