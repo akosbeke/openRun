@@ -603,6 +603,50 @@ describe('useRunImport', () => {
     expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w2', 'w1']));
   });
 
+  it('does not count a record as stored until its run is acknowledged', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    importPass.mockResolvedValue(result({ records: [record] }));
+    flushStorage.mockRejectedValueOnce(new Error('disk full'));
+    const save = vi.fn(() => true);
+    const { rerender } = renderHook(
+      (props: { runIds: string[] }) =>
+        useRunImport({ plan, enabled: true, save, ...runs, ...props }),
+      { initialProps: { runIds: [] as string[] } },
+    );
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(plugin.markHandled).not.toHaveBeenCalled();
+    // The app re-rendered with the record it believes it saved
+    rerender({ runIds: ['w1'] });
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set());
+    expect(runs.saveRuns).toHaveBeenCalledTimes(2);
+    expect(plugin.markHandled).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('counts a record as stored once its run was acknowledged', async () => {
+    importPass.mockResolvedValueOnce(result({ records: [record] }));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w1']));
+  });
+
+  it('keeps a record stored before the session as stored when a pass records it again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runs.runIds = ['w1'];
+    importPass.mockResolvedValue(result({ records: [record] }));
+    flushStorage.mockRejectedValueOnce(new Error('disk full'));
+    mount();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    act(() => listeners.get('runsChanged')?.({}));
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w1']));
+    expect(error).toHaveBeenCalledOnce();
+  });
+
   it('follows the deletion of a run the same pass recorded', async () => {
     importPass.mockResolvedValue(result({ records: [record] }));
     plugin.deletedRuns.mockResolvedValue({ workoutIds: ['w1'], anchor: 'a1' });
