@@ -8,10 +8,15 @@ export type UnitChange = { readonly from: IsoDate; readonly unit: DistanceUnit }
 
 // A lasting change: the weeks from `from` are planned in the new unit, earlier weeks stay as they
 // are
-export function changeUnit(plan: Plan, change: UnitChange, today: IsoDate): Proposal {
+export function changeUnit(
+  plan: Plan,
+  change: UnitChange,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   const fields = object(change, 'change', ['from', 'unit']);
-  const from = changeStart(plan, fields.from, today);
+  const from = changeStart(plan, fields.from, today, waiting);
   const unit = distanceUnit(fields.unit, 'change.unit');
   const later = plan.weeks.filter((w) => w.startDate >= from);
   if (later.every((w) => unitOn(plan, w.startDate) === unit)) {

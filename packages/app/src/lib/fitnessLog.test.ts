@@ -123,6 +123,7 @@ describe('nextFitnessLog', () => {
       before,
       { distanceM: 10000, timeS: 2900, date: today },
       today,
+      [],
       'km',
     );
     expect(vdotOf(after.current.plan)).not.toBeCloseTo(vdotOf(recovery), 6);
@@ -210,6 +211,7 @@ describe('nextFitnessLog', () => {
       before,
       { distanceM: 10000, timeS: 2900, date: today },
       today,
+      [],
       'km',
     );
     const next = nextFitnessLog(seedOf(recovery), before, after, today);

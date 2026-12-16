@@ -191,6 +191,9 @@ examples below are in km. Race names (5K, 10K) and short track reps (800 m) read
   - Holiday, not feeling 100%, add a tune-up race.
   - Change days, change volume or difficulty, update race time.
   - Every option ends in a change preview.
+  - A change never touches a run that is done: days off and easing skip its day, and days, volume,
+    difficulty and units start from a later Monday.
+  - If a run arrives while a preview is open, the preview asks to make the change again.
 - **Plan details:** setup answers, pace zones table, HR zones, strength setup, export (JSON, ICS
   feed URL), History, and the plan queue (next plan, recovery plan).
 

@@ -4,7 +4,7 @@ import { changeDays, runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
-import { mondaysFrom } from '../lib/dates';
+import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -23,17 +23,18 @@ type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
 export const DaysSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
-  const mondays = mondaysFrom(plan, today);
-  const [from, setFrom] = useState(mondays[0]);
-  const [draft, setDraft] = useState<Draft | undefined>(
-    mondays[0] === undefined ? undefined : runDaysOn(plan, mondays[0]),
-  );
+}> = ({ plan, today, pendingIds, propose, onClose }) => {
+  const mondays = changeMondays(plan, today, pendingIds);
+  const [picked, setPicked] = useState<IsoDate>();
+  const [edited, setEdited] = useState<Draft>();
   const [error, setError] = useState<string>();
+  // A run imported while the sheet is open can take the picked Monday away
+  const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
 
-  if (from === undefined || draft === undefined) {
+  if (from === undefined) {
     return (
       <Sheet title="Change running days" onClose={onClose}>
         <div className="race-time">
@@ -49,6 +50,7 @@ export const DaysSheet: FC<{
     );
   }
 
+  const draft: Draft = edited ?? runDaysOn(plan, from);
   const { availableDays, longRunDay, runsPerWeek } = draft;
   const days = longRunDay === undefined ? undefined : { availableDays, longRunDay, runsPerWeek };
   const valid =
@@ -56,8 +58,8 @@ export const DaysSheet: FC<{
     runsPerWeek <= availableDays.length &&
     !sameRunDays(days, runDaysOn(plan, from));
 
-  const edit = (next: Draft) => {
-    setDraft(next);
+  const edit = (next: Draft | undefined) => {
+    setEdited(next);
     setError(undefined);
   };
 
@@ -74,7 +76,7 @@ export const DaysSheet: FC<{
     if (days === undefined) throw new Error('Preview change needs a long run day');
     try {
       propose(
-        changeDays(plan, { from, days }, today),
+        changeDays(plan, { from, days }, today, pendingIds),
         `Change running days: from ${formatDate(from, 'short')}`,
       );
       onClose();
@@ -93,8 +95,8 @@ export const DaysSheet: FC<{
             today={today}
             value={from}
             onChange={(date) => {
-              setFrom(date);
-              edit(runDaysOn(plan, date));
+              setPicked(date);
+              edit(undefined);
             }}
           />
           <Stepper

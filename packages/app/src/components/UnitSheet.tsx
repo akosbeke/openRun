@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { changeUnit } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
+import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { unitMondays } from '../lib/unit';
 import { Sheet } from './Sheet';
 import { StartMonday } from './StartMonday';
 
@@ -28,7 +28,7 @@ export const UnitSheet: FC<{
   propose: Propose;
   onClose(): void;
 }> = ({ plan, unit, today, pendingIds, propose, onClose }) => {
-  const mondays = unitMondays(plan, today, pendingIds);
+  const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
@@ -40,7 +40,7 @@ export const UnitSheet: FC<{
   const submit = () => {
     try {
       propose(
-        changeUnit(plan, { from, unit }, today),
+        changeUnit(plan, { from, unit }, today, pendingIds),
         `Plan in ${WORDS[unit]}: from ${formatDate(from, 'short')}`,
       );
       onClose();

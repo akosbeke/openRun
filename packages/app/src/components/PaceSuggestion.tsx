@@ -12,11 +12,11 @@ import { toHash } from '../lib/route';
 const LABEL = 'Update paces from training';
 
 // No card when the suggestion leaves no plan week to recalibrate
-function suggested(plan: Plan, today: IsoDate) {
+function suggested(plan: Plan, today: IsoDate, pendingIds: readonly string[]) {
   const suggestion = paceCheck(plan, today)?.suggestion;
   if (!suggestion) return undefined;
   try {
-    const proposal = recalibrate(plan, suggestion.result, today);
+    const proposal = recalibrate(plan, suggestion.result, today, pendingIds);
     return { suggestion, proposal };
   } catch (e) {
     if (e instanceof InvalidRequestError) return undefined;
@@ -27,11 +27,12 @@ function suggested(plan: Plan, today: IsoDate) {
 export const PaceSuggestion: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   date: IsoDate;
   propose: Propose;
   update: (plan: Plan) => void;
-}> = ({ plan, today, date, propose, update }) => {
-  const found = suggested(plan, today);
+}> = ({ plan, today, pendingIds, date, propose, update }) => {
+  const found = suggested(plan, today, pendingIds);
   if (!found) return null;
   const { suggestion, proposal } = found;
   const feel = suggestion.direction === 'up' ? 'easier' : 'harder';

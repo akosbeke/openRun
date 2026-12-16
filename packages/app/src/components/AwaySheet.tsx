@@ -20,10 +20,11 @@ const RUNNING: { value: Trip['running']; label: string }[] = [
 export const AwaySheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   initial?: Trip;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, initial, propose, onClose }) => {
+}> = ({ plan, today, pendingIds, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
@@ -34,7 +35,7 @@ export const AwaySheet: FC<{
   const submit = () => {
     const trip: Trip = { start, end, running };
     try {
-      const proposal = goAway(plan, trip, today);
+      const proposal = goAway(plan, trip, today, pendingIds);
       propose(
         proposal,
         `Going away ${formatDateRange(start, end)}${running === 'easy' ? ' · easy runs' : ''}`,

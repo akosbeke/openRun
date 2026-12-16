@@ -25,6 +25,23 @@ const show = (proposal: Proposal, onApply = vi.fn(), onCancel = vi.fn()) =>
     />,
   );
 
+it('asks to make an outdated change again instead of offering Apply', () => {
+  render(
+    <ChangePreview
+      proposal={moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31')}
+      label="Move leg day"
+      outdated
+      onApply={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Your runs or your plan changed while this was open. Close it and make the change again.',
+  );
+  expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
 const rows = () => screen.getAllByRole('listitem');
 
 describe('ChangePreview', () => {

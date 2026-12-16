@@ -57,6 +57,7 @@ export {
   carryLog,
   carryLogByPlan,
   countsForPaceCheck,
+  doneDays,
   logFor,
   logSession,
   pacedReps,

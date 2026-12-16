@@ -20,6 +20,7 @@ const show = (plan: Plan = fixturePlans.benchmark, initial?: Trip) => {
     <AwaySheet
       plan={plan}
       today={TODAY}
+      pendingIds={[]}
       {...(initial && { initial })}
       propose={propose}
       onClose={onClose}
@@ -42,7 +43,7 @@ describe('AwaySheet', () => {
       (screen.getByRole('radio', { name: 'Yes, easy runs only' }) as HTMLInputElement).checked,
     ).toBe(true);
     fireEvent.click(submit());
-    expect(goAway).toHaveBeenLastCalledWith(fixturePlans.benchmark, trip, TODAY);
+    expect(goAway).toHaveBeenLastCalledWith(fixturePlans.benchmark, trip, TODAY, []);
     expect(propose).toHaveBeenCalledOnce();
   });
 
@@ -72,6 +73,7 @@ describe('AwaySheet', () => {
       fixturePlans.benchmark,
       { start: '2026-12-23', end: '2026-12-29', running: 'none' },
       TODAY,
+      [],
     );
     const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
     expect(label).toBe('Going away 23–29 Dec');
@@ -89,6 +91,7 @@ describe('AwaySheet', () => {
       fixturePlans.benchmark,
       { start: '2026-12-23', end: '2026-12-29', running: 'easy' },
       TODAY,
+      [],
     );
     expect(propose.mock.calls[0]?.[1]).toBe('Going away 23–29 Dec · easy runs');
   });

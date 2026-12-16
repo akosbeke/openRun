@@ -11,17 +11,18 @@ import { Sheet } from './Sheet';
 export const EaseSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   initial?: EaseWindow;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, initial, propose, onClose }) => {
+}> = ({ plan, today, pendingIds, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? today);
   const [days, setDays] = useState(initial?.days ?? 5);
   const [error, setError] = useState<string>();
 
   const submit = () => {
     try {
-      const proposal = easeOff(plan, { start, days }, today);
+      const proposal = easeOff(plan, { start, days }, today, pendingIds);
       propose(proposal, `Not feeling 100% · ${days} days from ${formatDate(start, 'short')}`);
       onClose();
     } catch (e) {

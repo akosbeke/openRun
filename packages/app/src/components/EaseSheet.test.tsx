@@ -19,6 +19,7 @@ const show = (initial?: EaseWindow) => {
     <EaseSheet
       plan={fixturePlans.benchmark}
       today={TODAY}
+      pendingIds={[]}
       {...(initial && { initial })}
       propose={propose}
       onClose={onClose}
@@ -37,7 +38,7 @@ describe('EaseSheet', () => {
     expect((screen.getByLabelText('Starting') as HTMLInputElement).value).toBe('2026-12-14');
     expect(days()).toBe('7');
     press('Preview change');
-    expect(easeOff).toHaveBeenLastCalledWith(fixturePlans.benchmark, ease, TODAY);
+    expect(easeOff).toHaveBeenLastCalledWith(fixturePlans.benchmark, ease, TODAY, []);
     expect(propose).toHaveBeenCalledOnce();
   });
 
@@ -71,6 +72,7 @@ describe('EaseSheet', () => {
       fixturePlans.benchmark,
       { start: TODAY, days: 5 },
       TODAY,
+      [],
     );
     const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
     expect(label).toBe('Not feeling 100% · 5 days from 11 Dec');

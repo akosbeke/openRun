@@ -12,7 +12,14 @@ const show = (plan: Plan, today: string) => {
   const propose = vi.fn();
   const update = vi.fn();
   const view = render(
-    <PaceSuggestion plan={plan} today={today} date={today} propose={propose} update={update} />,
+    <PaceSuggestion
+      plan={plan}
+      today={today}
+      pendingIds={[]}
+      date={today}
+      propose={propose}
+      update={update}
+    />,
   );
   return { propose, update, ...view };
 };
@@ -65,7 +72,14 @@ describe('PaceSuggestion', () => {
     const saved = update.mock.calls[0]?.[0] as Plan;
     expect(saved.paceDismissed).toBeDefined();
     rerender(
-      <PaceSuggestion plan={saved} today={today} date={today} propose={vi.fn()} update={update} />,
+      <PaceSuggestion
+        plan={saved}
+        today={today}
+        pendingIds={[]}
+        date={today}
+        propose={vi.fn()}
+        update={update}
+      />,
     );
     expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
   });

@@ -242,6 +242,7 @@ export function setRaceResult(
   state: ChainState,
   result: RaceResult,
   today: IsoDate,
+  pendingIds: readonly string[],
   unit: DistanceUnit,
 ): ChainState {
   const { current } = state;
@@ -252,7 +253,7 @@ export function setRaceResult(
   let updated = current;
   if (kind === 'recovery') {
     try {
-      const proposal = recalibrate(current.plan, result, today);
+      const proposal = recalibrate(current.plan, result, today, pendingIds);
       updated = updatePlan(current, carryLog(proposal.proposed, current.plan));
     } catch (e) {
       // The result date or today can leave no week after them

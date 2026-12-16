@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { AppSettings } from '@openrun/capacitor-watch';
 import { InvalidRequestError, changeUnit, metresPer, unitOn } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
-import { findSession, mondaysFrom } from './dates';
+import { changeMondays } from './dates';
 import type { PlanStorage } from './planStore';
 
 export const UNIT_KEY = 'openrun.unit';
@@ -37,18 +37,6 @@ export async function deviceUnit(): Promise<DistanceUnit> {
   }
 }
 
-// The Mondays a plan can change its unit from. A run planned again may no longer fit its log, which
-// would drop the log, so every week with a logged run stays as it is. So does the week of a
-// treadmill run waiting for its speeds (pendingIds holds their session ids), as it is logged by its
-// planned reps
-export function unitMondays(plan: Plan, today: IsoDate, pendingIds: readonly string[]): IsoDate[] {
-  const done = [
-    ...(plan.log ?? []).map((l) => l.date),
-    ...pendingIds.flatMap((id) => findSession(plan, id)?.date ?? []),
-  ];
-  return mondaysFrom(plan, today).filter((monday) => !done.some((date) => date >= monday));
-}
-
 // Whether the plan is still in the other unit and has weeks left to re-plan in this one. Tries the
 // change, as a plan with only its race left has nothing to re-plan. Any other refusal counts as
 // true, so the sheet can say why
@@ -58,12 +46,12 @@ export function planCanFollow(
   today: IsoDate,
   pendingIds: readonly string[],
 ): boolean {
-  const from = unitMondays(plan, today, pendingIds)[0];
+  const from = changeMondays(plan, today, pendingIds)[0];
   const last = plan.weeks.at(-1);
   if (from === undefined || last === undefined) return false;
   if (plan.profile.planBy !== 'distance' || unitOn(plan, last.startDate) === unit) return false;
   try {
-    changeUnit(plan, { from, unit }, today);
+    changeUnit(plan, { from, unit }, today, pendingIds);
     return true;
   } catch (e) {
     if (e instanceof InvalidRequestError) return e.field !== 'change';

@@ -73,6 +73,7 @@ describe('UnitSheet', () => {
       fixturePlans.benchmark,
       { from: '2026-12-21', unit: 'mi' },
       TODAY,
+      [],
     );
     const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
     expect(label).toBe('Plan in miles: from 21 Dec');
@@ -103,7 +104,12 @@ describe('UnitSheet', () => {
     setPlan(logged);
     expect(starting().value).toBe('2026-12-28');
     press('Preview change');
-    expect(changeUnit).toHaveBeenLastCalledWith(logged, { from: '2026-12-28', unit: 'mi' }, TODAY);
+    expect(changeUnit).toHaveBeenLastCalledWith(
+      logged,
+      { from: '2026-12-28', unit: 'mi' },
+      TODAY,
+      [],
+    );
   });
 
   it('shows nothing once a run logged meanwhile leaves no Monday', () => {

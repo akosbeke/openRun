@@ -2,6 +2,7 @@ import { easedStrength, isHard, isLongRun, rebuiltWeek, toEasy, unchanged } from
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { predictedRaceS } from './generate.js';
+import { doneDays } from './log.js';
 import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
 import { sessionId } from './steps.js';
 import {
@@ -93,11 +94,23 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
   return { date, distanceM, name, ...(goalTimeS !== undefined && { goalTimeS }) };
 }
 
-export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
+export function addTuneUp(
+  plan: Plan,
+  race: TuneUp,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   const checked = checkedRace(plan, race, today);
-  const logged = (date: IsoDate): boolean => plan.log?.some((l) => l.date === date) ?? false;
-  // A logged day is history and stays as it is, so a hard logged day before a tune-up today stays hard
+  // A race can take the place of a run skipped for it, so a skip from today on does not count
+  const done = new Set(doneDays(plan, waiting));
+  for (const l of plan.log ?? []) {
+    if (l.status === 'skipped' && l.date >= today) done.delete(l.date);
+  }
+  if (done.has(checked.date)) {
+    throw new InvalidRequestError('race.date', 'must not be the day of a logged run');
+  }
+  // A logged day is history and stays as it is, so a hard logged day before the tune-up stays hard
   const dayBefore = addDays(checked.date, -1);
   const hardBefore = plan.weeks.some((w) =>
     w.sessions.some(
@@ -107,10 +120,10 @@ export function addTuneUp(plan: Plan, race: TuneUp, today: IsoDate): Proposal {
           (s.kind === 'strength' && isLowerStrength(s))),
     ),
   );
-  if (dayBefore < today && logged(dayBefore) && hardBefore) {
+  if (done.has(dayBefore) && hardBefore) {
     throw new InvalidRequestError('race.date', 'must not follow a logged hard day');
   }
-  const placed = placeTuneUp(plan, checked, (date) => date >= today || !logged(date));
+  const placed = placeTuneUp(plan, checked, (date) => !done.has(date));
   return checkedProposal(plan, placed);
 }
 

@@ -25,6 +25,7 @@ const show = (
     <RaceTimeSheet
       plan={fixturePlans.benchmark}
       today={today}
+      pendingIds={[]}
       propose={propose}
       onClose={onClose}
       {...(initial && { initial })}
@@ -169,6 +170,7 @@ describe('RaceTimeSheet', () => {
       <RaceTimeSheet
         plan={fixturePlans.benchmark}
         today={TODAY}
+        pendingIds={[]}
         propose={propose}
         onClose={vi.fn()}
         initial={{ distanceM: 5000, date: '2026-12-06' }}

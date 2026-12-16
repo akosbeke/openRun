@@ -78,10 +78,12 @@ const dayText = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(
 export const ChangePreview: FC<{
   proposal: Proposal;
   label: string;
+  // The plan or its runs changed since the proposal was made, so applying it would undo that
+  outdated?: boolean;
   onApply: () => void;
   onCancel: () => void;
   onChangeGoalTime?: () => void;
-}> = ({ proposal, label, onApply, onCancel, onChangeGoalTime }) => {
+}> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime }) => {
   const unit = useUnit();
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
@@ -131,14 +133,19 @@ export const ChangePreview: FC<{
               )}
           </div>
         )}
+        {outdated && (
+          <p role="alert" className="setup-hint">
+            Your runs or your plan changed while this was open. Close it and make the change again.
+          </p>
+        )}
         <div className="preview-actions">
-          {!empty && (
+          {!empty && !outdated && (
             <button type="button" className="preview-apply" onClick={onApply}>
               Apply
             </button>
           )}
           <button type="button" className="preview-cancel" onClick={onCancel}>
-            Cancel
+            {outdated ? 'Close' : 'Cancel'}
           </button>
         </div>
         <p className="preview-note">

@@ -7,11 +7,12 @@ import type { Propose } from '../lib/planStore';
 export const MissedSuggestion: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   update: (plan: Plan) => void;
   goTo: (date: IsoDate) => void;
-}> = ({ plan, today, propose, update, goTo }) => {
-  const suggestion = missedSuggestion(plan, today);
+}> = ({ plan, today, pendingIds, propose, update, goTo }) => {
+  const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
   return (
@@ -26,7 +27,7 @@ export const MissedSuggestion: FC<{
         <button
           type="button"
           className="pace-suggestion-review"
-          onClick={() => propose(easeBackIn(plan, today), 'Ease back in')}
+          onClick={() => propose(easeBackIn(plan, today, pendingIds), 'Ease back in')}
         >
           Ease back in
         </button>
@@ -36,7 +37,7 @@ export const MissedSuggestion: FC<{
         <button
           type="button"
           className="today-link"
-          onClick={() => update(dismissMissedSuggestion(plan, today))}
+          onClick={() => update(dismissMissedSuggestion(plan, today, pendingIds))}
         >
           Not now
         </button>

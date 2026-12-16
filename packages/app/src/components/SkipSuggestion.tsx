@@ -13,9 +13,10 @@ import { EaseSheet } from './EaseSheet';
 export const SkipSuggestion: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   update: (plan: Plan) => void;
-}> = ({ plan, today, propose, update }) => {
+}> = ({ plan, today, pendingIds, propose, update }) => {
   const unit = useUnit();
   const [open, setOpen] = useState(false);
   const suggestion = skipSuggestion(plan, today);
@@ -45,6 +46,7 @@ export const SkipSuggestion: FC<{
         <AwaySheet
           plan={plan}
           today={today}
+          pendingIds={pendingIds}
           initial={suggestion.trip}
           propose={propose}
           onClose={close}
@@ -54,6 +56,7 @@ export const SkipSuggestion: FC<{
         <EaseSheet
           plan={plan}
           today={today}
+          pendingIds={pendingIds}
           initial={suggestion.window}
           propose={propose}
           onClose={close}

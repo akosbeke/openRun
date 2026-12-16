@@ -7,10 +7,15 @@ import { object } from './validate.js';
 export type DaysChange = { readonly from: IsoDate; readonly days: RunDays };
 
 // A lasting change: the weeks from `from` run on the new days, earlier weeks stay as they are
-export function changeDays(plan: Plan, change: DaysChange, today: IsoDate): Proposal {
+export function changeDays(
+  plan: Plan,
+  change: DaysChange,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   const fields = object(change, 'change', ['from', 'days']);
-  const from = changeStart(plan, fields.from, today);
+  const from = changeStart(plan, fields.from, today, waiting);
   const days = checkRunDays(fields.days, plan.request.kind, 'change.days');
   if (sameRunDays(days, runDaysOn(plan, from))) {
     throw new InvalidRequestError('change', 'changes nothing');

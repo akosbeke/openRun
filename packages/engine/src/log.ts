@@ -253,6 +253,15 @@ export function unlinkRun(plan: Plan, runId: string): Plan {
   return { ...plan, log };
 }
 
+// The days with a logged run, or with a run of `waiting`: ids of runs that are done but not logged
+// yet. A plan change leaves them as they are, as a log belongs to the run that was planned
+export function doneDays(plan: Plan, waiting: readonly string[] = []): ReadonlySet<IsoDate> {
+  return new Set([
+    ...(plan.log ?? []).map((l) => l.date),
+    ...waiting.flatMap((id) => runById(plan, id)?.date ?? []),
+  ]);
+}
+
 export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
   return plan.log?.find((l) => l.sessionId === sessionId);
 }
