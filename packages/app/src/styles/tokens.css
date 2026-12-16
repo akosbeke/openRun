@@ -8,6 +8,7 @@
   --bar: #ffffff;
   --bar-active: #ecece9;
   --status-scrim: transparent;
+  --backdrop: rgb(0 0 0 / 0.4);
   --effort-1: #93a6b4;
   --effort-2: #5fa88a;
   --effort-3: #d4a93a;
@@ -63,6 +64,7 @@
   --bar: #28282d;
   --bar-active: #48484f;
   --status-scrim: rgb(14 14 16 / 0.45);
+  --backdrop: rgb(0 0 0 / 0.65);
   --effort-1: #7f94a3;
   --effort-2: #6dbb9a;
   --effort-3: #e0b84e;
@@ -81,6 +83,7 @@
     --bar: #28282d;
     --bar-active: #48484f;
     --status-scrim: rgb(14 14 16 / 0.45);
+    --backdrop: rgb(0 0 0 / 0.65);
     --effort-1: #7f94a3;
     --effort-2: #6dbb9a;
     --effort-3: #e0b84e;

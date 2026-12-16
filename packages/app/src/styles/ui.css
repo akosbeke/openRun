@@ -132,15 +132,18 @@
   cursor: default;
 }
 
-/* Segmented: each button is 44 high, the filled thumb is 38 */
+/* Segmented: each button is 44 high, the filled thumb is 38.
+   .segmented: the markup of the screens still without the component */
 
-.segments {
+.segments,
+.segmented {
   display: flex;
   background: var(--inset);
   border-radius: 22px;
 }
 
-.segments button {
+.segments button,
+.segmented :is(button, label) {
   flex: 1;
   min-height: 44px;
   padding: 0 11px;
@@ -155,10 +158,29 @@
   cursor: pointer;
 }
 
-.segments button[aria-pressed='true'] {
+.segments button[aria-pressed='true'],
+.segmented button[aria-pressed='true'],
+.segmented label:has(input:checked) {
   font-weight: 650;
   color: var(--bg);
   background-color: var(--ink);
+}
+
+.segmented label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
 }
 
 /* Panels and rows */

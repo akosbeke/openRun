@@ -20,6 +20,32 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(easyRun.waitForExistence(timeout: 10), "Today did not show an easy run after creating the plan")
     }
 
+    // WebKit decides between a scroll and a pull on the first moves, which Chromium's tests don't show
+    func testASheetIsPulledAway() {
+        let app = OpenRunApp.launchFresh()
+        createBasePlan(app)
+
+        let title = app.webViews.staticTexts["Runs on your Apple Watch"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "The Apple Watch permission sheet did not appear")
+        let resting = title.frame.minY
+
+        pull(app.webViews.buttons["Not now"], by: 60)
+        XCTAssertTrue(title.exists, "A short pull closed the sheet or pressed the button under the finger")
+        XCTAssertEqual(title.frame.minY, resting, accuracy: 1, "The sheet did not spring back")
+
+        pull(title, by: 250)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Pulling the sheet down did not close it")
+    }
+
+    // Rests before it lifts, so it is never a flick
+    private func pull(_ element: XCUIElement, by dy: CGFloat) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .default,
+            thenHoldForDuration: 0.3)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     // Also shows that the locale launchFresh() sets reaches the app's region
     func testTheRegionPicksTheUnitSetupStartsIn() {
         let app = OpenRunApp.launchFresh(locale: "en_US")

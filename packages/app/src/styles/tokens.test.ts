@@ -85,6 +85,14 @@ describe('colour tokens', () => {
     expect(contrast('#ffffff', `#${mixed.join('')}`)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('the page behind a sheet gets darker in the %s theme', (_, theme) => {
+    expect(token(theme, '--backdrop')).toMatch(/^rgb\(0 0 0 \/ 0\.\d+\)$/);
+    expect(read('./sheet.css')).toMatch(/\.sheet-backdrop \{[^}]*background: var\(--backdrop\)/);
+  });
+
   it('keeps the same fills in both themes', () => {
     expect(Object.keys(dark).filter((name) => /fill/.test(name))).toEqual([]);
   });

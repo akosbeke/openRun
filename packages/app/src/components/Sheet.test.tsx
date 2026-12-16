@@ -1,0 +1,298 @@
+import { useState } from 'react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import { Sheet } from './Sheet';
+
+const open = (onClose = vi.fn()) => {
+  const view = render(
+    <Sheet title="Adjust" onClose={onClose}>
+      <button type="button">Inside</button>
+      <p>Some text</p>
+      <input type="range" aria-label="Range" />
+      <input type="text" aria-label="Text" />
+      <input type="date" aria-label="Date" />
+      <input type="radio" aria-label="Radio" />
+      <ul data-testid="list" />
+    </Sheet>,
+  );
+  return { ...view, onClose };
+};
+
+const dialog = () => screen.getByRole('dialog', { name: 'Adjust' });
+
+function backdrop(): HTMLElement {
+  const parent = dialog().parentElement;
+  if (!parent) throw new Error('expected a backdrop');
+  return parent;
+}
+
+function grabber(): Element {
+  const found = dialog().querySelector('.sheet-grabber');
+  if (!found) throw new Error('expected a grabber');
+  return found;
+}
+
+type Finger = { x?: number; y: number };
+
+// One touch event with its own clock, so a test sets the speed of a drag
+function touch(
+  type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+  target: Element,
+  fingers: Finger[],
+  ms: number,
+) {
+  const touches = fingers.map(({ x = 100, y }) => ({ clientX: x, clientY: y }));
+  const event = createEvent[type](target, { touches });
+  Object.defineProperty(event, 'timeStamp', { value: ms });
+  fireEvent(target, event);
+  return event;
+}
+
+const START_Y = 300;
+
+// A finger that moves down by dy (and sideways by dx) in ms, then lifts
+function drag(target: Element, dy: number, { dx = 0, ms = 1000 } = {}) {
+  const STEPS = 20;
+  touch('touchStart', target, [{ y: START_Y }], 0);
+  for (let i = 1; i <= STEPS; i++) {
+    const at = { x: 100 + (dx * i) / STEPS, y: START_Y + (dy * i) / STEPS };
+    touch('touchMove', target, [at], (ms * i) / STEPS);
+  }
+  return touch('touchEnd', target, [], ms);
+}
+
+// Past the sheet's way out
+const settle = () => act(() => vi.advanceTimersByTime(1000));
+
+describe('Sheet', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('is a modal dialog named by its title that takes focus', () => {
+    open();
+    expect(dialog().getAttribute('aria-modal')).toBe('true');
+    expect(dialog().contains(document.activeElement)).toBe(true);
+  });
+
+  it('closes on Escape', () => {
+    const { onClose } = open();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes on a backdrop tap, not on a tap inside', () => {
+    const { onClose } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Inside' }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(backdrop());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('gives focus back when it closes', () => {
+    render(<button type="button">Opener</button>);
+    const opener = screen.getByRole('button', { name: 'Opener' });
+    opener.focus();
+    const { unmount } = open();
+    unmount();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  describe('pulled down', () => {
+    it.each([
+      ['the grabber', grabber],
+      ['its text', () => screen.getByText('Some text')],
+      ['a button', () => screen.getByRole('button', { name: 'Inside' })],
+      ['a radio', () => screen.getByRole('radio', { name: 'Radio' })],
+    ])('closes once after more than 120 px on %s', (_, target) => {
+      const { onClose } = open();
+      drag(target(), 121);
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('follows the finger and springs back from 120 px', () => {
+      const { onClose } = open();
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      touch('touchMove', text, [{ y: START_Y + 120 }], 1000);
+      expect(dialog().style.getPropertyValue('--pull')).toBe('120px');
+      touch('touchEnd', text, [], 2000);
+      settle();
+      expect(dialog().style.getPropertyValue('--pull')).toBe('');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes on a short flick faster than 0.5 px/ms', () => {
+      const { onClose } = open();
+      drag(grabber(), 60, { ms: 100 });
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('stays after a short drag slower than 0.5 px/ms', () => {
+      const { onClose } = open();
+      drag(grabber(), 60, { ms: 150 });
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('stays when the finger is fast but rests before it lifts', () => {
+      const { onClose } = open();
+      touch('touchStart', grabber(), [{ y: START_Y }], 0);
+      touch('touchMove', grabber(), [{ y: START_Y + 60 }], 50);
+      touch('touchEnd', grabber(), [], 400);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the sheet', dialog],
+      ['a list inside it', () => screen.getByTestId('list')],
+    ])('leaves the drag to the browser while %s is scrolled', (_, scroller) => {
+      const { onClose } = open();
+      Object.defineProperty(scroller(), 'scrollTop', { value: 40 });
+      drag(screen.getByTestId('list'), 300);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes from the grabber while the sheet is scrolled', () => {
+      const { onClose } = open();
+      Object.defineProperty(dialog(), 'scrollTop', { value: 40 });
+      drag(grabber(), 121);
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it.each(['Range', 'Text', 'Date'])('leaves a drag on the %s input alone', (label) => {
+      const { onClose } = open();
+      drag(screen.getByLabelText(label), 300);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['up', -300, 0],
+      ['sideways', 150, 200],
+    ])('leaves a drag %s to the browser, also when it then goes down', (_, dy, dx) => {
+      const { onClose } = open();
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      const first = touch('touchMove', text, [{ x: 100 + dx, y: START_Y + dy }], 100);
+      expect(first.defaultPrevented).toBe(false);
+      touch('touchMove', text, [{ y: START_Y + 300 }], 1000);
+      touch('touchEnd', text, [], 1001);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('leaves a drag to the browser once it scrolls', () => {
+      const { onClose } = open();
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      const move = createEvent.touchMove(text, {
+        touches: [{ clientX: 100, clientY: START_Y + 200 }],
+        cancelable: false,
+      });
+      fireEvent(text, move);
+      touch('touchEnd', text, [], 1000);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('leaves a drag that selects text alone', () => {
+      const { onClose } = open();
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      document.getSelection()?.selectAllChildren(text);
+      touch('touchMove', text, [{ y: START_Y + 200 }], 1000);
+      touch('touchEnd', text, [], 1100);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('does not take a tap that shakes a little for a drag', () => {
+      const { onClose } = open();
+      const inside = screen.getByRole('button', { name: 'Inside' });
+      touch('touchStart', inside, [{ y: START_Y }], 0);
+      const move = touch('touchMove', inside, [{ y: START_Y + 5 }], 5);
+      const end = touch('touchEnd', inside, [], 6);
+      expect([move.defaultPrevented, end.defaultPrevented]).toEqual([false, false]);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('a drag that ends on a button does not press it', () => {
+      open();
+      const end = drag(screen.getByRole('button', { name: 'Inside' }), 60);
+      expect(end.defaultPrevented).toBe(true);
+    });
+
+    it('a second finger lets the sheet spring back', () => {
+      const { onClose } = open();
+      const text = screen.getByText('Some text');
+      touch('touchStart', text, [{ y: START_Y }], 0);
+      touch('touchMove', text, [{ y: START_Y + 200 }], 500);
+      touch('touchStart', text, [{ y: START_Y + 200 }, { y: 100 }], 600);
+      expect(dialog().style.getPropertyValue('--pull')).toBe('');
+      touch('touchMove', text, [{ y: START_Y + 400 }, { y: 100 }], 700);
+      touch('touchEnd', text, [{ y: START_Y + 400 }], 800);
+      touch('touchEnd', text, [], 900);
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('springs back when the system takes the touch away', () => {
+      const { onClose } = open();
+      touch('touchStart', grabber(), [{ y: START_Y }], 0);
+      touch('touchMove', grabber(), [{ y: START_Y + 200 }], 500);
+      touch('touchCancel', grabber(), [], 600);
+      settle();
+      expect(dialog().style.getPropertyValue('--pull')).toBe('');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('Escape and a backdrop tap on its way out do not close it twice', () => {
+      const { onClose } = open();
+      drag(grabber(), 200);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.click(backdrop());
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('does not close again when a button closed it on its way out', () => {
+      const onClose = vi.fn();
+      function Screen() {
+        const [shown, setShown] = useState(true);
+        const close = () => {
+          onClose();
+          setShown(false);
+        };
+        return (
+          shown && (
+            <Sheet title="Adjust" onClose={close}>
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+            </Sheet>
+          )
+        );
+      }
+      render(<Screen />);
+      drag(grabber(), 200);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      settle();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('comes back when its owner keeps it open', () => {
+      open();
+      drag(grabber(), 200);
+      expect(backdrop().dataset['pull']).toBe('closing');
+      settle();
+      expect(backdrop().dataset['pull']).toBeUndefined();
+      expect(dialog().style.getPropertyValue('--pull')).toBe('');
+    });
+  });
+});
