@@ -1,9 +1,9 @@
 import { rebuiltWeek } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { addDays, mondayOf } from './dates.js';
-import { PlanInvariantError } from './errors.js';
+import { EngineError, PlanInvariantError } from './errors.js';
 import { carryLogByPlan, runById, runByPlannedId } from './log.js';
-import { deepEqual, lastDay, plannedId } from './operations.js';
+import { deepEqual, extendPlan, lastDay, plannedId } from './operations.js';
 import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
 import type { IsoDate, Plan, PlanRecord, RunSession, Session, Week } from './types.js';
 
@@ -88,6 +88,23 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
   };
 }
 
+// An open-ended base grows on its own, so the plan from before the change can be shorter
+function grownTo(end: IsoDate, plan: Plan): Plan {
+  const { request } = plan;
+  if (request.kind !== 'base' || request.base.weeks !== undefined) return plan;
+  let grown = plan;
+  while (lastDay(grown) < end) grown = extendPlan(grown).proposed;
+  return grown;
+}
+
+// A session moved across the day where the plans join is in neither part
+function holdsShared(plan: Plan, before: Plan, current: Plan): boolean {
+  const ids = (p: Plan) => new Set(p.weeks.flatMap((w) => w.sessions).map(plannedId));
+  const held = ids(plan);
+  const now = ids(current);
+  return [...ids(before)].every((id) => held.has(id) || !now.has(id));
+}
+
 const isValid = (plan: Plan): boolean => {
   try {
     checkPlan(plan);
@@ -98,11 +115,12 @@ const isValid = (plan: Plan): boolean => {
   }
 };
 
-// Gives `before` back for the days after the last done run that the undone change altered; the
+// Gives `old` back for the days after the last done run that the undone change altered; the
 // days up to it stay as they are in `current`. Where the two do not fit together, more of `current`
 // stays: to the end of that week day by day, then week by week. The logs follow their runs.
 // `waiting`: ids of runs that are done but not logged yet
-export function undoPlan(before: Plan, current: Plan, waiting: readonly string[] = []): Plan {
+export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = []): Plan {
+  const before = grownTo(lastDay(current), old);
   const altered = lastAlteredRun(before, current, waiting);
   if (altered === undefined) return carryLogByPlan(before, current);
   const tries: { day: IsoDate; monday: IsoDate }[] = [];
@@ -115,7 +133,7 @@ export function undoPlan(before: Plan, current: Plan, waiting: readonly string[]
   }
   for (const { day, monday } of tries) {
     const plan = joined(before, current, day, monday);
-    if (isValid(plan)) return carryLogByPlan(plan, current);
+    if (holdsShared(plan, before, current) && isValid(plan)) return carryLogByPlan(plan, current);
   }
-  return carryLogByPlan(before, current);
+  throw new EngineError('The change cannot be undone without losing a done run');
 }

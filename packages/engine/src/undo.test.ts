@@ -7,12 +7,12 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { countsForPaceCheck, logSession, pacedReps } from './log.js';
-import { moveSession, plannedId } from './operations.js';
+import { extendPlan, lastDay, moveSession, plannedId } from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
 import { addTuneUp } from './tuneup.js';
-import type { IsoDate, Plan, PlanRequest, Proposal, RunSession, Session } from './types.js';
+import type { IsoDate, Plan, PlanRequest, Proposal, RunSession, Session, Week } from './types.js';
 import { undoPlan } from './undo.js';
 
 const bench = generatePlan(benchmarkRequest());
@@ -178,6 +178,69 @@ describe('undoing', () => {
     expect(undone.weeks).toEqual(bench.weeks);
     expect(undone.log?.map((l) => l.sessionId)).toEqual([second.id]);
   });
+
+  it('keeps every session and log when a move and another change share a week', () => {
+    const idsOf = (p: Plan) => p.weeks.flatMap((w) => w.sessions).map(plannedId);
+    const loggedIds = (p: Plan) =>
+      (p.log ?? [])
+        .map((l) => plannedId(runsOf(p).find((s) => s.id === l.sessionId) as RunSession))
+        .sort();
+    const lost: string[] = [];
+    let tried = 0;
+    for (const plan of plans.slice(0, 2)) {
+      for (const week of plan.weeks.slice(2, 4)) {
+        const day = week.startDate;
+        for (const [name, change] of changes) {
+          for (const s of week.sessions) {
+            for (let i = 0; i < 7; i++) {
+              const move = (p: Plan) => moveSession(p, s.id, addDays(day, i));
+              const orders = {
+                'move first': [move, (p: Plan) => change(p, day)],
+                'move last': [(p: Plan) => change(p, day), move],
+              };
+              for (const [order, [one, two]] of Object.entries(orders)) {
+                const first = one && attempt(() => one(plan));
+                const changed = first && two && attempt(() => two(first));
+                if (!changed) continue;
+                const since = runsOf(changed).filter((r) => r.date >= day);
+                for (const count of [1, 3]) {
+                  const current = since.slice(0, count).reduce(run, changed);
+                  const undone = undoPlan(plan, current);
+                  tried++;
+                  const had = new Set(idsOf(current));
+                  const got = new Set(idsOf(undone));
+                  const gone = idsOf(plan).filter((id) => had.has(id) && !got.has(id));
+                  if (gone.length > 0 || loggedIds(undone).join() !== loggedIds(current).join()) {
+                    lost.push(`${name}, ${order}, ${s.id} to day ${i}, ${count} done`);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(500);
+    expect(lost).toEqual([]);
+  }, 30_000);
+
+  it.each([true, false])(
+    'keeps the runs of weeks an open-ended base has grown since (changed run done: %s)',
+    (ranEased) => {
+      const base = plans[2] as Plan;
+      const day = (base.weeks[8] as Week).startDate;
+      const eased = easeOff(base, { start: day, days: 7 }, day).proposed;
+      const grown = extendPlan(eased).proposed;
+      const until = addDays(lastDay(base), 14);
+      const current = runsOf(grown)
+        .filter((s) => s.date <= until && (ranEased || mondayOf(s.date) !== day))
+        .reduce(run, grown);
+      const undone = undoPlan(base, current);
+      expect(undone.log).toEqual(current.log);
+      expect(lastDay(undone)).toBe(lastDay(current));
+      expect(() => checkPlan(undone)).not.toThrow();
+    },
+  );
 
   it('gives back a strength session moved onto the day of a run', () => {
     const plan = generatePlan(RUNNERS.half205Hilly as PlanRequest);
