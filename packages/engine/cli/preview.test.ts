@@ -46,6 +46,15 @@ describe('formatPlan', () => {
     expect(lines.at(-1)).toMatch(/^ {2}Week 9: a light lower-body strength session became/);
   });
 
+  it('prints a plan in miles with its distances and reasons in miles', () => {
+    const request = { ...(RUNNERS.half205Hilly as PlanRequest), unit: 'mi' as const };
+    const miles = formatPlan(generatePlan(request), { why: true });
+    expect(miles).toMatch(/^Week 1 .* \d+\.\d mi$/m);
+    expect(miles).toMatch(/Half marathon\s+13\.1 mi/);
+    expect(miles).toContain('Why: Cruise miles');
+    expect(miles).not.toMatch(/\d km\b/);
+  });
+
   it('shows minutes for a plan by time', () => {
     const runWalk = formatPlan(generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest), {
       why: false,

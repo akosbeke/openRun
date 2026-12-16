@@ -47,7 +47,7 @@ export function withTreadmillLogs(
           status: 'done',
           where: 'treadmill',
           effort: efforts[i] ?? 6,
-          repKph: pacedReps(s).map((r) => r.plannedKph),
+          repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
         },
         last.date,
       ),

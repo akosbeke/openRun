@@ -21,7 +21,7 @@ async function importRun(planned: RunSession, end: string) {
       JSON.stringify({
         p1: {
           plannedId: planned.id,
-          workout: watchWorkout(planned, 'outdoor'),
+          workout: watchWorkout(planned, 'outdoor', 'km'),
         },
       }),
     ],

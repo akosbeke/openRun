@@ -729,6 +729,7 @@ describe('easeOff', () => {
       isCutback: false,
       profile: plan.profile,
       why: [],
+      unit: 'km',
     });
     const withStrides: Plan = {
       ...plan,

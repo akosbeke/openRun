@@ -238,7 +238,7 @@ describe('LogSheet', () => {
   });
 
   describe('with recorded speeds on an outdoor log', () => {
-    const recorded = pacedReps(run(CRUISE)).map((r) => r.plannedKph + 0.5);
+    const recorded = pacedReps(run(CRUISE), 'km').map((r) => r.plannedKph + 0.5);
     const seeded: Plan = logSession(
       benchmark,
       {

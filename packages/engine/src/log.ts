@@ -1,8 +1,9 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
-import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED, REP_KPH_RANGE } from './tables.js';
+import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED } from './tables.js';
 import type {
+  DistanceUnit,
   IsoDate,
   MissedDismissal,
   PaceDismissal,
@@ -14,6 +15,7 @@ import type {
   SkipReason,
   Step,
 } from './types.js';
+import { kphPer, REP_KPH_RANGE } from './units.js';
 import { array, date, int, num, object, oneOf } from './validate.js';
 
 const ENTRY_FIELDS = [
@@ -24,6 +26,7 @@ const ENTRY_FIELDS = [
   'where',
   'effort',
   'repKph',
+  'repUnit',
   'runId',
 ];
 const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'tiredOrSore', 'other'];
@@ -46,15 +49,29 @@ export function plannedSteps(session: RunSession): Step[] {
 export const stepPace = (step: Step): { fast: number; slow: number } | undefined =>
   step.kind === 'run' ? step.target.pace : undefined;
 
-export const plannedKph = (pace: { fast: number; slow: number }): number =>
-  Math.round((kph(pace.slow) + kph(pace.fast)) * 5) / 10;
+// The middle of the pace band, rounded to 0.1 km/h or mph
+export function plannedKph(pace: { fast: number; slow: number }, unit: DistanceUnit): number {
+  const sum = (kph(pace.slow) + kph(pace.fast)) / kphPer(unit);
+  return (Math.round(sum * 5) / 10) * kphPer(unit);
+}
 
-export function pacedReps(session: RunSession): PacedRep[] {
+const bandOf = (pace: { fast: number; slow: number }): PacedRep['band'] => ({
+  minKph: kph(pace.slow),
+  maxKph: kph(pace.fast),
+});
+
+export function pacedBands(session: RunSession): PacedRep['band'][] {
+  return plannedSteps(session).flatMap((step) => {
+    const pace = stepPace(step);
+    return pace ? [bandOf(pace)] : [];
+  });
+}
+
+export function pacedReps(session: RunSession, unit: DistanceUnit): PacedRep[] {
   return plannedSteps(session).flatMap((step): PacedRep[] => {
     const pace = stepPace(step);
     if (!pace) return [];
-    const band = { minKph: kph(pace.slow), maxKph: kph(pace.fast) };
-    return [{ goal: step.goal, band, plannedKph: plannedKph(pace) }];
+    return [{ goal: step.goal, band: bandOf(pace), plannedKph: plannedKph(pace, unit) }];
   });
 }
 
@@ -63,7 +80,7 @@ export function countsForPaceCheck(session: RunSession): boolean {
   return (
     (role === 'quality' || role === 'long') &&
     !PACE_CHECK_EXCLUDED.includes(session.templateId) &&
-    pacedReps(session).length > 0
+    pacedBands(session).length > 0
   );
 }
 
@@ -72,7 +89,7 @@ export function countsForPaceCheck(session: RunSession): boolean {
 // treadmill).
 function needs(session: RunSession, entry: Pick<SessionLog, 'status' | 'where'>) {
   const counted = entry.status === 'done' && countsForPaceCheck(session);
-  const reps = counted && entry.where !== undefined ? pacedReps(session).length : 0;
+  const reps = counted && entry.where !== undefined ? pacedBands(session).length : 0;
   const repsOptional = entry.where === 'outdoors';
   return {
     effort: counted && !repsOptional,
@@ -108,13 +125,16 @@ export function runById(plan: Plan, id: string): RunSession | undefined {
   return undefined;
 }
 
-function repKph(v: unknown, path: string, count: number): number[] {
+function repKph(v: unknown, path: string, count: number, unit: DistanceUnit): number[] {
   const values = array(v, path, count);
   if (values.length !== count) fail(path, `must have ${count} values, one per paced rep`);
   return values.map((x, i) => {
     const p = `${path}[${i}]`;
     const value = num(x, p, REP_KPH_RANGE.min, REP_KPH_RANGE.max);
-    if (Math.abs(value * 10 - Math.round(value * 10)) > 1e-9) fail(p, 'must be a multiple of 0.1');
+    const tenths = (value / kphPer(unit)) * 10;
+    if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {
+      fail(p, `must be a multiple of 0.1${unit === 'mi' ? ' mph' : ''}`);
+    }
     return value;
   });
 }
@@ -166,7 +186,14 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
   }
   if (e.repKph === undefined && need.reps > 0 && !need.repsOptional)
     fail(`${path}.repKph`, 'is required for this run');
-  const reps = e.repKph !== undefined ? repKph(e.repKph, `${path}.repKph`, need.reps) : undefined;
+  const repUnit =
+    e.repUnit === undefined ? undefined : oneOf(e.repUnit, `${path}.repUnit`, ['mi'] as const);
+  if (repUnit !== undefined && (e.repKph === undefined || where !== 'treadmill'))
+    fail(`${path}.repUnit`, 'is only for speeds typed on a treadmill');
+  const reps =
+    e.repKph !== undefined
+      ? repKph(e.repKph, `${path}.repKph`, need.reps, repUnit ?? 'km')
+      : undefined;
   return {
     sessionId,
     date: session.date,
@@ -175,6 +202,7 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     ...(where !== undefined && { where }),
     ...(effort !== undefined && { effort }),
     ...(reps !== undefined && { repKph: reps }),
+    ...(repUnit !== undefined && { repUnit }),
     ...(runId !== undefined && { runId }),
   };
 }

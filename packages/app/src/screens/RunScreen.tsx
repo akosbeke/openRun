@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { averagePaceS, hrSummary, kmSplits, repResults, timeInZones } from '@openrun/engine';
+import { averagePaceS, hrSummary, repResults, timeInZones, unitSplits } from '@openrun/engine';
 import type {
   IsoDate,
   Plan,
@@ -172,7 +172,7 @@ export function RunScreen({
   const linked = linkedLog(run, plan);
   // The linked log holds the effort the runner last gave; the record keeps the Watch rating
   const effort = linked?.effort ?? run.effort;
-  const splits = run.location === 'outdoor' ? kmSplits(points) : [];
+  const splits = run.location === 'outdoor' ? unitSplits(points, 'km') : [];
   return (
     <div className="workout run">
       <header className="workout-header">

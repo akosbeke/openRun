@@ -10,7 +10,7 @@ const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
 const counted = runs.filter((s) => countsForPaceCheck(s));
 const goalType = (s: RunSession, type: 'time' | 'distance'): boolean =>
-  pacedReps(s).some((r) => r.goal.type === type);
+  pacedReps(s, 'km').some((r) => r.goal.type === type);
 const timed = counted.find((s) => goalType(s, 'time')) as RunSession;
 const measured = counted.find((s) => goalType(s, 'distance')) as RunSession;
 const round1 = (x: number): number => Math.round(x * 10) / 10;
@@ -31,7 +31,7 @@ function recordingOf(session: RunSession, kphOf: (step: Step, i: number) => numb
 }
 
 const onGoal = (session: RunSession, offset = 0): RecordedRun => {
-  const reps = pacedReps(session);
+  const reps = pacedReps(session, 'km');
   let rep = 0;
   return recordingOf(session, (step) => {
     const planned = stepPace(step) ? (reps[rep++]?.plannedKph ?? 0) : 8;
@@ -70,7 +70,7 @@ describe('matchRecording', () => {
   it('returns one speed per paced rep, rounded to 0.1 km/h', () => {
     for (const s of [timed, measured]) {
       const match = matchRecording(s, onGoal(s, 0.04));
-      expect(match).toEqual({ repKph: pacedReps(s).map((r) => round1(r.plannedKph + 0.04)) });
+      expect(match).toEqual({ repKph: pacedReps(s, 'km').map((r) => round1(r.plannedKph + 0.04)) });
     }
   });
 

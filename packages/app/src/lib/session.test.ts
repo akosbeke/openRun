@@ -127,7 +127,7 @@ describe('purpose and why', () => {
 
   it('explains every non-purpose reason', () => {
     const s = findRun('benchmark', 'intervals-1000');
-    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map(explain);
+    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
     expect(whyTexts(s)).toEqual(rest);
   });
 });

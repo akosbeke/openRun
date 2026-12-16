@@ -15,12 +15,13 @@ import { getTemplate } from './library.js';
 import { carryLog, logFor, pruneLog, runById } from './log.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
-import { checkRecords, checkRunDays, runDaysOn, styleOn } from './records.js';
+import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
 import { placeTuneUp } from './tuneup.js';
 import type {
+  DistanceUnit,
   Fitness,
   IsoDate,
   Plan,
@@ -38,7 +39,7 @@ import type {
   TuneUpSession,
   Week,
 } from './types.js';
-import { style as checkStyle, validateRequest } from './validate.js';
+import { style as checkStyle, distanceUnit, validateRequest } from './validate.js';
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -128,6 +129,26 @@ export function changeStart(plan: Plan, value: unknown, today: IsoDate): IsoDate
   return from;
 }
 
+// Regenerates for a lasting change; a repeated week is reported as `what` the plan cannot change
+export function regenerateLasting(
+  plan: Plan,
+  from: IsoDate,
+  changes: PlanChanges,
+  what: 'days' | 'style' | 'unit',
+): Plan {
+  try {
+    return regenerateFrom(plan, from, changes);
+  } catch (e) {
+    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
+      throw new InvalidRequestError(
+        'plan.weeks',
+        `a plan with a repeated week cannot change its ${what}`,
+      );
+    }
+    throw e;
+  }
+}
+
 // Plan-wide warnings come from `fresh`; a week's warnings come from the plan that built it
 function mergeWarnings(old: Plan, fresh: Plan, fromFresh: (week: number) => boolean): Reason[] {
   return [
@@ -196,13 +217,12 @@ function continued(
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
   const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
-  // Weeks past the stored plan keep the style of its last week
+  // Weeks past the stored plan keep the style and unit of its last week
+  const startOf = (index: number): IsoDate =>
+    (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
-    styleOn: (i) =>
-      styleOn(
-        plan,
-        (plan.weeks.find((w) => w.index === i) ?? (plan.weeks.at(-1) as Week)).startDate,
-      ),
+    styleOn: (i) => styleOn(plan, startOf(i)),
+    unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
       previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined),
     }),
@@ -225,13 +245,16 @@ function continued(
   });
 }
 
-// `changes.days` and `changes.style` replace the records of their kind from the regeneration
-// Monday on with one record
-export function regenerateFrom(
-  stored: Plan,
-  fromDate: IsoDate,
-  changes: { readonly fitness?: Fitness; readonly days?: RunDays; readonly style?: Style },
-): Plan {
+type PlanChanges = {
+  readonly fitness?: Fitness;
+  readonly days?: RunDays;
+  readonly style?: Style;
+  readonly unit?: DistanceUnit;
+};
+
+// `changes.days`, `changes.style` and `changes.unit` replace the records of their kind from the
+// regeneration Monday on with one record
+export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanChanges): Plan {
   if (typeof changes !== 'object' || changes === null) {
     throw new InvalidRequestError('changes', 'must be an object');
   }
@@ -243,7 +266,7 @@ export function regenerateFrom(
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
   if (
-    (changes.days !== undefined || changes.style !== undefined) &&
+    (changes.days !== undefined || changes.style !== undefined || changes.unit !== undefined) &&
     monday < (stored.weeks[0] as Week).startDate
   ) {
     throw new InvalidRequestError('fromDate', 'must fall within the plan');
@@ -263,19 +286,20 @@ export function regenerateFrom(
       : checkRunDays(changes.days, stored.request.kind, 'changes.days');
   const style =
     changes.style === undefined ? undefined : checkStyle(changes.style, 'changes.style');
+  const unit = changes.unit === undefined ? undefined : distanceUnit(changes.unit, 'changes.unit');
+  const lasting: PlanRecord[] = [
+    ...(days ? [{ kind: 'days', from: monday, days } as const] : []),
+    ...(style ? [{ kind: 'style', from: monday, style } as const] : []),
+    ...(unit ? [{ kind: 'unit', from: monday, unit } as const] : []),
+  ];
   // A lasting change replaces the records of its kind from its Monday on
   const superseded = (a: PlanRecord): boolean =>
-    ((days !== undefined && a.kind === 'days') || (style !== undefined && a.kind === 'style')) &&
-    a.from >= monday;
+    lasting.some((l) => l.kind === a.kind) && 'from' in a && a.from >= monday;
   const plan: Plan =
-    days || style
+    lasting.length > 0
       ? {
           ...stored,
-          adjustments: [
-            ...(stored.adjustments ?? []).filter((a) => !superseded(a)),
-            ...(days ? [{ kind: 'days', from: monday, days } as const] : []),
-            ...(style ? [{ kind: 'style', from: monday, style } as const] : []),
-          ],
+          adjustments: [...(stored.adjustments ?? []).filter((a) => !superseded(a)), ...lasting],
         }
       : stored;
   const before = validateRequest(plan.request);
@@ -315,7 +339,14 @@ export function regenerateFrom(
   }
   if (!fresh) throw new EngineError('No week group to regenerate');
   // The latest group's plan gives the rest; the stored request keeps its own days
-  const regenerated: Plan = { ...fresh, request, weeks, warnings: [...wide, ...scoped] };
+  // The replays below read the week's unit from the records
+  const regenerated: Plan = {
+    ...fresh,
+    request,
+    weeks,
+    warnings: [...wide, ...scoped],
+    ...(plan.adjustments && { adjustments: plan.adjustments }),
+  };
   // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
   const spliced = plan.weeks
     .flatMap((w) => w.sessions)
@@ -344,7 +375,6 @@ export function regenerateFrom(
   const result = carryLog(
     {
       ...replayed,
-      ...(plan.adjustments && { adjustments: plan.adjustments }),
       ...(replayed.nextPlan && {
         nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
       }),
@@ -434,8 +464,7 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
-  if (r.kind === 'days' || r.kind === 'style' || r.kind === 'realign')
-    return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
+  if ('from' in r) return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;
     return start > weekEnd

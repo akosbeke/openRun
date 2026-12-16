@@ -1,4 +1,5 @@
 import type {
+  DistanceUnit,
   Level,
   PhaseName,
   Purpose,
@@ -8,6 +9,7 @@ import type {
   StrengthSession,
   TemplateId,
 } from './types.js';
+import { MILE_M } from './units.js';
 
 // Fractions of VDOT (VO2max) used for each pace zone. Marathon pace comes from race prediction.
 export const PACE_FRACTIONS = {
@@ -389,7 +391,10 @@ export const PACE_WINDOW_S = 10;
 // Templates on a gradient: pace is meaningless there, so they carry effort and heart rate only.
 export const GRADIENT_TEMPLATES: readonly TemplateId[] = ['hill-repeats', 'hill-sprints'];
 // Rounding of session-level goals: time in seconds, distance in metres.
-export const GOAL_ROUNDING = { timeS: GOAL_ROUNDING_TIME_S, distanceM: 500 } as const;
+export const GOAL_ROUNDING = {
+  timeS: GOAL_ROUNDING_TIME_S,
+  distanceM: { km: 500, mi: MILE_M / 2 } satisfies Record<DistanceUnit, number>,
+} as const;
 // Rep-style main sets are sized in whole minutes.
 export const MAIN_SET_ROUNDING_S = 60;
 export const TIME_TRIAL_DISTANCE_M = 5000;
@@ -397,15 +402,27 @@ export const TIME_TRIAL_DISTANCE_M = 5000;
 // ≈ Warm-up and cool-down of quality sessions; they grow with the main set.
 export const WARMUP = {
   distance: {
-    baseM: 1500,
-    perChunkM: 500,
-    chunkS: 1200,
-    maxM: 3000,
-    roundM: 100,
-    cooldownM: 1000,
-    longCooldownM: 2000,
-    longMainS: 1800,
-  },
+    km: {
+      baseM: 1500,
+      perChunkM: 500,
+      chunkS: 1200,
+      maxM: 3000,
+      roundM: 100,
+      cooldownM: 1000,
+      longCooldownM: 2000,
+      longMainS: 1800,
+    },
+    mi: {
+      baseM: MILE_M,
+      perChunkM: MILE_M / 2,
+      chunkS: 1200,
+      maxM: 2 * MILE_M,
+      roundM: MILE_M / 2,
+      cooldownM: MILE_M / 2,
+      longCooldownM: MILE_M,
+      longMainS: 1800,
+    },
+  } satisfies Record<DistanceUnit, object>,
   time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
 } as const;
 
@@ -490,7 +507,7 @@ export const FORECAST_FULL_WEEKS = 12;
 // VDOT points added to each side of the forecast when the starting fitness is only estimated
 export const ESTIMATED_VDOT_SPREAD = 1.5;
 
-// Run log: RPE and treadmill speeds in km/h, in 0.1 steps
+// Run log: RPE
 export const EFFORT_RANGE = { min: 1, max: 10 } as const;
 // A recorded run: sanity caps on its track and id, and the heart rates a sample may carry
 export const MAX_TRACK_POINTS = 20_000;
@@ -501,14 +518,14 @@ export const MAX_SOURCE_LENGTH = 100;
 export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 10000, 21097.5, 42195];
 // Men's world-record times (s), same order: a best faster than this is a glitch, not a record
 export const RECORD_FLOOR_S: readonly number[] = [131, 223, 755, 1571, 3402, 7235];
-export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
 // A recorded paced step may miss its time or distance goal by this fraction
 export const RECORDED_GOAL_TOLERANCE = 0.1;
 // Counted sessions that are still not pace-check evidence
 export const PACE_CHECK_EXCLUDED: readonly TemplateId[] = ['time-trial-5k'];
 
-// Pace check: a rep within this of its band counts as in band (absorbs 0.1 display rounding)
-export const REP_TOLERANCE_KPH = 0.05;
+// Pace check: a rep within this of its band counts as in band (absorbs rounding to 0.1 of the unit
+// its speed was typed in)
+export const REP_TOLERANCE_KPH: Record<DistanceUnit, number> = { km: 0.05, mi: 0.0805 };
 // Outdoors, rep speeds come from recorded GPS data, which is noisier
 export const OUTDOOR_REP_TOLERANCE_KPH = 0.3;
 export const PACE_WINDOW = 3; // last counted logs with rep speeds judged together

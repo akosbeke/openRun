@@ -2,11 +2,19 @@ import { addDays, WEEKDAYS } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
-import type { Level, PlanRequest, StandardDistance, Style, Weekday } from './types.js';
+import type {
+  DistanceUnit,
+  Level,
+  PlanRequest,
+  StandardDistance,
+  Style,
+  Weekday,
+} from './types.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const bench = benchmarkRequest() as RaceRequest;
 
+const UNITS: readonly DistanceUnit[] = ['km', 'mi'];
 const LEVELS: readonly Level[] = [1, 2, 3, 4, 5];
 const DISTANCES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
 const WEEKS_OUT: Record<StandardDistance, readonly number[]> = {
@@ -306,14 +314,16 @@ function errorOf(req: PlanRequest): unknown {
 }
 
 function failures(cells: readonly (Cell | PlanCell)[]): string[] {
-  return cells.flatMap(({ name, req }) => {
-    try {
-      generatePlan(req);
-      return [];
-    } catch (e) {
-      return [`${name}: ${String(e)}`];
-    }
-  });
+  return cells.flatMap(({ name, req }) =>
+    UNITS.flatMap((unit) => {
+      try {
+        generatePlan({ ...req, unit });
+        return [];
+      } catch (e) {
+        return [`${name} in ${unit}: ${String(e)}`];
+      }
+    }),
+  );
 }
 
 describe('generation matrix', () => {

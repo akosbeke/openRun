@@ -5,6 +5,7 @@ import { logFor, plannedKph, stepPace } from './log.js';
 import { isoDate } from './operations.js';
 import { WATCH_DAYS } from './tables.js';
 import type {
+  DistanceUnit,
   IsoDate,
   Plan,
   RunSession,
@@ -14,6 +15,7 @@ import type {
   WatchStep,
   WatchWorkout,
 } from './types.js';
+import { kphPer, MILE_M } from './units.js';
 
 function fail(message: string): never {
   throw new InvalidRequestError('session', message);
@@ -35,17 +37,28 @@ function checkedGoal(step: Step): void {
   if (!Number.isFinite(size) || size <= 0) fail('a step goal must be a positive number');
 }
 
-function watchStep(step: Step, name: string, mode: WatchMode): WatchStep {
+function speedText(kph: number, unit: DistanceUnit): string {
+  return `${(kph / kphPer(unit)).toFixed(1)} ${unit === 'mi' ? 'mph' : 'km/h'}`;
+}
+
+function inHalfMiles(goal: StepGoal): boolean {
+  if (goal.type !== 'distance') return false;
+  const halfMiles = goal.metres / (MILE_M / 2);
+  return Math.abs(halfMiles - Math.round(halfMiles)) < 1e-6;
+}
+
+function watchStep(step: Step, name: string, mode: WatchMode, unit: DistanceUnit): WatchStep {
   checkedGoal(step);
   const pace = stepPace(step);
   const { paceCeiling } = step.target;
   let label = name;
   if (mode === 'treadmill') {
-    if (pace) label += ` ${plannedKph(pace).toFixed(1)} km/h`;
-    else if (paceCeiling) label += `, up to ${(3600 / paceCeiling).toFixed(1)} km/h`;
+    if (pace) label += ` ${speedText(plannedKph(pace, unit), unit)}`;
+    else if (paceCeiling) label += `, up to ${speedText(3600 / paceCeiling, unit)}`;
   }
   return {
     goal: step.goal,
+    ...(unit === 'mi' && inHalfMiles(step.goal) && { goalUnit: unit }),
     purpose: step.kind === 'run' ? 'work' : 'recovery',
     name: label,
     ...(mode === 'outdoor' &&
@@ -59,7 +72,11 @@ function blockName(step: Step, mode: WatchMode): string {
   return mode === 'treadmill' ? 'Walk' : 'Recover';
 }
 
-export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout {
+export function watchWorkout(
+  session: RunSession,
+  mode: WatchMode,
+  unit: DistanceUnit,
+): WatchWorkout {
   if (!session.warmup && !session.cooldown && !session.blocks.some((b) => b.steps.length > 0)) {
     fail('a session needs at least one step');
   }
@@ -68,7 +85,7 @@ export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout
     if (b.steps.length === 0) fail('a block needs at least one step');
     return {
       repeat: b.repeat,
-      steps: b.steps.map((step) => watchStep(step, blockName(step, mode), mode)),
+      steps: b.steps.map((step) => watchStep(step, blockName(step, mode), mode, unit)),
     };
   });
   return {
@@ -76,9 +93,9 @@ export function watchWorkout(session: RunSession, mode: WatchMode): WatchWorkout
     date: session.date,
     name: session.name,
     location: mode === 'outdoor' ? 'outdoor' : 'indoor',
-    ...(session.warmup && { warmup: watchStep(session.warmup, 'Warm-up', mode) }),
+    ...(session.warmup && { warmup: watchStep(session.warmup, 'Warm-up', mode, unit) }),
     blocks,
-    ...(session.cooldown && { cooldown: watchStep(session.cooldown, 'Cool-down', mode) }),
+    ...(session.cooldown && { cooldown: watchStep(session.cooldown, 'Cool-down', mode, unit) }),
   };
 }
 
@@ -88,6 +105,7 @@ export function watchSchedule(
   plans: readonly Plan[],
   today: IsoDate,
   indoor: readonly string[],
+  unit: DistanceUnit,
 ): WatchWorkout[] {
   const last = addDays(isoDate(today, 'today'), WATCH_DAYS - 1);
   return plans
@@ -106,5 +124,5 @@ export function watchSchedule(
         );
     })
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => watchWorkout(s, indoor.includes(s.id) ? 'treadmill' : 'outdoor'));
+    .map((s) => watchWorkout(s, indoor.includes(s.id) ? 'treadmill' : 'outdoor', unit));
 }

@@ -65,7 +65,7 @@ export const LogSheet: FC<{
 }> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
-  const reps = pacedReps(run);
+  const reps = pacedReps(run, 'km');
   const [status, setStatus] = useState(saved?.status ?? 'done');
   const [where, setWhere] = useState<Where>(saved?.where ?? initialWhere);
   const [effort, setEffort] = useState(saved?.effort ?? initialEffort);

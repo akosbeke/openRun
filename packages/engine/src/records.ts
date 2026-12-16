@@ -7,11 +7,12 @@ import {
   MISSED_MIN_DAYS_OFF,
   REALIGN_MAX_DAYS_OFF,
 } from './tables.js';
-import type { IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
-import { date, int, object, oneOf, runDays, style } from './validate.js';
+import type { DistanceUnit, IsoDate, Plan, PlanRecord, PlanKind, RunDays, Style } from './types.js';
+import { date, distanceUnit, int, object, oneOf, runDays, style } from './validate.js';
 
 type DaysRecord = Extract<PlanRecord, { kind: 'days' }>;
 type StyleRecord = Extract<PlanRecord, { kind: 'style' }>;
+type UnitRecord = Extract<PlanRecord, { kind: 'unit' }>;
 type DatedRecord = Extract<PlanRecord, { from: IsoDate }>;
 
 const RECORD_FIELDS = {
@@ -19,6 +20,7 @@ const RECORD_FIELDS = {
   easing: ['kind', 'window'],
   days: ['kind', 'from', 'days'],
   style: ['kind', 'from', 'style'],
+  unit: ['kind', 'from', 'unit'],
   realign: ['kind', 'from', 'daysOff'],
 } as const satisfies Record<PlanRecord['kind'], readonly string[]>;
 
@@ -42,6 +44,16 @@ export function styleOn(plan: Plan, date: IsoDate): Style {
     ?.filter((a): a is StyleRecord => a.kind === 'style' && a.from <= monday)
     .at(-1);
   return record?.style ?? plan.request.style;
+}
+
+// The unit in effect for the week of `date`: the last unit record from that Monday or earlier
+// Relies on records checked by checkPlan: sorted by `from` per kind
+export function unitOn(plan: Plan, date: IsoDate): DistanceUnit {
+  const monday = mondayOf(date);
+  const record = plan.adjustments
+    ?.filter((a): a is UnitRecord => a.kind === 'unit' && a.from <= monday)
+    .at(-1);
+  return record?.unit ?? plan.request.unit ?? 'km';
 }
 
 export function sameRunDays(a: RunDays, b: RunDays): boolean {
@@ -98,7 +110,7 @@ export function checkRecords(plan: Plan): void {
       const window = object(record.window, `${path}.window`, ['start', 'days']);
       date(window.start, `${path}.window.start`);
       int(window.days, `${path}.window.days`, EASE_MIN_DAYS, EASE_MAX_DAYS);
-    } else if (kind === 'days' || kind === 'style') {
+    } else if (kind === 'days' || kind === 'style' || kind === 'unit') {
       date(record.from, `${path}.from`);
       const from = record.from as IsoDate;
       if (weekdayOf(from) !== 'mon') {
@@ -121,7 +133,8 @@ export function checkRecords(plan: Plan): void {
       }
       previousFrom[kind] = from;
       if (kind === 'days') checkRunDays(record.days, plan.request.kind, `${path}.days`);
-      else style(record.style, `${path}.style`);
+      else if (kind === 'style') style(record.style, `${path}.style`);
+      else distanceUnit(record.unit, `${path}.unit`);
     } else if (kind === 'realign') {
       date(record.from, `${path}.from`);
       int(record.daysOff, `${path}.daysOff`, MISSED_MIN_DAYS_OFF, REALIGN_MAX_DAYS_OFF);

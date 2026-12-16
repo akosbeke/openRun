@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import { candidatesFor, getTemplate, LIBRARY, selectTemplate } from './library.js';
+import { candidatesFor, getTemplate, inUnit, LIBRARY, selectTemplate } from './library.js';
 import type { SelectInput } from './library.js';
 import type { Level, PhaseName, StandardDistance, TemplateId } from './types.js';
 
@@ -282,6 +282,26 @@ describe('level gating', () => {
     for (const t of levelFour) {
       expect(offered(4).has(t.id), t.id).toBe(true);
       expect(offered(3).has(t.id), t.id).toBe(false);
+    }
+  });
+});
+
+describe('inUnit', () => {
+  it('returns the same template for km', () => {
+    for (const t of LIBRARY) expect(inUnit(t, 'km')).toBe(t);
+  });
+
+  it('restates the three metric-named templates in miles and keeps their ids', () => {
+    const cruise = inUnit(getTemplate('cruise-1k'), 'mi');
+    expect(cruise.id).toBe('cruise-1k');
+    expect(cruise.name).toBe('Cruise miles');
+    expect(inUnit(getTemplate('cruise-2k'), 'mi').name).toBe('Cruise 1.5 miles');
+    expect(inUnit(getTemplate('intervals-1000'), 'mi').name).toBe('1000 m intervals');
+  });
+
+  it('leaves other templates unchanged in miles', () => {
+    for (const id of ['easy', 'intervals-800', 'tempo-continuous'] as const) {
+      expect(inUnit(getTemplate(id), 'mi')).toBe(getTemplate(id));
     }
   });
 });

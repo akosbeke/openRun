@@ -320,6 +320,21 @@ describe('cutPlanAt', () => {
     expect(cut?.log?.map((l) => l.sessionId)).toEqual([kept.id]);
   });
 
+  it('drops a unit record dated after the cut', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const [, second, third] = base.weeks;
+    if (!second || !third) throw new Error('expected weeks');
+    const withUnits: Plan = {
+      ...base,
+      adjustments: [
+        { kind: 'unit', from: second.startDate, unit: 'mi' },
+        { kind: 'unit', from: third.startDate, unit: 'km' },
+      ],
+    };
+    const cut = cutPlanAt(withUnits, addDays(second.startDate, 2));
+    expect(cut?.adjustments).toEqual([{ kind: 'unit', from: second.startDate, unit: 'mi' }]);
+  });
+
   it('leaves nothing when the date is before the first week', () => {
     const base = generatePlan(RUNNERS.baseOpenEnded);
     expect(cutPlanAt(base, addDays(base.request.startDate, -1))).toBeUndefined();

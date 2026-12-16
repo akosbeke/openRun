@@ -89,7 +89,7 @@ describe('ChangePreview', () => {
     const [warning] = proposal.warnings;
     if (!warning) throw new Error('expected a warning');
     show(proposal);
-    expect(screen.getByText(explain(warning))).toBeTruthy();
+    expect(screen.getByText(explain(warning, 'km'))).toBeTruthy();
   });
 
   describe('after easing back in late', () => {
@@ -113,20 +113,20 @@ describe('ChangePreview', () => {
     it('links the warning to Change goal time when the plan has a goal', () => {
       const onChangeGoalTime = vi.fn();
       showLate(true, onChangeGoalTime);
-      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      expect(screen.getByText(explain(late(true), 'km'))).toBeTruthy();
       fireEvent.click(screen.getByRole('button', change));
       expect(onChangeGoalTime).toHaveBeenCalledOnce();
     });
 
     it('offers no link when the plan has no goal', () => {
       showLate(false);
-      expect(screen.getByText(explain(late(false)))).toBeTruthy();
+      expect(screen.getByText(explain(late(false), 'km'))).toBeTruthy();
       expect(screen.queryByRole('button', change)).toBeNull();
     });
 
     it('offers no link without a handler', () => {
       show(withWarning(true));
-      expect(screen.getByText(explain(late(true)))).toBeTruthy();
+      expect(screen.getByText(explain(late(true), 'km'))).toBeTruthy();
       expect(screen.queryByRole('button', change)).toBeNull();
     });
 

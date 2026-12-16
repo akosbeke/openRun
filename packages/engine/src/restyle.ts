@@ -4,7 +4,7 @@ import {
   checkedInput,
   checkedProposal,
   deepEqual,
-  regenerateFrom,
+  regenerateLasting,
 } from './operations.js';
 import { styleOn } from './records.js';
 import type { IsoDate, Plan, Proposal, Style } from './types.js';
@@ -22,18 +22,7 @@ export function changeStyle(plan: Plan, change: StyleChange, today: IsoDate): Pr
   if (deepEqual(next, styleOn(plan, from))) {
     throw new InvalidRequestError('change', 'changes nothing');
   }
-  let proposed: Plan;
-  try {
-    proposed = regenerateFrom(plan, from, { style: next });
-  } catch (e) {
-    if (e instanceof InvalidRequestError && e.field === 'plan.weeks') {
-      throw new InvalidRequestError(
-        'plan.weeks',
-        'a plan with a repeated week cannot change its style',
-      );
-    }
-    throw e;
-  }
+  const proposed = regenerateLasting(plan, from, { style: next }, 'style');
   const proposal = checkedProposal(plan, proposed);
   // Run/walk and recovery weeks neither grow nor carry quality
   if (proposal.diff.days.length === 0) {

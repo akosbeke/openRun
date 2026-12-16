@@ -53,12 +53,15 @@ export interface StrengthPrefs {
   readonly minutes: StrengthMinutes;
   readonly equipment: StrengthEquipment;
 }
+export type DistanceUnit = 'km' | 'mi';
 interface RequestBase {
   readonly startDate: IsoDate;
   readonly runner: Runner;
   readonly fitness: Fitness;
   readonly style: Style;
   readonly strength: StrengthPrefs;
+  // Absent means km, the same as 'km'; stored values stay metric
+  readonly unit?: DistanceUnit;
 }
 export type PlanRequest =
   | (RequestBase & {
@@ -131,7 +134,11 @@ export interface StrengthKind {
 // Parameters per reason code; `undefined` marks a code without parameters
 export interface ReasonParams {
   readonly PHASE_PURPOSE: { readonly phase: PhaseName };
-  readonly SESSION_PURPOSE: { readonly templateId: TemplateId; readonly purpose: Purpose };
+  readonly SESSION_PURPOSE: {
+    readonly templateId: TemplateId;
+    readonly purpose: Purpose;
+    readonly unit?: DistanceUnit;
+  };
   readonly CUTBACK_WEEK: undefined;
   readonly TIME_TRIAL_RECALIBRATE: undefined;
   readonly TIME_TRIAL_ESTIMATED_FITNESS: undefined;
@@ -315,6 +322,7 @@ export type PlanRecord =
   | { readonly kind: 'easing'; readonly window: EaseWindow }
   | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays }
   | { readonly kind: 'style'; readonly from: IsoDate; readonly style: Style }
+  | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
   | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number };
 export interface Plan {
   readonly engineVersion: string;
@@ -370,6 +378,7 @@ export interface SessionLog {
   readonly where?: 'treadmill' | 'outdoors'; // only when done
   readonly effort?: number; // RPE 1-10
   readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
+  readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
   readonly runId?: string; // the recorded run behind a done log
 }
 export interface PacedRep {
@@ -430,12 +439,13 @@ export interface TrackPoint {
   readonly d: number; // cumulative metres
   readonly hr?: number; // bpm
 }
+// Pace and delta are per km whichever unit the split is in
 export interface Split {
-  readonly km: number; // 1-based; the last split may be a partial km
+  readonly index: number; // 1-based km or mile; the last split may be a partial one
   readonly distanceM: number;
   readonly movingS: number;
   readonly paceS: number; // seconds per km
-  readonly deltaS?: number; // seconds per km faster than the previous km (negative: slower)
+  readonly deltaS?: number; // seconds per km faster than the previous split (negative: slower)
   readonly avgHr?: number;
 }
 // Upper bpm of zones 1-4; zone 5 is above the last.
@@ -467,6 +477,7 @@ export interface RunPlanned {
   readonly sessionName: string;
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
+  readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
   readonly shape?: readonly ShapeBar[]; // absent on runs saved before shapes were kept
 }
 export interface RepResult {
@@ -509,6 +520,7 @@ export type RecordingMatch =
 export type WatchMode = 'outdoor' | 'treadmill';
 export interface WatchStep {
   readonly goal: StepGoal;
+  readonly goalUnit?: 'mi'; // the distance goal is a whole number of half miles
   readonly purpose: 'work' | 'recovery';
   readonly name: string;
   readonly speedAlert?: { readonly minKph: number; readonly maxKph: number };

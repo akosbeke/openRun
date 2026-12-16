@@ -485,3 +485,17 @@ describe('validateRequest', () => {
     });
   });
 });
+
+describe('validateRequest unit', () => {
+  it('keeps a miles unit', () => {
+    expect(validateRequest({ ...bench(), unit: 'mi' }).unit).toBe('mi');
+  });
+
+  it('adds no unit key to a request without one', () => {
+    expect('unit' in validateRequest(bench())).toBe(false);
+  });
+
+  it('rejects an unknown unit', () => {
+    expect(() => validateRequest({ ...bench(), unit: 'miles' })).toThrow(InvalidRequestError);
+  });
+});

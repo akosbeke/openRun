@@ -3,7 +3,8 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
 import { buildRunSession, sessionId } from './steps.js';
-import type { Profile, Reason, RunSession, Step, TemplateId } from './types.js';
+import { MILE_M } from './units.js';
+import type { DistanceUnit, Profile, Reason, RunSession, Step, TemplateId } from './types.js';
 import { predictRaceTimeS } from './vdot.js';
 
 const { profile } = buildProfile(benchmarkRequest());
@@ -19,7 +20,13 @@ const runWalkProfile: Profile = { vdotEstimated: false, planBy: 'time' };
 
 function build(
   id: TemplateId,
-  over: { progress?: number; isCutback?: boolean; targetS?: number; profile?: Profile } = {},
+  over: {
+    progress?: number;
+    isCutback?: boolean;
+    targetS?: number;
+    profile?: Profile;
+    unit?: DistanceUnit;
+  } = {},
 ): RunSession {
   return buildRunSession({
     template: getTemplate(id),
@@ -30,6 +37,7 @@ function build(
     isCutback: over.isCutback ?? false,
     profile: over.profile ?? profile,
     why: [],
+    unit: over.unit ?? 'km',
   });
 }
 
@@ -43,6 +51,7 @@ function baseInput() {
     isCutback: false,
     profile,
     why: [],
+    unit: 'km' as const,
   };
 }
 
@@ -337,6 +346,7 @@ describe('buildRunSession: targets and metadata', () => {
       isCutback: false,
       profile,
       why,
+      unit: 'km',
     });
     expect(s).toMatchObject({
       kind: 'run',
@@ -386,5 +396,102 @@ describe('buildRunSession: estimates', () => {
     const s = build('tempo-continuous', { profile: runWalkProfile });
     expect(s.estimatedDistanceM).toBeUndefined();
     expect(s.estimatedDurationS).toBeGreaterThan(0);
+  });
+});
+
+describe('buildRunSession: miles', () => {
+  const halfMiles = (m: number) => m / (MILE_M / 2);
+  const distanceGoals = (s: RunSession): number[] =>
+    allSteps(s).flatMap((st) => (st.goal.type === 'distance' ? [st.goal.metres] : []));
+  const wholeHalfMiles = (m: number) =>
+    expect(halfMiles(m)).toBeCloseTo(Math.round(halfMiles(m)), 6);
+  const repGoal = (s: RunSession) => must(s.blocks[0]?.steps[0]).goal;
+  const metresOf = (goal: Step['goal']): number =>
+    must(goal.type === 'distance' ? goal.metres : undefined);
+
+  it.each(['easy', 'long-progressive'] as const)('rounds every %s goal to half miles', (id) => {
+    const goals = distanceGoals(build(id, { unit: 'mi' }));
+    expect(goals.length).toBeGreaterThan(0);
+    goals.forEach(wholeHalfMiles);
+  });
+
+  it('keeps the strides easy part to half miles in miles and exact in km', () => {
+    const mi = build('easy-strides', { unit: 'mi' });
+    wholeHalfMiles(metresOf(repGoal(mi)));
+    const km = build('easy-strides', { unit: 'km' });
+    expect(km).toEqual(build('easy-strides'));
+    const easyKm = km.blocks[0]?.steps[0]?.goal;
+    expect(easyKm?.type === 'distance' && easyKm.metres % 500 !== 0).toBe(true);
+  });
+
+  it('builds cruise miles from 1 mi reps, 2 at the start and 4 at the end', () => {
+    const lo = build('cruise-1k', { unit: 'mi', progress: 0 });
+    const hi = build('cruise-1k', { unit: 'mi' });
+    expect(hi.name).toBe('Cruise miles');
+    expect(hi.templateId).toBe('cruise-1k');
+    expect(repGoal(hi)).toEqual({ type: 'distance', metres: MILE_M });
+    expect(lo.blocks[0]?.repeat).toBe(2);
+    expect(hi.blocks[0]?.repeat).toBe(4);
+    expect(hi.blocks[0]?.steps[1]?.goal).toEqual({ type: 'time', seconds: 60 });
+  });
+
+  it('builds cruise 1.5 miles from 1.5 mi reps, 2 then 3', () => {
+    const lo = build('cruise-2k', { unit: 'mi', progress: 0 });
+    const hi = build('cruise-2k', { unit: 'mi' });
+    expect(hi.name).toBe('Cruise 1.5 miles');
+    expect(repGoal(hi)).toEqual({ type: 'distance', metres: 2414.016 });
+    expect(lo.blocks[0]?.repeat).toBe(2);
+    expect(hi.blocks[0]?.repeat).toBe(3);
+    expect(hi.blocks[0]?.steps[1]?.goal).toEqual({ type: 'time', seconds: 90 });
+  });
+
+  it('keeps 1000 m interval reps and renames them', () => {
+    const s = build('intervals-1000', { unit: 'mi' });
+    expect(s.name).toBe('1000 m intervals');
+    expect(repGoal(s)).toEqual({ type: 'distance', metres: 1000 });
+  });
+
+  it('sizes warm-up and cool-down in half miles', () => {
+    const s = build('intervals-1000', { unit: 'mi' });
+    const warm = s.warmup?.goal;
+    const cool = s.cooldown?.goal;
+    expect(warm?.type === 'distance' && warm.metres >= MILE_M && warm.metres <= 2 * MILE_M).toBe(
+      true,
+    );
+    wholeHalfMiles(metresOf(must(warm)));
+    expect(cool?.type === 'distance' && [MILE_M / 2, MILE_M].includes(cool.metres)).toBe(true);
+  });
+
+  it.each([
+    ['5 min', 300, 1, 0.5],
+    ['20 min', 1200, 1.5, 0.5],
+    ['31 min', 1860, 2, 1],
+    ['80 min', 4800, 2, 1],
+  ])('sizes the warm-up and cool-down of a %s main set', (_n, mainS, warmMi, coolMi) => {
+    const template = {
+      ...getTemplate('tempo-continuous'),
+      params: { kind: 'continuous' as const, mainS: [mainS, mainS] as [number, number] },
+    };
+    const s = buildRunSession({ ...baseInput(), template, unit: 'mi' });
+    expect(metresOf(must(s.warmup).goal)).toBeCloseTo(warmMi * 1609.344, 6);
+    expect(metresOf(must(s.cooldown).goal)).toBeCloseTo(coolMi * 1609.344, 6);
+  });
+
+  it('never sizes a run under half a mile', () => {
+    expect(distanceGoals(build('easy', { unit: 'mi', targetS: 60 }))).toEqual([804.672]);
+  });
+
+  it('keeps the 5 km time trial at 5000 m with a half-mile warm-up', () => {
+    const s = build('time-trial-5k', { unit: 'mi' });
+    expect(repGoal(s)).toEqual({ type: 'distance', metres: 5000 });
+    wholeHalfMiles(metresOf(must(s.warmup).goal));
+  });
+
+  it('builds the same session in miles and km when planned by time', () => {
+    for (const id of ['easy', 'easy-strides', 'intervals-3min', 'tempo-continuous'] as const) {
+      expect(build(id, { profile: timeProfile, unit: 'mi' })).toEqual(
+        build(id, { profile: timeProfile }),
+      );
+    }
   });
 });

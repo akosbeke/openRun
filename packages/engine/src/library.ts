@@ -1,7 +1,16 @@
 import { InvalidRequestError } from './errors.js';
 import { EARLY_LONG_RUN_WEEKS, HILLY_QUALITY_EVERY, QUALITY_PURPOSE_ROTATION } from './tables.js';
 import type { DayRole } from './skeleton.js';
-import type { Level, PhaseName, Purpose, StandardDistance, TemplateId } from './types.js';
+import { MILE_M } from './units.js';
+import type {
+  DistanceUnit,
+  Level,
+  PhaseName,
+  Purpose,
+  Reason,
+  StandardDistance,
+  TemplateId,
+} from './types.js';
 
 export type TemplateParams =
   | {
@@ -454,6 +463,30 @@ export function getTemplate(id: TemplateId): Template {
   const template = LIBRARY.find((t) => t.id === id);
   if (!template) throw new InvalidRequestError('templateId', `Unknown template "${id}"`);
   return template;
+}
+
+// Metric-named templates, restated for a plan in miles; the id never changes
+const MILE_VARIANTS: Partial<Record<TemplateId, Partial<Pick<Template, 'name' | 'params'>>>> = {
+  'cruise-1k': { name: 'Cruise miles', params: reps(MILE_M, undefined, [2, 4], 60) },
+  'cruise-2k': { name: 'Cruise 1.5 miles', params: reps(1.5 * MILE_M, undefined, [2, 3], 90) },
+  'intervals-1000': { name: '1000 m intervals' },
+};
+
+export function inUnit(template: Template, unit: DistanceUnit): Template {
+  const variant = unit === 'mi' ? MILE_VARIANTS[template.id] : undefined;
+  return variant ? { ...template, ...variant } : template;
+}
+
+// Carries the unit only when it renames the session, so other reasons are the same in both units
+export function sessionPurpose(template: Template, unit: DistanceUnit): Reason {
+  return {
+    code: 'SESSION_PURPOSE',
+    params: {
+      templateId: template.id,
+      purpose: template.purpose,
+      ...(inUnit(template, unit) !== template && { unit }),
+    },
+  };
 }
 
 // Ladders and rep sessions defined only by distance have no time form

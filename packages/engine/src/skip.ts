@@ -24,6 +24,7 @@ export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
           return r.from <= d && d <= realignReach(plan, r);
         case 'days':
         case 'style':
+        case 'unit':
           return false;
         default: {
           const unknown: never = r;

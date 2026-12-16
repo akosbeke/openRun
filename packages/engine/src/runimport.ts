@@ -13,10 +13,14 @@ export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: I
   if (sent.workout.location === 'indoor')
     return { kind: 'treadmill', sessionId: session.id, date: run.date };
 
-  // A move changes only the id and date, not what the runner ran
+  // Neither a move (the id and date) nor the unit it was sent in changes what the runner ran
   const { sessionId: sentId, date: sentDate } = sent.workout;
-  const current = { ...watchWorkout(session, 'outdoor'), sessionId: sentId, date: sentDate };
-  const changed = !deepEqual(current, sent.workout);
+  const changed = !(['km', 'mi'] as const).some((unit) =>
+    deepEqual(
+      { ...watchWorkout(session, 'outdoor', unit), sessionId: sentId, date: sentDate },
+      sent.workout,
+    ),
+  );
   let target = plan;
   let id = session.id;
   let movedFrom: { sessionId: string; date: IsoDate } | undefined;

@@ -107,7 +107,7 @@ describe('race forecast', () => {
   it('explains the forecast on the race session', () => {
     const race = raceOf(bench());
     const reason = forecastReason(race);
-    expect(explain(reason)).toContain(`${reason.params.weeks} weeks`);
+    expect(explain(reason, 'km')).toContain(`${reason.params.weeks} weeks`);
   });
 });
 

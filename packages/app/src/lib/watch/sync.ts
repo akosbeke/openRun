@@ -119,7 +119,9 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
     indoor: readonly string[],
     skip: readonly string[],
   ): Promise<SyncResult> {
-    const workouts = watchSchedule(plans, today, indoor).filter((w) => !skip.includes(w.sessionId));
+    const workouts = watchSchedule(plans, today, indoor, 'km').filter(
+      (w) => !skip.includes(w.sessionId),
+    );
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin.replaceAll({ workouts }).then(
       ({ scheduled }) => {
