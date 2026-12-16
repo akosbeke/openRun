@@ -43,6 +43,16 @@ final class ExportTests: XCTestCase {
         let save = app.buttons["DOCPicker.actionButton"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10), "The file picker has no Save")
         save.tap()
+        // Saved files outlive the app. When the name is taken, iOS 27 cancels the save without a word
+        // and leaves the picker open, so save under another name, as the runner would have to
+        if !save.waitForNonExistence(timeout: 5) {
+            screenshot("File picker when the name is taken")
+            let name = app.textFields["DOCPicker.filenameTextField"]
+            name.tap() // selects the whole name
+            name.typeText("openrun-test-\(Int(Date().timeIntervalSince1970))")
+            screenshot("File picker with another name")
+            save.tap()
+        }
         expectRowBack(app)
     }
 
