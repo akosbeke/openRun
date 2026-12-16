@@ -324,6 +324,16 @@ describe('Sheet', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
+    it('does not close when it is taken off the page on its way out', () => {
+      const onClose = vi.fn();
+      const { unmount } = render(<Sheet title="Adjust" onClose={onClose} children={null} />);
+      drag(grabber(), 200);
+      expect(backdrop().dataset['pull']).toBe('closing');
+      unmount();
+      settle();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('comes back when its owner keeps it open', () => {
       open();
       drag(grabber(), 200);

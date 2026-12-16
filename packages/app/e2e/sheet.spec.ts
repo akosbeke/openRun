@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, dragFinger, frames } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
 
@@ -29,24 +29,16 @@ async function pulledBy(sheet: Locator, px: number) {
 
 const atRest = (sheet: Locator) => pulledBy(sheet, 0);
 
-// A finger that moves by dy, then rests before it lifts, so it is never a flick
+// Rests before it lifts, so it is never a flick
 async function drag(
   page: Page,
   cdp: CDPSession,
   from: { x: number; y: number },
   dy: number,
-  whileHeld = async () => {},
+  whileHeld?: () => Promise<void>,
 ) {
-  const STEPS = 12;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-  for (let i = 1; i <= STEPS; i++) {
-    const at = { x: from.x, y: from.y + (dy * i) / STEPS };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
-    await page.waitForTimeout(16);
-  }
-  await page.waitForTimeout(200);
-  await whileHeld();
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await dragFinger(cdp, from, { dy, restS: 0.2 }, whileHeld);
+  await frames(page);
 }
 
 async function middle(target: Locator) {
@@ -88,7 +80,7 @@ test.describe('a sheet', () => {
     expect(await scrollTop(sheet)).toBeGreaterThan(50);
 
     for (let i = 0; i < 3 && (await scrollTop(sheet)) > 0; i++) await drag(page, cdp, centre, 250);
-    expect(await scrollTop(sheet)).toBe(0);
+    await expect.poll(() => scrollTop(sheet)).toBe(0);
     await atRest(sheet);
 
     await drag(page, cdp, await middle(sheet.getByRole('heading')), 200);
@@ -128,8 +120,14 @@ test.describe('a sheet', () => {
     await drag(page, cdp, await middle(sheet.getByRole('heading')), -250);
     await drag(page, cdp, { x: 187, y: 100 }, -90);
     await page.mouse.move(187, 100);
+    const wheeled = page.evaluate(
+      () => new Promise((resolve) => window.addEventListener('wheel', resolve, { once: true })),
+    );
+    await frames(page, 1);
     await page.mouse.wheel(0, 300);
-    await page.waitForTimeout(300);
+    await wheeled;
+    // A page that scrolled would have moved by then
+    await frames(page, 10);
     await atRest(sheet);
     expect(await page.evaluate(() => scrollY)).toBe(before);
   });

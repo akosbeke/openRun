@@ -33,6 +33,19 @@ const nextMove = async (page: Page, count: number) => {
   return (await moves(page))[count - 1];
 };
 
+// A tab fades in: its pictures are on screen and still change
+const fading = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .some(
+        ({ effect, playState }) =>
+          playState === 'running' &&
+          effect instanceof KeyframeEffect &&
+          effect.pseudoElement?.startsWith('::view-transition'),
+      ),
+  );
+
 const back = (page: Page) => page.getByRole('link', { name: 'Back to Today', exact: true });
 
 test.describe('page changes', () => {
@@ -143,9 +156,13 @@ for (const pointer of ['mouse', 'finger']) {
         pointer === 'finger' ? page.touchscreen.tap(...at) : page.mouse.click(...at);
       const plan = await middle('Plan');
       const activity = await middle('Activity');
+      // Far longer than the taps take, so the fade still runs at the second one
+      await page.addStyleTag({
+        content:
+          '::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 60s !important; }',
+      });
       await tap(plan);
-      await page.waitForTimeout(60);
-      expect(await page.evaluate(() => document.activeViewTransition !== null)).toBe(true);
+      await expect.poll(() => fading(page)).toBe(true);
       await tap(activity);
       await expect(page).toHaveURL(/#\/activity/);
       await expect(tab(page, 'Activity')).toHaveAttribute('aria-current', 'page');

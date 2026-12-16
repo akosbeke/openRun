@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { CDPSession, Page } from '@playwright/test';
-import { createRacePlan, scrollY } from './helpers';
+import { createRacePlan, dragFinger, scrollY } from './helpers';
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -18,20 +18,27 @@ function addDays(iso: string, n: number): string {
 async function drag(page: Page, cdp: CDPSession, dx: number, dy: number) {
   const box = await week(page).boundingBox();
   if (!box) throw new Error('The week is not on screen');
-  const x = box.x + box.width / 2 - dx / 2;
-  const y = box.y + box.height / 2;
-  const STEPS = 10;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  for (let i = 1; i <= STEPS; i++) {
-    const at = { x: x + (dx * i) / STEPS, y: y + (dy * i) / STEPS };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
-    await page.waitForTimeout(16);
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const from = { x: box.x + box.width / 2 - dx / 2, y: box.y + box.height / 2 };
+  await dragFinger(cdp, from, { dx, dy });
 }
 
-// Long enough for a second, unwanted page change to show
-const SETTLED_MS = 600;
+// Longer than the pause the week takes for the end of a swipe, so an unwanted page change would show
+const QUIET_MS = 300;
+
+// Until the week stands on its middle page and nothing has scrolled for a while
+const settled = (page: Page) =>
+  page.evaluate(async (quietMs) => {
+    const strip = document.querySelector('.week-pages');
+    if (!strip) throw new Error('The week is not on screen');
+    let last = performance.now();
+    const onScroll = () => (last = performance.now());
+    window.addEventListener('scroll', onScroll, { capture: true });
+    while (performance.now() - last < quietMs) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (Math.abs(strip.scrollLeft - strip.clientWidth) > 1) last = performance.now();
+    }
+    window.removeEventListener('scroll', onScroll, { capture: true });
+  }, QUIET_MS);
 
 test.describe('the week on Today', () => {
   for (const width of [375, 402]) {
@@ -45,7 +52,7 @@ test.describe('the week on Today', () => {
       const swipe = async (dx: number, weeks: number) => {
         await drag(page, cdp, dx, 0);
         await expect.poll(() => shownDate(page)).toBe(addDays(first, 7 * weeks));
-        await page.waitForTimeout(SETTLED_MS);
+        await settled(page);
         expect(shownDate(page)).toBe(addDays(first, 7 * weeks));
         await expect(week(page).locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
       };
@@ -68,17 +75,18 @@ test.describe('the week on Today', () => {
     await drag(page, cdp, 0, -120);
 
     await expect.poll(() => scrollY(page)).toBeGreaterThan(50);
-    await page.waitForTimeout(SETTLED_MS);
+    await settled(page);
     expect(shownDate(page)).toBe(date);
   });
 
   test('a turned or resized screen keeps the week', async ({ page }) => {
     await createRacePlan(page);
     const date = shownDate(page);
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.waitForTimeout(SETTLED_MS);
-    await page.setViewportSize({ width: 430, height: 800 });
-    await page.waitForTimeout(SETTLED_MS);
+    for (const width of [320, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+      await settled(page);
+    }
     expect(shownDate(page)).toBe(date);
     await expect(week(page).locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
   });

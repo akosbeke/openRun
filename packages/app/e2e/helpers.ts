@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 
 // Local calendar date, n days from today, as the YYYY-MM-DD a date input takes
 export function isoDaysFromToday(n: number): string {
@@ -12,6 +12,39 @@ export function isoDaysFromToday(n: number): string {
 // A page that still moves in takes no taps, and Playwright scrolls it to look for a way to click
 export async function expectStill(page: Page) {
   await expect.poll(() => page.evaluate(() => document.activeViewTransition)).toBeNull();
+}
+
+// Until the page has drawn some more frames, so what the last input set off is on screen
+export const frames = (page: Page, count = 2) =>
+  page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  }, count);
+
+const DRAG_STEPS = 12;
+const FRAME_S = 0.016;
+
+// A finger that moves by dx and dy, a frame per step, and rests for restS before it lifts. The
+// times are sent with the touches, so a slow machine gives the same speed
+export async function dragFinger(
+  cdp: CDPSession,
+  from: { x: number; y: number },
+  { dx = 0, dy = 0, restS = FRAME_S }: { dx?: number; dy?: number; restS?: number },
+  whileHeld = async () => {},
+) {
+  let timestamp = Date.now() / 1000;
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [], timestamp });
+  await send('touchStart', from);
+  for (let i = 1; i <= DRAG_STEPS; i++) {
+    timestamp += FRAME_S;
+    await send('touchMove', {
+      x: from.x + (dx * i) / DRAG_STEPS,
+      y: from.y + (dy * i) / DRAG_STEPS,
+    });
+  }
+  await whileHeld();
+  timestamp += restS;
+  await send('touchEnd');
 }
 
 export const tab = (page: Page, name: string) =>

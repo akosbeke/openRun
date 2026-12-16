@@ -34,6 +34,18 @@ describe('WatchStatus', () => {
     expect(document.querySelector('.row-check')).toBeTruthy();
   });
 
+  it.each([
+    ['another run was sent', synced({ at: AT, sessionIds: [beyond.id] }), inWindow],
+    ['the run is beyond the window', synced({ at: AT, sessionIds: [] }), beyond],
+    ['sending failed', synced({ at: AT, error: 'failed' }), inWindow],
+    ['access is denied', { kind: 'denied' }, inWindow],
+    ['sync is off', { kind: 'off' }, inWindow],
+  ] as const)('shows no check when %s', (_, state, session) => {
+    const { container } = show(state, session);
+    expect(container.textContent).not.toBe('');
+    expect(container.querySelector('.row-check')).toBeNull();
+  });
+
   it('says a run beyond the window goes to the watch in the week before', () => {
     show(synced({ at: AT, sessionIds: [] }), beyond);
     expect(screen.getByText('Goes to your watch in the week before')).toBeTruthy();
