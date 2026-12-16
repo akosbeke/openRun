@@ -24,7 +24,7 @@ final class SetupTests: XCTestCase {
     func testASheetIsPulledAway() {
         let app = launchWithPlan()
         let title = app.webViews.staticTexts["Runs on your Apple Watch"]
-        let resting = title.frame.minY
+        let resting = restingY(of: title)
 
         pull(app.webViews.buttons["Not now"], by: 60)
         XCTAssertTrue(title.exists, "A short pull closed the sheet or pressed the button under the finger")
@@ -32,6 +32,19 @@ final class SetupTests: XCTestCase {
 
         pull(title, by: 250)
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Pulling the sheet down did not close it")
+    }
+
+    // The sheet slides in, so its place counts only once it stays the same
+    private func restingY(of element: XCUIElement) -> CGFloat {
+        var last = element.frame.minY
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame.minY
+            if now == last { return now }
+            last = now
+        }
+        XCTFail("The sheet did not come to rest")
+        return last
     }
 
     // Rests before it lifts, so it is never a flick
