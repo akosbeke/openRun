@@ -102,7 +102,11 @@ export function addTuneUp(
 ): Proposal {
   checkedInput(plan);
   const checked = checkedRace(plan, race, today);
-  const done = doneDays(plan, waiting);
+  // A race can take the place of a run skipped for it, so a skip from today on does not count
+  const skipped = (plan.log ?? []).filter((l) => l.status === 'skipped' && l.date >= today);
+  const done = new Set(
+    [...doneDays(plan, waiting)].filter((day) => !skipped.some((l) => l.date === day)),
+  );
   if (done.has(checked.date)) {
     throw new InvalidRequestError('race.date', 'must not be the day of a logged run');
   }

@@ -24,6 +24,17 @@ export const raceChain = (): { race: Plan; recovery: Plan } => {
   return { race, recovery: generatePlan(followOn(race)) };
 };
 
+// Logs the first run on or after a day
+export const withRunLoggedFrom = (plan: Plan, from: IsoDate): Plan => {
+  const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run' && s.date >= from);
+  if (run === undefined) throw new Error(`no run from ${from}`);
+  return logSession(
+    plan,
+    { sessionId: run.id, date: run.date, status: 'done', effort: 3 },
+    run.date,
+  );
+};
+
 export const withTuneUp = (
   plan: Plan,
   race: Parameters<typeof addTuneUp>[1],

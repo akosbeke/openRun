@@ -33,6 +33,8 @@ const DATE_MESSAGES: [string, string][] = [
   ['within the plan', 'Pick a date inside your plan.'],
   ['days before the race', 'Pick a date at least two weeks before your race.'],
   ['the taper', 'Pick a date before your taper starts.'],
+  ['the day of a logged run', 'You already ran that day. Pick another date.'],
+  ['a logged hard day', 'You trained hard the day before. Pick another date.'],
   ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
 ];
 
@@ -46,9 +48,10 @@ const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
 export const TuneUpSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
+}> = ({ plan, today, pendingIds, propose, onClose }) => {
   const unit = useUnit();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
@@ -91,7 +94,7 @@ export const TuneUpSheet: FC<{
     };
     try {
       propose(
-        addTuneUp(plan, race, today),
+        addTuneUp(plan, race, today, pendingIds),
         `Tune-up race: ${race.name}, ${formatDate(date, 'short')}`,
       );
       onClose();

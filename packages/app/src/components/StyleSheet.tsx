@@ -4,7 +4,7 @@ import { changeStyle, styleOn } from '@openrun/engine';
 import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
-import { mondaysFrom } from '../lib/dates';
+import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -23,17 +23,18 @@ const sameStyle = (a: Style, b: Style) => a.volume === b.volume && a.difficulty 
 export const StyleSheet: FC<{
   plan: Plan;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, propose, onClose }) => {
-  const mondays = mondaysFrom(plan, today);
-  const [from, setFrom] = useState(mondays[0]);
-  const [style, setStyle] = useState<Style | undefined>(
-    mondays[0] === undefined ? undefined : styleOn(plan, mondays[0]),
-  );
+}> = ({ plan, today, pendingIds, propose, onClose }) => {
+  const mondays = changeMondays(plan, today, pendingIds);
+  const [picked, setPicked] = useState<IsoDate>();
+  const [edited, setEdited] = useState<Style>();
   const [error, setError] = useState<string>();
+  // A run imported while the sheet is open can take the picked Monday away
+  const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
 
-  if (from === undefined || style === undefined) {
+  if (from === undefined) {
     return (
       <Sheet title="Volume and difficulty" onClose={onClose}>
         <div className="race-time">
@@ -49,15 +50,17 @@ export const StyleSheet: FC<{
     );
   }
 
-  const edit = (next: Style) => {
-    setStyle(next);
+  const style = edited ?? styleOn(plan, from);
+
+  const edit = (next: Style | undefined) => {
+    setEdited(next);
     setError(undefined);
   };
 
   const submit = () => {
     try {
       propose(
-        changeStyle(plan, { from, style }, today),
+        changeStyle(plan, { from, style }, today, pendingIds),
         `Volume and difficulty: from ${formatDate(from, 'short')}`,
       );
       onClose();
@@ -76,8 +79,8 @@ export const StyleSheet: FC<{
             today={today}
             value={from}
             onChange={(date) => {
-              setFrom(date);
-              edit(styleOn(plan, date));
+              setPicked(date);
+              edit(undefined);
             }}
           />
           <ChoiceGroup label="Weekly distance">

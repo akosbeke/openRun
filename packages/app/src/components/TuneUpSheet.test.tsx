@@ -17,7 +17,9 @@ const TODAY = '2026-12-11';
 const show = (plan: Plan = fixturePlans.benchmark) => {
   const propose = vi.fn();
   const onClose = vi.fn();
-  render(<TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  render(
+    <TuneUpSheet plan={plan} today={TODAY} pendingIds={[]} propose={propose} onClose={onClose} />,
+  );
   return { propose, onClose };
 };
 
@@ -88,11 +90,32 @@ describe('TuneUpSheet', () => {
       fixturePlans.half205Hilly,
       { date: '2026-12-14', distanceM: 5000, name: 'Parkrun 5K' },
       TODAY,
+      [],
     );
     const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
     expect(label).toBe('Tune-up race: Parkrun 5K, 14 Dec');
     expect(proposal.diff.days.length).toBeGreaterThan(0);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('says why a day with a run that is done cannot hold a tune-up', () => {
+    const propose = vi.fn();
+    render(
+      <TuneUpSheet
+        plan={fixturePlans.benchmark}
+        today="2026-12-12"
+        pendingIds={['2026-12-12-run-1']}
+        propose={propose}
+        onClose={vi.fn()}
+      />,
+    );
+    type('Date', '2026-12-12');
+    pick('5K');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'You already ran that day. Pick another date.',
+    );
+    expect(propose).not.toHaveBeenCalled();
   });
 
   it('an empty goal time uses the predicted time; h:mm:ss or mm:ss parses to seconds', () => {
@@ -191,6 +214,7 @@ describe('TuneUpSheet', () => {
       <TuneUpSheet
         plan={fixturePlans.benchmark}
         today={TODAY}
+        pendingIds={[]}
         propose={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -221,6 +245,7 @@ describe('TuneUpSheet', () => {
       <TuneUpSheet
         plan={fixturePlans.benchmark}
         today={TODAY}
+        pendingIds={[]}
         propose={propose}
         onClose={vi.fn()}
       />,

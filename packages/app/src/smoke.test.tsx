@@ -33,6 +33,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
         plan={plan}
         date={start}
         today={start}
+        pendingIds={[]}
         history={[]}
         onNewPlan={() => undefined}
         onUndo={() => undefined}
@@ -52,6 +53,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
           plan={plan}
           date={date}
           today={date}
+          pendingIds={[]}
           go={go}
           propose={vi.fn()}
           update={vi.fn()}

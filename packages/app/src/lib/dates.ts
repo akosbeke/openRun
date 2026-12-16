@@ -1,3 +1,4 @@
+import { doneDays } from '@openrun/engine';
 import type {
   IsoDate,
   Plan,
@@ -32,10 +33,19 @@ export function nextMonday(d: IsoDate): IsoDate {
   return addDays(d, (8 - weekday) % 7 || 7);
 }
 
-export const mondaysFrom = (plan: Plan, today: IsoDate): IsoDate[] =>
-  plan.weeks
+// The Mondays a lasting change can start from: after every run that is logged or, for the ids in
+// pendingIds, waiting for its treadmill speeds
+export function changeMondays(
+  plan: Plan,
+  today: IsoDate,
+  pendingIds: readonly string[],
+): IsoDate[] {
+  const done = [...doneDays(plan, pendingIds)];
+  return plan.weeks
     .map((w) => w.startDate)
-    .filter((date) => date >= today && new Date(toUtc(date)).getUTCDay() === 1);
+    .filter((date) => date >= today && new Date(toUtc(date)).getUTCDay() === 1)
+    .filter((monday) => !done.some((date) => date >= monday));
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

@@ -1537,6 +1537,80 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy());
     expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
   });
+  describe('with a preview open when an import pass ends', () => {
+    const day = '2026-12-12';
+    const run = findSession(fixturePlans.benchmark, `${day}-run-1`);
+    if (run?.kind !== 'run') throw new Error('expected a run');
+    const ran = logSession(
+      fixturePlans.benchmark,
+      { sessionId: run.id, date: day, status: 'done', effort: 4, runId: 'w1' },
+      day,
+    );
+    const finish = (plan: Plan, treadmill: { plannedId: string; date: string }[] = []) => ({
+      plan,
+      moved: [],
+      notices: [],
+      handledWorkoutIds: [],
+      handledPlanIds: [],
+      records: [],
+      state: { fromWatch: [], treadmill },
+    });
+    const preview = () => within(screen.getByRole('dialog', { name: 'Proposed change' }));
+    const button = (name: string) => preview().queryByRole('button', { name });
+
+    // Eases off from today, then lets a second import pass end with the preview open
+    const easeThenImport = async (second: ReturnType<typeof finish> | undefined) => {
+      vi.setSystemTime(new Date(`${day}T12:00:00`));
+      native.on = true;
+      storeFixture('benchmark');
+      watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+      watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+      runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+      runImport.markHandled.mockResolvedValue(undefined);
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      importPass.mockImplementation(async (_deps: unknown, start: { current: Plan }) =>
+        finish(start.current),
+      );
+      window.location.hash = `#/plan?date=${day}`;
+      render(<App />);
+      await waitFor(() => expect(runImport.finished).toHaveBeenCalledOnce());
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+      expect(button('Apply')).toBeTruthy();
+      if (second) importPass.mockResolvedValueOnce(second);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(runImport.finished).toHaveBeenCalledTimes(2));
+    };
+
+    it('keeps a run logged meanwhile and asks to make the change again', async () => {
+      await easeThenImport(finish(ran));
+      await waitFor(() => expect(button('Apply')).toBeNull());
+      expect(preview().getByRole('alert').textContent).toMatch(/make the change again/);
+      fireEvent.click(preview().getByRole('button', { name: 'Close' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+      fireEvent.click(preview().getByRole('button', { name: 'Apply' }));
+      const { plan } = storedChain();
+      expect(plan.adjustments).toHaveLength(1);
+      expect(plan.log).toEqual(ran.log);
+      expect(findSession(plan, run.id)).toEqual(run);
+    });
+
+    it('asks to make the change again for a treadmill run waiting for its speeds', async () => {
+      await easeThenImport(finish(fixturePlans.benchmark, [{ plannedId: run.id, date: day }]));
+      await waitFor(() => expect(button('Apply')).toBeNull());
+    });
+
+    it('still applies after a pass that found nothing new', async () => {
+      await easeThenImport(undefined);
+      fireEvent.click(preview().getByRole('button', { name: 'Apply' }));
+      expect(storedChain().plan.adjustments).toHaveLength(1);
+    });
+  });
+
   it('undoing a days change from Plan history restores the plan without a days record', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

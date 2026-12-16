@@ -1,5 +1,5 @@
-import { changeUnit, generatePlan, logSession } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { changeUnit, generatePlan } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const region = vi.hoisted(() => vi.fn());
@@ -7,7 +7,7 @@ vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { region } }));
 const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 
-import { fixturePlans, repeatedWeekPlan } from '../test/plans';
+import { fixturePlans, repeatedWeekPlan, withRunLoggedFrom } from '../test/plans';
 import {
   UNIT_KEY,
   deviceUnit,
@@ -17,7 +17,6 @@ import {
   saveUnit,
   toKm,
   unitForRegion,
-  unitMondays,
 } from './unit';
 
 afterEach(() => {
@@ -120,47 +119,6 @@ describe('deviceUnit', () => {
 const TODAY = '2026-12-11';
 const { benchmark } = fixturePlans;
 
-const logFirstRun = (plan: Plan, from: IsoDate): Plan => {
-  const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run' && s.date >= from);
-  if (run === undefined) throw new Error('no run');
-  return logSession(
-    plan,
-    { sessionId: run.id, date: run.date, status: 'done', effort: 3 },
-    run.date,
-  );
-};
-
-describe('unitMondays', () => {
-  it('lists the Mondays from today on', () => {
-    expect(unitMondays(benchmark, TODAY, [])).toEqual([
-      '2026-12-14',
-      '2026-12-21',
-      '2026-12-28',
-      '2027-01-04',
-      '2027-01-11',
-      '2027-01-18',
-    ]);
-  });
-
-  it('leaves out a Monday whose week holds a logged run', () => {
-    expect(unitMondays(logFirstRun(benchmark, '2026-12-14'), '2026-12-14', [])[0]).toBe(
-      '2026-12-21',
-    );
-  });
-
-  it('leaves out every Monday up to a later logged week', () => {
-    expect(unitMondays(logFirstRun(benchmark, '2026-12-21'), '2026-12-14', [])[0]).toBe(
-      '2026-12-28',
-    );
-  });
-
-  it('leaves out every Monday up to the planned day of a treadmill run waiting for its speeds', () => {
-    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-15-run-1'])[0]).toBe('2026-12-21');
-    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-21-run-1'])[0]).toBe('2026-12-28');
-    expect(unitMondays(benchmark, '2026-12-14', ['2026-12-12-run-1'])[0]).toBe('2026-12-14');
-  });
-});
-
 describe('planCanFollow', () => {
   it('is true for a plan by distance in the other unit', () => {
     expect(planCanFollow(benchmark, 'mi', TODAY, [])).toBe(true);
@@ -178,7 +136,9 @@ describe('planCanFollow', () => {
   });
 
   it('is false when the last week left holds a logged run', () => {
-    expect(planCanFollow(logFirstRun(benchmark, '2027-01-18'), 'mi', '2027-01-18', [])).toBe(false);
+    expect(planCanFollow(withRunLoggedFrom(benchmark, '2027-01-18'), 'mi', '2027-01-18', [])).toBe(
+      false,
+    );
   });
 
   it('is false when the last week left holds a treadmill run waiting for its speeds', () => {

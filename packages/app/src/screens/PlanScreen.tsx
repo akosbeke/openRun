@@ -444,6 +444,7 @@ type Editable = {
   history: readonly HistoryEntry[];
   onNewPlan: () => void;
   onUndo: (id: string) => void;
+  pendingIds: readonly string[];
   propose: Propose;
   chain: Chain;
   archive: ArchiveList;
@@ -493,7 +494,17 @@ export const PlanScreen: FC<
       </div>
     );
   }
-  const { history, onNewPlan, onUndo, propose, chain, archive, onLineUp, onRemoveLined } = props;
+  const {
+    history,
+    onNewPlan,
+    onUndo,
+    pendingIds,
+    propose,
+    chain,
+    archive,
+    onLineUp,
+    onRemoveLined,
+  } = props;
   // An open-ended base ends where its follower takes over; a follower that takes over before the
   // base starts is switched to on the next advance
   const next = chain.next?.plan;
@@ -530,19 +541,49 @@ export const PlanScreen: FC<
         />
       )}
       {sheet === 'away' && (
-        <AwaySheet plan={plan} today={today} propose={propose} onClose={close} />
+        <AwaySheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
       {sheet === 'ease' && (
-        <EaseSheet plan={plan} today={today} propose={propose} onClose={close} />
+        <EaseSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
       {sheet === 'tuneUp' && (
-        <TuneUpSheet plan={plan} today={today} propose={propose} onClose={close} />
+        <TuneUpSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
       {sheet === 'days' && (
-        <DaysSheet plan={plan} today={today} propose={propose} onClose={close} />
+        <DaysSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
       {sheet === 'style' && (
-        <StyleSheet plan={plan} today={today} propose={propose} onClose={close} />
+        <StyleSheet
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={close}
+        />
       )}
       {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}
       {sheet === 'raceTime' && (

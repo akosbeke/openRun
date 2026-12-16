@@ -197,6 +197,17 @@ describe('a tune-up', () => {
     }
   });
 
+  it('takes the day of a skipped run, and the day after a skipped hard run', () => {
+    for (const s of fits) {
+      expect(refusal(() => addTuneUp(skipped(bench, s), race(s.date), s.date))).toBeUndefined();
+    }
+    for (const s of runsOf(bench)) {
+      const tomorrow = race(addDays(s.date, 1));
+      if (refusal(() => addTuneUp(bench, tomorrow, s.date)) !== undefined) continue;
+      expect(refusal(() => addTuneUp(skipped(bench, s), tomorrow, s.date))).toBeUndefined();
+    }
+  });
+
   it('tomorrow keeps the run logged today, or is refused after a hard one', () => {
     let kept = 0;
     let refused = 0;

@@ -222,6 +222,7 @@ export const Today: FC<{
   date: IsoDate;
   today: IsoDate;
   go: Go;
+  pendingIds: readonly string[];
   propose: Propose;
   update: (plan: Plan) => void;
   watch: WatchState;
@@ -236,6 +237,7 @@ export const Today: FC<{
   date,
   today,
   go,
+  pendingIds,
   propose,
   update,
   watch,
@@ -317,9 +319,22 @@ export const Today: FC<{
       </div>
       <WeekStrip plan={shown} date={date} onPick={goTo} />
       <PaceSuggestion plan={plan} today={today} date={date} propose={propose} update={update} />
-      <SkipSuggestion plan={plan} today={today} propose={propose} update={update} />
+      <SkipSuggestion
+        plan={plan}
+        today={today}
+        pendingIds={pendingIds}
+        propose={propose}
+        update={update}
+      />
       {importSettled && (
-        <MissedSuggestion plan={plan} today={today} propose={propose} update={update} goTo={goTo} />
+        <MissedSuggestion
+          plan={plan}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          update={update}
+          goTo={goTo}
+        />
       )}
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}

@@ -103,6 +103,9 @@ type Pending = {
   proposal: Proposal;
   label: string;
   afterApply: ((plan: Plan) => void) | undefined;
+  // What the proposal was made from
+  plan: Plan;
+  pendingIds: readonly string[];
 };
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
@@ -627,7 +630,7 @@ export function App() {
       : undefined;
 
   const propose: Propose = (proposal, label, afterApply) =>
-    setPending({ proposal, label, afterApply });
+    setPending({ proposal, label, afterApply, plan, pendingIds });
 
   const apply = ({ proposal, label, afterApply }: Pending) => {
     change((current) => applyProposal(current, proposal, label, new Date()));
@@ -753,6 +756,7 @@ export function App() {
             date={date}
             today={today}
             go={go}
+            pendingIds={pendingIds}
             propose={propose}
             update={update}
             watch={watch}
@@ -772,6 +776,7 @@ export function App() {
             history={history}
             onNewPlan={newPlan}
             onUndo={undo}
+            pendingIds={pendingIds}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
@@ -949,6 +954,7 @@ export function App() {
         <ChangePreview
           proposal={pending.proposal}
           label={pending.label}
+          outdated={pending.plan !== plan || pending.pendingIds !== pendingIds}
           onApply={() => apply(pending)}
           onCancel={() => setPending(undefined)}
           onChangeGoalTime={() => {

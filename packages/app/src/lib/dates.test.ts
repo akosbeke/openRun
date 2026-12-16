@@ -2,9 +2,10 @@ import { generatePlan } from '@openrun/engine';
 import type { Plan, TuneUpSession } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import {
   addDays,
+  changeMondays,
   countdown,
   defaultDate,
   findSession,
@@ -169,5 +170,36 @@ describe('countdown', () => {
   it('counts days since a past race', () => {
     expect(countdown('2027-01-25', '2027-01-24')).toBe('Race was 1 day ago');
     expect(countdown('2027-02-03', '2027-01-24')).toBe('Race was 10 days ago');
+  });
+});
+
+describe('changeMondays', () => {
+  it('lists the Mondays from today on', () => {
+    expect(changeMondays(benchmark, '2026-12-11', [])).toEqual([
+      '2026-12-14',
+      '2026-12-21',
+      '2026-12-28',
+      '2027-01-04',
+      '2027-01-11',
+      '2027-01-18',
+    ]);
+  });
+
+  it('leaves out a Monday whose week holds a logged run', () => {
+    expect(changeMondays(withRunLoggedFrom(benchmark, '2026-12-14'), '2026-12-14', [])[0]).toBe(
+      '2026-12-21',
+    );
+  });
+
+  it('leaves out every Monday up to a later logged week', () => {
+    expect(changeMondays(withRunLoggedFrom(benchmark, '2026-12-21'), '2026-12-14', [])[0]).toBe(
+      '2026-12-28',
+    );
+  });
+
+  it('leaves out every Monday up to the planned day of a treadmill run waiting for its speeds', () => {
+    expect(changeMondays(benchmark, '2026-12-14', ['2026-12-15-run-1'])[0]).toBe('2026-12-21');
+    expect(changeMondays(benchmark, '2026-12-14', ['2026-12-21-run-1'])[0]).toBe('2026-12-28');
+    expect(changeMondays(benchmark, '2026-12-14', ['2026-12-12-run-1'])[0]).toBe('2026-12-14');
   });
 });

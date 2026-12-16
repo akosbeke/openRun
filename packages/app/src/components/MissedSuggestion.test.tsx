@@ -37,7 +37,14 @@ const show = (plan: Plan, today: IsoDate = MON) => {
   const update = vi.fn();
   const goTo = vi.fn();
   const view = render(
-    <MissedSuggestion plan={plan} today={today} propose={propose} update={update} goTo={goTo} />,
+    <MissedSuggestion
+      plan={plan}
+      today={today}
+      pendingIds={[]}
+      propose={propose}
+      update={update}
+      goTo={goTo}
+    />,
   );
   return { propose, update, goTo, ...view };
 };

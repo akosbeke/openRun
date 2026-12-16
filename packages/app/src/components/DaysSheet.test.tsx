@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { InvalidRequestError, PlanInvariantError, changeDays } from '@openrun/engine';
 import { vi } from 'vitest';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import { DaysSheet } from './DaysSheet';
 
 // An engine refusal cannot be reached from the form, so the operation is made to throw one
@@ -13,10 +13,22 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = (plan: Plan = fixturePlans.benchmark, today = TODAY) => {
+const show = (
+  plan: Plan = fixturePlans.benchmark,
+  today = TODAY,
+  pendingIds: readonly string[] = [],
+) => {
   const propose = vi.fn();
   const onClose = vi.fn();
-  render(<DaysSheet plan={plan} today={today} propose={propose} onClose={onClose} />);
+  render(
+    <DaysSheet
+      plan={plan}
+      today={today}
+      pendingIds={pendingIds}
+      propose={propose}
+      onClose={onClose}
+    />,
+  );
   return { propose, onClose };
 };
 
@@ -36,6 +48,31 @@ const options = () =>
     .map((o) => o.textContent);
 
 describe('DaysSheet', () => {
+  it('starts after the week of a logged run and of a run waiting for its speeds', () => {
+    show(withRunLoggedFrom(fixturePlans.benchmark, '2026-12-14'), '2026-12-14');
+    expect(options()[0]).toBe('Mon 21 Dec (next week)');
+    cleanup();
+    show(fixturePlans.benchmark, '2026-12-14', ['2026-12-15-run-1']);
+    expect(options()[0]).toBe('Mon 21 Dec (next week)');
+  });
+
+  it('moves to the next Monday when a run logged meanwhile takes the picked one', () => {
+    const props = { today: '2026-12-14', pendingIds: [], propose: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<DaysSheet plan={fixturePlans.benchmark} {...props} />);
+    fireEvent.click(fewer());
+    rerender(
+      <DaysSheet plan={withRunLoggedFrom(fixturePlans.benchmark, '2026-12-14')} {...props} />,
+    );
+    fireEvent.click(submit());
+    expect(changeDays).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ from: '2026-12-21' }),
+      '2026-12-14',
+      [],
+    );
+    expect(props.propose).toHaveBeenCalledOnce();
+  });
+
   it('starts from next Monday and lists the later Mondays of the plan', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Change running days' })).toBeTruthy();
@@ -140,6 +177,7 @@ describe('DaysSheet', () => {
         days: { availableDays: ['mon', 'wed', 'thu', 'sat'], longRunDay: 'mon', runsPerWeek: 4 },
       },
       TODAY,
+      [],
     );
     const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
     expect(label).toBe('Change running days: from 14 Dec');

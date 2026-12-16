@@ -28,6 +28,7 @@ const show = (date: IsoDate, plan: Plan = benchmark, importFailedAt?: string) =>
       plan={plan}
       date={date}
       today={date}
+      pendingIds={[]}
       go={go}
       propose={vi.fn()}
       update={vi.fn()}
@@ -81,6 +82,7 @@ describe('Today', () => {
         plan={plan}
         date={today}
         today={today}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -182,6 +184,7 @@ describe('Today', () => {
         plan={benchmark}
         date={race.date}
         today={trial.date}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -204,6 +207,7 @@ describe('Today', () => {
         plan={plan}
         date={race.date}
         today={race.date}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -235,6 +239,7 @@ describe('Today', () => {
         plan={fixturePlans.baseOpenEnded}
         date="2026-12-15"
         today="2026-12-15"
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -337,6 +342,7 @@ describe('Today watch status', () => {
         plan={plan}
         date={date}
         today={date}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -445,6 +451,7 @@ describe('Today after missed runs', () => {
       date: '2026-12-02',
       today: '2026-12-02',
       go: vi.fn(),
+      pendingIds: [],
       propose: vi.fn(),
       update: vi.fn(),
       watch: { kind: 'idle' },
@@ -464,6 +471,7 @@ describe('Today cards for the next goal and the race result', () => {
         plan={benchmark}
         date="2026-12-11"
         today="2026-12-11"
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -522,6 +530,7 @@ describe('Today on an open-ended base with a follower', () => {
         next={next}
         date="2027-01-07"
         today="2027-01-05"
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -541,6 +550,7 @@ describe('Today in miles', () => {
         plan={benchmark}
         date={date}
         today={date}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
@@ -572,6 +582,7 @@ describe('Today in miles', () => {
         plan={plan}
         date={date}
         today={date}
+        pendingIds={[]}
         go={vi.fn()}
         propose={vi.fn()}
         update={vi.fn()}
