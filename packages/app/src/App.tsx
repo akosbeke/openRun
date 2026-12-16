@@ -26,6 +26,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import { ChangePreview } from './components/ChangePreview';
+import { SetupExport } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { ReplaceSheet } from './components/ReplaceSheet';
@@ -49,6 +50,7 @@ import {
 } from './lib/chain';
 import type { Archive } from './lib/chain';
 import { defaultDate, findSession, localToday } from './lib/dates';
+import { collectExport, hasOtherData } from './lib/export/collect';
 import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { ImportInvariantError } from './lib/import/runImport';
@@ -302,6 +304,12 @@ export function App() {
   const unsavedUnit = useRef<DistanceUnit | undefined>(undefined);
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
+  const noPlan = loadedPlan === undefined;
+  // With no plan, stored runs or past plans can still be saved before starting over
+  const offerExport = useMemo(
+    () => noPlan && hasOtherData(collectExport(readStorage, localToday(new Date()))),
+    [noPlan],
+  );
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
@@ -551,6 +559,7 @@ export function App() {
               onCreate={selectRequest}
               onUnit={chooseUnit}
               notice={initial.invalid ? INVALID_NOTICE : undefined}
+              exportData={offerExport ? <SetupExport version={__APP_VERSION__} /> : undefined}
             />
           )}
         </main>

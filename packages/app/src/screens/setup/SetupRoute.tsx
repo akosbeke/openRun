@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import type { Loaded } from '../../lib/planSource';
 import { parseHash, setupHash } from '../../lib/route';
@@ -25,6 +25,8 @@ export const SetupRoute: FC<{
   // Given in the first setup only, where the runner picks the unit
   onUnit?: (unit: DistanceUnit) => void;
   notice?: string | undefined;
+  // Offered on the first step of the first setup
+  exportData?: ReactNode;
 }> = ({
   step,
   hasPlan,
@@ -34,6 +36,7 @@ export const SetupRoute: FC<{
   onLineUp,
   onUnit,
   notice,
+  exportData,
 }) => {
   const [draft, update, clear] = useSetupDraft(() =>
     resumeDraft(
@@ -72,6 +75,7 @@ export const SetupRoute: FC<{
       onCreate={create}
       onUnit={onUnit}
       notice={notice}
+      exportData={exportData}
     />
   );
 };

@@ -131,14 +131,17 @@ export async function sweepTracks(
 }
 
 // undefined when the track is missing or invalid
-export async function loadTrack(tracks: TrackStore, id: string): Promise<TrackPoint[] | undefined> {
+export async function loadTrack(
+  tracks: Pick<TrackStore, 'read'>,
+  id: string,
+): Promise<TrackPoint[] | undefined> {
   const stored = await tracks.read(id);
   if (stored === undefined) return undefined;
   try {
     return checkTrack(JSON.parse(stored), `track ${id}`);
   } catch (e) {
     if (e instanceof InvalidRequestError || e instanceof SyntaxError) {
-      console.warn(`Ignoring the saved track of run ${id}: ${e.message}`);
+      console.warn(`Ignoring the saved track of run ${id}`);
       return undefined;
     }
     throw e;

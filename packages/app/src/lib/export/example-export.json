@@ -1,0 +1,3557 @@
+{
+  "format": "openrun-export",
+  "version": 1,
+  "exportedAt": "2026-12-16T09:30:00.000Z",
+  "appVersion": "0.1.0",
+  "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
+  "training": {
+    "id": "plan-race-2",
+    "plan": {
+      "engineVersion": "0.1.0",
+      "request": {
+        "startDate": "2026-11-23",
+        "runner": {
+          "level": 4,
+          "runsPerWeek": 3,
+          "availableDays": ["tue", "thu", "sun"],
+          "longRunDay": "sun",
+          "injuryHistory": false
+        },
+        "fitness": {
+          "results": [
+            { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+            { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+          ],
+          "weeklyVolumeKm": 35,
+          "longestRunKm": 9
+        },
+        "style": { "volume": "steady", "difficulty": "balanced" },
+        "strength": {
+          "enabled": false,
+          "sessionsPerWeek": 0,
+          "availableDays": [],
+          "legDay": "withHardRuns",
+          "focus": "overall",
+          "minutes": 45,
+          "equipment": "gym"
+        },
+        "unit": "mi",
+        "kind": "race",
+        "race": { "date": "2026-12-16", "distance": "5k", "elevation": "flat" }
+      },
+      "profile": {
+        "vdot": 36.01899061441389,
+        "vdotEstimated": false,
+        "paces": {
+          "easyCeiling": 381.30631357246045,
+          "marathon": 355.7803048555257,
+          "threshold": 332.3195387433051,
+          "interval": 306.11766007210286,
+          "repetition": 288.39501742908686
+        },
+        "planBy": "distance",
+        "conversionPace": 398.3261151081583
+      },
+      "phases": [
+        { "name": "build", "startWeek": 1, "endWeek": 2 },
+        { "name": "taper", "startWeek": 3, "endWeek": 4 }
+      ],
+      "weeks": [
+        {
+          "index": 1,
+          "startDate": "2026-11-23",
+          "phase": "build",
+          "isCutback": false,
+          "plannedDurationS": 10806,
+          "plannedDistanceM": 27660,
+          "sessions": [
+            {
+              "kind": "run",
+              "id": "2026-11-24-run-1",
+              "date": "2026-11-24",
+              "templateId": "easy",
+              "name": "Easy run",
+              "purpose": "aerobic",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 4808,
+              "estimatedDistanceM": 12070,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 12070.08 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "run",
+              "id": "2026-11-26-run-1",
+              "date": "2026-11-26",
+              "templateId": "cruise-1k",
+              "name": "Cruise miles",
+              "purpose": "threshold",
+              "quality": true,
+              "effort": 4,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 2472,
+              "estimatedDistanceM": 6739,
+              "warmup": {
+                "kind": "run",
+                "goal": { "type": "distance", "metres": 2414.016 },
+                "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+              },
+              "cooldown": {
+                "kind": "run",
+                "goal": { "type": "distance", "metres": 804.672 },
+                "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+              },
+              "blocks": [
+                {
+                  "repeat": 2,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 1609.344 },
+                      "target": {
+                        "effort": 4,
+                        "pace": { "fast": 322.3195387433051, "slow": 342.3195387433051 }
+                      }
+                    },
+                    {
+                      "kind": "walk",
+                      "goal": { "type": "time", "seconds": 60 },
+                      "target": { "effort": 1 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "run",
+              "id": "2026-11-29-run-1",
+              "date": "2026-11-29",
+              "templateId": "long-easy",
+              "name": "Long run",
+              "purpose": "endurance",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 3526,
+              "estimatedDistanceM": 8851,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 8851.392 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "startDate": "2026-11-30",
+          "phase": "build",
+          "isCutback": false,
+          "plannedDurationS": 11295,
+          "plannedDistanceM": 29083,
+          "sessions": [
+            {
+              "kind": "run",
+              "id": "2026-12-01-run-1",
+              "date": "2026-12-01",
+              "templateId": "easy",
+              "name": "Easy run",
+              "purpose": "aerobic",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 3846,
+              "estimatedDistanceM": 9656,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 9656.064 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "run",
+              "id": "2026-12-03-run-1",
+              "date": "2026-12-03",
+              "templateId": "fartlek-structured",
+              "name": "Structured fartlek",
+              "purpose": "vo2max",
+              "quality": true,
+              "effort": 5,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 2962,
+              "estimatedDistanceM": 8162,
+              "warmup": {
+                "kind": "run",
+                "goal": { "type": "distance", "metres": 2414.016 },
+                "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+              },
+              "cooldown": {
+                "kind": "run",
+                "goal": { "type": "distance", "metres": 804.672 },
+                "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+              },
+              "blocks": [
+                {
+                  "repeat": 8,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "time", "seconds": 120 },
+                      "target": {
+                        "effort": 5,
+                        "pace": { "fast": 296.11766007210286, "slow": 316.11766007210286 }
+                      }
+                    },
+                    {
+                      "kind": "recover",
+                      "goal": { "type": "time", "seconds": 90 },
+                      "target": { "effort": 1 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "run",
+              "id": "2026-12-06-run-1",
+              "date": "2026-12-06",
+              "templateId": "long-easy",
+              "name": "Long run",
+              "purpose": "endurance",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+              ],
+              "estimatedDurationS": 4487,
+              "estimatedDistanceM": 11265,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 11265.408 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "startDate": "2026-12-07",
+          "phase": "taper",
+          "isCutback": false,
+          "plannedDurationS": 5769,
+          "plannedDistanceM": 14484,
+          "sessions": [
+            {
+              "kind": "run",
+              "id": "2026-12-08-run-1",
+              "date": "2026-12-08",
+              "templateId": "easy",
+              "name": "Easy run",
+              "purpose": "aerobic",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                { "code": "TAPER_WEEK" }
+              ],
+              "estimatedDurationS": 1923,
+              "estimatedDistanceM": 4828,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 4828.032 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "run",
+              "id": "2026-12-11-run-1",
+              "date": "2026-12-11",
+              "templateId": "easy",
+              "name": "Easy run",
+              "purpose": "aerobic",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                { "code": "TAPER_WEEK" }
+              ],
+              "estimatedDurationS": 1923,
+              "estimatedDistanceM": 4828,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 4828.032 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ],
+              "movedFrom": "2026-12-10"
+            },
+            {
+              "kind": "run",
+              "id": "2026-12-13-run-1",
+              "date": "2026-12-13",
+              "templateId": "easy",
+              "name": "Easy run",
+              "purpose": "aerobic",
+              "quality": false,
+              "effort": 2,
+              "why": [
+                {
+                  "code": "SESSION_PURPOSE",
+                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                },
+                { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                { "code": "TAPER_WEEK" }
+              ],
+              "estimatedDurationS": 1923,
+              "estimatedDistanceM": 4828,
+              "blocks": [
+                {
+                  "repeat": 1,
+                  "steps": [
+                    {
+                      "kind": "run",
+                      "goal": { "type": "distance", "metres": 4828.032 },
+                      "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "startDate": "2026-12-14",
+          "phase": "taper",
+          "isCutback": false,
+          "plannedDurationS": 1580,
+          "plannedDistanceM": 5000,
+          "sessions": [
+            {
+              "kind": "race",
+              "id": "2026-12-16-race-1",
+              "date": "2026-12-16",
+              "name": "5K race",
+              "distanceM": 5000,
+              "targetTimeS": 1580,
+              "forecast": { "fastS": 1480, "slowS": 1550 },
+              "effort": 5,
+              "why": [{ "code": "RACE_DAY" }, { "code": "RACE_FORECAST", "params": { "weeks": 8 } }]
+            }
+          ]
+        }
+      ],
+      "warnings": [
+        { "code": "PLAN_SHORT", "params": { "weeks": 4, "recommended": 6 } },
+        { "code": "VOLUME_LIMITED_BY_RUNS", "params": { "runsPerWeek": 3 } },
+        { "code": "QUALITY_REDUCED", "params": { "from": 1, "to": 0, "week": 4 } },
+        { "code": "QUALITY_FIT_TO_WEEK", "params": { "from": 1, "to": 0, "week": 3 } }
+      ],
+      "openEnded": false,
+      "nextPlan": {
+        "kind": "recovery",
+        "startDate": "2026-12-17",
+        "runner": {
+          "level": 4,
+          "runsPerWeek": 3,
+          "availableDays": ["tue", "thu", "sun"],
+          "longRunDay": "sun",
+          "injuryHistory": false
+        },
+        "fitness": {
+          "results": [
+            { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+            { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+          ],
+          "weeklyVolumeKm": 35,
+          "longestRunKm": 9
+        },
+        "style": { "volume": "steady", "difficulty": "balanced" },
+        "strength": {
+          "enabled": false,
+          "sessionsPerWeek": 0,
+          "availableDays": [],
+          "legDay": "withHardRuns",
+          "focus": "overall",
+          "minutes": 45,
+          "equipment": "gym"
+        },
+        "recoveringFrom": { "distance": "5k", "date": "2026-12-16" }
+      },
+      "log": [
+        {
+          "sessionId": "2026-11-26-run-1",
+          "date": "2026-11-26",
+          "status": "done",
+          "where": "treadmill",
+          "effort": 7,
+          "repKph": [10.782604800000001, 10.782604800000001],
+          "repUnit": "mi",
+          "runId": "run-treadmill"
+        },
+        {
+          "sessionId": "2026-12-13-run-1",
+          "date": "2026-12-13",
+          "status": "done",
+          "where": "outdoors",
+          "effort": 6,
+          "runId": "run-outdoor"
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "change-1",
+        "label": "Moved an easy run to Friday",
+        "appliedAt": "2026-12-08T18:00:00.000Z",
+        "before": {
+          "engineVersion": "0.1.0",
+          "request": {
+            "startDate": "2026-11-23",
+            "runner": {
+              "level": 4,
+              "runsPerWeek": 3,
+              "availableDays": ["tue", "thu", "sun"],
+              "longRunDay": "sun",
+              "injuryHistory": false
+            },
+            "fitness": {
+              "results": [
+                { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+                { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+              ],
+              "weeklyVolumeKm": 35,
+              "longestRunKm": 9
+            },
+            "style": { "volume": "steady", "difficulty": "balanced" },
+            "strength": {
+              "enabled": false,
+              "sessionsPerWeek": 0,
+              "availableDays": [],
+              "legDay": "withHardRuns",
+              "focus": "overall",
+              "minutes": 45,
+              "equipment": "gym"
+            },
+            "unit": "mi",
+            "kind": "race",
+            "race": { "date": "2026-12-16", "distance": "5k", "elevation": "flat" }
+          },
+          "profile": {
+            "vdot": 36.01899061441389,
+            "vdotEstimated": false,
+            "paces": {
+              "easyCeiling": 381.30631357246045,
+              "marathon": 355.7803048555257,
+              "threshold": 332.3195387433051,
+              "interval": 306.11766007210286,
+              "repetition": 288.39501742908686
+            },
+            "planBy": "distance",
+            "conversionPace": 398.3261151081583
+          },
+          "phases": [
+            { "name": "build", "startWeek": 1, "endWeek": 2 },
+            { "name": "taper", "startWeek": 3, "endWeek": 4 }
+          ],
+          "weeks": [
+            {
+              "index": 1,
+              "startDate": "2026-11-23",
+              "phase": "build",
+              "isCutback": false,
+              "plannedDurationS": 10806,
+              "plannedDistanceM": 27660,
+              "sessions": [
+                {
+                  "kind": "run",
+                  "id": "2026-11-24-run-1",
+                  "date": "2026-11-24",
+                  "templateId": "easy",
+                  "name": "Easy run",
+                  "purpose": "aerobic",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 4808,
+                  "estimatedDistanceM": 12070,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 12070.08 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-11-26-run-1",
+                  "date": "2026-11-26",
+                  "templateId": "cruise-1k",
+                  "name": "Cruise miles",
+                  "purpose": "threshold",
+                  "quality": true,
+                  "effort": 4,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 2472,
+                  "estimatedDistanceM": 6739,
+                  "warmup": {
+                    "kind": "run",
+                    "goal": { "type": "distance", "metres": 2414.016 },
+                    "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                  },
+                  "cooldown": {
+                    "kind": "run",
+                    "goal": { "type": "distance", "metres": 804.672 },
+                    "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                  },
+                  "blocks": [
+                    {
+                      "repeat": 2,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 1609.344 },
+                          "target": {
+                            "effort": 4,
+                            "pace": { "fast": 322.3195387433051, "slow": 342.3195387433051 }
+                          }
+                        },
+                        {
+                          "kind": "walk",
+                          "goal": { "type": "time", "seconds": 60 },
+                          "target": { "effort": 1 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-11-29-run-1",
+                  "date": "2026-11-29",
+                  "templateId": "long-easy",
+                  "name": "Long run",
+                  "purpose": "endurance",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 3526,
+                  "estimatedDistanceM": 8851,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 8851.392 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 2,
+              "startDate": "2026-11-30",
+              "phase": "build",
+              "isCutback": false,
+              "plannedDurationS": 11295,
+              "plannedDistanceM": 29083,
+              "sessions": [
+                {
+                  "kind": "run",
+                  "id": "2026-12-01-run-1",
+                  "date": "2026-12-01",
+                  "templateId": "easy",
+                  "name": "Easy run",
+                  "purpose": "aerobic",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 3846,
+                  "estimatedDistanceM": 9656,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 9656.064 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-12-03-run-1",
+                  "date": "2026-12-03",
+                  "templateId": "fartlek-structured",
+                  "name": "Structured fartlek",
+                  "purpose": "vo2max",
+                  "quality": true,
+                  "effort": 5,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 2962,
+                  "estimatedDistanceM": 8162,
+                  "warmup": {
+                    "kind": "run",
+                    "goal": { "type": "distance", "metres": 2414.016 },
+                    "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                  },
+                  "cooldown": {
+                    "kind": "run",
+                    "goal": { "type": "distance", "metres": 804.672 },
+                    "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                  },
+                  "blocks": [
+                    {
+                      "repeat": 8,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "time", "seconds": 120 },
+                          "target": {
+                            "effort": 5,
+                            "pace": { "fast": 296.11766007210286, "slow": 316.11766007210286 }
+                          }
+                        },
+                        {
+                          "kind": "recover",
+                          "goal": { "type": "time", "seconds": 90 },
+                          "target": { "effort": 1 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-12-06-run-1",
+                  "date": "2026-12-06",
+                  "templateId": "long-easy",
+                  "name": "Long run",
+                  "purpose": "endurance",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                  ],
+                  "estimatedDurationS": 4487,
+                  "estimatedDistanceM": 11265,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 11265.408 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 3,
+              "startDate": "2026-12-07",
+              "phase": "taper",
+              "isCutback": false,
+              "plannedDurationS": 5769,
+              "plannedDistanceM": 14484,
+              "sessions": [
+                {
+                  "kind": "run",
+                  "id": "2026-12-08-run-1",
+                  "date": "2026-12-08",
+                  "templateId": "easy",
+                  "name": "Easy run",
+                  "purpose": "aerobic",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                    { "code": "TAPER_WEEK" }
+                  ],
+                  "estimatedDurationS": 1923,
+                  "estimatedDistanceM": 4828,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 4828.032 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-12-10-run-1",
+                  "date": "2026-12-10",
+                  "templateId": "easy",
+                  "name": "Easy run",
+                  "purpose": "aerobic",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                    { "code": "TAPER_WEEK" }
+                  ],
+                  "estimatedDurationS": 1923,
+                  "estimatedDistanceM": 4828,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 4828.032 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "run",
+                  "id": "2026-12-13-run-1",
+                  "date": "2026-12-13",
+                  "templateId": "easy",
+                  "name": "Easy run",
+                  "purpose": "aerobic",
+                  "quality": false,
+                  "effort": 2,
+                  "why": [
+                    {
+                      "code": "SESSION_PURPOSE",
+                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                    },
+                    { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                    { "code": "TAPER_WEEK" }
+                  ],
+                  "estimatedDurationS": 1923,
+                  "estimatedDistanceM": 4828,
+                  "blocks": [
+                    {
+                      "repeat": 1,
+                      "steps": [
+                        {
+                          "kind": "run",
+                          "goal": { "type": "distance", "metres": 4828.032 },
+                          "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 4,
+              "startDate": "2026-12-14",
+              "phase": "taper",
+              "isCutback": false,
+              "plannedDurationS": 1580,
+              "plannedDistanceM": 5000,
+              "sessions": [
+                {
+                  "kind": "race",
+                  "id": "2026-12-16-race-1",
+                  "date": "2026-12-16",
+                  "name": "5K race",
+                  "distanceM": 5000,
+                  "targetTimeS": 1580,
+                  "forecast": { "fastS": 1480, "slowS": 1550 },
+                  "effort": 5,
+                  "why": [
+                    { "code": "RACE_DAY" },
+                    { "code": "RACE_FORECAST", "params": { "weeks": 8 } }
+                  ]
+                }
+              ]
+            }
+          ],
+          "warnings": [
+            { "code": "PLAN_SHORT", "params": { "weeks": 4, "recommended": 6 } },
+            { "code": "VOLUME_LIMITED_BY_RUNS", "params": { "runsPerWeek": 3 } },
+            { "code": "QUALITY_REDUCED", "params": { "from": 1, "to": 0, "week": 4 } },
+            { "code": "QUALITY_FIT_TO_WEEK", "params": { "from": 1, "to": 0, "week": 3 } }
+          ],
+          "openEnded": false,
+          "nextPlan": {
+            "kind": "recovery",
+            "startDate": "2026-12-17",
+            "runner": {
+              "level": 4,
+              "runsPerWeek": 3,
+              "availableDays": ["tue", "thu", "sun"],
+              "longRunDay": "sun",
+              "injuryHistory": false
+            },
+            "fitness": {
+              "results": [
+                { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+                { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+              ],
+              "weeklyVolumeKm": 35,
+              "longestRunKm": 9
+            },
+            "style": { "volume": "steady", "difficulty": "balanced" },
+            "strength": {
+              "enabled": false,
+              "sessionsPerWeek": 0,
+              "availableDays": [],
+              "legDay": "withHardRuns",
+              "focus": "overall",
+              "minutes": 45,
+              "equipment": "gym"
+            },
+            "recoveringFrom": { "distance": "5k", "date": "2026-12-16" }
+          },
+          "log": [
+            {
+              "sessionId": "2026-11-26-run-1",
+              "date": "2026-11-26",
+              "status": "done",
+              "where": "treadmill",
+              "effort": 7,
+              "repKph": [10.782604800000001, 10.782604800000001],
+              "repUnit": "mi",
+              "runId": "run-treadmill"
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": false,
+    "goalDismissed": false,
+    "next": {
+      "id": "plan-next",
+      "plan": {
+        "engineVersion": "0.1.0",
+        "request": {
+          "startDate": "2026-12-17",
+          "runner": {
+            "level": 4,
+            "runsPerWeek": 3,
+            "availableDays": ["tue", "thu", "sun"],
+            "longRunDay": "sun",
+            "injuryHistory": false
+          },
+          "fitness": {
+            "results": [
+              { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" },
+              { "distanceM": 5000, "timeS": 1560, "date": "2026-12-16", "source": "timeTrial" }
+            ],
+            "weeklyVolumeKm": 35,
+            "longestRunKm": 9
+          },
+          "style": { "volume": "steady", "difficulty": "balanced" },
+          "strength": {
+            "enabled": false,
+            "sessionsPerWeek": 0,
+            "availableDays": [],
+            "legDay": "withHardRuns",
+            "focus": "overall",
+            "minutes": 45,
+            "equipment": "gym"
+          },
+          "unit": "mi",
+          "kind": "recovery",
+          "recoveringFrom": { "distance": "5k", "date": "2026-12-16" }
+        },
+        "profile": {
+          "vdot": 36.568331218954796,
+          "vdotEstimated": false,
+          "paces": {
+            "easyCeiling": 376.7827872704682,
+            "marathon": 351.4263696870556,
+            "threshold": 328.32442477382307,
+            "interval": 302.4164259797376,
+            "repetition": 284.89688867776994
+          },
+          "planBy": "distance",
+          "conversionPace": 393.62553764505327
+        },
+        "phases": [{ "name": "recovery", "startWeek": 1, "endWeek": 1 }],
+        "weeks": [
+          {
+            "index": 0,
+            "startDate": "2026-12-17",
+            "phase": "recovery",
+            "isCutback": false,
+            "plannedDurationS": 2217,
+            "plannedDistanceM": 5633,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-20-run-1",
+                "date": "2026-12-20",
+                "templateId": "recovery-run",
+                "name": "Recovery run",
+                "purpose": "recovery",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                  },
+                  { "code": "LEAD_IN_WEEK" }
+                ],
+                "estimatedDurationS": 2217,
+                "estimatedDistanceM": 5633,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5632.704 },
+                        "target": { "effort": 2, "paceCeiling": 376.7827872704682 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "startDate": "2026-12-21",
+            "phase": "recovery",
+            "isCutback": false,
+            "plannedDurationS": 6338,
+            "plannedDistanceM": 16180,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-22-run-1",
+                "date": "2026-12-22",
+                "templateId": "recovery-run",
+                "name": "Recovery run",
+                "purpose": "recovery",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
+                ],
+                "estimatedDurationS": 2217,
+                "estimatedDistanceM": 5633,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5632.704 },
+                        "target": { "effort": 2, "paceCeiling": 376.7827872704682 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-24-run-1",
+                "date": "2026-12-24",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
+                ],
+                "estimatedDurationS": 2217,
+                "estimatedDistanceM": 5633,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5632.704 },
+                        "target": { "effort": 2, "paceCeiling": 376.7827872704682 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-27-run-1",
+                "date": "2026-12-27",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
+                ],
+                "estimatedDurationS": 1904,
+                "estimatedDistanceM": 4914,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 4023.36 },
+                        "target": { "effort": 2, "paceCeiling": 376.7827872704682 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 274.89688867776994, "slow": 294.89688867776994 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "warnings": [],
+        "openEnded": false
+      },
+      "linedUp": false
+    },
+    "linedUp": {
+      "runner": {
+        "level": 4,
+        "runsPerWeek": 3,
+        "availableDays": ["tue", "thu", "sun"],
+        "longRunDay": "sun",
+        "injuryHistory": false
+      },
+      "fitness": {
+        "results": [
+          { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+          { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+        ],
+        "weeklyVolumeKm": 35,
+        "longestRunKm": 9
+      },
+      "style": { "volume": "steady", "difficulty": "balanced" },
+      "strength": {
+        "enabled": false,
+        "sessionsPerWeek": 0,
+        "availableDays": [],
+        "legDay": "withHardRuns",
+        "focus": "overall",
+        "minutes": 45,
+        "equipment": "gym"
+      },
+      "unit": "mi",
+      "kind": "race",
+      "startDate": "2026-12-28",
+      "race": { "date": "2027-03-14", "distance": "10k", "elevation": "flat" }
+    },
+    "raceResult": { "distanceM": 5000, "timeS": 1560, "date": "2026-12-16", "source": "timeTrial" }
+  },
+  "pastPlans": [
+    {
+      "id": "plan-base",
+      "plan": {
+        "engineVersion": "0.1.0",
+        "request": {
+          "startDate": "2026-10-26",
+          "runner": {
+            "level": 4,
+            "runsPerWeek": 3,
+            "availableDays": ["tue", "thu", "sun"],
+            "longRunDay": "sun",
+            "injuryHistory": false
+          },
+          "fitness": {
+            "results": [
+              { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+              { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+            ],
+            "weeklyVolumeKm": 35,
+            "longestRunKm": 9
+          },
+          "style": { "volume": "steady", "difficulty": "balanced" },
+          "strength": {
+            "enabled": false,
+            "sessionsPerWeek": 0,
+            "availableDays": [],
+            "legDay": "withHardRuns",
+            "focus": "overall",
+            "minutes": 45,
+            "equipment": "gym"
+          },
+          "unit": "mi",
+          "kind": "base",
+          "base": { "ceilingKm": 35 }
+        },
+        "profile": {
+          "vdot": 36.01899061441389,
+          "vdotEstimated": false,
+          "paces": {
+            "easyCeiling": 381.30631357246045,
+            "marathon": 355.7803048555257,
+            "threshold": 332.3195387433051,
+            "interval": 306.11766007210286,
+            "repetition": 288.39501742908686
+          },
+          "planBy": "distance",
+          "conversionPace": 398.3261151081583
+        },
+        "phases": [{ "name": "base", "startWeek": 1, "endWeek": 12 }],
+        "weeks": [
+          {
+            "index": 1,
+            "startDate": "2026-10-26",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 12500,
+            "plannedDistanceM": 31457,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-10-27-run-1",
+                "date": "2026-10-27",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4487,
+                "estimatedDistanceM": 11341,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 278.39501742908686, "slow": 298.39501742908686 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-29-run-1",
+                "date": "2026-10-29",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4487,
+                "estimatedDistanceM": 11265,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 11265.408 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-01-run-1",
+                "date": "2026-11-01",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 3526,
+                "estimatedDistanceM": 8851,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8851.392 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "startDate": "2026-11-02",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13100,
+            "plannedDistanceM": 32960,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-11-03-run-1",
+                "date": "2026-11-03",
+                "templateId": "fartlek-light",
+                "name": "Light fartlek",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 3,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4446,
+                "estimatedDistanceM": 11234,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 3 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-05-run-1",
+                "date": "2026-11-05",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4167,
+                "estimatedDistanceM": 10461,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-08-run-1",
+                "date": "2026-11-08",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4487,
+                "estimatedDistanceM": 11265,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 11265.408 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "startDate": "2026-11-09",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13862,
+            "plannedDistanceM": 34838,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-11-10-run-1",
+                "date": "2026-11-10",
+                "templateId": "hill-sprints",
+                "name": "Short hill sprints",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4567,
+                "estimatedDistanceM": 11503,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 10 },
+                        "target": { "effort": 5 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-12-run-1",
+                "date": "2026-11-12",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4487,
+                "estimatedDistanceM": 11265,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 11265.408 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-15-run-1",
+                "date": "2026-11-15",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4808,
+                "estimatedDistanceM": 12070,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 12070.08 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "startDate": "2026-11-16",
+            "phase": "base",
+            "isCutback": true,
+            "plannedDurationS": 9913,
+            "plannedDistanceM": 25997,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-11-17-run-1",
+                "date": "2026-11-17",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 4166,
+                "estimatedDistanceM": 10536,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 278.39501742908686, "slow": 298.39501742908686 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-19-run-1",
+                "date": "2026-11-19",
+                "templateId": "time-trial-5k",
+                "name": "5K time trial",
+                "purpose": "test",
+                "quality": true,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" },
+                  { "code": "TIME_TRIAL_RECALIBRATE" }
+                ],
+                "estimatedDurationS": 2862,
+                "estimatedDistanceM": 8219,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5000 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 306.0060272216797, "slow": 326.0060272216797 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-22-run-1",
+                "date": "2026-11-22",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 2885,
+                "estimatedDistanceM": 7242,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 7242.048000000001 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 5,
+            "startDate": "2026-11-23",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13741,
+            "plannedDistanceM": 34570,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-11-24-run-1",
+                "date": "2026-11-24",
+                "templateId": "fartlek-light",
+                "name": "Light fartlek",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 3,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4446,
+                "estimatedDistanceM": 11234,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 3 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-26-run-1",
+                "date": "2026-11-26",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4167,
+                "estimatedDistanceM": 10461,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-11-29-run-1",
+                "date": "2026-11-29",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5128,
+                "estimatedDistanceM": 12875,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 12874.752 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 6,
+            "startDate": "2026-11-30",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13862,
+            "plannedDistanceM": 34839,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-01-run-1",
+                "date": "2026-12-01",
+                "templateId": "hill-sprints",
+                "name": "Short hill sprints",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4567,
+                "estimatedDistanceM": 11503,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 10 },
+                        "target": { "effort": 5 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-03-run-1",
+                "date": "2026-12-03",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4167,
+                "estimatedDistanceM": 10461,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-06-run-1",
+                "date": "2026-12-06",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5128,
+                "estimatedDistanceM": 12875,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 12874.752 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 7,
+            "startDate": "2026-12-07",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13782,
+            "plannedDistanceM": 34677,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-08-run-1",
+                "date": "2026-12-08",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4487,
+                "estimatedDistanceM": 11341,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 278.39501742908686, "slow": 298.39501742908686 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-10-run-1",
+                "date": "2026-12-10",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4167,
+                "estimatedDistanceM": 10461,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-13-run-1",
+                "date": "2026-12-13",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5128,
+                "estimatedDistanceM": 12875,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 12874.752 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 8,
+            "startDate": "2026-12-14",
+            "phase": "base",
+            "isCutback": true,
+            "plannedDurationS": 9872,
+            "plannedDistanceM": 25891,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-15-run-1",
+                "date": "2026-12-15",
+                "templateId": "fartlek-light",
+                "name": "Light fartlek",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 3,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 3805,
+                "estimatedDistanceM": 9625,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8046.72 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 3 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-17-run-1",
+                "date": "2026-12-17",
+                "templateId": "time-trial-5k",
+                "name": "5K time trial",
+                "purpose": "test",
+                "quality": true,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" },
+                  { "code": "TIME_TRIAL_RECALIBRATE" }
+                ],
+                "estimatedDurationS": 2862,
+                "estimatedDistanceM": 8219,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5000 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 306.0060272216797, "slow": 326.0060272216797 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-20-run-1",
+                "date": "2026-12-20",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 3205,
+                "estimatedDistanceM": 8047,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8046.72 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 9,
+            "startDate": "2026-12-21",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13862,
+            "plannedDistanceM": 34839,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-22-run-1",
+                "date": "2026-12-22",
+                "templateId": "hill-sprints",
+                "name": "Short hill sprints",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4246,
+                "estimatedDistanceM": 10699,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 10 },
+                        "target": { "effort": 5 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-24-run-1",
+                "date": "2026-12-24",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4167,
+                "estimatedDistanceM": 10461,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 10460.736 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-27-run-1",
+                "date": "2026-12-27",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5449,
+                "estimatedDistanceM": 13679,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 13679.424 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 10,
+            "startDate": "2026-12-28",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13781,
+            "plannedDistanceM": 34676,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-12-29-run-1",
+                "date": "2026-12-29",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4166,
+                "estimatedDistanceM": 10536,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 278.39501742908686, "slow": 298.39501742908686 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-12-31-run-1",
+                "date": "2026-12-31",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 3846,
+                "estimatedDistanceM": 9656,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2027-01-03-run-1",
+                "date": "2027-01-03",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5769,
+                "estimatedDistanceM": 14484,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 14484.096000000001 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 11,
+            "startDate": "2027-01-04",
+            "phase": "base",
+            "isCutback": false,
+            "plannedDurationS": 13741,
+            "plannedDistanceM": 34570,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2027-01-05-run-1",
+                "date": "2027-01-05",
+                "templateId": "fartlek-light",
+                "name": "Light fartlek",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 3,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 4126,
+                "estimatedDistanceM": 10430,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8851.392 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 3 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2027-01-07-run-1",
+                "date": "2027-01-07",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 3846,
+                "estimatedDistanceM": 9656,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2027-01-10-run-1",
+                "date": "2027-01-10",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
+                ],
+                "estimatedDurationS": 5769,
+                "estimatedDistanceM": 14484,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 14484.096000000001 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 12,
+            "startDate": "2027-01-11",
+            "phase": "base",
+            "isCutback": true,
+            "plannedDurationS": 9993,
+            "plannedDistanceM": 26159,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2027-01-12-run-1",
+                "date": "2027-01-12",
+                "templateId": "hill-sprints",
+                "name": "Short hill sprints",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 3605,
+                "estimatedDistanceM": 9089,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8046.72 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 10 },
+                        "target": { "effort": 5 }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2027-01-14-run-1",
+                "date": "2027-01-14",
+                "templateId": "time-trial-5k",
+                "name": "5K time trial",
+                "purpose": "test",
+                "quality": true,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" },
+                  { "code": "TIME_TRIAL_RECALIBRATE" }
+                ],
+                "estimatedDurationS": 2862,
+                "estimatedDistanceM": 8219,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5000 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 306.0060272216797, "slow": 326.0060272216797 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2027-01-17-run-1",
+                "date": "2027-01-17",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
+                  { "code": "CUTBACK_WEEK" }
+                ],
+                "estimatedDurationS": 3526,
+                "estimatedDistanceM": 8851,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8851.392 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "warnings": [],
+        "openEnded": true
+      },
+      "history": [],
+      "outcome": "completed",
+      "archivedAt": "2026-11-23T07:00:00.000Z",
+      "end": "2026-11-22"
+    },
+    {
+      "id": "plan-recovery",
+      "plan": {
+        "engineVersion": "0.1.0",
+        "request": {
+          "startDate": "2026-10-19",
+          "runner": {
+            "level": 4,
+            "runsPerWeek": 3,
+            "availableDays": ["tue", "thu", "sun"],
+            "longRunDay": "sun",
+            "injuryHistory": false
+          },
+          "fitness": {
+            "results": [
+              { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+              { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+            ],
+            "weeklyVolumeKm": 35,
+            "longestRunKm": 9
+          },
+          "style": { "volume": "steady", "difficulty": "balanced" },
+          "strength": {
+            "enabled": false,
+            "sessionsPerWeek": 0,
+            "availableDays": [],
+            "legDay": "withHardRuns",
+            "focus": "overall",
+            "minutes": 45,
+            "equipment": "gym"
+          },
+          "unit": "mi",
+          "kind": "recovery",
+          "recoveringFrom": { "distance": "5k", "date": "2026-10-18" }
+        },
+        "profile": {
+          "vdot": 36.01899061441389,
+          "vdotEstimated": false,
+          "paces": {
+            "easyCeiling": 381.30631357246045,
+            "marathon": 355.7803048555257,
+            "threshold": 332.3195387433051,
+            "interval": 306.11766007210286,
+            "repetition": 288.39501742908686
+          },
+          "planBy": "distance",
+          "conversionPace": 398.3261151081583
+        },
+        "phases": [{ "name": "recovery", "startWeek": 1, "endWeek": 1 }],
+        "weeks": [
+          {
+            "index": 1,
+            "startDate": "2026-10-19",
+            "phase": "recovery",
+            "isCutback": false,
+            "plannedDurationS": 4487,
+            "plannedDistanceM": 11341,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-10-22-run-1",
+                "date": "2026-10-22",
+                "templateId": "recovery-run",
+                "name": "Recovery run",
+                "purpose": "recovery",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
+                ],
+                "estimatedDurationS": 2244,
+                "estimatedDistanceM": 5633,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 5632.704 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-25-run-1",
+                "date": "2026-10-25",
+                "templateId": "easy-strides",
+                "name": "Easy run with strides",
+                "purpose": "speed",
+                "quality": false,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
+                ],
+                "estimatedDurationS": 2243,
+                "estimatedDistanceM": 5708,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 4828.032 },
+                        "target": { "effort": 2, "paceCeiling": 381.30631357246045 }
+                      }
+                    ]
+                  },
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 20 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 278.39501742908686, "slow": 298.39501742908686 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "warnings": [],
+        "openEnded": false
+      },
+      "history": [],
+      "outcome": "completed",
+      "archivedAt": "2026-10-26T07:00:00.000Z"
+    },
+    {
+      "id": "plan-race-1",
+      "plan": {
+        "engineVersion": "0.1.0",
+        "request": {
+          "startDate": "2026-09-21",
+          "runner": {
+            "level": 4,
+            "runsPerWeek": 3,
+            "availableDays": ["tue", "thu", "sun"],
+            "longRunDay": "sun",
+            "injuryHistory": false
+          },
+          "fitness": {
+            "results": [
+              { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" }
+            ],
+            "weeklyVolumeKm": 24,
+            "longestRunKm": 9
+          },
+          "style": { "volume": "steady", "difficulty": "balanced" },
+          "strength": {
+            "enabled": false,
+            "sessionsPerWeek": 0,
+            "availableDays": [],
+            "legDay": "withHardRuns",
+            "focus": "overall",
+            "minutes": 45,
+            "equipment": "gym"
+          },
+          "unit": "mi",
+          "kind": "race",
+          "race": { "date": "2026-10-18", "distance": "5k", "elevation": "flat" }
+        },
+        "profile": {
+          "vdot": 34.96321966414413,
+          "vdotEstimated": false,
+          "paces": {
+            "easyCeiling": 390.33689841911615,
+            "marathon": 364.4751783710674,
+            "threshold": 340.30207476630915,
+            "interval": 313.51631221364215,
+            "repetition": 295.38974048494674
+          },
+          "planBy": "distance",
+          "conversionPace": 407.70731121221087
+        },
+        "phases": [
+          { "name": "build", "startWeek": 1, "endWeek": 2 },
+          { "name": "peak", "startWeek": 3, "endWeek": 3 },
+          { "name": "taper", "startWeek": 4, "endWeek": 4 }
+        ],
+        "weeks": [
+          {
+            "index": 1,
+            "startDate": "2026-09-21",
+            "phase": "build",
+            "isCutback": false,
+            "plannedDurationS": 8762,
+            "plannedDistanceM": 22021,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-09-22-run-1",
+                "date": "2026-09-22",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 3281,
+                "estimatedDistanceM": 8047,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8046.72 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-09-24-run-1",
+                "date": "2026-09-24",
+                "templateId": "cruise-1k",
+                "name": "Cruise miles",
+                "purpose": "threshold",
+                "quality": true,
+                "effort": 4,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 2528,
+                "estimatedDistanceM": 6732,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 2,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 1609.344 },
+                        "target": {
+                          "effort": 4,
+                          "pace": { "fast": 330.30207476630915, "slow": 350.30207476630915 }
+                        }
+                      },
+                      {
+                        "kind": "walk",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-09-27-run-1",
+                "date": "2026-09-27",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 2953,
+                "estimatedDistanceM": 7242,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 7242.048000000001 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "startDate": "2026-09-28",
+            "phase": "build",
+            "isCutback": false,
+            "plannedDurationS": 9344,
+            "plannedDistanceM": 23536,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-09-29-run-1",
+                "date": "2026-09-29",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 2953,
+                "estimatedDistanceM": 7242,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 7242.048000000001 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-01-run-1",
+                "date": "2026-10-01",
+                "templateId": "fartlek-structured",
+                "name": "Structured fartlek",
+                "purpose": "vo2max",
+                "quality": true,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 2782,
+                "estimatedDistanceM": 7443,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 7,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 120 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 303.51631221364215, "slow": 323.51631221364215 }
+                        }
+                      },
+                      {
+                        "kind": "recover",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-04-run-1",
+                "date": "2026-10-04",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
+                ],
+                "estimatedDurationS": 3609,
+                "estimatedDistanceM": 8851,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 8851.392 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "startDate": "2026-10-05",
+            "phase": "peak",
+            "isCutback": false,
+            "plannedDurationS": 9642,
+            "plannedDistanceM": 24348,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-10-06-run-1",
+                "date": "2026-10-06",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
+                ],
+                "estimatedDurationS": 2953,
+                "estimatedDistanceM": 7242,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 7242.048000000001 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-08-run-1",
+                "date": "2026-10-08",
+                "templateId": "tempo-continuous",
+                "name": "Continuous tempo",
+                "purpose": "threshold",
+                "quality": true,
+                "effort": 4,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "tempo-continuous", "purpose": "threshold" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
+                ],
+                "estimatedDurationS": 2752,
+                "estimatedDistanceM": 7450,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 1440 },
+                        "target": {
+                          "effort": 4,
+                          "pace": { "fast": 330.30207476630915, "slow": 350.30207476630915 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-11-run-1",
+                "date": "2026-10-11",
+                "templateId": "long-easy",
+                "name": "Long run",
+                "purpose": "endurance",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
+                ],
+                "estimatedDurationS": 3937,
+                "estimatedDistanceM": 9656,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 9656.064 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "startDate": "2026-10-12",
+            "phase": "taper",
+            "isCutback": false,
+            "plannedDurationS": 4844,
+            "plannedDistanceM": 13086,
+            "sessions": [
+              {
+                "kind": "run",
+                "id": "2026-10-13-run-1",
+                "date": "2026-10-13",
+                "templateId": "sharpener",
+                "name": "Race-week sharpener",
+                "purpose": "speed",
+                "quality": true,
+                "effort": 5,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "sharpener", "purpose": "speed" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                  { "code": "TAPER_WEEK" }
+                ],
+                "estimatedDurationS": 1912,
+                "estimatedDistanceM": 4867,
+                "warmup": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 2414.016 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "cooldown": {
+                  "kind": "run",
+                  "goal": { "type": "distance", "metres": 804.672 },
+                  "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                },
+                "blocks": [
+                  {
+                    "repeat": 4,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "time", "seconds": 60 },
+                        "target": {
+                          "effort": 5,
+                          "pace": { "fast": 303.51631221364215, "slow": 323.51631221364215 }
+                        }
+                      },
+                      {
+                        "kind": "walk",
+                        "goal": { "type": "time", "seconds": 90 },
+                        "target": { "effort": 1 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "run",
+                "id": "2026-10-15-run-1",
+                "date": "2026-10-15",
+                "templateId": "easy",
+                "name": "Easy run",
+                "purpose": "aerobic",
+                "quality": false,
+                "effort": 2,
+                "why": [
+                  {
+                    "code": "SESSION_PURPOSE",
+                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                  },
+                  { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
+                  { "code": "TAPER_WEEK" }
+                ],
+                "estimatedDurationS": 1312,
+                "estimatedDistanceM": 3219,
+                "blocks": [
+                  {
+                    "repeat": 1,
+                    "steps": [
+                      {
+                        "kind": "run",
+                        "goal": { "type": "distance", "metres": 3218.688 },
+                        "target": { "effort": 2, "paceCeiling": 390.33689841911615 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "race",
+                "id": "2026-10-18-race-1",
+                "date": "2026-10-18",
+                "name": "5K race",
+                "distanceM": 5000,
+                "targetTimeS": 1620,
+                "forecast": { "fastS": 1550, "slowS": 1600 },
+                "effort": 5,
+                "why": [
+                  { "code": "RACE_DAY" },
+                  { "code": "RACE_FORECAST", "params": { "weeks": 5 } }
+                ]
+              }
+            ]
+          }
+        ],
+        "warnings": [{ "code": "PLAN_SHORT", "params": { "weeks": 4, "recommended": 6 } }],
+        "openEnded": false,
+        "nextPlan": {
+          "kind": "recovery",
+          "startDate": "2026-10-19",
+          "runner": {
+            "level": 4,
+            "runsPerWeek": 3,
+            "availableDays": ["tue", "thu", "sun"],
+            "longRunDay": "sun",
+            "injuryHistory": false
+          },
+          "fitness": {
+            "results": [
+              { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" }
+            ],
+            "weeklyVolumeKm": 35,
+            "longestRunKm": 9
+          },
+          "style": { "volume": "steady", "difficulty": "balanced" },
+          "strength": {
+            "enabled": false,
+            "sessionsPerWeek": 0,
+            "availableDays": [],
+            "legDay": "withHardRuns",
+            "focus": "overall",
+            "minutes": 45,
+            "equipment": "gym"
+          },
+          "recoveringFrom": { "distance": "5k", "date": "2026-10-18" }
+        }
+      },
+      "history": [],
+      "outcome": "completed",
+      "archivedAt": "2026-10-19T07:00:00.000Z",
+      "raceResult": { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+    }
+  ],
+  "fitness": [
+    {
+      "date": "2026-09-21",
+      "vdot": 34.96321966414413,
+      "cause": { "kind": "plan", "planKind": "race" },
+      "basis": { "distanceM": 5000, "timeS": 1620, "date": "2026-09-13", "source": "timeTrial" },
+      "seeded": true
+    },
+    {
+      "date": "2026-10-19",
+      "vdot": 36.01899061441389,
+      "cause": { "kind": "plan", "planKind": "recovery" },
+      "basis": { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
+    }
+  ],
+  "runs": [
+    {
+      "id": "run-outdoor",
+      "source": { "bundleId": "com.example.runapp", "app": "Example Run" },
+      "start": "2026-12-13T07:00:00.000Z",
+      "end": "2026-12-13T07:26:10.000Z",
+      "date": "2026-12-13",
+      "location": "outdoor",
+      "distanceM": 4120,
+      "movingS": 1500,
+      "elapsedS": 1570,
+      "effort": 5,
+      "steps": [{ "durationS": 1500, "distanceM": 4120 }],
+      "planned": {
+        "sessionName": "Easy run",
+        "where": "outdoors",
+        "reps": [],
+        "shape": [{ "weight": 1840.9590837298736, "effort": 2, "rest": false }]
+      },
+      "bests": [
+        { "distanceM": 1000, "timeS": 352 },
+        { "distanceM": 1609.344, "timeS": 574 }
+      ],
+      "track": [
+        { "t": 0, "d": 0, "hr": 118 },
+        { "t": 5, "d": 14, "hr": 121 },
+        { "t": 10, "d": 28, "hr": 124 },
+        { "t": 15, "d": 42, "hr": 127 },
+        { "t": 20, "d": 56, "hr": 130 },
+        { "t": 25, "d": 70, "hr": 133 },
+        { "t": 30, "d": 84, "hr": 136 },
+        { "t": 35, "d": 98, "hr": 139 },
+        { "t": 40, "d": 112, "hr": 142 },
+        { "t": 45, "d": 126, "hr": 145 },
+        { "t": 50, "d": 140, "hr": 148 },
+        { "t": 55, "d": 154, "hr": 151 }
+      ]
+    },
+    {
+      "id": "run-treadmill",
+      "source": { "bundleId": "com.example.gym", "app": "Example Gym" },
+      "start": "2026-11-26T17:00:00.000Z",
+      "end": "2026-11-26T17:30:00.000Z",
+      "date": "2026-11-26",
+      "location": "indoor",
+      "distanceM": 4800,
+      "movingS": 1800,
+      "elapsedS": 1800,
+      "planned": {
+        "sessionName": "Cruise miles",
+        "where": "treadmill",
+        "reps": [
+          {
+            "band": { "minKph": 10.516489982476664, "maxKph": 11.169040555332378 },
+            "kph": 10.782604800000001
+          },
+          {
+            "band": { "minKph": 10.516489982476664, "maxKph": 11.169040555332378 },
+            "kph": 10.782604800000001
+          }
+        ],
+        "repUnit": "mi",
+        "shape": [
+          { "weight": 920.4795418649368, "effort": 2, "rest": false },
+          { "weight": 534.8164557593057, "effort": 4, "rest": false },
+          { "weight": 60, "effort": 1, "rest": true },
+          { "weight": 534.8164557593057, "effort": 4, "rest": false },
+          { "weight": 60, "effort": 1, "rest": true },
+          { "weight": 306.8265139549789, "effort": 2, "rest": false }
+        ]
+      },
+      "bests": [],
+      "track": []
+    }
+  ],
+  "missing": []
+}

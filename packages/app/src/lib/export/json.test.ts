@@ -1,0 +1,233 @@
+import { checkRunRecord, summarize } from '@openrun/engine';
+import type { FitnessEntry, HrSetting, IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import runJson from '../../test/fixtures/run.json';
+import { archivePlan } from '../archiveStore';
+import type { ArchivedPlan } from '../archiveStore';
+import { HR_KEY } from '../hrSetting';
+import { saveFitnessLog } from '../fitnessLog';
+import { saveChain } from '../planStore';
+import type { ChainState } from '../planStore';
+import { saveSummaries } from '../runStore';
+import { THEME_KEY } from '../theme';
+import { UNIT_KEY } from '../unit';
+import { collectExport } from './collect';
+import type { ExportSnapshot, Missing } from './collect';
+import exampleJson from './example-export.json';
+import { EXPORT_FORMAT, EXPORT_VERSION, jsonChunks, trackOf } from './json';
+import type { ExportContext } from './json';
+
+const today = '2026-12-16' as IsoDate;
+const now = new Date('2026-12-16T09:30:00.000Z');
+
+const memoryStorage = () => {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => void data.delete(k),
+    loaded: () => true,
+  };
+};
+
+const record = checkRunRecord(runJson);
+const indoor = summarize({ ...record, id: 'run-indoor', location: 'indoor', track: [] });
+const outdoor = (id: string): RunSummary => ({ ...summarize(record), id });
+const baseSnapshot = collectExport(memoryStorage(), today);
+const snapshotOf = (runs: readonly RunSummary[], missing: readonly Missing[] = []) => ({
+  ...baseSnapshot,
+  runs,
+  missing,
+});
+
+const stored = JSON.stringify(record.track);
+type Read = (id: string) => Promise<string | undefined>;
+
+function setup(runs: readonly RunSummary[], read: Read, missing: readonly Missing[] = []) {
+  const found: Missing[] = [];
+  const context: ExportContext & { now: Date; appVersion: string } = {
+    snapshot: snapshotOf(runs, missing),
+    tracks: { read },
+    onMissing: (m) => found.push(m),
+    now,
+    appVersion: '0.1.0',
+  };
+  return { context, found };
+}
+
+async function write(context: Parameters<typeof jsonChunks>[0]): Promise<string[]> {
+  const chunks: string[] = [];
+  for await (const chunk of jsonChunks(context)) chunks.push(chunk);
+  return chunks;
+}
+
+beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+afterEach(() => vi.restoreAllMocks());
+
+describe('jsonChunks', () => {
+  it('writes one valid JSON document', async () => {
+    const { context } = setup([outdoor('a')], async () => stored);
+    const doc = JSON.parse((await write(context)).join('')) as Record<string, unknown>;
+    expect(doc.format).toBe(EXPORT_FORMAT);
+    expect(doc.version).toBe(EXPORT_VERSION);
+    expect(doc.exportedAt).toBe(now.toISOString());
+    expect(doc.appVersion).toBe('0.1.0');
+    expect(Object.keys(doc)).toEqual([
+      'format',
+      'version',
+      'exportedAt',
+      'appVersion',
+      'settings',
+      'training',
+      'pastPlans',
+      'fitness',
+      'runs',
+      'missing',
+    ]);
+  });
+
+  it('writes each run with its track and without hasTrack', async () => {
+    const { context } = setup([outdoor('a')], async () => stored);
+    const doc = JSON.parse((await write(context)).join('')) as { runs: Record<string, unknown>[] };
+    expect(doc.runs).toEqual([{ ...outdoor('a'), hasTrack: undefined, track: record.track }]);
+    expect(doc.runs[0]).not.toHaveProperty('hasTrack');
+  });
+
+  it.each([[[]], [[outdoor('a'), outdoor('b'), outdoor('c')]]])(
+    'writes valid JSON with no runs, and with several',
+    async (runs) => {
+      const { context } = setup(runs, async () => stored);
+      const doc = JSON.parse((await write(context)).join('')) as { runs: { id: string }[] };
+      expect(doc.runs.map((r) => r.id)).toEqual(runs.map((r) => r.id));
+    },
+  );
+
+  it('writes one run per line', async () => {
+    const { context } = setup([outdoor('a'), outdoor('b')], async () => stored);
+    const lines = (await write(context)).join('').split('\n');
+    const runs = lines.filter((l) => l.startsWith('{"id":'));
+    expect(runs.map((l) => (JSON.parse(l.replace(/,$/, '')) as { id: string }).id)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  it.each([
+    ['is missing', async () => undefined],
+    ['is corrupt', async () => '{'],
+    [
+      'cannot be read',
+      async () => {
+        throw new Error('disk');
+      },
+    ],
+  ] as [string, () => Promise<string | undefined>][])(
+    'keeps a run whose track %s',
+    async (_name, bad) => {
+      const read: Read = (id) => (id === 'a' ? bad() : Promise.resolve(stored));
+      const { context, found } = setup([outdoor('a'), outdoor('b')], read);
+      const doc = JSON.parse((await write(context)).join('')) as {
+        runs: { id: string; track: unknown[] }[];
+        missing: Missing[];
+      };
+      expect(doc.runs.map((r) => [r.id, r.track.length])).toEqual([
+        ['a', 0],
+        ['b', record.track.length],
+      ]);
+      expect(doc.missing).toContainEqual({ kind: 'track', id: 'a' });
+      expect(found).toEqual([{ kind: 'track', id: 'a' }]);
+    },
+  );
+
+  it('does not report an indoor run that never had a track', async () => {
+    const read = vi.fn<Read>();
+    const { context, found } = setup([indoor], read);
+    const doc = JSON.parse((await write(context)).join('')) as { runs: { track: unknown[] }[] };
+    expect(doc.runs[0]?.track).toEqual([]);
+    expect(found).toEqual([]);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('puts the snapshot gaps before those found while writing', async () => {
+    const { context } = setup([outdoor('a')], async () => undefined, [{ kind: 'fitness' }]);
+    const doc = JSON.parse((await write(context)).join('')) as { missing: Missing[] };
+    expect(doc.missing).toEqual([{ kind: 'fitness' }, { kind: 'track', id: 'a' }]);
+  });
+
+  it('reads one track at a time', async () => {
+    const reads: string[] = [];
+    const read: Read = async (id) => {
+      reads.push(id);
+      return stored;
+    };
+    const { context } = setup([outdoor('a'), outdoor('b')], read);
+    const chunks = jsonChunks(context);
+    await chunks.next(); // the head
+    expect(reads).toEqual([]);
+    await chunks.next(); // the first run
+    expect(reads).toEqual(['a']);
+    await chunks.next(); // the second run
+    expect(reads).toEqual(['a', 'b']);
+  });
+
+  it('logs no exported contents when a track fails', async () => {
+    const { context } = setup([outdoor('a')], async () => '[1,secret]');
+    await write(context);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('secret');
+  });
+
+  // A failure here means the format changed: bump EXPORT_VERSION and update docs/DATA_FORMAT.md
+  it('the example export comes out unchanged', async () => {
+    const example = exampleJson as unknown as Omit<ExportSnapshot, 'training' | 'runs'> & {
+      exportedAt: string;
+      appVersion: string;
+      training: NonNullable<ExportSnapshot['training']>;
+      runs: (RunSummary & { track: TrackPoint[] })[];
+    };
+    const storage = memoryStorage();
+    const { training } = example;
+    const chain: ChainState = {
+      current: { plan: training.plan, history: training.history },
+      currentId: training.id,
+      fallback: training.fallback,
+      goalDismissed: training.goalDismissed,
+      ...(training.next && {
+        next: { plan: training.next.plan, lined: training.next.linedUp, id: training.next.id },
+      }),
+      ...(training.linedUp && { lined: training.linedUp }),
+      ...(training.raceResult && { raceResult: training.raceResult }),
+      ...(training.racePlanId !== undefined && { raceId: training.racePlanId }),
+    };
+    saveChain(storage, chain);
+    for (const past of example.pastPlans as ArchivedPlan[]) archivePlan(storage, past);
+    saveFitnessLog(storage, example.fitness as FitnessEntry[]);
+    saveSummaries(
+      storage,
+      example.runs.map(({ track, ...run }) => ({ ...run, hasTrack: track.length > 0 })),
+    );
+    const { unit, theme, heartRate } = example.settings;
+    if (unit !== null) storage.setItem(UNIT_KEY, unit);
+    storage.setItem(THEME_KEY, theme);
+    storage.setItem(HR_KEY, JSON.stringify(heartRate satisfies HrSetting));
+    const tracks = new Map(example.runs.map((r) => [r.id, JSON.stringify(r.track)]));
+
+    const { context } = setup([], async (id) => tracks.get(id));
+    const full = {
+      ...context,
+      snapshot: collectExport(storage, today),
+      now: new Date(example.exportedAt),
+      appVersion: example.appVersion,
+    };
+    expect(JSON.parse((await write(full)).join(''))).toEqual(example);
+  });
+});
+
+describe('trackOf', () => {
+  it('returns the stored track', async () => {
+    const { context } = setup([], async () => stored);
+    expect(await trackOf(outdoor('a'), context)).toEqual(record.track);
+  });
+});

@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { formatDate } from '../../lib/format';
 import { setupHash } from '../../lib/route';
@@ -110,7 +110,19 @@ export const SetupFlow: FC<{
   onCreate: (loaded: Loaded) => boolean;
   onUnit?: ((unit: DistanceUnit) => void) | undefined;
   notice?: string | undefined;
-}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate, onUnit, notice }) => {
+  exportData?: ReactNode;
+}> = ({
+  draft,
+  update,
+  clear,
+  step,
+  confirmReplace,
+  fixedStart,
+  onCreate,
+  onUnit,
+  notice,
+  exportData,
+}) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -172,6 +184,7 @@ export const SetupFlow: FC<{
       }
     >
       {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
+      {step === 'kind' && exportData}
       {fixed !== undefined ? (
         <p className="setup-summary">{formatDate(fixed, 'long')}</p>
       ) : (

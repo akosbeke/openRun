@@ -11,12 +11,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { clearExports } from './lib/export/saveFile';
 import { sweepTracks } from './lib/runStore';
 import { initStorage, readStorage, trackStore } from './lib/storage';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 await initStorage();
+await clearExports();
 // Before the first render, so no save can write a track while the sweep runs
 await sweepTracks(readStorage, trackStore());
 createRoot(root).render(

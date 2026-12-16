@@ -10,7 +10,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests)
+classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -100,7 +100,7 @@ check_files() {
       [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runSummaries.json")" = "[]" ] || { echo "openrun.runSummaries.json should be empty" >&2; exit 1; }
       [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A deleted run's openrun-tracks/<id>.json file is left" >&2; exit 1; }
       ;;
-    SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ThemeTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
+    SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }

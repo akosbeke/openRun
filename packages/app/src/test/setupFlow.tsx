@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
@@ -19,11 +20,13 @@ export function renderStep(
     fixedStart,
     unit = 'km',
     onUnit,
+    exportData,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     unit?: DistanceUnit;
     onUnit?: (unit: DistanceUnit) => void;
+    exportData?: ReactNode;
   } = {},
 ) {
   const clear = vi.fn();
@@ -43,6 +46,7 @@ export function renderStep(
         fixedStart={fixedStart}
         onCreate={onCreate}
         onUnit={onUnit}
+        exportData={exportData}
       />
     );
   };

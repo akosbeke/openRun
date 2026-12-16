@@ -1,0 +1,285 @@
+# Export format
+
+openRun keeps your data on your device. "Export everything" and "Export runs", under "Your data" in Settings, write it to two files you can open
+without openRun:
+
+| File                          | What it holds                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `openrun-YYYY-MM-DD.json`     | Everything openRun keeps: plans, past plans, logs, fitness history, runs with tracks.  |
+| `openrun-runs-YYYY-MM-DD.csv` | One row per run, for a spreadsheet. A summary of the runs in the JSON, without tracks. |
+
+`YYYY-MM-DD` is the local date of the export, for example `openrun-2026-12-16.json`.
+
+This page describes both. An example is in
+[`packages/app/src/lib/export/example-export.json`](../packages/app/src/lib/export/example-export.json).
+It holds invented data, with most optional fields filled in (not `racePlanId`, which needs a recovery
+plan). Its one outdoor run has a track cut to 12 points to keep the file short, so its distance and
+`bests` don't match its track. The example is reformatted for reading, so its runs
+span several lines; in a real file each run is on one line.
+
+## Versions
+
+The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
+
+- Every change to the format gets a new version, also an added optional field. A reader can then
+  trust a version number to mean one exact layout.
+- Check `format` and `version` before you read anything else. If `version` is higher than the
+  one you wrote your code for, stop or read with care.
+
+## Conventions
+
+- Units are metric and named in the field: `distanceM` is metres, `movingS` is seconds, `kph` is
+  kilometres per hour. Paces are seconds per kilometre. The unit setting (`km` or `mi`) changes
+  how the app shows values and the unit new plans are built in, such as whole miles for a run.
+  Stored values stay metric.
+- Dates are ISO: `2026-12-15` for a day, `2026-12-15T07:00:00.000Z` for an instant (UTC).
+- A field marked optional is left out when it has no value. It is never `null`, with the two
+  exceptions marked below (`settings.unit` and `training`).
+- The file is UTF-8 JSON. Each run is on one line of its own, so a large file can be read line by
+  line.
+- There are no GPS positions. A track holds time, distance and heart rate only.
+
+## Top level
+
+The fields come in this order.
+
+| Field        | Meaning                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`     | Always `"openrun-export"`.                                                                                                                                                                                                                        |
+| `version`    | Format version, a whole number.                                                                                                                                                                                                                   |
+| `exportedAt` | When the file was written, as an instant.                                                                                                                                                                                                         |
+| `appVersion` | The openRun version that wrote it.                                                                                                                                                                                                                |
+| `settings`   | The runner's settings.                                                                                                                                                                                                                            |
+| `training`   | The current plan, its history and what follows it. `null` when no plan is stored, when it could not be read (`missing` then says `plan`), or when stored files failed to load (`missing` then says `storedFiles`, so don't read it as "no plan"). |
+| `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                                                                                                                       |
+| `fitness`    | The fitness (VDOT) history, oldest first.                                                                                                                                                                                                         |
+| `runs`       | Every stored run, newest first, each with its `track`.                                                                                                                                                                                            |
+| `missing`    | What could not be read and is not in the file. Empty for a complete export.                                                                                                                                                                       |
+
+`missing` is last because lost tracks are only found while the runs are written.
+
+### `settings`
+
+| Field       | Meaning                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                        |
+| `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                |
+| `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
+
+### `training`
+
+| Field           | Meaning                                                                                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | The id this plan gets in `pastPlans` once it is finished.                                                                                                                                                                                          |
+| `plan`          | The current plan (see [Plans](#plans)).                                                                                                                                                                                                            |
+| `history`       | Changes that can be undone, newest first, at most 20. Each has `id`, `label` (what changed), `appliedAt` (instant) and `before` (the whole plan before the change).                                                                                |
+| `fallback`      | `true` when the current plan is an open-ended base plan that started because nothing else was lined up.                                                                                                                                            |
+| `goalDismissed` | `true` when the runner dismissed the prompt to set a goal during a fallback plan.                                                                                                                                                                  |
+| `next`          | Optional. The plan that follows the current one: `id` (the id it will get), `plan`, and `linedUp` (`true` when it is the plan the runner lined up, `false` when openRun built it, e.g. the recovery after a race).                                 |
+| `linedUp`       | Optional. The request the runner lined up for after the current plan. It is a plan request (see below), not yet a plan.                                                                                                                            |
+| `raceResult`    | Optional. The goal-race result, kept while the race plan or the recovery after it is the current plan, as `{ distanceM, timeS, date, source? }`. `source` is `"timeTrial"`, `"tuneUp"` or `"training"`; without it the runner typed the result in. |
+| `racePlanId`    | Optional. While a race's recovery plan is current, the id the race plan gets in `pastPlans`.                                                                                                                                                       |
+
+### `pastPlans`
+
+Each entry holds `id`, `plan`, `history` (as in `training`), `outcome` (`"completed"` or
+`"abandoned"`), `archivedAt` (instant), and optionally `raceResult` and `end`. `end` is the day an
+open-ended base plan stopped because its follower took over. The `plan` is stored whole, so it
+still has weeks after `end`; ignore them.
+
+### `fitness`
+
+One entry each time the fitness value changed.
+
+| Field    | Meaning                                                                                                                                                                                                                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `date`   | The day it took effect.                                                                                                                                                                                                                                                                               |
+| `vdot`   | The VDOT value (Daniels), a number.                                                                                                                                                                                                                                                                   |
+| `cause`  | `{ "kind": "plan", "planKind": ... }` a plan started; `{ "kind": "change", "label": ..., "changeId": ... }` an applied change (`changeId` matches a `history` entry `id`); `{ "kind": "raceResult" }` a race result recalibrated the recovery. `planKind` is `race`, `runWalk`, `base` or `recovery`. |
+| `basis`  | Optional. The race result it was computed from, `{ distanceM, timeS, date, source? }`. Without it, the value was estimated from the runner's level.                                                                                                                                                   |
+| `seeded` | Optional, `true`. The entry was rebuilt from older plans when the log was first created, so its date is approximate.                                                                                                                                                                                  |
+
+## Runs
+
+Each element of `runs` is one run and sits on one line.
+
+| Field          | Meaning                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`           | Unique id, opaque text of at most 100 characters; it is what `log[].runId` points at.                                                                                                                                                                                                                                                                                                |
+| `source`       | `{ bundleId, app }`: the app that recorded the run (`app` is the name shown to the runner).                                                                                                                                                                                                                                                                                          |
+| `start`, `end` | Instants.                                                                                                                                                                                                                                                                                                                                                                            |
+| `date`         | The local day the run ended.                                                                                                                                                                                                                                                                                                                                                         |
+| `location`     | `"outdoor"` or `"indoor"`.                                                                                                                                                                                                                                                                                                                                                           |
+| `distanceM`    | Distance in metres.                                                                                                                                                                                                                                                                                                                                                                  |
+| `movingS`      | Moving time in seconds.                                                                                                                                                                                                                                                                                                                                                              |
+| `elapsedS`     | Elapsed time in seconds, pauses included.                                                                                                                                                                                                                                                                                                                                            |
+| `effort`       | Optional. The Watch's effort rating, 1 to 10.                                                                                                                                                                                                                                                                                                                                        |
+| `steps`        | Optional. The workout steps the Watch recorded, each `{ durationS, distanceM }`.                                                                                                                                                                                                                                                                                                     |
+| `planned`      | Optional. The planned session this run was matched to: `sessionName`, `where` (`"treadmill"` or `"outdoors"`), `reps` (each `{ band: { minKph, maxKph }, kph? }`, `kph` is the speed done), `repUnit` (optional, `"mi"`: the speeds were typed in mph), `shape` (optional: bars `{ weight, effort, rest }` of the workout's outline, with `effort` 1 to 5 unlike the run's 1 to 10). |
+| `bests`        | Derived, for analysis. Best efforts over 1 km, 1 mile, 5 km, 10 km, half marathon and marathon: `{ distanceM, timeS }`. Empty for indoor runs and runs without a track, and when the track is too short for any of these distances.                                                                                                                                                  |
+| `track`        | The track, below.                                                                                                                                                                                                                                                                                                                                                                    |
+
+### `track`
+
+A list of points, about one per 5 seconds of moving time. The list is empty for a run that never had
+a track (for example an indoor run) and when a track could not be read (see `missing`).
+
+| Field | Meaning                                                            |
+| ----- | ------------------------------------------------------------------ |
+| `t`   | Moving seconds since the start. Paused time does not count.        |
+| `d`   | Metres run so far.                                                 |
+| `hr`  | Optional. Average heart rate in bpm over the 5 seconds before `t`. |
+
+Pace between two points is `(t2 - t1) / (d2 - d1) * 1000` seconds per kilometre.
+
+## Plans
+
+A plan is the engine's `Plan`. Its full definition, with comments, is in
+[`packages/engine/src/types.ts`](../packages/engine/src/types.ts). The main fields:
+
+| Field      | Meaning                                                                                                                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`  | What the plan was made from: `kind` (`race`, `runWalk`, `base` or `recovery`), `startDate`, the runner, their fitness, style and strength preferences, and the race, base or recovery details. Optional `unit` is `km` or `mi`.          |
+| `profile`  | The fitness the plan is built on: `vdot` and `paces` (both optional; paces are seconds per km: `easyCeiling`, `marathon`, `threshold`, `interval`, `repetition`).                                                                        |
+| `phases`   | The phases and the weeks they cover.                                                                                                                                                                                                     |
+| `weeks`    | Each week has `index`, `startDate`, `phase`, `isCutback`, planned duration and distance, and its `sessions`.                                                                                                                             |
+| `sessions` | Inside a week. `kind` is `run`, `race`, `tuneUp` or `strength`. A run has `id`, `date`, `name`, `purpose`, `effort` (1 to 5), warm-up, `blocks` of steps (with goal and pace or heart-rate target), cool-down, and `why` (reason codes). |
+| `log`      | Optional. What the runner did with each session, sorted by date: `sessionId`, `date`, `status` (`done` or `skipped`), and optionally `skipReason`, `where`, `effort`, `repKph`, `repUnit` and `runId`.                                   |
+| `warnings` | Reason codes for things the engine adjusted or wants the runner to know. Not listed here: `engineVersion`, `openEnded`, `nextPlan`, `adjustments` and the `*Dismissed` fields. See `types.ts`.                                           |
+
+Two efforts exist for a run, and they are separate:
+
+- The **Watch rating** is `effort` on the run in `runs`, 1 to 10.
+- The **typed effort** is `effort` in the plan's `log`, 1 to 10, entered by the runner.
+
+They are joined by `runId`: a `log` entry with a `runId` is the log of the run with that `id`. Look
+for the log in the current plan, then `training.next.plan`, then in each `pastPlans[].plan`.
+
+## Ids
+
+Ids are opaque text: compare them, never parse them. A run `id` is at most 100 characters and
+unique across the file. A session id (the `sessionId` in a
+`log`, the `id` of a session) is unique inside its plan.
+
+## `missing`
+
+Nothing is dropped without a trace. When openRun cannot read a part of what it stored, it writes the
+rest and lists the gap here. Each entry has a `kind` and sometimes `id` and `count`. `id` is the id
+of a past plan or a run. `history`, `log` and `raceResult` entries have an `id` when they concern a
+past plan, and none when they concern the current or next plan.
+
+| `kind`        | `id`     | `count` | Meaning                                                                                                                                          |
+| ------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storedFiles` |          |         | The device's stored files could not all be read. Anything in the file may be incomplete, and `training` may be `null` although a plan is stored. |
+| `plan`        |          |         | The current plan could not be read. `training` is `null`.                                                                                        |
+| `nextPlan`    |          |         | The plan that follows could not be read. `training.next` is left out.                                                                            |
+| `linedUp`     |          |         | The lined-up request could not be read. `training.linedUp` is left out.                                                                          |
+| `raceResult`  | optional |         | A stored race result could not be read and is left out.                                                                                          |
+| `racePlanId`  |          |         | The id of the race plan before this recovery could not be read. `training.racePlanId` is left out.                                               |
+| `history`     | optional | yes     | That many undoable changes could not be read and are left out.                                                                                   |
+| `log`         | optional | yes     | That many `log` entries (session records) could not be read and are left out.                                                                    |
+| `pastPlans`   |          |         | The list of past plans could not be read. `pastPlans` is empty.                                                                                  |
+| `pastPlan`    | yes      |         | This past plan could not be read and is left out.                                                                                                |
+| `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                                                                       |
+| `unit`        |          |         | The unit setting could not be read. `settings.unit` is `null`.                                                                                   |
+| `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
+| `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
+| `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
+| `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
+| `track`       | yes      |         | The track of this run is missing, damaged or unreadable. The run is in the file with `track: []`.                                                |
+
+## Not in the file
+
+These belong to one device or are working state, so they are left out: the unfinished plan setup
+(draft), the schedule of workouts on the Apple Watch and the record of what was sent, whether the
+Watch connection is on, the progress of importing and backfilling runs from Health, and which planned
+runs are set to the treadmill.
+
+Also left out:
+
+- Why a next plan couldn't be built, or an open-ended plan couldn't be extended. openRun works it out
+  again.
+- The raw copies openRun keeps of data it couldn't read.
+- A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
+
+## Runs CSV
+
+`openrun-runs-YYYY-MM-DD.csv` has one row per stored run, newest first, and a header row. It is meant for a
+spreadsheet and holds no tracks.
+
+- UTF-8 **with a byte-order mark**, so Excel reads accents correctly. In Python open it with
+  `encoding="utf-8-sig"`, or the first column is called `\ufeffid`.
+- Comma-separated, lines end with CRLF (`\r\n`). A cell with a comma, a semicolon, a quote or a line
+  break is in double quotes, with inner quotes doubled.
+- A cell is empty when the value is unknown.
+- In a text cell, `=`, `+`, `-` or `@` gets an apostrophe before it when it is at the start or after a
+  `;`, also with spaces or double quotes in between: `X;=1+1` becomes `X;'=1+1`. A text cell that
+  starts with a tab or a carriage return gets a leading apostrophe. App names come from other apps;
+  the apostrophe stops a spreadsheet from running them as a formula, also one that splits cells at
+  `;`, such as a German Excel.
+
+| Column              | Meaning                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `id`                | The run's `id` in the JSON.                                                         |
+| `date`              | The local day the run ended.                                                        |
+| `start`, `end`      | Instants.                                                                           |
+| `app`               | The app that recorded the run.                                                      |
+| `location`          | `outdoor` or `indoor`.                                                              |
+| `distance_m`        | Metres.                                                                             |
+| `moving_s`          | Moving seconds.                                                                     |
+| `elapsed_s`         | Elapsed seconds.                                                                    |
+| `avg_pace_s_per_km` | Average pace in whole seconds per kilometre. Empty for a run under 10 m.            |
+| `avg_hr`            | Average heart rate in bpm, from the track.                                          |
+| `max_hr`            | Highest heart rate in bpm, from the track.                                          |
+| `effort`            | The effort typed in the log linked to the run, otherwise the Watch rating. 1 to 10. |
+| `session_name`      | The name of the planned session the run was matched to.                             |
+
+## Examples
+
+Both print the distance run in each week (weeks start on Monday). They read the example file, renamed `openrun-2026-12-16.json`.
+
+Python:
+
+```python
+import json
+from collections import defaultdict
+from datetime import date, timedelta
+
+with open("openrun-2026-12-16.json", encoding="utf-8") as f:
+    data = json.load(f)
+
+weeks = defaultdict(float)
+for run in data["runs"]:
+    day = date.fromisoformat(run["date"])
+    weeks[day - timedelta(days=day.weekday())] += run["distanceM"]
+
+for monday, metres in sorted(weeks.items()):
+    print(monday, f"{metres / 1000:.1f} km")
+```
+
+JavaScript (Node):
+
+```js
+import { readFileSync } from "node:fs";
+
+const data = JSON.parse(readFileSync("openrun-2026-12-16.json", "utf8"));
+
+const weeks = new Map();
+for (const run of data.runs) {
+  const day = new Date(`${run.date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  const monday = day.toISOString().slice(0, 10);
+  weeks.set(monday, (weeks.get(monday) ?? 0) + run.distanceM);
+}
+
+for (const [monday, metres] of [...weeks].sort()) {
+  console.log(monday, `${(metres / 1000).toFixed(1)} km`);
+}
+```
+
+With the example file, both print:
+
+```
+2026-11-23 4.8 km
+2026-12-07 4.1 km
+```

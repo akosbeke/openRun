@@ -1,5 +1,6 @@
 import Capacitor
 import Foundation
+import UIKit
 
 @objc(AppSettingsPlugin)
 public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -7,7 +8,8 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "AppSettings"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "region", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "region", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func setTheme(_ call: CAPPluginCall) {
@@ -23,5 +25,40 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func region(_ call: CAPPluginCall) {
         guard let region = Locale.current.region?.identifier else { return call.resolve([:]) }
         call.resolve(["region": region])
+    }
+
+    // Resolves once the share sheet has closed, whether or not the runner saved
+    @objc func shareFile(_ call: CAPPluginCall) {
+        guard let path = call.getString("path"),
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let file = sharedFile(path, in: caches)
+        else { return call.reject("path must be a file in the app's caches", "invalidFile") }
+        DispatchQueue.main.async {
+            guard let viewController = self.bridge?.viewController else {
+                return call.reject("There is no screen to share from", "failed")
+            }
+            guard viewController.presentedViewController == nil else {
+                return call.reject("The screen is already showing something else", "failed")
+            }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = viewController.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(
+                x: viewController.view.bounds.midX, y: viewController.view.bounds.midY,
+                width: 0, height: 0)
+            sheet.popoverPresentationController?.permittedArrowDirections = []
+            let outcome = ShareOutcome()
+            sheet.completionWithItemsHandler = { [weak sheet] _, completed, _, error in
+                let sheetGone = { [weak sheet] in
+                    sheet.map { $0.presentingViewController == nil || $0.isBeingDismissed } ?? true
+                }
+                outcome.settle(error: error, completed: completed, sheetGone: sheetGone) { result in
+                    switch result {
+                    case .resolved: call.resolve()
+                    case .failed(let error): call.reject(error.localizedDescription, "failed", error)
+                    }
+                }
+            }
+            viewController.present(sheet, animated: true)
+        }
     }
 }
