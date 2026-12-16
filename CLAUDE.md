@@ -13,7 +13,7 @@ Source-of-truth documents (read before designing or building):
 | File                                | Holds                                                                                                     |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `docs/PRODUCT.md`                   | Feature selection (keep / change / leave out), strength–run coupling rules, onboarding flow, decisions    |
-| `docs/DESIGN.md`                    | Visual system (paper/ink, effort colour scale, Inter + IBM Plex Mono), components, screen specs           |
+| `docs/DESIGN.md`                    | Visual system ("Colour of the day", effort colours, Apple's system font with Inter elsewhere), components, screen specs |
 | `docs/RESEARCH.md`                  | openGym architecture notes, WorkoutKit / HealthKit / Garmin / Strava findings, proposed architecture      |
 | `docs/BENCHMARK_PLAN.md`            | The user's real 10K plan as a benchmark for the plan engine (volumes, rhythm, VDOT pace check)             |
 | `design/mockups/`                   | Mockup sources (Design canvas `.dc.html` files); the live canvas is the user's private artifact           |
@@ -68,6 +68,7 @@ Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFI
 
 ### Constraints (decided, do not revisit without the user)
 
+- **Works everywhere:** the app must work on Android and in any browser, not only on iPhone.
 - **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so openRun stays free to ship on the App Store.
 - **Not a Runna clone.** Take functionality, never Runna's look, copy, names, session names, coach personas or assets. Screenshots in `reference/screenshots` show features, not layouts.
 - **No Strava API.** Its terms ban AI use of the data. Activities come from HealthKit (later intervals.icu or FIT files).
