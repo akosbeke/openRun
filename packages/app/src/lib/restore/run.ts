@@ -1,9 +1,13 @@
 import { ReadOnlyStorageError, UnsavedFilesError } from '../fileStorage';
-import { flushStorage, holdStorage, readStorage, trackStore } from '../storage';
+import { flushStorage, holdStorage, isStorageDenied, readStorage, trackStore } from '../storage';
 import type { StorageHold } from '../storage';
+import { TrackRefusedError } from '../trackStore';
 import { mergeRestore } from './merge';
 import type { Merged, RestoreSummary } from './merge';
 import type { RestoreFile } from './read';
+
+// noSpace: the browser's storage refused a write. Nothing was changed unless restored.
+export type RestoreResult = 'restored' | 'noSpace' | 'failed';
 
 async function mergeHere(file: RestoreFile, now: Date): Promise<Merged> {
   const trackIds = await trackStore().list();
@@ -39,14 +43,14 @@ async function putTracksBack(
   }
 }
 
-// False: nothing was changed. True: every other save stays on hold, so the app must restart.
-export async function runRestore(file: RestoreFile, now: Date): Promise<boolean> {
+// Once restored, every other save stays on hold, so the app must restart
+export async function runRestore(file: RestoreFile, now: Date): Promise<RestoreResult> {
   let hold: StorageHold;
   try {
     hold = holdStorage();
   } catch (e) {
     logFailure('Could not start the restore.', e);
-    return false;
+    return 'failed';
   }
   const earlier = new Map<string, string | undefined>();
   try {
@@ -59,11 +63,11 @@ export async function runRestore(file: RestoreFile, now: Date): Promise<boolean>
       await hold.tracks.write(id, JSON.stringify(track));
     }
     await hold.commit(changes);
-    return true;
+    return 'restored';
   } catch (e) {
     logFailure('The restore failed.', e);
     await putTracksBack(hold, earlier);
     hold.release();
-    return false;
+    return e instanceof TrackRefusedError || isStorageDenied(e) ? 'noSpace' : 'failed';
   }
 }

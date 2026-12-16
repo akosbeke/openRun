@@ -81,6 +81,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  fs.writeFile.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -101,7 +102,7 @@ describe('runRestore', () => {
     const setItem = vi.spyOn(localStorage, 'setItem');
     const restoring = runRestore(file, now);
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
-    expect(await restoring).toBe(true);
+    expect(await restoring).toBe('restored');
 
     const isTrack = setItem.mock.calls.map(([key]) => key.startsWith('openrun.track.'));
     expect(isTrack.slice(0, file.tracks.size)).toEqual([...file.tracks].map(() => true));
@@ -119,7 +120,7 @@ describe('runRestore', () => {
     const app = await launch();
     await app.previewRestore(app.file, now);
     expect(await app.saveRuns(app.readWriteStorage, app.trackStore(), [imported])).toBe(true);
-    expect(await app.runRestore(app.file, now)).toBe(true);
+    expect(await app.runRestore(app.file, now)).toBe('restored');
     const ids = app.loadRuns(app.readStorage).runs.map((r) => r.id);
     expect(ids.sort()).toEqual([imported.id, ...app.file.snapshot.runs.map((r) => r.id)].sort());
     expect(await app.trackStore().read(imported.id)).toBe(JSON.stringify(imported.track));
@@ -130,7 +131,7 @@ describe('runRestore', () => {
     localStorage.setItem('openrun.unit', 'km');
     const before = stored();
     failSaveOf(SUMMARIES, full);
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('noSpace');
     expect(stored()).toEqual(before);
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
     await trackStore().write('later', '[]');
@@ -148,7 +149,7 @@ describe('runRestore', () => {
     const runs = [...file.snapshot.runs, { ...run, id: 'run-too-big' }];
     failSaveOf(trackKey('run-too-big'), full);
     expect(await runRestore({ ...file, tracks, snapshot: { ...file.snapshot, runs } }, now)).toBe(
-      false,
+      'noSpace',
     );
     expect(stored()).toEqual({});
   });
@@ -159,7 +160,7 @@ describe('runRestore', () => {
     const before = stored();
     expect(before[trackKey(tracked)]).toBe(JSON.stringify(imported.track));
     failSaveOf(SUMMARIES, full);
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('noSpace');
     expect(stored()).toEqual(before);
   });
 
@@ -167,7 +168,7 @@ describe('runRestore', () => {
     const { runRestore, file, tracked } = await launch();
     localStorage.setItem(trackKey(tracked), '[]');
     failSaveOf(SUMMARIES, full);
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('noSpace');
     expect(stored()).toEqual({ [trackKey(tracked)]: '[]' });
   });
 
@@ -179,7 +180,7 @@ describe('runRestore', () => {
       if (key === trackKey(tracked)) throw full();
       removeItem(key);
     });
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('noSpace');
     expect(Object.keys(stored())).toEqual([trackKey(tracked)]);
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
   });
@@ -189,7 +190,7 @@ describe('runRestore', () => {
     const { runRestore, file, writeStorage, flushStorage } = await launch();
     fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
     writeStorage.setItem('openrun.unit', 'km');
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('failed');
     expect(files.size).toBe(0);
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       'The restore failed.',
@@ -200,10 +201,21 @@ describe('runRestore', () => {
     expect([...files.values()]).toEqual(['mi']);
   });
 
+  it('does not blame space on iOS when a file cannot be written', async () => {
+    native.on = true;
+    const { runRestore, file } = await launch();
+    fs.writeFile.mockImplementation(async ({ path, data }) => {
+      if (path.endsWith('.staged')) throw new Error('disk full');
+      files.set(path, data);
+    });
+    expect(await runRestore(file, now)).toBe('failed');
+    expect(files.size).toBe(0);
+  });
+
   it('logs no file contents when it fails', async () => {
     const { runRestore, file } = await launch();
     failSaveOf(SUMMARIES, (value) => new TypeError(`cannot store ${value}`));
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('failed');
     expect(vi.mocked(console.error).mock.calls).toEqual([['The restore failed.', 'TypeError']]);
     expect(console.warn).not.toHaveBeenCalled();
   });
@@ -211,7 +223,7 @@ describe('runRestore', () => {
   it('leaves the hold of another restore in place', async () => {
     const { runRestore, file, holdStorage, writeStorage } = await launch();
     const other = holdStorage();
-    expect(await runRestore(file, now)).toBe(false);
+    expect(await runRestore(file, now)).toBe('failed');
     expect(stored()).toEqual({});
     expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
     other.release();

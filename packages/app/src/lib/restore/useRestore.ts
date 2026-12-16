@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef, useState } from 'react';
 import { localToday } from '../dates';
 import { readStorage } from '../storage';
@@ -96,10 +95,9 @@ export function useRestore(restart: () => void = restartApp): {
     const { current } = latest;
     if (current.phase !== 'preview') return;
     update({ ...current, phase: 'restoring' });
-    if (await runRestore(current.file, new Date())) restart();
-    else {
-      update({ phase: 'idle', problem: Capacitor.isNativePlatform() ? 'failed' : 'tooBig' });
-    }
+    const result = await runRestore(current.file, new Date());
+    if (result === 'restored') restart();
+    else update({ phase: 'idle', problem: result === 'noSpace' ? 'tooBig' : 'failed' });
   }
 
   function cancel(): void {

@@ -5,13 +5,9 @@ import { readStorage } from '../storage';
 import { readRestoreFile } from './read';
 import type { RestoreFile } from './read';
 import { previewRestore, runRestore } from './run';
+import type { RestoreResult } from './run';
 import { useRestore } from './useRestore';
 
-const native = vi.hoisted(() => ({ on: false }));
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => native.on },
-  registerPlugin: () => ({}),
-}));
 // Only the end is faked: a restore that worked holds the storage until the restart
 vi.mock('./run', async (original) => {
   const run = await original<typeof import('./run')>();
@@ -48,9 +44,8 @@ async function previewed() {
 }
 
 beforeEach(() => {
-  native.on = false;
   localStorage.clear();
-  run.mockReset().mockResolvedValue(true);
+  run.mockReset().mockResolvedValue('restored');
   vi.mocked(previewRestore).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -69,7 +64,7 @@ describe('useRestore', () => {
     expect(result.current.summary).toMatchObject({ plan: { kind: 'restored' }, runsAdded: 2 });
     expect(run).not.toHaveBeenCalled();
 
-    const { closed, open } = gate<boolean>();
+    const { closed, open } = gate<RestoreResult>();
     run.mockReturnValue(closed);
     let restoring = Promise.resolve();
     act(() => void (restoring = result.current.confirm()));
@@ -77,7 +72,7 @@ describe('useRestore', () => {
     expect(result.current.summary?.runsAdded).toBe(2);
     expect(restart).not.toHaveBeenCalled();
     await act(async () => {
-      open(true);
+      open('restored');
       await restoring;
     });
     expect(restart).toHaveBeenCalledOnce();
@@ -103,7 +98,7 @@ describe('useRestore', () => {
   });
 
   it('ignores cancel while restoring', async () => {
-    const { closed, open } = gate<boolean>();
+    const { closed, open } = gate<RestoreResult>();
     run.mockReturnValue(closed);
     const { result, restart } = await previewed();
     let restoring = Promise.resolve();
@@ -113,7 +108,7 @@ describe('useRestore', () => {
     await act(() => result.current.pick(fileOf('x')));
     expect(result.current.phase).toBe('restoring');
     await act(async () => {
-      open(true);
+      open('restored');
       await restoring;
     });
     expect(restart).toHaveBeenCalledOnce();
@@ -161,18 +156,15 @@ describe('useRestore', () => {
     expect(previewRestore).not.toHaveBeenCalled();
   });
 
-  it('says too big in the browser and failed on iOS', async () => {
-    run.mockResolvedValue(false);
-    for (const [on, problem] of [
-      [false, 'tooBig'],
-      [true, 'failed'],
-    ] as const) {
-      native.on = on;
-      const { result, restart } = await previewed();
-      await act(() => result.current.confirm());
-      expect(result.current).toMatchObject({ phase: 'idle', summary: undefined, problem });
-      expect(restart).not.toHaveBeenCalled();
-    }
+  it.each([
+    ['noSpace', 'tooBig'],
+    ['failed', 'failed'],
+  ] as const)('after a restore that ended in %s, says %s', async (ended, problem) => {
+    run.mockResolvedValue(ended);
+    const { result, restart } = await previewed();
+    await act(() => result.current.confirm());
+    expect(result.current).toMatchObject({ phase: 'idle', summary: undefined, problem });
+    expect(restart).not.toHaveBeenCalled();
   });
 
   it('clears the last problem when another file is picked', async () => {
@@ -266,13 +258,13 @@ describe('useRestore', () => {
   });
 
   it('still restarts when the screen is left during the restore', async () => {
-    const { closed, open } = gate<boolean>();
+    const { closed, open } = gate<RestoreResult>();
     run.mockReturnValue(closed);
     const { result, restart, unmount } = await previewed();
     let restoring = Promise.resolve();
     act(() => void (restoring = result.current.confirm()));
     unmount();
-    open(true);
+    open('restored');
     await restoring;
     expect(restart).toHaveBeenCalledOnce();
     expect(console.error).not.toHaveBeenCalled();

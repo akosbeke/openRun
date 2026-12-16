@@ -39,7 +39,8 @@ export function flushStorage(keys?: readonly string[]): Promise<void> {
   return fileStorage?.flush(keys) ?? Promise.resolve();
 }
 
-const isStorageDenied = (e: unknown) =>
+// Only the browser's storage throws these
+export const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
