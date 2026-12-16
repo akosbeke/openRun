@@ -443,27 +443,32 @@ describe('a stored chain', () => {
     return loadPlan(storage);
   };
 
-  it('every plan of a chain stays readable as the chain moves on', () => {
+  const raced = setRaceResult(newChainState(benchmark), raceResult, '2027-01-24', [], 'km');
+  const tunedUp = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+  const starts: [string, ChainState][] = [
+    ...Object.entries(fixturePlans).map(([name, plan]): [string, ChainState] => [
+      name,
+      newChainState(plan),
+    ]),
+    ['miles', newChainState(milesPlan())],
+    ['repeated week', newChainState(repeatedWeekPlan())],
+    ['tune-up', newChainState(tunedUp)],
+    ['race result', raced],
+    ['race result and lined-up plan', { ...raced, lined }],
+  ];
+
+  it.each(starts)('every plan stays readable as the chain moves on: %s', (_, start) => {
     const now = new Date(2027, 0, 1);
-    const starts = [
-      ...Object.values(fixturePlans),
-      milesPlan(),
-      repeatedWeekPlan(),
-      withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' }),
-    ].map(newChainState);
-    const raced = setRaceResult(newChainState(benchmark), raceResult, '2027-01-24', [], 'km');
-    for (const start of [...starts, raced, { ...raced, lined }]) {
-      const past: ArchivedPlan[] = [];
-      const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
-      let chain = rebuildNext(start, 'km');
-      for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
-        chain = advance(chain, day, archive, now, 'km');
-        expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
-        day = addDays(day, 28);
-      }
-      expect(past.length).toBeGreaterThan(0);
-      for (const { plan } of past) expect(readChecked(plan)).toMatchObject({ ok: true, plan });
+    const past: ArchivedPlan[] = [];
+    const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
+    let chain = rebuildNext(start, 'km');
+    for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
+      chain = advance(chain, day, archive, now, 'km');
+      expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
+      day = addDays(day, 28);
     }
+    expect(past.length).toBeGreaterThan(0);
+    for (const { plan } of past) expect(readChecked(plan)).toMatchObject({ ok: true, plan });
   });
 
   it('a chain round-trips with its follower, lined-up request and race result', () => {
