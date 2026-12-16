@@ -284,20 +284,35 @@ function mergeRuns(
   };
 }
 
-function replaceTraining({ snapshot, lost }: RestoreFile, chain: ChainState, changes: Changes) {
+// The settings and fitness log the file does not really hold. When stored files could not be read
+// for the export, a default may stand for a value that was not read
+function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']> {
+  if (!lost.has('storedFiles')) return lost;
+  const { unit, theme, heartRate } = snapshot.settings;
+  const absent = new Set(lost);
+  if (unit === null) absent.add('unit');
+  if (theme === 'system') absent.add('theme');
+  if (Object.keys(heartRate).length === 0) absent.add('heartRate');
+  if (snapshot.fitness.length === 0) absent.add('fitness');
+  return absent;
+}
+
+function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes) {
+  const { snapshot } = file;
+  const absent = notInFile(file);
   const { unit, theme, heartRate } = snapshot.settings;
   saveChain(changes, chain);
-  if (lost.has('fitness')) changes.remove.push(FITNESS_KEY);
+  if (absent.has('fitness')) changes.remove.push(FITNESS_KEY);
   else saveFitnessLog(changes, snapshot.fitness);
-  if (!lost.has('unit')) {
+  if (!absent.has('unit')) {
     if (unit === null) changes.remove.push(UNIT_KEY);
     else saveUnit(changes, unit);
   }
-  if (!lost.has('theme')) {
+  if (!absent.has('theme')) {
     if (theme === 'system') changes.remove.push(THEME_KEY);
     else changes.setItem(THEME_KEY, theme);
   }
-  if (!lost.has('heartRate')) saveHrSetting(changes, heartRate);
+  if (!absent.has('heartRate')) saveHrSetting(changes, heartRate);
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);
 }
 
@@ -331,8 +346,8 @@ function countUnlogged(
 }
 
 // The unit the app will have after the restore
-const unitAfter = ({ snapshot, lost }: RestoreFile, here: ExportSnapshot): DistanceUnit =>
-  (lost.has('unit') ? here.settings.unit : snapshot.settings.unit) ?? 'km';
+const unitAfter = (file: RestoreFile, here: ExportSnapshot): DistanceUnit =>
+  (notInFile(file).has('unit') ? here : file.snapshot).settings.unit ?? 'km';
 
 export function mergeRestore(
   file: RestoreFile,

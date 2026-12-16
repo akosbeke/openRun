@@ -538,6 +538,40 @@ describe('mergeRestore: settings and working state', () => {
     expect(changes.remove).toContain(FITNESS_KEY);
   });
 
+  describe('when the file was made while stored files could not be read', () => {
+    const storedFiles = (settings: Json, fitness: unknown[]) =>
+      fileOf((f) => {
+        f.missing = [{ kind: 'storedFiles' }];
+        f.settings = settings;
+        f.fitness = fitness;
+      });
+
+    it('keeps the settings here that are at their default in the file, and rebuilds the fitness log', () => {
+      const storage = memoryStorage();
+      storage.data.set(UNIT_KEY, 'mi');
+      const file = storedFiles({ unit: null, theme: 'system', heartRate: {} }, []);
+      const merged = merge(file, storage);
+      const touched = [...merged.changes.set.keys(), ...merged.changes.remove];
+      for (const key of [UNIT_KEY, THEME_KEY, HR_KEY]) expect(touched).not.toContain(key);
+      expect(merged.changes.set.has(FITNESS_KEY)).toBe(false);
+      expect(merged.changes.remove).toContain(FITNESS_KEY);
+      apply(storage, merged);
+      expect(collectExport(storage, today).training?.next?.plan.request.unit).toBe('mi');
+    });
+
+    it('restores the settings and fitness log that the file does have', () => {
+      const { fitness } = example.snapshot;
+      const { set } = merge(
+        storedFiles({ unit: 'mi', theme: 'dark', heartRate: { maxHr: 190 } }, [...fitness]),
+        memoryStorage(),
+      ).changes;
+      expect(set.get(UNIT_KEY)).toBe('mi');
+      expect(set.get(THEME_KEY)).toBe('dark');
+      expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
+      expect(JSON.parse(set.get(FITNESS_KEY) ?? '')).toEqual(fitness);
+    });
+  });
+
   it('removes a unit never chosen and the system theme, and sets the rest', () => {
     const unset = merge(
       fileOf((f) => (f.settings.unit = null)),
