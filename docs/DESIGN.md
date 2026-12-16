@@ -71,8 +71,9 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
 
 ### Typography
 
-The system font (`-apple-system`) for text and numbers, with tabular figures where numbers line up in
-a row or column.
+Apple's system font (`-apple-system`) on iPhone and in Safari, and Inter, which comes with the app, on
+Android and in every other browser. Both serve text and numbers, with tabular figures where numbers line
+up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 
 | Style | Size / line height, weight | Use |
 | --- | --- | --- |
@@ -451,4 +452,4 @@ app, as it has no data for it.
 2. Activity: fitness, records, activity detail and heart rate zones.
 3. Settings and setup.
 4. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
-   The old styles and fonts go.
+   The old styles and IBM Plex Mono go.

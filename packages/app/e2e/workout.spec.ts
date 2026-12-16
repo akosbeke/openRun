@@ -65,18 +65,23 @@ test.describe('the top of a workout', () => {
   });
 
   test('a warm-up and its pace fit on one line on a small phone', async ({ page }) => {
-    // With the wider fonts of other systems the name wraps
-    test.skip(process.platform !== 'darwin', "measures the iPhone's own font");
     await page.setViewportSize({ width: 375, height: 667 });
     await createRacePlan(page);
     await openQualityRun(page);
+    // Outside Apple's own browsers the text is in Inter, which is wider and comes with the app
+    const loaded = () =>
+      page.evaluate(() =>
+        [...document.fonts].some((f) => f.family.includes('Inter') && f.status === 'loaded'),
+      );
+    await expect.poll(loaded).toBe(true);
     for (const name of ['Warm-up', 'Cool-down']) {
       const step = page.locator('.step', { has: page.getByRole('heading', { name }) });
       await expect(step).toContainText('no faster than');
+      // Two lines are 44 and 40 px
       const height = await step.locator('.step-name').evaluate((el) => el.clientHeight);
-      expect(height).toBeLessThanOrEqual(22);
+      expect(height).toBeLessThan(30);
       const target = await step.locator('.step-target').evaluate((el) => el.clientHeight);
-      expect(target).toBeLessThanOrEqual(20);
+      expect(target).toBeLessThan(30);
     }
   });
 });

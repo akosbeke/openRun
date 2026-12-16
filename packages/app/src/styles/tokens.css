@@ -38,7 +38,7 @@
   --radius-s: 6px;
   --radius-l: 12px;
 
-  --font-text: -apple-system, system-ui, sans-serif;
+  --font-text: -apple-system, 'Inter', system-ui, sans-serif;
   --font-num: var(--font-text);
 }
 
