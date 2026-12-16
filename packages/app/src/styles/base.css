@@ -206,8 +206,7 @@ a {
 .picker-json {
   width: 100%;
   padding: var(--space-3);
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, 'SF Mono', monospace;
   font-size: 13px;
   line-height: 18px;
   color: var(--ink);
@@ -1310,7 +1309,7 @@ a.past-row:hover {
 }
 
 .zones-step button:disabled {
-  color: var(--ink-3);
+  opacity: 0.4;
   cursor: default;
 }
 

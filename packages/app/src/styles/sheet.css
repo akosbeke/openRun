@@ -246,16 +246,14 @@
   color: var(--ink-2);
 }
 
+/* Only the title fades: the lines under it can say why it is off */
 .adjust-option:disabled {
-  color: var(--ink-3);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
   cursor: not-allowed;
 }
 
-.adjust-option:disabled .adjust-option-desc {
-  color: var(--ink-3);
-}
-
 .adjust-option-later {
+  color: var(--ink-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;

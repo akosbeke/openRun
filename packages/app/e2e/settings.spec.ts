@@ -22,7 +22,7 @@ test.describe('settings', () => {
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 19, 15)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(14, 14, 16)');
     await expect(page.getByRole('radiogroup', { name: 'Theme' }).getByLabel('Dark')).toBeChecked();
   });
 

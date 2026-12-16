@@ -305,7 +305,7 @@ fieldset.setup-field {
 }
 
 .stepper button:disabled {
-  color: var(--ink-3);
+  opacity: 0.4;
   cursor: default;
 }
 
@@ -343,7 +343,7 @@ fieldset.setup-field {
 }
 
 .daypicker button:disabled {
-  color: var(--ink-3);
+  opacity: 0.4;
   border-style: dashed;
   cursor: default;
 }
@@ -414,13 +414,14 @@ fieldset.setup-field {
   vertical-align: 2px;
 }
 
+/* Only the name fades: the detail and the tag can say why it is off */
 .choice:disabled {
   cursor: not-allowed;
-  color: var(--ink-3);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
-.choice:disabled .choice-detail {
-  color: var(--ink-3);
+.choice:disabled .choice-dot {
+  opacity: 0.4;
 }
 
 .setup-summary {

@@ -42,7 +42,10 @@ describe('Row', () => {
 });
 
 describe('EffortPanel', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('is one link that holds the title as a heading', () => {
     render(
@@ -100,6 +103,48 @@ describe('EffortPanel', () => {
     expect(isSmall()).toBe(true);
     rerender(panel('Spring 10K'));
     expect(isSmall()).toBe(false);
+  });
+
+  it('fits the title again when the panel gets wider or narrower', () => {
+    let width = 300;
+    let resized = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() =>
+      width < 250 ? 150 : 100,
+    );
+    const { unmount } = render(
+      <>
+        <style>{'.hero-title { line-height: 50px }'}</style>
+        <EffortPanel effort={5} kicker="Race" icon="flag" title="Spring Half" />
+      </>,
+    );
+    const isSmall = () => screen.getByRole('heading').classList.contains('hero-title-small');
+    expect(isSmall()).toBe(false);
+    width = 200;
+    resized();
+    expect(isSmall()).toBe(true);
+    width = 300;
+    resized();
+    expect(isSmall()).toBe(false);
+    unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('works where the browser cannot observe sizes', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    render(<EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" />);
+    expect(screen.getByRole('heading', { name: 'Easy run' })).toBeTruthy();
   });
 });
 
