@@ -5,12 +5,10 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
-import { createWatchSync, saveSyncResult, watchErrorCode } from './sync';
+import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
 import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
-// Set while the watch still has to be emptied after turning off
-export const CLEAR_KEY = 'openrun.watch.clearPending';
 
 // Not now and the off switch turn off the whole loop: sending workouts and logging runs in the
 // plan; runs are still recorded when Progress has Health access; the off switch in Settings

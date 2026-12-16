@@ -5,8 +5,8 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
-import { SYNC_KEY } from './sync';
-import { CLEAR_KEY, OFF_KEY, useWatchSync } from './useWatchSync';
+import { CLEAR_KEY, SYNC_KEY } from './sync';
+import { OFF_KEY, useWatchSync } from './useWatchSync';
 
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),

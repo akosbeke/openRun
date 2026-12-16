@@ -1,5 +1,5 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { isNotFound } from './fileStorage';
+import { ReadOnlyStorageError, isNotFound } from './fileStorage';
 
 // Tracks load on demand, so they stay out of the key-value storage that is read whole at launch
 export interface TrackStore {
@@ -66,6 +66,14 @@ export function capacitorTrackStore(): TrackStore {
     },
   };
 }
+
+// Shows and saves nothing, while the stored tracks still wait to be deleted
+export const closedTrackStore: TrackStore = {
+  read: async () => undefined,
+  write: () => Promise.reject(new ReadOnlyStorageError()),
+  remove: () => Promise.reject(new ReadOnlyStorageError()),
+  list: async () => [],
+};
 
 export function webTrackStore(storage: {
   getItem(key: string): string | null;
