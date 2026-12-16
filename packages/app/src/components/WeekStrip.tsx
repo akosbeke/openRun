@@ -113,12 +113,14 @@ export function WeekStrip({
     if (el) el.scrollLeft = el.clientWidth;
   }, [monday]);
 
-  useLayoutEffect(() => {
-    if (!focusShownDay.current) return;
-    focusShownDay.current = false;
+  const focusShown = () =>
     scroller.current
       ?.querySelector<HTMLElement>('[aria-pressed="true"]')
       ?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (!focusShownDay.current) return;
+    focusShownDay.current = false;
+    focusShown();
   }, [date]);
 
   useEffect(() => () => window.clearTimeout(settling.current), []);
@@ -130,9 +132,14 @@ export function WeekStrip({
     const onNeighbour = Math.abs(Math.abs(moved) - el.clientWidth) <= 2;
     if (moved !== 0 && onNeighbour) onPick(addDays(date, 7 * Math.sign(moved)));
   };
+  // The date can change during the pause, so the timer takes the settle of the last render
+  const latestSettle = useRef(settle);
+  useLayoutEffect(() => {
+    latestSettle.current = settle;
+  });
   const settleSoon = () => {
     window.clearTimeout(settling.current);
-    settling.current = window.setTimeout(settle, SETTLE_MS);
+    settling.current = window.setTimeout(() => latestSettle.current(), SETTLE_MS);
   };
   const onTouch = (e: TouchEvent) => {
     // A quick second swipe starts before the pause is over; without this it would run into the end
@@ -144,8 +151,13 @@ export function WeekStrip({
     const step = ARROW_DAYS[e.key];
     if (step === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
+    const target = addDays(day, step);
+    if (target === date) {
+      focusShown();
+      return;
+    }
     focusShownDay.current = true;
-    onPick(addDays(day, step));
+    onPick(target);
   };
 
   return (

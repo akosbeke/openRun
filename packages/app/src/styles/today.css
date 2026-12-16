@@ -124,8 +124,8 @@
   cursor: pointer;
 }
 
-/* In the page's margin, to leave the days their width */
-@media (hover: hover) {
+/* In the page's margin, and only where the days stay 44 wide, also beside a scrollbar */
+@media (hover: hover) and (min-width: 420px) {
   .week {
     margin: 0 -16px;
   }
@@ -135,8 +135,8 @@
   }
 }
 
-/* Touch screens swipe; a keyboard or VoiceOver still reaches the buttons */
-@media not (hover: hover) {
+/* Elsewhere a keyboard or VoiceOver still reaches the buttons */
+@media not ((hover: hover) and (min-width: 420px)) {
   .week-step {
     position: absolute;
     z-index: 1;

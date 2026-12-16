@@ -192,6 +192,24 @@ describe('WeekStrip by button and key', () => {
     expect(document.activeElement).toBe(days()[0]);
   });
 
+  it('moves the focus to the shown day when an arrow key lands on it', () => {
+    show(THURSDAY);
+    const wednesday = days()[2] as HTMLElement;
+    wednesday.focus();
+    fireEvent.keyDown(wednesday, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(days()[3]);
+  });
+
+  it('leaves the focus on a week button after an arrow key landed on the shown day', () => {
+    const { update } = show(THURSDAY);
+    fireEvent.keyDown(days()[2] as HTMLElement, { key: 'ArrowRight' });
+    const next = screen.getByRole('button', { name: 'Next week' });
+    next.focus();
+    fireEvent.click(next);
+    update('2026-12-03');
+    expect(document.activeElement).toBe(next);
+  });
+
   it('does not take the focus when the date changes in another way', () => {
     const { update } = show(THURSDAY);
     update('2026-12-03');
@@ -278,6 +296,14 @@ describe('WeekStrip by swipe', () => {
     scrollTo(2 * WIDTH);
     fireEvent.touchStart(strip(), { touches: [{ identifier: 0, target: strip() }] });
     expect(onPick.mock.calls).toEqual([['2026-12-03']]);
+  });
+
+  it('keeps a day picked just before the swipe has settled', () => {
+    const { onPick, update } = start(THURSDAY);
+    scrollTo(2 * WIDTH);
+    update('2026-11-27');
+    wait();
+    expect(onPick.mock.calls).toEqual([['2026-12-04']]);
   });
 
   it('picks nothing after it has left the screen', () => {

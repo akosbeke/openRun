@@ -94,4 +94,19 @@ test.describe('the week on Today', () => {
       await expect(week(page).locator('[aria-pressed="true"]')).toBeFocused();
     }
   });
+
+  for (const width of [375, 402, 430]) {
+    test(`days stay 44 px wide with a mouse at ${width} px`, async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width, height: 800 },
+        hasTouch: false,
+        isMobile: false,
+      });
+      const page = await context.newPage();
+      await createRacePlan(page);
+      const box = await week(page).getByRole('button').first().boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      await context.close();
+    });
+  }
 });
