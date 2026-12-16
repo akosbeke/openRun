@@ -374,4 +374,39 @@ describe('useWatchSync', () => {
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: [] });
   });
+
+  describe('after a delete, with no plan', () => {
+    it('empties the watch once and drops the mark', async () => {
+      localStorage.setItem(CLEAR_KEY, '1');
+      renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+      expect(plugin.replaceAll).toHaveBeenCalledExactlyOnceWith({ workouts: [] });
+    });
+
+    it('keeps the mark when it fails and tries again on return', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      localStorage.setItem(CLEAR_KEY, '1');
+      plugin.replaceAll.mockRejectedValueOnce(new Error('watch unreachable'));
+      const { result } = renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+      expect(localStorage.getItem(CLEAR_KEY)).toBe('1');
+      expect(result.current.clearFailed).toBe(false);
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the watch alone without a mark', async () => {
+      renderHook(() => useWatchSync(undefined, NONE, NONE, false, 'km'));
+      await waitFor(() => expect(plugin.status).toHaveBeenCalled());
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+    });
+  });
+
+  it('with a plan and the watch on, a mark never sends an empty schedule', async () => {
+    localStorage.setItem(CLEAR_KEY, '1');
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    expect(emptyCalls()).toHaveLength(0);
+  });
 });

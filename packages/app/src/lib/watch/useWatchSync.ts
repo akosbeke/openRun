@@ -137,7 +137,9 @@ export function useWatchSync(
   );
 
   const check = useCallback(() => {
-    if (native && isWatchOff() && readWriteStorage.getItem(CLEAR_KEY) !== null) {
+    // Without a plan the watch is not filled, so a mark left by a delete is acted on too
+    const noPlan = latest.current.plans === undefined;
+    if (native && (isWatchOff() || noPlan) && readWriteStorage.getItem(CLEAR_KEY) !== null) {
       void clearWatch();
     }
     if (native && !isWatchOff()) {

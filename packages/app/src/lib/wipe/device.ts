@@ -22,6 +22,21 @@ async function ignoreMissing(task: Promise<unknown>): Promise<void> {
   }
 }
 
+const CLEAR_LIMIT_MS = 10_000;
+
+// The reason the watch could not be emptied, or undefined when it is empty or has nothing to empty
+async function emptyWatch(): Promise<string | undefined> {
+  try {
+    const { supported, authorization } = await WatchScheduler.status();
+    if (!supported || authorization === 'notDetermined') return undefined;
+    if (authorization !== 'authorized') return authorization;
+    await WatchScheduler.replaceAll({ workouts: [] });
+    return undefined;
+  } catch (e) {
+    return errorName(e);
+  }
+}
+
 export function capacitorWipeDevice(): WipeDevice {
   return {
     async marked() {
@@ -52,17 +67,16 @@ export function capacitorWipeDevice(): WipeDevice {
       }
     },
     async clearWatch() {
-      try {
-        const { supported, authorization } = await WatchScheduler.status();
-        if (!supported || authorization === 'notDetermined') return true;
-        if (authorization === 'authorized') {
-          await WatchScheduler.replaceAll({ workouts: [] });
-          return true;
-        }
-        console.error(`Could not empty the watch: ${authorization}`);
-      } catch (e) {
-        console.error(`Could not empty the watch: ${errorName(e)}`);
-      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // Runs before the first render, so a call that never answers must not block the launch
+      const expired = new Promise<string>((resolve) => {
+        timer = setTimeout(resolve, CLEAR_LIMIT_MS, 'timeout');
+      });
+      const failure = await Promise.race([emptyWatch(), expired]).finally(() =>
+        clearTimeout(timer),
+      );
+      if (failure === undefined) return true;
+      console.error(`Could not empty the watch: ${failure}`);
       return false;
     },
     clearWatchLater: () => capacitorBackend().write(fileName(CLEAR_KEY), '1'),
