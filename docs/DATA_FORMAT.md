@@ -10,10 +10,11 @@ without openRun:
 
 `YYYY-MM-DD` is the local date of the export, for example `openrun-2026-12-16.json`.
 
-This page describes both. A complete example is in
+This page describes both. An example is in
 [`packages/app/src/lib/export/example-export.json`](../packages/app/src/lib/export/example-export.json).
-It holds invented data. Its one outdoor run has a track cut to 12 points to keep the file short, so
-its distance is larger than its track shows. The example is reformatted for reading, so its runs
+It holds invented data, with most optional fields filled in (not `racePlanId`, which needs a recovery
+plan). Its one outdoor run has a track cut to 12 points to keep the file short, so its distance and
+`bests` don't match its track. The example is reformatted for reading, so its runs
 span several lines; in a real file each run is on one line.
 
 ## Versions
@@ -28,8 +29,9 @@ The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
 ## Conventions
 
 - Units are metric and named in the field: `distanceM` is metres, `movingS` is seconds, `kph` is
-  kilometres per hour. Paces are seconds per kilometre. The unit setting (`km` or `mi`) only changes
-  how the app shows values. Stored values stay metric.
+  kilometres per hour. Paces are seconds per kilometre. The unit setting (`km` or `mi`) changes
+  how the app shows values and the unit new plans are built in, such as whole miles for a run.
+  Stored values stay metric.
 - Dates are ISO: `2026-12-15` for a day, `2026-12-15T07:00:00.000Z` for an instant (UTC).
 - A field marked optional is left out when it has no value. It is never `null`, with the two
   exceptions marked below (`settings.unit` and `training`).
@@ -41,18 +43,18 @@ The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
 
 The fields come in this order.
 
-| Field        | Meaning                                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`     | Always `"openrun-export"`.                                                                                                                   |
-| `version`    | Format version, a whole number.                                                                                                              |
-| `exportedAt` | When the file was written, as an instant.                                                                                                    |
-| `appVersion` | The openRun version that wrote it.                                                                                                           |
-| `settings`   | The runner's settings.                                                                                                                       |
-| `training`   | The current plan, its history and what follows it. `null` when no plan is stored, or when it could not be read (`missing` then says `plan`). |
-| `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                  |
-| `fitness`    | The fitness (VDOT) history, oldest first.                                                                                                    |
-| `runs`       | Every stored run, newest first, each with its `track`.                                                                                       |
-| `missing`    | What could not be read and is not in the file. Empty for a complete export.                                                                  |
+| Field        | Meaning                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`     | Always `"openrun-export"`.                                                                                                                                                                                                                        |
+| `version`    | Format version, a whole number.                                                                                                                                                                                                                   |
+| `exportedAt` | When the file was written, as an instant.                                                                                                                                                                                                         |
+| `appVersion` | The openRun version that wrote it.                                                                                                                                                                                                                |
+| `settings`   | The runner's settings.                                                                                                                                                                                                                            |
+| `training`   | The current plan, its history and what follows it. `null` when no plan is stored, when it could not be read (`missing` then says `plan`), or when stored files failed to load (`missing` then says `storedFiles`, so don't read it as "no plan"). |
+| `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                                                                                                                       |
+| `fitness`    | The fitness (VDOT) history, oldest first.                                                                                                                                                                                                         |
+| `runs`       | Every stored run, newest first, each with its `track`.                                                                                                                                                                                            |
+| `missing`    | What could not be read and is not in the file. Empty for a complete export.                                                                                                                                                                       |
 
 `missing` is last because lost tracks are only found while the runs are written.
 
@@ -166,29 +168,39 @@ rest and lists the gap here. Each entry has a `kind` and sometimes `id` and `cou
 of a past plan or a run. `history`, `log` and `raceResult` entries have an `id` when they concern a
 past plan, and none when they concern the current or next plan.
 
-| `kind`        | `id`     | `count` | Meaning                                                                                           |
-| ------------- | -------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `storedFiles` |          |         | The device's stored files could not all be read. Anything below may be incomplete.                |
-| `plan`        |          |         | The current plan could not be read. `training` is `null`.                                         |
-| `nextPlan`    |          |         | The plan that follows could not be read. `training.next` is left out.                             |
-| `linedUp`     |          |         | The lined-up request could not be read. `training.linedUp` is left out.                           |
-| `raceResult`  | optional |         | A stored race result could not be read and is left out.                                           |
-| `history`     | optional | yes     | That many undoable changes could not be read and are left out.                                    |
-| `log`         | optional | yes     | That many `log` entries (session records) could not be read and are left out.                     |
-| `pastPlans`   |          |         | The list of past plans could not be read. `pastPlans` is empty.                                   |
-| `pastPlan`    | yes      |         | This past plan could not be read and is left out.                                                 |
-| `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                        |
-| `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                          |
-| `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                              |
-| `run`         |          | yes     | That many runs could not be read and are left out.                                                |
-| `track`       | yes      |         | The track of this run is missing, damaged or unreadable. The run is in the file with `track: []`. |
+| `kind`        | `id`     | `count` | Meaning                                                                                                                                          |
+| ------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storedFiles` |          |         | The device's stored files could not all be read. Anything in the file may be incomplete, and `training` may be `null` although a plan is stored. |
+| `plan`        |          |         | The current plan could not be read. `training` is `null`.                                                                                        |
+| `nextPlan`    |          |         | The plan that follows could not be read. `training.next` is left out.                                                                            |
+| `linedUp`     |          |         | The lined-up request could not be read. `training.linedUp` is left out.                                                                          |
+| `raceResult`  | optional |         | A stored race result could not be read and is left out.                                                                                          |
+| `racePlanId`  |          |         | The id of the race plan before this recovery could not be read. `training.racePlanId` is left out.                                               |
+| `history`     | optional | yes     | That many undoable changes could not be read and are left out.                                                                                   |
+| `log`         | optional | yes     | That many `log` entries (session records) could not be read and are left out.                                                                    |
+| `pastPlans`   |          |         | The list of past plans could not be read. `pastPlans` is empty.                                                                                  |
+| `pastPlan`    | yes      |         | This past plan could not be read and is left out.                                                                                                |
+| `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                                                                       |
+| `unit`        |          |         | The unit setting could not be read. `settings.unit` is `null`.                                                                                   |
+| `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
+| `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
+| `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
+| `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
+| `track`       | yes      |         | The track of this run is missing, damaged or unreadable. The run is in the file with `track: []`.                                                |
 
 ## Not in the file
 
 These belong to one device or are working state, so they are left out: the unfinished plan setup
 (draft), the schedule of workouts on the Apple Watch and the record of what was sent, whether the
-Watch connection is on, the progress of importing and backfilling runs from Health, copies kept of
-data that was rejected as unreadable, and which planned runs are set to the treadmill.
+Watch connection is on, the progress of importing and backfilling runs from Health, and which planned
+runs are set to the treadmill.
+
+Also left out:
+
+- Why a next plan couldn't be built, or an open-ended plan couldn't be extended. openRun works it out
+  again.
+- The raw copies openRun keeps of data it couldn't read.
+- A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
 
 ## Runs CSV
 
@@ -197,12 +209,14 @@ spreadsheet and holds no tracks.
 
 - UTF-8 **with a byte-order mark**, so Excel reads accents correctly. In Python open it with
   `encoding="utf-8-sig"`, or the first column is called `\ufeffid`.
-- Comma-separated, lines end with CRLF (`\r\n`). A cell with a comma, a quote or a line break is
-  in double quotes, with inner quotes doubled.
+- Comma-separated, lines end with CRLF (`\r\n`). A cell with a comma, a semicolon, a quote or a line
+  break is in double quotes, with inner quotes doubled.
 - A cell is empty when the value is unknown.
-- A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
-  apostrophe. App names come from other apps; the apostrophe stops a spreadsheet from running them
-  as a formula.
+- In a text cell, `=`, `+`, `-` or `@` gets an apostrophe before it when it is at the start or after a
+  `;`, also with spaces in between: `X;=1+1` becomes `X;'=1+1`. A text cell that starts with a tab or
+  a carriage return gets a leading apostrophe. App names come from other apps; the apostrophe stops a
+  spreadsheet from running them as a formula, also one that splits cells at `;`, such as a German
+  Excel.
 
 | Column              | Meaning                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------- |
@@ -214,7 +228,7 @@ spreadsheet and holds no tracks.
 | `distance_m`        | Metres.                                                                             |
 | `moving_s`          | Moving seconds.                                                                     |
 | `elapsed_s`         | Elapsed seconds.                                                                    |
-| `avg_pace_s_per_km` | Average pace in whole seconds per kilometre.                                        |
+| `avg_pace_s_per_km` | Average pace in whole seconds per kilometre. Empty for a run under 10 m.            |
 | `avg_hr`            | Average heart rate in bpm, from the track.                                          |
 | `max_hr`            | Highest heart rate in bpm, from the track.                                          |
 | `effort`            | The effort typed in the log linked to the run, otherwise the Watch rating. 1 to 10. |
@@ -266,6 +280,6 @@ for (const [monday, metres] of [...weeks].sort()) {
 With the example file, both print:
 
 ```
-2026-12-07 3.0 km
-2026-12-14 4.1 km
+2026-11-23 4.8 km
+2026-12-07 4.1 km
 ```
