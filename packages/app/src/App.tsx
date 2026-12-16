@@ -626,7 +626,7 @@ export function App() {
     if (record?.planned === undefined) return;
     let withSpeeds: RunSummary;
     try {
-      withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill'));
+      withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill', log.repUnit));
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       console.warn(`Keeping the run ${record.id} without the typed speeds: ${e.message}`);

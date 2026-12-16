@@ -6,9 +6,17 @@ import {
   logFor,
   logSession,
   pacedReps,
+  stepSpeed,
 } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, SessionLog, SkipReason } from '@openrun/engine';
-import { formatDate, formatStepGoal } from '../lib/format';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  RunSession,
+  SessionLog,
+  SkipReason,
+} from '@openrun/engine';
+import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/format';
 import { invalidMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
@@ -35,18 +43,21 @@ const REASONS: { reason: SkipReason; label: string }[] = [
 
 const EFFORTS = Array.from({ length: 10 }, (_, i) => i + 1);
 
-const MIN_KPH = 3;
-const MAX_KPH = 25;
-
-// Steps in tenths so repeated presses never drift off the 0.1 grid
-const step = (kph: number, tenths: number) =>
-  Math.min(MAX_KPH * 10, Math.max(MIN_KPH * 10, Math.round(kph * 10) + tenths)) / 10;
-
-function delta(kph: number, planned: number): string | undefined {
-  const tenths = Math.round(kph * 10) - Math.round(planned * 10);
-  if (tenths === 0) return undefined;
-  return `${tenths > 0 ? '+' : '−'}${(Math.abs(tenths) / 10).toFixed(1)}`;
+// Between the speeds as shown, so it always matches them
+function delta(kph: number, planned: number, unit: DistanceUnit): string | undefined {
+  const change = Number(speedNumber(kph, unit)) - Number(speedNumber(planned, unit));
+  const size = Math.abs(change).toFixed(1);
+  if (size === '0.0') return undefined;
+  return `${change > 0 ? '+' : '−'}${size}`;
 }
+
+// Rep speeds with the unit they were typed in, as a log stores them
+type Speeds = Pick<SessionLog, 'repUnit'> & { readonly repKph: readonly number[] };
+
+const speedsIn = (repKph: readonly number[], unit: DistanceUnit): Speeds => ({
+  repKph,
+  ...(unit === 'mi' && { repUnit: unit }),
+});
 
 const FIELD_MESSAGES: Record<string, string> = {
   'entry.skipReason': 'Pick a reason for skipping.',
@@ -67,22 +78,27 @@ export const LogSheet: FC<{
   const unit = useUnit();
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
-  const reps = pacedReps(run, 'km');
+  const reps = pacedReps(run, unit);
   const [status, setStatus] = useState(saved?.status ?? 'done');
   const [where, setWhere] = useState<Where>(saved?.where ?? initialWhere);
   const [effort, setEffort] = useState(saved?.effort ?? initialEffort);
   const [skipReason, setSkipReason] = useState(saved?.skipReason);
-  const [repKph, setRepKph] = useState<number[]>(
-    saved?.repKph ? [...saved.repKph] : reps.map((r) => r.plannedKph),
+  const [speeds, setSpeeds] = useState<Speeds>(() =>
+    saved?.repKph
+      ? { repKph: saved.repKph, ...(saved.repUnit !== undefined && { repUnit: saved.repUnit }) }
+      : speedsIn(
+          reps.map((r) => r.plannedKph),
+          unit,
+        ),
   );
   const [error, setError] = useState<string>();
   const showReps = status === 'done' && where === 'treadmill' && countsForPaceCheck(run);
 
   // Stepper speeds only count on the treadmill; speeds recorded outdoors stay if the saved log was outdoors too
-  const keptRepKph = showReps
-    ? repKph
-    : where === 'outdoors' && saved?.where === 'outdoors'
-      ? saved.repKph
+  const keptSpeeds = showReps
+    ? speeds
+    : where === 'outdoors' && saved?.where === 'outdoors' && saved.repKph
+      ? { repKph: saved.repKph }
       : undefined;
 
   const edit = (apply: () => void) => {
@@ -100,7 +116,7 @@ export const LogSheet: FC<{
             status,
             where,
             ...(effort !== undefined && { effort }),
-            ...(keptRepKph && { repKph: keptRepKph }),
+            ...keptSpeeds,
             ...(linkedRunId !== undefined && { runId: linkedRunId }),
           };
     try {
@@ -147,11 +163,19 @@ export const LogSheet: FC<{
         {showReps && (
           <ul className="log-reps">
             {reps.map((rep, i) => {
-              const kph = repKph[i];
+              const kph = speeds.repKph[i];
               if (kph === undefined) throw new Error(`No speed for rep ${i + 1}`);
-              const change = delta(kph, rep.plannedKph);
+              const change = delta(kph, rep.plannedKph, unit);
+              // Every rep moves to the app unit's grid, as a log has one unit for its speeds
               const set = (tenths: number) =>
-                edit(() => setRepKph(repKph.map((v, j) => (j === i ? step(v, tenths) : v))));
+                edit(() =>
+                  setSpeeds(
+                    speedsIn(
+                      speeds.repKph.map((v, j) => stepSpeed(v, j === i ? tenths : 0, unit)),
+                      unit,
+                    ),
+                  ),
+                );
               return (
                 <li key={i} className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
                   <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
@@ -163,7 +187,9 @@ export const LogSheet: FC<{
                   >
                     –
                   </button>
-                  <span className="log-rep-speed">{kph.toFixed(1)} km/h</span>
+                  <span className="log-rep-speed">
+                    {speedNumber(kph, unit)} {speedUnit(unit)}
+                  </span>
                   <button
                     type="button"
                     className="log-step"

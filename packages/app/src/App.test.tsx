@@ -1895,6 +1895,38 @@ describe('App run screen', () => {
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
   });
 
+  it('writes the unit of speeds typed in mph into the run’s snapshot', async () => {
+    const repKph = pacedReps(cruise(), 'mi').map((r) => r.plannedKph);
+    const plan = logSession(
+      fixturePlans.benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'treadmill',
+        effort: 6,
+        repKph,
+        repUnit: 'mi',
+        runId: 'w1',
+      },
+      '2026-12-11',
+    );
+    saveChain(writeStorage, newChainState(plan));
+    storeRun(record(true));
+    window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(storedRun()?.planned).toMatchObject({
+        where: 'treadmill',
+        reps: repKph.map((kph) => ({ kph })),
+        repUnit: 'mi',
+      }),
+    );
+  });
+
   it('leaves a run without a snapshot alone when its speeds are saved', async () => {
     storeFixture('benchmark');
     storeRun(record(false));

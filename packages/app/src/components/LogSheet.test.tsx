@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { logFor, logSession, pacedReps } from '@openrun/engine';
-import type { Plan, RunSession } from '@openrun/engine';
+import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { renderInMiles } from '../test/miles';
@@ -437,17 +437,120 @@ describe('LogSheet', () => {
     expect(plan && logFor(plan, CRUISE)).not.toHaveProperty('runId');
   });
 
-  it('names the reps in miles', () => {
-    renderInMiles(
-      <LogSheet
-        plan={benchmark}
-        run={run(CRUISE)}
-        today={TODAY}
-        initialWhere="treadmill"
-        onSave={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getAllByText('1000 m')).toHaveLength(3);
+  describe('in miles', () => {
+    const MPH = 1.609344;
+    const planned = pacedReps(run(CRUISE), 'mi').map((r) => r.plannedKph);
+    const inKm = [11.0, 11.2, 11.4];
+    const inMph = [6.8, 7.0, 7.1].map((mph) => mph * MPH);
+    const treadmill: SessionLog = {
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'treadmill',
+      effort: 6,
+    };
+
+    const openIn = (unit: DistanceUnit, entry?: SessionLog) => {
+      const onSave = vi.fn<(plan: Plan) => void>();
+      (unit === 'mi' ? renderInMiles : render)(
+        <LogSheet
+          plan={entry ? logSession(benchmark, entry, TODAY) : benchmark}
+          run={run(CRUISE)}
+          today={TODAY}
+          initialWhere="treadmill"
+          onSave={onSave}
+          onClose={vi.fn()}
+        />,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Log run' });
+      const press = (rep: number, name: 'Faster' | 'Slower') => {
+        const row = rows(dialog)[rep];
+        if (!row) throw new Error('expected a rep row');
+        fireEvent.click(within(row).getByRole('button', { name }));
+      };
+      const savedLog = () => {
+        save(dialog);
+        const [plan] = onSave.mock.calls[0] ?? [];
+        if (!plan) throw new Error('expected a saved plan');
+        return logFor(plan, CRUISE);
+      };
+      const speeds = () =>
+        rows(dialog).map((r) => r.querySelector('.log-rep-speed')?.textContent ?? '');
+      const deltas = () =>
+        rows(dialog).map((r) => r.querySelector('.log-rep-delta')?.textContent ?? '');
+      return { dialog, press, savedLog, speeds, deltas };
+    };
+
+    it('names the reps in metres', () => {
+      openIn('mi');
+      expect(screen.getAllByText('1000 m')).toHaveLength(3);
+    });
+
+    it('starts at the planned speed in mph, steps by 0.1 mph and saves the unit', () => {
+      const { dialog, press, savedLog, speeds, deltas } = openIn('mi');
+      expect(speeds()).toEqual(['7.1 mph', '7.1 mph', '7.1 mph']);
+      expect(deltas()).toEqual(['', '', '']);
+      press(0, 'Faster');
+      expect(speeds()).toEqual(['7.2 mph', '7.1 mph', '7.1 mph']);
+      expect(deltas()).toEqual(['+0.1', '', '']);
+      pickEffort(dialog, 6);
+      const log = savedLog();
+      expect(log).toEqual({ ...treadmill, repKph: log?.repKph, repUnit: 'mi' });
+      expect(log?.repKph?.[0]).toBeCloseTo((planned[0] ?? 0) + 0.1 * MPH, 9);
+      expect(log?.repKph?.slice(1)).toEqual(planned.slice(1));
+    });
+
+    it('saves speeds left at the plan with their unit', () => {
+      const { dialog, savedLog } = openIn('mi');
+      pickEffort(dialog, 6);
+      expect(savedLog()).toEqual({ ...treadmill, repKph: planned, repUnit: 'mi' });
+    });
+
+    it('shows a log typed in mph in km/h and keeps it as stored when no speed changes', () => {
+      const entry: SessionLog = { ...treadmill, repKph: inMph, repUnit: 'mi' };
+      const { dialog, savedLog, speeds, deltas } = openIn('km', entry);
+      expect(speeds()).toEqual(['10.9 km/h', '11.3 km/h', '11.4 km/h']);
+      expect(deltas()).toEqual(['−0.5', '−0.1', '']);
+      pickEffort(dialog, 7);
+      expect(savedLog()).toEqual({ ...entry, effort: 7 });
+    });
+
+    it('moves every rep of a log typed in mph to km/h on the first press', () => {
+      const { press, savedLog, speeds } = openIn('km', {
+        ...treadmill,
+        repKph: inMph,
+        repUnit: 'mi',
+      });
+      press(0, 'Faster');
+      expect(speeds()).toEqual(['11.0 km/h', '11.3 km/h', '11.4 km/h']);
+      expect(savedLog()).toEqual({ ...treadmill, repKph: [11.0, 11.3, 11.4] });
+    });
+
+    it('shows a log typed in km/h in mph and keeps it as stored when no speed changes', () => {
+      const entry: SessionLog = { ...treadmill, repKph: inKm };
+      const { savedLog, speeds, deltas } = openIn('mi', entry);
+      expect(speeds()).toEqual(['6.8 mph', '7.0 mph', '7.1 mph']);
+      expect(deltas()).toEqual(['−0.3', '−0.1', '']);
+      expect(savedLog()).toEqual(entry);
+    });
+
+    it('moves every rep of a log typed in km/h to mph on the first press', () => {
+      const { press, savedLog } = openIn('mi', { ...treadmill, repKph: inKm });
+      press(2, 'Slower');
+      const log = savedLog();
+      expect(log?.repUnit).toBe('mi');
+      expect(log?.repKph?.map((kph) => Number((kph / MPH).toFixed(6)))).toEqual([6.8, 7.0, 7.0]);
+    });
+
+    it('drops the speeds and their unit when the place changes to outdoors', () => {
+      const { dialog, press, savedLog } = openIn('mi', {
+        ...treadmill,
+        repKph: inMph,
+        repUnit: 'mi',
+      });
+      press(0, 'Faster');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Outdoors' }));
+      expect(savedLog()).toEqual({ ...treadmill, where: 'outdoors' });
+    });
   });
 });
