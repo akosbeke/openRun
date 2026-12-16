@@ -155,6 +155,9 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
 
 ## 5. Screens
 
+Distances, paces and speeds follow the runner's unit: km, /km and km/h, or mi, /mi and mph. The
+examples below are in km. Race names (5K, 10K) and short track reps (800 m) read the same in both.
+
 ### Today
 - **Header:** the date in small caps and a week strip that collapses on scroll.
 - **Headline sentence** in Display type: "Tempo, 8 km." Under it, in body text: "Building your
@@ -193,7 +196,7 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
 
 ### Workout detail
 - **Hero:** shape, headline, then stat blocks.
-- **Outdoor / Treadmill switch:** paces become km/h, and rests become "walk 90 s".
+- **Outdoor / Treadmill switch:** paces become km/h or mph, and rests become "walk 90 s".
 - **Steps:**
   - Grouped as Warm-up / Main / Cool-down, with each step's pace or speed in mono.
   - Repeats are drawn as a bracket with "3×".
@@ -225,7 +228,7 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
 - **Plan vs actual:** the planned shape as a faint background with the actual pace line drawn
   over it. Each rep shows ✓ in range / fast / slow. This replaces lap bars and is the core
   "did I do it" view.
-- **Splits table:** km, pace, ± vs previous, heart rate. Mono columns, no coloured bars.
+- **Splits table:** km or mile, pace, ± vs previous, heart rate. Mono columns, no coloured bars.
 - **Charts:** pace (pace/speed switch), heart rate, elevation. Each is thin-lined and shares one
   x-axis, so scrubbing one moves the cursor on all three.
 - **HR zones:** one stacked horizontal bar, with a minutes list under it.
@@ -251,10 +254,17 @@ Four tabs at the bottom: **Today · Plan · Activity · Coach**.
   - The plan timeline preview with phases and volume.
   - A "Built from" list of sentences, each tappable to edit.
   - "Create plan".
+- **Units (km or miles)** sit under the plan kinds in the first setup only, preselected from the
+  phone's region.
 - **Second plan:** a single summary screen with your previous answers prefilled.
 
 ### Settings
 - **Profile:** units, max HR and zones, birthday.
+  - **Units:** km or miles. Labels change at once; the plan changes only after a preview.
+  - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
+    too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
+  - While the plan is in the other unit, a row under Units reads "Your plan is still in km ·
+    Change" and opens the same sheet.
 - **Watch & Health:** HealthKit permissions, WorkoutKit status, how far ahead to schedule.
 - **Workout defaults:** pace targets on easy runs, open warm-up, track mode.
 - **Reminders** and their time.

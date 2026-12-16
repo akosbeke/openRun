@@ -28,17 +28,17 @@ product and its own look. No points, no shop, no marketing.
 | Plan setup | See "Plan setup (onboarding)" | |
 | Plan engine | Daniels VDOT pace zones, phases (base/build/peak/taper), 3:1 build/cutback, quality sessions alternating 2/1 per week, a time trial in a cutback week to recalibrate, easy pace as a ceiling only, ±10 s windows on hard steps, a session library with purposes | Pure, unit-tested, shared by phone and server. Benchmark: `docs/BENCHMARK_PLAN.md` |
 | Workout types | Easy, recovery, long, long with fast finish, tempo, threshold, intervals, hills, strides, fartlek, race, time trial | |
-| Workout detail | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h)** toggle; "why this session"; private notes | The treadmill toggle is a nice touch |
+| Workout detail | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h or mph)** toggle; "why this session"; private notes | The treadmill toggle is a nice touch |
 | Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses) | Runna's "add route", music button and phone "Start workout" are left out for now |
 | Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
 | Adapt | B-race, holiday, "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
 | Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |
-| Activity detail | Summary, laps vs target, km splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit |
+| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit |
 | Progress | Volume over W/M/Y/All, PRs, estimated race times, all-time totals | |
 | Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
-| Settings | Units, theme, haptics, reminder time, data export | Only what's needed |
+| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
 | Calendar feed | ICS subscription for your calendar | |
 
