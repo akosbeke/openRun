@@ -74,4 +74,25 @@ describe('BaseStep', () => {
     expect(ceiling()).toBe('150');
     expect(draft().base).toEqual(base);
   });
+
+  // Ceilings the engine sets: after a race any whole km, after a level 1 run/walk plan 8 km
+  it.each([
+    [37, 42],
+    [8, 13],
+  ])('shows a stored ceiling of %i km as it is and steps up to %i', (km, next) => {
+    const { draft } = renderStep('base', { kind: 'base', base: { ceilingKm: km } });
+    expect(ceiling()).toBe(String(km));
+    expect(isDisabled(screen.getByRole('button', { name: 'Lower ceiling' }))).toBe(km <= 10);
+    press('Higher ceiling');
+    expect(ceiling()).toBe(String(next));
+    expect(draft().base?.ceilingKm).toBe(next);
+  });
+
+  it('shows a ceiling set in miles to the nearest 5 km', () => {
+    const base = { ceilingKm: 30 * 1.609344 };
+    const { draft } = renderStep('base', { kind: 'base', base });
+    expect(ceiling()).toBe('50');
+    press('Higher ceiling');
+    expect(draft().base?.ceilingKm).toBe(55);
+  });
 });

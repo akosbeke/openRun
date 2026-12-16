@@ -28,8 +28,12 @@ export const BaseStep: FC<StepProps> = ({ draft, update }) => {
   const base = draft.base ?? {};
   // The shown ceiling is saved with the length, so leaving the stepper alone still answers it
   const ceilingKm = base.ceilingKm ?? toKm(start, unit);
-  // A ceiling set in the other unit falls between steps, and 95 miles is above the most km
-  const shown = Math.min(max, Math.round(fromKm(ceilingKm, unit) / CEILING_STEP) * CEILING_STEP);
+  // Whole km show as stored: the engine sets ceilings between steps. Others round to a step, at
+  // most the highest, as 95 miles is above the most km
+  const asStored = unit === 'km' && Number.isInteger(ceilingKm);
+  const shown = asStored
+    ? ceilingKm
+    : Math.min(max, Math.round(fromKm(ceilingKm, unit) / CEILING_STEP) * CEILING_STEP);
 
   return (
     <div className="setup-fields">
