@@ -1,4 +1,10 @@
-import { EngineError, InvalidRequestError, generatePlan } from '@openrun/engine';
+import {
+  EngineError,
+  InvalidRequestError,
+  generatePlan,
+  validateRequest,
+  withUnit,
+} from '@openrun/engine';
 import type { Distance, DistanceUnit, Plan, PlanRequest } from '@openrun/engine';
 import { formatDate, formatDistance } from './format';
 
@@ -55,15 +61,16 @@ export const FIXTURES: readonly { id: FixtureId; request: PlanRequest }[] = IDS.
   return { id, request: file as PlanRequest };
 });
 
-export function generateFromJson(json: string): Generated {
-  let request: PlanRequest;
+export function generateFromJson(json: string, unit: DistanceUnit): Generated {
+  let parsed: PlanRequest;
   try {
-    request = JSON.parse(json) as PlanRequest;
+    parsed = JSON.parse(json) as PlanRequest;
   } catch (e) {
     if (e instanceof SyntaxError) return { ok: false, message: `Not valid JSON: ${e.message}` };
     throw e;
   }
   try {
+    const request = withUnit(validateRequest(parsed), unit);
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {

@@ -1,12 +1,7 @@
 import type { FC } from 'react';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { IsoDate } from '@openrun/engine';
 import { nextMonday } from '../lib/dates';
 import { formatDate } from '../lib/format';
-
-export const mondaysFrom = (plan: Plan, today: IsoDate): IsoDate[] =>
-  plan.weeks
-    .map((w) => w.startDate)
-    .filter((date) => date >= today && formatDate(date, 'weekday') === 'Mon');
 
 const startLabel = (date: IsoDate, today: IsoDate) => {
   const label = `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;

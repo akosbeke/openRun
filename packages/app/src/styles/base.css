@@ -1802,7 +1802,7 @@ td.records-none {
   color: var(--ink-2);
 }
 
-.settings .segmented label {
+.segmented label {
   position: relative;
   display: flex;
   align-items: center;
@@ -1813,18 +1813,18 @@ td.records-none {
   cursor: pointer;
 }
 
-.settings .segmented input {
+.segmented input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.settings .segmented label:has(input:checked) {
+.segmented label:has(input:checked) {
   color: var(--paper);
   background: var(--ink);
 }
 
-.settings .segmented label:has(input:focus-visible) {
+.segmented label:has(input:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: -4px;
 }

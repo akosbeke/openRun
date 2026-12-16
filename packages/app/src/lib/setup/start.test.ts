@@ -162,6 +162,16 @@ describe('startOptions error messages', () => {
     expect(message('mi')).toMatchObject({ message: 'Weekly volume must be at most 186 mi.' });
   });
 
+  it('builds each option in the app unit, as the plan will be', () => {
+    const units: (string | undefined)[] = [];
+    engine.fail = (r) => {
+      units.push(r.unit);
+      return undefined;
+    };
+    startOptions(base, '2026-12-10', 'mi');
+    expect(units).toEqual(['mi', 'mi', 'mi']);
+  });
+
   it('shows the earliest sensible start as unavailable when the engine rejects it too', () => {
     const d = { ...base, race: { ...base.race, date: '2028-01-01' } } as SetupDraft;
     const suggested = startOptions(d, '2026-12-10', 'km')[3]?.date;

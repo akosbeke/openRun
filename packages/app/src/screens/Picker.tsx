@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { PlanRequest } from '@openrun/engine';
+import { withUnit } from '@openrun/engine';
+import type { DistanceUnit, PlanRequest } from '@openrun/engine';
 import { FIXTURES, describeRequest, generateFromJson } from '../lib/planSource';
 import type { FixtureId, Generated, Loaded } from '../lib/planSource';
 import { useUnit } from '../lib/unit';
@@ -16,17 +17,18 @@ const NAMES: Record<FixtureId, string> = {
   recoveryAfterMarathon: 'Recovery after a marathon',
 };
 
-// Stored plans hold the engine's copy of the request, whose keys come in another order
-const sortedJson = (v: unknown) =>
-  JSON.stringify(v, (_key, x: unknown) =>
+// Stored plans hold the engine's copy of the request, whose keys come in another order. The unit
+// is the runner's, not the fixture's
+const sortedJson = (request: PlanRequest) =>
+  JSON.stringify(withUnit(request, 'km'), (_key, x: unknown) =>
     typeof x === 'object' && x !== null && !Array.isArray(x)
       ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
       : x,
   );
 
-function generate(json: string): Generated {
+function generate(json: string, unit: DistanceUnit): Generated {
   try {
-    return generateFromJson(json);
+    return generateFromJson(json, unit);
   } catch (e) {
     console.error(e);
     return { ok: false, message: `Engine error: ${e instanceof Error ? e.message : String(e)}` };
@@ -42,7 +44,7 @@ export const Picker: FC<{
   const [error, setError] = useState<string | null>(null);
 
   const submit = (json: string) => {
-    const g = generate(json);
+    const g = generate(json, unit);
     if (g.ok) {
       setError(null);
       onSelect({ request: g.request, plan: g.plan });

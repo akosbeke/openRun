@@ -81,7 +81,7 @@ import {
   trackStore,
   writeStorage,
 } from './lib/storage';
-import { UnitContext } from './lib/unit';
+import { UnitContext, deviceUnit, loadUnit, saveUnit } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
@@ -112,8 +112,6 @@ const LOG_UNSAVED_NOTICE =
   "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
 const RESULT_UNARCHIVED_NOTICE =
   "Your result is saved on your plan but couldn't be added to Past plans.";
-// No control changes it yet
-const UNIT: DistanceUnit = 'km';
 // The plan id of the follower in a past workout route
 const NEXT = 'next';
 
@@ -188,26 +186,31 @@ const ARCHIVE_FAILED_NOTICE =
 
 // A plan the engine rejects still names its request, so setup starts from it unless a draft is in
 // progress. The follower is built again, as a stored one may have been dropped as unreadable
+// unit: undefined when there is neither a stored choice nor a plan, so the region suggests one
 // linedDropped: why a stored lined-up request was dropped, so another follower was built
 function loadInitial(): {
   chain: ChainState | undefined;
   invalid: boolean;
+  unit: DistanceUnit | undefined;
   linedDropped?: string;
 } {
+  const stored = loadUnit(readStorage);
   const loaded = loadPlan(readWriteStorage);
   if (loaded.status === 'ok') {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { status, linedDropped, ...chain } = loaded;
+    const unit = stored ?? 'km';
     return {
-      chain: rebuildNext(chain, UNIT),
+      chain: rebuildNext(chain, unit),
       invalid: false,
+      unit,
       ...(linedDropped !== undefined && { linedDropped }),
     };
   }
   if (loaded.status === 'invalid' && loaded.request && loadDraft(readStorage) === undefined) {
     saveDraft(writeStorage, requestToDraft(loaded.request));
   }
-  return { chain: undefined, invalid: loaded.status === 'invalid' };
+  return { chain: undefined, invalid: loaded.status === 'invalid', unit: stored };
 }
 
 // An archive id is the chain's currentId, which a document of version 1 only keeps once saved, so
@@ -289,6 +292,11 @@ export function App() {
   const healthBirthDate = useHealthBirthDate(
     route.name === 'run' || route.name === 'zones' || route.name === 'settings',
   );
+  const [unit, setUnit] = useState<DistanceUnit>(initial.unit ?? 'km');
+  // True until the runner picks a unit or makes the first plan; the region may still set it
+  const unitUndecided = useRef(initial.unit === undefined);
+  // A unit that is not on disk yet, so the next store writes it
+  const unsavedUnit = useRef<DistanceUnit | undefined>(undefined);
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
   // Read again when the chain changes, as a switch adds an entry
@@ -299,6 +307,14 @@ export function App() {
         : { entries: [], dropped: 0, indexReadable: true },
     [route.name, loadedPlan],
   );
+
+  // Reports whether no unit is left to save
+  const keepUnit = (): boolean => {
+    if (unsavedUnit.current === undefined) return true;
+    if (!saveUnit(writeStorage, unsavedUnit.current)) return false;
+    unsavedUnit.current = undefined;
+    return true;
+  };
 
   // Reports whether the plan was saved; a fitness log that cannot be saved does not hold it back.
   // The log is written only after its plan, so it never names a change the stored plan lacks
@@ -319,7 +335,7 @@ export function App() {
     if (saved && !logStored.current && initialFitness.writable) {
       logStored.current = saveFitnessLog(writeStorage, log);
     }
-    setUnsaved(!saved);
+    setUnsaved(!saved || !keepUnit());
     setLogUnsaved(!initialFitness.writable || !logStored.current);
     setLoadedPlan(chain);
     return saved;
@@ -333,7 +349,18 @@ export function App() {
   // A change to the current plan also rebuilds the plan that follows it
   const change = (f: (current: PlanState) => PlanState): boolean => {
     const chain = currentChain();
-    return store(withCurrent(chain, f(chain.current), UNIT));
+    return store(withCurrent(chain, f(chain.current), unit));
+  };
+
+  // Labels follow at once. The plan that follows is built again; of the current plan only one by
+  // time takes the unit here
+  const chooseUnit = (next: DistanceUnit) => {
+    unitUndecided.current = false;
+    unsavedUnit.current = next;
+    setUnit(next);
+    const chain = latest.current;
+    if (chain === undefined) setUnsaved(!keepUnit());
+    else store(withCurrent(chain, chain.current, next));
   };
 
   // Moves past every plan boundary today has passed
@@ -341,7 +368,7 @@ export function App() {
     const chain = latest.current;
     if (chain === undefined) return;
     const { archive, failed } = archiveAfterSaving(chain);
-    const next = advance(chain, localToday(new Date()), archive, new Date(), UNIT);
+    const next = advance(chain, localToday(new Date()), archive, new Date(), unit);
     setArchiveFailed(failed());
     if (next !== chain) store(next);
   };
@@ -361,9 +388,9 @@ export function App() {
       if (session?.kind !== 'run')
         throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
       const label = `Moved ${session.name} to the day you ran it`;
-      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()), UNIT);
+      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()), unit);
     } else if (plan !== chain.current.plan) {
-      changed = withCurrent(chain, updatePlan(chain.current, plan), UNIT);
+      changed = withCurrent(chain, updatePlan(chain.current, plan), unit);
     }
     return store(next === undefined ? changed : withNext(changed, next));
   };
@@ -436,7 +463,7 @@ export function App() {
     indoor,
     skip,
     historyAccess === undefined ? undefined : historyAccess === 'asked',
-    UNIT,
+    unit,
   );
   const backfill = useBackfill({
     active: historyAccess === 'asked',
@@ -472,6 +499,13 @@ export function App() {
     if (needsSetup) window.location.replace('#/setup/kind');
   }, [needsSetup]);
 
+  useEffect(() => {
+    if (!unitUndecided.current) return;
+    void deviceUnit().then((suggested) => {
+      if (unitUndecided.current) setUnit(suggested);
+    });
+  }, []);
+
   // While runs are imported, the passes advance the chain as they end
   useEffect(() => {
     if (importing) return;
@@ -487,10 +521,12 @@ export function App() {
   const selectRequest = (next: Loaded) => {
     const chain = latest.current;
     if (chain === undefined) {
-      store(rebuildNext(newChainState(next.plan), UNIT));
+      unitUndecided.current = false;
+      unsavedUnit.current = unit;
+      store(rebuildNext(newChainState(next.plan), unit));
     } else {
       const { archive, failed } = archiveAfterSaving(chain);
-      const replaced = replaceCurrent(chain, next.plan, archive, new Date(), UNIT);
+      const replaced = replaceCurrent(chain, next.plan, archive, new Date(), unit);
       setArchiveFailed(failed());
       if (failed()) return;
       store(replaced);
@@ -502,7 +538,7 @@ export function App() {
 
   if (loadedPlan === undefined) {
     return (
-      <UnitContext.Provider value={UNIT}>
+      <UnitContext.Provider value={unit}>
         <main className="shell">
           {route.name === 'plans' && <Picker onSelect={selectRequest} />}
           {route.name === 'setup' && (
@@ -510,6 +546,7 @@ export function App() {
               step={route.step}
               hasPlan={false}
               onCreate={selectRequest}
+              onUnit={chooseUnit}
               notice={initial.invalid ? INVALID_NOTICE : undefined}
             />
           )}
@@ -547,7 +584,7 @@ export function App() {
   const lineUpNext = (next: Loaded): boolean => {
     let chain: ChainState;
     try {
-      chain = lineUp(currentChain(), next.request, localToday(new Date()), UNIT);
+      chain = lineUp(currentChain(), next.request, localToday(new Date()), unit);
     } catch (e) {
       if (!(e instanceof LinedStartError)) throw e;
       // Midnight passed with the preview open. Setup resumes the kept draft without the start that
@@ -569,7 +606,7 @@ export function App() {
   // During the recovery the race plan is archived already, so the result also goes onto its entry
   const saveRaceResult = (result: RaceResult) => {
     const chain = currentChain();
-    const saved = store(setRaceResult(chain, result, localToday(new Date()), UNIT));
+    const saved = store(setRaceResult(chain, result, localToday(new Date()), unit));
     if (chain.current.plan.request.kind !== 'recovery') return;
     const archived =
       chain.raceId !== undefined && setArchivedResult(readWriteStorage, chain.raceId, result);
@@ -648,7 +685,7 @@ export function App() {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
       return next
-        ? { plan: next, title: planName(next.request, UNIT) }
+        ? { plan: next, title: planName(next.request, unit) }
         : 'No plan follows this one yet.';
     }
     const loaded = loadArchived(readStorage, id);
@@ -657,7 +694,7 @@ export function App() {
     const { entry } = loaded;
     return {
       plan: entry.plan,
-      title: planName(entry.plan.request, UNIT),
+      title: planName(entry.plan.request, unit),
       outcome: entry.outcome,
       ...(entry.end !== undefined && { end: entry.end }),
     };
@@ -681,7 +718,7 @@ export function App() {
   };
 
   return (
-    <UnitContext.Provider value={UNIT}>
+    <UnitContext.Provider value={unit}>
       <main className="shell">
         {(unsaved || writeFailed) && (
           <p role="status" className="setup-notice">
@@ -739,7 +776,7 @@ export function App() {
             chain={loadedPlan}
             archive={archive}
             onLineUp={setUpNext}
-            onRemoveLined={() => store(removeLined(currentChain(), UNIT))}
+            onRemoveLined={() => store(removeLined(currentChain(), unit))}
           />
         )}
         {notViewed}
@@ -834,6 +871,11 @@ export function App() {
           <Settings
             date={date}
             native={Capacitor.isNativePlatform()}
+            plan={plan}
+            today={today}
+            propose={propose}
+            unit={unit}
+            onUnit={chooseUnit}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             watch={watch}
             clearFailed={clearFailed}

@@ -197,6 +197,17 @@ describe('PreviewStep', () => {
     expectNoKm();
   });
 
+  it('creates the plan in the app unit', () => {
+    const { onCreate, setUnit } = renderStep('preview', { ...draft, mode: 'first' });
+    fireEvent.click(createButton());
+    expect(onCreate.mock.calls[0]?.[0].plan.request.unit).toBeUndefined();
+    setUnit('mi');
+    fireEvent.click(createButton());
+    const loaded = onCreate.mock.calls[1]?.[0];
+    expect(loaded?.request.unit).toBe('mi');
+    expect(loaded?.plan.request.unit).toBe('mi');
+  });
+
   it('names a race without a name by its distance in miles', () => {
     renderStep('preview', draft, { unit: 'mi' });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');

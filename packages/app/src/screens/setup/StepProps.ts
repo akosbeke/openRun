@@ -1,9 +1,12 @@
+import type { DistanceUnit } from '@openrun/engine';
 import type { SetupDraft } from '../../lib/setup/draft';
 import type { DraftPatch } from './useSetupDraft';
 
 export type StepProps = {
   draft: SetupDraft;
   update: (patch: DraftPatch) => void;
+  // Only in the first setup; a later one uses the app unit
+  onUnit?: ((unit: DistanceUnit) => void) | undefined;
 };
 
 // Sets one answer, or removes it when the value is undefined, so an unset answer has no key

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
+import { fixturePlans, milesPlan } from '../test/plans';
 import { Settings } from './Settings';
 
 type Props = ComponentProps<typeof Settings>;
@@ -9,6 +10,11 @@ const show = (overrides: Partial<Props> = {}) => {
   const props: Props = {
     date: '2026-12-15',
     native: true,
+    plan: fixturePlans.benchmark,
+    today: '2026-12-15',
+    propose: vi.fn(),
+    unit: 'km',
+    onUnit: vi.fn(),
     zones: { maxHr: 198, maxHrFrom: 'age', limitsFrom: 'max', limits: [118, 138, 158, 178] },
     watch: { kind: 'idle' },
     clearFailed: false,
@@ -151,6 +157,31 @@ describe('Settings', () => {
     expect(radio('System').checked).toBe(false);
     fireEvent.click(radio('Dark'));
     expect(props.onTheme).toHaveBeenCalledWith('dark');
+  });
+
+  it('shows Units first under You', () => {
+    show({ unit: 'mi' });
+    const you = screen.getByRole('heading', { name: 'You' }).parentElement as HTMLElement;
+    expect(you.children[1]?.textContent).toBe('Unitskmmiles');
+    const units = within(screen.getByRole('radiogroup', { name: 'Units' }));
+    expect((units.getByRole('radio', { name: 'miles' }) as HTMLInputElement).checked).toBe(true);
+    expect((units.getByRole('radio', { name: 'km' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('picking miles calls onUnit', () => {
+    const props = show();
+    fireEvent.click(screen.getByRole('radio', { name: 'miles' }));
+    expect(props.onUnit).toHaveBeenCalledWith('mi');
+  });
+
+  it('says when the plan is still in the other unit', () => {
+    show({ unit: 'mi' });
+    fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in km · Change' }));
+    screen.getByRole('dialog', { name: 'Plan in miles too?' });
+    cleanup();
+    show({ plan: milesPlan() });
+    fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in miles · Change' }));
+    screen.getByRole('dialog', { name: 'Plan in kilometres too?' });
   });
 
   it('links to the source code', () => {

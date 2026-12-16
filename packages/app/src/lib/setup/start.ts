@@ -4,6 +4,7 @@ import {
   PlanTooLongError,
   PlanTooShortError,
   generatePlan,
+  withUnit,
 } from '@openrun/engine';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { addDays, nextMonday } from '../dates';
@@ -19,15 +20,14 @@ export type StartOption =
   | { label: StartLabel; date: IsoDate; ok: false; message: string };
 
 // Strength and style are asked after this step and do not change the plan length, so their answers are left out
-function weeksFrom(d: SetupDraft, startDate: IsoDate): number {
-  return generatePlan(
-    draftToRequest({
-      ...d,
-      startDate,
-      strength: { mode: 'off' },
-      style: { volume: 'steady', difficulty: 'comfortable' },
-    }),
-  ).weeks.length;
+function weeksFrom(d: SetupDraft, startDate: IsoDate, unit: DistanceUnit): number {
+  const request = draftToRequest({
+    ...d,
+    startDate,
+    strength: { mode: 'off' },
+    style: { volume: 'steady', difficulty: 'comfortable' },
+  });
+  return generatePlan(withUnit(request, unit)).weeks.length;
 }
 
 function failure(e: unknown, unit: DistanceUnit): { message: string; suggested?: IsoDate } {
@@ -59,7 +59,7 @@ export function startOptions(d: SetupDraft, today: IsoDate, unit: DistanceUnit):
   let suggested: IsoDate | undefined;
   const option = (label: StartLabel, date: IsoDate): StartOption => {
     try {
-      return { label, date, ok: true, weeks: weeksFrom(d, date) };
+      return { label, date, ok: true, weeks: weeksFrom(d, date, unit) };
     } catch (e) {
       const f = failure(e, unit);
       suggested ??= f.suggested;

@@ -29,7 +29,7 @@ describe('FIXTURES', () => {
 
   it('generates a plan for every fixture', () => {
     for (const f of FIXTURES) {
-      expect(generateFromJson(JSON.stringify(f.request)).ok, f.id).toBe(true);
+      expect(generateFromJson(JSON.stringify(f.request), 'km').ok, f.id).toBe(true);
     }
   });
 });
@@ -70,20 +70,20 @@ describe('describeRequest', () => {
 
 describe('generateFromJson', () => {
   it('reports invalid JSON', () => {
-    const g = generateFromJson('{');
+    const g = generateFromJson('{', 'km');
     expect(g.ok).toBe(false);
     if (!g.ok) expect(g.message.startsWith('Not valid JSON')).toBe(true);
   });
 
   it('names the field of an unknown key', () => {
     const json = JSON.stringify({ ...fixture('benchmark').request, extra: 1 });
-    const g = generateFromJson(json);
+    const g = generateFromJson(json, 'km');
     expect(g.ok).toBe(false);
     if (!g.ok) expect(g.message).toContain('extra');
   });
 
   it('gives just the message for a top-level error', () => {
-    const g = generateFromJson('null');
+    const g = generateFromJson('null', 'km');
     expect(g).toEqual({ ok: false, message: 'must be an object' });
   });
 
@@ -91,13 +91,29 @@ describe('generateFromJson', () => {
     vi.spyOn(engine, 'generatePlan').mockImplementation(() => {
       throw new SyntaxError('engine bug');
     });
-    expect(() => generateFromJson(JSON.stringify(fixture('benchmark').request))).toThrow(
+    expect(() => generateFromJson(JSON.stringify(fixture('benchmark').request), 'km')).toThrow(
       'engine bug',
     );
   });
 
   it('returns the request and plan on success', () => {
-    const g = generateFromJson(JSON.stringify(fixture('benchmark').request));
+    const g = generateFromJson(JSON.stringify(fixture('benchmark').request), 'km');
     expect(g.ok && g.plan.weeks.length).toBeGreaterThan(0);
+  });
+
+  it('plans in the unit it is given, whatever the request says', () => {
+    const request = fixture('benchmark').request;
+    const unitOf = (r: PlanRequest, unit: 'km' | 'mi') => {
+      const g = generateFromJson(JSON.stringify(r), unit);
+      if (!g.ok) throw new Error(g.message);
+      expect(g.plan.request.unit).toBe(g.request.unit);
+      return g.request.unit;
+    };
+    expect(unitOf(request, 'mi')).toBe('mi');
+    expect(unitOf({ ...request, unit: 'mi' }, 'km')).toBeUndefined();
+  });
+
+  it('gives just the message for a top-level error in miles', () => {
+    expect(generateFromJson('null', 'mi')).toEqual({ ok: false, message: 'must be an object' });
   });
 });

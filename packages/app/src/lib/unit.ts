@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react';
-import { metresPer } from '@openrun/engine';
-import type { DistanceUnit } from '@openrun/engine';
+import { Capacitor } from '@capacitor/core';
+import { AppSettings } from '@openrun/capacitor-watch';
+import { InvalidRequestError, changeUnit, metresPer, unitOn } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
+import { mondaysFrom } from './dates';
 import type { PlanStorage } from './planStore';
 
 export const UNIT_KEY = 'openrun.unit';
@@ -19,6 +22,40 @@ export function saveUnit(storage: Pick<PlanStorage, 'setItem'>, unit: DistanceUn
 
 export function unitForRegion(region: string | undefined): DistanceUnit {
   return region !== undefined && MILE_REGIONS.includes(region) ? 'mi' : 'km';
+}
+
+// The unit setup starts in: the phone's region setting, or the region of the browser's language
+export async function deviceUnit(): Promise<DistanceUnit> {
+  try {
+    const { region } = Capacitor.isNativePlatform()
+      ? await AppSettings.region()
+      : new Intl.Locale(navigator.language);
+    return unitForRegion(region);
+  } catch (e) {
+    console.error('Could not read the region of this device', e);
+    return 'km';
+  }
+}
+
+// The Mondays a plan can change its unit from. A run planned again may no longer fit its log, which
+// would drop the log, so every week with a logged run stays as it is
+export const unitMondays = (plan: Plan, today: IsoDate): IsoDate[] =>
+  mondaysFrom(plan, today).filter((monday) => !plan.log?.some((l) => l.date >= monday));
+
+// Whether the plan is still in the other unit and has weeks left to re-plan in this one. Tries the
+// change, as a plan with only its race left has nothing to re-plan
+export function planCanFollow(plan: Plan, unit: DistanceUnit, today: IsoDate): boolean {
+  const from = unitMondays(plan, today)[0];
+  const last = plan.weeks.at(-1);
+  if (from === undefined || last === undefined) return false;
+  if (plan.profile.planBy !== 'distance' || unitOn(plan, last.startDate) === unit) return false;
+  try {
+    changeUnit(plan, { from, unit }, today);
+    return true;
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return false;
+    throw e;
+  }
 }
 
 export function toKm(value: number, unit: DistanceUnit): number {

@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { formatDate } from '../../lib/format';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
@@ -108,8 +108,9 @@ export const SetupFlow: FC<{
   fixedStart?: IsoDate | undefined;
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
+  onUnit?: ((unit: DistanceUnit) => void) | undefined;
   notice?: string | undefined;
-}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate, notice }) => {
+}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate, onUnit, notice }) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -174,7 +175,7 @@ export const SetupFlow: FC<{
       {fixed !== undefined ? (
         <p className="setup-summary">{formatDate(fixed, 'long')}</p>
       ) : (
-        Body && <Body draft={draft} update={update} />
+        Body && <Body draft={draft} update={update} onUnit={onUnit} />
       )}
     </SetupFrame>
   );

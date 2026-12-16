@@ -7,6 +7,7 @@ import {
   explain,
   generatePlan,
   metresPer,
+  withUnit,
 } from '@openrun/engine';
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import { PlanTimeline } from '../../../components/PlanTimeline';
@@ -43,7 +44,7 @@ const FIX_NAMES: Record<AnswerStep, string> = {
 
 // fixedStart: the plan starts after the current one, so only the race date can make it fit
 function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): Preview {
-  const request = draftToRequest(draft);
+  const request = withUnit(draftToRequest(draft), unit);
   try {
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {

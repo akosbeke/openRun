@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import * as engine from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
+import { renderInMiles } from '../test/miles';
+import type { Loaded } from '../lib/planSource';
 import { Picker } from './Picker';
 
 const fixture = (id: string) => {
@@ -81,5 +83,16 @@ describe('Picker', () => {
     expect(screen.getByRole('alert').textContent).toBe('Engine error: boom');
     expect(logged).toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('plans in miles for a miles runner and still marks the current fixture', () => {
+    const onSelect = vi.fn();
+    renderInMiles(<Picker current={benchmark} onSelect={onSelect} />);
+    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
+    expect(row.getAttribute('aria-current')).toBe('true');
+    fireEvent.click(row);
+    const { request, plan } = onSelect.mock.calls[0]?.[0] as Loaded;
+    expect(request.unit).toBe('mi');
+    expect(plan.request.unit).toBe('mi');
   });
 });
