@@ -1,12 +1,13 @@
-import { RECORD_DISTANCES_M, isAppleSource } from '@openrun/engine';
+import { RECORD_DISTANCES_M, isAppleSource, metresPer } from '@openrun/engine';
 import type {
+  DistanceUnit,
   IsoDate,
   PeriodVolume,
   RunSummary,
   VolumeBucket,
   VolumePeriod,
 } from '@openrun/engine';
-import { formatDate, formatDateRange } from './format';
+import { distanceNumber, formatDate, formatDateRange } from './format';
 
 const MONTH_NAMES = [
   'January',
@@ -29,11 +30,11 @@ function monthName(iso: string): string {
   return name;
 }
 
-export function formatVolumeKm(metres: number): string {
-  const tenths = Math.round(metres / 100);
+export function formatVolume(metres: number, unit: DistanceUnit): string {
+  const tenths = Math.round(metres / (metresPer(unit) / 10));
   return tenths < 1000
     ? (tenths / 10).toFixed(1)
-    : Math.round(metres / 1000).toLocaleString('en-GB');
+    : Math.round(metres / metresPer(unit)).toLocaleString('en-GB');
 }
 
 export function formatHours(seconds: number): string {
@@ -72,8 +73,6 @@ export function bucketLabel(period: VolumePeriod, b: VolumeBucket): string {
   }
 }
 
-const compactKm = (metres: number): string => String(Number((metres / 1000).toFixed(1)));
-
 function spokenBucket(period: VolumePeriod, b: VolumeBucket): string {
   switch (period) {
     case 'week':
@@ -87,19 +86,20 @@ function spokenBucket(period: VolumePeriod, b: VolumeBucket): string {
   }
 }
 
-const UNIT: Record<VolumePeriod, string> = {
+const BUCKET: Record<VolumePeriod, string> = {
   week: 'day',
   month: 'week',
   year: 'month',
   all: 'year',
 };
 
-export function volumeLabel(period: VolumePeriod, v: PeriodVolume): string {
+export function volumeLabel(period: VolumePeriod, v: PeriodVolume, unit: DistanceUnit): string {
+  const distances = unit === 'mi' ? 'Miles' : 'Kilometres';
   const title = period === 'all' ? 'all time' : periodTitle(period, v);
   const parts = v.buckets
     .filter((b) => !b.future && b.distanceM > 0)
-    .map((b) => `${spokenBucket(period, b)} ${compactKm(b.distanceM)}`);
-  return `Kilometres per ${UNIT[period]}, ${title}: ${parts.length > 0 ? parts.join(', ') : 'no runs'}`;
+    .map((b) => `${spokenBucket(period, b)} ${distanceNumber(b.distanceM, unit)}`);
+  return `${distances} per ${BUCKET[period]}, ${title}: ${parts.length > 0 ? parts.join(', ') : 'no runs'}`;
 }
 
 const RECORD_NAMES = ['1K', '1 mile', '5K', '10K', 'Half marathon', 'Marathon'] as const;
@@ -115,4 +115,5 @@ export function runName({ planned, source }: Pick<RunSummary, 'planned' | 'sourc
   return isAppleSource(source.bundleId) ? 'Run' : `Run · ${source.app}`;
 }
 
-export const longestText = (metres: number): string => `${formatVolumeKm(metres)} km`;
+export const longestText = (metres: number, unit: DistanceUnit): string =>
+  `${formatVolume(metres, unit)} ${unit}`;

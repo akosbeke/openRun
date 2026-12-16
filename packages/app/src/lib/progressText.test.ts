@@ -3,7 +3,7 @@ import type { VolumePeriod, VolumeRun } from '@openrun/engine';
 import {
   bucketLabel,
   formatHours,
-  formatVolumeKm,
+  formatVolume,
   longestText,
   periodTitle,
   recordDate,
@@ -21,11 +21,19 @@ const run = (date: VolumeRun['date'], km: number): VolumeRun => ({
 const volume = (runs: VolumeRun[], period: VolumePeriod, anchor: VolumeRun['date']) =>
   periodVolume(runs, period, anchor, '2026-12-15');
 
-describe('formatVolumeKm', () => {
+describe('formatVolume', () => {
   it('shows one decimal under 100 km and whole grouped numbers from 100 km', () => {
-    expect(formatVolumeKm(34340)).toBe('34.3');
-    expect(formatVolumeKm(99949)).toBe('99.9');
-    expect(formatVolumeKm(1418200)).toBe('1,418');
+    expect(formatVolume(34340, 'km')).toBe('34.3');
+    expect(formatVolume(99949, 'km')).toBe('99.9');
+    expect(formatVolume(1418200, 'km')).toBe('1,418');
+  });
+});
+
+describe('formatVolume in miles', () => {
+  it('shows one decimal under 100 miles and whole grouped numbers from 100 miles', () => {
+    expect(formatVolume(34340, 'mi')).toBe('21.3');
+    expect(formatVolume(160_900, 'mi')).toBe('100');
+    expect(formatVolume(1_931_212.8, 'mi')).toBe('1,200');
   });
 });
 
@@ -66,34 +74,41 @@ describe('volumeLabel', () => {
       run('2026-12-10', 8.3),
       run('2026-12-13', 5),
     ];
-    expect(volumeLabel('week', volume(runs, 'week', '2026-12-10'))).toBe(
+    expect(volumeLabel('week', volume(runs, 'week', '2026-12-10'), 'km')).toBe(
       'Kilometres per day, 7–13 Dec: Monday 13, Wednesday 8, Thursday 8.3, Sunday 5',
     );
   });
 
   it('lists each week in a month and leaves out future weeks', () => {
     const runs = [run('2026-12-02', 18.2), run('2026-12-08', 34.3)];
-    expect(volumeLabel('month', volume(runs, 'month', '2026-12-10'))).toBe(
+    expect(volumeLabel('month', volume(runs, 'month', '2026-12-10'), 'km')).toBe(
       'Kilometres per week, December 2026: week of 1 Dec 18.2, week of 7 Dec 34.3',
     );
   });
 
   it('lists each month in a year', () => {
     const runs = [run('2026-01-10', 62), run('2026-02-10', 70)];
-    expect(volumeLabel('year', volume(runs, 'year', '2026-12-10'))).toBe(
+    expect(volumeLabel('year', volume(runs, 'year', '2026-12-10'), 'km')).toBe(
       'Kilometres per month, 2026: January 62, February 70',
     );
   });
 
   it('lists each year in all time', () => {
     const runs = [run('2024-05-01', 40), run('2026-05-01', 1190)];
-    expect(volumeLabel('all', volume(runs, 'all', '2026-12-10'))).toBe(
+    expect(volumeLabel('all', volume(runs, 'all', '2026-12-10'), 'km')).toBe(
       'Kilometres per year, all time: 2024 40, 2026 1190',
     );
   });
 
+  it('counts in miles', () => {
+    const runs = [run('2026-12-07', 16.09344), run('2026-12-09', 8)];
+    expect(volumeLabel('week', volume(runs, 'week', '2026-12-10'), 'mi')).toBe(
+      'Miles per day, 7–13 Dec: Monday 10, Wednesday 5',
+    );
+  });
+
   it('says no runs when nothing was run', () => {
-    expect(volumeLabel('week', volume([], 'week', '2026-12-15'))).toBe(
+    expect(volumeLabel('week', volume([], 'week', '2026-12-15'), 'km')).toBe(
       'Kilometres per day, 14–20 Dec: no runs',
     );
   });
@@ -136,8 +151,12 @@ describe('recordName', () => {
 
 describe('longestText', () => {
   it('shows the longest run in kilometres', () => {
-    expect(longestText(16043)).toBe('16.0 km');
-    expect(longestText(141800)).toBe('142 km');
+    expect(longestText(16043, 'km')).toBe('16.0 km');
+    expect(longestText(141800, 'km')).toBe('142 km');
+  });
+
+  it('shows the longest run in miles', () => {
+    expect(longestText(16093.44, 'mi')).toBe('10.0 mi');
   });
 });
 

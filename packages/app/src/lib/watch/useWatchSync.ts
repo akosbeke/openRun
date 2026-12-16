@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
 import type { WatchStatus } from '@openrun/capacitor-watch';
-import type { Plan } from '@openrun/engine';
+import type { DistanceUnit, Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
 import { createWatchSync, saveSyncResult, watchErrorCode } from './sync';
@@ -49,6 +49,7 @@ export function useWatchSync(
   indoor: readonly string[],
   skip: readonly string[],
   keepReading: boolean | undefined,
+  unit: DistanceUnit,
 ): {
   state: WatchState;
   clearFailed: boolean;
@@ -66,8 +67,8 @@ export function useWatchSync(
     createWatchSync({ plugin: WatchScheduler, storage: readWriteStorage, now: () => new Date() }),
   );
   // A sync started by an older trigger still sends the newest plan
-  const latest = useRef({ plans, indoor, skip });
-  latest.current = { plans, indoor, skip };
+  const latest = useRef({ plans, indoor, skip, unit });
+  latest.current = { plans, indoor, skip, unit };
 
   // Not now wins over a sync or status call that was already in flight
   const show = useCallback((next: WatchState) => {
@@ -99,10 +100,10 @@ export function useWatchSync(
         return show({ kind: 'denied' });
       }
       if (askReadBack) return show({ kind: 'needsPermission' });
-      const { plans, indoor, skip } = latest.current;
+      const { plans, indoor, skip, unit } = latest.current;
       // Turning off while the status call was in flight must not fill the watch again
       if (plans === undefined || isWatchOff()) return;
-      const result = await watch.sync(plans, localToday(new Date()), indoor, skip);
+      const result = await watch.sync(plans, localToday(new Date()), indoor, skip, unit);
       if (result) {
         saved.current = result;
         show({ kind: 'synced', result });
@@ -154,8 +155,8 @@ export function useWatchSync(
     if (native && isWatchOff() && keepReading !== undefined) setReadBack(keepReading);
   }, [native, keepReading]);
 
-  // Sync whenever the plans, the treadmill choice or the skipped sessions change
-  useEffect(() => check(), [check, plans, indoor, skip]);
+  // Sync whenever the plans, the treadmill choice, the skipped sessions or the unit change
+  useEffect(() => check(), [check, plans, indoor, skip, unit]);
 
   useEffect(() => {
     const onVisible = () => {

@@ -10,6 +10,7 @@ import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import { strengthItemText } from '../lib/session';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Workout } from './Workout';
 
@@ -840,5 +841,25 @@ describe('Workout read-only', () => {
     );
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
+  });
+});
+
+describe('Workout in miles', () => {
+  it('shows a run and the race in miles', () => {
+    const { rerender } = renderInMiles(
+      <WithIndoor plan={benchmark} date="2026-12-01" id={intervals().id} {...props} />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/, \d+(\.\d)? mi\.$/);
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(within(steps).getAllByText(/\/mi$/).length).toBeGreaterThan(0);
+    expectNoKm();
+    fireEvent.click(screen.getByRole('button', { name: 'Treadmill' }));
+    expect(within(steps).getAllByText(/mph$/).length).toBeGreaterThan(0);
+    expectNoKm();
+    const race = raceSession(benchmark);
+    if (!race) throw new Error('expected a race');
+    rerender(<WithIndoor plan={benchmark} date={race.date} id={race.id} {...props} />);
+    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance6.2 mi');
+    expectNoKm();
   });
 });

@@ -4,11 +4,12 @@ import { changeStyle, styleOn } from '@openrun/engine';
 import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
+import { mondaysFrom } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { Sheet } from './Sheet';
-import { StartMonday, mondaysFrom } from './StartMonday';
+import { StartMonday } from './StartMonday';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',

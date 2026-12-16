@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { countedRuns, personalRecords, summarize, vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { Activity } from './Activity';
 
 const tempo: RunSummary = (() => {
@@ -284,5 +285,30 @@ describe('Activity', () => {
     expect(rows[0]?.getByText('Wed 9 Dec · Runna')).toBeTruthy();
     expect(rows[1]?.getByText('Run')).toBeTruthy();
     expect(rows[1]?.getByText('Wed 9 Dec')).toBeTruthy();
+  });
+
+  it('shows runs and totals in miles', () => {
+    const counted = countedRuns([tempo, easy]);
+    renderInMiles(
+      <Activity
+        runs={counted}
+        counted={counted}
+        records={personalRecords(counted)}
+        date="2026-12-13"
+        today="2026-12-13"
+        fitness={fitness}
+        indexReadable
+        dropped={0}
+        history={undefined}
+        view={{ period: 'month', anchor: '2026-12-13' }}
+        onView={() => undefined}
+        recordsPending={false}
+      />,
+    );
+    const first = within(screen.getAllByRole('listitem')[0] ?? document.body);
+    expect(first.getByText('3.11 mi')).toBeTruthy();
+    expect(first.getByText('8:51 /mi')).toBeTruthy();
+    expect(screen.getAllByText('8.1 mi').length).toBeGreaterThan(0);
+    expectNoKm();
   });
 });

@@ -42,6 +42,8 @@ extension WatchWorkoutInput {
         }
     }
 
+    enum GoalUnit: String, Decodable { case mi }
+
     enum Purpose: String, Decodable { case work, recovery }
 
     struct SpeedAlert: Decodable {
@@ -51,6 +53,7 @@ extension WatchWorkoutInput {
 
     struct Step: Decodable {
         let goal: Goal
+        let goalUnit: GoalUnit?
         let purpose: Purpose
         let name: String
         let speedAlert: SpeedAlert?
@@ -112,7 +115,7 @@ func makeCustomWorkout(_ w: WatchWorkoutInput) throws -> CustomWorkout {
 private func workoutStep(
     _ step: WatchWorkoutInput.Step, location: HKWorkoutSessionLocationType, session: String
 ) throws -> WorkoutStep {
-    let goal = try workoutGoal(step.goal, session: session)
+    let goal = try workoutGoal(step.goal, unit: step.goalUnit, session: session)
     guard CustomWorkout.supportsGoal(goal, activity: .running, location: location) else {
         throw WatchMappingError.invalid("\(session): the watch does not support the goal of \(step.name)")
     }
@@ -130,7 +133,12 @@ private func workoutStep(
     return WorkoutStep(goal: goal, alert: alert, displayName: step.name)
 }
 
-private func workoutGoal(_ goal: WatchWorkoutInput.Goal, session: String) throws -> WorkoutGoal {
+// The engine's mile
+private let metresPerMile = 1609.344
+
+private func workoutGoal(
+    _ goal: WatchWorkoutInput.Goal, unit: WatchWorkoutInput.GoalUnit?, session: String
+) throws -> WorkoutGoal {
     switch goal {
     case .open:
         return .open
@@ -138,7 +146,9 @@ private func workoutGoal(_ goal: WatchWorkoutInput.Goal, session: String) throws
         guard metres.isFinite, metres > 0 else {
             throw WatchMappingError.invalid("\(session): a distance must be positive")
         }
-        return .distance(metres, .meters)
+        guard unit == .mi else { return .distance(metres, .meters) }
+        // Mile goals are whole half miles, which a plain division misses by a rounding error
+        return .distance((metres / (metresPerMile / 2)).rounded() / 2, .miles)
     case .time(let seconds):
         guard seconds.isFinite, seconds > 0 else {
             throw WatchMappingError.invalid("\(session): a time must be positive")

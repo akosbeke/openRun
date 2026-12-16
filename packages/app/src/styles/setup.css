@@ -73,6 +73,11 @@
   padding-top: var(--space-6);
 }
 
+/* The units row comes first, so there is nothing to divide it from */
+.setup-body > .settings-row {
+  border-top: 0;
+}
+
 .setup-notice {
   font-size: 15px;
   line-height: 22px;

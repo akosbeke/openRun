@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry } from '@openrun/engine';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { Fitness } from './Fitness';
 
 const entry = (
@@ -113,5 +114,14 @@ describe('Fitness', () => {
       screen.getByText('Your fitness shows here once you have a plan with paces.'),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('names an unusual race distance in miles', () => {
+    const basis = { date: '2026-12-01', distanceM: 8046.72, timeS: 2500 };
+    renderInMiles(
+      <Fitness log={[entry('2026-12-01', 3200, { basis })]} date="2026-12-15" today="2026-12-15" />,
+    );
+    expect(screen.getByText('5 mi in 41:40, entered by you')).toBeTruthy();
+    expectNoKm();
   });
 });

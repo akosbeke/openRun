@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { generatePlan } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { vi } from 'vitest';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { GoalTimeSheet } from './GoalTimeSheet';
 
@@ -62,5 +63,34 @@ describe('GoalTimeSheet', () => {
     type('fast');
     expect(submit().disabled).toBe(true);
     expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
+  });
+
+  it('gives the pace range per mile in miles', () => {
+    renderInMiles(
+      <GoalTimeSheet plan={fixturePlans.benchmark} propose={vi.fn()} onClose={vi.fn()} />,
+    );
+    type('10:00');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+    );
+    expectNoKm();
+  });
+
+  it('accepts the fastest mile pace it names and refuses one second a mile faster', () => {
+    const propose = vi.fn();
+    renderInMiles(
+      <GoalTimeSheet plan={fixturePlans.benchmark} propose={propose} onClose={vi.fn()} />,
+    );
+    // 10K at 4:01 per mile
+    type('24:58');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(propose).not.toHaveBeenCalled();
+    // 10K at 4:02 per mile
+    type('25:04');
+    fireEvent.click(submit());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(propose).toHaveBeenCalledOnce();
   });
 });

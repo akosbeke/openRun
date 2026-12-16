@@ -5,7 +5,8 @@ import type { IsoDate, Plan } from '@openrun/engine';
 import { findSession } from '../lib/dates';
 import { SKIP_WORDS, formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { sessionRowText } from '../lib/session';
+import { sessionName } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import { AwaySheet } from './AwaySheet';
 import { EaseSheet } from './EaseSheet';
 
@@ -15,6 +16,7 @@ export const SkipSuggestion: FC<{
   propose: Propose;
   update: (plan: Plan) => void;
 }> = ({ plan, today, propose, update }) => {
+  const unit = useUnit();
   const [open, setOpen] = useState(false);
   const suggestion = skipSuggestion(plan, today);
   const session = suggestion && findSession(plan, suggestion.sessionId);
@@ -24,7 +26,7 @@ export const SkipSuggestion: FC<{
   return (
     <section className="pace-suggestion">
       <p className="body">
-        {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionRowText(session).name} · ${SKIP_WORDS[suggestion.reason]}`}
+        {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionName(session, plan.request, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
       </p>
       <p className="body">{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
       <div className="pace-suggestion-actions">

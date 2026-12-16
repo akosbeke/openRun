@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { averagePaceS, hrSummary, repResults, timeInZones, unitSplits } from '@openrun/engine';
 import type {
+  DistanceUnit,
   IsoDate,
   Plan,
   RepResult,
@@ -15,8 +16,15 @@ import { Sheet } from '../components/Sheet';
 import { SplitsTable } from '../components/SplitsTable';
 import { StatBlock } from '../components/StatBlock';
 import { ZoneBar } from '../components/ZoneBar';
-import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
+import {
+  formatDate,
+  formatPace,
+  formatPaceWithUnit,
+  formatRaceTime,
+  formatRunDistance,
+} from '../lib/format';
 import { toHash } from '../lib/route';
+import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
 
@@ -29,7 +37,7 @@ const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
   slow: 'slow',
 };
 
-const paceOf = (kph: number) => formatPace(3600 / kph);
+const paceOf = (kph: number, unit: DistanceUnit) => formatPace(3600 / kph, unit);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -44,6 +52,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Reps({ planned }: { planned: RunPlanned }) {
+  const unit = useUnit();
   return (
     <Section title="Plan vs actual">
       <table className="run-table">
@@ -61,9 +70,9 @@ function Reps({ planned }: { planned: RunPlanned }) {
           {repResults(planned).map((rep, i) => (
             <tr key={i}>
               <th scope="row">Rep {i + 1}</th>
-              <td>{rep.kph === undefined ? '–' : paceOf(rep.kph)}</td>
+              <td>{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
               <td className="run-table-faint">
-                {paceOf(rep.band.maxKph)}–{paceOf(rep.band.minKph)}
+                {paceOf(rep.band.maxKph, unit)}–{paceOf(rep.band.minKph, unit)}
               </td>
               <td className={`run-verdict run-verdict-${rep.verdict ?? 'none'}`}>
                 {rep.verdict === undefined ? '' : VERDICT_TEXT[rep.verdict]}
@@ -165,14 +174,15 @@ export function RunScreen({
   // Reports whether the run was deleted
   onDelete: () => Promise<boolean>;
 }) {
+  const unit = useUnit();
   const { planned } = run;
-  const pace = averagePaceS(run);
+  const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
   const hr = hrSummary(points);
   const linked = linkedLog(run, plan);
   // The linked log holds the effort the runner last gave; the record keeps the Watch rating
   const effort = linked?.effort ?? run.effort;
-  const splits = run.location === 'outdoor' ? unitSplits(points, 'km') : [];
+  const splits = run.location === 'outdoor' ? unitSplits(points, unit) : [];
   return (
     <div className="workout run">
       <header className="workout-header">
@@ -189,9 +199,12 @@ export function RunScreen({
         {planned && <p className="run-planned">Planned: {planned.sessionName}</p>}
       </div>
       <div className="stats run-stats">
-        <StatBlock label="Distance" value={formatRunKm(run.distanceM)} />
+        <StatBlock label="Distance" value={formatRunDistance(run.distanceM, unit)} />
         <StatBlock label="Time" value={formatRaceTime(run.movingS)} />
-        <StatBlock label="Avg pace" value={pace === undefined ? '–' : `${formatPace(pace)} /km`} />
+        <StatBlock
+          label="Avg pace"
+          value={pace === undefined ? '–' : formatPaceWithUnit(pace, unit)}
+        />
         {hr && <StatBlock label="Avg HR" value={`${hr.avg} bpm`} />}
         {effort !== undefined && <StatBlock label="Effort" value={`${effort} /10`} />}
       </div>

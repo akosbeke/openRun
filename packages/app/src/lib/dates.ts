@@ -32,6 +32,11 @@ export function nextMonday(d: IsoDate): IsoDate {
   return addDays(d, (8 - weekday) % 7 || 7);
 }
 
+export const mondaysFrom = (plan: Plan, today: IsoDate): IsoDate[] =>
+  plan.weeks
+    .map((w) => w.startDate)
+    .filter((date) => date >= today && new Date(toUtc(date)).getUTCDay() === 1);
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function countdown(from: IsoDate, to: IsoDate): string {

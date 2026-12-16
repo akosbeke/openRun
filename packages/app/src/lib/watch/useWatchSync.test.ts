@@ -1,8 +1,10 @@
+import { watchSchedule } from '@openrun/engine';
+import type { DistanceUnit } from '@openrun/engine';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
-import { fixturePlans, raceChain } from '../../test/plans';
+import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SYNC_KEY } from './sync';
 import { CLEAR_KEY, OFF_KEY, useWatchSync } from './useWatchSync';
 
@@ -58,14 +60,14 @@ describe('useWatchSync', () => {
     if (first === undefined) throw new Error('recovery has no run');
     vi.setSystemTime(new Date(`${addDays(first.date, -2)}T12:00:00`));
     const chain = [race, recovery];
-    const { result } = renderHook(() => useWatchSync(chain, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(chain, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     const sent = plugin.replaceAll.mock.calls[0]?.[0] as { workouts: { sessionId: string }[] };
     expect(sent.workouts.map((w) => w.sessionId)).toContain(first.id);
   });
 
   it('syncs the plan when scheduling is allowed', async () => {
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
   });
@@ -73,7 +75,7 @@ describe('useWatchSync', () => {
   it('asks for permission first and syncs once it is granted', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
     plugin.requestAuthorization.mockResolvedValue(allowed);
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     await act(() => result.current.askPermission());
@@ -83,7 +85,7 @@ describe('useWatchSync', () => {
   it('asks for workouts and run read-back in one sheet', async () => {
     runImport.status.mockResolvedValue({ available: true, asked: false });
     plugin.requestAuthorization.mockResolvedValue(allowed);
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     runImport.status.mockResolvedValue({ available: true, asked: true });
@@ -101,20 +103,20 @@ describe('useWatchSync', () => {
 
   it('syncs without asking for read-back where health data is unavailable', async () => {
     runImport.status.mockResolvedValue({ available: false, asked: false });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
   });
 
   it.each(['denied', 'restricted'] as const)('shows %s permission as denied', async (a) => {
     plugin.status.mockResolvedValue(status(a));
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state).toEqual({ kind: 'denied' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
   it('remembers Not now until the watch is turned on again', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
-    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(first.result.current.state.kind).toBe('needsPermission'));
     act(() => first.result.current.notNow());
     expect(first.result.current.state).toEqual({ kind: 'off' });
@@ -123,7 +125,7 @@ describe('useWatchSync', () => {
     plugin.status.mockClear();
     runImport.setEnabled.mockClear();
 
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     expect(result.current.state).toEqual({ kind: 'off' });
     expect(plugin.status).not.toHaveBeenCalled();
     // The native side imports unless told otherwise
@@ -135,7 +137,7 @@ describe('useWatchSync', () => {
 
   it('keeps reading runs after Not now when Progress was allowed', async () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, true));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, true, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('needsPermission'));
     act(() => result.current.notNow());
     expect(result.current.state).toEqual({ kind: 'off' });
@@ -146,7 +148,7 @@ describe('useWatchSync', () => {
   it('waits for the Progress access before telling the native side on a launch with the loop off', async () => {
     localStorage.setItem(OFF_KEY, '1');
     const { rerender } = renderHook(
-      ({ keep }: { keep: boolean | undefined }) => useWatchSync(plans, NONE, NONE, keep),
+      ({ keep }: { keep: boolean | undefined }) => useWatchSync(plans, NONE, NONE, keep, 'km'),
       { initialProps: { keep: undefined as boolean | undefined } },
     );
     await act(() => Promise.resolve());
@@ -158,14 +160,14 @@ describe('useWatchSync', () => {
 
   it('stops reading on a launch with the loop off when Progress was not allowed', () => {
     localStorage.setItem(OFF_KEY, '1');
-    renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     expect(runImport.setEnabled).toHaveBeenCalledOnce();
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('syncs again when the treadmill choice changes or the app comes back', async () => {
     const { result, rerender } = renderHook(
-      ({ indoor }) => useWatchSync(plans, indoor, NONE, false),
+      ({ indoor }) => useWatchSync(plans, indoor, NONE, false, 'km'),
       {
         initialProps: { indoor: NONE },
       },
@@ -178,9 +180,33 @@ describe('useWatchSync', () => {
     expect(result.current.state.kind).toBe('synced');
   });
 
+  it('sends the workouts again once when the unit changes', async () => {
+    const miles = [milesPlan()];
+    const { result, rerender } = renderHook(
+      ({ unit }) => useWatchSync(miles, NONE, NONE, false, unit),
+      { initialProps: { unit: 'km' as DistanceUnit } },
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    const settled = () => act(() => new Promise((r) => setTimeout(r, 20)));
+    rerender({ unit: 'km' });
+    await settled();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    const inKm = watchSchedule(miles, '2026-12-11', [], 'km');
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inKm });
+
+    rerender({ unit: 'mi' });
+    await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(2));
+    rerender({ unit: 'mi' });
+    await settled();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    const inMiles = watchSchedule(miles, '2026-12-11', [], 'mi');
+    expect(inMiles).not.toEqual(inKm);
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inMiles });
+  });
+
   it('never asks for permission on a device that cannot schedule workouts', async () => {
     plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({
         kind: 'synced',
@@ -197,7 +223,7 @@ describe('useWatchSync', () => {
   it('stores the unsupported result once however often it checks', async () => {
     plugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
     const setItem = vi.spyOn(localStorage, 'setItem');
-    renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(2));
@@ -208,7 +234,7 @@ describe('useWatchSync', () => {
   it('shows a sync that throws as failed and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
     );
@@ -225,7 +251,7 @@ describe('useWatchSync', () => {
       await held;
       return { scheduled: [] };
     });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
     act(() => result.current.notNow());
     release();
@@ -236,7 +262,7 @@ describe('useWatchSync', () => {
 
   it('records a status failure instead of throwing', async () => {
     plugin.status.mockRejectedValue(Object.assign(new Error('no'), { code: 'unsupported' }));
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({
         kind: 'synced',
@@ -251,7 +277,7 @@ describe('useWatchSync', () => {
     );
 
   it('turning off clears every workout from the watch', async () => {
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     act(() => result.current.turnOff());
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
@@ -263,7 +289,7 @@ describe('useWatchSync', () => {
   it.each([true, false])(
     'turning off keeps reading runs when Progress has Health access is %s',
     async (keepReading) => {
-      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, keepReading));
+      const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, keepReading, 'km'));
       await waitFor(() => expect(result.current.state.kind).toBe('synced'));
       act(() => result.current.turnOff());
       await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
@@ -273,7 +299,7 @@ describe('useWatchSync', () => {
 
   it('a failed clear is shown and tried again at the next launch', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(first.result.current.state.kind).toBe('synced'));
     plugin.replaceAll.mockRejectedValueOnce(new Error('watch unreachable'));
     act(() => first.result.current.turnOff());
@@ -283,7 +309,7 @@ describe('useWatchSync', () => {
     first.unmount();
     plugin.replaceAll.mockClear();
 
-    renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());
     expect(plugin.replaceAll).toHaveBeenCalledWith({ workouts: [] });
   });
@@ -293,7 +319,7 @@ describe('useWatchSync', () => {
     localStorage.setItem(CLEAR_KEY, '1');
     plugin.replaceAll.mockRejectedValue(new Error('watch unreachable'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.clearFailed).toBe(true));
     plugin.replaceAll.mockClear();
     act(() => result.current.turnOn());
@@ -310,7 +336,7 @@ describe('useWatchSync', () => {
       await gate;
       return { scheduled: [] };
     });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
     act(() => result.current.turnOff());
     release();
@@ -327,7 +353,7 @@ describe('useWatchSync', () => {
       await gate;
       return { scheduled: [] };
     });
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
     act(() => result.current.turnOn());
     release();
@@ -339,7 +365,7 @@ describe('useWatchSync', () => {
   it('a status call in flight when turning off does not fill the watch again', async () => {
     let release: (s: WatchStatus) => void = () => undefined;
     plugin.status.mockReturnValueOnce(new Promise<WatchStatus>((resolve) => (release = resolve)));
-    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
     act(() => result.current.turnOff());
     await waitFor(() => expect(localStorage.getItem(CLEAR_KEY)).toBeNull());

@@ -444,7 +444,7 @@ export interface Split {
   readonly index: number; // 1-based km or mile; the last split may be a partial one
   readonly distanceM: number;
   readonly movingS: number;
-  readonly paceS: number; // seconds per km
+  readonly paceS: number; // seconds per km, rounded to whole seconds per km or mile of the split
   readonly deltaS?: number; // seconds per km faster than the previous split (negative: slower)
   readonly avgHr?: number;
 }

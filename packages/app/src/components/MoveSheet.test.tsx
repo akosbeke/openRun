@@ -3,7 +3,8 @@ import { PlanInvariantError, generatePlan, logSession, moveSession } from '@open
 import type { IsoDate, Plan, Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { expectNoKm, renderInMiles } from '../test/miles';
+import { customRacePlan, fixturePlans, withTuneUp } from '../test/plans';
 import { MoveSheet } from './MoveSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
@@ -174,5 +175,23 @@ describe('MoveSheet', () => {
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     logged.mockRestore();
+  });
+
+  it('names an unnamed race of another length in miles', () => {
+    const plan = customRacePlan();
+    const run = plan.weeks.at(-1)?.sessions.find((s) => s.kind === 'run');
+    if (run?.kind !== 'run') throw new Error('expected a run in race week');
+    renderInMiles(
+      <MoveSheet
+        plan={plan}
+        session={run}
+        today={TODAY}
+        propose={vi.fn()}
+        onMoved={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(days().at(-1)?.querySelector('.adjust-option-desc')?.textContent).toBe('9.3 mi race');
+    expectNoKm();
   });
 });

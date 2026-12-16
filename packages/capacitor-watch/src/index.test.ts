@@ -1,4 +1,10 @@
-import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin, RunImportStatus } from './index';
+import type {
+  AppSettingsPlugin,
+  NativeFoundRun,
+  NativeHistoryRun,
+  RunImportPlugin,
+  RunImportStatus,
+} from './index';
 
 const registered = vi.hoisted(() => [] as string[]);
 vi.mock('@capacitor/core', () => ({
@@ -64,4 +70,8 @@ it('reads Health history runs before the import window, with their source app', 
   expectTypeOf<NativeHistoryRun>().not.toHaveProperty('steps');
   expectTypeOf<NativeHistoryRun>().not.toHaveProperty('planId');
   expectTypeOf<RunImportStatus>().toHaveProperty('historyAsked').toEqualTypeOf<boolean>();
+});
+
+it('reads the region of the phone, which may be unset', () => {
+  expectTypeOf<AppSettingsPlugin['region']>().returns.resolves.toEqualTypeOf<{ region?: string }>();
 });

@@ -3,61 +3,64 @@ import {
   formatDate,
   formatDateRange,
   formatDuration,
-  formatKm,
+  formatDistance,
   formatLog,
   formatPace,
   formatPaceCeiling,
   formatPaceRange,
+  formatRaceDistance,
   formatRaceRange,
   formatRaceTime,
-  formatRunKm,
+  formatRunDistance,
   formatSpeed,
   formatSpeedRange,
   formatStepGoal,
+  paceUnit,
+  speedUnit,
   splitMeasure,
 } from './format';
 
 describe('pace', () => {
   it('shows minutes and seconds per km', () => {
-    expect(formatPace(299)).toBe('4:59');
-    expect(formatPace(360)).toBe('6:00');
+    expect(formatPace(299, 'km')).toBe('4:59');
+    expect(formatPace(360, 'km')).toBe('6:00');
   });
 
   it('rolls 60 seconds over into the next minute', () => {
-    expect(formatPace(299.6)).toBe('5:00');
+    expect(formatPace(299.6, 'km')).toBe('5:00');
   });
 
   it('shows a range with an en dash', () => {
-    expect(formatPaceRange({ fast: 299, slow: 309 })).toBe('4:59–5:09 /km');
+    expect(formatPaceRange({ fast: 299, slow: 309 }, 'km')).toBe('4:59–5:09 /km');
   });
 
   it('shows a ceiling as no faster than', () => {
-    expect(formatPaceCeiling(370)).toBe('no faster than 6:10 /km');
+    expect(formatPaceCeiling(370, 'km')).toBe('no faster than 6:10 /km');
   });
 });
 
 describe('speed', () => {
   it('converts pace to km/h with one decimal', () => {
-    expect(formatSpeed(300)).toBe('12.0 km/h');
+    expect(formatSpeed(300, 'km')).toBe('12.0 km/h');
   });
 
   it('lists the lower speed (slow pace) first', () => {
-    expect(formatSpeedRange({ fast: 300, slow: 308 })).toBe('11.7–12.0 km/h');
+    expect(formatSpeedRange({ fast: 300, slow: 308 }, 'km')).toBe('11.7–12.0 km/h');
   });
 });
 
 describe('distance', () => {
   it('drops a trailing .0', () => {
-    expect(formatKm(8000)).toBe('8 km');
+    expect(formatDistance(8000, 'km')).toBe('8 km');
   });
 
   it('keeps one decimal otherwise', () => {
-    expect(formatKm(8500)).toBe('8.5 km');
-    expect(formatKm(6149)).toBe('6.1 km');
+    expect(formatDistance(8500, 'km')).toBe('8.5 km');
+    expect(formatDistance(6149, 'km')).toBe('6.1 km');
   });
 
   it('does not show 10.0 after rounding up', () => {
-    expect(formatKm(9960)).toBe('10 km');
+    expect(formatDistance(9960, 'km')).toBe('10 km');
   });
 });
 
@@ -82,30 +85,30 @@ describe('duration', () => {
 
 describe('step goal', () => {
   it('shows distances of 1 km or more in km', () => {
-    expect(formatStepGoal({ type: 'distance', metres: 1000 })).toBe('1 km');
-    expect(formatStepGoal({ type: 'distance', metres: 1500 })).toBe('1.5 km');
+    expect(formatStepGoal({ type: 'distance', metres: 1000 }, 'km')).toBe('1 km');
+    expect(formatStepGoal({ type: 'distance', metres: 1500 }, 'km')).toBe('1.5 km');
   });
 
   it('shows distances under 1 km in metres', () => {
-    expect(formatStepGoal({ type: 'distance', metres: 400 })).toBe('400 m');
+    expect(formatStepGoal({ type: 'distance', metres: 400 }, 'km')).toBe('400 m');
   });
 
   it('rounds fractional metres and seconds', () => {
-    expect(formatStepGoal({ type: 'distance', metres: 399.6 })).toBe('400 m');
-    expect(formatStepGoal({ type: 'time', seconds: 89.6 })).toBe('90 s');
+    expect(formatStepGoal({ type: 'distance', metres: 399.6 }, 'km')).toBe('400 m');
+    expect(formatStepGoal({ type: 'time', seconds: 89.6 }, 'km')).toBe('90 s');
   });
 
   it('shows times under two minutes in seconds', () => {
-    expect(formatStepGoal({ type: 'time', seconds: 90 })).toBe('90 s');
+    expect(formatStepGoal({ type: 'time', seconds: 90 }, 'km')).toBe('90 s');
   });
 
   it('shows whole minutes plainly and others as m:ss', () => {
-    expect(formatStepGoal({ type: 'time', seconds: 180 })).toBe('3 min');
-    expect(formatStepGoal({ type: 'time', seconds: 210 })).toBe('3:30 min');
+    expect(formatStepGoal({ type: 'time', seconds: 180 }, 'km')).toBe('3 min');
+    expect(formatStepGoal({ type: 'time', seconds: 210 }, 'km')).toBe('3:30 min');
   });
 
   it('shows an open step as open', () => {
-    expect(formatStepGoal({ type: 'open' })).toBe('open');
+    expect(formatStepGoal({ type: 'open' }, 'km')).toBe('open');
   });
 });
 
@@ -157,6 +160,25 @@ describe('splitMeasure', () => {
     ]);
   });
 
+  it('keeps mile units as text and a race name as a number', () => {
+    expect(splitMeasure('5.5 mi').parts).toEqual([
+      { text: '5.5', num: true },
+      { text: 'mi', num: false },
+    ]);
+    expect(splitMeasure('no faster than 9:39 /mi')).toEqual({
+      prefix: 'no faster than',
+      parts: [
+        { text: '9:39', num: true },
+        { text: '/mi', num: false },
+      ],
+    });
+    expect(splitMeasure('7.2–7.5 mph').parts).toEqual([
+      { text: '7.2–7.5', num: true },
+      { text: 'mph', num: false },
+    ]);
+    expect(splitMeasure('5K').parts).toEqual([{ text: '5K', num: true }]);
+  });
+
   it('keeps the words before the first number as a prefix', () => {
     expect(splitMeasure('about 1 h 05 min')).toEqual({
       prefix: 'about',
@@ -202,9 +224,65 @@ describe('formatLog', () => {
   });
 });
 
-describe('formatRunKm', () => {
+describe('formatRunDistance', () => {
   it('shows a recorded distance with two decimals', () => {
-    expect(formatRunKm(5000)).toBe('5.00 km');
-    expect(formatRunKm(8344)).toBe('8.34 km');
+    expect(formatRunDistance(5000, 'km')).toBe('5.00 km');
+    expect(formatRunDistance(8344, 'km')).toBe('8.34 km');
+  });
+});
+
+describe('miles', () => {
+  it('shows distances in miles', () => {
+    expect(formatDistance(8851.392, 'mi')).toBe('5.5 mi');
+    expect(formatDistance(16093.44, 'mi')).toBe('10 mi');
+    expect(formatRunDistance(5000, 'mi')).toBe('3.11 mi');
+  });
+
+  it('shows paces per mile', () => {
+    expect(formatPace(300, 'mi')).toBe('8:03');
+    expect(formatPaceRange({ fast: 299, slow: 309 }, 'mi')).toBe('8:01–8:17 /mi');
+    expect(formatPaceCeiling(360, 'mi')).toBe('no faster than 9:39 /mi');
+  });
+
+  it('shows speeds in mph', () => {
+    expect(formatSpeed(300, 'mi')).toBe('7.5 mph');
+    expect(formatSpeedRange({ fast: 300, slow: 310 }, 'mi')).toBe('7.2–7.5 mph');
+  });
+
+  it('names the pace and speed units', () => {
+    expect([paceUnit('km'), paceUnit('mi')]).toEqual(['/km', '/mi']);
+    expect([speedUnit('km'), speedUnit('mi')]).toEqual(['km/h', 'mph']);
+  });
+
+  it.each([
+    [400, '400 m'],
+    [800, '800 m'],
+    [1000, '1000 m'],
+    [1600, '1600 m'],
+    [804.672, '0.5 mi'],
+    [1609.344, '1 mi'],
+    [2000, '1.2 mi'],
+    [5000, '3.1 mi'],
+    [8046.72, '5 mi'],
+  ])('shows a %s m step as %s', (metres, text) => {
+    expect(formatStepGoal({ type: 'distance', metres }, 'mi')).toBe(text);
+  });
+});
+
+describe('formatRaceDistance', () => {
+  it('shows km as a distance', () => {
+    expect(formatRaceDistance(10000, 'km')).toBe('10 km');
+    expect(formatRaceDistance(21097.5, 'km')).toBe('21.1 km');
+  });
+
+  it.each([
+    [5000, '5K'],
+    [10000, '10K'],
+    [21097.5, 'Half marathon'],
+    [42195, 'Marathon'],
+    [15000, '9.3 mi'],
+    [1609.344, '1 mi'],
+  ])('names a %s m race %s in miles', (metres, text) => {
+    expect(formatRaceDistance(metres, 'mi')).toBe(text);
   });
 });

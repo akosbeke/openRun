@@ -1,9 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { toKm } from '../../../lib/unit';
+import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
 
 const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
@@ -66,7 +68,7 @@ describe('PreviewStep', () => {
     const list = screen.getByRole('list', { name: 'Built from' });
     const links = within(list).getAllByRole('link');
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
-      builtFrom(draft).map((s) => [s.text, `#/setup/${s.step}`]),
+      builtFrom(draft, 'km').map((s) => [s.text, `#/setup/${s.step}`]),
     );
   });
 
@@ -183,5 +185,76 @@ describe('PreviewStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     expect(onCreate).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it('shows the plan and the answers in miles', () => {
+    const fitness = { ...draft.fitness, weeklyVolumeKm: 32.18688, longestRunKm: 11 };
+    renderStep('preview', { ...draft, fitness }, { unit: 'mi' });
+    expect(screen.getByText(/ weeks · \d+ mi$/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /20 mi a week, longest run 6\.84 mi\.$/ }),
+    ).toBeTruthy();
+    expectNoKm();
+  });
+
+  it('creates the plan in the app unit', () => {
+    const { onCreate, setUnit } = renderStep('preview', { ...draft, mode: 'first' });
+    fireEvent.click(createButton());
+    expect(onCreate.mock.calls[0]?.[0].plan.request.unit).toBeUndefined();
+    setUnit('mi');
+    fireEvent.click(createButton());
+    const loaded = onCreate.mock.calls[1]?.[0];
+    expect(loaded?.request.unit).toBe('mi');
+    expect(loaded?.plan.request.unit).toBe('mi');
+  });
+
+  it('names a race without a name by its distance in miles', () => {
+    renderStep('preview', draft, { unit: 'mi' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
+  });
+
+  it('gives the goal pace range per mile in miles', () => {
+    renderStep('preview', { ...draft, race: { ...draft.race, goalTimeS: 600 } }, { unit: 'mi' });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+    );
+    expectNoKm();
+  });
+
+  const withVolume = (km: number): SetupDraft => ({
+    ...draft,
+    fitness: { ...draft.fitness, weeklyVolumeKm: km },
+  });
+  const withLongest = (km: number): SetupDraft => ({
+    ...draft,
+    fitness: { ...draft.fitness, longestRunKm: km },
+  });
+  const withCustom = (km: number): SetupDraft => ({
+    ...draft,
+    race: { ...draft.race, distance: { customM: Math.round(km * 1000) } },
+  });
+
+  it.each([
+    ['km', withVolume, 300, 'Weekly volume must be at most 300 km.'],
+    ['mi', withVolume, 186, 'Weekly volume must be at most 186 mi.'],
+    ['km', withLongest, 100, 'Longest run must be at most 100 km.'],
+    ['mi', withLongest, 62, 'Longest run must be at most 62 mi.'],
+    ['km', withCustom, 50, 'Race distance must be more than 0 and at most 50 km.'],
+    ['mi', withCustom, 31, 'Race distance must be more than 0 and at most 31 mi.'],
+  ] as const)('in %s accepts the limit it names (%#)', (unit, withKm, limit, message) => {
+    renderStep('preview', withKm(toKm(limit, unit)), { unit });
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    renderStep('preview', withKm(toKm(limit + 1, unit)), { unit });
+    expect(within(screen.getByRole('alert')).getByText(message)).toBeTruthy();
+  });
+
+  it('says a race too short to predict plainly', () => {
+    renderStep('preview', withCustom(0.1), { unit: 'mi' });
+    expect(
+      within(screen.getByRole('alert')).getByText(
+        'Race distance is too short to predict a time for.',
+      ),
+    ).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import { isValidIsoDate, localToday } from '../../../lib/dates';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
+import { DistanceField } from '../DistanceField';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
@@ -94,32 +95,6 @@ export const ResultFields: FC<{
   );
 };
 
-const KmField: FC<{
-  label: string;
-  value: number | undefined;
-  onChange: (km: number | undefined) => void;
-}> = ({ label, value, onChange }) => {
-  const [text, setText] = useState(value === undefined ? '' : String(value));
-  return (
-    <label className="setup-field">
-      <span className="setup-label">{label}</span>
-      <input
-        className="setup-input setup-input-num"
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="any"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const km = Number(e.target.value);
-          onChange(e.target.value.trim() !== '' && Number.isFinite(km) && km >= 0 ? km : undefined);
-        }}
-      />
-    </label>
-  );
-};
-
 export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
   const fitness = draft.fitness ?? {};
   const none = fitness.result === 'none';
@@ -178,14 +153,16 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
           </button>
         ))}
       <div className="setup-pair">
-        <KmField
-          label="Weekly km, last 4 wks"
-          value={fitness.weeklyVolumeKm}
+        <DistanceField
+          label={{ km: 'Weekly km, last 4 wks', mi: 'Weekly miles, last 4 wks' }}
+          km={fitness.weeklyVolumeKm}
+          step="any"
           onChange={(km) => set('weeklyVolumeKm', km)}
         />
-        <KmField
-          label="Longest run, km"
-          value={fitness.longestRunKm}
+        <DistanceField
+          label={{ km: 'Longest run, km', mi: 'Longest run, miles' }}
+          km={fitness.longestRunKm}
+          step="any"
           onChange={(km) => set('longestRunKm', km)}
         />
       </div>

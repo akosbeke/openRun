@@ -5,10 +5,12 @@ import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
+import { DistanceField } from '../DistanceField';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
 type Race = NonNullable<SetupDraft['race']>;
+type CustomDistance = Exclude<Distance, string>;
 
 const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
   { id: '5k', label: '5K' },
@@ -23,18 +25,17 @@ const COURSES: readonly { id: NonNullable<Race['elevation']>; label: string }[] 
   { id: 'hilly', label: 'Hilly' },
 ];
 
-function customFromKm(text: string): Distance | undefined {
-  const km = Number(text);
-  return text.trim() !== '' && Number.isFinite(km) && km > 0
-    ? { customM: Math.round(km * 1000) }
-    : undefined;
-}
+const customFromKm = (km: number | undefined): CustomDistance | undefined =>
+  km !== undefined && km > 0 ? { customM: Math.round(km * 1000) } : undefined;
 
 export const RaceStep: FC<StepProps> = ({ draft, update }) => {
   const race: Race = draft.race ?? {};
   const stored = race.distance;
   const [custom, setCustom] = useState(typeof stored === 'object');
-  const [km, setKm] = useState(typeof stored === 'object' ? String(stored.customM / 1000) : '');
+  // Kept while a standard distance is chosen, so Custom brings it back
+  const [customDistance, setCustomDistance] = useState(
+    typeof stored === 'object' ? stored : undefined,
+  );
   const [goal, setGoal] = useState(
     race.goalTimeS === undefined || race.goalTimeS === null ? '' : formatTime(race.goalTimeS),
   );
@@ -83,26 +84,21 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           selected={custom}
           onSelect={() => {
             setCustom(true);
-            set('distance', customFromKm(km));
+            set('distance', customDistance);
           }}
         />
       </ChoiceGroup>
       {custom && (
-        <label className="setup-field">
-          <span className="setup-label">Distance in km</span>
-          <input
-            className="setup-input setup-input-num"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.1"
-            value={km}
-            onChange={(e) => {
-              setKm(e.target.value);
-              set('distance', customFromKm(e.target.value));
-            }}
-          />
-        </label>
+        <DistanceField
+          label={{ km: 'Distance in km', mi: 'Distance in miles' }}
+          km={customDistance && customDistance.customM / 1000}
+          step="0.1"
+          onChange={(km) => {
+            const distance = customFromKm(km);
+            setCustomDistance(distance);
+            set('distance', distance);
+          }}
+        />
       )}
       <ChoiceGroup label="Course" columns={3}>
         {COURSES.map(({ id, label }) => (

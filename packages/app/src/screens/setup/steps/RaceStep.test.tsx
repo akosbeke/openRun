@@ -1,9 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { expectNoKm } from '../../../test/miles';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
 describe('RaceStep', () => {
   it('enables Continue only once the date, distance and course are set', () => {
@@ -91,5 +93,35 @@ describe('RaceStep', () => {
   it('shows a stored goal time', () => {
     renderStep('race', { kind: 'race', race: { goalTimeS: 3000 } });
     expect((screen.getByLabelText('Goal time (optional)') as HTMLInputElement).value).toBe('50:00');
+  });
+
+  it('shows a stored custom distance to the metre in km', () => {
+    renderStep('race', { kind: 'race', race: { distance: { customM: 21098 } } });
+    expect(input('Distance in km').value).toBe('21.098');
+  });
+
+  it('stores a custom distance in miles as metres and shows it again as typed', () => {
+    const { draft } = renderStep('race', { kind: 'race' }, { unit: 'mi' });
+    press('Custom');
+    type('Distance in miles', '13');
+    expect(draft().race?.distance).toEqual({ customM: 20921 });
+    expectNoKm();
+    cleanup();
+    renderStep('race', draft(), { unit: 'mi' });
+    expect(input('Distance in miles').value).toBe('13');
+  });
+
+  it('keeps the custom distance when the unit switches and Custom is pressed again', () => {
+    const race = { distance: { customM: 15500 } };
+    const { draft, setUnit } = renderStep('race', { kind: 'race', race });
+    setUnit('mi');
+    expect(input('Distance in miles').value).toBe('9.63');
+    press('Custom');
+    expect(draft().race?.distance).toEqual({ customM: 15500 });
+    press('10K');
+    press('Custom');
+    expect(draft().race?.distance).toEqual({ customM: 15500 });
+    setUnit('km');
+    expect(input('Distance in km').value).toBe('15.5');
   });
 });

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { chainEnd, chainPart, explain } from '@openrun/engine';
-import type { IsoDate, Plan, Profile, Session, Week } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
 import { PlanTimeline } from '../components/PlanTimeline';
@@ -20,22 +20,16 @@ import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
 import {
   formatDate,
   formatDateRange,
+  formatDistance,
   formatDuration,
-  formatKm,
-  formatPace,
   formatPaceCeiling,
+  formatPaceWithUnit,
   formatRaceTime,
 } from '../lib/format';
 import type { ChainState, HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import {
-  KIND_NAMES,
-  PHASE_NAMES,
-  planName,
-  raceTitle,
-  sessionBars,
-  sessionRowText,
-} from '../lib/session';
+import { KIND_NAMES, PHASE_NAMES, planName, sessionBars, sessionRowText } from '../lib/session';
+import { useUnit } from '../lib/unit';
 
 const ADJUSTMENT_NOTES = {
   away: 'Away',
@@ -98,6 +92,7 @@ function Header({
   onNewPlan: () => void;
   onAdjust: () => void;
 }) {
+  const unit = useUnit();
   const { request } = plan;
   const plans = (
     <div className="plan-actions">
@@ -130,7 +125,7 @@ function Header({
       <header className="plan-header">
         <div className="plan-title">
           <p className="label">{formatDate(race.date, 'long')}</p>
-          <h1 className="title">{raceTitle(plan, `${formatKm(race.distanceM)} race`)}</h1>
+          <h1 className="title">{planName(request, unit)}</h1>
           <p className="plan-countdown">{countdown(date, race.date)}</p>
         </div>
         {plans}
@@ -152,20 +147,21 @@ type SessionHref = (sessionId: string) => string;
 function SessionRow({
   session,
   weekday,
-  profile,
+  plan,
   href,
 }: {
   session: Session;
   weekday: string;
-  profile: Profile;
+  plan: Plan;
   href: SessionHref;
 }) {
-  const { name, size, note } = sessionRowText(session);
+  const unit = useUnit();
+  const { name, size, note } = sessionRowText(session, plan.request, unit);
   const content = (
     <>
       <span className="plan-weekday">{weekday}</span>
       <span className="plan-shape">
-        <WorkoutShape bars={sessionBars(session, profile)} size="row" />
+        <WorkoutShape bars={sessionBars(session, plan.profile)} size="row" />
       </span>
       <span className="plan-name">
         {name}
@@ -193,9 +189,10 @@ function WeekSection({
   href: SessionHref;
   until: IsoDate | undefined;
 }) {
+  const unit = useUnit();
   const total =
     week.plannedDistanceM !== undefined
-      ? formatKm(week.plannedDistanceM)
+      ? formatDistance(week.plannedDistanceM, unit)
       : formatDuration(week.plannedDurationS);
   const start = formatDate(week.startDate, 'short');
   const sunday = weekEnd(week);
@@ -233,12 +230,7 @@ function WeekSection({
             }
             return sessions.map((s, j) => (
               <li key={s.id}>
-                <SessionRow
-                  session={s}
-                  weekday={j === 0 ? weekday : ''}
-                  profile={plan.profile}
-                  href={href}
-                />
+                <SessionRow session={s} weekday={j === 0 ? weekday : ''} plan={plan} href={href} />
               </li>
             ));
           })}
@@ -247,21 +239,22 @@ function WeekSection({
   );
 }
 
-function thenText({ plan, lined }: NonNullable<Chain['next']>): string {
+function thenText({ plan, lined }: NonNullable<Chain['next']>, unit: DistanceUnit): string {
   if (plan.request.kind === 'recovery') {
     const n = plan.weeks.length;
     return `Then: Recovery, ${n} ${n === 1 ? 'week' : 'weeks'}`;
   }
   if (!lined && plan.openEnded) return 'Then: easy running until you pick a goal';
-  return `Then: ${planName(plan.request)}, starts ${formatDate(plan.request.startDate, 'short')}`;
+  return `Then: ${planName(plan.request, unit)}, starts ${formatDate(plan.request.startDate, 'short')}`;
 }
 
 // A follower that could not be built is explained in Plan details
 function ThenRow({ next, date }: { next: Chain['next']; date: IsoDate }) {
+  const unit = useUnit();
   if (next === undefined) return null;
   return (
     <a className="plan-then" href={toHash({ name: 'next' }, date)}>
-      {thenText(next)}
+      {thenText(next, unit)}
     </a>
   );
 }
@@ -277,6 +270,7 @@ function NextPlan({
   onLineUp: () => void;
   onRemoveLined: () => void;
 }) {
+  const unit = useUnit();
   const { next, nextError, extendError, lined } = chain;
   // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
   const start = next?.lined
@@ -287,7 +281,7 @@ function NextPlan({
       <p className="label">Next plan</p>
       {lined && start && (
         <p className="body">
-          {planName(lined)}, starts {formatDate(start, 'short')}
+          {planName(lined, unit)}, starts {formatDate(start, 'short')}
         </p>
       )}
       {nextError !== undefined && <p className="setup-notice">{nextErrorLine(nextError)}</p>}
@@ -314,8 +308,8 @@ function NextPlan({
   );
 }
 
-// Planned km of the runs logged done, and of all runs
-function runKm(plan: Plan): { doneM: number; plannedM: number } {
+// Planned distance of the runs logged done, and of all runs
+function runDistance(plan: Plan): { doneM: number; plannedM: number } {
   const done = new Set(plan.log?.filter((l) => l.status === 'done').map((l) => l.sessionId));
   let doneM = 0;
   let plannedM = 0;
@@ -328,6 +322,7 @@ function runKm(plan: Plan): { doneM: number; plannedM: number } {
 }
 
 function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
+  const unit = useUnit();
   const headingId = useId();
   const { entries, dropped, indexReadable } = archive;
   const notice = !indexReadable
@@ -348,18 +343,20 @@ function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
       )}
       <ul>
         {entries.map(({ id, plan, outcome, raceResult, end }) => {
-          const { doneM, plannedM } = runKm(plan);
+          const { doneM, plannedM } = runDistance(plan);
           const meta = [
             formatDateRange(firstDay(plan), end ?? chainEnd(plan)),
             OUTCOME_NAMES[outcome],
-            // A plan timed by minutes plans no km
-            ...(plannedM > 0 ? [`${formatKm(doneM)} of ${formatKm(plannedM)}`] : []),
+            // A plan timed by minutes plans no distance
+            ...(plannedM > 0
+              ? [`${formatDistance(doneM, unit)} of ${formatDistance(plannedM, unit)}`]
+              : []),
             ...(raceResult ? [`Race ${formatRaceTime(raceResult.timeS)}`] : []),
           ];
           return (
             <li key={id}>
               <a className="past-row" href={toHash({ name: 'past', id }, date)}>
-                <span>{planName(plan.request)}</span>
+                <span>{planName(plan.request, unit)}</span>
                 <span className="past-meta">{meta.join(' · ')}</span>
               </a>
             </li>
@@ -371,14 +368,16 @@ function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
 }
 
 function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
+  const unit = useUnit();
   const headingId = useId();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
+  const pace = (sPerKm: number) => formatPaceWithUnit(sPerKm, unit);
   const paceRows = paces && [
-    ['Easy', formatPaceCeiling(paces.easyCeiling)],
-    ['Marathon', `${formatPace(paces.marathon)} /km`],
-    ['Threshold', `${formatPace(paces.threshold)} /km`],
-    ['Interval', `${formatPace(paces.interval)} /km`],
-    ['Repetition', `${formatPace(paces.repetition)} /km`],
+    ['Easy', formatPaceCeiling(paces.easyCeiling, unit)],
+    ['Marathon', pace(paces.marathon)],
+    ['Threshold', pace(paces.threshold)],
+    ['Interval', pace(paces.interval)],
+    ['Repetition', pace(paces.repetition)],
   ];
   return (
     <section className="plan-details" aria-labelledby={headingId}>
@@ -424,7 +423,7 @@ function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
           <ul>
             {plan.warnings.map((w, i) => (
               <li key={i} className="body">
-                {explain(w, 'km')}
+                {explain(w, unit)}
               </li>
             ))}
           </ul>

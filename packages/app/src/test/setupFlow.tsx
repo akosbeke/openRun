@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft, SetupStep } from '../lib/setup/draft';
+import { UnitContext } from '../lib/unit';
 import { SetupFlow } from '../screens/setup/SetupFlow';
 import { applyPatch } from '../screens/setup/useSetupDraft';
 import type { DraftPatch } from '../screens/setup/useSetupDraft';
@@ -13,7 +14,17 @@ import type { DraftPatch } from '../screens/setup/useSetupDraft';
 export function renderStep(
   step: SetupStep,
   initial: Partial<SetupDraft> = {},
-  { confirmReplace = false, fixedStart }: { confirmReplace?: boolean; fixedStart?: IsoDate } = {},
+  {
+    confirmReplace = false,
+    fixedStart,
+    unit = 'km',
+    onUnit,
+  }: {
+    confirmReplace?: boolean;
+    fixedStart?: IsoDate;
+    unit?: DistanceUnit;
+    onUnit?: (unit: DistanceUnit) => void;
+  } = {},
 ) {
   const clear = vi.fn();
   const onCreate = vi.fn<(loaded: Loaded) => boolean>(() => true);
@@ -31,11 +42,18 @@ export function renderStep(
         confirmReplace={confirmReplace}
         fixedStart={fixedStart}
         onCreate={onCreate}
+        onUnit={onUnit}
       />
     );
   };
-  render(<Harness />);
-  return { clear, onCreate, draft: () => current };
+  const inUnit = (value: DistanceUnit) => (
+    <UnitContext.Provider value={value}>
+      <Harness />
+    </UnitContext.Provider>
+  );
+  const { rerender } = render(inUnit(unit));
+  const setUnit = (value: DistanceUnit) => rerender(inUnit(value));
+  return { clear, onCreate, draft: () => current, setUnit };
 }
 
 export const continueButton = () => screen.getByRole('button', { name: 'Continue' });

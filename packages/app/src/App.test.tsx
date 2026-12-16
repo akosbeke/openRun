@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
+  generatePlan,
   logFor,
   logSession,
   moveSession,
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
-import { addDays, raceSession } from './lib/dates';
+import { addDays, findSession, raceSession } from './lib/dates';
 import { headline } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { FIXTURES } from './lib/planSource';
@@ -26,6 +27,7 @@ import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { writeStorage } from './lib/storage';
+import { UNIT_KEY } from './lib/unit';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { OFF_KEY } from './lib/watch/useWatchSync';
 
@@ -61,7 +63,12 @@ const runImport = vi.hoisted(() => ({
   historyRuns: vi.fn(),
   requestAuthorization: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: watchPlugin, RunImport: runImport }));
+const appSettings = vi.hoisted(() => ({ region: vi.fn() }));
+vi.mock('@openrun/capacitor-watch', () => ({
+  WatchScheduler: watchPlugin,
+  RunImport: runImport,
+  AppSettings: appSettings,
+}));
 const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
@@ -990,12 +997,13 @@ describe('App', () => {
   it('removes the lined-up plan from Plan details', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark)),
+      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
       },
       '2026-12-11',
+      'km',
     );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
@@ -1011,12 +1019,13 @@ describe('App', () => {
   it('Change opens setup prefilled from the lined-up plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark)),
+      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
       },
       '2026-12-11',
+      'km',
     );
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
@@ -1235,7 +1244,7 @@ describe('App', () => {
   it('lining up during a race plan fixes its start after the recovery', async () => {
     storeFixture('benchmark');
     const stored = storedChain();
-    const built = rebuildNext(newChainState(fixturePlans.benchmark));
+    const built = rebuildNext(newChainState(fixturePlans.benchmark), 'km');
     const start = followerStart(built.current.plan, built.next?.plan);
     if (start === undefined) throw new Error('expected a follower start');
     window.location.hash = '#/plan';
@@ -1351,7 +1360,12 @@ describe('App', () => {
     act(() => {
       window.location.hash = `#/today?date=${run.date}`;
     });
-    expect(await screen.findByRole('heading', { level: 1, name: headline(run) })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: headline(run, stored.plan.request, 'km'),
+      }),
+    ).toBeTruthy();
   });
 
   it('the goal card shows only on a fallback base and stays dismissed', async () => {
@@ -1671,7 +1685,7 @@ describe('App', () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
     const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
     const lined = draftToRequest({ ...completeDraft('next'), startDate: '2026-12-24' });
-    saveChain(writeStorage, lineUp(rebuildNext(base), lined, '2026-12-21'));
+    saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }));
@@ -1886,6 +1900,38 @@ describe('App run screen', () => {
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
     expect(logFor(stored.plan, CRUISE)).toMatchObject({ runId: 'w1', repKph: speeds });
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+  });
+
+  it('writes the unit of speeds typed in mph into the run’s snapshot', async () => {
+    const repKph = pacedReps(cruise(), 'mi').map((r) => r.plannedKph);
+    const plan = logSession(
+      fixturePlans.benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'treadmill',
+        effort: 6,
+        repKph,
+        repUnit: 'mi',
+        runId: 'w1',
+      },
+      '2026-12-11',
+    );
+    saveChain(writeStorage, newChainState(plan));
+    storeRun(record(true));
+    window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(storedRun()?.planned).toMatchObject({
+        where: 'treadmill',
+        reps: repKph.map((kph) => ({ kph })),
+        repUnit: 'mi',
+      }),
+    );
   });
 
   it('leaves a run without a snapshot alone when its speeds are saved', async () => {
@@ -2473,5 +2519,340 @@ describe('App Health history', () => {
     expect(await screen.findByRole('heading', { name: ASK })).toBeTruthy();
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
     expect(importPass).not.toHaveBeenCalled();
+  });
+});
+
+describe('App units', () => {
+  const openSettings = () => {
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+  };
+  const unit = (name: 'km' | 'miles') =>
+    within(screen.getByRole('radiogroup', { name: 'Units' })).getByRole('radio', {
+      name,
+    }) as HTMLInputElement;
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const apply = () =>
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Proposed change' })).getByRole('button', {
+        name: 'Apply',
+      }),
+    );
+  const open = async (hash: string) => {
+    act(() => {
+      window.location.hash = hash;
+    });
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull());
+  };
+  const language = (value: string) => vi.spyOn(navigator, 'language', 'get').mockReturnValue(value);
+
+  it('opens a stored plan without a stored unit in km, whatever the region', async () => {
+    language('en-US');
+    storeFixture('benchmark');
+    openSettings();
+    await act(() => Promise.resolve());
+    expect(unit('km').checked).toBe(true);
+    expect(storedRequest()?.unit).toBeUndefined();
+    expect(localStorage.getItem(UNIT_KEY)).toBeNull();
+  });
+
+  it('picking miles changes the labels, keeps the choice and leaves the plan alone', async () => {
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    screen.getByRole('dialog', { name: 'Plan in miles too?' });
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+    press('Not now');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedChain().plan).toEqual(fixturePlans.benchmark);
+    await open('#/workout/2026-12-12-run-1?date=2026-12-11');
+    const text = () => document.body.textContent;
+    await waitFor(() => expect(text()).toMatch(/\d mi\b/));
+    expect(text()).not.toMatch(/\d km\b/);
+    cleanup();
+    openSettings();
+    expect(unit('miles').checked).toBe(true);
+  });
+
+  it('builds the plan that follows in miles at once', () => {
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    expect(storedChain().next?.plan.request.unit).toBe('mi');
+    press('Not now');
+    fireEvent.click(unit('km'));
+    expect(storedChain().next?.plan.request.unit).toBeUndefined();
+  });
+
+  it('re-plans in miles after Apply; Undo brings the km plan back and keeps the labels', async () => {
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Preview change');
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    within(preview).getByText('Plan in miles: from 14 Dec');
+    expect(storedChain().plan).toEqual(fixturePlans.benchmark);
+    apply();
+    expect(storedChain().plan.adjustments).toEqual([
+      { kind: 'unit', from: '2026-12-14', unit: 'mi' },
+    ]);
+    expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
+
+    await open('#/plan?date=2026-12-11');
+    await screen.findByText('Plan in miles: from 14 Dec');
+    press('Undo');
+    expect(storedChain().plan).toEqual(fixturePlans.benchmark);
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+    act(() => {
+      window.location.hash = '#/settings?date=2026-12-11';
+    });
+    await screen.findByRole('button', { name: 'Your plan is still in km · Change' });
+    expect(unit('miles').checked).toBe(true);
+  });
+
+  it('after Not now the row opens the sheet again, and going back to km opens none', () => {
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Not now');
+    press('Your plan is still in km · Change');
+    screen.getByRole('dialog', { name: 'Plan in miles too?' });
+    press('Not now');
+    fireEvent.click(unit('km'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+  });
+
+  it('after a switch from a later Monday no row shows, and km can be planned again', () => {
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    fireEvent.change(screen.getByLabelText('Starting'), { target: { value: '2026-12-28' } });
+    press('Preview change');
+    apply();
+    expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
+    fireEvent.click(unit('km'));
+    screen.getByRole('dialog', { name: 'Plan in kilometres too?' });
+    press('Preview change');
+    apply();
+    expect(storedChain().plan.weeks).toEqual(fixturePlans.benchmark.weeks);
+  });
+
+  it('a plan by time takes the unit without asking', () => {
+    storeFixture('runWalkFirstTimer');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
+    expect(storedRequest()?.unit).toBe('mi');
+    expect(storedChain().plan.weeks).toEqual(fixturePlans.runWalkFirstTimer.weeks);
+  });
+
+  it('asks nothing when no Monday is left', () => {
+    vi.setSystemTime(new Date('2027-01-19T12:00:00'));
+    storeFixture('benchmark');
+    openSettings();
+    fireEvent.click(unit('miles'));
+    expect(unit('miles').checked).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
+  });
+
+  it('keeps a run logged this week through a switch', () => {
+    vi.setSystemTime(new Date('2026-12-14T12:00:00'));
+    const { benchmark } = fixturePlans;
+    const run = benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date === '2026-12-14');
+    if (run === undefined) throw new Error('no run today');
+    const logged = logSession(
+      benchmark,
+      { sessionId: run.id, date: run.date, status: 'done', effort: 3 },
+      '2026-12-14',
+    );
+    saveChain(writeStorage, newChainState(logged));
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Preview change');
+    apply();
+    expect(storedChain().plan.adjustments).toEqual([
+      { kind: 'unit', from: '2026-12-21', unit: 'mi' },
+    ]);
+    expect(storedChain().plan.log).toEqual(logged.log);
+  });
+
+  it('keeps the week of a treadmill run waiting for its speeds through a switch', async () => {
+    vi.setSystemTime(new Date('2026-11-23T12:00:00'));
+    const { request } = fixturePlans.benchmark;
+    const plan = generatePlan({
+      ...request,
+      runner: { ...request.runner, availableDays: ['mon', 'wed', 'fri', 'sat'] },
+    });
+    // Planned for Wednesday and run on Monday
+    const cruise = findSession(plan, '2026-11-25-run-1');
+    if (cruise?.kind !== 'run') throw new Error('expected a run');
+    expect(cruise.name).toBe('Cruise kilometres');
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ plannedId: cruise.id, date: '2026-11-23' }],
+      }),
+    );
+    saveChain(writeStorage, newChainState(plan));
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Preview change');
+    apply();
+    expect(storedChain().plan.adjustments).toEqual([
+      { kind: 'unit', from: '2026-11-30', unit: 'mi' },
+    ]);
+    expect(findSession(storedChain().plan, cruise.id)).toEqual(cruise);
+    vi.setSystemTime(new Date('2026-11-25T12:00:00'));
+    await open(`#/workout/${cruise.id}?date=2026-11-25`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log run' }));
+    expect(screen.getAllByRole('group', { name: /^Rep \d$/ })).toHaveLength(3);
+  });
+
+  it.each([
+    ['mi', 'mi'],
+    ['km', undefined],
+  ] as const)('a launch in %s builds the plan that follows again in that unit', (stored, built) => {
+    vi.setSystemTime(AFTER_RACE);
+    const other = stored === 'mi' ? 'km' : 'mi';
+    saveChain(writeStorage, rebuildNext(newChainState(fixturePlans.benchmark), other));
+    localStorage.setItem(UNIT_KEY, stored);
+    openSettings();
+    // The race is over, so the launch stores the follower it built as the current plan
+    expect(storedRequest()?.kind).toBe('recovery');
+    expect(storedRequest()?.unit).toBe(built);
+  });
+
+  // Storage refuses the unit until the returned spy is restored
+  const refuseUnit = () => {
+    const setItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    return vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === UNIT_KEY) throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    });
+  };
+
+  it('keeps the unsaved notice through a treadmill choice until the unit is saved', async () => {
+    storeFixture('benchmark');
+    const full = refuseUnit();
+    openSettings();
+    fireEvent.click(unit('miles'));
+    press('Not now');
+    await open('#/workout/2026-12-12-run-1?date=2026-12-11');
+    fireEvent.click(await screen.findByRole('button', { name: 'Treadmill' }));
+    expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device.");
+    full.mockRestore();
+    press('Outdoor');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+  });
+
+  it('says when the choice could not be saved', () => {
+    storeFixture('benchmark');
+    const full = refuseUnit();
+    openSettings();
+    fireEvent.click(unit('miles'));
+    expect(unit('miles').checked).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe(
+      "Couldn't save on this device. This change will be lost when you close the app.",
+    );
+    full.mockRestore();
+    press('Preview change');
+    apply();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+  });
+
+  it('sends the watch its workouts again in the new unit', async () => {
+    native.on = true;
+    const run = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.quality && s.date >= '2026-12-11');
+    if (run === undefined) throw new Error('no hard run');
+    vi.setSystemTime(new Date(`${run.date}T06:00:00`));
+    localStorage.setItem(INDOOR_KEY, JSON.stringify([run.id]));
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    runImport.birthDate.mockResolvedValue({});
+    storeFixture('benchmark');
+    openSettings();
+    const sent = () => JSON.stringify(watchPlugin.replaceAll.mock.lastCall);
+    await waitFor(() => expect(sent()).toContain('km/h'));
+    fireEvent.click(unit('miles'));
+    await waitFor(() => expect(sent()).toContain('mph'));
+    expect(sent()).not.toContain('km/h');
+  });
+
+  describe('first setup', () => {
+    const openSetup = () => {
+      storeDraft(completeDraft('first'));
+      window.location.hash = '#/setup/kind';
+      render(<App />);
+    };
+    const create = async () => {
+      act(() => {
+        window.location.hash = '#/setup/preview';
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    };
+
+    it('starts in the unit of the region and keeps it with the first plan', async () => {
+      language('en-US');
+      openSetup();
+      await waitFor(() => expect(unit('miles').checked).toBe(true));
+      expect(localStorage.getItem(UNIT_KEY)).toBeNull();
+      await create();
+      expect(storedRequest()?.unit).toBe('mi');
+      expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+    });
+
+    it('makes the plan in the unit picked', async () => {
+      openSetup();
+      fireEvent.click(unit('miles'));
+      expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+      await create();
+      expect(storedRequest()?.unit).toBe('mi');
+      expect(storedChain().next?.plan.request.unit).toBe('mi');
+    });
+
+    it('keeps a unit picked before the region of the phone arrives', async () => {
+      native.on = true;
+      let arrive: (r: { region: string }) => void = () => undefined;
+      appSettings.region.mockReturnValue(
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+      );
+      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'denied' });
+      runImport.status.mockResolvedValue({ available: false, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      openSetup();
+      fireEvent.click(unit('miles'));
+      fireEvent.click(unit('km'));
+      await act(async () => arrive({ region: 'US' }));
+      expect(unit('km').checked).toBe(true);
+      expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+    });
+
+    it('does not ask when a plan exists', () => {
+      storeFixture('benchmark');
+      localStorage.setItem(UNIT_KEY, 'mi');
+      storeDraft(completeDraft('new'));
+      window.location.hash = '#/setup/kind';
+      render(<App />);
+      screen.getByRole('button', { name: /Train for a race/ });
+      expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+    });
   });
 });

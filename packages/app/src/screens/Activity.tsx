@@ -8,14 +8,16 @@ import { RecordsSummary } from '../components/RecordsSummary';
 import { VolumeSection } from '../components/VolumeSection';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ProgressView } from '../components/VolumeSection';
-import { formatDate, formatPace, formatRaceTime, formatRunKm } from '../lib/format';
-import { formatHours, formatVolumeKm } from '../lib/progressText';
+import { formatDate, formatPaceWithUnit, formatRaceTime, formatRunDistance } from '../lib/format';
+import { formatHours, formatVolume } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useUnit } from '../lib/unit';
 
 const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
 
 function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
-  const pace = averagePaceS(run);
+  const unit = useUnit();
+  const pace = averagePaceS(run, unit);
   return (
     <li>
       <a className="activity-row" href={toHash({ name: 'run', id: run.id }, date)}>
@@ -28,12 +30,12 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
           </span>
         </span>
         <span className="activity-stats">
-          <span className="activity-num">{formatRunKm(run.distanceM)}</span>
+          <span className="activity-num">{formatRunDistance(run.distanceM, unit)}</span>
           <span className="activity-sub">
             <span className="activity-num">{formatRaceTime(run.movingS)}</span>
             {' · '}
             <span className="activity-num">
-              {pace === undefined ? '–' : `${formatPace(pace)} /km`}
+              {pace === undefined ? '–' : formatPaceWithUnit(pace, unit)}
             </span>
           </span>
         </span>
@@ -43,6 +45,7 @@ function Row({ run, date }: { run: RunSummary; date: IsoDate }) {
 }
 
 function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
+  const unit = useUnit();
   const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
   const first = total.start;
   return (
@@ -55,7 +58,7 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
         </div>
         <div className="fitness-time">
           <dt className="fitness-time-label">Distance</dt>
-          <dd className="fitness-time-value">{`${formatVolumeKm(total.distanceM)} km`}</dd>
+          <dd className="fitness-time-value">{`${formatVolume(total.distanceM, unit)} ${unit}`}</dd>
         </div>
         <div className="fitness-time">
           <dt className="fitness-time-label">Time</dt>

@@ -1,10 +1,10 @@
 import { distanceMetres, explain } from '@openrun/engine';
 import type {
   Block,
+  DistanceUnit,
   Effort,
   PhaseName,
   PlanKind,
-  Plan,
   PlanRequest,
   Profile,
   Reason,
@@ -16,13 +16,15 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import {
+  formatDistance,
   formatDuration,
-  formatKm,
   formatPaceCeiling,
   formatPaceRange,
+  formatRaceDistance,
   formatRaceTime,
   formatSpeed,
   formatSpeedRange,
+  formatStepGoal,
 } from './format';
 
 export type Mode = 'outdoor' | 'treadmill';
@@ -65,26 +67,54 @@ const STRENGTH_WORDS = {
 const FALLBACK_PACE = 420;
 const OPEN_STEP_S = 300;
 
-export function sessionSize(s: RunSession): string {
+export function sessionSize(s: RunSession, unit: DistanceUnit): string {
   return s.estimatedDistanceM !== undefined
-    ? formatKm(s.estimatedDistanceM)
+    ? formatDistance(s.estimatedDistanceM, unit)
     : formatDuration(s.estimatedDurationS);
 }
 
 export const tuneUpTarget = (s: TuneUpSession): string =>
   `${s.goal ? 'Goal' : 'Predicted'} ${formatRaceTime(s.targetTimeS)}`;
 
-export function sessionRowText(s: Session): { name: string; size: string; note?: string } {
+// As the plan header names it: the race's name, else its distance, else the kind of plan
+export function planName(request: PlanRequest, unit: DistanceUnit): string {
+  if (request.kind !== 'race') return KIND_NAMES[request.kind];
+  return (
+    request.race.name || `${formatRaceDistance(distanceMetres(request.race.distance), unit)} race`
+  );
+}
+
+// request: of the session's plan. The engine names an unnamed race of another length in the
+// plan's unit, so it is named as the plan header names it
+export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
+  if (s.kind === 'strength') return 'Strength';
+  if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
+    const standard = typeof request.race.distance === 'string';
+    return (standard && s.name) || planName(request, unit);
+  }
+  return s.name;
+}
+
+export function sessionRowText(
+  s: Session,
+  request: PlanRequest,
+  unit: DistanceUnit,
+): { name: string; size: string; note?: string } {
+  const name = sessionName(s, request, unit);
   switch (s.kind) {
     case 'run':
-      return { name: s.name, size: sessionSize(s) };
+      return { name, size: sessionSize(s, unit) };
     case 'race':
-      return { name: s.name, size: formatKm(s.distanceM) };
+      return { name, size: formatRaceDistance(s.distanceM, unit) };
     case 'tuneUp':
-      return { name: s.name, size: formatKm(s.distanceM), note: `Tune-up · ${tuneUpTarget(s)}` };
+      return {
+        name,
+        size: formatRaceDistance(s.distanceM, unit),
+        note: `Tune-up · ${tuneUpTarget(s)}`,
+      };
     case 'strength':
       return {
-        name: 'Strength',
+        name,
         size: `${s.minutes} min`,
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
@@ -96,48 +126,38 @@ export function strengthItemText(item: StrengthItem): string {
   return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
-export function headline(s: Session): string {
+export function headline(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   switch (s.kind) {
     case 'run':
-      return `${s.name}, ${sessionSize(s)}.`;
+      return `${s.name}, ${sessionSize(s, unit)}.`;
     case 'race':
     case 'tuneUp':
-      return `${s.name}, ${formatKm(s.distanceM)}.`;
+      return `${sessionName(s, request, unit)}, ${formatDistance(s.distanceM, unit)}.`;
     case 'strength':
       return `Strength, ${STRENGTH_WORDS[s.type]}.`;
   }
 }
 
-// An empty race name counts as no name.
-export function raceTitle(plan: Plan, fallback: string): string {
-  return (plan.request.kind === 'race' && plan.request.race.name) || fallback;
-}
-
-// As the plan header names it: the race's name, else its distance, else the kind of plan
-export function planName(request: PlanRequest): string {
-  if (request.kind !== 'race') return KIND_NAMES[request.kind];
-  return request.race.name || `${formatKm(distanceMetres(request.race.distance))} race`;
-}
-
-export function mainPaceText(s: RunSession, mode: Mode = 'outdoor'): string | undefined {
+export function mainPaceText(s: RunSession, mode: Mode, unit: DistanceUnit): string | undefined {
   let main: Step | undefined;
   for (const step of s.blocks.flatMap((b) => b.steps)) {
     if (!main || step.target.effort > main.target.effort) main = step;
   }
-  if (main?.target.pace || main?.target.paceCeiling !== undefined) return stepTarget(main, mode);
+  if (main?.target.pace || main?.target.paceCeiling !== undefined)
+    return stepTarget(main, mode, unit);
   return undefined;
 }
 
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
 
-export function purposeText(s: Session): string | undefined {
+export function purposeText(s: Session, unit: DistanceUnit): string | undefined {
   const purpose = s.why.find(isPurpose);
-  return purpose && explain(purpose, 'km');
+  return purpose && explain(purpose, unit);
 }
 
-export function whyTexts(s: Session): string[] {
+export function whyTexts(s: Session, unit: DistanceUnit): string[] {
   const purpose = s.why.find(isPurpose);
-  return s.why.filter((r) => r !== purpose).map((r) => explain(r, 'km'));
+  return s.why.filter((r) => r !== purpose).map((r) => explain(r, unit));
 }
 
 export function stepDurationS(step: Step, profile: Profile): number {
@@ -185,13 +205,22 @@ export function stepSections(s: RunSession): StepSection[] {
   return sections;
 }
 
-export function stepTarget(step: Step, mode: Mode): string {
+// s: the session the step is in. The 5 km of a time trial is named as a race
+export function stepGoal(step: Step, s: RunSession, unit: DistanceUnit): string {
+  const { goal } = step;
+  const trial = s.templateId === 'time-trial-5k' && s.blocks.some((b) => b.steps.includes(step));
+  return trial && goal.type === 'distance'
+    ? formatRaceDistance(goal.metres, unit)
+    : formatStepGoal(goal, unit);
+}
+
+export function stepTarget(step: Step, mode: Mode, unit: DistanceUnit): string {
   const { pace, paceCeiling, hrZone, effort } = step.target;
-  if (pace) return mode === 'outdoor' ? formatPaceRange(pace) : formatSpeedRange(pace);
+  if (pace) return mode === 'outdoor' ? formatPaceRange(pace, unit) : formatSpeedRange(pace, unit);
   if (paceCeiling !== undefined) {
     return mode === 'outdoor'
-      ? formatPaceCeiling(paceCeiling)
-      : `up to ${formatSpeed(paceCeiling)}`;
+      ? formatPaceCeiling(paceCeiling, unit)
+      : `up to ${formatSpeed(paceCeiling, unit)}`;
   }
   if (hrZone !== undefined) return `HR zone ${hrZone}`;
   return EFFORT_NAMES[effort];

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
-import { formatKm } from '../lib/format';
+import { formatRaceDistance } from '../lib/format';
 import type { DraftResult } from '../lib/setup/draft';
 import { engineErrorMessage } from '../lib/setup/errors';
+import { useUnit } from '../lib/unit';
 import { ResultFields } from '../screens/setup/steps/FitnessStep';
 import { Sheet } from './Sheet';
 
@@ -18,6 +19,7 @@ export const RaceResultSheet: FC<{
   onSave: (result: RaceResult) => void;
   onClose: () => void;
 }> = ({ distanceM, date, timeS, onSave, onClose }) => {
+  const unit = useUnit();
   const [result, setResult] = useState<DraftResult>();
   const [error, setError] = useState<string>();
 
@@ -38,7 +40,7 @@ export const RaceResultSheet: FC<{
         <div className="setup-fields">
           <ResultFields
             name="Result"
-            options={[{ label: formatKm(distanceM), distanceM }]}
+            options={[{ label: formatRaceDistance(distanceM, unit), distanceM }]}
             value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
             onChange={(r) => {
               setResult(r);

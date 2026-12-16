@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { generatePlan } from '@openrun/engine';
 import type { TuneUpSession } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
-import { fixturePlans } from '../test/plans';
+import { expectNoKm, renderInMiles } from '../test/miles';
+import { customRacePlan, fixturePlans } from '../test/plans';
 import { RaceSummary } from './RaceSummary';
 
 const { benchmark } = fixturePlans;
@@ -47,5 +48,23 @@ describe('RaceSummary', () => {
     expect(screen.getByText('Target')).toBeTruthy();
     expect(screen.queryByText('Fitness today')).toBeNull();
     expect(container.querySelector('.stats-stacked')).toBeNull();
+  });
+
+  it('shows the race distance in miles', () => {
+    renderInMiles(
+      <RaceSummary plan={benchmark} race={{ ...tuneUp, name: '' }} today="2026-12-11" />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('5K race');
+    expect(screen.getByText('Distance').parentElement?.textContent).toBe('Distance3.1 mi');
+    expectNoKm();
+  });
+
+  it('names an unnamed race of another length in miles', () => {
+    const plan = customRacePlan();
+    const race = raceSession(plan);
+    if (!race) throw new Error('expected a race');
+    renderInMiles(<RaceSummary plan={plan} race={race} today="2026-12-11" />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('9.3 mi race');
+    expectNoKm();
   });
 });

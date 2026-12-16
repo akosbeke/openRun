@@ -109,6 +109,8 @@ export const RunImport = registerPlugin<RunImportPlugin>('RunImport');
 export type Theme = 'system' | 'light' | 'dark';
 export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;
+  // The phone's region setting, such as US; absent when it has none
+  region(): Promise<{ region?: string }>;
 }
 
 export const AppSettings = registerPlugin<AppSettingsPlugin>('AppSettings');

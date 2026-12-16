@@ -5,6 +5,7 @@ import {
   generatePlan,
   logSession,
   pacedReps,
+  repeatWeek,
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { FIXTURES } from '../lib/planSource';
@@ -13,6 +14,9 @@ import type { FixtureId } from '../lib/planSource';
 export const fixturePlans = Object.fromEntries(
   FIXTURES.map((f) => [f.id, generatePlan(f.request)]),
 ) as Record<FixtureId, Plan>;
+
+export const milesPlan = (): Plan =>
+  generatePlan({ ...fixturePlans.benchmark.request, unit: 'mi' });
 
 // The benchmark race plan and the recovery that follows it
 export const raceChain = (): { race: Plan; recovery: Plan } => {
@@ -55,3 +59,19 @@ export function withTreadmillLogs(
   );
   return { plan: logged, today: last.date };
 }
+
+// The benchmark as an unnamed 15 km race, which the engine names in km
+export const customRacePlan = (): Plan => {
+  const { request } = fixturePlans.benchmark;
+  if (request.kind !== 'race') throw new Error('benchmark is a race');
+  return generatePlan({
+    ...request,
+    race: { ...request.race, distance: { customM: 15_000 } },
+  });
+};
+
+// A plan by distance with its second week repeated. The app only repeats weeks of plans by time
+export const repeatedWeekPlan = (): Plan => {
+  const plan = repeatWeek(fixturePlans.runWalkFirstTimer, 2).proposed;
+  return { ...plan, profile: { ...plan.profile, planBy: 'distance' } };
+};

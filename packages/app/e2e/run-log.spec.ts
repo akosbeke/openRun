@@ -1,25 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan } from './helpers';
-
-type Quality = { id: string; date: string };
-
-// Quality runs with paced steps, oldest first, read from the stored plan
-async function pacedQualityRuns(page: Page): Promise<Quality[]> {
-  return page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
-    const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
-    return sessions
-      .filter(
-        (s: { kind: string; quality: boolean; templateId: string; blocks: unknown }) =>
-          s.kind === 'run' &&
-          s.quality &&
-          s.templateId !== 'time-trial-5k' &&
-          JSON.stringify(s.blocks).includes('"pace"'),
-      )
-      .map((s: Quality) => ({ id: s.id, date: s.date }));
-  });
-}
+import { createRacePlan, pacedQualityRuns } from './helpers';
+import type { Quality } from './helpers';
 
 async function logTreadmillRun(page: Page, run: Quality, raiseRep: boolean) {
   await page.goto(`/#/workout/${encodeURIComponent(run.id)}?date=${run.date}`);

@@ -208,6 +208,12 @@ export function summarize(record: RunRecord): RunSummary {
   };
 }
 
+// Seconds per km, rounded so the pace shown in the unit is in whole seconds
+function unitPaceS(movingS: number, distanceM: number, unit: DistanceUnit): number {
+  const unitM = metresPer(unit);
+  return Math.round(movingS / (distanceM / unitM)) * (1000 / unitM);
+}
+
 const MIN_REMAINDER_M = 10;
 
 function meanHr(points: readonly TrackPoint[], after: number, upTo: number): number | undefined {
@@ -243,7 +249,7 @@ export function unitSplits(track: readonly TrackPoint[], unit: DistanceUnit): Sp
     const to = edges[k] as (typeof edges)[number];
     const distanceM = to.at - from.at;
     const movingS = to.t - (k === 1 ? 0 : from.t);
-    const paceS = Math.round(movingS / (distanceM / 1000));
+    const paceS = unitPaceS(movingS, distanceM, unit);
     const previous = splits[k - 2];
     const avgHr = meanHr(track, from.t, to.t);
     splits.push({
@@ -336,8 +342,11 @@ export function repResults(planned: RunPlanned): RepResult[] {
   );
 }
 
-// Rounded seconds per km; undefined under 10 m or with no moving time.
-export function averagePaceS(run: Pick<RunRecord, 'distanceM' | 'movingS'>): number | undefined {
+// Seconds per km, whole in the unit; undefined under 10 m or with no moving time.
+export function averagePaceS(
+  run: Pick<RunRecord, 'distanceM' | 'movingS'>,
+  unit: DistanceUnit,
+): number | undefined {
   if (run.distanceM < 10 || run.movingS <= 0) return undefined;
-  return Math.round(run.movingS / (run.distanceM / 1000));
+  return unitPaceS(run.movingS, run.distanceM, unit);
 }

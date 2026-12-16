@@ -1,6 +1,14 @@
 import { distanceMetres } from '@openrun/engine';
-import type { Distance, IsoDate, PlanRequest, RaceResult, Weekday } from '@openrun/engine';
-import { formatDate, formatKm, formatRaceTime } from '../format';
+import type {
+  Distance,
+  DistanceUnit,
+  IsoDate,
+  PlanRequest,
+  RaceResult,
+  Weekday,
+} from '@openrun/engine';
+import { formatDate, formatDistance, formatRaceTime } from '../format';
+import { fromKm } from '../unit';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
 import { stepsFor } from './steps';
@@ -37,25 +45,27 @@ const EQUIPMENT = {
 
 const days = (list: readonly Weekday[]) => list.map((d) => DAYS[d]).join(', ');
 const day = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`;
-const distance = (d: Distance) => (typeof d === 'string' ? DISTANCES[d] : formatKm(d.customM));
+const distance = (d: Distance, unit: DistanceUnit) =>
+  typeof d === 'string' ? DISTANCES[d] : formatDistance(d.customM, unit);
+const typedDistance = (km: number, unit: DistanceUnit) => `${fromKm(km, unit)} ${unit}`;
 const sentence = (parts: readonly string[]) => {
   const text = parts.join(', ');
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 };
 
-function result(r: RaceResult): string {
-  const name = RESULT_DISTANCES.get(r.distanceM) ?? formatKm(r.distanceM);
+function result(r: RaceResult, unit: DistanceUnit): string {
+  const name = RESULT_DISTANCES.get(r.distanceM) ?? formatDistance(r.distanceM, unit);
   return `${name} in ${formatRaceTime(r.timeS)} on ${formatDate(r.date, 'short')}`;
 }
 
-function describe(r: PlanRequest, step: AnswerStep): string {
+function describe(r: PlanRequest, step: AnswerStep, unit: DistanceUnit): string {
   const { runner, fitness, strength, style } = r;
   switch (step) {
     case 'race': {
       if (r.kind !== 'race') throw new Error('The race step needs a race plan');
       const { name, date, elevation } = r.race;
       const text = sentence([
-        `${distance(r.race.distance)} on ${day(date)}`,
+        `${distance(r.race.distance, unit)} on ${day(date)}`,
         `${elevation} course`,
       ]);
       return name === undefined ? text : `${name}: ${text}`;
@@ -64,14 +74,15 @@ function describe(r: PlanRequest, step: AnswerStep): string {
       if (r.kind !== 'base') throw new Error('The base step needs a base plan');
       const { ceilingKm, weeks } = r.base;
       return sentence([
-        `base building up to ${ceilingKm} km a week`,
+        `base building up to ${typedDistance(ceilingKm, unit)} a week`,
         weeks === undefined ? 'open-ended' : `for ${weeks} weeks`,
       ]);
     }
     case 'recovery': {
       if (r.kind !== 'recovery') throw new Error('The recovery step needs a recovery plan');
       const { distance: d, date } = r.recoveringFrom;
-      const raced = typeof d === 'string' ? DISTANCES[d] : `${formatKm(d.customM)} race`;
+      const raced =
+        typeof d === 'string' ? DISTANCES[d] : `${formatDistance(d.customM, unit)} race`;
       return sentence([`recovering from a ${raced} on ${day(date)}`]);
     }
     case 'you':
@@ -90,9 +101,15 @@ function describe(r: PlanRequest, step: AnswerStep): string {
     }
     case 'fitness':
       return sentence([
-        ...(fitness.results.length === 0 ? ['no recent time'] : fitness.results.map(result)),
-        ...(fitness.weeklyVolumeKm !== undefined ? [`${fitness.weeklyVolumeKm} km a week`] : []),
-        ...(fitness.longestRunKm !== undefined ? [`longest run ${fitness.longestRunKm} km`] : []),
+        ...(fitness.results.length === 0
+          ? ['no recent time']
+          : fitness.results.map((x) => result(x, unit))),
+        ...(fitness.weeklyVolumeKm !== undefined
+          ? [`${typedDistance(fitness.weeklyVolumeKm, unit)} a week`]
+          : []),
+        ...(fitness.longestRunKm !== undefined
+          ? [`longest run ${typedDistance(fitness.longestRunKm, unit)}`]
+          : []),
       ]);
     case 'runWalk': {
       const minutes = runner.canRunContinuouslyMinutes ?? 0;
@@ -122,9 +139,9 @@ function describe(r: PlanRequest, step: AnswerStep): string {
 }
 
 // One plain sentence per answered step, for the preview's "Built from" list
-export function builtFrom(d: SetupDraft): { step: AnswerStep; text: string }[] {
+export function builtFrom(d: SetupDraft, unit: DistanceUnit): { step: AnswerStep; text: string }[] {
   const request = draftToRequest(d);
   return stepsFor(request.kind)
     .filter((step): step is AnswerStep => step !== 'kind' && step !== 'preview')
-    .map((step) => ({ step, text: describe(request, step) }));
+    .map((step) => ({ step, text: describe(request, step, unit) }));
 }

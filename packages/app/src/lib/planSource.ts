@@ -1,6 +1,12 @@
-import { EngineError, InvalidRequestError, generatePlan } from '@openrun/engine';
-import type { Plan, PlanRequest } from '@openrun/engine';
-import { formatDate, formatKm } from './format';
+import {
+  EngineError,
+  InvalidRequestError,
+  generatePlan,
+  validateRequest,
+  withUnit,
+} from '@openrun/engine';
+import type { Distance, DistanceUnit, Plan, PlanRequest } from '@openrun/engine';
+import { formatDate, formatDistance } from './format';
 
 const IDS = [
   'benchmark',
@@ -21,17 +27,17 @@ export type Generated = ({ ok: true } & Loaded) | { ok: false; message: string }
 
 const DISTANCE_LABELS = { '5k': '5K', '10k': '10K', half: 'Half', marathon: 'Marathon' } as const;
 
-function distanceLabel(d: Extract<PlanRequest, { kind: 'race' }>['race']['distance']): string {
-  return typeof d === 'string' ? DISTANCE_LABELS[d] : formatKm(d.customM);
+function distanceLabel(d: Distance, unit: DistanceUnit): string {
+  return typeof d === 'string' ? DISTANCE_LABELS[d] : formatDistance(d.customM, unit);
 }
 
-export function describeRequest(r: PlanRequest): string {
+export function describeRequest(r: PlanRequest, unit: DistanceUnit): string {
   const level = `level ${r.runner.level}`;
   switch (r.kind) {
     case 'race': {
       const { date, distance } = r.race;
       const year = date.slice(0, 4);
-      return `Race · ${distanceLabel(distance)} · ${formatDate(date, 'short')} ${year} · ${level}`;
+      return `Race · ${distanceLabel(distance, unit)} · ${formatDate(date, 'short')} ${year} · ${level}`;
     }
     case 'runWalk':
       return `Run/walk · ${level}`;
@@ -40,7 +46,7 @@ export function describeRequest(r: PlanRequest): string {
       return `Base · ${length} · ${level}`;
     }
     case 'recovery':
-      return `Recovery · after ${distanceLabel(r.recoveringFrom.distance).toLowerCase()} · ${level}`;
+      return `Recovery · after ${distanceLabel(r.recoveringFrom.distance, unit).toLowerCase()} · ${level}`;
   }
 }
 
@@ -49,23 +55,22 @@ const files = import.meta.glob<unknown>('../../../engine/fixtures/*.json', {
   import: 'default',
 });
 
-export const FIXTURES: readonly { id: FixtureId; request: PlanRequest; summary: string }[] =
-  IDS.map((id) => {
-    const file = files[`../../../engine/fixtures/${id}.json`];
-    if (file === undefined) throw new Error(`Missing fixture file: ${id}.json`);
-    const request = file as PlanRequest;
-    return { id, request, summary: describeRequest(request) };
-  });
+export const FIXTURES: readonly { id: FixtureId; request: PlanRequest }[] = IDS.map((id) => {
+  const file = files[`../../../engine/fixtures/${id}.json`];
+  if (file === undefined) throw new Error(`Missing fixture file: ${id}.json`);
+  return { id, request: file as PlanRequest };
+});
 
-export function generateFromJson(json: string): Generated {
-  let request: PlanRequest;
+export function generateFromJson(json: string, unit: DistanceUnit): Generated {
+  let parsed: PlanRequest;
   try {
-    request = JSON.parse(json) as PlanRequest;
+    parsed = JSON.parse(json) as PlanRequest;
   } catch (e) {
     if (e instanceof SyntaxError) return { ok: false, message: `Not valid JSON: ${e.message}` };
     throw e;
   }
   try {
+    const request = withUnit(validateRequest(parsed), unit);
     return { ok: true, request, plan: generatePlan(request) };
   } catch (e) {
     if (e instanceof InvalidRequestError) {

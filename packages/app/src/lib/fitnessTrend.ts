@@ -1,5 +1,5 @@
 import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import type { DistanceUnit, FitnessEntry, IsoDate } from '@openrun/engine';
 import { formatDate, formatRaceTime } from './format';
 import { distanceName } from './raceStats';
 
@@ -93,10 +93,10 @@ const SOURCE_PREFIX = {
   training: 'From your training: ',
 } as const;
 
-export function basisLine(entry: FitnessEntry): string {
+export function basisLine(entry: FitnessEntry, unit: DistanceUnit): string {
   const { basis } = entry;
   if (!basis) return 'Estimated from your level';
-  const result = `${distanceName(basis.distanceM)} in ${formatRaceTime(basis.timeS)}`;
+  const result = `${distanceName(basis.distanceM, unit)} in ${formatRaceTime(basis.timeS)}`;
   return basis.source ? `${SOURCE_PREFIX[basis.source]}${result}` : `${result}, entered by you`;
 }
 

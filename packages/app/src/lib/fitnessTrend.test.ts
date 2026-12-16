@@ -159,21 +159,29 @@ describe('basisLine', () => {
   const basis = { distanceM: 10000, timeS: 3171, date: '2026-11-14' };
 
   it('says the level was estimated when there is no basis', () => {
-    expect(basisLine(entry('2026-09-22', 3300))).toBe('Estimated from your level');
+    expect(basisLine(entry('2026-09-22', 3300), 'km')).toBe('Estimated from your level');
   });
 
   it('names the source of the basis', () => {
-    expect(basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'timeTrial' } }))).toBe(
-      'Time trial: 10K in 52:51',
-    );
-    expect(basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'tuneUp' } }))).toBe(
-      'Race: 10K in 52:51',
-    );
-    expect(basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'training' } }))).toBe(
-      'From your training: 10K in 52:51',
-    );
     expect(
-      basisLine(entry('2026-09-22', 3300, { basis: { ...basis, timeS: 3300, distanceM: 10000 } })),
+      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'timeTrial' } }), 'km'),
+    ).toBe('Time trial: 10K in 52:51');
+    expect(
+      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'tuneUp' } }), 'km'),
+    ).toBe('Race: 10K in 52:51');
+    expect(
+      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'training' } }), 'km'),
+    ).toBe('From your training: 10K in 52:51');
+    expect(
+      basisLine(
+        entry('2026-09-22', 3300, { basis: { ...basis, timeS: 3300, distanceM: 10000 } }),
+        'km',
+      ),
     ).toBe('10K in 55:00, entered by you');
+  });
+
+  it('gives an unnamed distance in the unit', () => {
+    const custom = entry('2026-11-14', 3171, { basis: { ...basis, distanceM: 8046.72 } });
+    expect(basisLine(custom, 'mi')).toBe('5 mi in 52:51, entered by you');
   });
 });

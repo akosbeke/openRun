@@ -1,27 +1,31 @@
-import type { Split } from '@openrun/engine';
+import { metresPer } from '@openrun/engine';
+import type { DistanceUnit, Split } from '@openrun/engine';
 import { formatPace } from '../lib/format';
+import { useUnit } from '../lib/unit';
 
-// Shown as the change in pace, so a faster km is −
-function change(deltaS: number | undefined): string {
+// Shown as the change in pace, so a faster split is −
+function change(deltaS: number | undefined, unit: DistanceUnit): string {
   if (deltaS === undefined) return '';
   let sign = '±';
   if (deltaS > 0) sign = '−';
   else if (deltaS < 0) sign = '+';
-  return `${sign}${formatPace(Math.abs(deltaS))}`;
+  return `${sign}${formatPace(Math.abs(deltaS), unit)}`;
 }
 
-// A split that shows as 1.00 km is labelled with its number, like every full km.
-function kmLabel(s: Split): string {
-  const km = (s.distanceM / 1000).toFixed(2);
-  return km === '1.00' ? String(s.index) : km;
+// A split that shows as 1.00 is labelled with its number, like every full km or mile.
+function splitLabel(s: Split, unit: DistanceUnit): string {
+  const length = (s.distanceM / metresPer(unit)).toFixed(2);
+  return length === '1.00' ? String(s.index) : length;
 }
 
+// splits: one per km or mile, as the app unit
 export function SplitsTable({ splits }: { splits: readonly Split[] }) {
+  const unit = useUnit();
   return (
     <table className="run-table">
       <thead>
         <tr>
-          <th scope="col">Km</th>
+          <th scope="col">{unit === 'mi' ? 'Mile' : 'Km'}</th>
           <th scope="col">Pace</th>
           <th scope="col">±</th>
           <th scope="col">HR</th>
@@ -30,9 +34,9 @@ export function SplitsTable({ splits }: { splits: readonly Split[] }) {
       <tbody>
         {splits.map((s) => (
           <tr key={s.index}>
-            <th scope="row">{kmLabel(s)}</th>
-            <td>{formatPace(s.paceS)}</td>
-            <td className="run-table-faint">{change(s.deltaS)}</td>
+            <th scope="row">{splitLabel(s, unit)}</th>
+            <td>{formatPace(s.paceS, unit)}</td>
+            <td className="run-table-faint">{change(s.deltaS, unit)}</td>
             <td>{s.avgHr ?? '–'}</td>
           </tr>
         ))}

@@ -274,7 +274,7 @@ export function loadPlan(storage: PlanStorage): LoadedPlan {
   }
   const legacy = storage.getItem(LEGACY_KEY);
   if (legacy === null) return { status: 'none' };
-  const g = generateFromJson(legacy);
+  const g = generateFromJson(legacy, 'km');
   if (!g.ok) {
     storage.removeItem(LEGACY_KEY);
     return invalid(g.message);

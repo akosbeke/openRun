@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, recalibrate } from '@openrun/engine';
 import type { Proposal } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { RaceTimeSheet } from './RaceTimeSheet';
 
@@ -160,5 +161,22 @@ describe('RaceTimeSheet', () => {
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     logged.mockRestore();
+  });
+
+  it('names the race in miles', () => {
+    const propose = vi.fn();
+    renderInMiles(
+      <RaceTimeSheet
+        plan={fixturePlans.benchmark}
+        today={TODAY}
+        propose={propose}
+        onClose={vi.fn()}
+        initial={{ distanceM: 5000, date: '2026-12-06' }}
+      />,
+    );
+    type('Time', '23:40');
+    press('Preview change');
+    expect((propose.mock.calls[0] as [unknown, string])[1]).toBe('Update race time: 5K in 23:40');
+    expectNoKm();
   });
 });

@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { expectNoKm } from '../../../test/miles';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -94,5 +95,46 @@ describe('FitnessStep', () => {
   it('says nothing about Apple Health', () => {
     renderStep('fitness', { kind: 'race' });
     expect(document.body.textContent).not.toMatch(/apple health/i);
+  });
+
+  it('stores typed miles as exact km and shows them again as typed', () => {
+    const { draft } = renderStep('fitness', { kind: 'race' }, { unit: 'mi' });
+    type('Weekly miles, last 4 wks', '20');
+    type('Longest run, miles', '7.5');
+    expect(draft().fitness?.weeklyVolumeKm).toBeCloseTo(32.18688, 6);
+    expect(draft().fitness?.longestRunKm).toBeCloseTo(12.07008, 6);
+    expectNoKm();
+    cleanup();
+    renderStep('fitness', draft(), { unit: 'mi' });
+    expect(input('Weekly miles, last 4 wks').value).toBe('20');
+    expect(input('Longest run, miles').value).toBe('7.5');
+  });
+
+  it('shows the typed km in the new unit and keeps them when the unit switches', () => {
+    const { draft, setUnit } = renderStep('fitness', { kind: 'race' });
+    type('Weekly km, last 4 wks', '30');
+    setUnit('mi');
+    expect(input('Weekly miles, last 4 wks').value).toBe('18.64');
+    expect(draft().fitness?.weeklyVolumeKm).toBe(30);
+    setUnit('km');
+    expect(input('Weekly km, last 4 wks').value).toBe('30');
+    expect(draft().fitness?.weeklyVolumeKm).toBe(30);
+  });
+
+  it('shows a distance typed in miles to the metre in km', () => {
+    renderStep('fitness', { kind: 'race', fitness: { weeklyVolumeKm: 32.18688 } });
+    expect(input('Weekly km, last 4 wks').value).toBe('32.187');
+  });
+
+  it('keeps a distance typed in miles through km and back', () => {
+    const { draft, setUnit } = renderStep('fitness', { kind: 'race' }, { unit: 'mi' });
+    type('Weekly miles, last 4 wks', '20');
+    const typed = draft();
+    setUnit('km');
+    expect(input('Weekly km, last 4 wks').value).toBe('32.187');
+    expect(draft()).toEqual(typed);
+    setUnit('mi');
+    expect(input('Weekly miles, last 4 wks').value).toBe('20');
+    expect(draft()).toEqual(typed);
   });
 });

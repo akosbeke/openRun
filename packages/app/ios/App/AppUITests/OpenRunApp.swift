@@ -3,8 +3,15 @@ import XCTest
 // Fresh state comes from scripts/ios-simtest.sh, which reinstalls App before
 // each test method. Keep to one launchFresh() per test.
 enum OpenRunApp {
-    static func launchFresh() -> XCUIApplication {
+    // The region decides the unit setup starts in, and the tests expect km whatever the simulator's region.
+    static func arguments(locale: String = "en_IE") -> [String] {
+        ["-AppleLocale", locale]
+    }
+
+    // Relaunching the returned app keeps its arguments.
+    static func launchFresh(locale: String = "en_IE") -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = arguments(locale: locale)
         app.launch()
         return app
     }

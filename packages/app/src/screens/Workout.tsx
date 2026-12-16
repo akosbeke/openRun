@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import type {
+  DistanceUnit,
   IsoDate,
   Plan,
   RaceResult,
@@ -28,6 +29,7 @@ import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 import { MAIN } from './setup/steps/FitnessStep';
@@ -37,7 +39,8 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'treadmill', label: 'Treadmill' },
 ];
 
-const allWhy = (s: Session) => [purposeText(s), ...whyTexts(s)].filter((t) => t !== undefined);
+const allWhy = (s: Session, unit: DistanceUnit) =>
+  [purposeText(s, unit), ...whyTexts(s, unit)].filter((t) => t !== undefined);
 
 function Why({ texts }: { texts: string[] }) {
   const id = useId();
@@ -203,13 +206,14 @@ function RunPage({
   readOnly,
   ...move
 }: MoveProps & Indoor & Watch & ReadOnly & { run: RunSession; update: Update }) {
+  const unit = useUnit();
   const { plan } = move;
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const stepsId = useId();
   return (
     <Page session={run} readOnly={readOnly}>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
-      <h1 className="display">{headline(run)}</h1>
+      <h1 className="display">{headline(run, plan.request, unit)}</h1>
       <RunStats run={run} mode={mode} />
       <section className="workout-steps" aria-labelledby={stepsId}>
         <div className="workout-steps-head">
@@ -236,7 +240,7 @@ function RunPage({
       {!readOnly && !logFor(plan, run.id) && (
         <WatchStatus state={watch} session={run} today={move.today} onTurnOn={onTurnOn} />
       )}
-      <Why texts={allWhy(run)} />
+      <Why texts={allWhy(run, unit)} />
       <Log
         run={run}
         plan={plan}
@@ -355,10 +359,11 @@ function RacePage({
 }: Pick<MoveProps, 'plan' | 'today' | 'propose'> &
   ReadOnly &
   OnRaceResult & { race: RaceSession | TuneUpSession }) {
+  const unit = useUnit();
   return (
     <Page session={race} readOnly={readOnly}>
       <RaceSummary plan={move.plan} race={race} today={move.today} />
-      <Why texts={allWhy(race)} />
+      <Why texts={allWhy(race, unit)} />
       {!readOnly && race.kind === 'tuneUp' && (
         <AddResult distanceM={race.distanceM} date={race.date} source="tuneUp" {...move} />
       )}
@@ -385,6 +390,7 @@ export const Workout: FC<
   readOnly,
   ...move
 }) => {
+  const unit = useUnit();
   const { plan, date } = move;
   const session = findSession(plan, id);
   switch (session?.kind) {
@@ -418,10 +424,10 @@ export const Workout: FC<
       );
     case 'strength': {
       // StrengthBlock already lists the non-purpose reasons
-      const purpose = purposeText(session);
+      const purpose = purposeText(session, unit);
       return (
         <Page session={session} readOnly={readOnly}>
-          <h1 className="display">{headline(session)}</h1>
+          <h1 className="display">{headline(session, plan.request, unit)}</h1>
           <StrengthBlock session={session} items={strengthChecklist(plan, session.id)} />
           <Why texts={purpose ? [purpose] : []} />
           {!readOnly && <Move session={session} {...move} />}

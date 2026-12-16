@@ -1,12 +1,13 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { InvalidRequestError, addTuneUp } from '@openrun/engine';
-import type { IsoDate, Plan, TuneUp } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
-import { formatDate, formatKm } from '../lib/format';
+import { formatDate, formatRaceDistance } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { parseTime } from '../lib/setup/time';
+import { toKm, useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 
 const PRESETS = [
@@ -17,11 +18,14 @@ const PRESETS = [
 ];
 const OTHER = 'Other';
 
-const FIELD_MESSAGES = {
-  'race.distanceM': 'Pick a distance of at least 1 km, shorter than your race.',
+// The engine's least distance is 1 km; 0.6 mi would fall under it
+const LEAST_DISTANCE: Record<DistanceUnit, string> = { km: '1 km', mi: '0.7 mi' };
+
+const fieldMessages = (unit: DistanceUnit) => ({
+  'race.distanceM': `Pick a distance of at least ${LEAST_DISTANCE[unit]}, shorter than your race.`,
   'race.name': 'Give the race a name of 1 to 60 characters.',
-  'race.goalTimeS': 'Goal time must give a pace from 2:30 to 15:00 per km.',
-};
+  'race.goalTimeS': goalPaceMessage(unit),
+});
 
 // One engine message per way a date can be refused
 const DATE_MESSAGES: [string, string][] = [
@@ -32,11 +36,11 @@ const DATE_MESSAGES: [string, string][] = [
   ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
 ];
 
-const kmToMetres = (text: string): number | undefined => {
+const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
   const trimmed = text.trim();
   if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
-  const km = Number(trimmed.replace(',', '.'));
-  return km > 0 ? Math.round(km * 1000) : undefined;
+  const value = Number(trimmed.replace(',', '.'));
+  return value > 0 ? Math.round(toKm(value, unit) * 1000) : undefined;
 };
 
 export const TuneUpSheet: FC<{
@@ -45,9 +49,10 @@ export const TuneUpSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
+  const unit = useUnit();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
-  const [otherKm, setOtherKm] = useState('');
+  const [other, setOther] = useState('');
   const [typedName, setTypedName] = useState<string>();
   const [goalTime, setGoalTime] = useState('');
   const [error, setError] = useState<string>();
@@ -58,10 +63,12 @@ export const TuneUpSheet: FC<{
   const presets = PRESETS.filter((p) => p.distanceM < main.distanceM);
 
   const distanceM =
-    choice === OTHER ? kmToMetres(otherKm) : presets.find((p) => p.label === choice)?.distanceM;
+    choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
   const name =
     typedName ??
-    (distanceM === undefined ? '' : `Tune-up ${choice === OTHER ? formatKm(distanceM) : choice}`);
+    (distanceM === undefined
+      ? ''
+      : `Tune-up ${choice === OTHER ? formatRaceDistance(distanceM, unit) : choice}`);
   const goalTimeS = goalTime.trim() === '' ? undefined : parseTime(goalTime);
   const valid = date !== '' && distanceM !== undefined && name.trim() !== '' && goalTimeS !== null;
 
@@ -93,7 +100,7 @@ export const TuneUpSheet: FC<{
         e instanceof InvalidRequestError && e.field === 'race.date'
           ? DATE_MESSAGES.find(([part]) => e.message.includes(part))?.[1]
           : undefined;
-      setError(dateMessage ?? engineErrorMessage(e, FIELD_MESSAGES));
+      setError(dateMessage ?? engineErrorMessage(e, fieldMessages(unit)));
     }
   };
 
@@ -139,14 +146,16 @@ export const TuneUpSheet: FC<{
             </div>
             {choice === OTHER && (
               <label className="setup-field">
-                <span className="setup-label">Other distance in km</span>
+                <span className="setup-label">
+                  {unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
+                </span>
                 <input
                   className="setup-input setup-input-num"
                   type="text"
                   inputMode="decimal"
                   placeholder="7.5"
-                  value={otherKm}
-                  onChange={(e) => changed(setOtherKm)(e.target.value)}
+                  value={other}
+                  onChange={(e) => changed(setOther)(e.target.value)}
                 />
               </label>
             )}

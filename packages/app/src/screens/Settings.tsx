@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { IsoDate, ResolvedZones } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
 import { Sheet } from '../components/Sheet';
+import { UnitControl } from '../components/UnitControl';
+import { UnitSheet } from '../components/UnitSheet';
 import { UNSUPPORTED } from '../components/WatchStatus';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
+import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { planCanFollow } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 
 const WATCH_TITLE = 'Workouts on your Watch';
@@ -138,6 +142,13 @@ function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): vo
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
+  plan: Plan;
+  today: IsoDate;
+  // The sessions of treadmill runs waiting for their speeds
+  pendingIds: readonly string[];
+  propose: Propose;
+  unit: DistanceUnit;
+  onUnit(unit: DistanceUnit): void;
   zones: ResolvedZones | undefined;
   watch: WatchState;
   clearFailed: boolean;
@@ -156,6 +167,12 @@ export type SettingsProps = {
 export function Settings({
   date,
   native,
+  plan,
+  today,
+  pendingIds,
+  propose,
+  unit,
+  onUnit,
   zones,
   watch,
   clearFailed,
@@ -167,6 +184,11 @@ export function Settings({
   version,
 }: SettingsProps) {
   const [healthOpen, setHealthOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+  const canFollow = useMemo(
+    () => planCanFollow(plan, unit, today, pendingIds),
+    [plan, unit, today, pendingIds],
+  );
   const { access, readBackAsked } = health;
   // iOS only says whether Health was asked; the row is left out until that is known
   const showHealth =
@@ -180,6 +202,18 @@ export function Settings({
       </header>
       <h1 className="display">Settings</h1>
       <Group label="You">
+        <UnitControl
+          unit={unit}
+          onUnit={(next) => {
+            onUnit(next);
+            setUnitOpen(planCanFollow(plan, next, today, pendingIds));
+          }}
+        />
+        {canFollow && (
+          <button type="button" className="settings-row" onClick={() => setUnitOpen(true)}>
+            Your plan is still in {unit === 'mi' ? 'km' : 'miles'} · Change
+          </button>
+        )}
         <a className="settings-row" href={toHash({ name: 'zones' }, date)}>
           <RowText title="Heart rate zones" value={zonesValue(zones)} />
           <Chevron />
@@ -234,6 +268,16 @@ export function Settings({
         </a>
       </Group>
       <p className="settings-footer">openRun {version} · open source · no tracking</p>
+      {unitOpen && canFollow && (
+        <UnitSheet
+          plan={plan}
+          unit={unit}
+          today={today}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={() => setUnitOpen(false)}
+        />
+      )}
       {healthOpen && access !== undefined && (
         <HealthSheet access={access} onClose={() => setHealthOpen(false)} />
       )}

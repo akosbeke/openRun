@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import type { Loaded } from '../../lib/planSource';
 import { parseHash, setupHash } from '../../lib/route';
 import { localToday } from '../../lib/dates';
@@ -22,8 +22,19 @@ export const SetupRoute: FC<{
   onCreate: (loaded: Loaded) => void;
   // false when the plan was not lined up, which keeps the draft
   onLineUp?: (loaded: Loaded) => boolean;
+  // Given in the first setup only, where the runner picks the unit
+  onUnit?: (unit: DistanceUnit) => void;
   notice?: string | undefined;
-}> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp, notice }) => {
+}> = ({
+  step,
+  hasPlan,
+  confirmReplace = false,
+  fixedStart,
+  onCreate,
+  onLineUp,
+  onUnit,
+  notice,
+}) => {
   const [draft, update, clear] = useSetupDraft(() =>
     resumeDraft(
       loadDraft(readStorage),
@@ -59,6 +70,7 @@ export const SetupRoute: FC<{
       confirmReplace={draft.mode === 'new' && confirmReplace}
       fixedStart={next ? fixedStart : undefined}
       onCreate={create}
+      onUnit={onUnit}
       notice={notice}
     />
   );

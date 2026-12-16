@@ -1,5 +1,7 @@
 import type { FC } from 'react';
 import type { PlanKind } from '@openrun/engine';
+import { UnitControl } from '../../../components/UnitControl';
+import { useUnit } from '../../../lib/unit';
 import { ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
 
@@ -20,18 +22,24 @@ const KINDS: readonly { kind: PlanKind; label: string; detail: string }[] = [
 
 // Other kinds' answers stay in the draft; the setup lib ignores answers off the chosen path.
 // The style is cleared because its recommendation depends on the kind.
-export const KindStep: FC<StepProps> = ({ draft, update }) => (
-  <div className="choice-list">
-    {KINDS.map(({ kind, label, detail }) => (
-      <ChoiceRow
-        key={kind}
-        label={label}
-        detail={detail}
-        selected={draft.kind === kind}
-        onSelect={() => {
-          if (kind !== draft.kind) update({ kind, style: undefined });
-        }}
-      />
-    ))}
-  </div>
-);
+export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
+  const unit = useUnit();
+  return (
+    <>
+      {onUnit && <UnitControl unit={unit} onUnit={onUnit} />}
+      <div className="choice-list">
+        {KINDS.map(({ kind, label, detail }) => (
+          <ChoiceRow
+            key={kind}
+            label={label}
+            detail={detail}
+            selected={draft.kind === kind}
+            onSelect={() => {
+              if (kind !== draft.kind) update({ kind, style: undefined });
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+};

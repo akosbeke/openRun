@@ -33,6 +33,7 @@ import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { headline, purposeText, shapeBars, whyTexts } from '../lib/session';
+import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
@@ -50,18 +51,19 @@ function RunDay({
   watch,
   onTurnOn,
 }: Watch & { plan: Plan; run: RunSession; date: IsoDate; today: IsoDate }) {
-  const purpose = purposeText(run);
+  const unit = useUnit();
+  const purpose = purposeText(run, unit);
   return (
     <section className="today-day">
       <div className="today-headline">
-        <h1 className="display">{headline(run)}</h1>
+        <h1 className="display">{headline(run, plan.request, unit)}</h1>
         {purpose && <p className="today-purpose">{purpose}</p>}
       </div>
       <WorkoutShape bars={shapeBars(run, plan.profile)} size="hero" />
       <RunStats run={run} />
       <div className="today-why">
         <p className="label">Why this session</p>
-        {whyTexts(run)
+        {whyTexts(run, unit)
           .slice(0, 2)
           .map((text) => (
             <p key={text} className="body">
@@ -101,11 +103,14 @@ function RaceDay({
 }
 
 function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
+  const unit = useUnit();
   const next = nextRunAfter(plan, date);
   if (next?.date === addDays(date, 1)) {
     return (
       <section className="today-day">
-        <h1 className="display">Rest. Tomorrow: {withoutPeriod(headline(next))}.</h1>
+        <h1 className="display">
+          Rest. Tomorrow: {withoutPeriod(headline(next, plan.request, unit))}.
+        </h1>
       </section>
     );
   }
@@ -115,7 +120,7 @@ function RestDay({ plan, date }: { plan: Plan; date: IsoDate }) {
         <h1 className="display">Rest.</h1>
         {next && (
           <p className="today-purpose">
-            Next: {formatDate(next.date, 'weekday')} {headline(next)}
+            Next: {formatDate(next.date, 'weekday')} {headline(next, plan.request, unit)}
           </p>
         )}
       </div>
@@ -130,6 +135,7 @@ function DayContent({
   watch,
   onTurnOn,
 }: Watch & { plan: Plan; date: IsoDate; today: IsoDate }) {
+  const unit = useUnit();
   const sessions = sessionsOn(plan, date);
   const strength = sessions.filter(isStrength);
   const main = sessions.find((s) => s.kind !== 'strength');
@@ -149,7 +155,9 @@ function DayContent({
       {(main?.kind === 'race' || main?.kind === 'tuneUp') && (
         <RaceDay plan={plan} race={main} date={date} today={today} />
       )}
-      {!main && firstStrength && <h1 className="display">{headline(firstStrength)}</h1>}
+      {!main && firstStrength && (
+        <h1 className="display">{headline(firstStrength, plan.request, unit)}</h1>
+      )}
       {!main && !firstStrength && <RestDay plan={plan} date={date} />}
       {strength.map((s) => (
         <div key={s.id} className="today-strength">
