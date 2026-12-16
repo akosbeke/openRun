@@ -133,7 +133,7 @@ private func workoutStep(
     return WorkoutStep(goal: goal, alert: alert, displayName: step.name)
 }
 
-// The engine's mile. UnitLength.miles converts with 1609.34, which would not give whole miles.
+// The engine's mile
 private let metresPerMile = 1609.344
 
 private func workoutGoal(
@@ -146,7 +146,9 @@ private func workoutGoal(
         guard metres.isFinite, metres > 0 else {
             throw WatchMappingError.invalid("\(session): a distance must be positive")
         }
-        return unit == .mi ? .distance(metres / metresPerMile, .miles) : .distance(metres, .meters)
+        guard unit == .mi else { return .distance(metres, .meters) }
+        // Mile goals are whole half miles, which a plain division misses by a rounding error
+        return .distance((metres / (metresPerMile / 2)).rounded() / 2, .miles)
     case .time(let seconds):
         guard seconds.isFinite, seconds > 0 else {
             throw WatchMappingError.invalid("\(session): a time must be positive")

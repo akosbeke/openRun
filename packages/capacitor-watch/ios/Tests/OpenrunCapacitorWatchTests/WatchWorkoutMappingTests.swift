@@ -62,13 +62,16 @@ final class WatchWorkoutMappingTests: XCTestCase {
     }
 
     func testMapsAMileGoalToMiles() throws {
-        for (metres, miles) in [("804.672", 0.5), ("1609.344", 1), ("8851.392", 5.5)] {
+        for (metres, miles) in [
+            ("804.672", 0.5), ("1609.344", 1), ("5632.704", 3.5), ("8851.392", 5.5),
+            ("11265.408", 7), ("22530.816", 14),
+        ] {
             guard case .distance(let value, let unit) = try warmupGoal(metres, goalUnit: "mi") else {
                 XCTFail("expected a distance goal for \(metres) m")
                 continue
             }
             XCTAssertEqual(unit, .miles)
-            XCTAssertEqual(value, miles, accuracy: 1e-9)
+            XCTAssertEqual(value, miles)
         }
         XCTAssertEqual(try warmupGoal("1609.344", goalUnit: "mi"), .distance(1, .miles))
     }
