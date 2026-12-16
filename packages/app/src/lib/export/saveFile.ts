@@ -1,0 +1,79 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { AppSettings } from '@openrun/capacitor-watch';
+import { isNotFound } from '../fileStorage';
+
+export type ExportFile = {
+  readonly name: string;
+  readonly type: 'application/json' | 'text/csv';
+};
+
+const FOLDER = 'openrun-export';
+// UTF-16 units per write, so the bridge never carries a string of several MB
+const PIECE = 1_000_000;
+
+async function* pieces(chunks: AsyncIterable<string>): AsyncGenerator<string> {
+  let buffer = '';
+  let yielded = false;
+  for await (const chunk of chunks) {
+    buffer += chunk;
+    while (buffer.length >= PIECE) {
+      // Keep both halves of a surrogate pair together
+      const high = buffer.charCodeAt(PIECE - 1);
+      const cut = high >= 0xd800 && high <= 0xdbff ? PIECE - 1 : PIECE;
+      yield buffer.slice(0, cut);
+      yielded = true;
+      buffer = buffer.slice(cut);
+    }
+  }
+  // An export with no text still makes a file
+  if (buffer !== '' || !yielded) yield buffer;
+}
+
+async function removeFolder(): Promise<void> {
+  try {
+    await Filesystem.rmdir({ path: FOLDER, directory: Directory.Cache, recursive: true });
+  } catch (e) {
+    if (!isNotFound(e)) console.warn('Could not remove the export folder.', e);
+  }
+}
+
+// Removes files left by an app that was killed while sharing; never throws
+export async function clearExports(): Promise<void> {
+  if (Capacitor.isNativePlatform()) await removeFolder();
+}
+
+async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+  await removeFolder();
+  try {
+    const path = `${FOLDER}/${file.name}`;
+    let first = true;
+    for await (const data of pieces(chunks)) {
+      const options = { path, data, directory: Directory.Cache, encoding: Encoding.UTF8 };
+      if (first) await Filesystem.writeFile({ ...options, recursive: true });
+      else await Filesystem.appendFile(options);
+      first = false;
+    }
+    const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+    await AppSettings.shareFile({ path: uri });
+  } finally {
+    await removeFolder();
+  }
+}
+
+async function download(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+  const parts: string[] = [];
+  for await (const chunk of chunks) parts.push(chunk);
+  const url = URL.createObjectURL(new Blob(parts, { type: file.type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+// Native: the share sheet, where the runner picks where the file goes. Web: a download.
+// Resolves when the sheet closes, saved or not; rejects when it cannot open or fails.
+export function saveFile(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+  return Capacitor.isNativePlatform() ? shareNatively(file, chunks) : download(file, chunks);
+}

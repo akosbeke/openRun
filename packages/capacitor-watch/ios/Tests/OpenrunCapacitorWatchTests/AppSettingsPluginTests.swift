@@ -15,4 +15,17 @@ final class AppSettingsPluginTests: XCTestCase {
         let data = try XCTUnwrap(resolved)
         XCTAssertEqual(data["region"] as? String, Locale.current.region?.identifier)
     }
+
+    func testRejectsASharedFileOutsideCaches() throws {
+        let plugin = AppSettingsPlugin()
+        XCTAssertTrue(plugin.pluginMethods.contains { $0.name == "shareFile" })
+        var code: String?
+        let call = try XCTUnwrap(CAPPluginCall(
+            callbackId: "share", methodName: "shareFile",
+            options: ["path": "file:///etc/hosts"],
+            success: { _, _ in XCTFail("shareFile resolved") },
+            error: { code = $0?.code }))
+        plugin.shareFile(call)
+        XCTAssertEqual(code, "invalidFile")
+    }
 }

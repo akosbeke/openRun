@@ -111,6 +111,10 @@ export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;
   // The phone's region setting, such as US; absent when it has none
   region(): Promise<{ region?: string }>;
+  // Opens the share sheet for a file in the app's caches (path: a file:// URI); resolves once the
+  // sheet has closed, whether or not the runner saved. Rejects with 'invalidFile' for any other
+  // path and 'failed' when the sheet cannot open or reports an error
+  shareFile(options: { path: string }): Promise<void>;
 }
 
 export const AppSettings = registerPlugin<AppSettingsPlugin>('AppSettings');
