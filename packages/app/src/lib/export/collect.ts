@@ -10,7 +10,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
-import { loadWholeArchive } from '../archiveStore';
+import { archiveKey, loadWholeArchive } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
@@ -36,8 +36,10 @@ export type Missing = {
     | 'runs'
     | 'run'
     | 'track';
-  readonly id?: string; // pastPlan, track
-  readonly count?: number; // history, log, run
+  // pastPlan, track; history, log and raceResult: the past plan they belong to, none for the
+  // current or next plan
+  readonly id?: string;
+  readonly count?: number; // history, log, run: how many entries
 };
 
 export type ExportTraining = {
@@ -74,25 +76,48 @@ const readOnly = (storage: Storage): PlanStorage => ({
   removeItem: () => undefined,
 });
 
+// What a plan document lost in loading: history entries, and log entries in the plan, in a plan
+// that follows it (nextPlan) and in the history entries kept. id names a past plan
+function documentGaps(
+  raw: Record<string, unknown>,
+  history: readonly HistoryEntry[],
+  nextPlan: unknown,
+  id?: string,
+): Missing[] {
+  const missing: Missing[] = [];
+  const named = id === undefined ? {} : { id };
+  const stored = Array.isArray(raw.history) ? raw.history : [];
+  const lostHistory = Math.min(stored.length, MAX_HISTORY) - history.length;
+  if (lostHistory > 0) missing.push({ kind: 'history', ...named, count: lostHistory });
+  const keptIds = new Set(history.map((e) => e.id));
+  const keptBefore = stored.flatMap((e: unknown) =>
+    isRecord(e) && typeof e.id === 'string' && keptIds.has(e.id) ? [e.before] : [],
+  );
+  const logPlans = [raw.plan, nextPlan, ...keptBefore].filter(isPlan);
+  const lostLog = logPlans.reduce((sum, plan) => sum + readableLog(plan).dropped, 0);
+  if (lostLog > 0) missing.push({ kind: 'log', ...named, count: lostLog });
+  return missing;
+}
+
 // The loaders only warn about what they leave out, so the stored document is compared with the
 // loaded state
 function trainingGaps(raw: unknown, chain: ChainState): Missing[] {
   if (!isRecord(raw)) return [];
-  const missing: Missing[] = [];
-  const stored = Array.isArray(raw.history) ? raw.history : [];
-  const lostHistory = Math.min(stored.length, MAX_HISTORY) - chain.current.history.length;
-  if (lostHistory > 0) missing.push({ kind: 'history', count: lostHistory });
-  const keptIds = new Set(chain.current.history.map((e) => e.id));
-  const keptBefore = stored.flatMap((e: unknown) =>
-    isRecord(e) && typeof e.id === 'string' && keptIds.has(e.id) ? [e.before] : [],
-  );
-  const rawNext = isRecord(raw.next) ? raw.next.plan : undefined;
-  const logPlans = [raw.plan, ...(chain.next ? [rawNext] : []), ...keptBefore].filter(isPlan);
-  const lostLog = logPlans.reduce((sum, plan) => sum + readableLog(plan).dropped, 0);
-  if (lostLog > 0) missing.push({ kind: 'log', count: lostLog });
+  const rawNext = isRecord(raw.next) && chain.next ? raw.next.plan : undefined;
+  const missing = documentGaps(raw, chain.current.history, rawNext);
   if (raw.next !== undefined && !chain.next) missing.push({ kind: 'nextPlan' });
   if (raw.lined !== undefined && !chain.lined) missing.push({ kind: 'linedUp' });
   if (raw.raceResult !== undefined && !chain.raceResult) missing.push({ kind: 'raceResult' });
+  return missing;
+}
+
+function pastPlanGaps(storage: Storage, entry: ArchivedPlan): Missing[] {
+  const raw: unknown = JSON.parse(storage.getItem(archiveKey(entry.id)) ?? 'null');
+  if (!isRecord(raw)) return [];
+  const missing = documentGaps(raw, entry.history, undefined, entry.id);
+  if (raw.raceResult !== undefined && !entry.raceResult) {
+    missing.push({ kind: 'raceResult', id: entry.id });
+  }
   return missing;
 }
 
@@ -136,6 +161,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   const archive = loadWholeArchive(safe);
   if (!archive.indexReadable) missing.push({ kind: 'pastPlans' });
   for (const id of archive.droppedIds) missing.push({ kind: 'pastPlan', id });
+  for (const entry of archive.entries) missing.push(...pastPlanGaps(storage, entry));
 
   const fitnessLog = loadFitnessLog(safe);
   if (fitnessLog.kind === 'rejected') missing.push({ kind: 'fitness' });

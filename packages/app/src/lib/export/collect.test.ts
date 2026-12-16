@@ -2,7 +2,7 @@ import { checkRunRecord, summarize } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
-import { fixturePlans, withRunLoggedFrom } from '../../test/plans';
+import { fixturePlans, raceChain, withRunLoggedFrom } from '../../test/plans';
 import { ARCHIVE_KEY, archiveKey, archivePlan } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
@@ -50,18 +50,28 @@ const withHistory = (): ChainState => {
 };
 
 type Doc = {
-  history: { before: unknown }[];
-  plan: { log: { status: string }[] };
+  history: { id: string; before: unknown }[];
+  plan: unknown;
   next: { plan: unknown };
   lined: unknown;
   raceResult: unknown;
 };
+
+const badLog = (plan: object) => ({ ...plan, log: [{ status: 'bogus' }] });
+const badHistory = (doc: Doc, plan: object) =>
+  (doc.history = doc.history.map((h) => ({ ...h, before: badLog(plan) })));
 
 // Edits the stored plan document
 const edit = (storage: Storage, change: (doc: Doc) => void) => {
   const doc = JSON.parse(storage.data.get(PLAN_KEY) ?? '') as Doc;
   change(doc);
   storage.data.set(PLAN_KEY, JSON.stringify(doc));
+};
+
+const editArchived = (storage: Storage, id: string, change: (doc: Doc) => void) => {
+  const doc = JSON.parse(storage.data.get(archiveKey(id)) ?? '') as Doc;
+  change(doc);
+  storage.data.set(archiveKey(id), JSON.stringify(doc));
 };
 
 beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => undefined));
@@ -137,7 +147,7 @@ describe('collectExport', () => {
       { kind: 'history', count: 1 },
       (s: Storage) => {
         saveChain(s, withHistory());
-        edit(s, (d) => (d.history = [{ before: 'x' }]));
+        edit(s, (d) => (d.history = d.history.map((h) => ({ ...h, before: 'x' }))));
       },
     ],
     [
@@ -145,7 +155,7 @@ describe('collectExport', () => {
       (s: Storage) => {
         const logged = withRunLoggedFrom(plan, plan.request.startDate);
         saveChain(s, { ...newChainState(logged) });
-        edit(s, (d) => (d.plan.log = [{ status: 'bogus' }]));
+        edit(s, (d) => (d.plan = badLog(logged)));
       },
     ],
     [
@@ -160,6 +170,56 @@ describe('collectExport', () => {
       (s: Storage) => {
         archivePlan(s, entry('x'));
         s.data.set(archiveKey('x'), '{');
+      },
+    ],
+    [
+      { kind: 'log', count: 1 },
+      (s: Storage) => {
+        const { race, recovery } = raceChain();
+        const next = withRunLoggedFrom(recovery, recovery.request.startDate);
+        saveChain(s, { ...newChainState(race), next: { plan: next, lined: false, id: 'n' } });
+        edit(s, (d) => (d.next.plan = badLog(next)));
+      },
+    ],
+    [
+      { kind: 'log', count: 1 },
+      (s: Storage) => {
+        const logged = withRunLoggedFrom(plan, plan.request.startDate);
+        const state = recordChange(newPlanState(logged), plan, 'a change', new Date('2026-12-10'));
+        saveChain(s, { ...newChainState(plan), current: state });
+        edit(s, (d) => badHistory(d, logged));
+      },
+    ],
+    [
+      { kind: 'log', id: 'x', count: 1 },
+      (s: Storage) => {
+        const logged = withRunLoggedFrom(plan, plan.request.startDate);
+        archivePlan(s, { ...entry('x'), plan: logged });
+        editArchived(s, 'x', (d) => (d.plan = badLog(logged)));
+      },
+    ],
+    [
+      { kind: 'log', id: 'x', count: 1 },
+      (s: Storage) => {
+        const logged = withRunLoggedFrom(plan, plan.request.startDate);
+        const kept = { id: 'h', label: 'l', appliedAt: '2026-12-01T00:00:00.000Z', before: logged };
+        archivePlan(s, { ...entry('x'), history: [kept] });
+        editArchived(s, 'x', (d) => badHistory(d, logged));
+      },
+    ],
+    [
+      { kind: 'history', id: 'x', count: 1 },
+      (s: Storage) => {
+        const kept = { id: 'h', label: 'l', appliedAt: '2026-12-01T00:00:00.000Z', before: plan };
+        archivePlan(s, { ...entry('x'), history: [kept] });
+        editArchived(s, 'x', (d) => (d.history = d.history.map((h) => ({ ...h, before: 'x' }))));
+      },
+    ],
+    [
+      { kind: 'raceResult', id: 'x' },
+      (s: Storage) => {
+        const result = { distanceM: 10000, timeS: 3000, date: '2026-12-09' };
+        archivePlan(s, { ...entry('x'), raceResult: result });
       },
     ],
     [{ kind: 'pastPlans' }, (s: Storage) => s.data.set(ARCHIVE_KEY, '{')],
