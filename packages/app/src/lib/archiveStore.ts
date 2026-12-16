@@ -36,7 +36,8 @@ function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {
   return undefined;
 }
 
-function parseEntry(json: string): ArchivedPlan | string {
+// The plan whole, with its end beside it; a string says why it is unreadable
+function parseWhole(json: string): ArchivedPlan | string {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -60,11 +61,9 @@ function parseEntry(json: string): ArchivedPlan | string {
   const result = checked(plan);
   if (!result.ok) return result.message;
   const end = parsed.end;
-  const shown = end === undefined ? plan : cutPlanAt(plan, end);
-  if (shown === undefined) return 'it ends before it starts';
   const entry: ArchivedPlan = {
     id: parsed.id,
-    plan: shown,
+    plan,
     history: usableHistory(parsed.history),
     outcome: parsed.outcome,
     archivedAt: parsed.archivedAt,
@@ -78,13 +77,24 @@ function parseEntry(json: string): ArchivedPlan | string {
   return { ...entry, raceResult: parsed.raceResult };
 }
 
-function readEntry(storage: Pick<PlanStorage, 'getItem'>, id: string): ArchivedPlan | undefined {
+function parseEntry(json: string): ArchivedPlan | string {
+  const whole = parseWhole(json);
+  if (typeof whole === 'string' || whole.end === undefined) return whole;
+  const shown = cutPlanAt(whole.plan, whole.end);
+  return shown === undefined ? 'it ends before it starts' : { ...whole, plan: shown };
+}
+
+function readEntry(
+  storage: Pick<PlanStorage, 'getItem'>,
+  id: string,
+  parse: (json: string) => ArchivedPlan | string = parseEntry,
+): ArchivedPlan | undefined {
   const stored = storage.getItem(archiveKey(id));
   if (stored === null) {
     console.warn(`Dropping the archived plan ${id}: it is missing`);
     return undefined;
   }
-  const entry = parseEntry(stored);
+  const entry = parse(stored);
   if (typeof entry === 'string') {
     console.warn(`Dropping the archived plan ${id}: ${entry}`);
     return undefined;
@@ -105,6 +115,25 @@ export function loadArchive(storage: Pick<PlanStorage, 'getItem'>): ArchiveList 
   const entries = ids.flatMap((id) => readEntry(storage, id) ?? []);
   entries.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
   return { entries, dropped: ids.length - entries.length, indexReadable: true };
+}
+
+// Newest first, each plan whole with its end, for an export that leaves nothing cut off
+export function loadWholeArchive(storage: Pick<PlanStorage, 'getItem'>): {
+  entries: ArchivedPlan[];
+  droppedIds: string[];
+  indexReadable: boolean;
+} {
+  const ids = loadIds(storage);
+  if (ids === undefined) return { entries: [], droppedIds: [], indexReadable: false };
+  const entries: ArchivedPlan[] = [];
+  const droppedIds: string[] = [];
+  for (const id of ids) {
+    const entry = readEntry(storage, id, parseWhole);
+    if (entry === undefined) droppedIds.push(id);
+    else entries.push(entry);
+  }
+  entries.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
+  return { entries, droppedIds, indexReadable: true };
 }
 
 export function loadArchived(

@@ -1,4 +1,5 @@
 import { logSession } from '@openrun/engine';
+import type { IsoDate } from '@openrun/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import {
@@ -8,6 +9,7 @@ import {
   archivePlan,
   loadArchive,
   loadArchived,
+  loadWholeArchive,
   setArchivedResult,
 } from './archiveStore';
 import type { ArchivedPlan } from './archiveStore';
@@ -181,6 +183,16 @@ describe('archive store', () => {
     const bad = { ...entry('a', '2026-12-09T07:00:00.000Z'), end: '2026-13-01' };
     storage.data.set(archiveKey('a'), JSON.stringify(bad));
     expect(loadArchive(storage)).toEqual({ entries: [], dropped: 1, indexReadable: true });
+  });
+
+  it('loadWholeArchive keeps weeks after the end that loadArchive cuts', () => {
+    const storage = memoryStorage();
+    const end = plan.weeks[3]?.startDate as IsoDate;
+    const ended: ArchivedPlan = { ...entry('a', '2026-12-10T07:00:00.000Z'), end };
+    archivePlan(storage, ended);
+    const whole = loadWholeArchive(storage);
+    expect(whole).toEqual({ entries: [ended], droppedIds: [], indexReadable: true });
+    expect(loadArchive(storage).entries[0]?.plan.weeks.length).toBeLessThan(plan.weeks.length);
   });
 
   it('the rejected-plan key is never read as an archive entry', () => {
