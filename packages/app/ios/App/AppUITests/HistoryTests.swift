@@ -6,22 +6,17 @@ final class HistoryTests: XCTestCase {
     }
 
     // The recent run comes from the 14-day import in record-only mode, the old one from the history
-    func testProgressCardReadsPastRunsWithoutTheWatch() {
+    func testPastRunsAreReadAndSetRecords() {
         let app = readPastRuns(["oldRun", "outdoorRun"])
         let web = app.webViews
         XCTAssertTrue(web.staticTexts["10.00 km"].waitForExistence(timeout: 60), "The past run is not listed")
         XCTAssertTrue(web.staticTexts["5.00 km"].waitForExistence(timeout: 30), "The recent run is not listed")
         firstRunRow(app, containing: "10.00 km").tap()
-
         XCTAssertTrue(web.staticTexts["Splits"].waitForExistence(timeout: 10), "The past run's track did not load")
         XCTAssertTrue(web.staticTexts["HealthSeeder"].exists, "The source row does not name the seeder")
         screenshot("history-old-run")
-    }
+        backToActivity(app)
 
-    func testOldRunSetsItsRecord() {
-        let app = readPastRuns(["oldRun"])
-        let web = app.webViews
-        XCTAssertTrue(web.staticTexts["10.00 km"].waitForExistence(timeout: 60), "The past run is not listed")
         let allRecords = web.links["All records"]
         XCTAssertTrue(allRecords.waitForExistence(timeout: 20), "The All records link did not appear")
         allRecords.tap()

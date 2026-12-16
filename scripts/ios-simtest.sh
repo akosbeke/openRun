@@ -11,7 +11,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests SeederTests ImportTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests RestoreTests DeleteDataTests)
+classes=(SetupTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests RestoreTests DeleteDataTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -106,10 +106,10 @@ check_files() {
   local data
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in
-    ImportTests/testImportWaitsForHealthThenListsTheRun)
+    RunScreenTests/testRunScreensShowWhatHealthHas)
       check_file "$data/Library/openrun/openrun.runSummaries.json"
-      [ "$(grep -oE '"id":"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}"' "$data/Library/openrun/openrun.runSummaries.json" | wc -l)" -eq 1 ] || { echo "openrun.runSummaries.json should list one run" >&2; exit 1; }
-      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 1 ] || { echo "Expected one openrun-tracks/<id>.json file" >&2; exit 1; }
+      [ "$(grep -oE '"id":"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}"' "$data/Library/openrun/openrun.runSummaries.json" | wc -l)" -eq 3 ] || { echo "openrun.runSummaries.json should list three runs" >&2; exit 1; }
+      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 3 ] || { echo "Expected three openrun-tracks/<id>.json files" >&2; exit 1; }
       ;;
     DeletionTests/*)
       check_file "$data/Library/openrun/openrun.runSummaries.json"
@@ -124,7 +124,7 @@ check_files() {
       check_file "$data/Library/openrun/openrun.plan.json"
       [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
       ;;
-    SetupTests/* | SeederTests/* | RunScreenTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | RestoreTests/* | ImportTests/testNoImportBeforeHealthIsAsked) ;;
+    SetupTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | RestoreTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }

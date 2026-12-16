@@ -2,23 +2,22 @@ import XCTest
 
 // The plugin settles shareFile only when UIKit reports the share sheet gone. These tests drive the
 // real sheet: the Settings row must come back, with no failure note, whichever way the sheet ends.
+// RestoreTests saves a file through it.
 final class ExportTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.appearance = .light
     }
 
-    func testClosingTheShareSheetEnablesTheRowAgain() {
+    func testClosingTheSheetOrThePickerEnablesTheRowAgain() {
         let app = openSettings()
         tap(app, "Export everything")
         waitForSheet(app)
         screenshot("Share sheet")
         closeSheet(app)
-        expectRowBack(app)
-    }
+        expectRowBack(app, after: "sheet")
 
-    func testCancellingTheFilePickerEnablesTheRowAgain() {
-        let app = openSettings()
+        app.webViews.links["Settings"].tap()
         tap(app, "Export everything")
         waitForSheet(app)
         chooseSaveToFiles(app)
@@ -32,28 +31,7 @@ final class ExportTests: XCTestCase {
         cancel.tap()
         // The sheet may be left open or closed after the picker is cancelled
         if sheetIsUp(app) { closeSheet(app) }
-        expectRowBack(app)
-    }
-
-    func testSavingToOnMyIPhoneEnablesTheRowAgain() {
-        let app = openSettings()
-        tap(app, "Export everything")
-        waitForSheet(app)
-        chooseSaveToFiles(app)
-        let save = app.buttons["DOCPicker.actionButton"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 10), "The file picker has no Save")
-        save.tap()
-        // Saved files outlive the app. When the name is taken, iOS 27 cancels the save without a word
-        // and leaves the picker open, so save under another name, as the runner would have to
-        if !save.waitForNonExistence(timeout: 5) {
-            screenshot("File picker when the name is taken")
-            let name = app.textFields["DOCPicker.filenameTextField"]
-            name.tap() // selects the whole name
-            name.typeText("openrun-test-\(Int(Date().timeIntervalSince1970))")
-            screenshot("File picker with another name")
-            save.tap()
-        }
-        expectRowBack(app)
+        expectRowBack(app, after: "picker")
     }
 
     // The compact sheet has no Close button; a tap on the dimmed page above it closes it.
@@ -64,16 +42,11 @@ final class ExportTests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
-    // The row is enabled again, nothing says Preparing or failed, and the page still responds.
-    private func expectRowBack(_ app: XCUIApplication) {
-        let row = app.webViews.buttons["Export everything JSON"]
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "The Export everything row did not come back")
-        let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: row)
-        wait(for: [enabled], timeout: 20)
-        XCTAssertFalse(app.webViews.staticTexts["Preparing…"].exists)
-        XCTAssertFalse(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Couldn't make the file")).firstMatch.exists)
+    // The page must also still respond.
+    private func expectRowBack(_ app: XCUIApplication, after closed: String) {
+        expectExportRowBack(app)
         app.swipeUp()
-        screenshot("Settings Your data after the sheet closed")
+        screenshot("Settings Your data after the \(closed) closed")
         app.swipeDown()
         let today = app.webViews.links["Today"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 10), "Settings has no Today link")

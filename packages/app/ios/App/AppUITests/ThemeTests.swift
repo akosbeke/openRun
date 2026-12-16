@@ -7,15 +7,10 @@ final class ThemeTests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
-    func testDarkThemeTurnsThePageDark() {
-        let app = openSettings()
-        chooseTheme(app, "Dark")
-        XCTAssertLessThan(backgroundLuminance(), 0.2)
-    }
-
     func testDarkThemeSurvivesARelaunch() {
         let app = openSettings()
         chooseTheme(app, "Dark")
+        XCTAssertLessThan(backgroundLuminance(), 0.2)
         app.terminate()
         app.launch()
         XCTAssertTrue(app.webViews.links["Settings"].waitForExistence(timeout: 20), "Today did not load after the relaunch")

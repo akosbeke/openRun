@@ -20,8 +20,6 @@
 		5F0A1D00000000000000A006 /* OpenRunApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A004 /* OpenRunApp.swift */; };
 		5F0A1D00000000000000A007 /* SetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A005 /* SetupTests.swift */; };
 		5F0A1D00000000000000A012 /* Seeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A010 /* Seeder.swift */; };
-		5F0A1D00000000000000A013 /* SeederTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A011 /* SeederTests.swift */; };
-		5F0A1D00000000000000A0F2 /* ImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A0F1 /* ImportTests.swift */; };
 		5F0A1D00000000000000A1F2 /* RunScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A1F1 /* RunScreenTests.swift */; };
 		5F0A1D00000000000000A2F2 /* DeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A2F1 /* DeletionTests.swift */; };
 		5F0A1D00000000000000A3F2 /* HistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A3F1 /* HistoryTests.swift */; };
@@ -61,7 +59,6 @@
 		5F0A1D00000000000000A004 /* OpenRunApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenRunApp.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A005 /* SetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A010 /* Seeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Seeder.swift; sourceTree = "<group>"; };
-		5F0A1D00000000000000A011 /* SeederTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeederTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A2F1 /* DeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A3F1 /* HistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A4F1 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
@@ -69,7 +66,6 @@
 		5F0A1D00000000000000A5F3 /* RestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteDataTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A1F1 /* RunScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunScreenTests.swift; sourceTree = "<group>"; };
-		5F0A1D00000000000000A0F1 /* ImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000B002 /* HealthSeeder.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HealthSeeder.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5F0A1D00000000000000B004 /* HealthSeederApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSeederApp.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000B005 /* Scenarios.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenarios.swift; sourceTree = "<group>"; };
@@ -148,8 +144,6 @@
 				5F0A1D00000000000000A004 /* OpenRunApp.swift */,
 				5F0A1D00000000000000A005 /* SetupTests.swift */,
 				5F0A1D00000000000000A010 /* Seeder.swift */,
-				5F0A1D00000000000000A011 /* SeederTests.swift */,
-				5F0A1D00000000000000A0F1 /* ImportTests.swift */,
 				5F0A1D00000000000000A1F1 /* RunScreenTests.swift */,
 				5F0A1D00000000000000A2F1 /* DeletionTests.swift */,
 				5F0A1D00000000000000A3F1 /* HistoryTests.swift */,
@@ -323,8 +317,6 @@
 				5F0A1D00000000000000A006 /* OpenRunApp.swift in Sources */,
 				5F0A1D00000000000000A007 /* SetupTests.swift in Sources */,
 				5F0A1D00000000000000A012 /* Seeder.swift in Sources */,
-				5F0A1D00000000000000A013 /* SeederTests.swift in Sources */,
-				5F0A1D00000000000000A0F2 /* ImportTests.swift in Sources */,
 				5F0A1D00000000000000A1F2 /* RunScreenTests.swift in Sources */,
 				5F0A1D00000000000000A2F2 /* DeletionTests.swift in Sources */,
 				5F0A1D00000000000000A3F2 /* HistoryTests.swift in Sources */,

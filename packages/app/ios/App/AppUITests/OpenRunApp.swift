@@ -52,6 +52,12 @@ extension XCTestCase {
         return app.webViews.links.matching(predicate).firstMatch
     }
 
+    // From a run's page
+    func backToActivity(_ app: XCUIApplication) {
+        app.webViews.links["Activity"].tap()
+        XCTAssertTrue(firstRunRow(app).waitForExistence(timeout: 10), "Activity did not open again")
+    }
+
     // The script put a plan into the app, so it opens on Today with the Apple Watch sheet up
     func launchWithPlan() -> XCUIApplication {
         let app = OpenRunApp.launchFresh()
@@ -153,6 +159,16 @@ extension XCTestCase {
     func waitForSheet(_ app: XCUIApplication) {
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 20), "The share sheet did not open")
+    }
+
+    // The row is enabled again, and nothing says Preparing or failed.
+    func expectExportRowBack(_ app: XCUIApplication) {
+        let row = app.webViews.buttons["Export everything JSON"]
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "The Export everything row did not come back")
+        let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: row)
+        wait(for: [enabled], timeout: 20)
+        XCTAssertFalse(app.webViews.staticTexts["Preparing…"].exists)
+        XCTAssertFalse(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Couldn't make the file")).firstMatch.exists)
     }
 
     func chooseTheme(_ app: XCUIApplication, _ name: String) {
