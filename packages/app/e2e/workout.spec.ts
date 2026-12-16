@@ -4,6 +4,11 @@ import { createRacePlan, expectStill, pacedQualityRuns } from './helpers';
 
 const NOTCH = 62;
 
+async function addNotch(page: Page) {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH } });
+}
+
 async function openQualityRun(page: Page) {
   const [run] = await pacedQualityRuns(page);
   if (!run) throw new Error('The plan has no paced quality run');
@@ -19,8 +24,7 @@ async function tapTopEdge(button: Locator) {
 test.describe('the top of a workout', () => {
   test('Back and More take taps at their top edge under a notch', async ({ page }) => {
     await createRacePlan(page);
-    const devtools = await page.context().newCDPSession(page);
-    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: NOTCH } });
+    await addNotch(page);
     // Never on a Sunday, so it has a day left to move to
     await openQualityRun(page);
     const back = page.getByRole('link', { name: 'Back to Today' });
@@ -36,6 +40,28 @@ test.describe('the top of a workout', () => {
 
     await tapTopEdge(back);
     await expect(page).toHaveURL(/#\/today/);
+  });
+
+  test("the title scrolls under a strip in the workout's colour behind the clock", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await createRacePlan(page);
+    await addNotch(page);
+    await openQualityRun(page);
+    await expectStill(page);
+    const title = page.getByRole('heading', { level: 1 });
+    await title.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top - 20));
+    // The strip lets taps through, so a hit test would miss it
+    await page.addStyleTag({ content: '.effort-hero::before { pointer-events: auto !important }' });
+
+    const behindClock = () =>
+      title.evaluate((el) => {
+        const { left, top } = el.getBoundingClientRect();
+        return { top, painted: document.elementFromPoint(left + 20, 40)?.className };
+      });
+    await expect.poll(async () => (await behindClock()).top).toBeCloseTo(20, 0);
+    expect((await behindClock()).painted).toBe('effort-hero on-fill');
   });
 
   test('a warm-up and its pace fit on one line on a small phone', async ({ page }) => {

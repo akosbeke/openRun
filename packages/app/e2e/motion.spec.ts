@@ -131,3 +131,27 @@ test.describe('page changes', () => {
     await expect(page).toHaveURL(/#\/settings/);
   });
 });
+
+for (const pointer of ['mouse', 'finger']) {
+  test.describe(`with a ${pointer}`, () => {
+    test.use({ hasTouch: pointer === 'finger' });
+    test('a tab tapped while another tab still fades in opens', async ({ page }) => {
+      await createRacePlan(page);
+      const middle = async (name: string) => {
+        const box = await tab(page, name).boundingBox();
+        if (!box) throw new Error(`The tab ${name} is not shown`);
+        return [box.x + box.width / 2, box.y + box.height / 2] as const;
+      };
+      const tap = (at: readonly [number, number]) =>
+        pointer === 'finger' ? page.touchscreen.tap(...at) : page.mouse.click(...at);
+      const plan = await middle('Plan');
+      const activity = await middle('Activity');
+      await tap(plan);
+      await page.waitForTimeout(60);
+      expect(await page.evaluate(() => document.activeViewTransition !== null)).toBe(true);
+      await tap(activity);
+      await expect(page).toHaveURL(/#\/activity/);
+      await expect(tab(page, 'Activity')).toHaveAttribute('aria-current', 'page');
+    });
+  });
+}

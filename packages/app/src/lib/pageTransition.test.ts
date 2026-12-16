@@ -56,6 +56,19 @@ it('a tab change and an opened page run as a transition of their kind', () => {
   expect(started).toHaveLength(2);
 });
 
+it('a press ends the fade between tabs, but not the slide of an opened page', () => {
+  openAt('#/today');
+  act(() => replaceHash('#/plan'));
+  update();
+  window.dispatchEvent(new Event('pointerdown'));
+  expect(last().skip).toHaveBeenCalled();
+
+  act(() => pushHash('#/workout/a'));
+  update();
+  window.dispatchEvent(new Event('pointerdown'));
+  expect(last().skip).not.toHaveBeenCalled();
+});
+
 it('a link the browser follows is an opened page', () => {
   openAt('#/plan');
   act(() => {

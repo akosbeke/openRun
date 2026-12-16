@@ -43,9 +43,8 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             self.bridge?.statusBarStyle = style.uiStyle
             // In the dark theme iOS darkens the page behind the bar, which would hide dark text
-            if #available(iOS 26.0, *), let webView = self.bridge?.webView {
-                let darkens = webView.traitCollection.userInterfaceStyle == .dark
-                webView.scrollView.topEdgeEffect.isHidden = darkens && style == .dark
+            if #available(iOS 26.0, *) {
+                self.bridge?.webView?.scrollView.topEdgeEffect.isHidden = style == .dark
             }
             call.resolve()
         }

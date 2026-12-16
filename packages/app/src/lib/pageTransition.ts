@@ -29,6 +29,21 @@ function sharedSession(hash: string): string | undefined {
   return stays ? session : undefined;
 }
 
+// No page takes taps while it moves, so a press ends the fade, and a tap on another tab lands
+function takeTapsDuring(transition: ViewTransition) {
+  const onPress = ({ target, pointerType }: PointerEvent) => {
+    transition.skipTransition();
+    if (pointerType !== 'mouse' || target !== root) return;
+    // A finger's click goes to what is under it by then, a mouse's to the root it was pressed on
+    const onClick = (e: MouseEvent) => {
+      if (e.target !== root) return;
+      document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.tabbar a')?.click();
+    };
+    window.addEventListener('click', onClick, { once: true });
+  };
+  window.addEventListener('pointerdown', onPress, { once: true });
+}
+
 // Puts another page on screen with show, as a view transition where that is wanted and possible.
 // motion.css reads data-nav for the kind of move and data-morph for a panel that grows or shrinks
 export function changePage(
@@ -56,4 +71,5 @@ export function changePage(
   latest = transition;
   // Rejects when the transition is skipped, which changes the page all the same
   transition.ready.catch(() => undefined);
+  if (nav === 'tab') takeTapsDuring(transition);
 }
