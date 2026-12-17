@@ -1,6 +1,5 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { explain } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';
@@ -15,6 +14,7 @@ import type { ChainState } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
 import { useUnit } from '../lib/unit';
+import { warningTexts } from '../lib/warnings';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
@@ -235,9 +235,9 @@ export function PlanDetails({ plan }: { plan: Plan }) {
           <>
             <h3 className="plan-group-title">Warnings</h3>
             <ul>
-              {plan.warnings.map((w, i) => (
+              {warningTexts(plan.warnings, unit).map((text, i) => (
                 <li key={i} className="plan-text">
-                  {explain(w, unit)}
+                  {text}
                 </li>
               ))}
             </ul>
