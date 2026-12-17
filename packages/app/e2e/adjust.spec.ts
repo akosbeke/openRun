@@ -85,7 +85,7 @@ test.describe('adjusting a plan', () => {
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
     await expect(preview).toContainText('Update race time: 10 km in 48:30');
-    await expect(preview.locator('.preview-row').first()).toBeVisible();
+    await expect(preview.getByRole('listitem').first()).toBeVisible();
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();

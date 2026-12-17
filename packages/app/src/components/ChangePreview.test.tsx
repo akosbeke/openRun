@@ -50,7 +50,7 @@ const rows = () => screen.getAllByRole('listitem');
 describe('ChangePreview', () => {
   it('shows the label and the week it changes', () => {
     show(swap());
-    expect(screen.getByText('Proposed change · Week 6')).toBeTruthy();
+    expect(screen.getByText('Week 6')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
   });
 
@@ -77,7 +77,7 @@ describe('ChangePreview', () => {
     if (!request) throw new Error('no marathon fixture');
     const plan = generatePlan({ ...request, startDate: '2026-12-09' });
     show(moveSession(plan, '2026-12-14-run-1', '2026-12-19'));
-    expect(screen.getByText('Proposed change · Week 1')).toBeTruthy();
+    expect(screen.getByText('Week 1')).toBeTruthy();
   });
 
   it('says Rest for a day with no sessions', () => {
@@ -95,7 +95,7 @@ describe('ChangePreview', () => {
       notBefore,
     );
     show(proposal);
-    expect(screen.getByText('Proposed change · Weeks 5–9')).toBeTruthy();
+    expect(screen.getByText('Weeks 5–9')).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Week 5',
       'Week 6',
@@ -106,12 +106,18 @@ describe('ChangePreview', () => {
     expect(screen.queryByRole('button', { name: /more weeks? changed/ })).toBeNull();
   });
 
-  it('warnings show as sentences', () => {
+  it('warnings show as sentences in a block of their own', () => {
     const proposal = moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31');
     const [warning] = proposal.warnings;
     if (!warning) throw new Error('expected a warning');
     show(proposal);
-    expect(screen.getByText(explain(warning, 'km'))).toBeTruthy();
+    const warnings = screen.getByRole('group', { name: 'Warnings' });
+    expect(within(warnings).getByText(explain(warning, 'km'))).toBeTruthy();
+  });
+
+  it('has no block for warnings when there are none', () => {
+    show({ ...swap(), warnings: [] });
+    expect(screen.queryByRole('group', { name: 'Warnings' })).toBeNull();
   });
 
   describe('after easing back in late', () => {
@@ -168,6 +174,7 @@ describe('ChangePreview', () => {
 
   it('an empty change offers only Cancel', () => {
     show({ proposed: benchmark, diff: { days: [] }, warnings: [] });
+    expect(screen.queryByText(/^Weeks? \d/)).toBeNull();
     expect(screen.getByText('Nothing changes.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();

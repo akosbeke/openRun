@@ -176,71 +176,46 @@ html:has(.sheet-backdrop) {
   }
 }
 
-.preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.preview-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.preview-eyebrow {
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.preview-title {
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
-}
-
-.preview-empty {
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--ink-2);
-}
-
 .preview-week-heading {
-  padding: var(--space-3) 0 var(--space-2);
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--ink-2);
+  padding: var(--space-2) 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 650;
+}
+
+section + section > .preview-week-heading {
+  padding-top: 18px;
 }
 
 .preview-row {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 20px minmax(0, 1fr);
+  grid-template-columns: 54px minmax(0, 1fr) 20px minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
+  min-height: 52px;
   padding: var(--space-3) 0;
-  border-top: 1px solid var(--line);
   animation: sheet-fade 150ms ease-out;
 }
 
+.preview-row + .preview-row {
+  border-top: 1px solid var(--line);
+}
+
 .preview-date {
-  font-family: var(--font-num);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 500;
-  text-transform: uppercase;
 }
 
 .preview-side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: 14px;
-  line-height: 18px;
+  gap: 2px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: break-word;
 }
 
 .preview-before {
@@ -252,86 +227,40 @@ html:has(.sheet-backdrop) {
 }
 
 .preview-after .preview-name {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .preview-size {
-  font-family: var(--font-num);
+  font-size: 13px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
   color: var(--ink-2);
 }
 
 .preview-arrow {
-  font-size: 14px;
   color: var(--ink-2);
   text-align: center;
-}
-
-.preview-more {
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--line);
-  cursor: pointer;
 }
 
 .preview-warnings {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3);
-  font-size: 14px;
+  padding: 14px var(--space-4);
+  font-size: 15px;
   line-height: 20px;
-  background: var(--paper);
-  border-left: 3px solid var(--effort-3);
-  border-radius: var(--radius-s);
-}
-
-.preview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* The look of Button, until the sheets use it */
-.preview-apply,
-.preview-cancel {
-  flex: 1 1 auto;
-  min-height: 52px;
-  padding: var(--space-2) 20px;
-  font: inherit;
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 600;
-  border: 0;
-  border-radius: 26px;
-  cursor: pointer;
-}
-
-.preview-apply {
-  color: var(--bg);
-  background: var(--ink);
-}
-
-.preview-cancel {
-  color: var(--ink);
   background: var(--inset);
+  border-radius: 18px;
 }
 
-.preview-note {
-  font-size: 13px;
-  line-height: 19px;
-  color: var(--ink-2);
+/* A quiet button has the colour of the block */
+.preview-warnings > .button {
+  width: auto;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-size: 15px;
+  background: var(--panel);
 }
 
 .log-rep {
