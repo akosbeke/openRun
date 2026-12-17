@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import type { ArchivedPlan } from '../lib/archiveStore';
-import { formatDistance, formatRaceRange, formatRaceTime } from '../lib/format';
+import { formatDistance, formatRaceTime } from '../lib/format';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -61,73 +61,40 @@ const showChain = (plan: Plan, more: Partial<Editable>) =>
     />,
   );
 
+const weekButtons = () =>
+  within(screen.getByRole('group', { name: 'Weeks' })).getAllByRole('button');
+const currentWeeks = () =>
+  weekButtons()
+    .filter((b) => b.getAttribute('aria-current') === 'true')
+    .map((b) => b.getAttribute('aria-label'));
+
 const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
 
 describe('PlanScreen', () => {
   const originalScroll = Element.prototype.scrollIntoView;
   afterEach(() => {
     Element.prototype.scrollIntoView = originalScroll;
+    vi.restoreAllMocks();
   });
 
-  it('shows the race date, the countdown and the estimated finish', () => {
-    const race = raceSession(benchmark);
-    if (!race) throw new Error('expected a race');
+  it('shows the race, its date and the overview', () => {
     show(benchmark, '2027-01-10');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
-    expect(screen.getByText('2 weeks')).toBeTruthy();
-    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+    expect(screen.getByText('Race in').parentElement?.textContent).toBe('Race in 2 weeks');
     expect(screen.getByText('Estimated finish')).toBeTruthy();
   });
 
-  it('race header shows forecast, fitness today and goal', () => {
-    const request = benchmark.request;
-    if (request.kind !== 'race') throw new Error('benchmark is a race');
-    const plan = generatePlan({ ...request, race: { ...request.race, goalTimeS: 3000 } });
-    const race = raceSession(plan);
-    if (!race?.forecast) throw new Error('expected a forecast');
-    show(plan, '2026-12-11');
-    const value = (label: string) => screen.getByText(label).parentElement?.textContent;
-    expect(value('Estimated finish')).toContain(
-      formatRaceRange(race.forecast.fastS, race.forecast.slowS),
-    );
-    expect(value('Fitness today')).toContain(formatRaceTime(race.targetTimeS));
-    expect(value('Fitness today')).toContain('from the 10K time you entered, 15 Nov');
-    expect(value('Your goal')).toContain('50:00');
-  });
-
-  it("the plan header's fitness stat links to the insights page", () => {
+  it('links the fitness row to the insights page', () => {
     show(benchmark, '2026-12-11');
     const link = screen.getByRole('link', { name: /^Fitness today/ });
     expect(link.getAttribute('href')).toBe(toHash({ name: 'insights' }, '2026-12-11'));
   });
 
-  it('shows no goal block without a goal', () => {
-    show(benchmark, '2026-12-11');
-    expect(screen.queryByText('Your goal')).toBeNull();
-  });
-
-  it('a stored plan without a forecast shows fitness today only', () => {
-    const stored: Plan = {
-      ...benchmark,
-      weeks: benchmark.weeks.map((w) => ({
-        ...w,
-        sessions: w.sessions.map((s) => {
-          if (s.kind !== 'race') return s;
-          return Object.fromEntries(
-            Object.entries(s).filter(([k]) => k !== 'forecast'),
-          ) as typeof s;
-        }),
-      })),
-    };
-    show(stored, '2026-12-11');
-    expect(screen.queryByText('Estimated finish')).toBeNull();
-    expect(screen.getByText('Fitness today')).toBeTruthy();
-  });
-
-  it('says race day when viewing the race date', () => {
-    show(benchmark, '2027-01-24');
-    expect(screen.getByText('Race day')).toBeTruthy();
+  it('counts down and marks the week from today, not from the date in the route', () => {
+    showChain(benchmark, { date: '2026-12-01', today: '2027-01-12' });
+    expect(screen.getByText('Race in').parentElement?.textContent).toBe('Race in 1 week 5 days');
+    expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 8, /)]);
   });
 
   it('shows the race name as literal text', () => {
@@ -215,10 +182,7 @@ describe('PlanScreen', () => {
         .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
         .map((el) => el.textContent),
     ).toEqual(['Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    const timeline = screen.getByRole('group', { name: 'Weeks' });
-    expect(
-      within(timeline).getByRole('button', { name: 'Week 1' }).getAttribute('aria-current'),
-    ).toBe('true');
+    expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 1, /)]);
   });
 
   it('shows strength rows with length, type and intensity', () => {
@@ -294,22 +258,19 @@ describe('PlanScreen', () => {
     expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
   });
 
-  it('marks the viewed week in the timeline and scrolls to a tapped week', () => {
+  it.each([
+    ['smoothly', false, 'smooth'],
+    ['at once with Reduced Motion', true, 'auto'],
+  ])('scrolls %s to a tapped week', (_case, matches, behavior) => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query.includes('reduce') && matches }) as MediaQueryList,
+    );
     show(benchmark, '2026-12-01');
-    const timeline = screen.getByRole('group', { name: 'Weeks' });
-    expect(
-      within(timeline).getByRole('button', { name: 'Week 2' }).getAttribute('aria-current'),
-    ).toBe('true');
-    fireEvent.click(within(timeline).getByRole('button', { name: 'Week 3' }));
-    expect(scroll).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Week 3, / }));
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior, block: 'start' });
     expect((scroll.mock.contexts[0] as Element).id).toBe('week-3');
-  });
-
-  it('draws the race flag only for race plans', () => {
-    show(benchmark, '2026-12-01');
-    expect(screen.getByLabelText(/^Weekly volume.*Race at the end\.$/)).toBeTruthy();
   });
 
   it('shows the VDOT, the pace zones and the HR zones for a paced plan', () => {
@@ -333,10 +294,8 @@ describe('PlanScreen', () => {
     expect(screen.getByText('7 weeks')).toBeTruthy();
     expect(screen.getByText('Paces by effort')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Pace zones' })).toBeNull();
-    expect(screen.queryByText(/weeks? \d+ days?$|^Race day$|^Race was/)).toBeNull();
-    expect(screen.getByLabelText(/^Weekly volume/).getAttribute('aria-label')).not.toContain(
-      'Race',
-    );
+    expect(screen.queryByText(/^Race/)).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Race' })).toBeNull();
   });
 
   it('says open-ended for an open-ended base plan', () => {

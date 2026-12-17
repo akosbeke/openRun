@@ -10,6 +10,7 @@ import './styles/sheet.css';
 import './styles/ui.css';
 import './styles/today.css';
 import './styles/workout.css';
+import './styles/plan.css';
 import './styles/motion.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -435,6 +435,12 @@ button.row {
   font-weight: 500;
 }
 
+/* A value without a number, such as "Today" */
+.figure-value .measure-unit:only-child {
+  font: inherit;
+  color: inherit;
+}
+
 /* Tab bar */
 
 .tabbar {

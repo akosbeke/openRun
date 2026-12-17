@@ -100,12 +100,6 @@ a {
   white-space: nowrap;
 }
 
-.stat-note {
-  font-size: 13px;
-  line-height: 16px;
-  color: var(--ink-2);
-}
-
 .measure-num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
@@ -221,10 +215,6 @@ button.plan-plans {
   gap: var(--space-3);
 }
 
-.stats-stacked {
-  grid-template-columns: 1fr;
-}
-
 .today-link {
   align-self: flex-start;
   padding: var(--space-2) 0;
@@ -237,16 +227,6 @@ button.plan-plans {
   background: none;
   border: 0;
   cursor: pointer;
-}
-
-.stat-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.stat-link .label {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .insights {
@@ -332,46 +312,6 @@ button.plan-plans {
   font-size: 15px;
   line-height: 20px;
   color: var(--ink-2);
-}
-
-.timeline {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.timeline-phase {
-  font-family: var(--font-text);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  fill: var(--ink-2);
-}
-
-.timeline-week {
-  cursor: pointer;
-}
-
-.timeline-weeks {
-  display: grid;
-}
-
-.timeline-weeks button {
-  padding: var(--space-1) 0;
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  color: var(--ink-2);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.timeline-weeks button[aria-current='true'] {
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .plan-week {

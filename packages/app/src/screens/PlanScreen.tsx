@@ -5,7 +5,7 @@ import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
-import { PlanTimeline } from '../components/PlanTimeline';
+import { PlanOverview } from '../components/PlanOverview';
 import { AwaySheet } from '../components/AwaySheet';
 import { DaysSheet } from '../components/DaysSheet';
 import { EaseSheet } from '../components/EaseSheet';
@@ -13,11 +13,10 @@ import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { RaceFigures } from '../components/RaceFigures';
 import { WorkoutShape } from '../components/WorkoutShape';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';
-import { addDays, countdown, raceSession, weekEnd, weekOn } from '../lib/dates';
+import { addDays, raceSession, weekEnd, weekOn } from '../lib/dates';
 import {
   formatDate,
   formatDateRange,
@@ -81,13 +80,11 @@ function ReadOnlyHeader({
 function Header({
   plan,
   date,
-  today,
   onNewPlan,
   onAdjust,
 }: {
   plan: Plan;
   date: IsoDate;
-  today: IsoDate;
   onNewPlan: () => void;
   onAdjust: () => void;
 }) {
@@ -120,24 +117,13 @@ function Header({
   const race = raceSession(plan);
   if (!race) throw new Error('Race plan has no race session');
   return (
-    <>
-      <header className="plan-header">
-        <div className="plan-title">
-          <p className="label">{formatDate(race.date, 'long')}</p>
-          <h1 className="title">{planName(request, unit)}</h1>
-          <p className="plan-countdown">{countdown(date, race.date)}</p>
-        </div>
-        {plans}
-      </header>
-      <div className="stats stats-stacked">
-        <RaceFigures
-          plan={plan}
-          race={race}
-          today={today}
-          fitnessHref={toHash({ name: 'insights' }, date)}
-        />
+    <header className="plan-header">
+      <div className="plan-title">
+        <p className="label">{formatDate(race.date, 'long')}</p>
+        <h1 className="title">{planName(request, unit)}</h1>
       </div>
-    </>
+      {plans}
+    </header>
   );
 }
 
@@ -451,7 +437,8 @@ function Details({ plan, children }: { plan: Plan; children?: ReactNode }) {
 function scrollToWeek(index: number) {
   const heading = document.getElementById(`week-${index}`);
   if (!heading) throw new Error(`No heading for week ${index}`);
-  heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  heading.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
 }
 
 type Editable = {
@@ -481,9 +468,6 @@ export const PlanScreen: FC<
     'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
-  const timeline = (shown: Plan) => (
-    <PlanTimeline plan={shown} current={weekOn(shown, date)?.index} onWeek={scrollToWeek} />
-  );
   const weeks = (shown: Plan, href: SessionHref, until?: IsoDate) =>
     shown.weeks.map((week) => (
       <WeekSection
@@ -505,7 +489,12 @@ export const PlanScreen: FC<
           outcome={readOnly.outcome}
           end={readOnly.end}
         />
-        {timeline(plan)}
+        <PlanOverview
+          plan={plan}
+          shown={plan}
+          current={weekOn(plan, today)?.index}
+          onWeek={scrollToWeek}
+        />
         {weeks(
           plan,
           (id) => toHash({ name: 'pastWorkout', plan: readOnly.id, id }, date),
@@ -533,14 +522,15 @@ export const PlanScreen: FC<
   const until = shown === plan ? undefined : chainEnd(plan, next);
   return (
     <div className="plan">
-      <Header
+      <Header plan={plan} date={date} onNewPlan={onNewPlan} onAdjust={() => setSheet('adjust')} />
+      <PlanOverview
         plan={plan}
-        date={date}
+        shown={shown}
+        current={weekOn(shown, today)?.index}
         today={today}
-        onNewPlan={onNewPlan}
-        onAdjust={() => setSheet('adjust')}
+        fitnessHref={toHash({ name: 'insights' }, date)}
+        onWeek={scrollToWeek}
       />
-      {timeline(shown)}
       {weeks(shown, (id) => toHash({ name: 'workout', id }, date), until)}
       <ThenRow next={chain.next} date={date} />
       <History history={history} onUndo={onUndo} />

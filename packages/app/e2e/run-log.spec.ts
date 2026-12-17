@@ -39,7 +39,7 @@ test.describe('run log and pace check', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
 
     await page.goto(`/#/plan?date=${second.date}`);
-    const fitness = page.locator('.stat', { hasText: 'Fitness today' });
+    const fitness = page.getByRole('link', { name: /^Fitness today/ });
     await expect(fitness).toContainText('from your training');
     await expect(page.locator('.history-label')).toHaveText('Update paces from training');
 
@@ -53,7 +53,7 @@ test.describe('run log and pace check', () => {
     await page.goto(`/#/plan?date=${second.date}`);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.history-label')).toHaveCount(0);
-    await expect(page.locator('.stat', { hasText: 'Fitness today' })).not.toContainText(
+    await expect(page.getByRole('link', { name: /^Fitness today/ })).not.toContainText(
       'from your training',
     );
 

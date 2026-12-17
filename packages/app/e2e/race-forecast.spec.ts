@@ -6,8 +6,8 @@ test.describe('race forecast', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    const forecast = page.locator('.stat', { hasText: 'Estimated finish' });
-    await expect(forecast.locator('.stat-value')).toHaveText(/^\d{1,2}:\d{2}–\d{1,2}:\d{2}$/);
+    const forecast = page.locator('.figure', { hasText: 'Estimated finish' });
+    await expect(forecast.locator('.figure-value')).toHaveText(/^\d{1,2}:\d{2}–\d{1,2}:\d{2}$/);
     await expect(page.getByText('Fitness today')).toBeVisible();
     await expect(page.getByText('from the 10K time you entered')).toBeVisible();
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);

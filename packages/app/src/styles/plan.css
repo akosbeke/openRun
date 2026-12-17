@@ -1,0 +1,105 @@
+/* The panels stand 16 from the edge, as on Today */
+.shell:has(> .plan) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+/* The overview: figures, the volume of the weeks, and the fitness row */
+
+.panel > .figures .figure-label {
+  color: var(--ink-2);
+}
+
+.panel > .figures + .chart {
+  margin-top: 18px;
+}
+
+.chart + .row {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.fitness-source {
+  display: block;
+}
+
+/* A column per week. A bar leaves 2 free on each side, so the first and last reach the edges */
+.chart {
+  display: grid;
+  margin: 0 -2px;
+}
+
+.chart-week {
+  display: flex;
+  grid-row: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 2px;
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chart-week:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+.chart-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 6px;
+}
+
+.chart-week[aria-current='true'] .chart-bar {
+  outline: 2px solid var(--ink);
+}
+
+.chart-done {
+  background: var(--ink);
+}
+
+/* A number can be wider than its week when the weeks beside it have none */
+.chart-number {
+  display: flex;
+  justify-content: center;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-week[aria-current='true'] .chart-number {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Over the last bar: above its number, and as high as the bar is */
+.chart-flag {
+  display: flex;
+  grid-row: 1;
+  grid-column: -2;
+  align-self: end;
+  justify-content: center;
+  margin-bottom: 26px;
+  pointer-events: none;
+}
+
+.chart-phase {
+  position: relative;
+  grid-row: 2;
+  padding: 2px 0 0 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
