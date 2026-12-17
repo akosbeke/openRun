@@ -7,8 +7,8 @@ the core components, and each screen.
 
 1. **Colour means effort, nothing else.** Today's session fills its panel with its effort colour;
    everything around it is neutral. One look at the screen tells you how hard the day is, one look
-   at the week tells you where the hard days are. The exceptions are the check mark and, once
-   Settings has the new look, a switch that is on: both in the easy green.
+   at the week tells you where the hard days are. The exceptions are the check mark and
+   a switch that is on: both in the easy green.
 2. **Read it, don't decode it.** The session is the biggest thing on the screen, in words
    ("Tempo, 8 km"), with one sentence on what it is for. Numbers are big and tabular. Everything
    you can tap looks tappable: a panel, a row with a chevron, or a button.
@@ -21,45 +21,42 @@ the core components, and each screen.
 
 ## 2. Visual foundations
 
-Today, workout detail, Plan with its pace check, Activity with its pages, and every sheet have this look
-in full. Setup has it in its fields and choices, except the large cards. The other screens have its
-colours, font and tab bar, and get the rest one by one (section 9).
+Every screen has this look. A final pass over all of them is still to come (section 9).
 
 ### Colour
 
 **Base**
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `bg` | `#F3F3F1` | `#0E0E10` | background; text on an `ink` fill |
-| `panel` | `#FFFFFF` | `#1B1B1F` | panels, sheets, round buttons in a header |
-| `inset` | `#ECECE9` | `#29292E` | icon circles, segmented track, quiet buttons |
-| `ink` | `#141416` | `#FFFFFF` | text, primary buttons, the chosen segment and day, strength |
-| `ink-2` | `#62626A` | `#A5A5AE` | secondary text, chevrons |
-| `line` | `#E3E3E0` | `#303036` | dividers, rest days, chart grid |
-| `bar` | `#FFFFFF` | `#28282D` | tab bar, at 96% |
-| `bar-active` | `#ECECE9` | `#48484F` | the open tab |
-| `backdrop` | black, 40% | black, 65% | behind a sheet |
+| Token        | Light      | Dark       | Use                                                         |
+| ------------ | ---------- | ---------- | ----------------------------------------------------------- |
+| `bg`         | `#F3F3F1`  | `#0E0E10`  | background; text on an `ink` fill                           |
+| `panel`      | `#FFFFFF`  | `#1B1B1F`  | panels, sheets, round buttons in a header                   |
+| `inset`      | `#ECECE9`  | `#29292E`  | icon circles, segmented track, quiet buttons                |
+| `ink`        | `#141416`  | `#FFFFFF`  | text, primary buttons, the chosen segment and day, strength |
+| `ink-2`      | `#62626A`  | `#A5A5AE`  | secondary text, chevrons                                    |
+| `line`       | `#E3E3E0`  | `#303036`  | dividers, rest days, chart grid                             |
+| `bar`        | `#FFFFFF`  | `#28282D`  | tab bar, at 96%                                             |
+| `bar-active` | `#ECECE9`  | `#48484F`  | the open tab                                                |
+| `backdrop`   | black, 40% | black, 65% | behind a sheet                                              |
 
 Light and dark are both designed. The app follows the phone, or the Theme setting.
 
 **The effort scale**
 
-| Level | Name | Light | Dark, and every fill | Typical sessions |
-| --- | --- | --- | --- | --- |
-| 1 | Recovery | `#93A6B4` slate | `#7F94A3` | recovery jog, walking rests |
-| 2 | Easy | `#5FA88A` sage | `#6DBB9A` | easy, long (easy part), warm-up, cool-down |
-| 3 | Steady | `#D4A93A` ochre | `#E0B84E` | marathon pace, steady long-run finish |
-| 4 | Threshold | `#E0703A` orange | `#EC8350` | tempo, threshold, cruise intervals |
-| 5 | Hard | `#C23B36` brick | `#DA5550` | VO2 intervals, hills, strides, race |
+| Level | Name      | Light            | Dark, and every fill | Typical sessions                           |
+| ----- | --------- | ---------------- | -------------------- | ------------------------------------------ |
+| 1     | Recovery  | `#93A6B4` slate  | `#7F94A3`            | recovery jog, walking rests                |
+| 2     | Easy      | `#5FA88A` sage   | `#6DBB9A`            | easy, long (easy part), warm-up, cool-down |
+| 3     | Steady    | `#D4A93A` ochre  | `#E0B84E`            | marathon pace, steady long-run finish      |
+| 4     | Threshold | `#E0703A` orange | `#EC8350`            | tempo, threshold, cruise intervals         |
+| 5     | Hard      | `#C23B36` brick  | `#DA5550`            | VO2 intervals, hills, strides, race        |
 
 - **`effort-1` to `effort-5`** are for week bars, shapes, step ticks and heart rate zones. They
   follow the theme.
 - **`fill-1` to `fill-5`** are for filled panels: the day's session, the top of its page and the next
   run. They are the same in both themes, always with `on-fill` (`#150703`) for text and icons.
 - **Never** use an effort colour for text, a button or a notice. The check mark in a row is
-  `effort-2`. Two places still break this: the messages of the plan picker for developers, and "in
-  range" in a run's splits.
+  `effort-2`.
 - **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
   other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
   its strides show in the shape and the steps. A run with any easy running is never Recovery, however
@@ -77,20 +74,20 @@ Apple's system font (`-apple-system`) on iPhone and in Safari, and Inter, which 
 Android and in every other browser. Both serve text and numbers, with tabular figures where numbers line
 up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 
-| Style | Size / line height, weight | Use |
-| --- | --- | --- |
-| Hero | 50/50, 800 | the session on its panel and page |
-| Hero, small | 38/40, 800 | a hero that needs more than two lines |
-| Screen title | 36/40, 800 | the tabs |
-| Page title | 30/36, 800 | pages with a back button |
-| Sheet title | 26/32, 800 | |
-| Figure | 24/29, 650 | time, pace, heart rate, the status of the pace check |
-| Panel title | 20/26, 650 | |
-| Row title, button | 17/22, 600 | |
-| Body | 16/22, 400 | notices, sentences, sub lines of a screen |
-| Secondary | 14–15 | sub lines of a row or sheet, the word above a hero, segments and chips |
-| Small | 13 | figure labels, day numbers, text in the pace chart |
-| Tab label | 12 | also the week numbers in Plan's chart |
+| Style             | Size / line height, weight | Use                                                                    |
+| ----------------- | -------------------------- | ---------------------------------------------------------------------- |
+| Hero              | 50/50, 800                 | the session on its panel and page                                      |
+| Hero, small       | 38/40, 800                 | a hero that needs more than two lines                                  |
+| Screen title      | 36/40, 800                 | the tabs                                                               |
+| Page title        | 30/36, 800                 | pages with a back button                                               |
+| Sheet title       | 26/32, 800                 |                                                                        |
+| Figure            | 24/29, 650                 | time, pace, heart rate, the status of the pace check                   |
+| Panel title       | 20/26, 650                 |                                                                        |
+| Row title, button | 17/22, 600                 |                                                                        |
+| Body              | 16/22, 400                 | notices, sentences, sub lines of a screen                              |
+| Secondary         | 14–15                      | sub lines of a row or sheet, the word above a hero, segments and chips |
+| Small             | 13                         | figure labels, day numbers, text in the pace chart                     |
+| Tab label         | 12                         | also the week numbers in Plan's chart                                  |
 
 - No uppercase labels. Titles are set tight (-2.5%, the hero -4%).
 - Long names wrap; they are never cut off.
@@ -107,12 +104,12 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 
 ### Motion and haptics
 
-| Change | Motion |
-| --- | --- |
-| Another tab | cross-fade, 150 ms |
-| Opening a page | slides in from the right, 280 ms; Back slides it out again |
-| Today to its workout, and back | the day's panel grows into the top of the page, 320 ms |
-| Sheet | slides up, 250 ms, and follows the finger down |
+| Change                                 | Motion                                                     |
+| -------------------------------------- | ---------------------------------------------------------- |
+| Another tab                            | cross-fade, 150 ms                                         |
+| Opening a page, or the next setup step | slides in from the right, 280 ms; Back slides it out again |
+| Today to its workout, and back         | the day's panel grows into the top of the page, 320 ms     |
+| Sheet                                  | slides up, 250 ms, and follows the finger down             |
 
 - Another day or week on Today changes at once, and so do Plan's earlier weeks when they open.
 - A week tapped in Plan's chart scrolls into view. With Reduced Motion it jumps there.
@@ -146,6 +143,9 @@ same form (section 3.5).
   "about" or "no faster than" joins the label. In two or three columns they line up over several rows.
 - **Table:** a small `ink-2` label over each column, the first column on the left in 600, the others on the
   right with tabular figures, and a `line` between rows. Rows are 52 high, or 44 in a dense table.
+- **Group:** a panel with a small `ink-2` label above it and, if needed, a note under it. Settings and the
+  options in setup use it.
+- **Switch row:** a row that ends in a switch. The whole row turns it on or off.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
@@ -158,6 +158,8 @@ same form (section 3.5).
   - **Chips:** pills in a grid, for short answers such as a distance.
   - **Lines:** rows with a ring in front, for answers that need a few words. The ring of the chosen one is
     thick.
+    On a page they stand in a panel, in a sheet directly on it.
+  - **Tag:** a small `inset` pill beside a name, such as "Recommended".
 
 ## 3. Signature components
 
@@ -175,12 +177,12 @@ A drawing of a run's structure, used everywhere a run appears.
 - **Strength:** a single hatched ink block, in lists only.
 - **Race and tune-up:** a single level-5 block in lists, no shape on their panel.
 
-| Size | Height | Where |
-| --- | --- | --- |
-| Micro | 12 pt | change preview |
-| Row | 20 pt | Plan's day rows, the list of runs in Activity |
-| Panel | 80 pt | Today, the planned shape on the run page |
-| Hero | 88 pt | workout detail |
+| Size                   | Height | Where                                                           |
+| ---------------------- | ------ | --------------------------------------------------------------- |
+| Micro                  | 12 pt  | change preview                                                  |
+| Row                    | 20 pt  | Plan's day rows, the list of runs in Activity                   |
+| Panel                  | 80 pt  | Today, the planned shape on the run page                        |
+| Hero                   | 88 pt  | workout detail                                                  |
 | Overlay, not built yet | 120 pt | activity detail: the planned shape behind the actual pace trace |
 
 Shapes are generated from the same structured workout that goes to WorkoutKit, so the picture
@@ -194,17 +196,17 @@ Seven days, Mon–Sun, each with a bar over its date number.
   run or race of the week is 56 pt, but the scale is at least an hour. No bar is under 10.
 - **Colour** is the day's effort (section 2); a race or tune-up is level 5.
 
-| Day | Bar |
-| --- | --- |
-| Run done | full colour with a check |
-| Run recorded, waiting for its treadmill speeds | full colour, no check |
-| Today, not done yet | full colour |
-| To come | 40% |
-| Run skipped or missed | outline only |
-| Race or tune-up in the past | full colour; the goal race gets a check once its result is saved |
-| Strength | a 10 pt `ink` bar, under the run's if there is one; 40% when still to come, never done or missed |
-| Rest | a thin `line` |
-| Outside the plan | nothing |
+| Day                                            | Bar                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Run done                                       | full colour with a check                                                                         |
+| Run recorded, waiting for its treadmill speeds | full colour, no check                                                                            |
+| Today, not done yet                            | full colour                                                                                      |
+| To come                                        | 40%                                                                                              |
+| Run skipped or missed                          | outline only                                                                                     |
+| Race or tune-up in the past                    | full colour; the goal race gets a check once its result is saved                                 |
+| Strength                                       | a 10 pt `ink` bar, under the run's if there is one; 40% when still to come, never done or missed |
+| Rest                                           | a thin `line`                                                                                    |
+| Outside the plan                               | nothing                                                                                          |
 
 - The selected day has its number in a filled pill. Today, when not selected, has a ring.
 - **Tap** a day to show it. **Swipe** sideways for other weeks; the same weekday stays selected.
@@ -238,6 +240,7 @@ MCP tools will return the same preview as structured data, so Claude can show it
 ### 3.4 Effort and feel check-in
 
 After a run, one sheet shows:
+
 - An RPE slider from 1 to 10, with a word at each level ("easy chat" … "all out").
 - Three quick tags: legs heavy / felt strong / pain somewhere.
 - An optional note.
@@ -293,6 +296,7 @@ Distances, paces and speeds follow the runner's unit: km, /km and km/h, or mi, /
 examples below are in km. Race names (5K, 10K) and short track reps (800 m) read the same in both.
 
 ### Today
+
 From top to bottom: header, week strip, notices, the day's panel, rows.
 
 - **Header:** "Today", "Tomorrow", "Yesterday" or the weekday, with the date under it. On another day
@@ -330,6 +334,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - A quick session ("Not on the plan? Give me a session").
 
 ### Plan
+
 From top to bottom: header, overview, weeks, your plans, history, details.
 
 - **Header:** "Plan", with the race and its date under it ("Spring 10K, 14 March"). A plan without a race
@@ -389,6 +394,7 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - In the details: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.
 
 ### Workout detail
+
 - **Hero:** the day's panel from Today as the top of the page, up to the edges of the screen: back,
   date, "More", then the same words, shape and figures. Strength and skipped runs have a neutral one.
   - **More** opens Move to another day. Without a possible move there is no button.
@@ -470,6 +476,7 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   - Check-in after the run, shoe and notes.
 
 ### Coach
+
 - **A chat.** Proposals from the AI arrive as change-preview cards inline, with Apply right there.
 - **Quick prompts:** "I missed today", "I'm travelling next week", "something hurts", "explain
   this week".
@@ -479,46 +486,67 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   (server mode only).
 
 ### Plan setup (onboarding)
-_New look to come._
 
-- **One topic per screen,** with large type and a thin progress line at the top.
-- **Answers are big, tappable rows,** not a form.
-- **Each screen has one sentence of why it's asked** (e.g. injury history: "We'll ramp more
-  gently and keep more easy days").
-- **Units (km or miles)** sit above the plan kinds in the first setup only, preselected from the
-  phone's region.
-- **The fitness step shows the estimate from Apple Health** as a sentence: "Your recent runs
-  suggest about 52:00 for 10K." It's editable inline.
-- **Final screen:**
-  - The plan timeline preview with phases and volume.
-  - A "Built from" list of sentences, each tappable to edit.
-  - "Create plan".
-- **Second plan:** a single summary screen with your previous answers prefilled.
+Pages without a tab bar, one topic each: plan kind, the race (or base, or the race you ran), you, your week,
+fitness, start date, strength, style, then the preview.
+
+- **Top:** a round back button, a progress line and, when there is a plan to return to, a round close
+  button. Without a button on a side the line runs to that edge.
+- **Heading:** a small word for the topic ("About you"), the question, and one sentence on why it is asked.
+- **Answers** are rows with a ring in a panel, or chips, weekdays, steppers and fields on the page. A label
+  that only repeats the question is there for VoiceOver alone.
+- **Bottom:** Continue stays in view, and the page fades out above it. It is off until the step is answered.
+  A double tap counts as one, so no step is skipped.
+- **First step:** units (in the first setup only, preselected from the phone's region), then the plan kinds.
+  Without a plan, "Your data" follows with Restore from a file, and Export and Delete while data is
+  still stored. A message, such as that everything is deleted, is a notice at the top.
+- **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's warnings, and
+  "Built from": a row per answer that opens its step. Create plan asks first when it replaces a plan.
+  - A plan that can't be built says why in a notice, with a button to the answer to change.
+  - The weeks of the chart open nothing here.
+- **Second plan:** the same steps with your last answers filled in. A plan after the current one shows its start
+  date instead of asking for it.
+- **Not built yet:**
+  - The fitness estimate from Apple Health: "Your recent runs suggest about 52:00 for 10K."
+  - A second plan as a single summary screen.
 
 ### Settings
-_New look to come._
 
-- **Profile:** units, max HR and zones, birthday.
+A page that opens from Today and Activity. Each group is a label above a panel of rows.
+
+- **You:**
   - **Units:** km or miles. Labels change at once; the plan changes only after a preview.
-  - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
-    too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
-  - While the plan is in the other unit, a row under Units reads "Your plan is still in km ·
-    Change" and opens the same sheet.
-- **Watch & Health:** HealthKit permissions, WorkoutKit status, how far ahead to schedule.
-- **Workout defaults:** pace targets on easy runs, open warm-up, track mode.
-- **Reminders** and their time.
-- **Connections:** your server, openGym, AI.
-- **Appearance:** theme, haptics.
-- **Data:** export is built (Export everything as JSON, Export runs as CSV, through the share
-  sheet), and so is restore (Restore from a file, with a preview; also on the first setup step when
-  there is no plan). The last row, Delete my data, opens a sheet that lists what is deleted and what
-  isn't, offers the export first and then deletes everything; without a plan it is on the first setup
-  step while data is still stored.
-- **About:** licence and source link.
+    - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
+      too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
+    - While the plan is in the other unit, a row under Units reads "Your plan is still in km" with
+      "Change", and opens the same sheet.
+  - **Heart rate zones:** the max heart rate and where it comes from. Opens the zones page.
+- **Watch and Health,** on iPhone only:
+  - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why instead.
+  - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+- **Appearance:** the theme, as System, Light or Dark.
+- **Your data:** Export everything (JSON) and Export runs (CSV) through the share sheet, Restore from a file with
+  a preview, and Delete my data. Its sheet lists what is deleted and what isn't, and offers the export
+  first. While one runs, the others are off. A note says what the files hold, and a message how it ended.
+- **About:** source code and licence, with the version under it.
+- **Not built yet:**
+  - How far ahead to schedule workouts.
+  - Workout defaults: pace targets on easy runs, open warm-up, track mode.
+  - Reminders and their time, and a switch for haptics.
+  - Connections: your server, openGym, AI.
+
+**When the Watch is asked for:** a sheet explains it before iOS asks. When the Watch permission is refused, it
+asks only to read back runs, and says where to allow workouts on the Watch.
+
+### Plans and error pages
+
+- **Plans** is a page for developers: example plans as rows, and a box for a request as JSON.
+- **A page that can't be shown** says why in a notice, with a button that leads on.
 
 ## 6. On the watch (WorkoutKit)
 
 The Workout app controls the screens, so openRun can only shape:
+
 - **Names:** short and clear, e.g. "Tempo 2-1-1", "Long 16k".
 - **Step structure:** warm-up, repeat blocks and cool-down, with open steps when "open warm-up"
   or "track mode" is on.
@@ -547,12 +575,8 @@ filling the screen per step, and tabular numbers.
 
 ## 9. Next steps
 
-The new look comes tab by tab. The mockups are in `design/mockups/`; some of their text is not in the
+The new look is on every screen. The mockups are in `design/mockups/`; some of their text is not in the
 app, as it has no data for it.
 
-Done: Today, workout detail, Plan, the pace check, Activity with Fitness, Records, the run page and the
-heart rate zones, every sheet and the change preview. Still to come:
-
-1. Settings and setup.
-2. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
-   The old styles and IBM Plex Mono go.
+Still to come: a final pass over every screen, for light mode, large text, VoiceOver, Reduced Motion and
+small phones. The old styles and IBM Plex Mono go.
