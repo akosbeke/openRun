@@ -144,6 +144,44 @@ describe('old styles', () => {
   });
 });
 
+describe('text size', () => {
+  // The tab bar, the day numbers of the week and the text in charts keep their size
+  const FIXED = [
+    '.tabbar a',
+    '.week-number',
+    '.chart-number',
+    '.chart-phase',
+    '.pace-chart-text',
+    '.fitness-chart-text',
+    '.volume-value',
+    '.volume-labels',
+  ];
+  const inPx = [...styles.matchAll(/([^{};]+)\{([^{}]*)/g)]
+    .filter(([, , body = '']) =>
+      /(^|[\s;])(font-size|line-height|font):(?! max\(16px,)[^;]*\dpx/.test(body),
+    )
+    .map(([, selector = '']) => selector.trim());
+
+  it('every other text follows the size the runner set', () => {
+    expect(inPx.filter((selector) => !FIXED.includes(selector))).toEqual([]);
+  });
+
+  it.each(FIXED)('%s keeps its size', (selector) => {
+    expect(inPx).toContain(selector);
+  });
+
+  it('text in a field is never under 16 px, as iOS would zoom in', () => {
+    for (const [file, selector] of [
+      ['setup.css', '.setup-input'],
+      ['setup.css', '.json-input'],
+      ['activity.css', '.zones-limit'],
+    ] as const) {
+      const [, rule] = read(`./${file}`).split(`\n${selector} {`);
+      expect(rule?.split('}')[0]).toMatch(/font-size: max\(16px,/);
+    }
+  });
+});
+
 it.each([
   ['base.css', '.measure-num'],
   ['setup.css', '.setup-input-num'],

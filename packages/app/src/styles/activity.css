@@ -7,14 +7,14 @@
 /* Text in a panel */
 
 .activity-text {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
 }
 
 .activity-error {
   margin-top: var(--space-4);
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 600;
 }
 
@@ -29,8 +29,8 @@
 
 .activity-note {
   margin-top: 12px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   color: var(--ink-2);
 }
 
@@ -43,6 +43,17 @@
   white-space: nowrap;
 }
 
+/* With large text the cells wrap, and a table of four columns takes some of its panel's padding */
+:root[data-text='large'] .activity .table td + td {
+  padding-left: var(--space-2);
+  white-space: normal;
+}
+
+:root[data-text='large'] .table-dense {
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+}
+
 /* The Health card while it reads: a count, a bar and a note */
 
 .reading-head {
@@ -53,14 +64,14 @@
 }
 
 .reading-title {
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
 .reading-count {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -102,8 +113,8 @@
 }
 
 .trend-change {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   color: var(--ink-2);
 }
 
@@ -142,8 +153,8 @@
 
 .past-run-name,
 .past-run-distance {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -159,9 +170,27 @@
 
 .past-run-date,
 .past-run-pace {
-  font-size: 14px;
-  line-height: 18px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
   color: var(--ink-2);
+}
+
+/* With large text: without the shape, and distance, time and pace under the name */
+:root[data-text='large'] .past-run-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+:root[data-text='large'] .past-run-row > :is(.shape, .block-shape) {
+  display: none;
+}
+
+:root[data-text='large'] .past-run-stats {
+  align-items: flex-start;
+}
+
+:root[data-text='large'] .past-run-pace {
+  white-space: normal;
 }
 
 /* The volume of a period: stepper, figures and a bar per day, week, month or year */
@@ -180,8 +209,8 @@
 
 .volume-title {
   flex: 1;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
   text-align: center;
 }
@@ -262,8 +291,8 @@
 }
 
 .activity .rows .row-value {
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
   color: var(--ink);
 }
@@ -330,6 +359,51 @@
   padding-left: var(--space-2);
 }
 
+:root[data-text='large'] .activity .table-dense * + :is(th, td) {
+  padding-left: var(--space-1);
+}
+
+/* With large text: the rep and its pace, and under them the target and the result */
+:root[data-text='large'] .rep-table {
+  display: block;
+  width: auto;
+  margin: 0;
+}
+
+:root[data-text='large'] .rep-table thead {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+:root[data-text='large'] .rep-table tbody {
+  display: block;
+}
+
+:root[data-text='large'] .rep-table tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--space-2) 0;
+}
+
+:root[data-text='large'] .rep-table tbody :is(th, td) {
+  flex: 1 0 50%;
+  height: auto;
+}
+
+:root[data-text='large'] .activity .rep-table tbody * + td {
+  padding-left: 0;
+}
+
+:root[data-text='large'] .rep-table tbody .table-faint {
+  flex-basis: auto;
+  text-align: left;
+}
+
+:root[data-text='large'] .rep-table tbody td:last-child {
+  flex-basis: auto;
+}
+
 .activity .table .row-check {
   display: inline-block;
   margin-right: var(--space-1);
@@ -374,8 +448,8 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
   margin: var(--space-3) 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -388,6 +462,20 @@
 .zone-name {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* With large text a line per zone */
+:root[data-text='large'] .zone-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-text='large'] .zone-list li {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+:root[data-text='large'] .zone-list li > :not(.zone-name) {
+  text-align: right;
 }
 
 .zone-list + .row {
@@ -406,21 +494,25 @@
 
 .zones-max-value {
   font-variant-numeric: tabular-nums;
-  font-size: 24px;
-  line-height: 30px;
+  font-size: calc(24 * var(--u-big));
+  line-height: calc(30 * var(--u-big));
   font-weight: 650;
 }
 
 .zones-unit {
   flex: 1;
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   color: var(--ink-2);
 }
 
 .zones-or {
   text-align: center;
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
   color: var(--ink-2);
+}
+
+:root[data-text='large'] .table th:has(> .zones-tick) {
+  white-space: nowrap;
 }
 
 .zones-tick {
@@ -433,12 +525,12 @@
 }
 
 .zones-limit {
-  width: 64px;
+  width: max(64px, calc(40 * var(--u)));
   height: 44px;
   padding: 0;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  font-size: 17px;
+  font-size: max(16px, calc(17 * var(--u)));
   font-weight: 600;
   text-align: center;
   color: var(--ink);

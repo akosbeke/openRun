@@ -12,7 +12,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-text);
+  /* All of it, as html has the font of iOS there */
+  font: 400 calc(16 * var(--u)) / normal var(--font-text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -54,8 +55,8 @@ a {
 }
 
 .body {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(24 * var(--u));
   font-weight: 400;
 }
 

@@ -19,8 +19,8 @@
 }
 
 .screen-title {
-  font-size: 36px;
-  line-height: 40px;
+  font-size: calc(36 * var(--u-big));
+  line-height: calc(40 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
@@ -28,10 +28,23 @@
 
 .screen-sub {
   margin-top: 2px;
-  font-size: 16px;
-  line-height: 20px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink-2);
   overflow-wrap: break-word;
+}
+
+/* With large text a button goes under the title, which needs the width */
+:root[data-text='large'] .screen-header:has(> .button) {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .screen-header:has(> .button) > .screen-header-text {
+  flex-basis: calc(100% - 44px - var(--space-2));
+}
+
+:root[data-text='large'] .screen-header > .button {
+  order: 1;
 }
 
 .page-header {
@@ -42,20 +55,21 @@
 
 /* The first line of 36 stands in the middle of the button of 44, without more space under the text */
 .page-header-text {
-  margin: 4px 0 -4px;
+  --first-line: calc(36 * var(--u-big));
+  margin: calc((44px - var(--first-line)) / 2) 0 calc((var(--first-line) - 44px) / 2);
 }
 
 .page-title {
-  font-size: 30px;
-  line-height: 36px;
+  font-size: calc(30 * var(--u-big));
+  line-height: calc(36 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
 }
 
 .page-sub {
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink-2);
 }
 
@@ -72,7 +86,7 @@
 }
 
 .page-header-untitled .page-sub {
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   font-weight: 600;
   color: var(--ink);
 }
@@ -102,8 +116,8 @@
   min-height: 52px;
   padding: var(--space-2) 20px;
   font: inherit;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
   text-align: center;
   text-decoration: none;
@@ -130,7 +144,7 @@
   width: auto;
   min-height: 44px;
   padding: 0 var(--space-4);
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
 }
 
 .screen-header > .button {
@@ -156,7 +170,7 @@
   min-height: 44px;
   padding: 0 11px;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
   background: transparent;
@@ -174,6 +188,10 @@
 
 .row > .segments {
   flex: none;
+}
+
+:root[data-text='large'] .segments button {
+  padding: 0 var(--space-1);
 }
 
 /* Switch: the thumb is 26, 3 from the edge */
@@ -238,8 +256,8 @@
 
 .panel-title {
   margin-bottom: var(--space-2);
-  font-size: 20px;
-  line-height: 26px;
+  font-size: calc(20 * var(--u));
+  line-height: calc(26 * var(--u));
   font-weight: 650;
 }
 
@@ -330,8 +348,8 @@ label.row-title {
 }
 
 .row-title {
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -347,8 +365,8 @@ label.row-title {
 }
 
 .row-sub {
-  font-size: 14px;
-  line-height: 18px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
   color: var(--ink-2);
 }
 
@@ -361,8 +379,8 @@ label.row-title {
   max-width: 70%;
   overflow-wrap: anywhere;
   text-align: right;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -384,6 +402,30 @@ label.row-title {
   stroke-width: 2.4;
 }
 
+/* With large text what a row shows beside its title goes under it */
+:root[data-text='large'] .row:has(> :is(.row-value, .segments, .button)) {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+:root[data-text='large'] .row > :is(.row-value, .segments, .button) {
+  order: 1;
+}
+
+:root[data-text='large'] .row > :is(.row-value, .segments) {
+  flex-basis: 100%;
+  max-width: none;
+  text-align: left;
+}
+
+:root[data-text='large'] .row:has(> .button) > .row-text {
+  flex-basis: calc(100% - 54px);
+}
+
+:root[data-text='large'] .row > .row-icon ~ .button {
+  margin-left: 54px;
+}
+
 .notice {
   gap: 14px;
 }
@@ -394,8 +436,8 @@ label.row-title {
 }
 
 .notice-text {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   overflow-wrap: break-word;
 }
 
@@ -419,8 +461,8 @@ label.row-title {
 .group-label {
   margin-bottom: 10px;
   padding: 0 18px;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -429,8 +471,8 @@ label.row-title {
 .status-notes p {
   margin-top: 12px;
   padding: 0 18px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
 }
 
 /* Scrolled to when it fills */
@@ -481,8 +523,8 @@ label.row-title {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -500,21 +542,21 @@ label.row-title {
 /* The size stands on its own line */
 .hero-title {
   white-space: pre-line;
-  font-size: 50px;
-  line-height: 50px;
+  font-size: calc(50 * var(--u-big));
+  line-height: calc(50 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.04em;
   overflow-wrap: break-word;
 }
 
 .hero-title-small {
-  font-size: 38px;
-  line-height: 40px;
+  font-size: calc(38 * var(--u-big));
+  line-height: calc(40 * var(--u-big));
 }
 
 .hero-sub {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 500;
 }
 
@@ -525,6 +567,10 @@ label.row-title {
 
 :is(.effort-panel, .effort-hero):not(.on-fill) :is(.hero-kicker, .hero-sub) {
   color: var(--ink-2);
+}
+
+.shape {
+  display: block;
 }
 
 .block-shape {
@@ -580,19 +626,19 @@ label.row-title {
 }
 
 .figure-label {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
 }
 
 .figure-value {
-  font-size: 24px;
-  line-height: 29px;
+  font-size: calc(24 * var(--u-big));
+  line-height: calc(29 * var(--u-big));
   font-weight: 650;
   white-space: nowrap;
 }
 
 .figure-value .measure-unit {
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
   font-weight: 500;
 }
 
@@ -606,13 +652,18 @@ label.row-title {
   color: var(--ink-2);
 }
 
+:root[data-text='large'] .figures {
+  display: flex;
+  flex-direction: column;
+}
+
 /* A table: the cells in ink, the faint ones in ink-2 */
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
 }
 
 .table tr + tr {
@@ -636,8 +687,8 @@ label.row-title {
 
 .table thead :is(th, td) {
   height: 36px;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -705,8 +756,8 @@ label.row-title {
 }
 
 .settings-footer {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--ink-2);

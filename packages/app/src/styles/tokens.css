@@ -31,6 +31,22 @@
   --space-12: 48px;
 
   --font-text: -apple-system, 'Inter', system-ui, sans-serif;
+
+  /* One px of the design at the text size the runner set, up to twice the normal one. --u-big: for
+     text of 24 and more, which grows less */
+  --u: clamp(0.8px, calc(1rem / 16), 2px);
+  --u-big: min(var(--u), 1.3px);
+}
+
+/* iOS only: macOS knows this font too, at 13 px. Its body text is 17 px at the normal size */
+@supports (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+  }
+
+  :root {
+    --u: clamp(0.8px, calc(1rem / 17), 2px);
+  }
 }
 
 :root {

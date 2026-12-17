@@ -32,7 +32,7 @@ export function WorkoutShape({
     width: '100%',
     height,
     role: 'img',
-    style: { display: 'block' },
+    className: 'shape',
   } as const;
 
   if (bars === 'strength') {
