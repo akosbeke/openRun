@@ -77,6 +77,30 @@ it('is light while a sheet darkens the hero', async () => {
   await vi.waitFor(() => expect(shown()).toBe('dark'));
 });
 
+it('follows the theme while the loading screen covers the hero', async () => {
+  const splash = document.createElement('div');
+  splash.id = 'splash';
+  splash.dataset.state = 'still';
+  document.body.append(splash);
+  addHero();
+  stop = watchStatusBar();
+  expect(shown()).toBe('default');
+  splash.remove();
+  await vi.waitFor(() => expect(shown()).toBe('dark'));
+});
+
+it('does not mind a loading screen that is hidden, until it shows', async () => {
+  const splash = document.createElement('div');
+  splash.id = 'splash';
+  splash.dataset.state = 'hidden';
+  document.body.append(splash);
+  addHero();
+  stop = watchStatusBar();
+  expect(shown()).toBe('dark');
+  splash.dataset.state = 'laps';
+  await vi.waitFor(() => expect(shown()).toBe('default'));
+});
+
 it('tells the phone only what changes', () => {
   const { scrollTo } = addHero();
   stop = watchStatusBar();

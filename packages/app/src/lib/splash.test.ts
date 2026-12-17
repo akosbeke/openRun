@@ -79,8 +79,18 @@ beforeEach(() => {
   error = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.useRealTimers();
+  const logged = error.mock.calls;
   vi.restoreAllMocks();
+  expect(logged).toEqual([]);
 });
+
+// A test that expects a log takes it, as any other fails the test
+function takeLog() {
+  const logged = error.mock.calls.flat();
+  error.mockClear();
+  return logged;
+}
 
 it('removes a hidden splash without an animation', async () => {
   const { endSplash } = await load();
@@ -133,7 +143,7 @@ it('plays on when it cannot hear about the launch screen', async () => {
   const { view, calls } = instantView('still');
   await endSplash(view, target);
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
-  expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
+  expect(takeLog()).toEqual(['Could not play the loading screen: TypeError']);
 });
 
 it.each([
@@ -290,7 +300,65 @@ it('removes the splash when the animation throws', async () => {
   view.finalLap = () => Promise.reject(new TypeError('boom'));
   await endSplash(view, target);
   expect(calls).toEqual(['lapEnd', 'remove']);
-  expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
+  expect(takeLog()).toEqual(['Could not play the loading screen: TypeError']);
+});
+
+it.each([
+  ['running lap', 'lapEnd', ['lapEnd', 'remove']],
+  ['final lap', 'finalLap', ['lapEnd', 'finalLap', 'remove']],
+] as const)('ends a %s that never finishes after 4 s', async (_, stuck, played) => {
+  vi.useFakeTimers();
+  const { endSplash, useSplashOver } = await load();
+  const { view, calls } = instantView('laps');
+  view[stuck] = () => {
+    calls.push(stuck);
+    return new Promise(() => {});
+  };
+  const done = endSplash(view, target);
+  await vi.advanceTimersByTimeAsync(3999);
+  expect(calls).toEqual(played.slice(0, -1));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(calls).toEqual(played);
+  await done;
+  expect(takeLog()).toEqual(['Could not play the loading screen: TimeoutError']);
+  expect(renderHook(() => useSplashOver()).result.current).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('gives the ending its 4 s only once the launch screen is gone', async () => {
+  vi.useFakeTimers();
+  const go = coverWithLaunchScreen();
+  const { endSplash } = await load();
+  const { view, calls, settle } = fakeView('still');
+  const done = endSplash(view, target);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(calls).toEqual([]);
+  go();
+  await vi.advanceTimersByTimeAsync(3999);
+  expect(calls).toEqual(['lapEnd']);
+  settle('lapEnd');
+  await vi.advanceTimersByTimeAsync(0);
+  settle('finalLap');
+  await done;
+  expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
+});
+
+it.each([
+  ['a normal end', (settle: (name: string) => void) => settle('finalLap')],
+  ['a skip', () => splashEl().click()],
+])('leaves no timer and logs nothing after %s', async (_, end) => {
+  vi.useFakeTimers();
+  const { endSplash } = await load();
+  const { view, settle } = fakeView('still');
+  const done = endSplash(view, target);
+  await vi.advanceTimersByTimeAsync(0);
+  settle('lapEnd');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(vi.getTimerCount()).toBe(1);
+  end(settle);
+  await done;
+  expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(10_000);
 });
 
 it('tells the page it is ready, once, on two calls', async () => {
@@ -352,7 +420,6 @@ it.each(['resolves', 'rejects'])(
     await done;
     await flush();
     expect(calls).toEqual(['remove']);
-    expect(error).not.toHaveBeenCalled();
   },
 );
 
@@ -364,7 +431,7 @@ it('still reports the page over when reading the view throws', async () => {
   };
   await endSplash(view, target);
   expect(calls).toEqual(['remove']);
-  expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
+  expect(takeLog()).toEqual(['Could not play the loading screen: TypeError']);
   expect(renderHook(() => useSplashOver()).result.current).toBe(true);
 });
 

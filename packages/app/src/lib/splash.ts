@@ -17,6 +17,9 @@ export interface SplashView {
   remove(): void;
 }
 
+// The longest ending takes about 2.3 s. WebKit has left an animation unfinished before
+const LIMIT = 4000;
+
 let over = !document.getElementById('splash');
 let started = false;
 const listeners = new Set<() => void>();
@@ -38,6 +41,7 @@ export async function endSplash(
 
   const splash = document.getElementById('splash');
   let ended = false;
+  let limit: ReturnType<typeof setTimeout> | undefined;
   let skip!: () => void;
   const skipped = new Promise<void>((resolve) => (skip = resolve));
   const onVisibility = () => {
@@ -60,6 +64,10 @@ export async function endSplash(
       const animate = async () => {
         await window.openrunSplash?.shown?.catch(logError);
         if (ended) return;
+        limit = setTimeout(() => {
+          logError(new DOMException('The loading screen did not end', 'TimeoutError'));
+          skip();
+        }, LIMIT);
         if (reduceMotion) return view.fade();
         await view.lapEnd();
         if (!ended) await view.finalLap(target);
@@ -71,6 +79,7 @@ export async function endSplash(
     logError(e);
   } finally {
     ended = true;
+    clearTimeout(limit);
     splash?.removeEventListener('click', skip);
     document.removeEventListener('keydown', onKey, { capture: true });
     document.removeEventListener('visibilitychange', onVisibility);

@@ -24,7 +24,8 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
 
     // Capacitor replaces the content controller of webViewConfiguration(for:), so this is the first place for a handler
     override func capacitorDidLoad() {
-        guard let content = webView?.configuration.userContentController else { return }
+        guard let content = webView?.configuration.userContentController
+        else { fatalError("Capacitor loaded without a web view") }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipSplash") {
             content.addUserScript(WKUserScript(
@@ -74,8 +75,10 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
 final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
     static let fade = 0.2
 
+    private enum Style { case phone, fading, theme }
+
     private var isDrawn = false
-    private var hasThemeStyle = false
+    private var style = Style.phone
     private var replies: [(Any?, String?) -> Void] = []
 
     func show(over view: UIView) {
@@ -86,24 +89,29 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
             child.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             parent.addSubview(child)
         }
-        // The page shows its own message when it cannot start
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.remove() }
+        // The page may have a message of its own to show, if its script ran
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self else { return }
+            if !isDrawn { NSLog("LaunchCover: the page did not report its logo within 10 s") }
+            remove()
+        }
     }
 
     // iOS chose the launch screen by the phone's style, not by the Theme
     func usePhoneStyle() {
-        guard let scene = window?.windowScene, !hasThemeStyle else { return }
+        guard let scene = window?.windowScene, style == .phone else { return }
         overrideUserInterfaceStyle = scene.traitCollection.userInterfaceStyle
     }
 
     func fadeToTheme() {
-        guard let window, !hasThemeStyle else { return }
+        guard let window, style == .phone else { return }
+        style = .fading
         let changes = window.traitCollection.userInterfaceStyle != overrideUserInterfaceStyle
         UIView.transition(with: self, duration: changes ? Self.fade : 0, options: .transitionCrossDissolve) {
             self.overrideUserInterfaceStyle = .unspecified
             self.updateTraitsIfNeeded()
         } completion: { _ in
-            self.hasThemeStyle = true
+            self.style = .theme
             self.removeWhenReady()
         }
     }
@@ -118,7 +126,7 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
     }
 
     private func removeWhenReady() {
-        if superview == nil || (isDrawn && hasThemeStyle) { remove() }
+        if superview == nil || (isDrawn && style == .theme) { remove() }
     }
 
     private func remove() {
