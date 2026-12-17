@@ -8,7 +8,7 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 }
 async function openSheet(page: Page, name: string) {
   await createRacePlan(page);
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Adjust' }).click();
+  await page.getByRole('button', { name: 'Adjust plan' }).click();
   await page.getByRole('dialog').getByRole('button', { name }).click();
   const sheet = page.getByRole('dialog', { name });
   await atRest(sheet);
@@ -54,7 +54,7 @@ test.describe('a sheet', () => {
     const { sheet, cdp } = await openSheet(page, 'Going away');
     await drag(page, cdp, await middle(sheet.getByRole('heading')), 200);
     await expect(sheet).toBeHidden();
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await expect(page.getByRole('dialog', { name: 'Adjust your plan' })).toBeVisible();
   });
 

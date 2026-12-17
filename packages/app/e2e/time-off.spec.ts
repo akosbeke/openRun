@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan, isoDaysFromToday } from './helpers';
+import { createRacePlan, historyEntries, isoDaysFromToday } from './helpers';
 
 test.describe('time off', () => {
   test('a break is previewed, applied and undone', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await page.getByRole('button', { name: /^Going away/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Going away' });
     await sheet.getByLabel('From').fill(isoDaysFromToday(7));
@@ -22,10 +22,10 @@ test.describe('time off', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     const away = page.getByText(/ · Away$/);
     await expect(away.first()).toBeVisible();
-    await expect(page.locator('.history-label')).toHaveText(/^Going away/);
+    await expect(historyEntries(page)).toHaveText(/^Going away/);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.history-label')).toHaveCount(0);
+    await expect(historyEntries(page)).toHaveCount(0);
     await expect(away).toHaveCount(0);
   });
 
@@ -33,7 +33,7 @@ test.describe('time off', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await page.getByRole('button', { name: /^Not feeling 100%/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Not feeling 100%' });
     await sheet.getByRole('button', { name: 'Preview change' }).click();
@@ -43,7 +43,7 @@ test.describe('time off', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.locator('.history-label')).toHaveText(/^Not feeling 100%/);
+    await expect(historyEntries(page)).toHaveText(/^Not feeling 100%/);
     await expect(page.getByText(/ · Easing off$/).first()).toBeVisible();
   });
 });

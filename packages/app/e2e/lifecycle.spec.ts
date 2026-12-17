@@ -27,7 +27,7 @@ test.describe('plan lifecycle', () => {
 
     await expectToday(page);
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: 'Recovery plan' })).toBeVisible();
+    await expect(page.getByText(/^Recovery plan,/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Past plans' })).toBeVisible();
   });
 
@@ -37,11 +37,11 @@ test.describe('plan lifecycle', () => {
 
     const past = page.getByRole('region', { name: 'Past plans' });
     await expect(past).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Adjust' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Adjust plan' })).toBeVisible();
     await past.getByRole('link').first().click();
 
     await expect(page).toHaveURL(/#\/past\//);
     await expect(page.getByRole('heading', { level: 1, name: 'Spring 10K' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Adjust' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Adjust plan' })).toHaveCount(0);
   });
 });

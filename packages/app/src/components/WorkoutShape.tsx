@@ -5,6 +5,8 @@ import type { Effort, ShapeBar } from '@openrun/engine';
 const HEIGHTS = { micro: 12, row: 20, panel: 80, hero: 88 } as const;
 const WIDTH = 300;
 const STRENGTH_WIDTH = 120;
+// In a row, the gaps between more blocks than this would take the width the reps need
+const ROW_BLOCKS_APART = 8;
 const FILL_OPACITY: Record<Effort, number> = { 1: 0.48, 2: 0.61, 3: 0.74, 4: 0.87, 5: 1 };
 
 function label(bars: readonly ShapeBar[]): string {
@@ -79,6 +81,7 @@ export function WorkoutShape({
     return (
       <div
         className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}
+        style={size === 'row' && bars.length > ROW_BLOCKS_APART ? { gap: 0 } : undefined}
         role="img"
         aria-label={label(bars)}
       >

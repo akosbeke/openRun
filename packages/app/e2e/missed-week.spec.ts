@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, historyEntries } from './helpers';
 
 // Logs the first run as done, then sets the clock to the given number of days after it
 async function daysAfterLastRun(page: Page, days: number) {
@@ -40,10 +40,10 @@ test.describe('missed runs', () => {
     await page.goto('/#/plan');
     const buildingBack = page.getByText(/ · Building back$/);
     await expect(buildingBack.first()).toBeVisible();
-    await expect(page.locator('.history-label')).toHaveText(/^Ease back in/);
+    await expect(historyEntries(page)).toHaveText(/^Ease back in/);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.history-label')).toHaveCount(0);
+    await expect(historyEntries(page)).toHaveCount(0);
     await expect(buildingBack).toHaveCount(0);
     await page.goto('/#/today');
     await expect(page.getByRole('region', { name: 'Missed runs' })).toContainText('Ease back in?');

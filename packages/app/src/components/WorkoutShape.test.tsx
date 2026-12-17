@@ -52,6 +52,23 @@ describe('WorkoutShape', () => {
     ]);
   });
 
+  it('keeps the blocks of a row apart, unless so many gaps would leave the reps too narrow', () => {
+    const rep: ShapeBar[] = [
+      { weight: 45, effort: 5, rest: false },
+      { weight: 60, effort: 1, rest: true },
+    ];
+    const gap = (blocks: ShapeBar[], size: 'row' | 'panel') => {
+      const { unmount } = render(<WorkoutShape bars={blocks} size={size} tone="onFill" />);
+      const { style } = screen.getByRole('img');
+      unmount();
+      return style.gap;
+    };
+    const many = Array.from({ length: 10 }, () => rep).flat();
+    expect(gap(bars, 'row')).toBe('');
+    expect(gap(many, 'row')).toBe('0');
+    expect(gap(many, 'panel')).toBe('');
+  });
+
   it('draws a run with no planned session as one neutral bar at easy height', () => {
     const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
     expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();

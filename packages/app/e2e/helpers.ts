@@ -56,6 +56,10 @@ export const tab = (page: Page, name: string) =>
 // The days of each week that Plan shows
 export const weekDays = (page: Page) => page.getByRole('list', { name: /^Week \d+ days$/ });
 
+// The changes that Plan's History lists, newest first
+export const historyEntries = (page: Page) =>
+  page.getByRole('region', { name: 'History' }).getByRole('listitem');
+
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 export async function cont(page: Page) {

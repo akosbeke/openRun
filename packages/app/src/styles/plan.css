@@ -4,6 +4,12 @@
   padding-left: 16px;
 }
 
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
 /* The overview: figures, the volume of the weeks, and the fitness row */
 
 .panel > .figures .figure-label {
@@ -252,4 +258,67 @@
 
 .plan-day-today .plan-day-name {
   font-weight: 650;
+}
+
+/* Your plans, the history and the details */
+
+.plan-group + .plan-group,
+.plan-group + .row {
+  border-top: 1px solid var(--line);
+}
+
+.plan-group + .plan-group {
+  padding-top: var(--space-3);
+}
+
+.plan-group-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.plan-text {
+  padding: var(--space-1) 0;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: break-word;
+}
+
+.plan-text + .plan-group-title {
+  margin-top: var(--space-2);
+}
+
+.plan-buttons {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-3);
+}
+
+.plan-table {
+  width: 100%;
+  margin-bottom: -14px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.plan-table tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.plan-table :is(th, td) {
+  height: 52px;
+  padding: 0;
+}
+
+.plan-table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.plan-table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-2);
 }

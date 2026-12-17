@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, pacedQualityRuns } from './helpers';
+import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
 import type { Quality } from './helpers';
 
 async function logTreadmillRun(page: Page, run: Quality, raiseRep: boolean) {
@@ -41,7 +41,7 @@ test.describe('run log and pace check', () => {
     await page.goto(`/#/plan?date=${second.date}`);
     const fitness = page.getByRole('link', { name: /^Fitness today/ });
     await expect(fitness).toContainText('from your training');
-    await expect(page.locator('.history-label')).toHaveText('Update paces from training');
+    await expect(historyEntries(page)).toHaveText(/^Update paces from training/);
 
     await page.goto(`/#/insights?date=${second.date}`);
     // Accepting starts a new window today
@@ -52,7 +52,7 @@ test.describe('run log and pace check', () => {
 
     await page.goto(`/#/plan?date=${second.date}`);
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.history-label')).toHaveCount(0);
+    await expect(historyEntries(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Fitness today/ })).not.toContainText(
       'from your training',
     );

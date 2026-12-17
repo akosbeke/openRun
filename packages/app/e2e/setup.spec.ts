@@ -208,7 +208,7 @@ test.describe('New plan over an existing plan', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
     await page.getByRole('button', { name: 'New plan' }).click();
     await expectStep(page, 'kind');
 
@@ -233,7 +233,7 @@ test.describe('New plan over an existing plan', () => {
 
     await expectToday(page);
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: 'Base plan' })).toBeVisible();
+    await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
 
   test('Close from the run/walk step returns to the plan with the old plan intact', async ({
@@ -251,6 +251,6 @@ test.describe('New plan over an existing plan', () => {
     await page.getByRole('button', { name: 'Close' }).click();
 
     await expect(page).toHaveURL(/#\/plan/);
-    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
   });
 });

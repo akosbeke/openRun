@@ -3,6 +3,9 @@ import type { FC } from 'react';
 import { localToday } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { HistoryEntry } from '../lib/planStore';
+import { Button } from './ui/Button';
+import { Panel } from './ui/Panel';
+import { Row } from './ui/Row';
 
 const laterText = (n: number) => `This also undoes ${n} later ${n === 1 ? 'change' : 'changes'}.`;
 
@@ -14,43 +17,43 @@ export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string
   const [asking, setAsking] = useState<string>();
   if (history.length === 0) return null;
   return (
-    <section className="plan-history">
-      <h2 className="label">History</h2>
-      <ul>
+    <Panel title="History" label="History">
+      <ul className="rows">
         {history.map((entry, i) => (
-          <li key={entry.id} className="history-entry">
-            <span className="history-label">{entry.label}</span>
-            <span className="history-date">
-              {formatDate(localToday(new Date(entry.appliedAt)), 'short')}
-            </span>
-            <button
-              type="button"
-              className="history-undo"
-              onClick={() => (i === 0 ? onUndo(entry.id) : setAsking(entry.id))}
-            >
-              Undo
-            </button>
-            {asking === entry.id && (
-              <div className="history-confirm">
-                <p>{laterText(i)}</p>
-                <button
-                  type="button"
-                  className="history-undo"
-                  onClick={() => {
-                    setAsking(undefined);
-                    onUndo(entry.id);
-                  }}
+          <li key={entry.id}>
+            <Row
+              title={entry.label}
+              sub={formatDate(localToday(new Date(entry.appliedAt)), 'short')}
+              end={
+                <Button
+                  kind="quiet"
+                  onClick={() => (i === 0 ? onUndo(entry.id) : setAsking(entry.id))}
                 >
-                  Undo all
-                </button>
-                <button type="button" className="history-undo" onClick={() => setAsking(undefined)}>
-                  Keep
-                </button>
-              </div>
+                  Undo
+                </Button>
+              }
+            />
+            {asking === entry.id && (
+              <>
+                <p className="plan-text">{laterText(i)}</p>
+                <div className="plan-buttons">
+                  <Button
+                    onClick={() => {
+                      setAsking(undefined);
+                      onUndo(entry.id);
+                    }}
+                  >
+                    Undo all
+                  </Button>
+                  <Button kind="quiet" onClick={() => setAsking(undefined)}>
+                    Keep
+                  </Button>
+                </div>
+              </>
             )}
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 };

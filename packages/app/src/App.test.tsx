@@ -950,7 +950,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
@@ -990,7 +990,7 @@ describe('App', () => {
       'another screen',
       '#/plan?date=2026-12-11',
       '#/today?date=2026-12-11',
-      ['Adjust', /^Not feeling 100%/, 'Preview change'],
+      ['Adjust plan', /^Not feeling 100%/, 'Preview change'],
     ],
     [
       'another workout',
@@ -1076,7 +1076,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
@@ -1162,7 +1162,7 @@ describe('App', () => {
     fireEvent.click(row);
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/past\//));
     expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Adjust' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adjust plan' })).toBeNull();
     const pastHash = window.location.hash;
     const first = fixturePlans.benchmark.weeks[0]?.sessions[0];
     if (!first) throw new Error('expected a session');
@@ -1195,14 +1195,14 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
-  it('the Then row opens the recovery read-only', async () => {
+  it('the row of the next plan opens the recovery read-only', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('link', { name: 'Then: Recovery, 1 week' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Recovery, 1 week' }));
     await waitFor(() => expect(window.location.hash).toBe('#/next?date=2026-12-11'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Recovery plan' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Adjust' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adjust plan' })).toBeNull();
   });
 
   it('says when a past plan or the next plan is not there', () => {
@@ -1251,7 +1251,7 @@ describe('App', () => {
     );
   });
 
-  it('removes the lined-up plan from Plan details', async () => {
+  it('removes the lined-up plan from Plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
       rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
@@ -1265,12 +1265,12 @@ describe('App', () => {
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    const details = await screen.findByRole('region', { name: 'Plan details' });
-    fireEvent.click(within(details).getByRole('button', { name: 'Remove' }));
+    const next = await screen.findByRole('region', { name: 'Next plan' });
+    fireEvent.click(within(next).getByRole('button', { name: 'Remove' }));
     expect((JSON.parse(localStorage.getItem(PLAN_KEY) ?? '{}') as { lined?: unknown }).lined).toBe(
       undefined,
     );
-    expect(within(details).getByRole('button', { name: 'Set up next plan' })).toBeTruthy();
+    expect(within(next).getByRole('button', { name: 'Set up next plan' })).toBeTruthy();
   });
 
   it('Change opens setup prefilled from the lined-up plan', async () => {
@@ -1287,8 +1287,8 @@ describe('App', () => {
     saveChain(writeStorage, chain);
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    const details = await screen.findByRole('region', { name: 'Plan details' });
-    fireEvent.click(within(details).getByRole('button', { name: 'Change' }));
+    const next = await screen.findByRole('region', { name: 'Next plan' });
+    fireEvent.click(within(next).getByRole('button', { name: 'Change' }));
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as SetupDraft;
     expect(draft.kind).toBe('runWalk');
@@ -1835,7 +1835,7 @@ describe('App', () => {
       window.location.hash = `#/plan?date=${day}`;
       render(<App />);
       await waitFor(() => expect(runImport.finished).toHaveBeenCalledOnce());
-      fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
       fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
       expect(button('Apply')).toBeTruthy();
@@ -1849,7 +1849,7 @@ describe('App', () => {
       await waitFor(() => expect(button('Apply')).toBeNull());
       expect(preview().getByRole('alert').textContent).toMatch(/make the change again/);
       fireEvent.click(preview().getByRole('button', { name: 'Close' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
       fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
       fireEvent.click(preview().getByRole('button', { name: 'Apply' }));
@@ -1875,7 +1875,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Change running days/ }));
     const available = within(screen.getByRole('group', { name: 'Days you can run' }));
     fireEvent.click(available.getByRole('button', { name: 'Wednesday' }));
@@ -1902,7 +1902,7 @@ describe('App', () => {
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
     const vdotBefore = screen.getByText(/^VDOT /).textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
@@ -1932,7 +1932,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${option}`) }));
     if (option === 'Going away') {
       fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
@@ -1955,7 +1955,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Add a tune-up race/ }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-19' } });
     fireEvent.click(screen.getByRole('radio', { name: '5K' }));
@@ -2033,7 +2033,7 @@ describe('App', () => {
     expect(window.history.length).toBe(length);
 
     fireEvent.click(screen.getByRole('link', { name: 'Back to Plan' }));
-    expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeTruthy();
     expect(window.location.hash).toBe('#/plan?date=2026-12-11');
   });
 
@@ -2633,7 +2633,7 @@ describe('fitness log', () => {
   const tenK = () => screen.getByText('10K').parentElement?.textContent;
 
   const updateRaceTime = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '52:01' } });
@@ -2649,7 +2649,7 @@ describe('fitness log', () => {
     fireEvent.click(link());
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy();
   };
-  const openPlan = () => open(() => tabBar().getByRole('link', { name: 'Plan' }), '10 km race');
+  const openPlan = () => open(() => tabBar().getByRole('link', { name: 'Plan' }), 'Plan');
   const openActivity = () =>
     open(() => tabBar().getByRole('link', { name: 'Activity' }), 'Activity');
   const openFitness = () => open(() => screen.getByRole('link', { name: 'Fitness' }), 'Fitness');
@@ -2779,7 +2779,7 @@ describe('fitness log', () => {
     expect(screen.queryByText(UNSAVED)).toBeNull();
     expect(storedLog()).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Going away/ }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-29' } });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan, weekDays } from './helpers';
+import { createRacePlan, historyEntries, weekDays } from './helpers';
 
 const MAX_ROWS = 14;
 
@@ -53,7 +53,7 @@ test.describe('adjusting a plan', () => {
 
     await page.goto('/#/plan');
     const originalRow = weekDays(page).locator(`a[href^="${originalId}?"]`);
-    const label = page.locator('.history-label');
+    const label = historyEntries(page);
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
     const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
@@ -73,7 +73,7 @@ test.describe('adjusting a plan', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await page.getByRole('button', { name: /^Update race time/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Update race time' });
     await sheet
@@ -89,6 +89,6 @@ test.describe('adjusting a plan', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.locator('.history-label')).toHaveText(/^Update race time/);
+    await expect(historyEntries(page)).toHaveText(/^Update race time/);
   });
 });

@@ -1,9 +1,11 @@
-import { distanceMetres, explain } from '@openrun/engine';
+import { chainEnd, distanceMetres, explain } from '@openrun/engine';
 import type {
   Block,
   DistanceUnit,
   Effort,
+  IsoDate,
   PhaseName,
+  Plan,
   PlanKind,
   PlanRequest,
   Profile,
@@ -16,7 +18,9 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import type { ArchivedPlan } from './archiveStore';
 import {
+  formatDateRange,
   formatDistance,
   formatDuration,
   formatPaceCeiling,
@@ -46,6 +50,11 @@ export const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'Run/walk plan',
   base: 'Base plan',
   recovery: 'Recovery plan',
+};
+
+export const OUTCOME_NAMES: Record<ArchivedPlan['outcome'], string> = {
+  completed: 'Completed',
+  abandoned: 'Abandoned',
 };
 
 export const PHASE_NAMES: Record<PhaseName, string> = {
@@ -84,6 +93,12 @@ export function planName(request: PlanRequest, unit: DistanceUnit): string {
   return (
     request.race.name || `${formatRaceDistance(distanceMetres(request.race.distance), unit)} race`
   );
+}
+
+// From the first session on. end: the day an open-ended base stopped as its follower took over
+export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
+  const first = plan.weeks.flatMap((w) => w.sessions)[0]?.date ?? plan.request.startDate;
+  return formatDateRange(first, end);
 }
 
 // request: of the session's plan. The engine names an unnamed race of another length in the
