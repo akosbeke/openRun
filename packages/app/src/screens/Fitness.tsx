@@ -1,8 +1,7 @@
 import type { FC } from 'react';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import { BackLink } from '../components/BackLink';
+import { BackToActivity } from '../components/BackToActivity';
 import { RaceEstimates } from '../components/FitnessSummary';
-import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
@@ -17,7 +16,6 @@ import {
   trendTicks,
 } from '../lib/fitnessTrend';
 import { formatDate, formatRaceTime } from '../lib/format';
-import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 
 const PLOT_W = 244;
@@ -48,7 +46,7 @@ function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate })
       <text className="fitness-chart-text" x={PLOT_W} y="170" textAnchor="end">
         Today
       </text>
-      <text className="fitness-chart-key" x="0" y="186">
+      <text className="fitness-chart-text" x="0" y="186">
         Faster is higher
       </text>
     </svg>
@@ -67,18 +65,7 @@ export const Fitness: FC<{
   const change = tenKChange(log);
   return (
     <div className="activity">
-      <PageHeader
-        back={
-          <BackLink
-            className="icon-button"
-            href={toHash({ name: 'activity' }, date)}
-            label="Activity"
-          >
-            <Icon name="back" />
-          </BackLink>
-        }
-        title="Fitness"
-      />
+      <PageHeader back={<BackToActivity date={date} />} title="Fitness" />
       {last ? (
         <>
           <Panel title="If you raced today" label="If you raced today">

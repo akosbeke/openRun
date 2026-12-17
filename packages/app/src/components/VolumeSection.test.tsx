@@ -16,6 +16,14 @@ const runs: VolumeRun[] = [
   { date: '2026-12-13', distanceM: 8000, movingS: 3220 },
 ];
 
+// One run a year, the last in 2026
+const yearlyRuns = (count: number): VolumeRun[] =>
+  Array.from({ length: count }, (_, i) => ({
+    date: `${2027 - count + i}-06-01`,
+    distanceM: 10000,
+    movingS: 3000,
+  }));
+
 function setup(view: ProgressView, list: readonly VolumeRun[] = runs) {
   const onView = vi.fn();
   const utils = render(<VolumeSection runs={list} view={view} today={today} onView={onView} />);
@@ -93,24 +101,14 @@ describe('VolumeSection', () => {
   });
 
   it('shows no numbers over more than seven bars', () => {
-    const years = Array.from({ length: 12 }, (_, i) => ({
-      date: `${2015 + i}-06-01` as const,
-      distanceM: 10000,
-      movingS: 3000,
-    }));
-    const { container } = setup({ period: 'all', anchor: today }, years);
+    const { container } = setup({ period: 'all', anchor: today }, yearlyRuns(12));
     expect(container.querySelectorAll('.volume-bar')).toHaveLength(12);
     expect(container.querySelectorAll('.volume-value')).toHaveLength(0);
   });
 
   it('labels every second bar from 17', () => {
     const labels = (count: number) => {
-      const years = Array.from({ length: count }, (_, i) => ({
-        date: `${2027 - count + i}-06-01` as const,
-        distanceM: 10000,
-        movingS: 3000,
-      }));
-      const { container, unmount } = setup({ period: 'all', anchor: today }, years);
+      const { container, unmount } = setup({ period: 'all', anchor: today }, yearlyRuns(count));
       const text = [...container.querySelectorAll('.volume-label')].map((el) => el.textContent);
       unmount();
       return text;

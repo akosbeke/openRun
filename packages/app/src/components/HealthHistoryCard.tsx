@@ -44,7 +44,7 @@ export const HealthHistoryCard: FC<
           <div className="reading-bar">
             <div className="reading-fill" style={{ width: `${share}%` }} />
           </div>
-          <p className="reading-note">
+          <p className="activity-note">
             {at !== undefined && `Now at ${MONTH.format(new Date(at))}. `}
             Runs fill in as they&apos;re read; you can keep using openRun.
           </p>

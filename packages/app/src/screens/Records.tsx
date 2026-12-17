@@ -1,7 +1,6 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { BackLink } from '../components/BackLink';
-import { Icon } from '../components/ui/Icon';
+import { BackToActivity } from '../components/BackToActivity';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
@@ -35,18 +34,7 @@ export const Records: FC<{
   ];
   return (
     <div className="activity">
-      <PageHeader
-        back={
-          <BackLink
-            className="icon-button"
-            href={toHash({ name: 'activity' }, date)}
-            label="Activity"
-          >
-            <Icon name="back" />
-          </BackLink>
-        }
-        title="Records"
-      />
+      <PageHeader back={<BackToActivity date={date} />} title="Records" />
       <p className="activity-note">
         Your fastest time over each distance, found inside any outdoor run, from openRun or another
         app.

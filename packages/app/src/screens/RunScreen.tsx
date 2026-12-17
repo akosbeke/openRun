@@ -11,7 +11,7 @@ import type {
   RunSummary,
   TrackPoint,
 } from '@openrun/engine';
-import { BackLink } from '../components/BackLink';
+import { BackToActivity } from '../components/BackToActivity';
 import { HrChart } from '../components/HrChart';
 import { SheetForm } from '../components/SheetForm';
 import { SplitsTable } from '../components/SplitsTable';
@@ -45,12 +45,6 @@ const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
 };
 
 const paceOf = (kph: number, unit: DistanceUnit) => formatPace(3600 / kph, unit);
-
-const Back = ({ date }: { date: IsoDate }) => (
-  <BackLink className="icon-button" href={toHash({ name: 'activity' }, date)} label="Activity">
-    <Icon name="back" />
-  </BackLink>
-);
 
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
@@ -182,7 +176,7 @@ export function RunScreen({
   return (
     <div className="activity">
       <PageHeader
-        back={<Back date={date} />}
+        back={<BackToActivity date={date} />}
         title={planned?.sessionName ?? 'Run'}
         sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')} · ${
           run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
@@ -258,7 +252,7 @@ export function RunRoute(props: RunRouteProps) {
   if (run === undefined) {
     return (
       <div className="activity">
-        <PageHeader back={<Back date={rest.date} />} title="Run" />
+        <PageHeader back={<BackToActivity date={rest.date} />} title="Run" />
         <Panel>
           <p className="activity-text">This run is no longer here.</p>
         </Panel>

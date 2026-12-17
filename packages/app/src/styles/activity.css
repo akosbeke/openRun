@@ -61,7 +61,7 @@
 
 .reading-bar {
   height: 6px;
-  margin: 14px 0 12px;
+  margin-top: 14px;
   overflow: hidden;
   background: var(--inset);
   border-radius: 3px;
@@ -70,12 +70,6 @@
 .reading-fill {
   height: 100%;
   background: var(--ink);
-}
-
-.reading-note {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-2);
 }
 
 /* The trend of the 10K estimate under the race times */
@@ -148,7 +142,8 @@
   font-weight: 600;
 }
 
-.past-run-name {
+.past-run-name,
+.past-run-date {
   overflow-wrap: anywhere;
 }
 
@@ -162,10 +157,6 @@
   font-size: 14px;
   line-height: 18px;
   color: var(--ink-2);
-}
-
-.past-run-date {
-  overflow-wrap: anywhere;
 }
 
 /* The volume of a period: stepper, figures and a bar per day, week, month or year */
@@ -229,7 +220,6 @@
 
 .volume-bar,
 .volume-stub {
-  background: var(--inset);
   border-radius: var(--radius);
 }
 
@@ -239,6 +229,7 @@
 
 .volume-stub {
   height: 5px;
+  background: var(--inset);
 }
 
 .volume-labels {
@@ -303,14 +294,10 @@
   stroke: var(--ink-3);
 }
 
-.fitness-chart-text,
-.fitness-chart-key {
-  font-size: 13px;
-  fill: var(--ink-2);
-}
-
 .fitness-chart-text {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+  fill: var(--ink-2);
 }
 
 /* A record without a run keeps its value in line with the rows that have a chevron */

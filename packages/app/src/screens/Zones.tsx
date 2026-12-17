@@ -10,12 +10,10 @@ import {
   setZoneLimits,
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
-import { BackLink } from '../components/BackLink';
+import { BackToActivity } from '../components/BackToActivity';
 import { Button } from '../components/ui/Button';
-import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
-import { toHash } from '../lib/route';
 
 const SAVE_FAILED = "Couldn't save on this device.";
 
@@ -90,18 +88,7 @@ export function Zones({
 
   return (
     <div className="activity">
-      <PageHeader
-        back={
-          <BackLink
-            className="icon-button"
-            href={toHash({ name: 'activity' }, date)}
-            label="Activity"
-          >
-            <Icon name="back" />
-          </BackLink>
-        }
-        title="Heart rate zones"
-      />
+      <PageHeader back={<BackToActivity date={date} />} title="Heart rate zones" />
       {zones === undefined ? (
         <div className="setup-fields">
           <p className="body">
