@@ -4,7 +4,6 @@ import {
   InvalidRequestError,
   PlanTooLongError,
   PlanTooShortError,
-  explain,
   generatePlan,
   metresPer,
   withUnit,
@@ -29,6 +28,7 @@ import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
 import { planName } from '../../../lib/session';
 import { useUnit } from '../../../lib/unit';
+import { warningTexts } from '../../../lib/warnings';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
@@ -139,9 +139,9 @@ export const PreviewStep: FC<{
           {preview.plan.warnings.length > 0 && (
             <Panel title="Warnings">
               <ul className="rows setup-sentences" aria-label="Warnings">
-                {preview.plan.warnings.map((w, i) => (
+                {warningTexts(preview.plan.warnings, unit).map((text, i) => (
                   <li key={i}>
-                    <Row title={explain(w, unit)} />
+                    <Row title={text} />
                   </li>
                 ))}
               </ul>

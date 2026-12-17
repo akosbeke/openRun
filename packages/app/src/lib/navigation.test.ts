@@ -176,7 +176,9 @@ describe('history entries', () => {
     let y = 0;
     let max = 0;
     let grow: () => void = () => undefined;
-    const disconnect = vi.fn();
+    const disconnect = vi.fn(() => {
+      grow = () => undefined;
+    });
 
     // Back on Plan, which was left at 640, while it is only tall enough for max
     const backOnPlan = () => {
@@ -194,6 +196,8 @@ describe('history entries', () => {
         y = Math.min(to, max);
       }) as typeof window.scrollTo);
       vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+      const page = document.documentElement;
+      vi.spyOn(page, 'scrollHeight', 'get').mockImplementation(() => page.clientHeight + max);
       y = 640;
       max = 100;
       disconnect.mockClear();
@@ -219,6 +223,39 @@ describe('history entries', () => {
       growTo(900);
       expect(y).toBe(640);
       expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    // As the tap on the status bar, which the page sees only as a scroll
+    const systemScrollTo = (to: number) => {
+      y = to;
+      window.dispatchEvent(new Event('scroll'));
+    };
+
+    it('lets a scroll up by the system win', () => {
+      backOnPlan();
+      systemScrollTo(60);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      growTo(900);
+      expect(y).toBe(60);
+    });
+
+    it('is not ended by its own scroll, also when the page grew before the event came', () => {
+      backOnPlan();
+      window.dispatchEvent(new Event('scroll'));
+      max = 300;
+      window.dispatchEvent(new Event('scroll'));
+      expect(disconnect).not.toHaveBeenCalled();
+      growTo(900);
+      expect(y).toBe(640);
+    });
+
+    it('is not ended by a page that gets shorter for a moment', () => {
+      backOnPlan();
+      max = 40;
+      systemScrollTo(40);
+      expect(disconnect).not.toHaveBeenCalled();
+      growTo(900);
+      expect(y).toBe(640);
     });
 
     it.each(['wheel', 'touchstart', 'pointerdown', 'keydown'])('lets go on %s', (type) => {
@@ -306,6 +343,44 @@ it('a redirect to another setup step opens at the top', () => {
   expect(place).toMatchObject({ nav: 'replace', scrollY: 0 });
 });
 
+describe('the page left', () => {
+  let place: Place;
+  let stop: () => void;
+  const openAt = (hash: string) => {
+    history.replaceState(null, '', hash);
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+  };
+  afterEach(() => stop());
+
+  it('is the one on screen before, with none before the first', () => {
+    openAt('#/today');
+    expect(place).not.toHaveProperty('left');
+    pushHash('#/workout/a');
+    expect(place.left).toBe('#/today');
+    replaceHash('#/workout/b');
+    expect(place.left).toBe('#/workout/a');
+  });
+
+  it('is none after a redirect at launch, which shows the first page', () => {
+    openAt('');
+    replaceHash('#/setup/kind');
+    expect(place).not.toHaveProperty('left');
+    pushHash('#/setup/race');
+    expect(place.left).toBe('#/setup/kind');
+  });
+
+  it('is the first page when its session moves, or when it goes back with nothing before it', () => {
+    openAt('#/workout/a');
+    replaceHash('#/workout/b');
+    expect(place.left).toBe('#/workout/a');
+    stop();
+    openAt('#/workout/a');
+    goBack('#/today');
+    expect(place).toMatchObject({ nav: 'replace', left: '#/workout/a' });
+  });
+});
+
 describe('going back to a parent', () => {
   it('still works after a call to go back to the page that is open', () => {
     history.replaceState(null, '', '#/settings');
@@ -364,6 +439,24 @@ describe('links to a tab', () => {
     expect(taken).toHaveBeenCalledWith(true);
     expect(window.location.hash).toBe('#/plan');
     expect(history.length).toBe(length);
+  });
+
+  it('say whether the tab bar or the page held them', () => {
+    history.replaceState(null, '', '#/today');
+    openPlace();
+    let place: Place | undefined;
+    const stop = followPlace((next) => (place = next));
+    const { a } = link('#/plan');
+    const bar = document.createElement('nav');
+    bar.className = 'tabbar';
+    document.body.append(bar);
+    bar.append(a);
+    fireEvent.click(a);
+    expect(place).toMatchObject({ nav: 'tab', byTabBar: true });
+    fireEvent.click(link('#/activity').a);
+    stop();
+    expect(place).toMatchObject({ nav: 'tab', hash: '#/activity' });
+    expect(place).not.toHaveProperty('byTabBar');
   });
 
   it.each([

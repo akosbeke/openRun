@@ -11,12 +11,15 @@ export interface Entry {
 }
 
 // The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
-// the app moves from the last page to this one
+// the app moves from the last page to this one. left: the hash that was on screen before; left out
+// on the first page. byTabBar: opened with the tab bar
 export interface Place extends Entry {
   hash: string;
   nav: NavKind;
   animated: boolean;
   scrollY?: number;
+  left?: string;
+  byTabBar?: true;
 }
 
 export const isTab = (route: Route): boolean =>
@@ -46,21 +49,32 @@ const GROW_LIMIT_MS = 2000;
 const SCROLL_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 // Scrolls to y, and again as the page grows, since a page can open short while its data loads. Ends
-// once there, when the runner takes over, or after a while. Returns a function that ends it
+// once there, when the runner or the system scrolls, or after a while. Returns a function that ends
+// it
 export function scrollToPlace(y: number): () => void {
   window.scrollTo(0, y);
-  const there = () => Math.abs(window.scrollY - y) <= 1;
+  let reached = window.scrollY;
+  const there = () => Math.abs(reached - y) <= 1;
   if (there() || typeof ResizeObserver === 'undefined') return () => undefined;
   const observer = new ResizeObserver(() => {
     window.scrollTo(0, y);
+    reached = window.scrollY;
     if (there()) end();
   });
   const timer = window.setTimeout(end, GROW_LIMIT_MS);
+  // A tap on the status bar sends no input, only the scroll. A page that got shorter also scrolls
+  // up, but stays at its end
+  const onScroll = () => {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    if (window.scrollY < Math.min(reached, scrollHeight - clientHeight) - 1) end();
+  };
   function end() {
     observer.disconnect();
     window.clearTimeout(timer);
+    window.removeEventListener('scroll', onScroll);
     for (const type of SCROLL_INPUTS) window.removeEventListener(type, end);
   }
+  window.addEventListener('scroll', onScroll, { passive: true });
   for (const type of SCROLL_INPUTS) window.addEventListener(type, end, { passive: true });
   observer.observe(document.body);
   return end;
@@ -131,7 +145,7 @@ function isAnimated(nav: NavKind, from: Route, to: Route): boolean {
 
 // Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
 // which the system has animated already
-function arrive(bySystem = false) {
+function arrive({ bySystem = false, byTabBar = false } = {}) {
   const { hash } = window.location;
   let entry = readEntry();
   const from = parseHash(here.hash).route;
@@ -150,8 +164,20 @@ function arrive(bySystem = false) {
   // As with the scroll, only the way back and a change within the screen keep them
   if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
+  const redirected = nav === 'replace' && !sameScreen && !goingBack;
+  // A redirect before the first page was left is still the first page
+  const stillFirst = here.left === undefined && redirected;
+  const left = isChangingPage() || stillFirst ? here.left : here.hash;
   goingBack = false;
-  here = { ...entry, hash, nav, animated, ...(scrollY !== undefined && { scrollY }) };
+  here = {
+    ...entry,
+    hash,
+    nav,
+    animated,
+    ...(scrollY !== undefined && { scrollY }),
+    ...(left !== undefined && { left }),
+    ...(byTabBar && { byTabBar }),
+  };
   onChange?.(here);
 }
 
@@ -167,7 +193,7 @@ function onBrowserChange() {
     }
   }
   // A link makes an entry without a state
-  arrive(entry !== undefined && !goingBack);
+  arrive({ bySystem: entry !== undefined && !goingBack });
 }
 
 export function pushHash(hash: string) {
@@ -176,10 +202,10 @@ export function pushHash(hash: string) {
   arrive();
 }
 
-export function replaceHash(hash: string) {
+export function replaceHash(hash: string, { byTabBar = false } = {}) {
   if (hash === window.location.hash) return;
   window.history.replaceState(ownEntry(), '', hash);
-  arrive();
+  arrive({ byTabBar });
 }
 
 const staysOnTabs = (hash: string): boolean =>
@@ -217,10 +243,11 @@ export const isPlainClick = (
 
 function onClick(e: MouseEvent) {
   if (e.defaultPrevented || !isPlainClick(e) || !(e.target instanceof Element)) return;
-  const hash = e.target.closest('a[href^="#"]')?.getAttribute('href');
-  if (hash === null || hash === undefined || !staysOnTabs(hash)) return;
+  const link = e.target.closest('a[href^="#"]');
+  const hash = link?.getAttribute('href');
+  if (!link || !hash || !staysOnTabs(hash)) return;
   e.preventDefault();
-  replaceHash(hash);
+  replaceHash(hash, { byTabBar: link.closest('.tabbar') !== null });
 }
 
 // The page the app opens on

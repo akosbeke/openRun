@@ -50,26 +50,35 @@ function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
   return (
     <Panel title="Plan vs actual" label="Plan vs actual">
-      <table className="table table-dense">
-        <thead>
-          <tr>
-            <th scope="col">Rep</th>
-            <th scope="col">Pace</th>
-            <th scope="col">Target</th>
-            <th scope="col">
+      {/* The roles stay when the styles lay its rows out in two lines, for large text */}
+      <table className="table table-dense rep-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              Rep
+            </th>
+            <th scope="col" role="columnheader">
+              Pace
+            </th>
+            <th scope="col" role="columnheader">
+              Target
+            </th>
+            <th scope="col" role="columnheader">
               <span className="visually-hidden">Result</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {repResults(planned).map((rep, i) => (
-            <tr key={i}>
-              <th scope="row">Rep {i + 1}</th>
-              <td>{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
-              <td className="table-faint">
+            <tr key={i} role="row">
+              <th scope="row" role="rowheader">
+                Rep {i + 1}
+              </th>
+              <td role="cell">{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
+              <td className="table-faint" role="cell">
                 {paceOf(rep.band.maxKph, unit)}–{paceOf(rep.band.minKph, unit)}
               </td>
-              <td>
+              <td role="cell">
                 {rep.verdict === 'inBand' && (
                   <span className="row-check">
                     <Icon name="check" size={16} />

@@ -94,13 +94,63 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('gives focus back when it closes', () => {
+  it('gives focus back when it closes, without scrolling the page', () => {
     render(<button type="button">Opener</button>);
     const opener = screen.getByRole('button', { name: 'Opener' });
     opener.focus();
     const { unmount } = open();
+    const focus = vi.spyOn(opener, 'focus');
     unmount();
     expect(document.activeElement).toBe(opener);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
+  });
+
+  describe('closing without its opener', () => {
+    const page = (button: boolean, sheet: boolean, link = false) => (
+      <main>
+        <h1>Today</h1>
+        {button && <button type="button">Opener</button>}
+        {link && <a href="#/plan">Row</a>}
+        {sheet && <Sheet title="Adjust" onClose={vi.fn()} children={null} />}
+      </main>
+    );
+    const title = () => screen.getByRole('heading', { level: 1 });
+
+    it('gives the focus to the title when the opener is gone', () => {
+      const { rerender } = render(page(true, false));
+      screen.getByRole('button', { name: 'Opener' }).focus();
+      rerender(page(true, true));
+      expect(document.activeElement).toBe(dialog());
+      rerender(page(false, false));
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('gives the focus to the title when nothing had it, as after a tap in Safari', () => {
+      const { rerender } = render(page(true, true));
+      rerender(page(true, false));
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('leaves the focus where the next page put it', () => {
+      const { rerender } = render(page(true, false, true));
+      screen.getByRole('button', { name: 'Opener' }).focus();
+      rerender(page(true, true, true));
+      const row = screen.getByRole('link', { name: 'Row' });
+      row.focus();
+      rerender(page(false, false, true));
+      expect(document.activeElement).toBe(row);
+    });
+
+    it('leaves the focus to a sheet that opens as it closes', () => {
+      const { rerender } = render(page(true, true));
+      rerender(
+        <>
+          {page(false, false)}
+          <Sheet title="Preview" onClose={vi.fn()} children={null} />
+        </>,
+      );
+      expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Preview' }));
+    });
   });
 
   describe('pulled down', () => {

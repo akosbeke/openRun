@@ -241,7 +241,9 @@ describe('Workout', () => {
 
   it('says an unknown session is not in the plan and links to Today', () => {
     show('does-not-exist', '2026-12-03');
-    expect(screen.getByText('This session is not in the current plan.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       toHash({ name: 'today' }, '2026-12-03'),
     );
@@ -900,7 +902,9 @@ describe('Workout read-only', () => {
         readOnly={{ back }}
       />,
     );
-    expect(screen.getByText('This session is not in this plan.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This session is not in this plan.' }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
   });
 

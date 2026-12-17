@@ -487,6 +487,17 @@ describe('LogSheet', () => {
       return { dialog, press, savedLog, speeds, deltas };
     };
 
+    it('lists the reps, and reads a speed out when it changes', () => {
+      const { dialog, press } = openIn('km');
+      const [list] = within(dialog).getAllByRole('list');
+      if (!list) throw new Error('expected a list of reps');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+      const speed = within(list).getAllByRole('status')[0];
+      const before = speed?.textContent;
+      press(0, 'Faster');
+      expect(speed?.textContent).not.toBe(before);
+    });
+
     it('names the reps in metres', () => {
       openIn('mi');
       expect(screen.getAllByText('1000 m')).toHaveLength(3);

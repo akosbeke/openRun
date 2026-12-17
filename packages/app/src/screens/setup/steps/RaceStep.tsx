@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import type { Distance, StandardDistance } from '@openrun/engine';
+import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
@@ -134,9 +135,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         <span id={hintId} className="setup-hint">
           Your target for race day. Paces don't change.
         </span>
-        {race.goalTimeS === null && (
-          <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
-        )}
+        <Hint>{race.goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
       </div>
     </div>
   );

@@ -262,7 +262,9 @@ describe('DayPanel on a race day', () => {
     unmount();
     const eve = addDays(date, -1);
     render(<DayPanel ctx={ctx(eve, { plan })} date={eve} />);
-    expect(screen.getByRole('link', { name: `Tomorrow ${name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: `Tomorrow ${name.replace(' km', '\u00a0km')}` }),
+    ).toBeTruthy();
   });
 
   it('keeps the distance of a race the runner named like one', () => {
@@ -309,7 +311,7 @@ describe('DayPanel without a run', () => {
     expect(screen.getByText('Nothing planned today.')).toBeTruthy();
     expect(panel()?.tagName).toBe('DIV');
     const next = runOn(benchmark, '2026-11-28');
-    const link = screen.getByRole('link', { name: 'Tomorrow Structured fartlek, 6.1 km' });
+    const link = screen.getByRole('link', { name: 'Tomorrow Structured fartlek, 6.1\u00a0km' });
     expect(link.getAttribute('href')).toBe(target(next.id, REST_DAY));
     expect(link.style.background).toBe(`var(--fill-${next.effort})`);
   });
@@ -328,7 +330,7 @@ describe('DayPanel without a run', () => {
     const plan = customRacePlan();
     const eve = addDays(raceOf(plan).date, -1);
     renderInMiles(<DayPanel ctx={ctx(eve, { plan })} date={eve} />);
-    expect(screen.getByRole('link', { name: 'Tomorrow 9.3 mi race' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tomorrow 9.3\u00a0mi race' })).toBeTruthy();
     expectNoKm();
   });
 

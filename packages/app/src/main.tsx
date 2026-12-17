@@ -21,6 +21,7 @@ import { clearExports } from './lib/export/saveFile';
 import { sweepTracks } from './lib/runStore';
 import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, trackStore } from './lib/storage';
+import { watchTextSize } from './lib/textSize';
 import { applyTheme, loadTheme } from './lib/theme';
 
 const root = document.getElementById('root');
@@ -32,6 +33,7 @@ await clearExports();
 // Before the first render, so no save can write a track while the sweep runs
 await sweepTracks(readStorage, trackStore());
 watchStatusBar();
+watchTextSize();
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>

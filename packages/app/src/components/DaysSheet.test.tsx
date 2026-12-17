@@ -145,12 +145,19 @@ describe('DaysSheet', () => {
 
   it('says so when runs exceed the days picked', () => {
     show();
+    // After the stepper's own output
+    const hint = screen.getAllByRole('status').at(-1);
+    expect(hint?.textContent).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'More runs' }));
     fireEvent.click(day('Days you can run', 'Tuesday'));
-    expect(
-      screen.getByText('5 runs need 5 days, and you picked 3. Add a day or run less often.'),
-    ).toBeTruthy();
+    expect(hint?.textContent).toBe(
+      '5 runs need 5 days, and you picked 3. Add a day or run less often.',
+    );
     expect(submit().disabled).toBe(true);
+    fireEvent.click(fewer());
+    fireEvent.click(fewer());
+    expect(hint?.textContent).toBe('');
+    expect(screen.getAllByRole('status').at(-1)).toBe(hint);
   });
 
   it('allows 1 run a week for a base plan', () => {

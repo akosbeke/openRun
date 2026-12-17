@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { distanceMetres } from '@openrun/engine';
 import { Button } from '../../../components/ui/Button';
+import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
@@ -90,8 +91,8 @@ export const ResultFields: FC<{
           />
         </label>
       </div>
-      {time.trim() !== '' && timeS === null && <p className="setup-hint">{TIME_HINT}</p>}
-      {future && <p className="setup-hint">{FUTURE_HINT}</p>}
+      <Hint>{time.trim() !== '' && timeS === null && TIME_HINT}</Hint>
+      <Hint>{future && FUTURE_HINT}</Hint>
     </>
   );
 };

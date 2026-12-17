@@ -48,7 +48,7 @@ describe('RecordsSummary', () => {
     expect(screen.getAllByRole('row').map((r) => r.textContent)).toEqual([
       '5K26:1114 Nov',
       '10K52:5114 Nov',
-      'Longest run16.0 km29 Nov',
+      'Longest run16.0\u00a0km29 Nov',
     ]);
     expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(
       '#/records?date=2026-12-15',

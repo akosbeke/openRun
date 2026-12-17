@@ -9,6 +9,7 @@ import { formatTime, parseTime } from '../lib/setup/time';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { Hint } from './ui/Hint';
 
 export const GoalTimeSheet: FC<{
   plan: Plan;
@@ -78,9 +79,7 @@ export const GoalTimeSheet: FC<{
           <span id={hintId} className="setup-hint">
             Your target for race day. Paces don't change.
           </span>
-          {goalTimeS === null && (
-            <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
-          )}
+          <Hint>{goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
         </div>
       </div>
     </SheetForm>

@@ -19,8 +19,8 @@
 }
 
 .screen-title {
-  font-size: 36px;
-  line-height: 40px;
+  font-size: calc(36 * var(--u-big));
+  line-height: calc(40 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
@@ -28,43 +28,65 @@
 
 .screen-sub {
   margin-top: 2px;
-  font-size: 16px;
-  line-height: 20px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink-2);
   overflow-wrap: break-word;
 }
 
+/* With large text a button goes under the title, which needs the width */
+:root[data-text='large'] .screen-header:has(> .button) {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .screen-header:has(> .button) > .screen-header-text {
+  flex-basis: calc(100% - 44px - var(--space-2));
+}
+
+:root[data-text='large'] .screen-header > .button {
+  order: 1;
+}
+
 .page-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
 }
 
+/* The first line of 36 stands in the middle of the button of 44, without more space under the text */
+.page-header-text {
+  --first-line: calc(36 * var(--u-big));
+  margin: calc((44px - var(--first-line)) / 2) 0 calc((var(--first-line) - 44px) / 2);
+}
+
 .page-title {
-  font-size: 30px;
-  line-height: 36px;
+  font-size: calc(30 * var(--u-big));
+  line-height: calc(36 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.025em;
   overflow-wrap: break-word;
 }
 
 .page-sub {
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink-2);
 }
 
 /* Without a title the sub line stands in the middle, between two round buttons */
+.page-header-untitled {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+
 .page-header-untitled .page-header-text {
+  margin: 0;
   text-align: center;
 }
 
-.page-header-untitled .page-header-text:last-child {
-  padding-right: 58px;
-}
-
 .page-header-untitled .page-sub {
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   font-weight: 600;
   color: var(--ink);
 }
@@ -94,8 +116,8 @@
   min-height: 52px;
   padding: var(--space-2) 20px;
   font: inherit;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
   text-align: center;
   text-decoration: none;
@@ -122,7 +144,7 @@
   width: auto;
   min-height: 44px;
   padding: 0 var(--space-4);
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
 }
 
 .screen-header > .button {
@@ -148,7 +170,7 @@
   min-height: 44px;
   padding: 0 11px;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
   background: transparent;
@@ -166,6 +188,10 @@
 
 .row > .segments {
   flex: none;
+}
+
+:root[data-text='large'] .segments button {
+  padding: 0 var(--space-1);
 }
 
 /* Switch: the thumb is 26, 3 from the edge */
@@ -207,11 +233,6 @@
   translate: 20px 0;
 }
 
-.switch:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .switch::before {
     transition: translate 150ms;
@@ -230,12 +251,14 @@
 
 .panel-title {
   margin-bottom: var(--space-2);
-  font-size: 20px;
-  line-height: 26px;
+  font-size: calc(20 * var(--u-title));
+  line-height: calc(26 * var(--u-title));
   font-weight: 650;
 }
 
+/* Its 44 px reach over what follows, so it lies on top */
 .panel-link {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -289,14 +312,12 @@ label.row-title {
 }
 
 /* A row brings its own height, so the panel's padding shrinks beside it */
-.panel > .row:first-child,
-.panel > .rows:first-child {
-  margin-top: -14px;
+.panel:has(> :is(.row, .rows):first-child) {
+  padding-top: 4px;
 }
 
-.panel > .row:last-child,
-.panel > .rows:last-child {
-  margin-bottom: -14px;
+.panel:has(> :is(.row, .rows, .table, .past-run-list):last-child) {
+  padding-bottom: 4px;
 }
 
 .row:has(> .row-icon) {
@@ -324,8 +345,8 @@ label.row-title {
 }
 
 .row-title {
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -341,8 +362,8 @@ label.row-title {
 }
 
 .row-sub {
-  font-size: 14px;
-  line-height: 18px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
   color: var(--ink-2);
 }
 
@@ -355,8 +376,8 @@ label.row-title {
   max-width: 70%;
   overflow-wrap: anywhere;
   text-align: right;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -378,6 +399,31 @@ label.row-title {
   stroke-width: 2.4;
 }
 
+/* With large text what a row shows beside its title goes under it */
+:root[data-text='large'] .row:has(> :is(.row-value, .segments, .button)) {
+  --icon-and-gap: 54px;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+:root[data-text='large'] .row > :is(.row-value, .segments, .button) {
+  order: 1;
+}
+
+:root[data-text='large'] .row > :is(.row-value, .segments) {
+  flex-basis: 100%;
+  max-width: none;
+  text-align: left;
+}
+
+:root[data-text='large'] .row:has(> .button) > .row-text {
+  flex-basis: calc(100% - var(--icon-and-gap));
+}
+
+:root[data-text='large'] .row > .row-icon ~ .button {
+  margin-left: var(--icon-and-gap);
+}
+
 .notice {
   gap: 14px;
 }
@@ -388,8 +434,8 @@ label.row-title {
 }
 
 .notice-text {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   overflow-wrap: break-word;
 }
 
@@ -413,8 +459,8 @@ label.row-title {
 .group-label {
   margin-bottom: 10px;
   padding: 0 18px;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -423,8 +469,8 @@ label.row-title {
 .status-notes p {
   margin-top: 12px;
   padding: 0 18px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
 }
 
 /* Scrolled to when it fills */
@@ -443,10 +489,6 @@ label.row-title {
   padding-bottom: 4px;
 }
 
-.group > .panel > .row {
-  margin: 0;
-}
-
 /* A sub line can wrap, so it needs air between text and line */
 .group > .panel > .row:has(.row-sub) {
   padding: var(--space-2) 0;
@@ -462,8 +504,12 @@ label.row-title {
 .on-fill {
   --ink: var(--on-fill);
   --ink-2: var(--on-fill);
-  --ink-3: var(--on-fill);
   color: var(--on-fill);
+}
+
+/* Its ink is dark, which shows on the fill but not on a dark page */
+.on-fill:focus-visible {
+  outline-offset: -6px;
 }
 
 .effort-panel {
@@ -480,8 +526,8 @@ label.row-title {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -499,21 +545,21 @@ label.row-title {
 /* The size stands on its own line */
 .hero-title {
   white-space: pre-line;
-  font-size: 50px;
-  line-height: 50px;
+  font-size: calc(50 * var(--u-big));
+  line-height: calc(50 * var(--u-big));
   font-weight: 800;
   letter-spacing: -0.04em;
   overflow-wrap: break-word;
 }
 
 .hero-title-small {
-  font-size: 38px;
-  line-height: 40px;
+  font-size: calc(38 * var(--u-big));
+  line-height: calc(40 * var(--u-big));
 }
 
 .hero-sub {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 500;
 }
 
@@ -524,6 +570,10 @@ label.row-title {
 
 :is(.effort-panel, .effort-hero):not(.on-fill) :is(.hero-kicker, .hero-sub) {
   color: var(--ink-2);
+}
+
+.shape {
+  display: block;
 }
 
 .block-shape {
@@ -579,19 +629,19 @@ label.row-title {
 }
 
 .figure-label {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
 }
 
 .figure-value {
-  font-size: 24px;
-  line-height: 29px;
+  font-size: calc(24 * var(--u-big));
+  line-height: calc(29 * var(--u-big));
   font-weight: 650;
   white-space: nowrap;
 }
 
 .figure-value .measure-unit {
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
   font-weight: 500;
 }
 
@@ -605,14 +655,18 @@ label.row-title {
   color: var(--ink-2);
 }
 
+:root[data-text='large'] .figures {
+  display: flex;
+  flex-direction: column;
+}
+
 /* A table: the cells in ink, the faint ones in ink-2 */
 
 .table {
   width: 100%;
-  margin-bottom: -14px;
   border-collapse: collapse;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
 }
 
 .table tr + tr {
@@ -636,8 +690,8 @@ label.row-title {
 
 .table thead :is(th, td) {
   height: 36px;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -652,6 +706,13 @@ label.row-title {
 
 .table-dense tbody :is(th, td) {
   height: 44px;
+}
+
+/* From 1.5 times the text size it takes up to 10 of its panel's padding, on both sides */
+.table-tight {
+  --outset: clamp(0px, 20 * (var(--u) - 1.5px), 10px);
+  width: calc(100% + 2 * var(--outset));
+  margin: 0 calc(-1 * var(--outset));
 }
 
 /* Tab bar */
@@ -698,11 +759,6 @@ label.row-title {
 
 /* Settings */
 
-.shell:has(> .settings) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 .settings {
   display: flex;
   flex-direction: column;
@@ -710,8 +766,8 @@ label.row-title {
 }
 
 .settings-footer {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--ink-2);

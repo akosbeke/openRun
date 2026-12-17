@@ -1266,7 +1266,9 @@ describe('App', () => {
     storeFixture('baseOpenEnded');
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
-    const missing = screen.getByText('This plan is not in Past plans.').closest('section');
+    const missing = screen
+      .getByRole('heading', { level: 1, name: 'This plan is not in Past plans.' })
+      .closest('section');
     expect(missing?.className).toBe('panel notice');
     const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
     expect(link.className).toBe('button button-primary');
@@ -1274,7 +1276,9 @@ describe('App', () => {
     unmount();
     window.location.hash = '#/next';
     render(<App />);
-    expect(screen.getByText('No plan follows this one yet.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'No plan follows this one yet.' }),
+    ).toBeTruthy();
   });
 
   it('says when a past plan is there but cannot be read', () => {
@@ -1487,7 +1491,9 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/nope?date=2027-02-30';
     render(<App />);
-    expect(screen.getByText('This session is not in the current plan.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+    ).toBeTruthy();
     const page = within(screen.getByRole('main'));
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       '#/today?date=2026-12-11',
@@ -2108,6 +2114,25 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
     expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
+  });
+
+  it('gives the focus back to a tapped button that did not take it, as in Safari', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    const more = await screen.findByRole('button', { name: 'More' });
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(more);
+
+    more.blur();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(more);
   });
 
   it('a moved session takes the place of the old page, so Back returns to Plan', async () => {

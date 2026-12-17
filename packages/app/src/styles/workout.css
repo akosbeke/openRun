@@ -1,4 +1,4 @@
-/* The hero reaches the edges and the top; the panels under it stand 16 from the edge, as on Today */
+/* The hero reaches the edges and the top; the panels under it stand 16 from the edge */
 .shell:has(> .workout-page) {
   padding-top: 0;
   padding-right: 0;
@@ -58,8 +58,8 @@
 
 .step-times {
   padding-top: var(--space-1);
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -82,8 +82,8 @@
 .step-name {
   flex: 1;
   min-width: 0;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -93,7 +93,7 @@
 }
 
 .step-goal {
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
   white-space: nowrap;
@@ -104,11 +104,27 @@
 }
 
 .step-target {
-  font-size: 13px;
-  line-height: 20px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(20 * var(--u));
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--ink-2);
+}
+
+/* With large text the target goes under the name */
+:root[data-text='large'] .step {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+
+:root[data-text='large'] .step-name {
+  flex-basis: calc(100% - 20px);
+}
+
+:root[data-text='large'] .step-target {
+  margin-left: 20px;
+  text-align: left;
 }
 
 /* Reasons and the strength checklist */
@@ -117,8 +133,8 @@
 .checklist {
   display: flex;
   flex-direction: column;
-  font-size: 16px;
-  line-height: 23px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(23 * var(--u));
 }
 
 .workout-texts {
@@ -139,7 +155,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  margin-top: 2px;
+  margin-top: calc(23 * var(--u) / 2 - 9.5px);
   content: '';
   border: 2px solid var(--ink-2);
   border-radius: 5px;

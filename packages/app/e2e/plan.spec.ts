@@ -103,4 +103,38 @@ test.describe('the Plan tab', () => {
       expect(await badTexts(page)).toEqual([]);
     });
   }
+
+  test('the back button stands at the first line of a long title', async ({ page }) => {
+    const plan = longPlan('km');
+    const past = {
+      id: 'past',
+      plan,
+      history: [],
+      outcome: 'abandoned',
+      archivedAt: `${TODAY}T08:00:00.000Z`,
+    };
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
+    await page.addInitScript(
+      ([stored, entry]) => {
+        localStorage.setItem('openrun.plan', stored);
+        localStorage.setItem('openrun.archive', JSON.stringify(['past']));
+        localStorage.setItem('openrun.archive.past', entry);
+      },
+      [JSON.stringify({ version: 1, plan, history: [] }), JSON.stringify(past)] as const,
+    );
+    await page.goto('/#/past/past');
+
+    const title = page.getByRole('heading', { level: 1, name: LONG_NAME });
+    const lines = await title.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].map(({ top, height }) => top + height / 2);
+    });
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    const button = await page.getByRole('link', { name: 'Back to Plan' }).boundingBox();
+    if (!button) throw new Error('The back button is not on the page');
+    const offset = button.y + button.height / 2 - (lines[0] ?? NaN);
+    expect(Math.abs(offset)).toBeLessThanOrEqual(4);
+  });
 });

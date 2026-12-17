@@ -319,6 +319,24 @@ test.describe('fitness step', () => {
     await expect(time).toHaveValue('52:00');
     await expect(page.getByText('Write the time as 52:00 or 1:45:30.')).toBeHidden();
   });
+
+  test('the empty hints are there for a screen reader and take no room', async ({ page }) => {
+    await chooseKind(page, 'Train for a race');
+    await raceStep(page);
+    await you(page);
+    await week(page);
+    await expectStep(page, 'fitness');
+    const hints = page.locator('p').and(page.getByRole('status'));
+    await expect(hints).toHaveText(['', '']);
+    const room = await hints.first().evaluate((hint) => {
+      const { parentElement: parent, nextElementSibling: next } = hint;
+      const before = parent?.offsetHeight ?? 0;
+      next?.remove();
+      hint.remove();
+      return before - (parent?.offsetHeight ?? 0);
+    });
+    expect(room).toBe(0);
+  });
 });
 
 test.describe('New plan over an existing plan', () => {

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
+import type { Reason } from '@openrun/engine';
 import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
@@ -8,20 +9,25 @@ import { toKm } from '../../../lib/unit';
 import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
 
-const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
+const engine = vi.hoisted(() => ({
+  fail: undefined as Error | undefined,
+  warnings: [] as Reason[],
+}));
 vi.mock('@openrun/engine', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@openrun/engine')>();
   return {
     ...actual,
     generatePlan: (...args: Parameters<typeof actual.generatePlan>) => {
       if (engine.fail) throw engine.fail;
-      return actual.generatePlan(...args);
+      const plan = actual.generatePlan(...args);
+      return { ...plan, warnings: [...plan.warnings, ...engine.warnings] };
     },
   };
 });
 
 afterEach(() => {
   engine.fail = undefined;
+  engine.warnings = [];
   vi.restoreAllMocks();
 });
 
@@ -94,6 +100,17 @@ describe('PreviewStep', () => {
     const list = screen.getByRole('list', { name: 'Warnings' });
     expect(within(list).getByText(/^Weekly volume stops growing/)).toBeTruthy();
     expect(list.closest('.panel')?.contains(heading('Warnings'))).toBe(true);
+  });
+
+  it('shows a warning that repeats by week as one line', () => {
+    const week = (w: number): Reason => ({ code: 'TIME_TRIAL_SKIPPED', params: { week: w } });
+    engine.warnings = [week(2), week(3)];
+    renderStep('preview', draft);
+    const list = screen.getByRole('list', { name: 'Warnings' });
+    expect(
+      within(list).getAllByText(/^Weeks 2 and 3 are too small for a 5K time trial/),
+    ).toHaveLength(1);
+    expect(within(list).queryByText(/^Week 2 /)).toBeNull();
   });
 
   it('has no warnings panel for a plan without warnings', () => {

@@ -10,9 +10,10 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-text);
+  /* The whole shorthand: on iOS html has the system's text style, which body would inherit */
+  font: 400 calc(16 * var(--u)) / normal var(--font-text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -24,6 +25,17 @@ ul,
 ol {
   margin: 0;
   padding: 0;
+}
+
+/* In ink, as colour means effort. Away from the control, so it also shows around one filled with ink */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Focused by the app when its page opens, never by the keyboard */
+h1:focus {
+  outline: none;
 }
 
 ul,
@@ -39,7 +51,7 @@ a {
   max-width: 430px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--margin)
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) 16px
     calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
@@ -49,18 +61,16 @@ a {
 }
 
 .body {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(24 * var(--u));
   font-weight: 400;
 }
 
 .measure-num {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 
 .measure-unit {
-  font-family: var(--font-text);
   font-size: 0.75em;
   color: var(--ink-2);
 }

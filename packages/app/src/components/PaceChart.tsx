@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { PaceSession } from '@openrun/engine';
 import { formatDate, speedNumber, speedUnit } from '../lib/format';
 import { useUnit } from '../lib/unit';
@@ -74,19 +74,29 @@ function Column({ session, x }: { session: Paced; x: number }) {
 export function PaceChart({ sessions }: { sessions: readonly Paced[] }) {
   const width = sessions.length * COLUMN_W;
   const scroller = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
   // Opens on the newest session, at the right end
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
   }, []);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="pace-chart" ref={scroller}>
-      <svg
-        width={width}
-        height={2 * PAD + PLOT_H + LABELS_H}
-        role="group"
-        aria-label="Rep speeds against the target band"
-      >
+    // Safari gives a part that scrolls no stop of its own for the keyboard
+    <div
+      className="pace-chart"
+      ref={scroller}
+      role="group"
+      aria-label="Rep speeds against the target band"
+      tabIndex={scrolls ? 0 : undefined}
+    >
+      <svg width={width} height={2 * PAD + PLOT_H + LABELS_H} role="presentation">
         <rect className="pace-chart-band" x={0} y={BAND_TOP} width={width} height={BAND_H} />
         {sessions.map((s, i) => (
           <Column key={s.sessionId} session={s} x={i * COLUMN_W} />

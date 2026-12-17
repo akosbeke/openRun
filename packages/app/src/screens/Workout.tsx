@@ -421,9 +421,11 @@ export const Workout: FC<
           {notices}
           <Notice
             text={
-              readOnly
-                ? 'This session is not in this plan.'
-                : 'This session is not in the current plan.'
+              <h1>
+                {readOnly
+                  ? 'This session is not in this plan.'
+                  : 'This session is not in the current plan.'}
+              </h1>
             }
           >
             <BackLink

@@ -165,26 +165,35 @@ export function Zones({
             {errorAt('max')}
           </Panel>
           <Panel label="Zones">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Zone</th>
-                  <th scope="col">Range</th>
-                  <th scope="col">Up to</th>
+            {/* The roles stay when the styles lay its rows out in two lines, for large text */}
+            <table className="table zones-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
+                    Zone
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Range
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Up to
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {ranges(zones.limits).map((range, i) => (
-                  <tr key={i}>
-                    <th scope="row">
+                  <tr key={i} role="row">
+                    <th scope="row" role="rowheader">
                       <span
                         className="zones-tick"
                         style={{ background: `var(--effort-${i + 1})` }}
                       />
                       Zone {i + 1}
                     </th>
-                    <td className="table-faint">{range}</td>
-                    <td>
+                    <td className="table-faint" role="cell">
+                      {range}
+                    </td>
+                    <td role="cell">
                       {i < 4 && (
                         <input
                           key={zones.limits[i]}

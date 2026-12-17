@@ -11,6 +11,7 @@ import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
+import { Hint } from './ui/Hint';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
@@ -128,12 +129,14 @@ export const DaysSheet: FC<{
           disabled={WEEKDAYS.map((w) => w.day).filter((d) => !availableDays.includes(d))}
           onToggle={(day) => edit({ ...draft, longRunDay: day })}
         />
-        {availableDays.length > 0 && runsPerWeek > availableDays.length && (
-          <p role="status" className="setup-hint">
-            {runsPerWeek} runs need {runsPerWeek} days, and you picked {availableDays.length}. Add a
-            day or run less often.
-          </p>
-        )}
+        <Hint>
+          {availableDays.length > 0 && runsPerWeek > availableDays.length && (
+            <>
+              {runsPerWeek} runs need {runsPerWeek} days, and you picked {availableDays.length}. Add
+              a day or run less often.
+            </>
+          )}
+        </Hint>
       </div>
     </SheetForm>
   );

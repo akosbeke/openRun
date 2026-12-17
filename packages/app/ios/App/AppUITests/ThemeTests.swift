@@ -45,6 +45,27 @@ final class ThemeTests: XCTestCase {
         XCTAssertGreaterThan(clockLuminance().max, 0.8, "The clock did not turn white again")
     }
 
+    func testTextFollowsTheSizeSetOnThePhone() {
+        let app = openSettings()
+        let normal = settingsTextHeight(app, size: "UICTContentSizeCategoryL")
+        let large = settingsTextHeight(app, size: "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertGreaterThan(large, normal * 1.5, "The text is \(large) high at the large size and \(normal) at the normal one")
+    }
+
+    // Opens the app again as on a phone with this text size
+    private func settingsTextHeight(_ app: XCUIApplication, size: String) -> CGFloat {
+        app.terminate()
+        app.launchArguments = OpenRunApp.arguments() + ["-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        let settings = app.webViews.links["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "Today did not load after the relaunch")
+        settings.tap()
+        let text = app.webViews.staticTexts["Appearance"]
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "Settings has no Appearance")
+        screenshot(size)
+        return text.frame.height
+    }
+
     // The darkest and the lightest pixel around the clock, beside the Dynamic Island
     private func clockLuminance() -> (min: Double, max: Double) {
         let all = luminances(XCUIScreen.main.screenshot().image, in: CGRect(x: 50, y: 22, width: 50, height: 20))

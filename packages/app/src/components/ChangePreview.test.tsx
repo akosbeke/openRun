@@ -80,6 +80,11 @@ describe('ChangePreview', () => {
     expect(screen.getByText('Week 1')).toBeTruthy();
   });
 
+  it('says between the two sides of a day that one becomes the other', () => {
+    show(moveSession(benchmark, '2027-01-02-run-1', '2027-01-01'));
+    expect(rows()[0]?.textContent).toMatch(/^Fri 1Rest→becomes.*Easy run/);
+  });
+
   it('says Rest for a day with no sessions', () => {
     const proposal = moveSession(benchmark, '2027-01-02-run-1', '2027-01-01');
     show(proposal);

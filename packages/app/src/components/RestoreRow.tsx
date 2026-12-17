@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { focusOn } from '../lib/pageFocus';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
 import { Row } from './ui/Row';
@@ -33,13 +34,13 @@ export function StatusNotes({ notes }: { notes: readonly (string | undefined)[] 
   );
 }
 
-// For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled or,
-// as in Safari, not focused by the tap
+// For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled
+// in the meantime
 export function useReturnFocus(open: boolean): RefObject<HTMLButtonElement | null> {
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
   useEffect(() => {
-    if (wasOpen.current && !open) button.current?.focus();
+    if (wasOpen.current && !open && button.current) focusOn(button.current);
     wasOpen.current = open;
   }, [open]);
   return button;

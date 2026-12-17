@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { followOn, generatePlan, logSession } from '@openrun/engine';
-import type { Plan, RunSession } from '@openrun/engine';
+import type { Plan, Reason, RunSession } from '@openrun/engine';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 import type { ArchivedPlan } from '../lib/archiveStore';
@@ -228,6 +228,14 @@ describe('PlanDetails', () => {
     expect(details.getByText(/^Weekly volume stops growing/)).toBeTruthy();
   });
 
+  it('shows a warning that repeats by week as one line', () => {
+    const week = (w: number): Reason => ({ code: 'TIME_TRIAL_SKIPPED', params: { week: w } });
+    render(<PlanDetails plan={{ ...benchmark, warnings: [week(2), week(3), week(4)] }} />);
+    const details = within(region('Plan details'));
+    expect(details.getAllByText(/^Weeks 2–4 are too small for a 5K time trial/)).toHaveLength(1);
+    expect(details.queryByText(/^Week 2 /)).toBeNull();
+  });
+
   it('says a plan without paces goes by effort', () => {
     render(<PlanDetails plan={{ ...runWalkFirstTimer, warnings: [] }} />);
     expect(screen.getByText('Paces by effort')).toBeTruthy();
@@ -250,7 +258,7 @@ describe('PlanDetails', () => {
       />,
     );
     const zones = within(screen.getByRole('table', { name: 'Pace zones' }));
-    expect(zones.getAllByRole('cell').every((c) => c.textContent?.endsWith(' /mi'))).toBe(true);
+    expect(zones.getAllByRole('cell').every((c) => /\s\/mi$/.test(c.textContent ?? ''))).toBe(true);
     expect(screen.getByText(/starts at about 20 mi a week/)).toBeTruthy();
     expectNoKm();
   });

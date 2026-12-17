@@ -10,20 +10,22 @@ function useTitleFit(title: string) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight);
     let width = 0;
+    let fitted = 0;
     const fit = () => {
       width = el.clientWidth;
       el.classList.remove('hero-title-small');
-      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
       // Rounded: descenders make the scroll height a little more than its lines
-      const lines = Math.round(el.scrollHeight / lineHeight);
+      const lines = Math.round(el.scrollHeight / lineHeight());
       el.classList.toggle('hero-title-small', lines > 2);
+      fitted = lineHeight();
     };
     fit();
     if (typeof ResizeObserver === 'undefined') return;
-    // Fitting changes the height, so only a new width counts
+    // Fitting changes the height, so only a new width or text size counts
     const observer = new ResizeObserver(() => {
-      if (el.clientWidth !== width) fit();
+      if (el.clientWidth !== width || lineHeight() !== fitted) fit();
     });
     observer.observe(el);
     return () => observer.disconnect();

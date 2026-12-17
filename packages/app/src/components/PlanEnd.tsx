@@ -1,6 +1,5 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { explain } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { followerStart } from '../lib/chain';
@@ -10,11 +9,13 @@ import {
   formatPaceCeiling,
   formatPaceWithUnit,
   formatRaceTime,
+  unbroken,
 } from '../lib/format';
 import type { ChainState } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
 import { useUnit } from '../lib/unit';
+import { warningTexts } from '../lib/warnings';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
@@ -182,18 +183,20 @@ export const YourPlans = ({
 
 const ZonePanel = ({
   title,
+  className = 'table',
   rows,
 }: {
   title: string;
+  className?: string;
   rows: readonly (readonly [name: string, value: string])[];
 }) => (
   <Panel title={title} label={title}>
-    <table className="table" aria-label={title}>
+    <table className={className} aria-label={title}>
       <tbody>
         {rows.map(([name, value]) => (
           <tr key={name}>
             <th scope="row">{name}</th>
-            <td className="table-faint">{value}</td>
+            <td className="table-faint">{unbroken(value)}</td>
           </tr>
         ))}
       </tbody>
@@ -222,6 +225,7 @@ export function PlanDetails({ plan }: { plan: Plan }) {
       {hrZones && (
         <ZonePanel
           title="Heart rate zones"
+          className="table table-tight plan-hr-zones"
           rows={hrZones.map((zone, i) => [`Zone ${i + 1}`, `${zone.min}–${zone.max} bpm`])}
         />
       )}
@@ -235,9 +239,9 @@ export function PlanDetails({ plan }: { plan: Plan }) {
           <>
             <h3 className="plan-group-title">Warnings</h3>
             <ul>
-              {plan.warnings.map((w, i) => (
+              {warningTexts(plan.warnings, unit).map((text, i) => (
                 <li key={i} className="plan-text">
-                  {explain(w, unit)}
+                  {text}
                 </li>
               ))}
             </ul>

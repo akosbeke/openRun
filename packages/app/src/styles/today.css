@@ -1,9 +1,3 @@
-/* The panels stand 16 from the edge, the header's text 20 */
-.shell:has(> .today) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 .today {
   display: flex;
   flex-direction: column;
@@ -31,14 +25,14 @@
 }
 
 .next-run-day {
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 500;
 }
 
 .next-run-name {
-  font-size: 22px;
-  line-height: 26px;
+  font-size: calc(22 * var(--u));
+  line-height: calc(26 * var(--u));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -88,13 +82,13 @@
   color: var(--ink-2);
   background: none;
   border: 0;
-  border-radius: var(--radius-l);
+  border-radius: 12px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The weeks beside it would cut a ring around it */
 .week-day:focus-visible {
-  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 

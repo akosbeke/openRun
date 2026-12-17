@@ -19,10 +19,9 @@ export function ZoneBar({ seconds }: { seconds: Seconds }) {
   const total = seconds.reduce((a, b) => a + b, 0);
   if (total <= 0) return null;
   const percent = wholePercents(seconds, total);
-  const label = percent.map((p, i) => `Zone ${i + 1} ${p} percent`).join(', ');
   return (
     <>
-      <div className="zone-bar" role="img" aria-label={label}>
+      <div className="zone-bar" aria-hidden="true">
         {seconds.map((s, i) =>
           s > 0 ? (
             <span key={i} style={{ flexGrow: s, background: `var(--effort-${i + 1})` }} />
@@ -32,7 +31,10 @@ export function ZoneBar({ seconds }: { seconds: Seconds }) {
       <ul className="zone-list">
         {seconds.map((s, i) => (
           <li key={i}>
-            <span className="zone-name">Z{i + 1}</span>
+            <span className="zone-name">
+              <span aria-hidden="true">Z{i + 1}</span>
+              <span className="visually-hidden">Zone {i + 1}</span>
+            </span>
             <span>{formatRaceTime(s)}</span>
             <span className="zone-percent">{percent[i]}%</span>
           </li>

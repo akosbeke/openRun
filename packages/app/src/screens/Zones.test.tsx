@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { HrSetting } from '@openrun/engine';
 import { vi } from 'vitest';
+import { expectTableRoles } from '../test/table';
 import { Zones } from './Zones';
 
 const TODAY = '2026-12-13';
@@ -79,6 +80,7 @@ describe('Zones', () => {
     expect(within(max).getByText('bpm')).toBeTruthy();
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expectTableRoles(table);
   });
 
   it('puts a refused limit right under the zones and shows the old value again', () => {

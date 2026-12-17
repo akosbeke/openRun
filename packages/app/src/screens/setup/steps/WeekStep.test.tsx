@@ -50,11 +50,18 @@ describe('WeekStep', () => {
   it('notes gently when runs per week exceed the days chosen', () => {
     renderStep('week', {
       kind: 'race',
-      week: { runsPerWeek: 4, availableDays: ['tue', 'sat'], longRunDay: 'sat' },
+      week: { runsPerWeek: 2, availableDays: ['tue', 'sat'], longRunDay: 'sat' },
     });
-    expect(
-      screen.getByText('4 runs need 4 days, and you picked 2. Add a day or run less often.'),
-    ).toBeTruthy();
+    // After the stepper's own output
+    const hint = screen.getAllByRole('status').at(-1);
+    expect(hint?.textContent).toBe('');
+    press('More runs');
+    expect(hint?.textContent).toBe(
+      '3 runs need 3 days, and you picked 2. Add a day or run less often.',
+    );
+    press('Fewer runs');
+    expect(hint?.textContent).toBe('');
+    expect(screen.getAllByRole('status').at(-1)).toBe(hint);
   });
 
   it('shows no note when enough days are chosen', () => {

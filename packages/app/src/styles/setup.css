@@ -5,12 +5,6 @@
   margin-bottom: calc(-1 * (var(--space-12) + var(--space-8)));
 }
 
-/* The panels stand 16 from the edge, as on Today */
-.shell:has(> .setup) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 /* As high as its buttons, which the first step of a first plan does not have */
 .setup-bar {
   display: flex;
@@ -39,16 +33,16 @@
 }
 
 .setup-eyebrow {
-  font-size: 15px;
-  line-height: 20px;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
   font-weight: 600;
   color: var(--ink-2);
 }
 
 .setup-why {
   margin-top: var(--space-1);
-  font-size: 16px;
-  line-height: 22px;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
   color: var(--ink-2);
 }
 
@@ -81,7 +75,9 @@
 
 /* As high as the footer with its fade */
 .setup-body .status-notes {
-  scroll-margin-bottom: calc(24px + 52px + var(--space-8) + env(safe-area-inset-bottom));
+  scroll-margin-bottom: calc(
+    24px + max(52px, 22 * var(--u) + 16px) + var(--space-8) + env(safe-area-inset-bottom)
+  );
 }
 
 /* Only on the page: a sheet has fields and choices too, and can be open over setup */
@@ -105,8 +101,8 @@
   & .setup-label:has(+ .choice-list) {
     margin-bottom: 4px;
     padding: 0 18px;
-    font-size: 15px;
-    line-height: 20px;
+    font-size: calc(15 * var(--u));
+    line-height: calc(20 * var(--u));
     font-weight: 600;
   }
 }
@@ -134,8 +130,8 @@ legend.setup-label {
 }
 
 .setup-label {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -149,10 +145,11 @@ legend.setup-label {
 .setup-input {
   width: 100%;
   min-width: 0;
+  /* Not a minimum, which iOS ignores for a date. The largest text fits */
   height: 52px;
   padding: 0 14px;
   font: inherit;
-  font-size: 17px;
+  font-size: max(16px, calc(17 * var(--u)));
   color: var(--ink);
   background: var(--field, var(--panel));
   border: 0;
@@ -183,13 +180,22 @@ legend.setup-label {
   pointer-events: none;
 }
 
+/* Its value can't wrap, so it grows as little as big text */
+:root[data-text='large'] .setup-select > .setup-input {
+  font-size: calc(17 * var(--u-big));
+}
+
+/* The look of iOS ignores the width and makes the field run off the page */
+.setup-input[type='date'] {
+  appearance: none;
+}
+
 /* iOS centres the value of a date field */
 .setup-input::-webkit-date-and-time-value {
   text-align: left;
 }
 
 .setup-input-num {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 
@@ -205,6 +211,17 @@ legend.setup-label {
   gap: 6px;
 }
 
+/* With large text as many beside each other as fit */
+:root[data-text='large'] .choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .choice-grid > .choice {
+  flex: 1 1 auto;
+  padding: 0 var(--space-3);
+}
+
 .choice {
   font: inherit;
   color: var(--ink);
@@ -218,8 +235,8 @@ legend.setup-label {
   gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-2) 0;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(22 * var(--u));
   font-weight: 600;
   background: none;
   border: 0;
@@ -245,11 +262,6 @@ legend.setup-label {
   border: 7px solid var(--ink);
 }
 
-.choice-line > input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 .choice-text {
   display: flex;
   flex: 1;
@@ -258,8 +270,8 @@ legend.setup-label {
 }
 
 .choice-detail {
-  font-size: 14px;
-  line-height: 18px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
   font-weight: 400;
   color: var(--ink-2);
 }
@@ -268,7 +280,7 @@ legend.setup-label {
   min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-1);
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 500;
   text-align: center;
   background: var(--field, var(--panel));
@@ -301,7 +313,8 @@ legend.setup-label {
   height: 44px;
   padding: 0;
   font: inherit;
-  font-size: 22px;
+  /* A sign, which has to stay in its circle */
+  font-size: calc(22 * var(--u-big));
   font-weight: 500;
   color: var(--ink);
   background: var(--field-button, var(--inset));
@@ -317,11 +330,14 @@ legend.setup-label {
 
 .stepper-value {
   min-width: 48px;
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
+  font-size: calc(20 * var(--u));
   font-weight: 650;
   text-align: center;
+}
+
+:root[data-text='large'] .stepper-value {
+  padding: 0 var(--space-1);
 }
 
 .daypicker {
@@ -339,7 +355,7 @@ legend.setup-label {
   aspect-ratio: 1;
   padding: 0;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 600;
   color: var(--ink);
   background: var(--field, var(--panel)) padding-box;
@@ -366,8 +382,8 @@ legend.setup-label {
 
 .json-input {
   font-family: ui-monospace, 'SF Mono', monospace;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: max(16px, calc(16 * var(--u)));
+  line-height: calc(22 * var(--u));
 }
 
 .setup-pair {
@@ -381,25 +397,34 @@ legend.setup-label {
   grid-template-columns: 2fr 3fr;
 }
 
+:root[data-text='large'] .setup-pair {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .setup-question {
   margin: 8px 0 0;
-  font-size: 17px;
-  line-height: 24px;
+  font-size: calc(17 * var(--u));
+  line-height: calc(24 * var(--u));
   font-weight: 600;
 }
 
 .setup-why-inline {
   margin: -6px 0 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink-2);
 }
 
 .setup-hint {
   margin: 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
   color: var(--ink);
+}
+
+/* Stays in place for screen readers, out of the flow so it adds no gap */
+.setup-hint:empty {
+  position: absolute;
 }
 
 .setup-row-between {
@@ -419,9 +444,9 @@ legend.setup-label {
 .choice-tag {
   padding: 2px 10px;
   border-radius: 11px;
-  font-size: 13px;
+  font-size: calc(13 * var(--u));
   font-weight: 500;
-  line-height: 18px;
+  line-height: calc(18 * var(--u));
   white-space: nowrap;
   color: var(--ink-2);
   background: var(--inset);
@@ -438,6 +463,6 @@ legend.setup-label {
 }
 
 .setup-sentences .row-title {
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   font-weight: 400;
 }

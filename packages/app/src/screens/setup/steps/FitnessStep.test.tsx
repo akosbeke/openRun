@@ -45,11 +45,14 @@ describe('FitnessStep', () => {
     const { draft } = renderStep('fitness', { kind: 'race' });
     press('5K');
     type('Date', '2026-11-14');
+    const [hint] = screen.getAllByRole('status');
+    expect(hint?.textContent).toBe('');
     type('Time', '52');
-    expect(screen.getByText('Write the time as 52:00 or 1:45:30.')).toBeTruthy();
+    expect(hint?.textContent).toBe('Write the time as 52:00 or 1:45:30.');
     expect(draft().fitness?.result).toBeUndefined();
     type('Time', '25:10');
-    expect(screen.queryByText('Write the time as 52:00 or 1:45:30.')).toBeNull();
+    expect(hint?.textContent).toBe('');
+    expect(screen.getAllByRole('status')[0]).toBe(hint);
     expect(draft().fitness?.result).toMatchObject({ distanceM: 5000, timeS: 1510 });
   });
 
@@ -57,9 +60,14 @@ describe('FitnessStep', () => {
     const { draft } = renderStep('fitness', { kind: 'race' });
     press('10K');
     type('Time', '52:00');
+    const [, hint] = screen.getAllByRole('status');
+    expect(hint?.textContent).toBe('');
     type('Date', '2999-01-01');
-    expect(screen.getByText('That date is in the future.')).toBeTruthy();
+    expect(hint?.textContent).toBe('That date is in the future.');
     expect(draft().fitness?.result).toBeUndefined();
+    type('Date', '2026-11-14');
+    expect(hint?.textContent).toBe('');
+    expect(screen.getAllByRole('status')[1]).toBe(hint);
     expect(input('Date').max).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 

@@ -12,6 +12,7 @@ import {
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
+import { focusOn } from '../lib/pageFocus';
 import { dayEffort } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
@@ -126,10 +127,10 @@ export function WeekStrip({
     if (el) el.scrollLeft = el.clientWidth;
   }, [monday]);
 
-  const focusShown = () =>
-    scroller.current
-      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
-      ?.focus({ preventScroll: true });
+  const focusShown = () => {
+    const shown = scroller.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (shown) focusOn(shown);
+  };
   useLayoutEffect(() => {
     if (!focusShownDay.current) return;
     focusShownDay.current = false;

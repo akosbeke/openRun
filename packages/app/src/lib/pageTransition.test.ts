@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useHashRoute } from '../useHashRoute';
-import { goBack, pushHash, replaceHash } from './navigation';
+import { followPlace, goBack, openPlace, pushHash, replaceHash } from './navigation';
+import { changePage } from './pageTransition';
 
 const root = document.documentElement;
 
@@ -151,6 +152,20 @@ it('a change before the last one is on screen wins at once', () => {
   update(first);
   expect(route().name).toBe('activity');
   expect(started).toHaveLength(1);
+});
+
+it('a change before the last one is on screen leaves the page that still is', () => {
+  history.replaceState(null, '', '#/today');
+  let place = openPlace();
+  const stop = followPlace((next) => {
+    place = next;
+    changePage(next, () => undefined);
+  });
+  replaceHash('#/plan');
+  expect(started).toHaveLength(1);
+  replaceHash('#/activity');
+  expect(place).toMatchObject({ hash: '#/activity', left: '#/today' });
+  stop();
 });
 
 it('Back pressed twice on the page it leaves goes back once', () => {

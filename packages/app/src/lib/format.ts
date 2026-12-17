@@ -178,6 +178,12 @@ export function splitMeasure(text: string): { prefix: string; parts: MeasurePart
   };
 }
 
+// Keeps a number on one line with its unit, and sets with their reps
+export const unbroken = (text: string): string =>
+  text
+    .replace(/(\d) (?=(?:\/?(?:km|mi)|m|min|s|h|bpm|mph)\b|×)/g, '$1\u00a0')
+    .replace(/× (?=\d)/g, '×\u00a0');
+
 export function formatDateRange(start: IsoDate, end: IsoDate): string {
   if (start === end) return formatDate(start, 'short');
   const [first, last] = [formatDate(start, 'short'), formatDate(end, 'short')];

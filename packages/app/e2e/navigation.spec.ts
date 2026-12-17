@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
@@ -7,7 +7,14 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 // A workout's Back is an icon that says where it goes
 const backTo = (page: Page, place: string) =>
   page.getByRole('link', { name: `Back to ${place}`, exact: true });
+const ringOf = (control: Locator) => control.evaluate((el) => getComputedStyle(el).outlineStyle);
 const hash = (page: Page) => new URL(page.url()).hash;
+
+async function tabTo(page: Page, control: Locator, key = 'Tab') {
+  const isThere = () => control.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 80 && !(await isThere()); i++) await page.keyboard.press(key);
+  await expect(control).toBeFocused();
+}
 
 async function openWeek6Run(page: Page) {
   await tab(page, 'Plan').click();
@@ -25,6 +32,18 @@ async function openWeek6Run(page: Page) {
   return { before, href };
 }
 
+// From a workout, to the first day its session can move to
+async function proposeMove(page: Page) {
+  await page.getByRole('button', { name: 'More' }).click();
+  await page
+    .getByRole('dialog', { name: 'Move to another day' })
+    .getByRole('listitem')
+    .getByRole('button')
+    .and(page.locator(':enabled'))
+    .first()
+    .click();
+}
+
 // Plan on the Monday of the plan's third week, with two weeks over
 async function openPlanInWeek3(page: Page) {
   const monday = await page.evaluate(() => {
@@ -38,15 +57,105 @@ async function openPlanInWeek3(page: Page) {
 }
 
 test.describe('navigation', () => {
-  test('a workout opened from Plan goes back to the same place in Plan', async ({ page }) => {
+  test('Back from a workout keeps the place in Plan and focuses its row', async ({ page }) => {
     await createRacePlan(page);
-    const { before } = await openWeek6Run(page);
+    const { before, href } = await openWeek6Run(page);
     await expect.poll(() => scrollY(page)).toBe(0);
+    await expect(heading(page)).toBeFocused();
+    await expectStill(page);
 
     await backTo(page, 'Plan').click();
 
     await expect(page).toHaveURL(/#\/plan/);
-    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+    await expect(page.locator(`main a[href="${href}"]`)).toBeFocused();
+    await expectStill(page);
+    expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
+  });
+
+  test('the focus follows the page', async ({ page }) => {
+    await createRacePlan(page);
+    await expectStill(page);
+    await runPanel(page).click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expect(heading(page)).toBeFocused();
+    await expect(heading(page)).toHaveCSS('outline-style', 'none');
+    await expectStill(page);
+    await backTo(page, 'Today').click();
+    await expect(runPanel(page)).toBeFocused();
+    await expectStill(page);
+
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
+    await settings.press('Enter');
+    await expect(heading(page)).toHaveText('Settings');
+    await expect(heading(page)).toBeFocused();
+    await expectStill(page);
+    await backTo(page, 'Today').press('Enter');
+    await expect(settings).toBeFocused();
+    await expectStill(page);
+
+    await tab(page, 'Plan').press('Enter');
+    await expect(heading(page)).toHaveText('Plan');
+    await expect(tab(page, 'Plan')).toBeFocused();
+  });
+
+  test('Back shows a ring around what opened the page only after a key', async ({ page }) => {
+    await createRacePlan(page);
+    await expectStill(page);
+    const panel = runPanel(page);
+    for (const back of [
+      () => backTo(page, 'Today').click(),
+      // As a swipe from the edge of the screen, without an input of its own
+      () => page.goBack(),
+    ]) {
+      await panel.click();
+      await expect(heading(page)).toBeFocused();
+      await expectStill(page);
+      await back();
+      await expect(panel).toBeFocused();
+      expect(await ringOf(panel)).toBe('none');
+      await expectStill(page);
+    }
+
+    // From the day before the panel, through the rest of the week
+    await page.getByRole('group', { name: 'Week' }).locator('[aria-pressed="true"]').focus();
+    await tabTo(page, panel);
+    expect(await ringOf(panel)).toBe('solid');
+    await page.keyboard.press('Enter');
+    await expect(heading(page)).toBeFocused();
+    expect(await ringOf(heading(page))).toBe('none');
+    await expectStill(page);
+    await tabTo(page, backTo(page, 'Today'), 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeFocused();
+    expect(await ringOf(panel)).toBe('solid');
+  });
+
+  test('a closed sheet shows a ring around what opened it only after a key', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    const adjust = page.getByRole('button', { name: 'Adjust plan' });
+    const sheet = page.getByRole('dialog');
+    await adjust.click();
+    await sheet.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('none');
+
+    await page.keyboard.press('Tab');
+    await tabTo(page, adjust, 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('solid');
+
+    // A key typed in a sheet, then a click that closes it
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeFocused();
+    await page.keyboard.press('Tab');
+    await sheet.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('none');
   });
 
   test('browser Back also returns to the same place in Plan', async ({ page }) => {
@@ -187,14 +296,7 @@ test.describe('navigation', () => {
   test('a moved session never leaves a dead page behind', async ({ page }) => {
     await createRacePlan(page);
     const { href } = await openWeek6Run(page);
-    await page.getByRole('button', { name: 'More' }).click();
-    await page
-      .getByRole('dialog', { name: 'Move to another day' })
-      .getByRole('listitem')
-      .getByRole('button')
-      .and(page.locator(':enabled'))
-      .first()
-      .click();
+    await proposeMove(page);
     await page
       .getByRole('dialog', { name: 'Proposed change' })
       .getByRole('button', { name: 'Apply' })
@@ -206,6 +308,68 @@ test.describe('navigation', () => {
 
     await expect(page).toHaveURL(/#\/plan/);
     await expect(page.getByText('not in the current plan')).toHaveCount(0);
+  });
+
+  test('a moved session has the focus on its title', async ({ page }) => {
+    await createRacePlan(page);
+    const { href } = await openWeek6Run(page);
+    await proposeMove(page);
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect.poll(() => hash(page)).not.toBe(href);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(heading(page)).toBeFocused();
+  });
+
+  test('Cancel in the preview of a move gives the focus back to More', async ({ page }) => {
+    await createRacePlan(page);
+    await openWeek6Run(page);
+    await proposeMove(page);
+    const preview = page.getByRole('dialog', { name: 'Proposed change' });
+    await expect(preview).toBeFocused();
+    await preview.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'More' })).toBeFocused();
+  });
+
+  test('a page that changes under the preview of a move has the focus on its title', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await openWeek6Run(page);
+    await proposeMove(page);
+    await expect(page.getByRole('dialog', { name: 'Proposed change' })).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(heading(page)).toBeFocused();
+  });
+
+  test('a rest day opened from Plan has the focus on the title of Today', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expect(tab(page, 'Plan')).toBeFocused();
+    await expectStill(page);
+    await page.locator('main a[href^="#/today"]').first().click();
+    await expect(page).toHaveURL(/#\/today/);
+    await expect(heading(page)).toBeFocused();
+  });
+
+  test('each setup step has the focus on its question', async ({ page }) => {
+    await page.goto('/');
+    await expect(heading(page)).toHaveText('What’s next?');
+    await expect(heading(page)).not.toBeFocused();
+    await page.getByRole('button', { name: /^Build a base/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).press('Enter');
+    await expect(heading(page)).toHaveText('How much, for how long?');
+    await expect(heading(page)).toBeFocused();
+    await expectStill(page);
+    await page.getByRole('button', { name: /^12 weeks/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).press('Enter');
+    await expect(heading(page)).toHaveText('How do you run now?');
+    await expect(heading(page)).toBeFocused();
+    await expectStill(page);
+    await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+    await expect(heading(page)).toHaveText('How much, for how long?');
+    await expect(heading(page)).toBeFocused();
   });
 
   test('after browser Forward, Back names the tab the page now follows', async ({ page }) => {

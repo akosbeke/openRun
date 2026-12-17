@@ -120,16 +120,21 @@ describe('StrengthStep', () => {
   it('notes and blocks Continue when sessions per week exceed the strength days', () => {
     renderStep('strength', { kind: 'race' });
     press(/^Checklist/);
+    // After the stepper's own output
+    const hint = screen.getAllByRole('status').at(-1);
+    expect(hint?.textContent).toBe('');
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Days you can lift' })).getByRole('button', {
         name: 'Tuesday',
       }),
     );
-    expect(
-      screen.getByText('2 sessions need 2 days, and you picked 1. Add a day or lift less often.'),
-    ).toBeTruthy();
+    expect(hint?.textContent).toBe(
+      '2 sessions need 2 days, and you picked 1. Add a day or lift less often.',
+    );
     expect(isDisabled(continueButton())).toBe(true);
     press('Fewer sessions');
+    expect(hint?.textContent).toBe('');
+    expect(screen.getAllByRole('status').at(-1)).toBe(hint);
     press(/^Gym/);
     expect(screen.queryByText(/sessions need/)).toBeNull();
     expect(isDisabled(continueButton())).toBe(false);
