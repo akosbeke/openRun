@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { dayTarget } from './splashView';
+import { dayTarget, splashView } from './splashView';
 
 const FILLED =
   '<a class="effort-panel on-fill" style="background: rgb(236, 131, 80); border-radius: 28px"></a>';
@@ -49,4 +49,26 @@ it('finds nothing when less than half of the panel is on the screen', () => {
   expect(dayTarget()).toBeUndefined();
   show(today, new DOMRect(16, 674, 358, 340));
   expect(dayTarget()).toBeDefined();
+});
+
+it('has no view without a loading screen', () => {
+  expect(splashView()).toBeUndefined();
+});
+
+it('ends at once in a browser without the Web Animations API', async () => {
+  const { animate } = Element.prototype;
+  Reflect.deleteProperty(Element.prototype, 'animate');
+  try {
+    vi.resetModules();
+    const { splashView } = await import('./splashView');
+    document.body.innerHTML = '<div id="splash" data-state="still"></div>';
+    const view = splashView();
+    if (!view) throw new Error('no view');
+    await view.finalLap(() => undefined);
+    await view.fade();
+    view.remove();
+    expect(document.getElementById('splash')).toBeNull();
+  } finally {
+    Element.prototype.animate = animate;
+  }
 });

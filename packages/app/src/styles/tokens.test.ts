@@ -3,15 +3,16 @@ import { join } from 'node:path';
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const css = read('./tokens.css');
+const indexHtml = read('../../index.html');
 // What stands between the braces of a rule
 const bodyOf = (file: string, selector: string) =>
   read(`./${file}`).split(`\n${selector} {`)[1]?.split('}')[0];
 
 // The custom properties of the first block that opens with this selector
-function block(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`);
-  if (start === -1) throw new Error(`No ${selector} block in tokens.css`);
-  const body = css.slice(start, css.indexOf('}', start));
+function block(selector: string, from = css): Record<string, string> {
+  const start = from.indexOf(`${selector} {`);
+  if (start === -1) throw new Error(`No ${selector} block`);
+  const body = from.slice(start, from.indexOf('}', start));
   return Object.fromEntries(
     [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name = '', value = '']) => [name, value]),
   );
@@ -89,6 +90,17 @@ describe('colour tokens', () => {
   it('gives the chosen dark theme and the system dark theme the same values', () => {
     expect(Object.keys(dark)).toContain('--bg');
     expect(darkByMedia).toEqual(dark);
+  });
+
+  it.each([
+    ['light', '#splash', light],
+    ['chosen dark', ":root[data-theme='dark'] #splash", dark],
+    ['system dark', ":root:not([data-theme='light']) #splash", dark],
+  ])('the loading screen has the colours of the %s theme', (_, selector, theme) => {
+    expect(block(selector, indexHtml)).toEqual({
+      '--splash-bg': token(theme, '--bg'),
+      '--splash-ink': token(theme, '--ink'),
+    });
   });
 });
 

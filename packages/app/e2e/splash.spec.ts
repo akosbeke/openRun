@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { createRacePlan, isoDaysFromToday, runPanel } from './helpers';
 
 const ENTRY = '**/src/main.tsx';
 const SLOW = 'This is taking longer than usual.';
@@ -105,6 +106,14 @@ test('Try again loads the page again', async ({ page }) => {
   await expect(splash(page)).toHaveCount(0);
 });
 
+test('a second error keeps the button and its focus', async ({ page }) => {
+  await page.route(ENTRY, (route) => route.abort());
+  await page.goto('/');
+  await tryAgain(page).focus();
+  await page.evaluate(() => document.body.dispatchEvent(new Event('error')));
+  await expect(tryAgain(page)).toBeFocused();
+});
+
 test('with Reduce Motion a slow start keeps the logo still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSlowly(page);
@@ -179,4 +188,249 @@ test('a page told to skip the loading screen has none', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#root')).toBeAttached();
   await expect(splash(page)).toHaveCount(0);
+});
+
+interface Seen {
+  states: (string | undefined)[];
+  // The parts of #splash that moved, with the duration
+  moved: string[];
+  // As #splash went: the fill of the straight and the title of the page
+  fill: string;
+  title: string | undefined;
+}
+
+// Records the loading screen of the next page loads. hold stops the growing block at its start
+async function recordSplash(page: Page, { inApp = false, hold = false } = {}) {
+  await page.addInitScript(
+    ([app, stop]) => {
+      const record: Seen = { states: [], moved: [], fill: '', title: undefined };
+      Object.assign(window, { seen: record });
+      if (app)
+        Object.assign(window, { webkit: { messageHandlers: { splash: { postMessage() {} } } } });
+
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        const animation = animate.apply(this, args);
+        const name = this.id || this.getAttribute('data-part');
+        if (this.closest('#splash'))
+          record.moved.push(`${name} ${animation.effect?.getTiming().duration}`);
+        if (stop && name === 'block') animation.pause();
+        return animation;
+      };
+
+      new MutationObserver((changes) => {
+        for (const { type, target, removedNodes } of changes) {
+          if (type === 'attributes') {
+            if (target instanceof HTMLElement && target.id === 'splash')
+              record.states.push(target.dataset['state']);
+          }
+          for (const node of removedNodes) {
+            if (!(node instanceof HTMLElement) || node.id !== 'splash') continue;
+            record.fill = node.querySelector<SVGElement>('[data-part="colour"]')?.style.fill ?? '';
+            record.title = document.querySelector<HTMLElement>('#root h1')?.innerText;
+          }
+        }
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-state'],
+      });
+    },
+    [inApp, hold] as const,
+  );
+}
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+type Rect = Record<'left' | 'top' | 'right' | 'bottom', number>;
+const block = (page: Page) => splash(page).locator('[data-part="block"]');
+
+async function expectOpen(page: Page) {
+  await expect(splash(page)).toHaveCount(0);
+  const inApp = await page.evaluate(() =>
+    document
+      .getElementById('root')
+      ?.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)),
+  );
+  expect(inApp).toBe(true);
+}
+
+// Opens a page with its clock stopped, so a slow machine is as quick as a fast one
+async function openQuickly(page: Page) {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // Some frames
+  await page.clock.runFor(100);
+}
+
+test('a quick start in a browser shows no logo', async ({ page }) => {
+  await recordSplash(page);
+  await openQuickly(page);
+  await expectOpen(page);
+  expect(await seen(page)).toMatchObject({ states: [], moved: [] });
+});
+
+test("in the app, the final lap grows into the day's panel", async ({ page }) => {
+  await createRacePlan(page);
+  await recordSplash(page, { inApp: true, hold: true });
+  await page.reload();
+  await expect(block(page)).toBeAttached();
+
+  const at = (time: number) =>
+    block(page).evaluate((el, t) => {
+      for (const animation of el.getAnimations()) animation.currentTime = t;
+      const rectOf = (e: Element | null | undefined) => {
+        if (!e) throw new Error('Missing element');
+        const { left, top, right, bottom } = e.getBoundingClientRect();
+        return { left, top, right, bottom };
+      };
+      const panel = document.querySelector('.today .effort-panel');
+      const { clipPath, backgroundColor } = getComputedStyle(el);
+      const insets = clipPath.split('round')[0]?.match(/-?[\d.]+/g) ?? [];
+      const [top = 0, right = top, bottom = top, left = right] = insets.map(Number);
+      const box = rectOf(el);
+      return {
+        shown: {
+          left: box.left + left,
+          top: box.top + top,
+          right: box.right - right,
+          bottom: box.bottom - bottom,
+        },
+        colour: backgroundColor,
+        clipPath,
+        panel: rectOf(panel),
+        panelColour: panel && getComputedStyle(panel).backgroundColor,
+        panelRadius: panel && getComputedStyle(panel).borderTopLeftRadius,
+        straight: rectOf(document.querySelector('#splash [data-part="straight"]')),
+      };
+    }, time);
+  const expectSame = (a: Rect, b: Rect) => {
+    for (const side of ['top', 'right', 'bottom'] as const)
+      expect(Math.abs(a[side] - b[side])).toBeLessThanOrEqual(1);
+  };
+
+  const first = await at(0);
+  expectSame(first.shown, first.straight);
+  // From the middle of the straight's slanted end
+  expect(first.shown.left).toBeGreaterThan(first.straight.left);
+  expect(first.shown.left).toBeLessThan(first.straight.left + 8);
+
+  const last = await at(360);
+  expectSame(last.shown, last.panel);
+  expect(Math.abs(last.shown.left - last.panel.left)).toBeLessThanOrEqual(1);
+  expect(last.clipPath).toContain(`round ${last.panelRadius}`);
+  expect(last.colour).toBe(last.panelColour);
+  expect(last.colour).not.toBe('rgba(0, 0, 0, 0)');
+
+  await block(page).evaluate((el) => el.getAnimations().forEach((animation) => animation.play()));
+  await expectOpen(page);
+  await expect(runPanel(page)).toHaveCSS('clip-path', 'none');
+  expect((await seen(page)).fill).toBe(last.colour);
+});
+
+test('on a rest day nothing grows', async ({ page }) => {
+  await createRacePlan(page);
+  // The plan runs on Tuesday, Thursday, Saturday and Sunday
+  const rest = [14, 15, 16, 17, 18, 19, 20]
+    .map(isoDaysFromToday)
+    .find((date) => new Date(`${date}T12:00:00`).getDay() === 1);
+  await recordSplash(page, { inApp: true });
+  await page.goto(`/#/today?date=${rest}`);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: /rest/i })).toBeVisible();
+  await expectOpen(page);
+  const { moved, fill } = await seen(page);
+  expect(moved).toContain('colour 220');
+  expect(moved.at(-1)).toBe('splash 360');
+  expect(moved.join()).not.toContain('block');
+  expect(fill).toBe('');
+});
+
+test('a start on setup shows no blank page', async ({ page }) => {
+  await recordSplash(page, { inApp: true });
+  await page.goto('/');
+  await expectOpen(page);
+  const title = await page.getByRole('heading', { level: 1 }).innerText();
+  expect(title).not.toBe('');
+  expect(await seen(page)).toMatchObject({ title });
+});
+
+test('a click skips the final lap and presses nothing', async ({ page }) => {
+  await createRacePlan(page);
+  await recordSplash(page, { inApp: true, hold: true });
+  await page.reload();
+  await expect(block(page)).toBeAttached();
+  const url = page.url();
+  const settings = await page.getByRole('link', { name: 'Settings' }).boundingBox();
+  if (!settings) throw new Error('There is no Settings link');
+  const at = [settings.x + settings.width / 2, settings.y + settings.height / 2] as const;
+  await page.mouse.click(...at);
+  await expectOpen(page);
+  expect(page.url()).toBe(url);
+  // The same click now presses it
+  await page.mouse.click(...at);
+  await expect(page).toHaveURL(/#\/settings/);
+});
+
+test('the app opens after the slow message', async ({ page }) => {
+  await createRacePlan(page);
+  await page.clock.install();
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(ENTRY, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => window.openrunSplash);
+  await page.clock.runFor(10_000);
+  await expect(message(page)).toContainText(SLOW);
+
+  release();
+  await expectOpen(page);
+  await expect(message(page)).toHaveCount(0);
+  await expect(runPanel(page)).toBeVisible();
+});
+
+test('a failed storage start says so', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (line) => line.type() === 'error' && errors.push(line.text()));
+  await page.addInitScript(() => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (this === sessionStorage) throw new TypeError('stored data');
+      return getItem.call(this, key);
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText(FAILED);
+  await expect(tryAgain(page)).toBeVisible();
+  await expect(page.locator('#root')).toBeEmpty();
+  expect(errors).toEqual(['Could not start: TypeError']);
+});
+
+test('an error page ends the loading screen too', async ({ page }) => {
+  await recordSplash(page, { inApp: true });
+  await page.addInitScript(() => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === 'openrun.plan') throw new TypeError('broken');
+      return getItem.call(this, key);
+    };
+  });
+  await page.goto('/');
+  await expectOpen(page);
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+});
+
+test('with Reduce Motion the logo only fades', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await createRacePlan(page);
+  await recordSplash(page, { inApp: true });
+  await page.reload();
+  await expectOpen(page);
+  const { states, moved } = await seen(page);
+  expect(new Set(states)).toEqual(new Set(['still']));
+  expect(moved).toEqual(['splash 150']);
 });

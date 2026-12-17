@@ -173,6 +173,7 @@
         };
 
         const fail = () => {
+          if ('failed' in splash.dataset) return;
           stopTimers();
           if (splash.dataset.state === 'hidden') splash.dataset.state = 'still';
           splash.dataset.failed = '';
