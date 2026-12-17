@@ -231,7 +231,7 @@ export function App({ wiped }: { wiped?: Wiped | undefined }) {
     return (
       <main className="shell">
         <div className="plan">
-          <Notice role="status" text={WIPE_FAILED_NOTICE} />
+          <Notice role="status" text={<h1>{WIPE_FAILED_NOTICE}</h1>} />
         </div>
       </main>
     );

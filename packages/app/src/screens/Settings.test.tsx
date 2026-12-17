@@ -135,7 +135,9 @@ describe('Settings', () => {
     cleanup();
     show({ watch: { kind: 'denied' }, clearFailed: true });
     expect(screen.queryByRole('switch')).toBeNull();
-    screen.getByText(/^openRun isn't allowed to add workouts.* openRun will try again\.$/);
+    const refused = screen.getByText(/^openRun isn't allowed to add workouts.* Connected Apps\.$/);
+    expect(refused.parentElement?.textContent).toBe(`${refused.textContent} ${failed}`);
+    expect(screen.getByText(failed)).not.toBe(refused);
   });
 
   it('hides Apple Health when Health is unavailable or not read yet', () => {

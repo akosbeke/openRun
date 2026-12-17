@@ -168,7 +168,7 @@ export function PlanOverview({
       <Row
         title="Fitness today"
         sub={fitnessSourceLines(plan, today, unit).map((line) => (
-          <span key={line} className="fitness-source">
+          <span key={line} className="row-sub-line">
             {line}{' '}
           </span>
         ))}

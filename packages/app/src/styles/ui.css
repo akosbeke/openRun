@@ -326,6 +326,10 @@ label.row {
   color: var(--ink-2);
 }
 
+.row-sub-line {
+  display: block;
+}
+
 .row-value {
   /* Leaves the title its place beside a long value */
   max-width: 70%;
@@ -367,6 +371,10 @@ label.row {
   font-size: 16px;
   line-height: 22px;
   overflow-wrap: break-word;
+}
+
+.notice-text > h1 {
+  font: inherit;
 }
 
 .notice-actions {

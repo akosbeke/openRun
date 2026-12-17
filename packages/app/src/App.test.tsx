@@ -630,9 +630,10 @@ describe('App', () => {
     await act(async () => undefined);
     const notice = screen.getByRole('status');
     expect(notice.className).toBe('panel notice');
-    expect(notice.textContent).toBe(
-      "Couldn't finish deleting your data. Reopen openRun to try again.",
-    );
+    within(notice).getByRole('heading', {
+      level: 1,
+      name: "Couldn't finish deleting your data. Reopen openRun to try again.",
+    });
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(window.location.hash).toBe('#/setup/kind');

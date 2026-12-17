@@ -76,7 +76,15 @@ function WatchSetting({
       onChange={row.on ? onWatchOff : onWatchOn}
     />
   ) : (
-    <Row title={WATCH_TITLE} sub={problem ? `${row.reason} ${problem}` : row.reason} />
+    <Row
+      title={WATCH_TITLE}
+      sub={
+        <>
+          <span className="row-sub-line">{row.reason}</span>{' '}
+          {problem !== undefined && <span className="row-sub-line">{problem}</span>}
+        </>
+      }
+    />
   );
 }
 
