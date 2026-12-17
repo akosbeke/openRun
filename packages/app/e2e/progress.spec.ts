@@ -92,7 +92,8 @@ test.describe('Progress', () => {
     await expect(stat('Distance')).toHaveText('Distance 23.0 km');
 
     const records = page.getByRole('link', { name: 'Records', exact: true });
-    await records.scrollIntoViewIfNeeded();
+    // Away from the tab bar, which lies over the end of the screen
+    await records.evaluate((link) => link.scrollIntoView({ block: 'center' }));
     // The table under the link must not take the taps on its lower edge
     const tappable = await records.evaluate((link) => {
       const { left, bottom } = link.getBoundingClientRect();

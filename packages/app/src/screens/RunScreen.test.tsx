@@ -6,6 +6,7 @@ import { toHash } from '../lib/route';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
+import { expectTableRoles } from '../test/table';
 import { RunRoute, RunScreen } from './RunScreen';
 import type { TrackState } from '../lib/useRunTrack';
 
@@ -160,7 +161,9 @@ describe('RunScreen', () => {
         reps: [{ band, kph: 11.7 }, { band, kph: 12.5 }, { band, kph: 10.9 }, { band }],
       },
     });
-    const rows = within(region('Plan vs actual')).getAllByRole('row').slice(1);
+    const table = within(region('Plan vs actual')).getByRole('table');
+    expectTableRoles(table);
+    const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((r) => [...r.querySelectorAll('td, th')].map((c) => c.textContent))).toEqual([
       ['Rep 1', '5:08', '5:00–5:16', 'in range'],
       ['Rep 2', '4:48', '5:00–5:16', 'fast'],

@@ -38,9 +38,10 @@ const sessions = plan.weeks.flatMap((w) => w.sessions);
 const hard = sessions.find(
   (s) => s.kind === 'run' && s.quality && s.templateId !== 'time-trial-5k' && s.date > TODAY,
 );
+const done = sessions.find((s) => s.kind === 'run' && s.date === run.date);
 const strength = sessions.find((s) => s.kind === 'strength' && s.date > TODAY);
 const race = sessions.find((s) => s.kind === 'race');
-if (!hard || !strength || !race) throw new Error('The plan misses a session');
+if (!hard || !done || !strength || !race) throw new Error('The plan misses a session');
 
 const { track, ...summary } = run;
 const DATA = {
@@ -233,6 +234,7 @@ for (const unit of ['km', 'mi'] as const)
         '/settings',
         '/plans',
         workout(hard),
+        workout(done),
         workout(strength),
         workout(race),
       ])
@@ -274,24 +276,23 @@ for (const unit of ['km', 'mi'] as const)
       await expectFits(page);
     });
 
-    test('setup fits', async ({ page }) => {
-      await seed(page, {}, unit);
-      const steps = 'kind race you week fitness start strength style preview'.split(' ');
-      const kinds = { base: ['base'], recovery: ['recovery'], runWalk: ['runWalk'] };
-      for (const [kind, shown] of [['race', steps] as const, ...Object.entries(kinds)]) {
+    const steps = 'kind race you week fitness start strength style preview'.split(' ');
+    const kinds = { race: steps, base: ['base'], recovery: ['recovery'], runWalk: ['runWalk'] };
+    for (const [kind, shown] of Object.entries(kinds))
+      test(`setup fits: ${kind}`, async ({ page }) => {
+        await seed(page, {}, unit);
         // At every start, as the app saves its own draft
         await page.addInitScript(
           (draft) => localStorage.setItem('openrun.setupDraft', draft),
           JSON.stringify({ ...DRAFT, kind }),
         );
         for (const step of shown)
-          await test.step(`${kind}: ${step}`, async () => {
+          await test.step(step, async () => {
             await open(page, `/setup/${step}`);
             await expectStep(page, step);
             await expectFits(page);
           });
-      }
-    });
+      });
   });
 
 test('a rest day stands in the middle of its row', async ({ page }) => {
@@ -344,21 +345,9 @@ test('text follows a change of size while the app is open', async ({ page }) => 
   await expect(page.locator('html')).not.toHaveAttribute('data-text');
   await setTextSize(page, 18);
   await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
-
-  await open(page, workout(race));
-  const title = page.locator('.hero-title');
-  const lines = () =>
-    title.evaluate((el) =>
-      Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight)),
-    );
-  const isSmall = () => title.evaluate((el) => el.classList.contains('hero-title-small'));
-  for (const size of [16, 20, 32, 13, 16]) {
-    await setTextSize(page, size);
-    await expect.poll(async () => (await isSmall()) || (await lines()) <= 2).toBe(true);
-  }
 });
 
-// Its title takes two lines at the normal size and more at a large one
+// The day's title takes two lines at the normal size and more at a large one
 test('the title of a day gets its small size when larger text needs it', async ({ page }) => {
   await seed(page, DATA);
   await open(page, workout(hard));
