@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { RECORD_DISTANCES_M, summarize } from '@openrun/engine';
 import type { PersonalRecords, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
@@ -33,7 +33,7 @@ const show = (r: PersonalRecords<RunSummary> = records, pending = false) =>
 describe('Records', () => {
   it('lists every distance with its run', () => {
     show();
-    expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Back to Activity' }).getAttribute('href')).toBe(
       '#/activity?date=2026-12-15',
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Records' })).toBeTruthy();
@@ -42,27 +42,27 @@ describe('Records', () => {
         'Your fastest time over each distance, found inside any outdoor run, from openRun or another app.',
       ),
     ).toBeTruthy();
-    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      'Distance',
-      'Time',
-      'Run',
-    ]);
-    const rows = screen.getAllByRole('row').slice(1);
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
-      '1K26:11Tempo 2-1-114 Nov',
-      '1 mile26:11Tempo 2-1-114 Nov',
-      '5K26:11Tempo 2-1-114 Nov',
-      '10K26:11Tempo 2-1-114 Nov',
-      'Half marathon–No run this long yet',
-      'Marathon–No run this long yet',
-      'Longest run16.0 kmRun · Runna29 Nov',
+      '1K Tempo 2-1-1 · 14 Nov 26:11',
+      '1 mile Tempo 2-1-1 · 14 Nov 26:11',
+      '5K Tempo 2-1-1 · 14 Nov 26:11',
+      '10K Tempo 2-1-1 · 14 Nov 26:11',
+      'Half marathon No run this long yet –',
+      'Marathon No run this long yet –',
+      'Longest run Run · Runna · 29 Nov 16.0 km',
     ]);
     expect(
-      screen.getAllByRole('link', { name: 'Tempo 2-1-1 14 Nov' })[0]?.getAttribute('href'),
+      screen
+        .getAllByRole('link', { name: '10K Tempo 2-1-1 · 14 Nov 26:11' })[0]
+        ?.getAttribute('href'),
     ).toBe('#/run/trial?date=2026-12-15');
-    expect(screen.getByRole('link', { name: 'Run · Runna 29 Nov' }).getAttribute('href')).toBe(
-      '#/run/a%2Fb?date=2026-12-15',
-    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Longest run Run · Runna · 29 Nov 16.0 km' })
+        .getAttribute('href'),
+    ).toBe('#/run/a%2Fb?date=2026-12-15');
+    expect(screen.queryAllByRole('link', { name: /^(Half marathon|Marathon)/ })).toHaveLength(0);
     expect(
       screen.getByText("Treadmill runs don't count: their distance comes from your wrist."),
     ).toBeTruthy();
@@ -75,20 +75,22 @@ describe('Records', () => {
 
   it('says there are no runs when there is no longest run', () => {
     show({ distances: records.distances });
-    const row = screen.getByRole('rowheader', { name: 'Longest run' }).closest('tr');
-    expect(row?.textContent).toBe('Longest run–No runs yet');
+    const row = screen.getByText('Longest run').closest('li');
+    expect(row?.textContent).toBe('Longest run No runs yet –');
+    expect(within(row as HTMLElement).queryByRole('link')).toBeNull();
   });
 
   it('waits while runs are read', () => {
     show(records, true);
     expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Records' })).toBeTruthy();
   });
 
   it('shows the year of a run from an earlier year', () => {
     const old = run('old', '2024-11-14', 10000);
     show({ distances: [{ distanceM: 10000, best: { timeS: 1571, run: old } }], longest: old });
-    expect(screen.getAllByText('14 Nov 2024')).toHaveLength(2);
+    expect(screen.getAllByText('Tempo 2-1-1 · 14 Nov 2024')).toHaveLength(2);
   });
 
   it('shows the longest run in miles and keeps the record names', () => {
@@ -96,7 +98,7 @@ describe('Records', () => {
       <Records records={records} pending={false} date="2026-12-15" today="2026-12-15" />,
     );
     expect(screen.getByText('9.9 mi')).toBeTruthy();
-    expect(screen.getByRole('rowheader', { name: '10K' })).toBeTruthy();
+    expect(screen.getByText('10K')).toBeTruthy();
     expectNoKm();
   });
 });

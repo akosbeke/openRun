@@ -35,17 +35,27 @@ describe('Fitness', () => {
     expect(screen.queryByText(text)).toBeNull();
     rerender(<Fitness log={log} date="2026-12-15" today="2026-12-15" rebuilt />);
     const note = screen.getByText(text);
-    expect(note.compareDocumentPosition(screen.getByRole('table'))).toBe(
+    expect(note.compareDocumentPosition(screen.getByRole('list'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
   it('links back to Activity and is titled Fitness', () => {
     show(log);
-    expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Back to Activity' }).getAttribute('href')).toBe(
       '#/activity?date=2026-12-15',
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Fitness' })).toBeTruthy();
+  });
+
+  it('puts the estimates, the chart and the log in titled panels', () => {
+    show(log);
+    for (const name of ['If you raced today', 'Estimated 10K', 'What changed it']) {
+      expect(screen.getByRole('region', { name })).toBeTruthy();
+    }
+    expect(
+      within(screen.getByRole('region', { name: 'What changed it' })).getByRole('list'),
+    ).toBeTruthy();
   });
 
   it('shows the four race estimates', () => {
@@ -63,6 +73,7 @@ describe('Fitness', () => {
   it('draws the estimated 10K with its steps as the accessible name', () => {
     show(log);
     expect(screen.getByRole('heading', { name: 'Estimated 10K' })).toBeTruthy();
+    expect(screen.getByText('Faster is higher')).toBeTruthy();
     expect(
       screen.getByRole('img', {
         name: 'Estimated 10K: 55:00 on 22 Sep, 52:51 on 14 Nov, 52:01 on 1 Dec',
@@ -72,11 +83,11 @@ describe('Fitness', () => {
 
   it('lists what changed it, newest first, with the 10K estimate at each entry', () => {
     show(log);
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
-      '1 DecPace raisedEstimated from your level52:01',
-      '14 NovTime trialTime trial: 10K in 52:5152:51',
-      '22 SepPlan started10K in 55:00, entered by you55:00',
+      'Pace raised 1 Dec · Estimated from your level 52:01',
+      'Time trial 14 Nov · Time trial: 10K in 52:51 52:51',
+      'Plan started 22 Sep · 10K in 55:00, entered by you 55:00',
     ]);
   });
 
@@ -87,7 +98,7 @@ describe('Fitness', () => {
         cause: { kind: 'change', label: 'Review Focus 3', changeId: 'c' },
       }),
     ]);
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining('Review Focus 3'),
@@ -113,7 +124,14 @@ describe('Fitness', () => {
     expect(
       screen.getByText('Your fitness shows here once you have a plan with paces.'),
     ).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fitness' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Activity' })).toBeTruthy();
+    expect(
+      screen
+        .getByText('Your fitness shows here once you have a plan with paces.')
+        .closest('.panel'),
+    ).toBeTruthy();
   });
 
   it('names an unusual race distance in miles', () => {
@@ -121,7 +139,7 @@ describe('Fitness', () => {
     renderInMiles(
       <Fitness log={[entry('2026-12-01', 3200, { basis })]} date="2026-12-15" today="2026-12-15" />,
     );
-    expect(screen.getByText('5 mi in 41:40, entered by you')).toBeTruthy();
+    expect(screen.getByText('1 Dec · 5 mi in 41:40, entered by you')).toBeTruthy();
     expectNoKm();
   });
 });

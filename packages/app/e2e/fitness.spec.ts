@@ -30,10 +30,12 @@ test.describe('fitness', () => {
     await race.getByRole('link', { name: 'If you raced today' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Fitness' })).toBeVisible();
     await expect(page.getByRole('img', { name: /^Estimated 10K/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Update race time: 10 km in 48:30/ })).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: /Update race time: 10 km in 48:30/ }),
+    ).toBeVisible();
     await expect(tabs).toBeHidden();
 
-    await page.getByRole('main').getByRole('link', { name: 'Activity' }).click();
+    await page.getByRole('link', { name: 'Back to Activity' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
   });
 });

@@ -89,7 +89,7 @@ test.describe('Progress', () => {
     await page.getByRole('link', { name: 'Records', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
     await expect(tabs).toBeHidden();
-    await page.getByRole('main').getByRole('link', { name: 'Activity' }).click();
+    await page.getByRole('link', { name: 'Back to Activity' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
     await expect(period.getByRole('button', { name: 'All' })).toHaveAttribute(
       'aria-pressed',

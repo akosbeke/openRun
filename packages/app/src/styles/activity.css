@@ -252,3 +252,68 @@
   text-align: center;
   white-space: nowrap;
 }
+
+/* Fitness and Records: notes between panels, and the figures on the right of a row */
+
+.activity > .activity-note {
+  margin-top: 0;
+  padding: 0 4px;
+}
+
+.panel-title + .activity-note {
+  margin-top: 0;
+}
+
+.activity .row-value {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The chart is as wide as its panel; its text is 13 in a viewBox about as wide as a phone's panel */
+
+.fitness-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  /* The top label sits half above the plot */
+  overflow: visible;
+}
+
+.fitness-chart-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.fitness-chart circle {
+  fill: var(--ink);
+}
+
+.fitness-chart-grid,
+.fitness-chart-axis {
+  fill: none;
+  stroke: var(--line);
+}
+
+.fitness-chart-axis {
+  stroke: var(--ink-3);
+}
+
+.fitness-chart-text,
+.fitness-chart-key {
+  font-size: 13px;
+  fill: var(--ink-2);
+}
+
+.fitness-chart-text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A record without a run keeps its value in line with the rows that have a chevron */
+.records-space {
+  flex: none;
+  width: 20px;
+}

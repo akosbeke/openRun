@@ -2482,7 +2482,9 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: cruise().name });
     fireEvent.click(runBack());
     await screen.findByRole('heading', { level: 1, name: 'Records' });
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
+    );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
@@ -2697,10 +2699,10 @@ describe('fitness log', () => {
     await openActivity();
     expect(tenK()).toContain('52:01');
     await openFitness();
-    expect(screen.getByRole('cell', { name: new RegExp(LABEL) })).toBeTruthy();
+    expect(screen.getByText(new RegExp(LABEL))).toBeTruthy();
     await waitFor(() => expect(storedLog()).toHaveLength(2));
 
-    await open(() => screen.getByRole('link', { name: 'Activity' }), 'Activity');
+    await open(() => screen.getByRole('link', { name: 'Back to Activity' }), 'Activity');
     await openPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await openActivity();
