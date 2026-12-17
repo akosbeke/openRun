@@ -114,6 +114,17 @@ test.describe('a sheet', () => {
     await expect(sheet).toBeHidden();
   });
 
+  test('has weekdays that are wide enough to tap on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 667 });
+    const { sheet } = await openSheet(page, 'Change running days');
+    const days = sheet.getByRole('group', { name: 'Days you can run' }).getByRole('button');
+    await expect(days).toHaveCount(7);
+    const widths = await days.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().width),
+    );
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(43.99);
+  });
+
   test('keeps the page behind it still', async ({ page }) => {
     const { sheet, cdp } = await openSheet(page, 'Going away');
     const before = await page.evaluate(() => scrollY);

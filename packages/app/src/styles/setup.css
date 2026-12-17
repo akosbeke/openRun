@@ -163,6 +163,11 @@ legend.setup-label {
   border-radius: 14px;
 }
 
+.setup-input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
 .setup-select {
   position: relative;
 }
@@ -201,7 +206,7 @@ legend.setup-label {
 .choice-grid {
   display: grid;
   /* A long name takes more room than its neighbours */
-  grid-template-columns: repeat(var(--columns), minmax(max-content, 1fr));
+  grid-template-columns: repeat(var(--columns), auto);
   gap: 6px;
 }
 
@@ -301,8 +306,9 @@ legend.setup-label {
 }
 
 .choice-chip {
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 6px;
+  padding: 0 var(--space-1);
   font-size: 15px;
   font-weight: 500;
   text-align: center;
@@ -362,6 +368,8 @@ legend.setup-label {
 .daypicker {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* As wide as the clear border of the buttons, so the circles reach the edges */
+  margin: 0 -2px;
 }
 
 /* The clear border keeps the circles apart, so a tap between two still counts */
