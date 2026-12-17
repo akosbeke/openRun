@@ -41,7 +41,7 @@ describe('importState', () => {
     const entry = { sessionId: 's1', date: '2026-12-01', status: 'done', effort: 7 } as const;
     const state: ImportState = {
       fromWatch: [{ plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry }],
-      treadmill: [{ plannedId: 's2', date: '2026-12-02', effort: 6 }],
+      treadmill: [{ planId: 'p1', plannedId: 's2', date: '2026-12-02', effort: 6 }],
     };
     expect(saveImportState(storage, state)).toBe(true);
     expect(JSON.parse(storage.getItem(IMPORT_KEY) ?? '')).toEqual(state);
@@ -50,7 +50,7 @@ describe('importState', () => {
 
   it("keeps a treadmill item's workoutId", () => {
     const storage = memoryStorage();
-    const item = { plannedId: 's2', date: '2026-12-02', workoutId: 'w2' };
+    const item = { planId: 'p1', plannedId: 's2', date: '2026-12-02', workoutId: 'w2' };
     storage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
     expect(loadImportState(storage).treadmill).toEqual([item]);
     storage.setItem(
@@ -72,14 +72,39 @@ describe('importState', () => {
           { ...watch, workoutId: 'w2' },
         ],
         treadmill: [
-          { plannedId: 's2', date: '2026-12-02', workoutId: 'a' },
-          { plannedId: 's2', date: '2026-12-02', workoutId: 'b' },
+          { planId: 'p1', plannedId: 's2', date: '2026-12-02', workoutId: 'a' },
+          { planId: 'p1', plannedId: 's2', date: '2026-12-02', workoutId: 'b' },
         ],
       }),
     );
     const state = loadImportState(storage);
     expect(state.fromWatch.map((i) => i.workoutId)).toEqual(['w1']);
     expect(state.treadmill.map((i) => i.workoutId)).toEqual(['a']);
+  });
+
+  it('keeps one treadmill run per plan and session, and drops one that names no plan', () => {
+    const storage = memoryStorage();
+    const item = { plannedId: 's2', date: '2026-12-02' };
+    const treadmill = [
+      { ...item, planId: 'p1', workoutId: 'a' },
+      { ...item, planId: 'p2', workoutId: 'b' },
+      { ...item, planId: 'p1', workoutId: 'c' },
+      { ...item, plannedId: 's3' },
+      { ...item, plannedId: 's4', planId: 4 },
+    ];
+    storage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill }));
+    expect(loadImportState(storage).treadmill).toEqual(treadmill.slice(0, 2));
+  });
+
+  it("keeps another plan's waiting run apart from the session with the same id", () => {
+    const [a] = runs;
+    if (!a) throw new Error('no runs');
+    const left = { planId: 'old', plannedId: a.id, date: a.date };
+    expect(pendingTreadmill(plan, 'p1', [left])).toEqual([]);
+    expect(pendingTreadmill(plan, 'old', [left])).toEqual([{ ...left, sessionId: a.id }]);
+    const logged = logSession(plan, entryOn(a.id, a.date), a.date);
+    const state: ImportState = { fromWatch: [], treadmill: [left] };
+    expect(pruneImportState(state, logged, 'p1', a.date).treadmill).toEqual([left]);
   });
 
   it('drops an effort outside 1–10 or not an integer', () => {
@@ -89,7 +114,12 @@ describe('importState', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: efforts.map((effort, i) => ({ plannedId: `s${i}`, date: '2026-12-01', effort })),
+        treadmill: efforts.map((effort, i) => ({
+          planId: 'p1',
+          plannedId: `s${i}`,
+          date: '2026-12-01',
+          effort,
+        })),
       }),
     );
     expect(loadImportState(storage).treadmill.map((i) => i.effort)).toEqual([
@@ -114,10 +144,10 @@ describe('importState', () => {
       JSON.stringify({
         fromWatch: [
           { plannedId: 's1', workoutId: 'w1', date: '2026-12-01', entry: { sessionId: 's1' } },
-          { plannedId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
+          { planId: 'p1', plannedId: 's2', date: '2026-12-01', entry: { sessionId: 's2' } },
           { plannedId: 's3', workoutId: 'w3', date: '2026-12-01' },
         ],
-        treadmill: [{ plannedId: 's4', date: 'soon' }, 'x'],
+        treadmill: [{ planId: 'p1', plannedId: 's4', date: 'soon' }, 'x'],
       }),
     );
     expect(loadImportState(storage)).toEqual({
@@ -144,14 +174,14 @@ describe('importState', () => {
         { plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) },
       ],
       treadmill: [
-        { plannedId: logged.id, date: logged.date },
-        { plannedId: pending.id, date: pending.date, effort: 6 },
-        { plannedId: 'old', date: old },
+        { planId: 'p1', plannedId: logged.id, date: logged.date },
+        { planId: 'p1', plannedId: pending.id, date: pending.date, effort: 6 },
+        { planId: 'p1', plannedId: 'old', date: old },
       ],
     };
-    expect(pruneImportState(state, withLog, today)).toEqual({
+    expect(pruneImportState(state, withLog, 'p1', today)).toEqual({
       fromWatch: [{ plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) }],
-      treadmill: [{ plannedId: pending.id, date: pending.date, effort: 6 }],
+      treadmill: [{ planId: 'p1', plannedId: pending.id, date: pending.date, effort: 6 }],
     });
   });
 
@@ -163,8 +193,12 @@ describe('importState', () => {
       .flatMap((w) => w.sessions)
       .find((s) => s.kind === 'run' && s.date === b.date && s.movedFrom === a.date);
     if (!movedA) throw new Error('a did not move');
-    const pending = pendingTreadmill(swapped, [{ plannedId: a.id, date: a.date, effort: 6 }]);
-    expect(pending).toEqual([{ plannedId: a.id, sessionId: movedA.id, date: a.date, effort: 6 }]);
+    const pending = pendingTreadmill(swapped, 'p1', [
+      { planId: 'p1', plannedId: a.id, date: a.date, effort: 6 },
+    ]);
+    expect(pending).toEqual([
+      { planId: 'p1', plannedId: a.id, sessionId: movedA.id, date: a.date, effort: 6 },
+    ]);
   });
 
   it('shows no pending treadmill run for a logged or missing session', () => {
@@ -175,13 +209,20 @@ describe('importState', () => {
       { sessionId: a.id, date: a.date, status: 'skipped', skipReason: 'ill' },
       a.date,
     );
-    expect(pendingTreadmill(logged, [{ plannedId: a.id, date: a.date }])).toEqual([]);
-    expect(pendingTreadmill(plan, [{ plannedId: 'gone', date: a.date }])).toEqual([]);
+    expect(
+      pendingTreadmill(logged, 'p1', [{ planId: 'p1', plannedId: a.id, date: a.date }]),
+    ).toEqual([]);
+    expect(
+      pendingTreadmill(plan, 'p1', [{ planId: 'p1', plannedId: 'gone', date: a.date }]),
+    ).toEqual([]);
   });
 
   it('keeps a treadmill item whose session is gone, as an undo can bring it back', () => {
     const today = runs[0]?.date ?? '2026-12-01';
-    const state: ImportState = { fromWatch: [], treadmill: [{ plannedId: 'gone', date: today }] };
-    expect(pruneImportState(state, plan, today)).toEqual(state);
+    const state: ImportState = {
+      fromWatch: [],
+      treadmill: [{ planId: 'p1', plannedId: 'gone', date: today }],
+    };
+    expect(pruneImportState(state, plan, 'p1', today)).toEqual(state);
   });
 });

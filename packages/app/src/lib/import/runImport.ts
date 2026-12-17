@@ -44,6 +44,9 @@ import type { ImportState } from './importState';
 
 export type Chain = { current: Plan; next?: Plan };
 
+// The archive ids of the plans of a chain
+export type ChainIds = { current: string; next?: string };
+
 export type PassResult = {
   plan: Plan;
   // The follower, when the pass changed it
@@ -186,6 +189,7 @@ type Key = keyof Chain;
 export async function importPass(
   deps: Deps,
   start: Chain,
+  ids: ChainIds,
   today: IsoDate,
   options: { recordOnly?: boolean; storedIds?: ReadonlySet<string> } = {},
 ): Promise<PassResult> {
@@ -363,8 +367,11 @@ export async function importPass(
       // The speeds come later, when the runner enters them
       record(run, date, { ...snapshot(plan, session, undefined), where: 'treadmill' });
       const planned = plannedId(session);
-      if (!treadmill.some((t) => t.plannedId === planned)) {
+      const planId = ids[key];
+      if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
+      if (!treadmill.some((t) => t.planId === planId && t.plannedId === planned)) {
         treadmill.push({
+          planId,
           plannedId: planned,
           date: result.date,
           workoutId: run.workoutId,
@@ -471,7 +478,7 @@ export async function importPass(
     records,
     waiting,
     failed,
-    // A follower's items stay until it is current: an item whose session is not found is kept
-    state: pruneImportState({ fromWatch, treadmill }, plans.current, today),
+    // Items of other plans stay, so a follower's are kept until it is current
+    state: pruneImportState({ fromWatch, treadmill }, plans.current, ids.current, today),
   };
 }

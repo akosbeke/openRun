@@ -434,6 +434,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   } = useRunImport({
     plan: loadedPlan?.current.plan,
     next: loadedPlan?.next?.plan,
+    ids: loadedPlan && {
+      current: loadedPlan.currentId,
+      ...(loadedPlan.next && { next: loadedPlan.next.id }),
+    },
     enabled: !isWatchOff() || historyAccess === 'asked',
     recordOnly: isWatchOff(),
     save: saveImport,
@@ -716,16 +720,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const viewed = (
     id: string,
   ):
-    | (Pick<ArchivedPlan, 'plan' | 'end' | 'raceResult'> & {
+    | (Pick<ArchivedPlan, 'id' | 'plan' | 'end' | 'raceResult'> & {
         title: string;
         outcome?: ArchivedPlan['outcome'];
         archivedOn?: IsoDate;
       })
     | string => {
     if (id === NEXT) {
-      const next = loadedPlan.next?.plan;
+      const { next } = loadedPlan;
       return next
-        ? { plan: next, title: planName(next.request, unit) }
+        ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit) }
         : 'No plan follows this one yet.';
     }
     const loaded = loadArchived(readStorage, id);
@@ -733,6 +737,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (loaded.kind === 'unreadable') return "This plan couldn't be read.";
     const { entry } = loaded;
     return {
+      id: entry.id,
       plan: entry.plan,
       title: planName(entry.plan.request, unit),
       outcome: entry.outcome,
@@ -744,12 +749,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const viewId = viewedId(route);
   const viewedPlan = viewId === undefined ? undefined : viewed(viewId);
   const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
-  // A run after the day a plan was archived belongs to the plan after it, whose ids can be the same
-  const waitingIn = ({ plan: shown, archivedOn }: { plan: Plan; archivedOn?: IsoDate }) =>
-    waitingTreadmill(
-      shown,
-      treadmill.filter((t) => archivedOn === undefined || t.date <= archivedOn),
-    ).map((t) => t.sessionId);
   const notViewed = typeof viewedPlan === 'string' && (
     <div className="workout">
       <p className="body">{viewedPlan}</p>
@@ -836,7 +835,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             readOnly={{
               title: view.title,
               id: viewId,
-              pendingIds: waitingIn(view),
+              pendingIds: waitingTreadmill(view.plan, view.id, treadmill).map((t) => t.sessionId),
               ...(view.outcome && { outcome: view.outcome }),
               ...(view.end !== undefined && { end: view.end }),
               ...(view.archivedOn !== undefined && { archivedOn: view.archivedOn }),

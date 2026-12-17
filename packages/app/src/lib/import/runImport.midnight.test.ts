@@ -55,7 +55,7 @@ async function importRun(planned: RunSession, end: string) {
       return true;
     },
   };
-  return importPass({ plugin, storage }, { current: plan }, TODAY);
+  return importPass({ plugin, storage }, { current: plan }, { current: 'p1' }, TODAY);
 }
 
 describe('importPass near local midnight', () => {
