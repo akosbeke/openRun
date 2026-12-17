@@ -10,6 +10,8 @@ import { renderInMiles } from '../test/miles';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { PlanWeeks } from './PlanWeeks';
 import type { WeeksHandle } from './PlanWeeks';
+import { Icon } from './ui/Icon';
+import type { IconName } from './ui/Icon';
 
 const { benchmark, baseOpenEnded, marathon315, runWalkFirstTimer } = fixturePlans;
 const FIRST_DAY = '2026-11-23';
@@ -47,6 +49,16 @@ const log = (plan: Plan, date: IsoDate, status: SessionLog['status'] = 'done'): 
     },
     date,
   );
+
+const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+const byTime = (plan: Plan): Plan => ({
+  ...plan,
+  weeks: plan.weeks.map((week) => {
+    const timed = { ...week };
+    delete (timed as { plannedDistanceM?: number }).plannedDistanceM;
+    return timed;
+  }),
+});
 
 const weekHead = (index: number) => {
   const head = screen.getByRole('heading', { level: 2, name: `Week ${index}` }).parentElement
@@ -95,6 +107,28 @@ describe('a week', () => {
     const goalResult = { distanceM: 10_000, timeS: 2980, date: '2027-01-24' };
     show(benchmark, '2027-01-25', { readOnly: true, goalResult });
     expect(weekHead(9).getByText('10 of 22.1 km')).toBeTruthy();
+  });
+
+  it.each([
+    ['distance', tuned, '25 of 25 km', '25 km'],
+    ['time', byTime(tuned), '2 h 32 min of 2 h 32 min', '2 h 32 min'],
+  ])('by %s, counts a tune-up that is over once a run is done', (_case, plan, all, total) => {
+    const done = ['2026-12-14', '2026-12-15', '2026-12-17'].reduce((p, d) => log(p, d), plan);
+    const { unmount } = show(done, '2026-12-20');
+    expect(weekHead(4).getByText(all)).toBeTruthy();
+    unmount();
+    show(plan, '2026-12-20');
+    expect(weekHead(4).getByText(total)).toBeTruthy();
+  });
+
+  it('does not count a tune-up before its day is over', () => {
+    show(log(tuned, '2026-12-14'), '2026-12-19');
+    expect(weekHead(4).getByText('7.5 of 25 km')).toBeTruthy();
+  });
+
+  it('counts a race that is over without a result once a run is done', () => {
+    show(log(benchmark, '2027-01-18'), '2027-01-25');
+    expect(weekHead(9).getByText('14 of 22.1 km')).toBeTruthy();
   });
 
   it('measures a week by time when a run has no distance', () => {
@@ -163,12 +197,10 @@ describe('a day', () => {
     const skipped = row(/^Tuesday 24 November/);
     const missed = row(/^Thursday 26 November, Cruise/);
     const planned = row(/^Saturday 28 November/);
-    const mark = (el: HTMLElement) => el.querySelector('.plan-day-mark')?.className;
-    expect(mark(done)).toContain('plan-day-done');
-    for (const el of [skipped, missed, planned]) {
-      expect(mark(el)).toBeTruthy();
-      expect(mark(el)).not.toContain('plan-day-done');
-    }
+    const mark = (el: HTMLElement) => el.querySelector('.plan-day-mark')?.innerHTML;
+    const icon = (name: IconName) => render(<Icon name={name} size={18} />).container.innerHTML;
+    expect(mark(done)).toBe(icon('check'));
+    for (const el of [skipped, missed, planned]) expect(mark(el)).toBe(icon('chevron'));
     expect(within(skipped).getByText('Skipped')).toBeTruthy();
     expect(within(missed).getByText('Missed')).toBeTruthy();
     expect(planned.textContent).not.toMatch(/skipped|missed/i);
@@ -181,7 +213,6 @@ describe('a day', () => {
   });
 
   it('shows what a strength session and a tune-up are', () => {
-    const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
     show(tuned, '2026-12-11');
     expect(
       within(row(/^Wednesday 16 December, Strength/)).getByText('Upper body, light'),
@@ -263,6 +294,20 @@ describe('the weeks that are over', () => {
     expect(earlier()?.textContent).toBe('1 earlier week');
   });
 
+  it('include a mid-week lead-in week', () => {
+    show(generatePlan({ ...marathon315.request, startDate: '2026-12-09' }), '2026-12-14');
+    expect(earlier()?.textContent).toBe('1 earlier week');
+    expect(headings()[0]).toBe('Week 1');
+    fireEvent.click(screen.getByRole('button', { name: '1 earlier week' }));
+    expect(headings()[0]).toBe('Week 0');
+  });
+
+  it('stay folded on the last day of the plan, which is filled', () => {
+    const { container } = show(benchmark, '2027-01-24');
+    expect(earlier()?.textContent).toBe('8 earlier weeks');
+    expect(filled(container)).toEqual([row(/^Sunday 24 January/)]);
+  });
+
   it.each([
     ['in the first week', '2026-11-25', {}],
     ['before the plan starts', '2026-11-01', {}],
@@ -297,6 +342,12 @@ describe('a plan cut short by its follower', () => {
     expect(weekHead(4).getByText(/^4–5 Jan · /)).toBeTruthy();
     expect(days(4).getAllByRole('listitem')).toHaveLength(2);
     expect(earlier()?.textContent).toBe('3 earlier weeks');
+  });
+
+  it('still folds the earlier weeks and fills today on its last day', () => {
+    const { container } = show(cut, until, { until });
+    expect(earlier()?.textContent).toBe('3 earlier weeks');
+    expect(filled(container)).toEqual([row(/^Tuesday 5 January/)]);
   });
 
   it('folds and fills nothing from the day its follower takes over', () => {

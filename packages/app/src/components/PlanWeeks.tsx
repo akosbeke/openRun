@@ -35,16 +35,26 @@ const SAID: readonly SessionState[] = ['skipped', 'missed', 'waiting'];
 
 const OPEN = 'earlierWeeks';
 
+// A race that is over can't be logged, so it counts as covered, but only beside something done: a
+// week with nothing done reads as its total, like its empty bar in the chart
+function coveredSessions(week: Week, ctx: DayContext): Session[] {
+  const inState = (wanted: SessionState) =>
+    week.sessions.filter((s) => sessionState(s, ctx) === wanted);
+  const done = inState('done');
+  if (done.length === 0) return [];
+  return [...done, ...inState('past').filter((s) => s.kind !== 'strength')];
+}
+
 function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
-  const done = week.sessions.filter((s) => sessionState(s, ctx) === 'done');
+  const covered = coveredSessions(week, ctx);
   const { plannedDistanceM, plannedDurationS } = week;
   if (plannedDistanceM === undefined) {
     const total = formatDuration(plannedDurationS);
-    const doneS = done.reduce((sum, s) => sum + sessionSeconds(s), 0);
+    const doneS = covered.reduce((sum, s) => sum + sessionSeconds(s), 0);
     return doneS > 0 ? `${formatDuration(doneS)} of ${total}` : total;
   }
   const total = formatDistance(plannedDistanceM, unit);
-  const doneM = done.reduce((sum, s) => {
+  const doneM = covered.reduce((sum, s) => {
     if (s.kind === 'strength') return sum;
     return sum + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : s.distanceM);
   }, 0);
