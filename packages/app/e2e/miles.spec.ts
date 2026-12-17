@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { chooseUnit, createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
+import {
+  chooseUnit,
+  createRacePlan,
+  expectStill,
+  historyEntries,
+  pacedQualityRuns,
+} from './helpers';
 
 const MILE_M = 1609.344;
 
@@ -44,6 +50,8 @@ test.describe('miles', () => {
     await expectMilesOnly(page, 'mi');
     await page.getByRole('link', { name: 'Plan', exact: true }).click();
     await expect(page).toHaveURL(/#\/plan/);
+    // Today is on screen until Plan has moved in, and Plan would see the clock change below
+    await expectStill(page);
     await expectMilesOnly(page, 'mi');
 
     const [run] = await pacedQualityRuns(page);
