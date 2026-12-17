@@ -2047,10 +2047,12 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     const sheet = screen.getByRole('dialog', { name: 'Move to another day' });
     const offered = within(sheet)
-      .getAllByRole('button')
-      .filter((b) => b.className === 'adjust-option' && !(b as HTMLButtonElement).disabled)
-      .map((b) => b.querySelector('.adjust-option-title')?.textContent);
-    expect(offered).toEqual(['Tuesday 22 Dec', 'Wednesday 23 Dec']);
+      .getAllByRole('listitem')
+      .map((day) => within(day).getByRole('button') as HTMLButtonElement)
+      .filter((b) => !b.disabled);
+    expect(offered).toHaveLength(2);
+    expect(offered[0]?.textContent).toMatch(/^Tuesday 22 Dec/);
+    expect(offered[1]?.textContent).toMatch(/^Wednesday 23 Dec/);
 
     fireEvent.click(within(sheet).getByRole('button', { name: /^Wednesday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });

@@ -57,6 +57,12 @@ const pickEffort = (dialog: HTMLElement, n: number) =>
   );
 
 describe('LogSheet', () => {
+  it('says which day the run was planned on', () => {
+    const { dialog } = open(EASY);
+    within(dialog).getByRole('heading', { level: 2, name: 'Log run' });
+    within(dialog).getByText('Tue 1 Dec');
+  });
+
   it('treadmill rows start at the planned speed and step by 0.1', () => {
     const { dialog, onSave, onClose } = open(CRUISE);
     const reps = rows(dialog);

@@ -10,6 +10,7 @@ export function Row({
   end,
   href,
   onClick,
+  disabled = false,
 }: {
   icon?: IconName;
   title: string;
@@ -18,8 +19,10 @@ export function Row({
   end?: ReactNode;
   href?: string;
   onClick?: () => void;
+  // Only with onClick
+  disabled?: boolean;
 }) {
-  const opens = href !== undefined || onClick !== undefined;
+  const opens = !disabled && (href !== undefined || onClick !== undefined);
   // The spaces keep the parts apart in the accessible name; flex layout hides them
   const content = (
     <>
@@ -49,7 +52,7 @@ export function Row({
     );
   if (onClick !== undefined)
     return (
-      <button type="button" className="row" onClick={onClick}>
+      <button type="button" className="row" onClick={onClick} disabled={disabled}>
         {content}
       </button>
     );

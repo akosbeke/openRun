@@ -5,7 +5,8 @@ import type { IsoDate, Plan, Trip } from '@openrun/engine';
 import { formatDate, formatDateRange } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 const FIELD_MESSAGES = {
   'trip.end': 'A trip can be up to 28 days. For longer, start a new plan.',
@@ -70,46 +71,44 @@ export const AwaySheet: FC<{
   );
 
   return (
-    <Sheet title="Going away" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Going away</h2>
-        <div className="setup-fields">
-          {dateField('From', start, today, setStart)}
-          {dateField('To', end, start || today, setEnd)}
-          <fieldset className="setup-field">
-            <legend className="setup-label">Will you run while you're away?</legend>
-            <div className="choice-list">
-              {RUNNING.map(({ value, label }) => (
-                <label key={value} className="choice-line">
-                  <input
-                    type="radio"
-                    name="running"
-                    checked={running === value}
-                    onChange={() => {
-                      setRunning(value);
-                      setError(undefined);
-                    }}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" disabled={!valid} onClick={submit}>
+    <SheetForm
+      title="Going away"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={!valid} onClick={submit}>
             Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
             Cancel
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        {dateField('From', start, today, setStart)}
+        {dateField('To', end, start || today, setEnd)}
+        <fieldset className="setup-field">
+          <legend className="setup-label">Will you run while you're away?</legend>
+          <div className="choice-list">
+            {RUNNING.map(({ value, label }) => (
+              <label key={value} className="choice-line">
+                <input
+                  type="radio"
+                  name="running"
+                  checked={running === value}
+                  onChange={() => {
+                    setRunning(value);
+                    setError(undefined);
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

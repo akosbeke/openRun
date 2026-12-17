@@ -3,11 +3,12 @@ import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine
 import type { Theme } from '@openrun/capacitor-watch';
 import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
-import { Sheet } from '../components/Sheet';
 import { Chevron, Group, RowText } from '../components/SettingsRow';
+import { SheetForm } from '../components/SheetForm';
 import { UnitControl } from '../components/UnitControl';
 import { UnitSheet } from '../components/UnitSheet';
 import { UNSUPPORTED } from '../components/WatchStatus';
+import { Button } from '../components/ui/Button';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -91,24 +92,24 @@ function WatchSetting({
 
 function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
   return (
-    <Sheet title={HEALTH_TITLE} onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">{HEALTH_TITLE}</h2>
-        <p className="body">
-          openRun reads your finished runs from Apple Health to log them in your plan.
-        </p>
-        {access === 'asked' && <p className="body">It also reads your past runs for Progress.</p>}
-        <p className="body">
-          iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings
-          › Apps › Health › Data Access & Devices › openRun.
-        </p>
-        <div className="preview-actions">
-          <button type="button" className="preview-cancel" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </div>
-    </Sheet>
+    <SheetForm
+      title={HEALTH_TITLE}
+      onClose={onClose}
+      actions={
+        <Button kind="quiet" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <p className="body">
+        openRun reads your finished runs from Apple Health to log them in your plan.
+      </p>
+      {access === 'asked' && <p className="body">It also reads your past runs for Progress.</p>}
+      <p className="body">
+        iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings ›
+        Apps › Health › Data Access & Devices › openRun.
+      </p>
+    </SheetForm>
   );
 }
 

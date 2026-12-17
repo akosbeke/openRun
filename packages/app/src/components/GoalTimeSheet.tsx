@@ -7,7 +7,8 @@ import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { formatTime, parseTime } from '../lib/setup/time';
 import { useUnit } from '../lib/unit';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 export const GoalTimeSheet: FC<{
   plan: Plan;
@@ -35,57 +36,53 @@ export const GoalTimeSheet: FC<{
   };
 
   return (
-    <Sheet title="Goal time" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Goal time</h2>
-        <div className="setup-fields">
-          <div className="setup-field">
-            <label className="setup-field">
-              <span className="setup-label">Time</span>
-              <input
-                className="setup-input setup-input-num"
-                type="text"
-                placeholder="50:00"
-                aria-describedby={hintId}
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setError(undefined);
-                }}
-              />
-            </label>
-            <span id={hintId} className="setup-hint">
-              Your target for race day. Paces don't change.
-            </span>
-            {goalTimeS === null && (
-              <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
-            )}
-          </div>
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button
-            type="button"
-            className="preview-apply"
+    <SheetForm
+      title="Goal time"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button
             disabled={goalTimeS === undefined || goalTimeS === null}
             onClick={() => submit(goalTimeS ?? undefined)}
           >
             Preview change
-          </button>
+          </Button>
           {current !== undefined && (
-            <button type="button" className="preview-cancel" onClick={() => submit(undefined)}>
+            <Button kind="quiet" onClick={() => submit(undefined)}>
               Clear goal
-            </button>
+            </Button>
           )}
-          <button type="button" className="preview-cancel" onClick={onClose}>
+          <Button kind="quiet" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <div className="setup-field">
+          <label className="setup-field">
+            <span className="setup-label">Time</span>
+            <input
+              className="setup-input setup-input-num"
+              type="text"
+              placeholder="50:00"
+              aria-describedby={hintId}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError(undefined);
+              }}
+            />
+          </label>
+          <span id={hintId} className="setup-hint">
+            Your target for race day. Paces don't change.
+          </span>
+          {goalTimeS === null && (
+            <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+          )}
         </div>
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

@@ -37,7 +37,7 @@ test.describe('adjusting a plan', () => {
     const originalId = original.split('?')[0];
     const name = await page.getByRole('heading', { level: 1 }).innerText();
     const target = options.first();
-    const title = await target.locator('.adjust-option-title').innerText();
+    const title = await target.innerText();
     const day = title.slice(0, title.indexOf(' '));
     await target.click();
 

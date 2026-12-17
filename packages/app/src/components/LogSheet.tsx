@@ -20,18 +20,20 @@ import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/forma
 import type { PendingTreadmill } from '../lib/import/importState';
 import { invalidMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
+import { Segmented } from './ui/Segmented';
 
 type Where = NonNullable<SessionLog['where']>;
 
-const STATUSES: { status: SessionLog['status']; label: string }[] = [
-  { status: 'done', label: 'Done' },
-  { status: 'skipped', label: 'Skipped' },
+const STATUSES: { value: SessionLog['status']; label: string }[] = [
+  { value: 'done', label: 'Done' },
+  { value: 'skipped', label: 'Skipped' },
 ];
 
-const PLACES: { where: Where; label: string }[] = [
-  { where: 'treadmill', label: 'Treadmill' },
-  { where: 'outdoors', label: 'Outdoors' },
+const PLACES: { value: Where; label: string }[] = [
+  { value: 'treadmill', label: 'Treadmill' },
+  { value: 'outdoors', label: 'Outdoors' },
 ];
 
 const REASONS: { reason: SkipReason; label: string }[] = [
@@ -148,128 +150,103 @@ export const LogSheet: FC<
   };
 
   return (
-    <Sheet title="Log run" onClose={onClose}>
-      <div className="log">
-        <h2 className="adjust-title">
-          Log run · {formatDate(run.date, 'weekday')} {formatDate(run.date, 'short')}
-        </h2>
-        <div className="segmented" role="group" aria-label="Outcome">
-          {STATUSES.map((s) => (
-            <button
-              key={s.status}
-              type="button"
-              aria-pressed={status === s.status}
-              onClick={() => edit(() => setStatus(s.status))}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        {status === 'done' && (
-          <div className="segmented" role="group" aria-label="Where you ran">
-            {PLACES.map((p) => (
+    <SheetForm
+      title="Log run"
+      sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`}
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button onClick={save}>Save</Button>
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <Segmented
+        label="Outcome"
+        options={STATUSES}
+        value={status}
+        onChange={(s) => edit(() => setStatus(s))}
+      />
+      {status === 'done' && (
+        <Segmented
+          label="Where you ran"
+          options={PLACES}
+          value={where}
+          onChange={(w) => edit(() => setWhere(w))}
+        />
+      )}
+      {showReps && (
+        <ul>
+          {reps.map((rep, i) => {
+            const kph = speeds.repKph[i];
+            if (kph === undefined) throw new Error(`No speed for rep ${i + 1}`);
+            const change = delta(kph, rep.plannedKph, unit);
+            // Every rep moves to the app unit's grid, as a log has one unit for its speeds
+            const set = (tenths: number) =>
+              edit(() =>
+                setSpeeds(
+                  speedsIn(
+                    speeds.repKph.map((v, j) => stepSpeed(v, j === i ? tenths : 0, unit)),
+                    unit,
+                  ),
+                ),
+              );
+            return (
+              <li key={i} className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
+                <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
+                <div className="stepper">
+                  <button type="button" aria-label="Slower" onClick={() => set(-1)}>
+                    −
+                  </button>
+                  <span className="stepper-value log-rep-speed">
+                    {speedNumber(kph, unit)} {speedUnit(unit)}
+                  </span>
+                  <button type="button" aria-label="Faster" onClick={() => set(1)}>
+                    +
+                  </button>
+                </div>
+                <span className="log-rep-delta">{change}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {status === 'done' ? (
+        <div className="setup-field">
+          <p className="setup-label">Effort</p>
+          <div className="log-choices log-effort" role="group" aria-label="Effort">
+            {EFFORTS.map((n) => (
               <button
-                key={p.where}
+                key={n}
                 type="button"
-                aria-pressed={where === p.where}
-                onClick={() => edit(() => setWhere(p.where))}
+                aria-pressed={effort === n}
+                onClick={() => edit(() => setEffort(n))}
               >
-                {p.label}
+                {n}
               </button>
             ))}
           </div>
-        )}
-        {showReps && (
-          <ul className="log-reps">
-            {reps.map((rep, i) => {
-              const kph = speeds.repKph[i];
-              if (kph === undefined) throw new Error(`No speed for rep ${i + 1}`);
-              const change = delta(kph, rep.plannedKph, unit);
-              // Every rep moves to the app unit's grid, as a log has one unit for its speeds
-              const set = (tenths: number) =>
-                edit(() =>
-                  setSpeeds(
-                    speedsIn(
-                      speeds.repKph.map((v, j) => stepSpeed(v, j === i ? tenths : 0, unit)),
-                      unit,
-                    ),
-                  ),
-                );
-              return (
-                <li key={i} className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
-                  <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
-                  <button
-                    type="button"
-                    className="log-step"
-                    aria-label="Slower"
-                    onClick={() => set(-1)}
-                  >
-                    –
-                  </button>
-                  <span className="log-rep-speed">
-                    {speedNumber(kph, unit)} {speedUnit(unit)}
-                  </span>
-                  <button
-                    type="button"
-                    className="log-step"
-                    aria-label="Faster"
-                    onClick={() => set(1)}
-                  >
-                    +
-                  </button>
-                  <span className="log-rep-delta">{change}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {status === 'done' ? (
-          <div className="log-field">
-            <p className="label">Effort</p>
-            <div className="log-choices log-effort" role="group" aria-label="Effort">
-              {EFFORTS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={effort === n}
-                  onClick={() => edit(() => setEffort(n))}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="log-field">
-            <p className="label">Reason</p>
-            <div className="log-choices" role="group" aria-label="Reason">
-              {REASONS.map((r) => (
-                <button
-                  key={r.reason}
-                  type="button"
-                  aria-pressed={skipReason === r.reason}
-                  onClick={() => edit(() => setSkipReason(r.reason))}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" onClick={save}>
-            Save
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
-            Cancel
-          </button>
         </div>
-      </div>
-    </Sheet>
+      ) : (
+        <div className="setup-field">
+          <p className="setup-label">Reason</p>
+          <div className="log-choices" role="group" aria-label="Reason">
+            {REASONS.map((r) => (
+              <button
+                key={r.reason}
+                type="button"
+                aria-pressed={skipReason === r.reason}
+                onClick={() => edit(() => setSkipReason(r.reason))}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </SheetForm>
   );
 };

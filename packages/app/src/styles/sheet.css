@@ -27,6 +27,8 @@ html:has(.sheet-backdrop) {
   padding: 0 var(--margin) max(var(--space-6), env(safe-area-inset-bottom));
   background: var(--panel);
   border-radius: 36px;
+  --field: var(--inset);
+  --field-button: var(--panel);
   translate: 0 var(--pull, 0);
   transition: translate 250ms cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -105,6 +107,10 @@ html:has(.sheet-backdrop) {
   cursor: default;
 }
 
+.sheet-grabber:disabled::before {
+  opacity: 0.4;
+}
+
 /* Around the bar, as the sheet's corners would cut a ring around the button */
 .sheet-grabber:focus-visible {
   outline: none;
@@ -113,6 +119,55 @@ html:has(.sheet-backdrop) {
 .sheet-grabber:focus-visible::before {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+
+.sheet-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Stays in place for screen readers, without a gap of its own */
+.sheet-form > [role='status']:empty {
+  margin-top: -18px;
+}
+
+.sheet-title {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.sheet-sub {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.sheet-error {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.sheet-note {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+/* Side by side when their texts fit, else one under the other */
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sheet-actions > .button {
+  flex: 1 1 auto;
+  width: auto;
 }
 
 @keyframes sheet-fade {
@@ -273,166 +328,47 @@ html:has(.sheet-backdrop) {
   background: var(--inset);
 }
 
-.preview-apply:disabled,
-.preview-cancel:disabled,
-.sheet-grabber:disabled::before {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .preview-note {
   font-size: 13px;
   line-height: 19px;
   color: var(--ink-2);
 }
 
-.adjust-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-3);
-}
-
-.adjust-title {
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 600;
-}
-
-.adjust-subtitle {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-2);
-}
-
-.adjust-options {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.adjust-option {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-height: 64px;
-  padding: var(--space-2) 0;
-  font: inherit;
-  color: var(--ink);
-  text-align: left;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.adjust-option-title {
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.adjust-option-desc {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-2);
-}
-
-/* Only the title fades: the lines under it can say why it is off */
-.adjust-option:disabled {
-  color: color-mix(in srgb, var(--ink) 40%, transparent);
-  cursor: not-allowed;
-}
-
-.adjust-option-later {
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-}
-
-.race-time {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.log {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.log-reps {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
 .log-rep {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px 88px 44px 40px;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
   gap: var(--space-2);
   align-items: center;
   padding: var(--space-2) 0;
+}
+
+.log-rep + .log-rep {
   border-top: 1px solid var(--line);
 }
 
 .log-rep-goal {
-  font-size: 15px;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
 }
 
-.log-rep-speed,
+.log-rep-speed {
+  min-width: 80px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .log-rep-delta {
-  font-family: var(--font-num);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  font-size: 15px;
-  text-align: center;
-}
-
-.log-rep-delta {
-  font-size: 12px;
   color: var(--ink-2);
   text-align: right;
-}
-
-.log-step {
-  width: 44px;
-  height: 44px;
-  font: inherit;
-  font-size: 18px;
-  color: var(--ink);
-  background: none;
-  border: 1px solid var(--ink);
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.log-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .log-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.log-choices button {
-  min-width: 44px;
-  height: 44px;
-  padding: 0 var(--space-2);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  cursor: pointer;
+  gap: 6px;
 }
 
 .log-effort {
@@ -440,15 +376,23 @@ html:has(.sheet-backdrop) {
   grid-template-columns: repeat(5, 1fr);
 }
 
-.log-effort button {
-  font-family: var(--font-num);
+.log-choices button {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--inset);
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
 }
 
 .log-choices button[aria-pressed='true'] {
-  color: var(--paper);
+  color: var(--bg);
   background: var(--ink);
-  border-color: var(--ink);
 }
 
 .restore-list {

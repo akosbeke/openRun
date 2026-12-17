@@ -86,7 +86,7 @@
 .setup-notice {
   font-size: 15px;
   line-height: 22px;
-  color: var(--effort-4);
+  color: var(--ink);
 }
 
 .setup-footer {
@@ -133,6 +133,10 @@ fieldset.setup-field {
   border: 0;
 }
 
+legend.setup-label {
+  padding: 0;
+}
+
 .setup-label {
   font-size: 13px;
   line-height: 16px;
@@ -144,16 +148,43 @@ fieldset.setup-field {
   font-weight: 400;
 }
 
+/* Fields, steppers and choices are filled: panel on a page, inset in a sheet, which sets --field
+   and --field-button */
 .setup-input {
   width: 100%;
-  height: 48px;
+  min-width: 0;
+  height: 52px;
   padding: 0 14px;
   font: inherit;
   font-size: 17px;
   color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  background: var(--field, var(--panel));
+  border: 0;
+  border-radius: 14px;
+}
+
+.setup-select {
+  position: relative;
+}
+
+.setup-select > .setup-input {
+  padding-right: 44px;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.setup-select > .icon {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  rotate: 90deg;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+/* iOS centres the value of a date field */
+.setup-input::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 .setup-input-num {
@@ -169,7 +200,8 @@ fieldset.setup-field {
 
 .choice-grid {
   display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  /* A long name takes more room than its neighbours */
+  grid-template-columns: repeat(var(--columns), minmax(max-content, 1fr));
   gap: 6px;
 }
 
@@ -211,25 +243,36 @@ fieldset.setup-field {
 .choice-line {
   min-height: 52px;
   padding: var(--space-2) 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
   background: none;
   border: 0;
+}
+
+.choice-line + .choice-line {
   border-top: 1px solid var(--line);
 }
 
-.choice-line:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.choice-dot {
+.choice-dot,
+.choice-line > input {
   flex: none;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--ink-3);
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid var(--ink-2);
   border-radius: 50%;
+  appearance: none;
 }
 
+.choice-line > input:checked,
 .choice[aria-pressed='true'] .choice-dot {
-  border: 6px solid var(--ink);
+  border: 7px solid var(--ink);
+}
+
+.choice-line > input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .choice-text {
@@ -245,12 +288,6 @@ fieldset.setup-field {
   font-weight: 600;
 }
 
-.choice-line .choice-label {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
 .choice-detail {
   font-size: 15px;
   line-height: 21px;
@@ -258,28 +295,25 @@ fieldset.setup-field {
 }
 
 .choice-line .choice-detail {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
+  font-weight: 400;
 }
 
 .choice-chip {
-  height: 44px;
-  padding: 0 var(--space-1);
-  overflow: hidden;
-  font-size: 14px;
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 15px;
   font-weight: 500;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  background: var(--field, var(--panel));
+  border: 0;
+  border-radius: 22px;
 }
 
 .choice-chip[aria-pressed='true'] {
-  color: var(--paper);
+  color: var(--bg);
   background: var(--ink);
-  border-color: var(--ink);
 }
 
 .stepper-field {
@@ -292,20 +326,22 @@ fieldset.setup-field {
 .stepper {
   display: flex;
   align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  padding: var(--space-1);
+  background: var(--field, var(--panel));
+  border-radius: 26px;
 }
 
 .stepper button {
   width: 44px;
   height: 44px;
+  padding: 0;
   font: inherit;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 500;
   color: var(--ink);
-  background: none;
+  background: var(--field-button, var(--inset));
   border: 0;
+  border-radius: 50%;
   cursor: pointer;
 }
 
@@ -319,37 +355,39 @@ fieldset.setup-field {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 20px;
-  font-weight: 500;
+  font-weight: 650;
   text-align: center;
 }
 
 .daypicker {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
 }
 
+/* The clear border keeps the circles apart, so a tap between two still counts */
 .daypicker button {
-  height: 44px;
+  justify-self: center;
+  width: 100%;
+  max-width: 48px;
+  aspect-ratio: 1;
+  padding: 0;
   font: inherit;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  background: var(--field, var(--panel)) padding-box;
+  border: 2px solid transparent;
+  border-radius: 50%;
   cursor: pointer;
 }
 
 .daypicker button[aria-pressed='true'] {
-  color: var(--paper);
-  background: var(--ink);
-  border-color: var(--ink);
+  color: var(--bg);
+  background-color: var(--ink);
 }
 
 .daypicker button:disabled {
   opacity: 0.4;
-  border-style: dashed;
   cursor: default;
 }
 
@@ -363,6 +401,11 @@ fieldset.setup-field {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* A date with its icon needs more room than a time */
+.setup-pair:has(input[type='date']) {
+  grid-template-columns: 2fr 3fr;
 }
 
 .setup-question {

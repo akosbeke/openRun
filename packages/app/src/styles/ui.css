@@ -226,6 +226,12 @@ button.row {
   cursor: pointer;
 }
 
+/* Only the icon and the title fade: the sub line can say why it is off */
+.row:disabled {
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+  cursor: default;
+}
+
 .row + .row,
 .rows > li + li {
   border-top: 1px solid var(--line);

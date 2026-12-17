@@ -14,7 +14,8 @@ import type { Propose } from '../lib/planStore';
 import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
 import { sessionName } from '../lib/session';
 import { useUnit } from '../lib/unit';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Row } from './ui/Row';
 
 type Movable = RunSession | StrengthSession;
 
@@ -86,39 +87,24 @@ export const MoveSheet: FC<{
   };
 
   return (
-    <Sheet title="Move to another day" onClose={onClose}>
-      <header className="adjust-head">
-        <h2 className="adjust-title">Move to another day</h2>
-      </header>
-      <ul className="adjust-options">
+    <SheetForm title="Move to another day" onClose={onClose} error={error} actions={null}>
+      <ul className="rows">
         {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
           const names = week.sessions
             .filter((s) => s.date === date)
             .map((s) => sessionName(s, plan.request, unit));
           return (
             <li key={date}>
-              <button
-                type="button"
-                className="adjust-option"
+              <Row
+                title={`${formatDate(date, 'dayName')} ${formatDate(date, 'short')}`}
+                sub={names.length > 0 ? names.join(', ') : 'Rest'}
                 disabled={!days.includes(date)}
                 onClick={() => move(date)}
-              >
-                <span className="adjust-option-title">
-                  {formatDate(date, 'dayName')} {formatDate(date, 'short')}
-                </span>
-                <span className="adjust-option-desc">
-                  {names.length > 0 ? names.join(', ') : 'Rest'}
-                </span>
-              </button>
+              />
             </li>
           );
         })}
       </ul>
-      {error !== undefined && (
-        <p role="alert" className="setup-hint">
-          {error}
-        </p>
-      )}
-    </Sheet>
+    </SheetForm>
   );
 };

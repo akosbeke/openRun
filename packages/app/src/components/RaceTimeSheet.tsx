@@ -8,7 +8,8 @@ import type { DraftResult } from '../lib/setup/draft';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 // The engine names notBefore (today) when no week after this one is left to change
 const NO_WEEK_LEFT = 'Your plan has no full week left to update.';
@@ -48,39 +49,32 @@ export const RaceTimeSheet: FC<{
   };
 
   return (
-    <Sheet title="Update race time" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Update race time</h2>
-        <div className="setup-fields">
-          <ResultFields
-            name="Result"
-            options={MAIN}
-            value={initial ?? { date: today }}
-            onChange={(r) => {
-              setResult(r);
-              setError(undefined);
-            }}
-          />
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button
-            type="button"
-            className="preview-apply"
-            disabled={result === undefined}
-            onClick={submit}
-          >
+    <SheetForm
+      title="Update race time"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={result === undefined} onClick={submit}>
             Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
             Cancel
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <ResultFields
+          name="Result"
+          options={MAIN}
+          value={initial ?? { date: today }}
+          onChange={(r) => {
+            setResult(r);
+            setError(undefined);
+          }}
+        />
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

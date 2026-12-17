@@ -191,8 +191,9 @@ test.describe('navigation', () => {
     await page.getByRole('button', { name: 'More' }).click();
     await page
       .getByRole('dialog', { name: 'Move to another day' })
+      .getByRole('listitem')
       .getByRole('button')
-      .and(page.locator('.adjust-option:enabled'))
+      .and(page.locator(':enabled'))
       .first()
       .click();
     await page

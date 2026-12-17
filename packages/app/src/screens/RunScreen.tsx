@@ -13,10 +13,11 @@ import type {
 } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { HrChart } from '../components/HrChart';
-import { Sheet } from '../components/Sheet';
+import { SheetForm } from '../components/SheetForm';
 import { SplitsTable } from '../components/SplitsTable';
 import { StatBlock } from '../components/StatBlock';
 import { ZoneBar } from '../components/ZoneBar';
+import { Button } from '../components/ui/Button';
 import {
   formatDate,
   formatPace,
@@ -136,22 +137,22 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
         Delete run
       </button>
       {open && (
-        <Sheet title="Delete run" onClose={() => setOpen(false)}>
-          <div className="log">
-            <h2 className="adjust-title">Delete this run?</h2>
-            <p className="body">
-              Its track and heart rate are removed.{linked && ' The session stays done.'}
-            </p>
-            <div className="preview-actions">
-              <button type="button" className="preview-apply" onClick={() => void confirm()}>
-                Delete
-              </button>
-              <button type="button" className="preview-cancel" onClick={() => setOpen(false)}>
+        <SheetForm
+          title="Delete this run?"
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button onClick={() => void confirm()}>Delete</Button>
+              <Button kind="quiet" onClick={() => setOpen(false)}>
                 Cancel
-              </button>
-            </div>
-          </div>
-        </Sheet>
+              </Button>
+            </>
+          }
+        >
+          <p className="body">
+            Its track and heart rate are removed.{linked && ' The session stays done.'}
+          </p>
+        </SheetForm>
       )}
     </>
   );
