@@ -133,12 +133,23 @@ it('ignores a click from before the app was ready', async () => {
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
 });
 
-it('stops listening to clicks once it is over', async () => {
+it('stops listening once it is over', async () => {
   const { endSplash } = await load();
   const splash = splashEl();
-  const remove = vi.spyOn(splash, 'removeEventListener');
+  const addClick = vi.spyOn(splash, 'addEventListener');
+  const removeClick = vi.spyOn(splash, 'removeEventListener');
+  const addVisibility = vi.spyOn(document, 'addEventListener');
+  const removeVisibility = vi.spyOn(document, 'removeEventListener');
   await endSplash(instantView().view, target);
-  expect(remove).toHaveBeenCalledWith('click', expect.any(Function));
+  const added = (spy: typeof addClick, type: string) =>
+    spy.mock.calls.find(([name]) => name === type)?.[1];
+  expect(added(addClick, 'click')).toBeDefined();
+  expect(removeClick).toHaveBeenCalledWith('click', added(addClick, 'click'));
+  expect(added(addVisibility, 'visibilitychange')).toBeDefined();
+  expect(removeVisibility).toHaveBeenCalledWith(
+    'visibilitychange',
+    added(addVisibility, 'visibilitychange'),
+  );
 });
 
 it('ends at once when the page is hidden before the animation', async () => {
@@ -221,4 +232,64 @@ it('is over from the start without a splash', async () => {
   const { useSplashOver } = await load(false);
   const { result } = renderHook(() => useSplashOver());
   expect(result.current).toBe(true);
+});
+
+async function skippedWhileLapEnds(settle: 'resolve' | 'reject') {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { endSplash } = await load();
+  const { view, calls } = instantView('laps');
+  const finalLap = vi.spyOn(view, 'finalLap');
+  let settleLap!: () => void;
+  view.lapEnd = () =>
+    new Promise<void>((resolve, reject) => {
+      settleLap = settle === 'resolve' ? resolve : () => reject(new Error('cancelled'));
+    });
+  view.remove = () => {
+    calls.push('remove');
+    settleLap();
+  };
+  const done = endSplash(view, target);
+  await flush();
+  splashEl().click();
+  await done;
+  await flush();
+  return { calls, finalLap, error };
+}
+
+it('does not start the final lap when remove ends the running lap', async () => {
+  const { calls, finalLap, error } = await skippedWhileLapEnds('resolve');
+  expect(calls).toEqual(['remove']);
+  expect(finalLap).not.toHaveBeenCalled();
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('does not log the rejection that remove causes in the running lap', async () => {
+  const { finalLap, error } = await skippedWhileLapEnds('reject');
+  expect(finalLap).not.toHaveBeenCalled();
+  expect(error).not.toHaveBeenCalled();
+});
+
+it('still reports the page over when reading the view throws', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { endSplash, useSplashOver } = await load();
+  const { view, calls } = instantView('still');
+  view.state = () => {
+    throw new TypeError('boom');
+  };
+  await endSplash(view, target);
+  expect(calls).toEqual(['remove']);
+  expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
+  expect(renderHook(() => useSplashOver()).result.current).toBe(true);
+});
+
+it('still reports the page over when remove throws', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { endSplash, useSplashOver } = await load();
+  const { view } = instantView('hidden');
+  view.remove = () => {
+    throw new TypeError('boom');
+  };
+  await endSplash(view, target).catch(() => {});
+  expect(renderHook(() => useSplashOver()).result.current).toBe(true);
+  error.mockRestore();
 });

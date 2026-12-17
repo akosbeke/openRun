@@ -35,36 +35,40 @@ export async function endSplash(
   started = true;
   window.openrunSplash?.ready();
   if (!view) return finish();
-  if (document.hidden || view.state() === 'hidden') {
-    view.remove();
-    return finish();
-  }
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const splash = document.getElementById('splash');
+  let ended = false;
   let skip!: () => void;
   const skipped = new Promise<void>((resolve) => (skip = resolve));
   const onVisibility = () => {
     if (document.hidden) skip();
   };
-  splash?.addEventListener('click', skip);
-  document.addEventListener('visibilitychange', onVisibility);
-
-  const animate = async () => {
-    if (reduceMotion) return view.fade();
-    await view.lapEnd();
-    await view.finalLap(target);
-  };
+  const logError = (e: unknown) =>
+    console.error(`Could not play the loading screen: ${errorName(e)}`);
   try {
-    await Promise.race([
-      animate().catch((e) => console.error(`Could not play the loading screen: ${errorName(e)}`)),
-      skipped,
-    ]);
+    if (!document.hidden && view.state() !== 'hidden') {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      splash?.addEventListener('click', skip);
+      document.addEventListener('visibilitychange', onVisibility);
+      const animate = async () => {
+        if (reduceMotion) return view.fade();
+        await view.lapEnd();
+        if (!ended) await view.finalLap(target);
+      };
+      // After a skip, remove() may settle the step that still runs: that is no error
+      await Promise.race([animate().catch((e) => ended || logError(e)), skipped]);
+    }
+  } catch (e) {
+    logError(e);
   } finally {
+    ended = true;
     splash?.removeEventListener('click', skip);
     document.removeEventListener('visibilitychange', onVisibility);
-    view.remove();
-    finish();
+    try {
+      view.remove();
+    } finally {
+      finish();
+    }
   }
 }
 
