@@ -1,6 +1,7 @@
-const LARGE = 1.35;
+// The width of the probe, which is 100 at the normal size
+const LARGE = 110;
 
-// Marks the page for the layouts of large text, from 1.35 times the normal size on. Ends with the
+// Marks the page for the layouts of large text, from 1.1 times the normal size on. Ends with the
 // returned function
 export function watchTextSize(): () => void {
   const root = document.documentElement;
@@ -11,7 +12,7 @@ export function watchTextSize(): () => void {
   document.body.append(probe);
   const observer = new ResizeObserver(([entry]) => {
     if (!entry) return;
-    if (Math.round(entry.contentRect.width) >= 100 * LARGE) root.dataset['text'] = 'large';
+    if (Math.round(entry.contentRect.width) >= LARGE) root.dataset['text'] = 'large';
     else delete root.dataset['text'];
   });
   observer.observe(probe);

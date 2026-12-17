@@ -36,6 +36,8 @@
      text of 24 and more, which grows less */
   --u: clamp(0.8px, calc(1rem / 16), 2px);
   --u-big: min(var(--u), 1.3px);
+  /* For the title of a panel, so it stays under the title of its page */
+  --u-title: min(var(--u), 1.75px);
 }
 
 /* iOS only: macOS knows this font too, at 13 px. Its body text is 17 px at the normal size */

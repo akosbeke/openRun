@@ -25,13 +25,13 @@ afterEach(() => {
 
 const text = () => document.documentElement.dataset['text'];
 
-it('marks the page as large from 1.35 times the normal text size', () => {
+it('marks the page as large from 1.1 times the normal text size', () => {
   stop = watchTextSize();
   resize(1);
   expect(text()).toBeUndefined();
-  resize(1.34);
+  resize(1.09);
   expect(text()).toBeUndefined();
-  resize(1.35);
+  resize(1.1);
   expect(text()).toBe('large');
 });
 
@@ -39,7 +39,7 @@ it('follows a change while the app is open', () => {
   stop = watchTextSize();
   resize(2);
   expect(text()).toBe('large');
-  resize(1.2);
+  resize(1.05);
   expect(text()).toBeUndefined();
 });
 

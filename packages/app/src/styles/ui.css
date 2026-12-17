@@ -256,8 +256,8 @@
 
 .panel-title {
   margin-bottom: var(--space-2);
-  font-size: calc(20 * var(--u));
-  line-height: calc(26 * var(--u));
+  font-size: calc(20 * var(--u-title));
+  line-height: calc(26 * var(--u-title));
   font-weight: 650;
 }
 
@@ -404,6 +404,7 @@ label.row-title {
 
 /* With large text what a row shows beside its title goes under it */
 :root[data-text='large'] .row:has(> :is(.row-value, .segments, .button)) {
+  --icon-and-gap: 54px;
   flex-wrap: wrap;
   row-gap: var(--space-1);
 }
@@ -419,11 +420,11 @@ label.row-title {
 }
 
 :root[data-text='large'] .row:has(> .button) > .row-text {
-  flex-basis: calc(100% - 54px);
+  flex-basis: calc(100% - var(--icon-and-gap));
 }
 
 :root[data-text='large'] .row > .row-icon ~ .button {
-  margin-left: 54px;
+  margin-left: var(--icon-and-gap);
 }
 
 .notice {

@@ -131,8 +131,8 @@ button.chart-week {
 /* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
 .plan-week-title {
   scroll-margin-top: calc(26px + env(safe-area-inset-top));
-  font-size: calc(20 * var(--u));
-  line-height: calc(26 * var(--u));
+  font-size: calc(20 * var(--u-title));
+  line-height: calc(26 * var(--u-title));
   font-weight: 650;
 }
 
@@ -258,7 +258,7 @@ button.chart-week {
   display: none;
 }
 
-:root[data-text='large'] .plan-day-weekday {
+:root[data-text='large'] .plan-day:not(:has(> .plan-day-rest)) > .plan-day-weekday {
   align-self: start;
 }
 

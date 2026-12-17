@@ -185,6 +185,11 @@ legend.setup-label {
   font-size: calc(17 * var(--u-big));
 }
 
+/* The look of iOS ignores the width and makes the field run off the page */
+.setup-input[type='date'] {
+  appearance: none;
+}
+
 /* iOS centres the value of a date field */
 .setup-input::-webkit-date-and-time-value {
   text-align: left;
@@ -334,6 +339,10 @@ legend.setup-label {
   font-size: calc(20 * var(--u));
   font-weight: 650;
   text-align: center;
+}
+
+:root[data-text='large'] .stepper-value {
+  padding: 0 var(--space-1);
 }
 
 .daypicker {

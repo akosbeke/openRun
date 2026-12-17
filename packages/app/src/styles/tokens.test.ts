@@ -170,6 +170,21 @@ describe('text size', () => {
     expect(inPx).toContain(selector);
   });
 
+  it.each([
+    ['ui.css', '.panel-title'],
+    ['plan.css', '.plan-week-title'],
+  ])('a title in a panel in %s, %s, stays under the title of its page', (file, selector) => {
+    const [, rule] = read(`./${file}`).split(`\n${selector} {`);
+    const sizes = rule
+      ?.split('}')[0]
+      ?.match(/(font-size|line-height): calc\(\d+ \* var\(--u-title\)\)/g);
+    expect(sizes).toHaveLength(2);
+  });
+
+  it('a date field leaves out the look of iOS, which is wider than the page', () => {
+    expect(read('./setup.css')).toMatch(/\.setup-input\[type='date'\] \{[^}]*appearance: none/);
+  });
+
   it('text in a field is never under 16 px, as iOS would zoom in', () => {
     for (const [file, selector] of [
       ['setup.css', '.setup-input'],

@@ -43,13 +43,13 @@
   white-space: nowrap;
 }
 
-/* With large text the cells wrap, and a table of four columns takes some of its panel's padding */
+/* With large text the cells wrap, and the splits take some of their panel's padding */
 :root[data-text='large'] .activity .table td + td {
   padding-left: var(--space-2);
   white-space: normal;
 }
 
-:root[data-text='large'] .table-dense {
+:root[data-text='large'] .table-dense:not(.rep-table) {
   width: calc(100% + 20px);
   margin: 0 -10px;
 }
@@ -366,8 +366,6 @@
 /* With large text: the rep and its pace, and under them the target and the result */
 :root[data-text='large'] .rep-table {
   display: block;
-  width: auto;
-  margin: 0;
 }
 
 :root[data-text='large'] .rep-table thead {

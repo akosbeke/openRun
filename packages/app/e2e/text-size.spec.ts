@@ -103,7 +103,7 @@ async function seed(page: Page, data: Record<string, unknown>, unit: 'km' | 'mi'
 const setTextSize = (page: Page, px: number) =>
   page.evaluate((size) => (document.documentElement.style.fontSize = `${size}px`), px);
 
-async function open(page: Page, hash: string, textSize = 32) {
+async function open(page: Page, hash: string, textSize = 16) {
   // A fresh start: the app that is open could still redirect a new hash
   await page.goto('about:blank');
   await page.goto(`/#${hash}`);
@@ -112,8 +112,9 @@ async function open(page: Page, hash: string, textSize = 32) {
   await frames(page);
 }
 
-// Texts wider than their box or their panel, words cut in two, and texts that overlap. Left out: charts, which keep
-// their size, the weeks beside the shown one, and setup's footer, which the page scrolls under
+// Texts wider than their box or their panel, words cut in two, and texts that overlap. Left out:
+// charts, which keep their size, the weeks beside the shown one, and setup's footer, which the page
+// scrolls under
 const badTexts = (page: Page) =>
   page.evaluate(() => {
     const root = document.querySelector('[role="dialog"]') ?? document.querySelector('#root');
@@ -127,8 +128,8 @@ const badTexts = (page: Page) =>
       const text = node.textContent?.trim();
       const parent = node.parentElement;
       if (!text || !parent || parent.closest(skip) || parent.tagName === 'OPTION') continue;
-      // A table of four columns takes 10 of its panel's padding
-      const slack = parent.closest('.table-dense') ? 11 : 1;
+      // The splits take 10 of their panel's padding
+      const slack = parent.closest('.table-dense:not(.rep-table)') ? 11 : 1;
       const range = document.createRange();
       range.selectNodeContents(node);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0);
@@ -182,18 +183,30 @@ const badTexts = (page: Page) =>
     return bad;
   });
 
+// Just under the layouts of large text, the steps of iOS above the normal size, and the largest
+const SIZES = [17.5, 19, 21, 24, 32];
+
 async function expectFits(page: Page) {
-  await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
   await expectStill(page);
-  await expectNoSidewaysScroll(page);
-  expect(await badTexts(page)).toEqual([]);
+  const bad: Record<string, string[]> = {};
+  for (const size of SIZES) {
+    await setTextSize(page, size);
+    const html = page.locator('html');
+    if (size < 17.6) await expect(html).not.toHaveAttribute('data-text');
+    else await expect(html).toHaveAttribute('data-text', 'large');
+    await frames(page);
+    await expectNoSidewaysScroll(page);
+    const texts = await badTexts(page);
+    if (texts.length > 0) bad[`${size} px`] = texts;
+  }
+  expect(bad).toEqual({});
 }
 
 const workout = (s: { id: string; date: string }) =>
   `/workout/${encodeURIComponent(s.id)}?date=${s.date}`;
 
 for (const unit of ['km', 'mi'] as const)
-  test.describe(`text twice as large, in ${unit}`, () => {
+  test.describe(`larger text, in ${unit}`, () => {
     test('the pages fit', async ({ page }) => {
       await seed(page, DATA, unit);
       for (const hash of [
@@ -280,34 +293,34 @@ const fontSize = (page: Page, selector: string) =>
 
 test('the normal text size is the one of the design', async ({ page }) => {
   await seed(page, DATA);
-  await open(page, '/settings', 16);
+  await open(page, '/settings');
   expect(await fontSize(page, '.row-title')).toBe(17);
   await expect(page.locator('html')).not.toHaveAttribute('data-text');
-  await open(page, '/today?date=2026-12-16', 16);
+  await open(page, '/today?date=2026-12-16');
   expect(await fontSize(page, '.hero-title:not(.hero-title-small)')).toBe(50);
-  await open(page, '/plans', 16);
+  await open(page, '/plans');
   expect(await fontSize(page, 'textarea')).toBe(16);
   await page.evaluate(
     (draft) => localStorage.setItem('openrun.setupDraft', draft),
     JSON.stringify(DRAFT),
   );
-  await open(page, '/setup/race', 16);
+  await open(page, '/setup/race');
   expect(await fontSize(page, 'input')).toBe(17);
 });
 
 test('text follows a change of size while the app is open', async ({ page }) => {
   await seed(page, DATA);
-  await open(page, '/settings', 16);
+  await open(page, '/settings');
   const row = await fontSize(page, '.row-title');
   await setTextSize(page, 32);
   expect(await fontSize(page, '.row-title')).toBe(2 * row);
   await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
-  await setTextSize(page, 21);
+  await setTextSize(page, 17);
   await expect(page.locator('html')).not.toHaveAttribute('data-text');
-  await setTextSize(page, 22);
+  await setTextSize(page, 18);
   await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
 
-  await open(page, workout(race), 16);
+  await open(page, workout(race));
   const title = page.locator('.hero-title');
   const lines = () =>
     title.evaluate((el) =>
@@ -323,7 +336,7 @@ test('text follows a change of size while the app is open', async ({ page }) => 
 // Its title takes two lines at the normal size and more at a large one
 test('the title of a day gets its small size when larger text needs it', async ({ page }) => {
   await seed(page, DATA);
-  await open(page, workout(hard), 16);
+  await open(page, workout(hard));
   const title = page.locator('.hero-title');
   await expect(title).not.toHaveClass(/hero-title-small/);
   await setTextSize(page, 32);
