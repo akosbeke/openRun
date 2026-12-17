@@ -512,18 +512,28 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     // Distance summed and heart rate averaged in 5 s buckets anchored at the workout start.
     private static func track(of workout: HKWorkout, pauses: [Pause]) async throws -> [TrackPoint] {
         let during = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate)
-        func buckets(_ type: HKQuantityType, _ options: HKStatisticsOptions, _ unit: HKUnit) async throws -> [Bucket] {
+        func buckets(
+            _ type: HKQuantityType, _ options: HKStatisticsOptions, _ unit: HKUnit, _ samples: NSPredicate
+        ) async throws -> [Bucket] {
             try await HKStatisticsCollectionQueryDescriptor(
-                predicate: .quantitySample(type: type, predicate: during), options: options,
+                predicate: .quantitySample(type: type, predicate: samples), options: options,
                 anchorDate: workout.startDate, intervalComponents: DateComponents(second: Int(trackBucketSeconds))
             ).result(for: healthStore).statistics().compactMap { statistics in
                 let quantity = options == .cumulativeSum ? statistics.sumQuantity() : statistics.averageQuantity()
                 return quantity.map { Bucket(start: statistics.startDate, value: $0.doubleValue(for: unit)) }
             }
         }
+        // The workout's own samples: Health adds up a second copy of the run saved by the same app.
+        // Some apps save a run without linking its samples; those are found by time.
+        var distance = try await buckets(
+            distanceType, .cumulativeSum, .meter(), HKQuery.predicateForObjects(from: workout))
+        if distance.isEmpty {
+            distance = try await buckets(distanceType, .cumulativeSum, .meter(), during)
+        }
         return trackPoints(
-            distance: try await buckets(distanceType, .cumulativeSum, .meter()),
-            heartRate: try await buckets(heartRateType, .discreteAverage, .count().unitDivided(by: .minute())),
+            distance: distance,
+            heartRate: try await buckets(
+                heartRateType, .discreteAverage, .count().unitDivided(by: .minute()), during),
             start: workout.startDate, pauses: pauses)
     }
 
