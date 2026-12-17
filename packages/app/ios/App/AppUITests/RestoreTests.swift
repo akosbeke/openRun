@@ -48,8 +48,7 @@ final class RestoreTests: XCTestCase {
         screenshot("File picker with the export's name")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 20), "The file was not saved")
-        let row = app.webViews.buttons["Export everything JSON"]
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "The Export everything row did not come back")
+        expectExportRowBack(app)
     }
 
     private func pickFile(_ app: XCUIApplication, named name: String) {

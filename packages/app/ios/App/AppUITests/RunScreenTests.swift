@@ -5,19 +5,36 @@ final class RunScreenTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testOutdoorRunShowsSplitsHeartRateAndZones() {
-        let app = importScenarios(["outdoorRun"])
+    // Three runs in one import: without heart rate, indoor, and outdoor with everything
+    func testRunScreensShowWhatHealthHas() {
+        let app = importScenarios(["noHeartRate", "outdoorRun", "indoorRun"])
         let web = app.webViews
-        let row = firstRunRow(app)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The seeded run is not listed")
-        row.tap()
+        XCTAssertTrue(web.staticTexts["5.00 km"].waitForExistence(timeout: 30), "The outdoor run is not listed")
+        XCTAssertTrue(web.staticTexts["27:30 · 5:30 /km"].exists, "The outdoor run's duration and pace are wrong")
+        XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 10), "The indoor run is not listed")
+        XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The indoor run's duration and pace are wrong")
+        XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 10), "The run without heart rate is not listed")
+        screenshot("import-activity")
 
-        XCTAssertTrue(web.staticTexts["Run"].waitForExistence(timeout: 10), "The run title is missing")
+        openRun(app, "6.00 km")
+        XCTAssertTrue(web.staticTexts["Heart rate"].waitForExistence(timeout: 10), "The indoor run did not open")
+        XCTAssertFalse(web.staticTexts["Splits"].exists, "An indoor run has no splits")
+        screenshot("run-indoor")
+        backToActivity(app)
+
+        openRun(app, "4.00 km")
+        XCTAssertTrue(web.staticTexts["Splits"].waitForExistence(timeout: 10), "The run without heart rate did not open")
+        XCTAssertFalse(web.staticTexts["Heart rate"].exists, "A run without heart rate data has no heart rate section")
+        screenshot("run-no-hr")
+        backToActivity(app)
+
+        openRun(app, "5.00 km")
+        XCTAssertTrue(web.staticTexts["175 bpm"].waitForExistence(timeout: 10), "The max heart rate is missing")
+        XCTAssertTrue(web.staticTexts["Run"].exists, "The run title is missing")
         XCTAssertFalse(web.staticTexts["Plan vs actual"].exists, "A Workout-app run has no plan")
         XCTAssertTrue(web.staticTexts["Splits"].exists, "The Splits heading is missing")
         XCTAssertEqual(web.staticTexts.matching(identifier: "5:30").count, 5, "Expected five 5:30 splits")
         XCTAssertFalse(web.staticTexts["1.00"].exists, "The last split is labelled 1.00, not 5")
-        XCTAssertTrue(web.staticTexts["175 bpm"].exists, "The max heart rate is missing")
         XCTAssertTrue(web.staticTexts["6 /10"].exists, "The effort is missing")
         screenshot("run-outdoor-top")
 
@@ -36,26 +53,9 @@ final class RunScreenTests: XCTestCase {
         screenshot("run-outdoor-zones")
     }
 
-    func testIndoorRunHasNoSplits() {
-        let app = importScenarios(["indoorRun"])
-        let web = app.webViews
-        XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 30), "The seeded run is not listed")
-        XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The run's duration and pace are wrong")
-        firstRunRow(app).tap()
-
-        XCTAssertTrue(web.staticTexts["Heart rate"].waitForExistence(timeout: 10), "The run screen did not open")
-        XCTAssertFalse(web.staticTexts["Splits"].exists, "An indoor run has no splits")
-        screenshot("run-indoor")
-    }
-
-    func testRunWithoutHeartRateHasNoHeartRateSection() {
-        let app = importScenarios(["noHeartRate"])
-        let web = app.webViews
-        XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 30), "The seeded run is not listed")
-        firstRunRow(app).tap()
-
-        XCTAssertTrue(web.staticTexts["Splits"].waitForExistence(timeout: 10), "The run screen did not open")
-        XCTAssertFalse(web.staticTexts["Heart rate"].exists, "A run without heart rate data has no heart rate section")
-        screenshot("run-no-hr")
+    private func openRun(_ app: XCUIApplication, _ distance: String) {
+        let row = firstRunRow(app, containing: distance)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "There is no row for the \(distance) run")
+        row.tap()
     }
 }

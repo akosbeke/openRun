@@ -22,12 +22,9 @@ final class SetupTests: XCTestCase {
 
     // WebKit decides between a scroll and a pull on the first moves, which Chromium's tests don't show
     func testASheetIsPulledAway() {
-        let app = OpenRunApp.launchFresh()
-        createBasePlan(app)
-
+        let app = launchWithPlan()
         let title = app.webViews.staticTexts["Runs on your Apple Watch"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "The Apple Watch permission sheet did not appear")
-        let resting = title.frame.minY
+        let resting = restingY(of: title)
 
         pull(app.webViews.buttons["Not now"], by: 60)
         XCTAssertTrue(title.exists, "A short pull closed the sheet or pressed the button under the finger")
@@ -35,6 +32,19 @@ final class SetupTests: XCTestCase {
 
         pull(title, by: 250)
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Pulling the sheet down did not close it")
+    }
+
+    // The sheet slides in, so its place counts only once it stays the same
+    private func restingY(of element: XCUIElement) -> CGFloat {
+        var last = element.frame.minY
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame.minY
+            if now == last { return now }
+            last = now
+        }
+        XCTFail("The sheet did not come to rest")
+        return last
     }
 
     // Rests before it lifts, so it is never a flick
