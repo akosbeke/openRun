@@ -322,3 +322,48 @@
   text-align: right;
   color: var(--ink-2);
 }
+
+/* The pace check */
+
+.pace-status {
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.pace-note {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.pace-status + .pace-note {
+  margin-top: 3px;
+}
+
+/* With more than four sessions it scrolls, up to the edges of its panel */
+.pace-chart {
+  margin: var(--space-2) -18px 0;
+  padding: 0 18px;
+  overflow-x: auto;
+}
+
+.pace-chart svg {
+  display: block;
+}
+
+.pace-chart-band {
+  fill: var(--line);
+}
+
+.pace-chart-text {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink-2);
+}
+
+.pace-chart + .rows {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}

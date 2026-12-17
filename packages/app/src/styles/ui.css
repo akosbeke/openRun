@@ -144,7 +144,7 @@
 }
 
 .segments button,
-.segmented :is(button, label) {
+.segmented label {
   flex: 1;
   min-height: 44px;
   padding: 0 11px;
@@ -160,7 +160,6 @@
 }
 
 .segments button[aria-pressed='true'],
-.segmented button[aria-pressed='true'],
 .segmented label:has(input:checked) {
   font-weight: 650;
   color: var(--bg);

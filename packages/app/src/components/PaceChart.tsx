@@ -35,7 +35,7 @@ function Column({ session, x }: { session: Paced; x: number }) {
   const maxKph = Math.max(...bands.map((b) => b.maxKph));
   const cx = x + COLUMN_W / 2;
   const { effort } = session;
-  const fill = effort === undefined ? 'var(--ink-3)' : `var(--effort-${effortLevel(effort)})`;
+  const fill = effort === undefined ? 'var(--ink-2)' : `var(--effort-${effortLevel(effort)})`;
   const effortText = effort === undefined ? 'no effort' : `effort ${effort}`;
   const date = formatDate(session.date, 'short');
   const speeds =
@@ -58,11 +58,11 @@ function Column({ session, x }: { session: Paced; x: number }) {
           fill={fill}
         />
       )}
-      <text className="pace-chart-date" x={cx} y={PAD + PLOT_H + 20} textAnchor="middle">
+      <text className="pace-chart-text" x={cx} y={PAD + PLOT_H + 20} textAnchor="middle">
         {date}
       </text>
       {effort !== undefined && (
-        <text className="pace-chart-effort" x={cx} y={PAD + PLOT_H + 34} textAnchor="middle">
+        <text className="pace-chart-text" x={cx} y={PAD + PLOT_H + 36} textAnchor="middle">
           {effortText}
         </text>
       )}

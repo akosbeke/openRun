@@ -43,14 +43,23 @@ test.describe('run log and pace check', () => {
     await expect(fitness).toContainText('from your training');
     await expect(historyEntries(page)).toHaveText(/^Update paces from training/);
 
-    await page.goto(`/#/insights?date=${second.date}`);
+    await fitness.click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pace check');
     // Accepting starts a new window today
     const day = Number(second.date.slice(8));
     await expect(page.getByRole('status')).toHaveText(
       new RegExp(`^No paced runs since ${day} [A-Z][a-z]{2}$`),
     );
 
-    await page.goto(`/#/plan?date=${second.date}`);
+    const long = page
+      .getByRole('group', { name: 'Sessions' })
+      .getByRole('button', { name: 'Long', exact: true });
+    await long.click();
+    await expect(long).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('None logged yet.')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
+    await expect(page).toHaveURL(/#\/plan/);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(historyEntries(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Fitness today/ })).not.toContainText(
