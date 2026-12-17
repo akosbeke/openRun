@@ -66,6 +66,7 @@ type ReadOnly = {
     title: string;
     outcome?: ArchivedPlan['outcome'];
     id: string;
+    pendingIds: readonly string[];
     end?: IsoDate;
     archivedOn?: IsoDate;
     goalResult?: RaceResult;
@@ -84,7 +85,7 @@ export const PlanScreen: FC<
   const weeks = useRef<WeeksHandle>(null);
   const showWeek = (index: number) => weeks.current?.show(index);
   if (readOnly) {
-    const { id: planId, title, outcome, end, archivedOn, goalResult } = readOnly;
+    const { id: planId, title, outcome, pendingIds, end, archivedOn, goalResult } = readOnly;
     return (
       <div className="plan">
         <PageHeader
@@ -108,7 +109,7 @@ export const PlanScreen: FC<
           ctx={{
             plan,
             today: archivedOn !== undefined && archivedOn < today ? archivedOn : today,
-            pendingIds: [],
+            pendingIds,
             goalResult,
           }}
           href={(id) => toHash({ name: 'pastWorkout', plan: planId, id }, date)}

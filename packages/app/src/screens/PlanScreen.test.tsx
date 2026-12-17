@@ -3,7 +3,7 @@ import { generatePlan } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
-import { raceSession } from '../lib/dates';
+import { findSession, raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -320,6 +320,7 @@ describe('PlanScreen chain', () => {
           title: 'Spring 10K',
           outcome: 'abandoned',
           id: 'a1',
+          pendingIds: [],
           archivedOn: '2026-12-10',
         }}
       />,
@@ -337,6 +338,27 @@ describe('PlanScreen chain', () => {
     expect(screen.queryByRole('button', { name: /earlier week/ })).toBeNull();
   });
 
+  it('a run of a past plan that waits for its treadmill speeds is recorded, not missed', () => {
+    const run = findSession(race, '2026-12-08-run-1');
+    if (!run) throw new Error('expected a run');
+    render(
+      <PlanScreen
+        plan={race}
+        date="2026-12-11"
+        today="2026-12-11"
+        readOnly={{
+          title: 'Spring 10K',
+          outcome: 'abandoned',
+          id: 'a1',
+          pendingIds: [run.id],
+          archivedOn: '2026-12-10',
+        }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^Tuesday 8 December, .*, recorded$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Monday 7 December, .*, missed$/ })).toBeTruthy();
+  });
+
   it('a past race with a saved result is done', () => {
     render(
       <PlanScreen
@@ -347,6 +369,7 @@ describe('PlanScreen chain', () => {
           title: 'Spring 10K',
           outcome: 'completed',
           id: 'a1',
+          pendingIds: [],
           archivedOn: '2027-01-25',
           goalResult: { distanceM: 10_000, timeS: 2980, date: '2027-01-24' },
         }}
@@ -361,7 +384,7 @@ describe('PlanScreen chain', () => {
         plan={baseOpenEnded}
         date="2027-03-01"
         today="2027-03-01"
-        readOnly={{ title: 'Base plan', outcome: 'completed', id: 'a1', end: '2027-01-05' }}
+        readOnly={{ title: 'Base plan', outcome: 'completed', id: 'a1', pendingIds: [], end: '2027-01-05' }}
       />,
     );
     expect(screen.getByText('14 Dec–5 Jan · Completed')).toBeTruthy();
@@ -373,7 +396,7 @@ describe('PlanScreen chain', () => {
         plan={race}
         date="2026-11-01"
         today="2026-11-01"
-        readOnly={{ title: '10 km race', id: 'next' }}
+        readOnly={{ title: '10 km race', id: 'next', pendingIds: [] }}
       />,
     );
     expect(screen.getByText('23 Nov–24 Jan')).toBeTruthy();
@@ -385,7 +408,7 @@ describe('PlanScreen chain', () => {
         plan={race}
         date="2027-03-01"
         today="2027-03-01"
-        readOnly={{ title: 'Spring 10K', outcome: 'completed', id: 'a1' }}
+        readOnly={{ title: 'Spring 10K', outcome: 'completed', id: 'a1', pendingIds: [] }}
       />,
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Spring 10K');
@@ -440,7 +463,7 @@ describe('PlanScreen in miles', () => {
         plan={customRacePlan()}
         date="2027-01-10"
         today="2027-01-10"
-        readOnly={{ title: 'Next', id: 'next' }}
+        readOnly={{ title: 'Next', id: 'next', pendingIds: [] }}
       />,
     );
     expect(screen.getByRole('link', { name: /^Sun.*9\.3 mi race/ })).toBeTruthy();

@@ -55,6 +55,7 @@ import { defaultDate, findSession, localToday } from './lib/dates';
 import { collectExport, hasOtherData } from './lib/export/collect';
 import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
+import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
@@ -425,6 +426,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
   // are still recorded for Progress, without logging them in the plan
   const {
+    treadmill,
     pendingTreadmill,
     importFailedAt,
     active: importing,
@@ -742,6 +744,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const viewId = viewedId(route);
   const viewedPlan = viewId === undefined ? undefined : viewed(viewId);
   const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
+  // A run after the day a plan was archived belongs to the plan after it, whose ids can be the same
+  const waitingIn = ({ plan: shown, archivedOn }: { plan: Plan; archivedOn?: IsoDate }) =>
+    waitingTreadmill(
+      shown,
+      treadmill.filter((t) => archivedOn === undefined || t.date <= archivedOn),
+    ).map((t) => t.sessionId);
   const notViewed = typeof viewedPlan === 'string' && (
     <div className="workout">
       <p className="body">{viewedPlan}</p>
@@ -826,6 +834,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             readOnly={{
               title: view.title,
               id: viewId,
+              pendingIds: waitingIn(view),
               ...(view.outcome && { outcome: view.outcome }),
               ...(view.end !== undefined && { end: view.end }),
               ...(view.archivedOn !== undefined && { archivedOn: view.archivedOn }),

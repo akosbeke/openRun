@@ -1195,6 +1195,27 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
+  it('a past plan shows its runs that wait for treadmill speeds, not those of the plan after it', () => {
+    storeFixture('baseOpenEnded');
+    archivePlan(readWriteStorage, {
+      id: 'old',
+      plan: fixturePlans.benchmark,
+      history: [],
+      outcome: 'abandoned',
+      archivedAt: new Date(2026, 11, 10, 18).toISOString(),
+    });
+    // Plans give the runs of a day the same id
+    const treadmill = ['2026-12-08', '2026-12-12'].map((date) => ({
+      plannedId: `${date}-run-1`,
+      date,
+    }));
+    localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill }));
+    window.location.hash = '#/past/old';
+    render(<App />);
+    expect(screen.getByRole('link', { name: /^Tuesday 8 December, .*, recorded$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Saturday 12 December, .*, planned$/ })).toBeTruthy();
+  });
+
   it('the row of the next plan opens the recovery read-only', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
