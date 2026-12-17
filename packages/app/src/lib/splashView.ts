@@ -25,7 +25,6 @@ export function dayTarget(): DayTarget | undefined {
 export function splashView(): SplashView | undefined {
   const splash = document.getElementById('splash');
   if (!splash) return undefined;
-  const removed = new AbortController();
   const animations: Animation[] = [];
 
   // Keeps its last frame, until remove() cancels it
@@ -38,6 +37,9 @@ export function splashView(): SplashView | undefined {
     animations.push(animation);
     return animation;
   };
+
+  const setOpacity = (el: Element, opacity: number) =>
+    play(el, { opacity: [opacity, opacity] }, { duration: 0 });
 
   const part = (name: string) => {
     const el = splash.querySelector<SVGElement>(`[data-part="${name}"]`);
@@ -57,26 +59,26 @@ export function splashView(): SplashView | undefined {
     // From what it is now: already dim after laps
     for (const name of ['track', 'straight']) play(part(name), { opacity: DIM }, { duration: 240 });
     const solid = part('solid');
-    play(solid, { opacity: [1, 1] }, { duration: 0 });
+    setOpacity(solid, 1);
     await play(
       solid,
       { strokeDashoffset: ['108', '18.3'] },
       { duration: 600, easing: 'cubic-bezier(0.4, 0, 0.8, 0.8)' },
     ).finished;
     // The round end of the solid line does not fill the track's slanted one
-    play(part('track'), { opacity: [1, 1] }, { duration: 0 });
-    play(solid, { opacity: [0, 0] }, { duration: 0 });
+    setOpacity(part('track'), 1);
+    setOpacity(solid, 0);
   };
 
   const fillStraight = async (colour: string | undefined) => {
-    const straight = part('colour');
-    if (colour !== undefined) straight.style.fill = colour;
-    play(straight, { opacity: [1, 1] }, { duration: 0 });
+    const filled = part('colour');
+    if (colour !== undefined) filled.style.fill = colour;
+    setOpacity(filled, 1);
     // Full after 220 ms, then 40 ms still before the growth. Not with endDelay: when nothing else moves,
     // WebKit never finishes such an animation. The corners are in units of the drawing
     const full = 'inset(0 0% 0 0 round 0 6.1px 6.1px 0)';
     await play(
-      straight,
+      filled,
       {
         clipPath: ['inset(0 100% 0 0 round 0 6.1px 6.1px 0)', full, full],
         offset: [0, 220 / 260, 1],
@@ -134,11 +136,8 @@ export function splashView(): SplashView | undefined {
     async lapEnd() {
       if (state() !== 'laps') return;
       const light = part('light');
-      await new Promise<void>((resolve) =>
-        light.addEventListener('animationiteration', () => resolve(), {
-          once: true,
-          signal: removed.signal,
-        }),
+      await new Promise((resolve) =>
+        light.addEventListener('animationiteration', resolve, { once: true }),
       );
       light.style.animation = 'none';
       light.style.opacity = '0';
@@ -156,7 +155,6 @@ export function splashView(): SplashView | undefined {
       if (canAnimate) await fadeOut(150);
     },
     remove() {
-      removed.abort();
       animations.forEach((animation) => animation.cancel());
       splash.remove();
     },

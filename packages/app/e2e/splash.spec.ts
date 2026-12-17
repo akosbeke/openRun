@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { createRacePlan, isoDaysFromToday, runPanel } from './helpers';
 
 const ENTRY = '**/src/main.tsx';
@@ -12,10 +12,19 @@ const part = (page: Page, name: string) => logo(page).locator(`[data-part="${nam
 const message = (page: Page) => page.locator('#splash-message');
 const tryAgain = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
 
-// Opens a page whose app never loads, with its clock stopped, so only runFor moves its timers
-async function openSlowly(page: Page) {
+async function stopClock(page: Page) {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(1000);
+}
+
+async function openWithoutApp(page: Page) {
+  await page.route(ENTRY, (route) => route.abort());
+  await page.goto('/');
+}
+
+// Opens a page whose app never loads, with its clock stopped, so only runFor moves its timers
+async function openSlowly(page: Page) {
+  await stopClock(page);
   await page.route(ENTRY, () => {});
   // The page does not finish loading without its script
   await page.goto('/', { waitUntil: 'commit' });
@@ -72,8 +81,7 @@ test('the gap in the logo stays open while the light passes it', async ({ page }
 });
 
 test('a start without the app script says that openRun could not start', async ({ page }) => {
-  await page.route(ENTRY, (route) => route.abort());
-  await page.goto('/');
+  await openWithoutApp(page);
   await expect(page.getByRole('status')).toContainText(FAILED);
   await expect(tryAgain(page)).toBeVisible();
   await expect(logo(page)).toBeHidden();
@@ -97,8 +105,7 @@ test('after 10 s a slow start says so and keeps running laps', async ({ page }) 
 });
 
 test('Try again loads the page again', async ({ page }) => {
-  await page.route(ENTRY, (route) => route.abort());
-  await page.goto('/');
+  await openWithoutApp(page);
   await expect(tryAgain(page)).toBeVisible();
   await page.unroute(ENTRY);
   await tryAgain(page).click();
@@ -107,8 +114,7 @@ test('Try again loads the page again', async ({ page }) => {
 });
 
 test('a second error keeps the button and its focus', async ({ page }) => {
-  await page.route(ENTRY, (route) => route.abort());
-  await page.goto('/');
+  await openWithoutApp(page);
   await tryAgain(page).focus();
   await page.evaluate(() => document.body.dispatchEvent(new Event('error')));
   await expect(tryAgain(page)).toBeFocused();
@@ -188,8 +194,7 @@ test('in the app the still logo shows at once and reports that it is drawn', asy
 
 test('a page told to skip the loading screen has none', async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { openrunSkipSplash: true }));
-  await page.route(ENTRY, (route) => route.abort());
-  await page.goto('/');
+  await openWithoutApp(page);
   await expect(page.locator('#root')).toBeAttached();
   await expect(splash(page)).toHaveCount(0);
 });
@@ -204,8 +209,7 @@ interface Seen {
   title: string | undefined;
 }
 
-// Records the loading screen of the next page loads. hold stops a part at the start of its
-// motion
+// Records the loading screen of the next page loads. hold stops a part as it starts to move
 async function recordSplash(
   page: Page,
   { inApp = false, hold }: { inApp?: boolean; hold?: 'solid' | 'block' } = {},
@@ -234,10 +238,8 @@ async function recordSplash(
 
       new MutationObserver((changes) => {
         for (const { type, target, removedNodes } of changes) {
-          if (type === 'attributes') {
-            if (target instanceof HTMLElement && target.id === 'splash')
-              record.states.push(target.dataset['state']);
-          }
+          if (type === 'attributes' && target instanceof HTMLElement && target.id === 'splash')
+            record.states.push(target.dataset['state']);
           for (const node of removedNodes) {
             if (!(node instanceof HTMLElement) || node.id !== 'splash') continue;
             record.fill = node.querySelector<SVGElement>('[data-part="colour"]')?.style.fill ?? '';
@@ -258,6 +260,17 @@ const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: S
 type Rect = Record<'left' | 'top' | 'right' | 'bottom', number>;
 const block = (page: Page) => splash(page).locator('[data-part="block"]');
 
+// Opens Today in the app and stops as the block starts to grow
+async function openHeldGrowth(page: Page) {
+  await createRacePlan(page);
+  await recordSplash(page, { inApp: true, hold: 'block' });
+  await page.reload();
+  await expect(block(page)).toBeAttached();
+}
+
+const resume = (held: Locator) =>
+  held.evaluate((el) => el.getAnimations().forEach((animation) => animation.play()));
+
 async function expectOpen(page: Page) {
   await expect(splash(page)).toHaveCount(0);
   const inApp = await page.evaluate(() =>
@@ -270,8 +283,7 @@ async function expectOpen(page: Page) {
 
 // Opens a page with its clock stopped, so a slow machine is as quick as a fast one
 async function openQuickly(page: Page) {
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(1000);
+  await stopClock(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // Some frames
@@ -286,10 +298,7 @@ test('a quick start in a browser shows no logo', async ({ page }) => {
 });
 
 test("in the app, the final lap grows into the day's panel", async ({ page }) => {
-  await createRacePlan(page);
-  await recordSplash(page, { inApp: true, hold: 'block' });
-  await page.reload();
-  await expect(block(page)).toBeAttached();
+  await openHeldGrowth(page);
 
   const at = (time: number) =>
     block(page).evaluate((el, t) => {
@@ -337,7 +346,7 @@ test("in the app, the final lap grows into the day's panel", async ({ page }) =>
   expect(last.colour).toBe(last.panelColour);
   expect(last.colour).not.toBe('rgba(0, 0, 0, 0)');
 
-  await block(page).evaluate((el) => el.getAnimations().forEach((animation) => animation.play()));
+  await resume(block(page));
   await expectOpen(page);
   await expect(runPanel(page)).toHaveCSS('clip-path', 'none');
   expect((await seen(page)).fill).toBe(last.colour);
@@ -353,7 +362,7 @@ test('a page that opens under the loading screen does so at once', async ({ page
   // As a tapped notification does
   await page.evaluate((hash) => (location.hash = hash), workout);
   await expect(page.locator('.effort-hero')).toBeVisible();
-  await part(page, 'solid').evaluate((el) => el.getAnimations().forEach((a) => a.play()));
+  await resume(part(page, 'solid'));
 
   await expectOpen(page);
   await expect(page).toHaveURL(/#\/workout\//);
@@ -393,10 +402,7 @@ test('a start on setup shows no blank page', async ({ page }) => {
 });
 
 test('a click skips the final lap and presses nothing', async ({ page }) => {
-  await createRacePlan(page);
-  await recordSplash(page, { inApp: true, hold: 'block' });
-  await page.reload();
-  await expect(block(page)).toBeAttached();
+  await openHeldGrowth(page);
   const url = page.url();
   const settings = await page.getByRole('link', { name: 'Settings' }).boundingBox();
   if (!settings) throw new Error('There is no Settings link');
@@ -410,10 +416,7 @@ test('a click skips the final lap and presses nothing', async ({ page }) => {
 });
 
 test('a key skips the final lap and reaches nothing under it', async ({ page }) => {
-  await createRacePlan(page);
-  await recordSplash(page, { inApp: true, hold: 'block' });
-  await page.reload();
-  await expect(block(page)).toBeAttached();
+  await openHeldGrowth(page);
   await page.keyboard.press('Tab');
   await expectOpen(page);
   await expect(page.locator('a:focus, button:focus')).toHaveCount(0);

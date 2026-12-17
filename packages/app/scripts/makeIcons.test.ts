@@ -10,7 +10,6 @@ function pngHeader(path: string) {
   return {
     width: bytes.readUInt32BE(16),
     height: bytes.readUInt32BE(20),
-    bitDepth: bytes[24],
     colourType: bytes[25],
   };
 }

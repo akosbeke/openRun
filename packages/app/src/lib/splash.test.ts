@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 import type { SplashView } from './splash';
 
 type Splash = typeof import('./splash');
@@ -7,7 +8,7 @@ type Splash = typeof import('./splash');
 function fakeView(state: ReturnType<SplashView['state']> = 'still') {
   const calls: string[] = [];
   const resolvers: Record<string, () => void> = {};
-  const gates = (name: string) => resolvers[name]?.();
+  const settle = (name: string) => resolvers[name]?.();
   const wait = (name: string) => {
     calls.push(name);
     return new Promise<void>((resolve) => (resolvers[name] = resolve));
@@ -19,7 +20,7 @@ function fakeView(state: ReturnType<SplashView['state']> = 'still') {
     fade: () => wait('fade'),
     remove: () => void calls.push('remove'),
   };
-  return { view, calls, gates };
+  return { view, calls, settle };
 }
 
 const instantView = (state: ReturnType<SplashView['state']> = 'still') => {
@@ -39,12 +40,30 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const target = () => undefined;
 const setHidden = (hidden: boolean) =>
   Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+const hidePage = () => {
+  setHidden(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+const pressKey = (init: KeyboardEventInit) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  document.body.dispatchEvent(event);
+  return event;
+};
 const reduceMotion = (on: boolean) =>
   vi
     .spyOn(window, 'matchMedia')
     .mockImplementation((query) => ({ matches: on && query.includes('reduce') }) as MediaQueryList);
 
 let ready: ReturnType<typeof vi.fn<() => void>>;
+let error: MockInstance<typeof console.error>;
+
+// Returns what makes the launch screen go
+function coverWithLaunchScreen() {
+  let go!: () => void;
+  const shown = new Promise<void>((resolve) => (go = resolve));
+  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  return go;
+}
 
 async function load(withSplash = true): Promise<Splash> {
   document.body.innerHTML = withSplash ? '<div id="splash"></div>' : '';
@@ -57,6 +76,10 @@ beforeEach(() => {
   reduceMotion(false);
   ready = vi.fn<() => void>();
   window.openrunSplash = { fail: vi.fn(), ready };
+  error = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 it('removes a hidden splash without an animation', async () => {
@@ -75,14 +98,14 @@ it('plays the final lap at once when the logo is still', async () => {
 
 it('lets the running lap end before the final lap', async () => {
   const { endSplash } = await load();
-  const { view, calls, gates } = fakeView('laps');
+  const { view, calls, settle } = fakeView('laps');
   const done = endSplash(view, target);
   await flush();
   expect(calls).toEqual(['lapEnd']);
-  gates('lapEnd');
+  settle('lapEnd');
   await flush();
   expect(calls).toEqual(['lapEnd', 'finalLap']);
-  gates('finalLap');
+  settle('finalLap');
   await done;
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
 });
@@ -92,9 +115,7 @@ it.each([
   ['fade', true, ['fade', 'remove']],
 ])('waits for the launch screen to go before the %s', async (_, reduced, played) => {
   reduceMotion(reduced);
-  let go!: () => void;
-  const shown = new Promise<void>((resolve) => (go = resolve));
-  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  const go = coverWithLaunchScreen();
   const { endSplash } = await load();
   const { view, calls } = instantView('still');
   const done = endSplash(view, target);
@@ -106,7 +127,6 @@ it.each([
 });
 
 it('plays on when it cannot hear about the launch screen', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const shown = Promise.reject(new TypeError('no reply'));
   window.openrunSplash = { fail: vi.fn(), ready, shown };
   const { endSplash } = await load();
@@ -114,23 +134,14 @@ it('plays on when it cannot hear about the launch screen', async () => {
   await endSplash(view, target);
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
   expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
-  error.mockRestore();
 });
 
 it.each([
   ['a click', () => splashEl().click()],
   ['a key', () => void pressKey({ key: 'Tab' })],
-  [
-    'hiding the page',
-    () => {
-      setHidden(true);
-      document.dispatchEvent(new Event('visibilitychange'));
-    },
-  ],
+  ['hiding the page', hidePage],
 ])('ends at once on %s while the launch screen is still up', async (_, skip) => {
-  let go!: () => void;
-  const shown = new Promise<void>((resolve) => (go = resolve));
-  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  const go = coverWithLaunchScreen();
   const { endSplash } = await load();
   const { view, calls } = instantView('still');
   const done = endSplash(view, target);
@@ -171,21 +182,15 @@ it('ends at once on a click while the running lap ends', async () => {
 
 it('ends at once on a click during the final lap', async () => {
   const { endSplash } = await load();
-  const { view, calls, gates } = fakeView('still');
+  const { view, calls, settle } = fakeView('still');
   const done = endSplash(view, target);
   await flush();
-  gates('lapEnd');
+  settle('lapEnd');
   await flush();
   splashEl().click();
   await done;
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
 });
-
-const pressKey = (init: KeyboardEventInit) => {
-  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
-  document.body.dispatchEvent(event);
-  return event;
-};
 
 it('ends at once on a key, which does nothing else', async () => {
   const { endSplash } = await load();
@@ -206,15 +211,15 @@ it.each(['metaKey', 'ctrlKey', 'altKey'])(
   'leaves a key pressed with %s alone',
   async (modifier) => {
     const { endSplash } = await load();
-    const { view, calls, gates } = fakeView('laps');
+    const { view, calls, settle } = fakeView('laps');
     const done = endSplash(view, target);
     await flush();
     expect(pressKey({ key: 'r', [modifier]: true }).defaultPrevented).toBe(false);
     await flush();
     expect(calls).toEqual(['lapEnd']);
-    gates('lapEnd');
+    settle('lapEnd');
     await flush();
-    gates('finalLap');
+    settle('finalLap');
     await done;
   },
 );
@@ -261,34 +266,31 @@ it('ends at once when the page is hidden during the animation', async () => {
   const { view, calls } = fakeView('still');
   const done = endSplash(view, target);
   await flush();
-  setHidden(true);
-  document.dispatchEvent(new Event('visibilitychange'));
+  hidePage();
   await done;
   expect(calls).toEqual(['lapEnd', 'remove']);
 });
 
 it('keeps playing when the page becomes visible again', async () => {
   const { endSplash } = await load();
-  const { view, calls, gates } = fakeView('still');
+  const { view, calls, settle } = fakeView('still');
   const done = endSplash(view, target);
   await flush();
   document.dispatchEvent(new Event('visibilitychange'));
-  gates('lapEnd');
+  settle('lapEnd');
   await flush();
   expect(calls).toEqual(['lapEnd', 'finalLap']);
-  gates('finalLap');
+  settle('finalLap');
   await done;
 });
 
 it('removes the splash when the animation throws', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const { endSplash } = await load();
   const { view, calls } = instantView('still');
   view.finalLap = () => Promise.reject(new TypeError('boom'));
   await endSplash(view, target);
   expect(calls).toEqual(['lapEnd', 'remove']);
   expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
-  error.mockRestore();
 });
 
 it('tells the page it is ready, once, on two calls', async () => {
@@ -308,17 +310,17 @@ it('tells the page it is ready when there is no splash', async () => {
 it('reports it is over only after it is removed', async () => {
   const { endSplash, useSplashOver } = await load();
   const { result } = renderHook(() => useSplashOver());
-  const { view, gates } = fakeView('still');
+  const { view, settle } = fakeView('still');
   expect(result.current).toBe(false);
   let done!: Promise<void>;
   act(() => void (done = endSplash(view, target)));
   await flush();
   expect(result.current).toBe(false);
-  gates('lapEnd');
+  settle('lapEnd');
   await flush();
   expect(result.current).toBe(false);
   await act(async () => {
-    gates('finalLap');
+    settle('finalLap');
     await done;
   });
   expect(result.current).toBe(true);
@@ -330,43 +332,31 @@ it('is over from the start without a splash', async () => {
   expect(result.current).toBe(true);
 });
 
-async function skippedWhileLapEnds(settle: 'resolve' | 'reject') {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const { endSplash } = await load();
-  const { view, calls } = instantView('laps');
-  const finalLap = vi.spyOn(view, 'finalLap');
-  let settleLap!: () => void;
-  view.lapEnd = () =>
-    new Promise<void>((resolve, reject) => {
-      settleLap = settle === 'resolve' ? resolve : () => reject(new Error('cancelled'));
-    });
-  view.remove = () => {
-    calls.push('remove');
-    settleLap();
-  };
-  const done = endSplash(view, target);
-  await flush();
-  splashEl().click();
-  await done;
-  await flush();
-  return { calls, finalLap, error };
-}
-
-it('does not start the final lap when remove ends the running lap', async () => {
-  const { calls, finalLap, error } = await skippedWhileLapEnds('resolve');
-  expect(calls).toEqual(['remove']);
-  expect(finalLap).not.toHaveBeenCalled();
-  expect(error).not.toHaveBeenCalled();
-});
-
-it('does not log the rejection that remove causes in the running lap', async () => {
-  const { finalLap, error } = await skippedWhileLapEnds('reject');
-  expect(finalLap).not.toHaveBeenCalled();
-  expect(error).not.toHaveBeenCalled();
-});
+it.each(['resolves', 'rejects'])(
+  'neither plays on nor logs when remove %s the running lap',
+  async (how) => {
+    const { endSplash } = await load();
+    const { view, calls } = instantView('laps');
+    let settleLap!: () => void;
+    view.lapEnd = () =>
+      new Promise<void>((resolve, reject) => {
+        settleLap = how === 'resolves' ? resolve : () => reject(new Error('cancelled'));
+      });
+    view.remove = () => {
+      calls.push('remove');
+      settleLap();
+    };
+    const done = endSplash(view, target);
+    await flush();
+    splashEl().click();
+    await done;
+    await flush();
+    expect(calls).toEqual(['remove']);
+    expect(error).not.toHaveBeenCalled();
+  },
+);
 
 it('still reports the page over when reading the view throws', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const { endSplash, useSplashOver } = await load();
   const { view, calls } = instantView('still');
   view.state = () => {
@@ -379,7 +369,6 @@ it('still reports the page over when reading the view throws', async () => {
 });
 
 it('still reports the page over when remove throws', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const { endSplash, useSplashOver } = await load();
   const { view } = instantView('hidden');
   view.remove = () => {
@@ -387,5 +376,4 @@ it('still reports the page over when remove throws', async () => {
   };
   await endSplash(view, target).catch(() => {});
   expect(renderHook(() => useSplashOver()).result.current).toBe(true);
-  error.mockRestore();
 });

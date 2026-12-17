@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// Draws the logo's icons from its master drawing (brand/logo.svg) with Playwright's Chromium.
+// Writes brand/logo.svg and the icons from the master drawing in iconSvg(), the PNGs with Playwright's Chromium.
 // Run with Node 24: npm run icons -w @openrun/app
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
@@ -24,7 +24,7 @@ export interface IconOptions {
   size?: number;
 }
 
-// The master drawing on its 100 by 100 grid; keep brand/logo.svg and the spec in step with it
+// The master drawing, on a 100 by 100 grid. index.html has a copy of its paths
 export function iconSvg({
   background,
   track,
@@ -50,7 +50,8 @@ export function iconSvg({
   );
 }
 
-const standard = { background: BACKGROUND, track: WHITE, straight: ORANGE };
+const plain = { track: WHITE, straight: ORANGE };
+const standard = { ...plain, background: BACKGROUND };
 
 async function render(
   page: Page,
@@ -72,8 +73,6 @@ async function main(): Promise<void> {
   const ASSETS = join(APP, 'ios/App/App/Assets.xcassets');
   const ICON_SET = join(ASSETS, 'AppIcon.appiconset');
   const LAUNCH_LOGO = join(ASSETS, 'LaunchLogo.imageset');
-  mkdirSync(join(APP, 'public'), { recursive: true });
-  mkdirSync(join(APP, 'brand'), { recursive: true });
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -82,7 +81,7 @@ async function main(): Promise<void> {
     writeFileSync(join(ICON_SET, 'AppIcon.png'), await opaque(iconSvg(standard), 1024));
     writeFileSync(
       join(ICON_SET, 'AppIcon-dark.png'),
-      await render(page, iconSvg({ track: WHITE, straight: ORANGE }), 1024, true),
+      await render(page, iconSvg(plain), 1024, true),
     );
     writeFileSync(
       join(ICON_SET, 'AppIcon-tinted.png'),
@@ -98,7 +97,7 @@ async function main(): Promise<void> {
       ['LaunchLogo-dark.svg', WHITE],
     ] as const)
       writeFileSync(join(LAUNCH_LOGO, name), iconSvg({ track: ink, straight: ink, size: 200 }));
-    writeFileSync(join(APP, 'brand/logo.svg'), iconSvg({ track: '#FFFFFF', straight: '#EC8350' }));
+    writeFileSync(join(APP, 'brand/logo.svg'), iconSvg(plain));
   } finally {
     await browser.close();
   }
