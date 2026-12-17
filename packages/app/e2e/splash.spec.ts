@@ -51,6 +51,25 @@ test('the logo is 200 px wide and in the middle of the screen', async ({ page })
   expect(await logo(page).boundingBox()).toEqual({ x: 95, y: 322, width: 200, height: 200 });
 });
 
+test('the gap in the logo stays open while the light passes it', async ({ page }) => {
+  await openSlowly(page);
+  await page.clock.runFor(500);
+  await part(page, 'light').evaluate((light) => {
+    for (const lap of light.getAnimations()) {
+      lap.pause();
+      lap.currentTime = 600;
+    }
+  });
+  const pixel = (x: number, y: number) =>
+    page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: 'css' });
+  const background = await pixel(10, 10);
+  // The middle of the gap, then the track and the straight beside it, under the light
+  expect((await pixel(209, 387)).equals(background)).toBe(true);
+  const ink = await pixel(195, 387);
+  expect(ink.equals(background)).toBe(false);
+  expect((await pixel(220, 387)).equals(ink)).toBe(true);
+});
+
 test('a start without the app script says that openRun could not start', async ({ page }) => {
   await page.route(ENTRY, (route) => route.abort());
   await page.goto('/');
@@ -128,7 +147,8 @@ test('once the app is ready, neither time nor an error brings a message', async 
   await openSlowly(page);
   await page.evaluate(() => {
     window.openrunSplash?.ready();
-    window.dispatchEvent(new ErrorEvent('error'));
+    // As from a script that does not load: it does not bubble
+    document.body.dispatchEvent(new Event('error'));
   });
   await page.clock.runFor(10_000);
   await expect(message(page)).toBeEmpty();
