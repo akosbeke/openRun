@@ -250,7 +250,7 @@ export function RunRoute(props: RunRouteProps) {
   const { run, ...rest } = deleting ?? props;
   const track = useRunTrack(run);
   const onDelete = async () => {
-    setDeleting(props);
+    setDeleting((d) => d ?? props);
     const deleted = await props.onDelete();
     if (!deleted) setDeleting(undefined);
     return deleted;

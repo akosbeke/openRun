@@ -466,6 +466,16 @@ describe('RunRoute', () => {
     expect(screen.queryByText(GONE)).toBeNull();
   });
 
+  it('keeps the run shown when a second delete is confirmed after the run is gone', async () => {
+    const { confirmDelete, finish, runGoes } = open(linkedPlan());
+    confirmDelete();
+    runGoes();
+    confirmDelete();
+    expect(title()).toBe('Tempo 2-1-1');
+    await finish(true);
+    expect(screen.queryByText(GONE)).toBeNull();
+  });
+
   it('says a run that goes away by itself is no longer here', () => {
     const { runGoes } = open();
     runGoes();

@@ -171,6 +171,7 @@
 /* The volume of a period: stepper, figures and a bar per day, week, month or year */
 
 .volume-stepper {
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;

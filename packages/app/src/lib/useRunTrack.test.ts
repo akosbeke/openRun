@@ -109,4 +109,31 @@ describe('useRunTrack', () => {
     const again = renderHook(() => useRunTrack(first));
     await waitFor(() => expect(again.result.current).toEqual({ kind: 'unreadable' }));
   });
+
+  it('starts loading again when the track read last was found unreadable since', async () => {
+    tracks.read.mockResolvedValueOnce(JSON.stringify(tempo.track));
+    const { result, unmount } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current.kind).toBe('ready'));
+    unmount();
+    tracks.read.mockResolvedValueOnce(undefined);
+    const gone = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(gone.result.current).toEqual({ kind: 'unreadable' }));
+    gone.unmount();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(first)).result.current).toEqual({ kind: 'loading' });
+  });
+
+  it('starts loading again when the read of the track read last failed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    tracks.read.mockResolvedValueOnce(JSON.stringify(tempo.track));
+    const { result, unmount } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current.kind).toBe('ready'));
+    unmount();
+    tracks.read.mockRejectedValueOnce(new Error('disk'));
+    const failed = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(failed.result.current).toEqual({ kind: 'unreadable' }));
+    failed.unmount();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(first)).result.current).toEqual({ kind: 'loading' });
+  });
 });

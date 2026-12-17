@@ -72,6 +72,19 @@ describe('Zones', () => {
     expect(input.value).toBe('149');
   });
 
+  it('puts the error of a birth date under its field', () => {
+    show({}, { health: null });
+    const field = screen.getByLabelText('Birth date');
+    fireEvent.change(field, { target: { value: '2026-01-01' } });
+    expect(field.closest('label')?.nextElementSibling).toBe(screen.getByRole('alert'));
+  });
+
+  it('puts the failed save of a zone limit under the zones', () => {
+    show({}, { onSave: vi.fn(() => false) });
+    commit(limitInput(2), '150');
+    expect(screen.getByRole('table').nextElementSibling).toBe(screen.getByRole('alert'));
+  });
+
   it('puts the error of a typed max under its field', () => {
     show({}, { health: null });
     const field = screen.getByLabelText('Max heart rate');
