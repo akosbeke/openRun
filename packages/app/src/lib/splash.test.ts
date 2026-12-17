@@ -87,6 +87,62 @@ it('lets the running lap end before the final lap', async () => {
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
 });
 
+it.each([
+  ['final lap', false, ['lapEnd', 'finalLap', 'remove']],
+  ['fade', true, ['fade', 'remove']],
+])('waits for the launch screen to go before the %s', async (_, reduced, played) => {
+  reduceMotion(reduced);
+  let go!: () => void;
+  const shown = new Promise<void>((resolve) => (go = resolve));
+  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  const { endSplash } = await load();
+  const { view, calls } = instantView('still');
+  const done = endSplash(view, target);
+  await flush();
+  expect(calls).toEqual([]);
+  go();
+  await done;
+  expect(calls).toEqual(played);
+});
+
+it('plays on when it cannot hear about the launch screen', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const shown = Promise.reject(new TypeError('no reply'));
+  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  const { endSplash } = await load();
+  const { view, calls } = instantView('still');
+  await endSplash(view, target);
+  expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
+  expect(error).toHaveBeenCalledWith(expect.stringContaining('TypeError'));
+  error.mockRestore();
+});
+
+it.each([
+  ['a click', () => splashEl().click()],
+  ['a key', () => void pressKey({ key: 'Tab' })],
+  [
+    'hiding the page',
+    () => {
+      setHidden(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+  ],
+])('ends at once on %s while the launch screen is still up', async (_, skip) => {
+  let go!: () => void;
+  const shown = new Promise<void>((resolve) => (go = resolve));
+  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  const { endSplash } = await load();
+  const { view, calls } = instantView('still');
+  const done = endSplash(view, target);
+  await flush();
+  skip();
+  await done;
+  expect(calls).toEqual(['remove']);
+  go();
+  await flush();
+  expect(calls).toEqual(['remove']);
+});
+
 it('fades with Reduce Motion', async () => {
   reduceMotion(true);
   const { endSplash } = await load();

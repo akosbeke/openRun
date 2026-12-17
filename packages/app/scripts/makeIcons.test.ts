@@ -66,3 +66,15 @@ it('makes the touch icon 180 by 180 without transparency', () => {
 it('names every file of the icon set that exists, and only those', () => {
   expect(contentsFilenames().sort()).toEqual(pngFilesInSet().sort());
 });
+
+it.each([
+  ['LaunchLogo.svg', '#141416'],
+  ['LaunchLogo-dark.svg', '#FFFFFF'],
+])('%s is the logo in one colour, 200 wide', (name, ink) => {
+  const svg = readFileSync(
+    `${appDir}ios/App/App/Assets.xcassets/LaunchLogo.imageset/${name}`,
+    'utf8',
+  );
+  expect(svg).toBe(iconSvg({ track: ink, straight: ink, size: 200 }));
+  expect(svg).toContain('width="200" height="200"');
+});

@@ -72,16 +72,17 @@ export function splashView(): SplashView | undefined {
     const straight = part('colour');
     if (colour !== undefined) straight.style.fill = colour;
     play(straight, { opacity: [1, 1] }, { duration: 0 });
-    // Ends 40 ms before the growth. The corners are in units of the drawing
+    // Full after 220 ms, then 40 ms still before the growth. Not with endDelay: when nothing else moves,
+    // WebKit never finishes such an animation. The corners are in units of the drawing
+    const full = 'inset(0 0% 0 0 round 0 6.1px 6.1px 0)';
     await play(
       straight,
       {
-        clipPath: [
-          'inset(0 100% 0 0 round 0 6.1px 6.1px 0)',
-          'inset(0 0% 0 0 round 0 6.1px 6.1px 0)',
-        ],
+        clipPath: ['inset(0 100% 0 0 round 0 6.1px 6.1px 0)', full, full],
+        offset: [0, 220 / 260, 1],
+        easing: ['cubic-bezier(0.2, 0.5, 0.4, 1)', 'linear'],
       },
-      { duration: 220, endDelay: 40, easing: 'cubic-bezier(0.2, 0.5, 0.4, 1)' },
+      { duration: 260 },
     ).finished;
   };
 

@@ -167,7 +167,10 @@ test('once the app is ready, neither time nor an error brings a message', async 
 test('in the app the still logo shows at once and reports that it is drawn', async ({ page }) => {
   await page.addInitScript(() => {
     const posted: unknown[] = [];
-    const postMessage = (body: unknown) => posted.push(body);
+    const postMessage = (body: unknown) => {
+      posted.push(body);
+      return Promise.resolve('gone');
+    };
     Object.assign(window, { posted, webkit: { messageHandlers: { splash: { postMessage } } } });
   });
   const posted = () => page.evaluate(() => (window as unknown as { posted: unknown[] }).posted);
@@ -178,6 +181,7 @@ test('in the app the still logo shows at once and reports that it is drawn', asy
   // Some frames of the stopped clock
   await page.clock.runFor(50);
   expect(await posted()).toEqual(['drawn']);
+  expect(await page.evaluate(() => window.openrunSplash?.shown)).toBe('gone');
   await page.clock.runFor(450);
   await expect(splash(page)).toHaveAttribute('data-state', 'laps');
 });
@@ -373,7 +377,7 @@ test('on a rest day nothing grows', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: /rest/i })).toBeVisible();
   await expectOpen(page);
   const { moved, fill } = await seen(page);
-  expect(moved).toContain('colour 220');
+  expect(moved).toContain('colour 260');
   expect(moved.at(-1)).toBe('splash 360');
   expect(moved.join()).not.toContain('block');
   expect(fill).toBe('');

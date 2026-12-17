@@ -4,8 +4,9 @@ import XCTest
 // each test method. Keep to one launchFresh() per test.
 enum OpenRunApp {
     // The region decides the unit setup starts in, and the tests expect km whatever the simulator's region.
-    static func arguments(locale: String = "en_IE") -> [String] {
-        ["-AppleLocale", locale]
+    // The tests tap right after the launch, and a tap would only end the loading screen.
+    static func arguments(locale: String = "en_IE", skipSplash: Bool = true) -> [String] {
+        ["-AppleLocale", locale, "-skipSplash", skipSplash ? "YES" : "NO"]
     }
 
     // Relaunching the returned app keeps its arguments.

@@ -187,16 +187,17 @@
         };
         // Capturing, as the error of a script that does not load does not bubble
         addEventListener('error', fail, true);
-        window.openrunSplash = { fail, ready };
 
-        // Only the iOS app has this handler. Its launch screen goes once the logo is drawn
+        // Only the iOS app has this handler. Its launch screen goes once the logo is drawn, then it replies
         const launchScreen = window.webkit?.messageHandlers?.splash;
+        let shown;
         if (launchScreen) {
           splash.dataset.state = 'still';
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => launchScreen.postMessage('drawn')),
-          );
+          shown = new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ).then(() => launchScreen.postMessage('drawn'));
         }
+        window.openrunSplash = { fail, ready, shown };
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

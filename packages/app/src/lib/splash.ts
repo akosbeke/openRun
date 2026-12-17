@@ -58,6 +58,8 @@ export async function endSplash(
       document.addEventListener('keydown', onKey, { capture: true });
       document.addEventListener('visibilitychange', onVisibility);
       const animate = async () => {
+        await window.openrunSplash?.shown?.catch(logError);
+        if (ended) return;
         if (reduceMotion) return view.fade();
         await view.lapEnd();
         if (!ended) await view.finalLap(target);
