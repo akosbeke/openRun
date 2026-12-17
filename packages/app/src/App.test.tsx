@@ -2675,7 +2675,8 @@ describe('fitness log', () => {
   const openPlan = () => open(() => tabBar().getByRole('link', { name: 'Plan' }), 'Plan');
   const openActivity = () =>
     open(() => tabBar().getByRole('link', { name: 'Activity' }), 'Activity');
-  const openFitness = () => open(() => screen.getByRole('link', { name: 'Fitness' }), 'Fitness');
+  const openFitness = () =>
+    open(() => screen.getByRole('link', { name: 'If you raced today' }), 'Fitness');
 
   it('seeds the fitness log on first load', async () => {
     storeFixture('benchmark');

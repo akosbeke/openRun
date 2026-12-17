@@ -17,7 +17,7 @@ final class HistoryTests: XCTestCase {
         screenshot("history-old-run")
         backToActivity(app)
 
-        let allRecords = web.links["All records"]
+        let allRecords = web.links["Records"]
         XCTAssertTrue(allRecords.waitForExistence(timeout: 20), "The All records link did not appear")
         allRecords.tap()
 

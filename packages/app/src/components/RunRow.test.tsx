@@ -1,0 +1,59 @@
+import { render, screen } from '@testing-library/react';
+import { summarize } from '@openrun/engine';
+import type { RunRecord, RunSummary } from '@openrun/engine';
+import runFixture from '../test/fixtures/run.json';
+import { expectNoKm, renderInMiles } from '../test/miles';
+import { RunRow } from './RunRow';
+
+const planned = summarize(runFixture as RunRecord);
+const unplanned: RunSummary = { ...structuredClone(planned) };
+delete (unplanned as { planned?: unknown }).planned;
+
+const show = (run: RunSummary) =>
+  render(
+    <ul>
+      <RunRow run={run} date="2026-12-13" />
+    </ul>,
+  );
+
+describe('RunRow', () => {
+  it('is one link to the run with shape, name, date, distance, time and pace', () => {
+    show(planned);
+    const link = screen.getByRole('link');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(link.getAttribute('href')).toBe('#/run/run-2026-12-10-tempo?date=2026-12-13');
+    expect(link.querySelector('[role="img"]')).not.toBeNull();
+    expect(screen.getByText(planned.planned?.sessionName ?? '')).toBeTruthy();
+    expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
+    expect(screen.getByText('5.00 km')).toBeTruthy();
+    expect(screen.getByText('27:30 · 5:30 /km')).toBeTruthy();
+  });
+
+  it('names a run without a session "Run" and draws a neutral shape', () => {
+    show(unplanned);
+    expect(screen.getByText('Run')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+  });
+
+  it('names the app of a run from another app', () => {
+    show({ ...unplanned, source: { bundleId: 'com.runna.app', app: 'Runna' } });
+    expect(screen.getByText('Thu 10 Dec · Runna')).toBeTruthy();
+  });
+
+  it('shows a dash for the pace of a run without distance', () => {
+    show({ ...unplanned, distanceM: 0 });
+    expect(screen.getByText('27:30 · –')).toBeTruthy();
+    expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+  });
+
+  it('shows distance and pace in miles', () => {
+    renderInMiles(
+      <ul>
+        <RunRow run={planned} date="2026-12-13" />
+      </ul>,
+    );
+    expect(screen.getByText('3.11 mi')).toBeTruthy();
+    expect(screen.getByText('27:30 · 8:51 /mi')).toBeTruthy();
+    expectNoKm();
+  });
+});

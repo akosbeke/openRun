@@ -4,18 +4,19 @@ import type { FitnessEntry, IsoDate } from '@openrun/engine';
 import { formatRaceTime } from '../lib/format';
 import { tenKChange, trendLabel, trendPath, trendPoints } from '../lib/fitnessTrend';
 import { toHash } from '../lib/route';
+import { Figures } from './ui/Figures';
+import { Panel } from './ui/Panel';
 
 const LABELS = ['5K', '10K', 'Half', 'Marathon'] as const;
 
 export const RaceEstimates: FC<{ entry: FitnessEntry }> = ({ entry }) => (
-  <dl className="fitness-times">
-    {raceEstimates(entry.vdot).map((e, i) => (
-      <div key={e.distanceM} className="fitness-time">
-        <dt className="fitness-time-label">{LABELS[i]}</dt>
-        <dd className="fitness-time-value">{formatRaceTime(e.timeS)}</dd>
-      </div>
-    ))}
-  </dl>
+  <Figures
+    columns={2}
+    figures={raceEstimates(entry.vdot).map((e, i) => ({
+      label: LABELS[i],
+      value: formatRaceTime(e.timeS),
+    }))}
+  />
 );
 
 const WIDTH = 94;
@@ -25,7 +26,7 @@ function Sparkline({ log, today }: { log: readonly FitnessEntry[]; today: IsoDat
   const points = trendPoints(log, today, WIDTH, HEIGHT);
   return (
     <svg
-      className="fitness-spark"
+      className="trend-spark"
       width="96"
       height="28"
       viewBox="0 0 96 28"
@@ -51,18 +52,16 @@ export const FitnessSummary: FC<{
   if (!last) return null;
   const change = tenKChange(log);
   return (
-    <section className="fitness-summary">
-      <div className="fitness-head">
-        <h2 className="fitness-heading">If you raced today</h2>
-        <a className="fitness-link" href={toHash({ name: 'fitness' }, date)}>
-          Fitness
-        </a>
-      </div>
+    <Panel
+      title="If you raced today"
+      label="If you raced today"
+      href={toHash({ name: 'fitness' }, date)}
+    >
       <RaceEstimates entry={last} />
-      <div className="fitness-trend">
+      <div className="trend">
         <Sparkline log={log} today={today} />
-        {change && <span className="fitness-note">{change}</span>}
+        {change && <span className="trend-change">{change}</span>}
       </div>
-    </section>
+    </Panel>
   );
 };

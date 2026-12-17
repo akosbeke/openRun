@@ -62,18 +62,14 @@ export function WorkoutShape({
   }
 
   if (bars === 'unplanned') {
-    const barHeight = (height * 2) / 5;
     return (
-      <svg {...common} aria-label="No effort shape">
-        <rect
-          x={0}
-          y={height - barHeight}
-          width={WIDTH}
-          height={barHeight}
-          fill="var(--ink-3)"
-          opacity={0.5}
-        />
-      </svg>
+      <div
+        className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}
+        role="img"
+        aria-label="No effort shape"
+      >
+        <span style={{ height: (height * 2) / 5, background: 'var(--ink-2)', opacity: 0.5 }} />
+      </div>
     );
   }
 

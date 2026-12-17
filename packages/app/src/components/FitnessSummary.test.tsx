@@ -20,7 +20,7 @@ describe('FitnessSummary', () => {
         today="2026-12-15"
       />,
     );
-    expect(screen.getByRole('heading', { name: 'If you raced today' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'If you raced today' })).toBeTruthy();
     for (const [label, time] of [
       ['5K', '25:04'],
       ['10K', '52:01'],
@@ -34,9 +34,10 @@ describe('FitnessSummary', () => {
   it('says how much the 10K estimate changed and links to the Fitness page', () => {
     render(<FitnessSummary log={log} date="2026-12-15" today="2026-12-15" />);
     expect(screen.getByText(/10K .* faster since 22 Sep/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Fitness' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'If you raced today' }).getAttribute('href')).toBe(
       '#/fitness?date=2026-12-15',
     );
+    expect(screen.queryByRole('link', { name: 'Fitness' })).toBeNull();
   });
 
   it('names each step of the trend for screen readers', () => {
@@ -46,6 +47,26 @@ describe('FitnessSummary', () => {
         name: 'Estimated 10K: 55:00 on 22 Sep, 52:51 on 14 Nov, 52:01 on 1 Dec',
       }),
     ).toBeTruthy();
+  });
+
+  it('puts the trend and the change under the four figures', () => {
+    render(<FitnessSummary log={log} date="2026-12-15" today="2026-12-15" />);
+    const region = screen.getByRole('region', { name: 'If you raced today' });
+    expect([...region.querySelectorAll('.figure-label')].map((l) => l.textContent)).toEqual([
+      '5K',
+      '10K',
+      'Half',
+      'Marathon',
+    ]);
+    const marathon = screen.getByText('Marathon');
+    expect(marathon.compareDocumentPosition(within(region).getByRole('img'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      within(region)
+        .getByText(/10K .* faster since 22 Sep/)
+        .compareDocumentPosition(marathon),
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
   });
 
   it('renders nothing for an empty log', () => {

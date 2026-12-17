@@ -86,7 +86,7 @@ test.describe('Progress', () => {
     await expect(page.getByRole('button', { name: 'Previous period' })).toHaveCount(0);
     await expect(stat('Distance')).toHaveText('Distance 23.0 km');
 
-    await page.getByRole('link', { name: 'All records' }).click();
+    await page.getByRole('link', { name: 'Records', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
     await expect(tabs).toBeHidden();
     await page.getByRole('main').getByRole('link', { name: 'Activity' }).click();

@@ -23,10 +23,11 @@ test.describe('fitness', () => {
 
     const tabs = page.getByRole('navigation', { name: 'Main' });
     await tabs.getByRole('link', { name: 'Activity' }).click();
-    await expect(page.getByRole('heading', { name: 'If you raced today' })).toBeVisible();
-    await expect(page.locator('.fitness-time', { hasText: '10K' })).toContainText('48:30');
+    const race = page.getByRole('region', { name: 'If you raced today' });
+    await expect(race).toBeVisible();
+    await expect(race.locator('.figure', { hasText: '10K' })).toContainText('48:30');
 
-    await page.getByRole('link', { name: 'Fitness', exact: true }).click();
+    await race.getByRole('link', { name: 'If you raced today' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Fitness' })).toBeVisible();
     await expect(page.getByRole('img', { name: /^Estimated 10K/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Update race time: 10 km in 48:30/ })).toBeVisible();

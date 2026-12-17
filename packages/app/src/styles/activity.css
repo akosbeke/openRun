@@ -10,6 +10,164 @@
   gap: 18px;
 }
 
+/* Text in a panel */
+
+.activity-text {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.activity-text + .button {
+  margin-top: 14px;
+}
+
+.activity-note {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.panel-title + .figures {
+  margin-top: 6px;
+}
+
+.activity .table td + td {
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+/* The Health card while it reads: a count, a bar and a note */
+
+.reading-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.reading-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.reading-count {
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.reading-bar {
+  height: 6px;
+  margin: 14px 0 12px;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 3px;
+}
+
+.reading-fill {
+  height: 100%;
+  background: var(--ink);
+}
+
+.reading-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+/* The trend of the 10K estimate under the race times */
+
+.trend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: 16px;
+}
+
+.trend-spark {
+  flex: none;
+}
+
+.trend-spark path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.trend-spark circle {
+  fill: var(--ink);
+}
+
+.trend-change {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+/* A run: its shape, name and date, then distance, time and pace */
+
+.past-run-list {
+  margin-bottom: -14px;
+  padding: 0;
+  list-style: none;
+}
+
+.past-run-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.past-run-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.past-run-main,
+.past-run-stats {
+  display: flex;
+  flex-direction: column;
+}
+
+.past-run-stats {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.past-run-name,
+.past-run-distance {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.past-run-name {
+  overflow-wrap: anywhere;
+}
+
+.past-run-distance,
+.past-run-pace {
+  white-space: nowrap;
+}
+
+.past-run-date,
+.past-run-pace {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.past-run-date {
+  overflow-wrap: anywhere;
+}
+
 /* The volume of a period: stepper, figures and a bar per day, week, month or year */
 
 .volume-stepper {
