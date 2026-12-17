@@ -31,7 +31,10 @@ export function ZoneBar({ seconds }: { seconds: Seconds }) {
       <ul className="zone-list">
         {seconds.map((s, i) => (
           <li key={i}>
-            <span className="zone-name">Z{i + 1}</span>
+            <span className="zone-name">
+              <span aria-hidden="true">Z{i + 1}</span>
+              <span className="visually-hidden">Zone {i + 1}</span>
+            </span>
             <span>{formatRaceTime(s)}</span>
             <span className="zone-percent">{percent[i]}%</span>
           </li>

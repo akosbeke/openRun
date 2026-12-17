@@ -264,7 +264,7 @@ describe('RunScreen', () => {
     expect(items).toHaveLength(5);
     seconds.forEach((s, i) => {
       const mm = `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
-      expect(items[i]).toBe(`Z${i + 1}${mm}${Math.round((s / total) * 100)}%`);
+      expect(items[i]).toBe(`Z${i + 1}Zone ${i + 1}${mm}${Math.round((s / total) * 100)}%`);
     });
     // The list says what the bar shows
     expect(zones.querySelector('.zone-bar')).toBeTruthy();

@@ -42,7 +42,7 @@ test.describe('Activity', () => {
 
     const zones = page.getByRole('region', { name: 'Heart rate zones' }).getByRole('listitem');
     await expect(zones).toHaveText(
-      [1, 2, 3, 4, 5].map((n) => new RegExp(`^Z${n}\\d+:\\d\\d\\d+%$`)),
+      [1, 2, 3, 4, 5].map((n) => new RegExp(`^Z${n}Zone ${n}\\d+:\\d\\d\\d+%$`)),
     );
     await expect(page.getByRole('link', { name: 'Edit zones' })).toBeVisible();
 

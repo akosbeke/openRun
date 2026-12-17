@@ -47,7 +47,7 @@ final class RunScreenTests: XCTestCase {
         app.buttons["Done"].tap()
         web.links["Back to Run"].firstMatch.tap()
 
-        let zones = web.staticTexts["Z1"]
+        let zones = web.staticTexts["Zone 1"]
         XCTAssertTrue(zones.waitForExistence(timeout: 10), "The time in zones is missing")
         app.swipeUp()
         screenshot("run-outdoor-zones")
