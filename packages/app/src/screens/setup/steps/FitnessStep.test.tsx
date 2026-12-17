@@ -46,7 +46,7 @@ describe('FitnessStep', () => {
     press('5K');
     type('Date', '2026-11-14');
     type('Time', '52');
-    expect(screen.getByText('Write the time as 52:00 or 1:45:30.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Write the time as 52:00 or 1:45:30.');
     expect(draft().fitness?.result).toBeUndefined();
     type('Time', '25:10');
     expect(screen.queryByText('Write the time as 52:00 or 1:45:30.')).toBeNull();
@@ -58,7 +58,7 @@ describe('FitnessStep', () => {
     press('10K');
     type('Time', '52:00');
     type('Date', '2999-01-01');
-    expect(screen.getByText('That date is in the future.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('That date is in the future.');
     expect(draft().fitness?.result).toBeUndefined();
     expect(input('Date').max).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });

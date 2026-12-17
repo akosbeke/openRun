@@ -78,7 +78,7 @@ describe('RaceStep', () => {
       race: { date: '2027-03-06', distance: '10k', elevation: 'flat' },
     });
     type('Goal time (optional)', 'fast');
-    expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Write the time as 22:30 or 1:05:00.');
     expect(isDisabled(continueButton())).toBe(true);
     type('Goal time (optional)', '50:00');
     expect(screen.queryByText('Write the time as 22:30 or 1:05:00.')).toBeNull();

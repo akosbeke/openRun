@@ -62,7 +62,7 @@ describe('GoalTimeSheet', () => {
     show();
     type('fast');
     expect(submit().disabled).toBe(true);
-    expect(screen.getByText('Write the time as 22:30 or 1:05:00.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Write the time as 22:30 or 1:05:00.');
   });
 
   it('gives the pace range per mile in miles', () => {

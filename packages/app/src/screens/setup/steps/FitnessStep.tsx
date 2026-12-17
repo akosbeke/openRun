@@ -90,8 +90,16 @@ export const ResultFields: FC<{
           />
         </label>
       </div>
-      {time.trim() !== '' && timeS === null && <p className="setup-hint">{TIME_HINT}</p>}
-      {future && <p className="setup-hint">{FUTURE_HINT}</p>}
+      {time.trim() !== '' && timeS === null && (
+        <p role="status" className="setup-hint">
+          {TIME_HINT}
+        </p>
+      )}
+      {future && (
+        <p role="status" className="setup-hint">
+          {FUTURE_HINT}
+        </p>
+      )}
     </>
   );
 };

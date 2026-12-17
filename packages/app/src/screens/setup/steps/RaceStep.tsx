@@ -135,7 +135,9 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           Your target for race day. Paces don't change.
         </span>
         {race.goalTimeS === null && (
-          <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+          <span role="status" className="setup-hint">
+            Write the time as 22:30 or 1:05:00.
+          </span>
         )}
       </div>
     </div>
