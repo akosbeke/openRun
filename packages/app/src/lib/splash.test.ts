@@ -125,6 +125,44 @@ it('ends at once on a click during the final lap', async () => {
   expect(calls).toEqual(['lapEnd', 'finalLap', 'remove']);
 });
 
+const pressKey = (init: KeyboardEventInit) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  document.body.dispatchEvent(event);
+  return event;
+};
+
+it('ends at once on a key, which does nothing else', async () => {
+  const { endSplash } = await load();
+  const { view, calls } = fakeView('laps');
+  const done = endSplash(view, target);
+  await flush();
+  // A page that keeps its keys to itself
+  const stop = (e: Event) => e.stopPropagation();
+  document.body.addEventListener('keydown', stop);
+  const event = pressKey({ key: 'Tab' });
+  document.body.removeEventListener('keydown', stop);
+  await done;
+  expect(event.defaultPrevented).toBe(true);
+  expect(calls).toEqual(['lapEnd', 'remove']);
+});
+
+it.each(['metaKey', 'ctrlKey', 'altKey'])(
+  'leaves a key pressed with %s alone',
+  async (modifier) => {
+    const { endSplash } = await load();
+    const { view, calls, gates } = fakeView('laps');
+    const done = endSplash(view, target);
+    await flush();
+    expect(pressKey({ key: 'r', [modifier]: true }).defaultPrevented).toBe(false);
+    await flush();
+    expect(calls).toEqual(['lapEnd']);
+    gates('lapEnd');
+    await flush();
+    gates('finalLap');
+    await done;
+  },
+);
+
 it('ignores a click from before the app was ready', async () => {
   const { endSplash } = await load();
   splashEl().click();
@@ -138,18 +176,20 @@ it('stops listening once it is over', async () => {
   const splash = splashEl();
   const addClick = vi.spyOn(splash, 'addEventListener');
   const removeClick = vi.spyOn(splash, 'removeEventListener');
-  const addVisibility = vi.spyOn(document, 'addEventListener');
-  const removeVisibility = vi.spyOn(document, 'removeEventListener');
+  const addToDocument = vi.spyOn(document, 'addEventListener');
+  const removeFromDocument = vi.spyOn(document, 'removeEventListener');
   await endSplash(instantView().view, target);
   const added = (spy: typeof addClick, type: string) =>
     spy.mock.calls.find(([name]) => name === type)?.[1];
   expect(added(addClick, 'click')).toBeDefined();
   expect(removeClick).toHaveBeenCalledWith('click', added(addClick, 'click'));
-  expect(added(addVisibility, 'visibilitychange')).toBeDefined();
-  expect(removeVisibility).toHaveBeenCalledWith(
-    'visibilitychange',
-    added(addVisibility, 'visibilitychange'),
-  );
+  const onVisibility = added(addToDocument, 'visibilitychange');
+  expect(onVisibility).toBeDefined();
+  expect(removeFromDocument).toHaveBeenCalledWith('visibilitychange', onVisibility);
+  const onKey = added(addToDocument, 'keydown');
+  expect(onKey).toBeDefined();
+  expect(removeFromDocument).toHaveBeenCalledWith('keydown', onKey, { capture: true });
+  expect(pressKey({ key: 'Tab' }).defaultPrevented).toBe(false);
 });
 
 it('ends at once when the page is hidden before the animation', async () => {

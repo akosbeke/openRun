@@ -194,16 +194,21 @@ interface Seen {
   states: (string | undefined)[];
   // The parts of #splash that moved, with the duration
   moved: string[];
+  transitions: number;
   // As #splash went: the fill of the straight and the title of the page
   fill: string;
   title: string | undefined;
 }
 
-// Records the loading screen of the next page loads. hold stops the growing block at its start
-async function recordSplash(page: Page, { inApp = false, hold = false } = {}) {
+// Records the loading screen of the next page loads. hold stops a part at the start of its
+// motion
+async function recordSplash(
+  page: Page,
+  { inApp = false, hold }: { inApp?: boolean; hold?: 'solid' | 'block' } = {},
+) {
   await page.addInitScript(
     ([app, stop]) => {
-      const record: Seen = { states: [], moved: [], fill: '', title: undefined };
+      const record: Seen = { states: [], moved: [], transitions: 0, fill: '', title: undefined };
       Object.assign(window, { seen: record });
       if (app)
         Object.assign(window, { webkit: { messageHandlers: { splash: { postMessage() {} } } } });
@@ -214,8 +219,13 @@ async function recordSplash(page: Page, { inApp = false, hold = false } = {}) {
         const name = this.id || this.getAttribute('data-part');
         if (this.closest('#splash'))
           record.moved.push(`${name} ${animation.effect?.getTiming().duration}`);
-        if (stop && name === 'block') animation.pause();
+        if (name === stop) animation.pause();
         return animation;
+      };
+      const startViewTransition = document.startViewTransition;
+      document.startViewTransition = function (update) {
+        record.transitions++;
+        return startViewTransition.call(this, update);
       };
 
       new MutationObserver((changes) => {
@@ -273,7 +283,7 @@ test('a quick start in a browser shows no logo', async ({ page }) => {
 
 test("in the app, the final lap grows into the day's panel", async ({ page }) => {
   await createRacePlan(page);
-  await recordSplash(page, { inApp: true, hold: true });
+  await recordSplash(page, { inApp: true, hold: 'block' });
   await page.reload();
   await expect(block(page)).toBeAttached();
 
@@ -329,6 +339,28 @@ test("in the app, the final lap grows into the day's panel", async ({ page }) =>
   expect((await seen(page)).fill).toBe(last.colour);
 });
 
+test('a page that opens under the loading screen does so at once', async ({ page }) => {
+  await createRacePlan(page);
+  const workout = await runPanel(page).getAttribute('href');
+  if (!workout) throw new Error('The panel has no link');
+  await recordSplash(page, { inApp: true, hold: 'solid' });
+  await page.reload();
+  await expect.poll(async () => (await seen(page)).moved).toContain('solid 600');
+  // As a tapped notification does
+  await page.evaluate((hash) => (location.hash = hash), workout);
+  await expect(page.locator('.effort-hero')).toBeVisible();
+  await part(page, 'solid').evaluate((el) => el.getAnimations().forEach((a) => a.play()));
+
+  await expectOpen(page);
+  await expect(page).toHaveURL(/#\/workout\//);
+  await expect(page.getByRole('link', { name: 'Back to Today' })).toBeVisible();
+  const { moved, transitions, fill } = await seen(page);
+  expect(transitions).toBe(0);
+  expect(moved.at(-1)).toBe('splash 360');
+  expect(moved.join()).not.toContain('block');
+  expect(fill).toBe('');
+});
+
 test('on a rest day nothing grows', async ({ page }) => {
   await createRacePlan(page);
   // The plan runs on Tuesday, Thursday, Saturday and Sunday
@@ -358,7 +390,7 @@ test('a start on setup shows no blank page', async ({ page }) => {
 
 test('a click skips the final lap and presses nothing', async ({ page }) => {
   await createRacePlan(page);
-  await recordSplash(page, { inApp: true, hold: true });
+  await recordSplash(page, { inApp: true, hold: 'block' });
   await page.reload();
   await expect(block(page)).toBeAttached();
   const url = page.url();
@@ -371,6 +403,16 @@ test('a click skips the final lap and presses nothing', async ({ page }) => {
   // The same click now presses it
   await page.mouse.click(...at);
   await expect(page).toHaveURL(/#\/settings/);
+});
+
+test('a key skips the final lap and reaches nothing under it', async ({ page }) => {
+  await createRacePlan(page);
+  await recordSplash(page, { inApp: true, hold: 'block' });
+  await page.reload();
+  await expect(block(page)).toBeAttached();
+  await page.keyboard.press('Tab');
+  await expectOpen(page);
+  await expect(page.locator('a:focus, button:focus')).toHaveCount(0);
 });
 
 test('the app opens after the slow message', async ({ page }) => {

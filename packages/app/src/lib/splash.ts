@@ -43,12 +43,19 @@ export async function endSplash(
   const onVisibility = () => {
     if (document.hidden) skip();
   };
+  // Like a click, it must not reach the page under the loading screen
+  const onKey = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    skip();
+  };
   const logError = (e: unknown) =>
     console.error(`Could not play the loading screen: ${errorName(e)}`);
   try {
     if (!document.hidden && view.state() !== 'hidden') {
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       splash?.addEventListener('click', skip);
+      document.addEventListener('keydown', onKey, { capture: true });
       document.addEventListener('visibilitychange', onVisibility);
       const animate = async () => {
         if (reduceMotion) return view.fade();
@@ -63,6 +70,7 @@ export async function endSplash(
   } finally {
     ended = true;
     splash?.removeEventListener('click', skip);
+    document.removeEventListener('keydown', onKey, { capture: true });
     document.removeEventListener('visibilitychange', onVisibility);
     try {
       view.remove();

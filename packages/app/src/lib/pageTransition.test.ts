@@ -142,6 +142,19 @@ it('changes the page at once under an open sheet', () => {
   expect(route().name).toBe('workout');
 });
 
+it('changes the page at once under the loading screen', () => {
+  const splash = document.createElement('div');
+  splash.id = 'splash';
+  document.body.append(splash);
+  const route = openAt('#/today');
+  act(() => pushHash('#/workout/a'));
+  expect(started).toHaveLength(0);
+  expect(route().name).toBe('workout');
+  splash.remove();
+  act(() => pushHash('#/settings'));
+  expect(started).toHaveLength(1);
+});
+
 it('a change before the last one is on screen wins at once', () => {
   const route = openAt('#/today');
   act(() => replaceHash('#/plan'));
