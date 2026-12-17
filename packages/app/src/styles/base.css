@@ -26,6 +26,11 @@ ol {
   padding: 0;
 }
 
+/* Focused by the app when its page opens, never by the keyboard */
+h1:focus {
+  outline: none;
+}
+
 ul,
 ol {
   list-style: none;

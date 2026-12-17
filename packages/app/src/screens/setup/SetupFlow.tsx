@@ -170,6 +170,8 @@ export const SetupFlow: FC<{
   const canContinue = next !== undefined && stepValid(draft, step);
   return (
     <SetupFrame
+      // New for each step, so Continue does not keep the focus of the step before
+      key={step}
       {...frame}
       footer={
         <Button

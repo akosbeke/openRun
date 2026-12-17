@@ -306,6 +306,44 @@ it('a redirect to another setup step opens at the top', () => {
   expect(place).toMatchObject({ nav: 'replace', scrollY: 0 });
 });
 
+describe('the page left', () => {
+  let place: Place;
+  let stop: () => void;
+  const openAt = (hash: string) => {
+    history.replaceState(null, '', hash);
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+  };
+  afterEach(() => stop());
+
+  it('is the one on screen before, with none before the first', () => {
+    openAt('#/today');
+    expect(place).not.toHaveProperty('left');
+    pushHash('#/workout/a');
+    expect(place.left).toBe('#/today');
+    replaceHash('#/workout/b');
+    expect(place.left).toBe('#/workout/a');
+  });
+
+  it('is none after a redirect at launch, which shows the first page', () => {
+    openAt('');
+    replaceHash('#/setup/kind');
+    expect(place).not.toHaveProperty('left');
+    pushHash('#/setup/race');
+    expect(place.left).toBe('#/setup/kind');
+  });
+
+  it('is the first page when its session moves, or when it goes back with nothing before it', () => {
+    openAt('#/workout/a');
+    replaceHash('#/workout/b');
+    expect(place.left).toBe('#/workout/a');
+    stop();
+    openAt('#/workout/a');
+    goBack('#/today');
+    expect(place).toMatchObject({ nav: 'replace', left: '#/workout/a' });
+  });
+});
+
 describe('going back to a parent', () => {
   it('still works after a call to go back to the page that is open', () => {
     history.replaceState(null, '', '#/settings');

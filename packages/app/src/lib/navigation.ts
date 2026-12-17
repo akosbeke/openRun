@@ -11,12 +11,14 @@ export interface Entry {
 }
 
 // The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
-// the app moves from the last page to this one
+// the app moves from the last page to this one. left: the hash that was on screen before; left out
+// on the first page
 export interface Place extends Entry {
   hash: string;
   nav: NavKind;
   animated: boolean;
   scrollY?: number;
+  left?: string;
 }
 
 export const isTab = (route: Route): boolean =>
@@ -150,8 +152,19 @@ function arrive(bySystem = false) {
   // As with the scroll, only the way back and a change within the screen keep them
   if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
+  // A redirect at launch leads to the first page
+  const redirected = nav === 'replace' && !sameScreen && !goingBack;
+  const stillFirst = here.left === undefined && redirected;
+  const left = isChangingPage() || stillFirst ? here.left : here.hash;
   goingBack = false;
-  here = { ...entry, hash, nav, animated, ...(scrollY !== undefined && { scrollY }) };
+  here = {
+    ...entry,
+    hash,
+    nav,
+    animated,
+    ...(scrollY !== undefined && { scrollY }),
+    ...(left !== undefined && { left }),
+  };
   onChange?.(here);
 }
 

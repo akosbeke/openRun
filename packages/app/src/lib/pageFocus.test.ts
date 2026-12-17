@@ -1,0 +1,87 @@
+import { afterEach, vi } from 'vitest';
+import { focusPage } from './pageFocus';
+
+const TODAY = '#/today?date=2026-12-11';
+const WORKOUT = '#/workout/a?date=2026-12-11';
+const SETTINGS = '#/settings?date=2026-12-11';
+
+const show = (html: string) => {
+  document.body.innerHTML = html;
+};
+const PAGE = `
+  <main>
+    <h1>Today</h1>
+    <a id="profile" href="${SETTINGS}">Settings</a>
+    <a id="panel" href="${WORKOUT}">Easy run</a>
+    <input />
+  </main>
+  <nav><a id="tab" href="#/plan?date=2026-12-11">Plan</a></nav>`;
+
+const focused = () => document.activeElement;
+const title = () => document.querySelector('h1');
+
+describe('focusPage', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  afterEach(() => {
+    // Wherever it goes, the page keeps its scroll
+    for (const call of focus.mock.calls) expect(call).toEqual([{ preventScroll: true }]);
+    focus.mockClear();
+    document.body.replaceChildren();
+  });
+
+  it.each([
+    ['a push to another screen', 'push', SETTINGS, TODAY],
+    ['a push from the hash the app opens on', 'push', SETTINGS, ''],
+    ['a replace by another screen', 'replace', TODAY, SETTINGS],
+    ['a moved session', 'replace', '#/workout/b?date=2026-12-11', WORKOUT],
+    ['the next setup step', 'push', '#/setup/race', '#/setup/kind'],
+    ['a redirect to another setup step', 'replace', '#/setup/start', '#/setup/preview'],
+    ['a way back to a page without a link to the one left', 'pop', TODAY, '#/zones'],
+    ['a way back from a tab, which only the tab bar links to', 'pop', SETTINGS, '#/plan'],
+  ] as const)('%s focuses the title', (_case, nav, hash, left) => {
+    show(PAGE);
+    focusPage({ nav, hash, left });
+    expect(focused()).toBe(title());
+    expect(title()?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it.each([
+    ['the panel', WORKOUT, 'panel'],
+    ['the Settings button', SETTINGS, 'profile'],
+    [
+      'the panel, also when the page left moved to another day',
+      '#/workout/a?date=2026-12-12',
+      'panel',
+    ],
+  ])('Back focuses %s that opened the page', (_case, left, id) => {
+    show(PAGE);
+    focusPage({ nav: 'pop', hash: TODAY, left });
+    expect(focused()?.id).toBe(id);
+  });
+
+  it.each([
+    ['another tab', { nav: 'tab', hash: '#/plan', left: TODAY }],
+    ['another day', { nav: 'replace', hash: '#/today?date=2026-12-12', left: TODAY }],
+    ['a first day from the hash the app opens on', { nav: 'replace', hash: TODAY, left: '' }],
+    ['the first page', { nav: 'replace', hash: TODAY }],
+  ] as const)('%s moves nothing', (_case, place) => {
+    show(PAGE);
+    focusPage(place);
+    expect(focus).not.toHaveBeenCalled();
+    expect(title()?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('leaves the focus to an open sheet', () => {
+    show(`${PAGE}<div class="sheet-backdrop"></div>`);
+    focusPage({ nav: 'push', hash: TODAY, left: '#/setup/preview' });
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('leaves the focus on a part of the page that took it', () => {
+    show(PAGE);
+    const input = document.querySelector('input');
+    input?.focus({ preventScroll: true });
+    focusPage({ nav: 'push', hash: TODAY, left: SETTINGS });
+    expect(focused()).toBe(input);
+  });
+});
