@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   createRacePlan,
+  expectFiguresFit,
   expectNoSidewaysScroll,
   expectStill,
   scrollY,
@@ -120,22 +121,7 @@ test.describe('Activity', () => {
       /^Avg HR \d{3} bpm$/,
       'Effort 10 /10',
     ]);
-    const boxes = await panel.evaluate((el) =>
-      [el, ...el.querySelectorAll('.figure')].map((e) => {
-        const { left, right, top, bottom } = e.getBoundingClientRect();
-        return { left, right, top, bottom };
-      }),
-    );
-    const [outer, ...inner] = boxes;
-    if (!outer) throw new Error('no panel');
-    inner.forEach((a, i) => {
-      expect(a.left).toBeGreaterThanOrEqual(outer.left + 18);
-      expect(a.right).toBeLessThanOrEqual(outer.right - 18);
-      for (const b of inner.slice(i + 1))
-        expect(a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top).toBe(
-          true,
-        );
-    });
+    await expectFiguresFit(panel);
     await expectNoSidewaysScroll(page);
   });
 

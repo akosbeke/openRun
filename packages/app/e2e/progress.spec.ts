@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectNoSidewaysScroll, isoDaysFromToday } from './helpers';
+import {
+  createRacePlan,
+  expectFiguresFit,
+  expectNoSidewaysScroll,
+  isoDaysFromToday,
+} from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 // Today, a week ago (the previous Monday week) and the 15th of last month
@@ -100,12 +105,13 @@ test.describe('Progress', () => {
   test('a long history fits at 375 px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await createRacePlan(page);
-    // Twelve years, 1,418 km in all
+    // The twelve years up to this one, 1,418 km in all. On 1 January, so no run is still to come
+    const firstYear = new Date().getFullYear() - 11;
     await seedRuns(
       page,
       Array.from({ length: 12 }, (_, i) => ({
-        id: `run-${2015 + i}`,
-        date: `${2015 + i}-01-02`,
+        id: `run-${firstYear + i}`,
+        date: `${firstYear + i}-01-01`,
         km: i === 11 ? 120 : 118,
       })),
     );
@@ -120,6 +126,12 @@ test.describe('Progress', () => {
     await expect(volume.getByText('Distance', { exact: true }).locator('..')).toHaveText(
       'Distance 1,418 km',
     );
+    await expectFiguresFit(volume);
+    const allTime = page.getByRole('region', { name: 'All time' });
+    await expect(allTime.getByText('Distance', { exact: true }).locator('..')).toHaveText(
+      'Distance 1,418 km',
+    );
+    await expectFiguresFit(allTime);
     await expectNoSidewaysScroll(page);
     const boxes = await volume.locator('.volume-label').evaluateAll((labels) =>
       labels.map((label) => {

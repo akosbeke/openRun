@@ -100,10 +100,13 @@ describe('VolumeSection', () => {
     ]);
   });
 
-  it('shows no numbers over more than seven bars', () => {
-    const { container } = setup({ period: 'all', anchor: today }, yearlyRuns(12));
-    expect(container.querySelectorAll('.volume-bar')).toHaveLength(12);
-    expect(container.querySelectorAll('.volume-value')).toHaveLength(0);
+  it.each([
+    { bars: 7, numbers: 7 },
+    { bars: 8, numbers: 0 },
+  ])('shows $numbers numbers over $bars bars', ({ bars, numbers }) => {
+    const { container } = setup({ period: 'all', anchor: today }, yearlyRuns(bars));
+    expect(container.querySelectorAll('.volume-bar')).toHaveLength(bars);
+    expect(container.querySelectorAll('.volume-value')).toHaveLength(numbers);
   });
 
   it('labels every second bar from 17', () => {
@@ -127,6 +130,25 @@ describe('VolumeSection', () => {
     expect(stat('Runs')).toBe('Runs 0');
     expect(container.querySelectorAll('.volume-bar')).toHaveLength(0);
     expect(container.querySelectorAll('.volume-stub').length).toBeGreaterThan(0);
+  });
+
+  it('steps on from a month without runs, and shows no NaN there', () => {
+    const anchor = '2026-11-10';
+    const { container, onView } = setup({ period: 'month', anchor }, [
+      { date: '2026-10-01', distanceM: 5000, movingS: 1500 },
+    ]);
+    expect(stat('Runs')).toBe('Runs 0');
+    expect(container.innerHTML).not.toContain('NaN');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', anchor, -1),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', anchor, 1),
+    });
   });
 
   it('shows All with its title and no stepper', () => {

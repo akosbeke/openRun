@@ -2562,6 +2562,33 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
   });
 
+  it('goes back to the workout a deleted run was opened from, once', async () => {
+    saveChain(writeStorage, newChainState(linkedPlan()));
+    storeRun(record(true));
+    window.location.hash = '#/settings?date=2026-11-26';
+    render(<App />);
+    const workout = `#/workout/${CRUISE}?date=2026-11-26`;
+    act(() => goToHash(workout));
+    fireEvent.click(await screen.findByRole('link', { name: 'View run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const { length } = window.history;
+    // Held back, so what the page shows between the delete and the way back stays on screen
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(back).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByText('This run is no longer here.')).toBeNull();
+    back.mockRestore();
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.hash).toBe(workout));
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'View run' })).toBeNull();
+    expect(window.history.length).toBe(length);
+
+    act(() => window.history.back());
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+  });
+
   it('stays on the page the runner went to while the run was deleted', async () => {
     storeFixture('benchmark');
     storeRun(record(true));
