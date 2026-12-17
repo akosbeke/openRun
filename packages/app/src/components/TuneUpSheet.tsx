@@ -10,6 +10,7 @@ import { parseTime } from '../lib/setup/time';
 import { toKm, useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { Hint } from './ui/Hint';
 
 const PRESETS = [
   { label: '1 mile', distanceM: 1609.344 },
@@ -191,11 +192,7 @@ export const TuneUpSheet: FC<{
           <span id={hintId} className="setup-hint">
             Leave empty to use your predicted time.
           </span>
-          {goalTimeS === null && (
-            <span role="status" className="setup-hint">
-              Write the time as 22:30 or 1:05:00.
-            </span>
-          )}
+          <Hint>{goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
         </div>
       </div>
     </SheetForm>

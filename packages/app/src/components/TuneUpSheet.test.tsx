@@ -75,9 +75,14 @@ describe('TuneUpSheet', () => {
     type('Date', '');
     expect(submit().disabled).toBe(true);
     type('Date', '2026-12-19');
+    const hint = screen.getByRole('status');
+    expect(hint.textContent).toBe('');
     type('Goal time', 'fast');
     expect(submit().disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Write the time as 22:30 or 1:05:00.');
+    expect(hint.textContent).toBe('Write the time as 22:30 or 1:05:00.');
+    type('Goal time', '22:30');
+    expect(hint.textContent).toBe('');
+    expect(screen.getByRole('status')).toBe(hint);
   });
 
   it('proposes addTuneUp with the label "Tune-up race: Parkrun 5K, 14 Dec"', () => {

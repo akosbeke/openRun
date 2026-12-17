@@ -60,9 +60,14 @@ describe('GoalTimeSheet', () => {
 
   it('keeps Preview change disabled for text that is not a time', () => {
     show();
+    const hint = screen.getByRole('status');
+    expect(hint.textContent).toBe('');
     type('fast');
     expect(submit().disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Write the time as 22:30 or 1:05:00.');
+    expect(hint.textContent).toBe('Write the time as 22:30 or 1:05:00.');
+    type('50:00');
+    expect(hint.textContent).toBe('');
+    expect(screen.getByRole('status')).toBe(hint);
   });
 
   it('gives the pace range per mile in miles', () => {

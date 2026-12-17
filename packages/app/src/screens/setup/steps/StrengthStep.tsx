@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { STRENGTH_MINUTES } from '@openrun/engine';
 import type { StrengthPrefs, Weekday } from '@openrun/engine';
+import { Hint } from '../../../components/ui/Hint';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DayPicker, toggleDay } from '../DayPicker';
 import { Stepper } from '../Stepper';
@@ -116,12 +117,14 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
             selected={days}
             onToggle={(day: Weekday) => set({ availableDays: toggleDay(days, day) })}
           />
-          {days.length > 0 && sessions > days.length && (
-            <p role="status" className="setup-hint">
-              {sessions} sessions need {sessions} days, and you picked {days.length}. Add a day or
-              lift less often.
-            </p>
-          )}
+          <Hint>
+            {days.length > 0 && sessions > days.length && (
+              <>
+                {sessions} sessions need {sessions} days, and you picked {days.length}. Add a day or
+                lift less often.
+              </>
+            )}
+          </Hint>
           <ChoiceGroup label="Leg day goes">
             <ChoiceRow
               label="With my hard runs"

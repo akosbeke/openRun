@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { Weekday } from '@openrun/engine';
+import { Hint } from '../../../components/ui/Hint';
 import { DayPicker, WEEKDAYS, toggleDay } from '../DayPicker';
 import { Stepper } from '../Stepper';
 import type { StepProps } from '../StepProps';
@@ -43,12 +44,14 @@ export const WeekStep: FC<StepProps> = ({ draft, update }) => {
         disabled={WEEKDAYS.map((w) => w.day).filter((d) => !days.includes(d))}
         onToggle={(day) => update({ week: { ...week, runsPerWeek, longRunDay: day } })}
       />
-      {days.length > 0 && runsPerWeek > days.length && (
-        <p role="status" className="setup-hint">
-          {runsPerWeek} runs need {runsPerWeek} days, and you picked {days.length}. Add a day or run
-          less often.
-        </p>
-      )}
+      <Hint>
+        {days.length > 0 && runsPerWeek > days.length && (
+          <>
+            {runsPerWeek} runs need {runsPerWeek} days, and you picked {days.length}. Add a day or
+            run less often.
+          </>
+        )}
+      </Hint>
     </div>
   );
 };

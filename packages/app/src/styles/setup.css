@@ -427,6 +427,11 @@ legend.setup-label {
   color: var(--ink);
 }
 
+/* Stays in place for screen readers, out of the flow so it adds no gap */
+.setup-hint:empty {
+  position: absolute;
+}
+
 .setup-row-between {
   display: flex;
   justify-content: space-between;
