@@ -628,7 +628,9 @@ describe('App', () => {
     window.location.hash = '#/setup/kind';
     render(<App wiped="failed" />);
     await act(async () => undefined);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    const notice = screen.getByRole('status');
+    expect(notice.className).toBe('panel notice');
+    expect(notice.textContent).toBe(
       "Couldn't finish deleting your data. Reopen openRun to try again.",
     );
     expect(screen.queryAllByRole('button')).toHaveLength(0);
@@ -650,6 +652,7 @@ describe('App', () => {
     window.location.hash = '#/plans';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Choose a plan' })).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
     expect(window.location.hash).toBe('#/plans');
   });
 
@@ -1262,7 +1265,11 @@ describe('App', () => {
     storeFixture('baseOpenEnded');
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
-    expect(screen.getByText('This plan is not in Past plans.')).toBeTruthy();
+    const missing = screen.getByText('This plan is not in Past plans.').closest('section');
+    expect(missing?.className).toBe('panel notice');
+    const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
+    expect(link.className).toBe('button button-primary');
+    expect(link.getAttribute('href')).toBe('#/plan?date=2026-12-14');
     unmount();
     window.location.hash = '#/next';
     render(<App />);
@@ -3510,7 +3517,7 @@ describe('App tab bar and warnings', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plans?date=2026-12-11';
     render(<App />);
-    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Plan' });
+    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Back to Plan' });
     expect(back.getAttribute('href')).toBe('#/plan?date=2026-12-11');
   });
 

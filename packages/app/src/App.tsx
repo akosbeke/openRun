@@ -35,6 +35,8 @@ import { AppNotices } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
 import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
+import { Icon } from './components/ui/Icon';
+import { Notice } from './components/ui/Notice';
 import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
 import type { ArchivedPlan } from './lib/archiveStore';
 import {
@@ -228,7 +230,9 @@ export function App({ wiped }: { wiped?: Wiped | undefined }) {
   if (wiped === 'failed') {
     return (
       <main className="shell">
-        <h1 className="title">{WIPE_FAILED_NOTICE}</h1>
+        <div className="plan">
+          <Notice role="status" text={WIPE_FAILED_NOTICE} />
+        </div>
       </main>
     );
   }
@@ -750,9 +754,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const viewedPlan = viewId === undefined ? undefined : viewed(viewId);
   const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
   const notViewed = typeof viewedPlan === 'string' && (
-    <div className="workout">
-      <p className="body">{viewedPlan}</p>
-      <BackLink className="today-link" href={toHash({ name: 'plan' }, date)} label="Plan" />
+    <div className="plan">
+      <Notice text={viewedPlan}>
+        <BackLink
+          className="button button-primary"
+          href={toHash({ name: 'plan' }, date)}
+          label="Plan"
+        />
+      </Notice>
     </div>
   );
 
@@ -938,10 +947,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
         {route.name === 'plans' && (
-          <>
-            <BackLink href={toHash({ name: 'plan' }, date)} label="Plan" />
-            <Picker current={request} onSelect={pickPlan} />
-          </>
+          <Picker
+            back={
+              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)} label="Plan">
+                <Icon name="back" />
+              </BackLink>
+            }
+            current={request}
+            onSelect={pickPlan}
+          />
         )}
         {route.name === 'workout' && (
           <Workout

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import * as engine from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
@@ -35,11 +35,30 @@ describe('Picker', () => {
     expect(onSelect.mock.calls[0]?.[0].request).toEqual(fixture('marathon315').request);
   });
 
+  it('has a header with the back button it is given', () => {
+    const { rerender } = render(<Picker onSelect={vi.fn()} />);
+    const title = screen.getByRole('heading', { level: 1, name: 'Choose a plan' });
+    const header = within(title.closest('header') ?? document.body);
+    expect(header.getByText('Developer view')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    rerender(<Picker back={<a href="#/plan">Back to Plan</a>} onSelect={vi.fn()} />);
+    expect(header.getByRole('link', { name: 'Back to Plan' })).toBeTruthy();
+  });
+
+  it('has a row per plan, named by its name and summary', () => {
+    setup();
+    const rows = within(screen.getByRole('list')).getAllByRole('button');
+    expect(rows).toHaveLength(FIXTURES.length);
+    expect(
+      screen.getByRole('button', { name: 'Beginner 5K Race · 5K · 21 Feb 2027 · level 1' }),
+    ).toBeTruthy();
+  });
+
   it('marks the current fixture', () => {
     setup();
-    const row = screen.getByRole('button', { name: /Benchmark 10K/ });
+    const row = screen.getByRole('button', { name: /Benchmark 10K .* Current$/ });
     expect(row.getAttribute('aria-current')).toBe('true');
-    expect(row.textContent).toContain('Current');
+    expect(within(row).getByText('Current').className).toBe('row-value');
     expect(
       screen.getByRole('button', { name: /Beginner 5K/ }).getAttribute('aria-current'),
     ).toBeNull();
@@ -81,7 +100,9 @@ describe('Picker', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const onSelect = setup();
     generate(JSON.stringify(benchmark));
-    expect(screen.getByRole('alert').textContent).toBe('Engine error: boom');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Engine error: boom');
+    expect(alert.className).toBe('panel notice');
     expect(logged).toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
   });

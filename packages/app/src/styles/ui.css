@@ -280,7 +280,8 @@ label.row {
 }
 
 /* A row brings its own height, so the panel's padding shrinks beside it */
-.panel > .row:first-child {
+.panel > .row:first-child,
+.panel > .rows:first-child {
   margin-top: -14px;
 }
 
@@ -365,6 +366,7 @@ label.row {
 .notice-text {
   font-size: 16px;
   line-height: 22px;
+  overflow-wrap: break-word;
 }
 
 .notice-actions {

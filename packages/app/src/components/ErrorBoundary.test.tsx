@@ -21,7 +21,13 @@ describe('ErrorBoundary', () => {
         <Broken />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('render failed')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' }).className).toBe(
+      'page-title',
+    );
+    expect(screen.getByText('render failed').closest('.notice')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reset saved plan' }).className).toBe(
+      'button button-primary',
+    );
   });
 
   it('removes the saved plan and the setup draft and reloads when reset', () => {
