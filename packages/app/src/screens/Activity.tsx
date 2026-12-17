@@ -7,9 +7,11 @@ import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { RecordsSummary } from '../components/RecordsSummary';
 import { VolumeSection } from '../components/VolumeSection';
 import { WorkoutShape } from '../components/WorkoutShape';
+import { IconButton } from '../components/ui/Button';
+import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ProgressView } from '../components/VolumeSection';
 import { formatDate, formatPaceWithUnit, formatRaceTime, formatRunDistance } from '../lib/format';
-import { formatHours, formatVolume } from '../lib/progressText';
+import { formatHours, formatVolume, monthLine } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 
@@ -99,10 +101,17 @@ export const Activity: FC<{
   onView,
   recordsPending,
 }) => {
+  const unit = useUnit();
   const hasRuns = counted.length > 0;
   return (
     <div className="activity">
-      <h1 className="title">Activity</h1>
+      <ScreenHeader
+        title="Activity"
+        sub={monthLine(counted, today, unit)}
+        action={
+          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+        }
+      />
       {!indexReadable && (
         <p role="status" className="setup-notice">
           {UNREADABLE_NOTICE}

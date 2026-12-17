@@ -164,8 +164,8 @@ export function formatDate(
 
 export type MeasurePart = { text: string; num: boolean };
 
-// A race name such as 5K counts as a number
-const NUMBER = /^[\d:.–]+K?$/;
+// A race name such as 5K counts as a number, a thousand 1,418 too
+const NUMBER = /^[\d:.,–]+K?$/;
 
 // Splits a formatted value so numbers can be set in mono and units or qualifiers in text.
 export function splitMeasure(text: string): { prefix: string; parts: MeasurePart[] } {

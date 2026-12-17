@@ -1,0 +1,96 @@
+/* The panels stand 16 from the edge, as on Plan */
+.shell:has(> .activity) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* The volume of a period: stepper, figures and a bar per day, week, month or year */
+
+.volume-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.volume-stepper .icon-button {
+  background: var(--inset);
+}
+
+.volume-title {
+  flex: 1;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.volume-chart-wrap {
+  --gap: 8px;
+  --radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.volume-dense {
+  --gap: 4px;
+  --radius: 4px;
+}
+
+.volume-chart {
+  display: grid;
+  align-items: end;
+  gap: var(--gap);
+  height: 90px;
+}
+
+.volume-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.volume-value {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.volume-bar,
+.volume-stub {
+  background: var(--inset);
+  border-radius: var(--radius);
+}
+
+.volume-bar {
+  background: var(--ink);
+}
+
+.volume-stub {
+  height: 5px;
+}
+
+.volume-labels {
+  display: grid;
+  gap: var(--gap);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.volume-label {
+  text-align: center;
+  white-space: nowrap;
+}

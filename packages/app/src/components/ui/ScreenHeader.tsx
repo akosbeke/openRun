@@ -7,7 +7,7 @@ export const ScreenHeader = ({
   aside,
 }: {
   title: string;
-  sub?: string;
+  sub?: string | undefined;
   action?: ReactNode;
   aside?: ReactNode;
 }) => (

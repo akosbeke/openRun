@@ -72,6 +72,20 @@ const follows = (a: Node, b: Node) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe('Activity', () => {
+  it('has the title, the distance of the month and a link to Settings', () => {
+    show({ runs: [tempo, easy] });
+    expect(screen.getByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy();
+    expect(screen.getByText('13.0 km in December')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      '#/settings?date=2026-12-13',
+    );
+  });
+
+  it('has no sub line without a run this month', () => {
+    show({ runs: [] });
+    expect(screen.queryByText(/ in December/)).toBeNull();
+  });
+
   it('lists runs newest first with name, distance, time and pace', () => {
     show({ runs: [tempo, easy] });
     const rows = screen.getAllByRole('listitem');
@@ -256,7 +270,7 @@ describe('Activity', () => {
     });
     expect(within(section('All time')).getByText('Runs').nextElementSibling?.textContent).toBe('1');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    const month = screen.getByText('Distance', { selector: '.volume-stat-label' });
+    const month = screen.getByText('Distance', { selector: '.figure-label' });
     expect(month.nextElementSibling?.textContent).toBe('10.0 km');
     expect(screen.getByRole('row', { name: /^10K/ }).textContent).toContain('50:00');
   });

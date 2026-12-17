@@ -194,6 +194,15 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('does nothing when it is disabled', () => {
+    const onClick = vi.fn();
+    render(<IconButton icon="back" label="Previous" disabled onClick={onClick} />);
+    const button = screen.getByRole('button', { name: 'Previous' });
+    expect(button).toHaveProperty('disabled', true);
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('is a link when it has a target', () => {
     render(<IconButton icon="profile" label="Settings" href="#/settings" />);
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('#/settings');
@@ -284,5 +293,26 @@ describe('Panel', () => {
     const region = screen.getByRole('region', { name: 'Your records' });
     expect(within(region).getByRole('heading', { level: 2, name: 'Records' })).toBeTruthy();
     expect(within(region).getByText('5K')).toBeTruthy();
+  });
+
+  it('makes the title a link with a chevron when it has a target', () => {
+    render(
+      <Panel title="Records" href="#/records">
+        <p>5K</p>
+      </Panel>,
+    );
+    const heading = screen.getByRole('heading', { level: 2 });
+    const link = within(heading).getByRole('link', { name: 'Records' });
+    expect(link.getAttribute('href')).toBe('#/records');
+    expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('has no link without a target', () => {
+    render(
+      <Panel title="Records">
+        <p>5K</p>
+      </Panel>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

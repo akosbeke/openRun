@@ -5,6 +5,7 @@ import {
   formatHours,
   formatVolume,
   longestText,
+  monthLine,
   periodTitle,
   recordDate,
   recordName,
@@ -58,11 +59,33 @@ describe('periodTitle', () => {
 describe('bucketLabel', () => {
   it('labels days, weeks, months and years', () => {
     const label = (period: VolumePeriod, anchor: VolumeRun['date']) =>
-      volume([], period, anchor).buckets.map((b) => bucketLabel(period, b));
+      volume([], period, anchor).buckets.map((b) => bucketLabel(period, b, 7));
     expect(label('week', '2026-12-10')[0]).toBe('Mon');
     expect(label('month', '2026-12-10')[1]).toBe('7 Dec');
     expect(label('year', '2026-12-10').at(-1)).toBe('D');
     expect(label('all', '2026-12-10')).toEqual(['2026']);
+  });
+});
+
+describe('bucketLabel with many years', () => {
+  const [first] = volume([run('2016-03-01', 5)], 'all', '2026-12-10').buckets;
+  it('keeps the year up to seven bars and shortens it from eight', () => {
+    if (first === undefined) throw new Error('No bucket');
+    expect(bucketLabel('all', first, 7)).toBe('2016');
+    expect(bucketLabel('all', first, 8)).toBe('16');
+  });
+});
+
+describe('monthLine', () => {
+  const runs = [run('2026-12-02', 10), run('2026-12-04', 42.5), run('2026-11-30', 7)];
+  it('adds up the month of today', () => {
+    expect(monthLine(runs, '2026-12-15', 'km')).toBe('52.5 km in December');
+  });
+  it('is in miles for miles', () => {
+    expect(monthLine(runs, '2026-12-15', 'mi')).toBe('32.6 mi in December');
+  });
+  it('is undefined without a run this month', () => {
+    expect(monthLine(runs, '2027-01-02', 'km')).toBeUndefined();
   });
 });
 

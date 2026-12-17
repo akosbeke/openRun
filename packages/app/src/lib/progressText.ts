@@ -6,6 +6,7 @@ import type {
   RunSummary,
   VolumeBucket,
   VolumePeriod,
+  VolumeRun,
 } from '@openrun/engine';
 import { distanceNumber, formatDate, formatDateRange } from './format';
 
@@ -42,6 +43,17 @@ export function formatHours(seconds: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+export function monthLine(
+  runs: readonly VolumeRun[],
+  today: IsoDate,
+  unit: DistanceUnit,
+): string | undefined {
+  const month = runs.filter((r) => r.date.slice(0, 7) === today.slice(0, 7));
+  if (month.length === 0) return undefined;
+  const metres = month.reduce((sum, r) => sum + r.distanceM, 0);
+  return `${formatVolume(metres, unit)} ${unit} in ${monthName(today)}`;
+}
+
 export function recordDate(date: IsoDate, today: IsoDate): string {
   const short = formatDate(date, 'short');
   return date.slice(0, 4) === today.slice(0, 4) ? short : `${short} ${date.slice(0, 4)}`;
@@ -60,7 +72,8 @@ export function periodTitle(period: VolumePeriod, v: PeriodVolume): string {
   }
 }
 
-export function bucketLabel(period: VolumePeriod, b: VolumeBucket): string {
+// Eight years or more shorten to two digits
+export function bucketLabel(period: VolumePeriod, b: VolumeBucket, count: number): string {
   switch (period) {
     case 'week':
       return formatDate(b.start, 'weekday');
@@ -69,7 +82,7 @@ export function bucketLabel(period: VolumePeriod, b: VolumeBucket): string {
     case 'year':
       return monthName(b.start).charAt(0);
     case 'all':
-      return b.start.slice(0, 4);
+      return b.start.slice(count > 7 ? 2 : 0, 4);
   }
 }
 

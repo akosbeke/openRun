@@ -88,7 +88,7 @@ describe('colour tokens', () => {
   });
 });
 
-it.each(['base.css', 'setup.css', 'sheet.css', 'ui.css'])(
+it.each(['base.css', 'setup.css', 'sheet.css', 'ui.css', 'activity.css'])(
   'numbers in %s have tabular figures',
   (file) => {
     const rules = read(`./${file}`).match(/[^{}]+\{[^{}]*var\(--font-num\)[^{}]*\}/g) ?? [];
