@@ -232,7 +232,14 @@ describe('Today rows under the panel', () => {
       today: '2026-11-27',
       runs: [{ ...summarize(record), id: 'w1' }],
       pendingTreadmill: [
-        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1', effort: 8 },
+        {
+          planId: 'p1',
+          plannedId: cruise.id,
+          sessionId: cruise.id,
+          date: RUN_DAY,
+          workoutId: 'w1',
+          effort: 8,
+        },
       ],
     });
     expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
@@ -259,7 +266,14 @@ describe('Today rows under the panel', () => {
     const { saveLog } = show(RUN_DAY, {
       runs: [{ ...summarize(record), id: 'other' }],
       pendingTreadmill: [
-        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1', effort: 8 },
+        {
+          planId: 'p1',
+          plannedId: cruise.id,
+          sessionId: cruise.id,
+          date: RUN_DAY,
+          workoutId: 'w1',
+          effort: 8,
+        },
       ],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
@@ -359,7 +373,13 @@ describe('Today watch row', () => {
     show(RUN_DAY, {
       watch: { kind: 'synced', result: { at: '2026-11-26T08:00:00Z', sessionIds: [] } },
       pendingTreadmill: [
-        { plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, workoutId: 'w1' },
+        {
+          planId: 'p1',
+          plannedId: cruise.id,
+          sessionId: cruise.id,
+          date: RUN_DAY,
+          workoutId: 'w1',
+        },
       ],
     });
     expect(screen.getByRole('button', { name: 'Add your treadmill speeds' })).toBeTruthy();

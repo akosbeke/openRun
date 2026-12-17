@@ -96,7 +96,12 @@ const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
 const storeFixture = (id: FixtureId) => saveChain(writeStorage, newChainState(fixturePlans[id]));
 
-type StoredChain = { plan: Plan; history: unknown[]; next?: { plan: Plan } };
+type StoredChain = {
+  currentId: string;
+  plan: Plan;
+  history: unknown[];
+  next?: { id: string; plan: Plan };
+};
 const storedChain = () => JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain;
 
 // The benchmark race is on Sunday 24 January 2027
@@ -391,7 +396,9 @@ describe('App', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ plannedId: pending.sessionId, date: pending.date }],
+        treadmill: [
+          { planId: storedChain().currentId, plannedId: pending.sessionId, date: pending.date },
+        ],
       }),
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
@@ -407,7 +414,12 @@ describe('App', () => {
       handledWorkoutIds: [],
       handledPlanIds: [],
       records: [],
-      state: { fromWatch: [], treadmill: [{ plannedId: pending.sessionId, date: pending.date }] },
+      state: {
+        fromWatch: [],
+        treadmill: [
+          { planId: storedChain().currentId, plannedId: pending.sessionId, date: pending.date },
+        ],
+      },
     }));
     render(<App />);
     await waitFor(() => expect(watchPlugin.replaceAll).toHaveBeenCalled());
@@ -1205,10 +1217,14 @@ describe('App', () => {
       archivedAt: new Date(2026, 11, 10, 18).toISOString(),
     });
     // Plans give the runs of a day the same id
-    const treadmill = ['2026-12-08', '2026-12-12'].map((date) => ({
-      plannedId: `${date}-run-1`,
-      date,
-    }));
+    const treadmill = [
+      { planId: 'old', plannedId: '2026-12-08-run-1', date: '2026-12-08' },
+      {
+        planId: storedChain().currentId,
+        plannedId: '2026-12-12-run-1',
+        date: '2026-12-12',
+      },
+    ];
     localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill }));
     window.location.hash = '#/past/old';
     render(<App />);
@@ -1506,6 +1522,38 @@ describe('App', () => {
     expect(entries.map((e) => [e.plan.request, e.outcome])).toEqual([
       [fixture('benchmark').request, 'abandoned'],
     ]);
+  });
+
+  it('a treadmill run waiting for its speeds stays with the plan it was run in', async () => {
+    vi.setSystemTime(new Date('2026-12-14T12:00:00'));
+    storeFixture('benchmark');
+    const oldId = storedChain().currentId;
+    const todays = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date === '2026-12-14');
+    if (!todays) throw new Error('expected a run today');
+    localStorage.setItem(
+      IMPORT_KEY,
+      JSON.stringify({
+        fromWatch: [],
+        treadmill: [{ planId: oldId, plannedId: todays.id, date: todays.date }],
+      }),
+    );
+    storeDraft(completeDraft('new'));
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
+    expect(await dateLabel('Monday 14 December')).toBeTruthy();
+    const { plan } = storedChain();
+    expect(findSession(plan, todays.id)?.kind).toBe('run');
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log run' })).toBeTruthy();
+    cleanup();
+
+    window.location.hash = `#/past/${oldId}`;
+    render(<App />);
+    expect(screen.getByRole('link', { name: /^Monday 14 December, .*, recorded$/ })).toBeTruthy();
   });
 
   it('replaces a fallback base without asking, as it is kept as completed', async () => {
@@ -2303,7 +2351,15 @@ describe('App run screen', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+        treadmill: [
+          {
+            planId: storedChain().currentId,
+            plannedId: CRUISE,
+            date: '2026-11-26',
+            workoutId: 'w1',
+            effort: 7,
+          },
+        ],
       }),
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
@@ -2330,7 +2386,15 @@ describe('App run screen', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+        treadmill: [
+          {
+            planId: storedChain().currentId,
+            plannedId: CRUISE,
+            date: '2026-11-26',
+            workoutId: 'w1',
+            effort: 7,
+          },
+        ],
       }),
     );
     window.location.hash = '#/today?date=2026-11-26';
@@ -2386,7 +2450,15 @@ describe('App run screen', () => {
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 7 }],
+        treadmill: [
+          {
+            planId: storedChain().currentId,
+            plannedId: CRUISE,
+            date: '2026-11-26',
+            workoutId: 'w1',
+            effort: 7,
+          },
+        ],
       }),
     );
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
@@ -3015,7 +3087,13 @@ describe('App Health history', () => {
     localStorage.setItem(OFF_KEY, '1');
     render(<App />);
     await waitFor(() => expect(importPass).toHaveBeenCalled());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
+    expect(importPass.mock.calls[0]?.[4]).toEqual({ recordOnly: true, storedIds: new Set() });
+    const { currentId } = storedChain();
+    // The app builds the follower at launch, under an id made from the current one
+    expect(importPass.mock.calls[0]?.[2]).toEqual({
+      current: currentId,
+      next: expect.stringMatching(/-2027-01-25$/),
+    });
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: true });
     expect(runImport.setEnabled).not.toHaveBeenCalledWith({ enabled: false });
   });
@@ -3202,14 +3280,14 @@ describe('App units', () => {
     const cruise = findSession(plan, '2026-11-25-run-1');
     if (cruise?.kind !== 'run') throw new Error('expected a run');
     expect(cruise.name).toBe('Cruise kilometres');
+    saveChain(writeStorage, newChainState(plan));
     localStorage.setItem(
       IMPORT_KEY,
       JSON.stringify({
         fromWatch: [],
-        treadmill: [{ plannedId: cruise.id, date: '2026-11-23' }],
+        treadmill: [{ planId: storedChain().currentId, plannedId: cruise.id, date: '2026-11-23' }],
       }),
     );
-    saveChain(writeStorage, newChainState(plan));
     openSettings();
     fireEvent.click(unit('miles'));
     press('Preview change');

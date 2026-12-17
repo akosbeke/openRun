@@ -105,6 +105,8 @@ const trackless = {
   track: [],
 };
 
+const IDS = { current: 'p1', next: 'p2' };
+
 // next: the plan that follows `start`; today: the day the passes run
 function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) {
   const today = opts.today ?? TODAY;
@@ -176,7 +178,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
     // Runs a pass and keeps what the app would save
     async pass(options?: { recordOnly?: boolean; storedIds?: ReadonlySet<string> }) {
       const plans = { current, ...(follower && { next: follower }) };
-      const result = await importPass({ plugin, storage }, plans, today, options);
+      const result = await importPass({ plugin, storage }, plans, IDS, today, options);
       current = result.plan;
       if (result.next) follower = result.next;
       state = result.state;
@@ -267,7 +269,9 @@ describe('importPass across a plan boundary', () => {
       workout: watchWorkout(followerFirst, 'treadmill', 'km'),
     });
     const result = await t.pass();
-    expect(result.state.treadmill.map((x) => x.plannedId)).toEqual([followerFirst.id]);
+    expect(result.state.treadmill.map((x) => [x.planId, x.plannedId])).toEqual([
+      ['p2', followerFirst.id],
+    ]);
     expect(result.notices.map((n) => n.title)).toEqual(['Log your treadmill run']);
   });
 });
@@ -627,7 +631,7 @@ describe('importPass', () => {
     expect(result.plan).toBe(plan);
     expect(result.handledPlanIds).toEqual(['plan-w1']);
     expect(result.state.treadmill).toEqual([
-      { plannedId: first.id, date: first.date, workoutId: 'w1', effort: 6 },
+      { planId: 'p1', plannedId: first.id, date: first.date, workoutId: 'w1', effort: 6 },
     ]);
     expect(result.notices).toEqual([
       {
@@ -654,21 +658,38 @@ describe('importPass', () => {
       date: day,
     });
     const result = await t.pass();
-    expect(result.state.treadmill).toEqual([{ plannedId: first.id, date: day, workoutId: 'w1' }]);
+    expect(result.state.treadmill).toEqual([
+      { planId: 'p1', plannedId: first.id, date: day, workoutId: 'w1' },
+    ]);
     expect(result.notices[0]?.route).toBe(`#/workout/${encodeURIComponent(first.id)}?date=${day}`);
+  });
+
+  it('keeps a treadmill run beside one that another plan had on the same session id', async () => {
+    const t = setup();
+    const left = { planId: 'old', plannedId: first.id, date: first.date, workoutId: 'w0' };
+    saveImportState(t.storage, { fromWatch: [], treadmill: [left] });
+    t.finds({ session: first, workoutId: 'w1', workout: watchWorkout(first, 'treadmill', 'km') });
+    const result = await t.pass();
+    expect(result.state.treadmill).toEqual([
+      left,
+      { planId: 'p1', plannedId: first.id, date: first.date, workoutId: 'w1' },
+    ]);
+    expect(result.notices.map((n) => n.title)).toEqual(['Log your treadmill run']);
   });
 
   it('refreshes the effort of a pending treadmill run', async () => {
     const t = setup();
     saveImportState(t.storage, {
       fromWatch: [],
-      treadmill: [{ plannedId: first.id, date: first.date, workoutId: 'w2', effort: 5 }],
+      treadmill: [
+        { planId: 'p1', plannedId: first.id, date: first.date, workoutId: 'w2', effort: 5 },
+      ],
     });
     t.findNothing();
     t.ratings.set('w2', 7);
     const result = await t.pass();
     expect(result.state.treadmill).toEqual([
-      { plannedId: first.id, date: first.date, workoutId: 'w2', effort: 7 },
+      { planId: 'p1', plannedId: first.id, date: first.date, workoutId: 'w2', effort: 7 },
     ]);
     expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w2'] });
   });
@@ -679,7 +700,7 @@ describe('importPass', () => {
     await t.pass();
     saveImportState(t.storage, {
       ...(t.state as ImportState),
-      treadmill: [{ plannedId: first.id, date: first.date, workoutId: 'w2' }],
+      treadmill: [{ planId: 'p1', plannedId: first.id, date: first.date, workoutId: 'w2' }],
     });
     await t.pass();
     expect(t.plugin.efforts).toHaveBeenLastCalledWith({ workoutIds: ['w1', 'w2'] });

@@ -19,12 +19,14 @@ import {
 import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
 import type { ImportState, PendingTreadmill } from './importState';
 import { importPass } from './runImport';
-import type { PassResult } from './runImport';
+import type { ChainIds, PassResult } from './runImport';
 
 type Options = {
   plan: Plan | undefined;
   // The plan that follows `plan`, where a run on its sessions is logged
   next?: Plan | undefined;
+  // Given with `plan`
+  ids: ChainIds | undefined;
   enabled: boolean;
   // Records the runs without logging them in the plan
   recordOnly: boolean;
@@ -58,6 +60,7 @@ function listen(add: () => Promise<PluginListenerHandle>): () => void {
 export function useRunImport({
   plan,
   next,
+  ids,
   enabled,
   recordOnly,
   save,
@@ -79,10 +82,10 @@ export function useRunImport({
 
   // The plans a pass starts from: the newest given, or the ones the last pass saved before the
   // app re-rendered with them
-  const current = useRef({ plan, next });
-  const given = useRef({ plan, next });
+  const current = useRef({ plan, next, ids });
+  const given = useRef(current.current);
   if (given.current.plan !== plan || given.current.next !== next) {
-    given.current = { plan, next };
+    given.current = { plan, next, ids };
     current.current = given.current;
   }
   const saveRef = useRef(save);
@@ -137,7 +140,7 @@ export function useRunImport({
   // Reports whether the pass failed; undefined when it ran no import.
   const pass = useCallback(async (): Promise<boolean | undefined> => {
     const start = current.current;
-    if (start.plan === undefined) return undefined;
+    if (start.plan === undefined || start.ids === undefined) return undefined;
     // Until the runner answers the Health history prompt the read types (tracks, heart rate) read as
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
@@ -150,6 +153,7 @@ export function useRunImport({
     const result = await importPass(
       { plugin: RunImport, storage: readWriteStorage },
       chain,
+      start.ids,
       today,
       { recordOnly: recordOnlyRef.current, storedIds },
     );
@@ -183,7 +187,7 @@ export function useRunImport({
     ) {
       const kept = saveRef.current(result.plan, result.next, result.moved);
       unsaved.current = !kept;
-      current.current = { plan: result.plan, next: result.next ?? start.next };
+      current.current = { ...start, plan: result.plan, next: result.next ?? start.next };
       // Unacknowledged runs come back on a later pass, once the plan can be saved
       if (!kept) throw new Error('The imported runs were not saved');
     }
@@ -279,9 +283,11 @@ export function useRunImport({
     );
   }, [native]);
 
+  const planId = ids?.current;
   const pending = useMemo(
-    () => (plan === undefined ? [] : pendingTreadmill(plan, treadmill)),
-    [plan, treadmill],
+    () =>
+      plan === undefined || planId === undefined ? [] : pendingTreadmill(plan, planId, treadmill),
+    [plan, planId, treadmill],
   );
   // Hidden while off, as no pass runs to update it; kept stored so turning it on shows the truth
   return {

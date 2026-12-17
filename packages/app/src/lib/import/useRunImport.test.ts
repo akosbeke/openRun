@@ -41,7 +41,11 @@ vi.mock('../storage', async (importOriginal) => ({
 const plan = fixturePlans.benchmark;
 const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run') as RunSession;
 const imported: Plan = { ...plan, warnings: [...plan.warnings] };
-const treadmill: ImportState['treadmill'] = [{ plannedId: run.id, date: run.date, effort: 7 }];
+const treadmill: ImportState['treadmill'] = [
+  { planId: 'p1', plannedId: run.id, date: run.date, effort: 7 },
+];
+
+const ids = { current: 'p1', next: 'p2' };
 
 const record: RunRecord = {
   id: 'w1',
@@ -109,7 +113,7 @@ afterEach(() => {
 const mount = (enabled = true, onPassEnd?: () => void) => {
   const save = vi.fn(() => true);
   const hook = renderHook(() =>
-    useRunImport({ plan, enabled, save, ...runs, ...(onPassEnd && { onPassEnd }) }),
+    useRunImport({ plan, ids, enabled, save, ...runs, ...(onPassEnd && { onPassEnd }) }),
   );
   return { save, ...hook };
 };
@@ -124,7 +128,8 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledOnce();
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: plan });
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: false, storedIds: new Set() });
+    expect(importPass.mock.calls[0]?.[2]).toEqual(ids);
+    expect(importPass.mock.calls[0]?.[4]).toEqual({ recordOnly: false, storedIds: new Set() });
     expect(save).toHaveBeenCalledWith(imported, undefined, result().moved);
     expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? 'null')).toEqual({
       fromWatch: [],
@@ -142,7 +147,7 @@ describe('useRunImport', () => {
     runs.recordOnly = true;
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    expect(importPass.mock.calls[0]?.[3]).toEqual({ recordOnly: true, storedIds: new Set() });
+    expect(importPass.mock.calls[0]?.[4]).toEqual({ recordOnly: true, storedIds: new Set() });
   });
 
   it('marks runs handled only after saving', async () => {
@@ -164,7 +169,7 @@ describe('useRunImport', () => {
   it('saves the import state before the plan', async () => {
     const setItem = vi.spyOn(readWriteStorage, 'setItem');
     const save = vi.fn(() => readWriteStorage.setItem(PLAN_KEY, '{}'));
-    renderHook(() => useRunImport({ plan, enabled: true, save, ...runs }));
+    renderHook(() => useRunImport({ plan, ids, enabled: true, save, ...runs }));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     const keys = setItem.mock.calls.map(([key]) => key);
     expect(keys.indexOf(IMPORT_KEY)).toBeGreaterThanOrEqual(0);
@@ -191,7 +196,7 @@ describe('useRunImport', () => {
   it('leaves the runs unhandled when the plan cannot be saved', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const save = vi.fn(() => false);
-    renderHook(() => useRunImport({ plan, enabled: true, save, ...runs }));
+    renderHook(() => useRunImport({ plan, ids, enabled: true, save, ...runs }));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
@@ -205,7 +210,7 @@ describe('useRunImport', () => {
   ])('%s, though the next pass changes nothing', async (_name, kept) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const save = vi.fn(() => kept).mockReturnValueOnce(false);
-    const { rerender } = renderHook((props) => useRunImport({ ...props, save, ...runs }), {
+    const { rerender } = renderHook((props) => useRunImport({ ...props, ids, save, ...runs }), {
       initialProps: { plan, enabled: true },
     });
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -260,7 +265,7 @@ describe('useRunImport', () => {
     // As file storage does once a stored file could not be read
     vi.spyOn(readWriteStorage, 'setItem').mockReturnValue(false);
     const save = vi.fn(() => false);
-    renderHook(() => useRunImport({ plan, enabled: true, save, ...runs }));
+    renderHook(() => useRunImport({ plan, ids, enabled: true, save, ...runs }));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
     act(() => listeners.get('runsChanged')?.({}));
@@ -383,15 +388,17 @@ describe('useRunImport', () => {
     const save = vi.fn(() => true);
     const edited: Plan = { ...plan, warnings: [...plan.warnings] };
     const { rerender } = renderHook(
-      ({ p }: { p: Plan }) => useRunImport({ plan: p, enabled: true, save, ...runs }),
-      { initialProps: { p: plan } },
+      ({ p, id }: { p: Plan; id: string }) =>
+        useRunImport({ plan: p, ids: { current: id }, enabled: true, save, ...runs }),
+      { initialProps: { p: plan, id: 'p1' } },
     );
     await waitFor(() => expect(importPass).toHaveBeenCalledTimes(1));
-    rerender({ p: edited });
+    rerender({ p: edited, id: 'p2' });
     release();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass).toHaveBeenCalledTimes(2);
     expect(importPass.mock.calls[1]?.[1].current).toBe(edited);
+    expect(importPass.mock.calls[1]?.[2]).toEqual({ current: 'p2' });
     expect(save).toHaveBeenCalledOnce();
     expect(plugin.markHandled).toHaveBeenCalledOnce();
   });
@@ -403,7 +410,9 @@ describe('useRunImport', () => {
       result({ plan: start.current, next: changed, moved: [] }),
     );
     const save = vi.fn(() => true);
-    renderHook(() => useRunImport({ plan: race, next: recovery, enabled: true, save, ...runs }));
+    renderHook(() =>
+      useRunImport({ plan: race, ids, next: recovery, enabled: true, save, ...runs }),
+    );
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     expect(importPass.mock.calls[0]?.[1]).toEqual({ current: race, next: recovery });
     expect(save).toHaveBeenCalledWith(race, changed, []);
@@ -419,7 +428,8 @@ describe('useRunImport', () => {
     const save = vi.fn(() => true);
     const rebuilt: Plan = { ...recovery, warnings: [...recovery.warnings] };
     const { rerender } = renderHook(
-      ({ n }: { n: Plan }) => useRunImport({ plan: race, next: n, enabled: true, save, ...runs }),
+      ({ n }: { n: Plan }) =>
+        useRunImport({ plan: race, ids, next: n, enabled: true, save, ...runs }),
       { initialProps: { n: recovery } },
     );
     await waitFor(() => expect(importPass).toHaveBeenCalledTimes(1));
@@ -598,10 +608,10 @@ describe('useRunImport', () => {
     importPass.mockResolvedValueOnce(result({ records: [record] }));
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
-    expect(importPass.mock.calls[0]?.[3].storedIds).toEqual(new Set(['w2']));
+    expect(importPass.mock.calls[0]?.[4].storedIds).toEqual(new Set(['w2']));
     listeners.get('runsChanged')?.({});
     await waitFor(() => expect(importPass).toHaveBeenCalledTimes(2));
-    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w2', 'w1']));
+    expect(importPass.mock.calls[1]?.[4].storedIds).toEqual(new Set(['w2', 'w1']));
   });
 
   it('does not count a record as stored until its run is acknowledged', async () => {
@@ -611,7 +621,7 @@ describe('useRunImport', () => {
     const save = vi.fn(() => true);
     const { rerender } = renderHook(
       (props: { runIds: string[] }) =>
-        useRunImport({ plan, enabled: true, save, ...runs, ...props }),
+        useRunImport({ plan, ids, enabled: true, save, ...runs, ...props }),
       { initialProps: { runIds: [] as string[] } },
     );
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -620,7 +630,7 @@ describe('useRunImport', () => {
     rerender({ runIds: ['w1'] });
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
-    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set());
+    expect(importPass.mock.calls[1]?.[4].storedIds).toEqual(new Set());
     expect(runs.saveRuns).toHaveBeenCalledTimes(2);
     expect(plugin.markHandled).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
@@ -635,7 +645,7 @@ describe('useRunImport', () => {
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
     act(() => listeners.get('runsChanged')?.({}));
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
-    expect(importPass.mock.calls[1]?.[3].storedIds).toEqual(new Set(['w1']));
+    expect(importPass.mock.calls[1]?.[4].storedIds).toEqual(new Set(['w1']));
     expect(error).toHaveBeenCalledOnce();
   });
 
@@ -727,7 +737,13 @@ describe('useRunImport', () => {
 
     it('is true from the start without a plan', () => {
       const { result: hook } = renderHook(() =>
-        useRunImport({ plan: undefined, enabled: true, save: vi.fn(() => true), ...runs }),
+        useRunImport({
+          plan: undefined,
+          ids: undefined,
+          enabled: true,
+          save: vi.fn(() => true),
+          ...runs,
+        }),
       );
       expect(hook.current.settled).toBe(true);
     });

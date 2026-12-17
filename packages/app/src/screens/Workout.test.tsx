@@ -364,7 +364,9 @@ describe('Workout logging', () => {
         date="2026-12-01"
         id={CRUISE}
         {...props}
-        pendingTreadmill={[{ plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', effort: 8 }]}
+        pendingTreadmill={[
+          { planId: 'p1', plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', effort: 8 },
+        ]}
       />,
     );
     expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
@@ -454,7 +456,14 @@ describe('Workout logging', () => {
         {...props}
         update={update}
         pendingTreadmill={[
-          { plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 8 },
+          {
+            planId: 'p1',
+            plannedId: CRUISE,
+            sessionId: CRUISE,
+            date: '2026-11-26',
+            workoutId: 'w1',
+            effort: 8,
+          },
         ]}
         runs={[recorded('w1')]}
       />,
@@ -475,7 +484,14 @@ describe('Workout logging', () => {
         {...props}
         update={update}
         pendingTreadmill={[
-          { plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-26', workoutId: 'w1', effort: 8 },
+          {
+            planId: 'p1',
+            plannedId: CRUISE,
+            sessionId: CRUISE,
+            date: '2026-11-26',
+            workoutId: 'w1',
+            effort: 8,
+          },
         ]}
         runs={[]}
       />,
@@ -994,7 +1010,9 @@ describe('Workout hero', () => {
 
   it('says a run that waits for its treadmill speeds is recorded, without a watch line', () => {
     open({
-      pendingTreadmill: [{ plannedId: CRUISE, sessionId: CRUISE, date: cruise.date, effort: 8 }],
+      pendingTreadmill: [
+        { planId: 'p1', plannedId: CRUISE, sessionId: CRUISE, date: cruise.date, effort: 8 },
+      ],
       watch: { kind: 'denied' },
     });
     expect(kicker()).toBe('Recorded');
