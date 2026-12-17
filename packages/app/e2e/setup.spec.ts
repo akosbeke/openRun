@@ -10,6 +10,7 @@ import {
   expectStill,
   expectToday,
   fitness,
+  frames,
   isoDaysFromToday,
   pickDays,
   raceStep,
@@ -289,29 +290,43 @@ test.describe('New plan over an existing plan', () => {
     await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
 
-  test('a double tap on Continue goes one step', async ({ page }) => {
-    await createRacePlan(page);
-    await page.goto('/#/plan');
-    await page.getByRole('button', { name: 'New plan' }).click();
-    await expectStep(page, 'kind');
-    await expectStill(page);
-    const continueTwice = async () => {
-      await page.getByRole('button', { name: 'Continue' }).dblclick();
+  for (const transitions of [true, false]) {
+    test(`a double tap on Continue or Back goes one step, ${transitions ? 'with' : 'without'} view transitions`, async ({
+      page,
+    }) => {
+      if (!transitions)
+        await page.addInitScript(() => {
+          Reflect.deleteProperty(Document.prototype, 'startViewTransition');
+        });
+      await createRacePlan(page);
+      await page.goto('/#/plan');
+      await page.getByRole('button', { name: 'New plan' }).click();
+      await expectStep(page, 'kind');
       await expectStill(page);
-    };
-    await continueTwice();
-    await expect(page.getByRole('heading', { level: 1, name: 'Which race?' })).toBeVisible();
-    await expectStep(page, 'race');
+      // Each press takes 60 ms, so the taps are about 120 ms apart
+      const tapTwice = async (name: string) => {
+        await page.getByRole('button', { name, exact: true }).dblclick({ delay: 60 });
+        await expectStill(page);
+      };
+      const title = (name: string) => page.getByRole('heading', { level: 1, name });
+      await tapTwice('Continue');
+      await expect(title('Which race?')).toBeVisible();
+      await expectStep(page, 'race');
 
-    await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
-    await continueTwice();
-    // Answered by the old plan, so its own Continue would take the second tap
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'How do you run now?' }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
-    await expectStep(page, 'you');
-  });
+      await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
+      await tapTwice('Continue');
+      // Answered by the old plan, so its own Continue would take the second tap
+      await expect(title('How do you run now?')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+      await expectStep(page, 'you');
+
+      await tapTwice('Back');
+      await expect(title('Which race?')).toBeVisible();
+      // A second step back would come a moment later
+      await frames(page, 10);
+      await expectStep(page, 'race');
+    });
+  }
 
   test('Close from the run/walk step returns to the plan with the old plan intact', async ({
     page,

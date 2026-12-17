@@ -16,6 +16,7 @@ import { Button } from '../../../components/ui/Button';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
+import { onFirstClick } from '../../../lib/navigation';
 import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
@@ -112,7 +113,7 @@ export const PreviewStep: FC<{
     <div className="setup-create">
       <Button
         disabled={!preview.ok}
-        onClick={() => (confirmReplace ? setConfirming(true) : create())}
+        onClick={onFirstClick(() => (confirmReplace ? setConfirming(true) : create()))}
       >
         Create plan
       </Button>

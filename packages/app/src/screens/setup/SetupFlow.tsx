@@ -3,7 +3,7 @@ import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { formatDate } from '../../lib/format';
-import { goBack, pushHash } from '../../lib/navigation';
+import { goBack, onFirstClick, pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -172,9 +172,9 @@ export const SetupFlow: FC<{
       footer={
         <Button
           disabled={!canContinue}
-          onClick={() => {
+          onClick={onFirstClick(() => {
             if (next !== undefined) pushHash(setupHash(next));
-          }}
+          })}
         >
           Continue
         </Button>

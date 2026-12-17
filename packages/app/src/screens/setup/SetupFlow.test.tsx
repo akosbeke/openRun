@@ -86,6 +86,12 @@ describe('SetupFlow', () => {
     expect(history.length).toBe(length);
   });
 
+  it.each(['Continue', 'Back'])('ignores the second click of a double one on %s', (name) => {
+    renderStep('race', race);
+    fireEvent.click(screen.getByRole('button', { name }), { detail: 2 });
+    expect(window.location.hash).toBe('');
+  });
+
   it('heads a step with a word as it is written, the title and the reason', () => {
     renderStep('you', { kind: 'race' });
     const title = screen.getByRole('heading', { level: 1, name: 'How do you run now?' });

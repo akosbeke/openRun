@@ -1,5 +1,6 @@
 import type { FC, ReactNode } from 'react';
 import { IconButton } from '../../components/ui/Button';
+import { onFirstClick } from '../../lib/navigation';
 
 export type FrameProps = {
   eyebrow: string;
@@ -24,7 +25,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
 }) => (
   <div className="setup">
     <div className="setup-bar">
-      {onBack && <IconButton icon="back" label="Back" onClick={onBack} />}
+      {onBack && <IconButton icon="back" label="Back" onClick={onFirstClick(onBack)} />}
       <div
         className="setup-progress"
         role="progressbar"

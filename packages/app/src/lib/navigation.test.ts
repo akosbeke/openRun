@@ -296,8 +296,24 @@ describe('what is animated in setup', () => {
   });
 });
 
+it('a redirect to another setup step opens at the top', () => {
+  history.replaceState(null, '', '#/setup/preview');
+  openPlace();
+  let place: Place | undefined;
+  const stop = followPlace((next) => (place = next));
+  replaceHash('#/setup/start');
+  stop();
+  expect(place).toMatchObject({ nav: 'replace', scrollY: 0 });
+});
+
 describe('going back to a parent', () => {
-  afterEach(() => vi.restoreAllMocks());
+  it('still works after a call to go back to the page that is open', () => {
+    history.replaceState(null, '', '#/settings');
+    openPlace();
+    goBack('#/settings');
+    goBack('#/today');
+    expect(window.location.hash).toBe('#/today');
+  });
 
   it('goes to the parent itself when asked, not to the page that opened this one', () => {
     history.replaceState(null, '', '#/setup/preview');

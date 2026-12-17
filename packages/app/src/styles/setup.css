@@ -87,7 +87,10 @@
 
 /* Only on the page: a sheet has fields and choices too, and can be open over setup */
 .setup-body > .setup-fields {
-  gap: 18px;
+  &,
+  & .setup-fields {
+    gap: 18px;
+  }
 
   & .choice-list {
     padding: var(--space-1) 18px;

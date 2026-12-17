@@ -66,6 +66,14 @@ describe('PreviewStep', () => {
     ).toBeTruthy();
   });
 
+  it('creates no plan on the second click of a double one, which was for Continue', () => {
+    const { onCreate } = renderStep('preview', draft);
+    fireEvent.click(createButton(), { detail: 2 });
+    expect(onCreate).not.toHaveBeenCalled();
+    fireEvent.click(createButton(), { detail: 1 });
+    expect(onCreate).toHaveBeenCalledOnce();
+  });
+
   it('links each built-from sentence to its step', () => {
     renderStep('preview', draft);
     const list = screen.getByRole('list', { name: 'Built from' });
