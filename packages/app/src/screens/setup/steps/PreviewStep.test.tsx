@@ -223,6 +223,14 @@ describe('PreviewStep', () => {
     expect(clear).toHaveBeenCalledOnce();
   });
 
+  it('asks nothing on the second click of a double one, which was for Continue', () => {
+    renderStep('preview', draft, { confirmReplace: true });
+    fireEvent.click(createButton(), { detail: 2 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(createButton(), { detail: 1 });
+    expect(screen.getByRole('dialog', { name: 'Start a new plan?' })).toBeTruthy();
+  });
+
   it('shows the plan and the answers in miles', () => {
     const fitness = { ...draft.fitness, weeklyVolumeKm: 32.18688, longestRunKm: 11 };
     renderStep('preview', { ...draft, fitness }, { unit: 'mi' });

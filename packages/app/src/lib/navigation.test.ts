@@ -323,6 +323,16 @@ describe('going back to a parent', () => {
     expect(window.location.hash).toBe('#/setup/kind');
     expect(cameFromHash()).toBe('#/setup/preview');
   });
+
+  it('goes back in the history to the parent that opened this page', async () => {
+    history.replaceState(null, '', '#/setup/kind');
+    openPlace();
+    pushHash('#/setup/race');
+    goBack('#/setup/kind', { only: true });
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    // A replace would have kept the index and where the page came from
+    expect(history.state).toEqual({ index: 0 });
+  });
 });
 
 describe('links to a tab', () => {
