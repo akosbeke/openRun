@@ -13,9 +13,192 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>openRun</title>
+    <style>
+      /* The loading screen's own colours, as it shows before the app's styles: --bg and --ink of tokens.css */
+      #splash {
+        --splash-bg: #f3f3f1;
+        --splash-ink: #141416;
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        overflow: auto;
+        color: var(--splash-ink);
+        background: var(--splash-bg);
+      }
+      :root[data-theme='dark'] #splash {
+        --splash-bg: #0e0e10;
+        --splash-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) #splash {
+          --splash-bg: #0e0e10;
+          --splash-ink: #ffffff;
+        }
+      }
+      #splash[data-state='hidden'] {
+        visibility: hidden;
+      }
+      #splash-logo {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 200px;
+        height: 200px;
+        margin: -100px 0 0 -100px;
+      }
+      #splash
+        :is([data-part='colour'], [data-part='light'], [data-part='solid'], [data-part='gap']) {
+        opacity: 0;
+      }
+      #splash[data-state='laps'] :is([data-part='track'], [data-part='straight']) {
+        opacity: 0.28;
+        transition: opacity 240ms;
+      }
+      #splash[data-state='laps'] [data-part='light'] {
+        opacity: 1;
+        animation: splash-lap 1000ms cubic-bezier(0.45, 0.1, 0.55, 0.9) infinite;
+      }
+      @keyframes splash-lap {
+        from {
+          stroke-dashoffset: 34;
+        }
+        to {
+          stroke-dashoffset: -108;
+        }
+      }
+      #splash-message {
+        /* Also while the rest is hidden: a screen reader announces only changes of what is there */
+        visibility: visible;
+        position: absolute;
+        top: calc(50% + 100px);
+        right: 0;
+        left: 0;
+        padding: 0 16px;
+        font:
+          400 1rem / 1.5 -apple-system,
+          'Inter',
+          system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      #splash-message p {
+        margin: 0 0 16px;
+      }
+      #splash-message button {
+        min-height: 52px;
+        padding: 8px 32px;
+        font: inherit;
+        font-weight: 600;
+        color: var(--splash-bg);
+        background: var(--splash-ink);
+        border: 0;
+        border-radius: 26px;
+        cursor: pointer;
+      }
+      #splash[data-failed] #splash-logo {
+        display: none;
+      }
+      #splash[data-failed] #splash-message {
+        top: 50%;
+        transform: translateY(-50%);
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Hidden until the script below shows it, so a browser that cannot run that gets the plain page. The drawing is brand/logo.svg -->
+    <div id="splash" data-state="hidden">
+      <svg id="splash-logo" viewBox="0 0 100 100" aria-hidden="true">
+        <g transform="translate(50 50) scale(0.9) translate(-54 -50)" fill="currentColor">
+          <g data-part="track">
+            <path
+              d="M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="12.5"
+            />
+            <circle cx="81.44" cy="54.6" r="6.25" />
+            <path d="M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z" />
+          </g>
+          <path data-part="straight" d="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" />
+          <g fill="none" stroke="currentColor" stroke-width="12.5" stroke-linecap="round">
+            <path
+              data-part="light"
+              d="M81.44 54.6A19 19 0 0 1 63 69H37A19 19 0 0 1 37 31H90"
+              pathLength="100"
+              stroke-dasharray="26 300"
+              stroke-dashoffset="34"
+            />
+            <path
+              data-part="solid"
+              d="M81.44 54.6A19 19 0 0 1 63 69H37A19 19 0 0 1 37 31H90"
+              pathLength="100"
+              stroke-dasharray="100 300"
+              stroke-dashoffset="108"
+            />
+          </g>
+          <path data-part="gap" d="M62.3 24.5H66.1L61.7 37.5H57.9Z" fill="var(--splash-bg)" />
+          <path data-part="colour" d="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" />
+        </g>
+      </svg>
+      <div id="splash-message" role="status"></div>
+    </div>
+    <!-- Inline classic script so it runs before the app loads, or when the app does not load at all -->
+    <script>
+      (() => {
+        const splash = document.getElementById('splash');
+        if (window.openrunSkipSplash) {
+          splash.remove();
+          return;
+        }
+        const message = document.getElementById('splash-message');
+
+        const say = (text) => {
+          const line = document.createElement('p');
+          line.textContent = text;
+          const again = document.createElement('button');
+          again.type = 'button';
+          again.textContent = 'Try again';
+          again.onclick = () => location.reload();
+          message.replaceChildren(line, again);
+        };
+
+        const lapsTimer = setTimeout(() => {
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          splash.dataset.state = still ? 'still' : 'laps';
+        }, 500);
+        const slowTimer = setTimeout(() => say('This is taking longer than usual.'), 10000);
+        const stopTimers = () => {
+          clearTimeout(lapsTimer);
+          clearTimeout(slowTimer);
+        };
+
+        const fail = () => {
+          stopTimers();
+          if (splash.dataset.state === 'hidden') splash.dataset.state = 'still';
+          splash.dataset.failed = '';
+          say('openRun could not start.');
+        };
+        const ready = () => {
+          stopTimers();
+          removeEventListener('error', fail, true);
+          delete splash.dataset.failed;
+          message.replaceChildren();
+        };
+        // Capturing, as the error of a script that does not load does not bubble
+        addEventListener('error', fail, true);
+        window.openrunSplash = { fail, ready };
+
+        // Only the iOS app has this handler. Its launch screen goes once the logo is drawn
+        const launchScreen = window.webkit?.messageHandlers?.splash;
+        if (launchScreen) {
+          splash.dataset.state = 'still';
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => launchScreen.postMessage('drawn')),
+          );
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

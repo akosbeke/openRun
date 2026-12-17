@@ -41,3 +41,5 @@ createRoot(root).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+window.openrunSplash?.ready();
+document.getElementById('splash')?.remove();
