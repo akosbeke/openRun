@@ -87,8 +87,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The weeks beside it would cut a ring around it */
 .week-day:focus-visible {
-  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 

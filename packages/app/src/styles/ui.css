@@ -233,11 +233,6 @@
   translate: 20px 0;
 }
 
-.switch:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .switch::before {
     transition: translate 150ms;
@@ -510,6 +505,11 @@ label.row-title {
   --ink: var(--on-fill);
   --ink-2: var(--on-fill);
   color: var(--on-fill);
+}
+
+/* Its ink is dark, which shows on the fill but not on a dark page */
+.on-fill:focus-visible {
+  outline-offset: -6px;
 }
 
 .effort-panel {

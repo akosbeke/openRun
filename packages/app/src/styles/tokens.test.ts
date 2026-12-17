@@ -150,7 +150,28 @@ describe('classes and tokens', () => {
   });
 });
 
+describe('the focus ring', () => {
+  it('is in ink for every control, from one rule', () => {
+    expect(bodyOf('base.css', ':focus-visible')).toMatch(/outline: 2px solid var\(--ink\)/);
+    const rings = [...styles.matchAll(/([^{};]+)\{([^{}]*)/g)]
+      .filter(([, selector = '', body = '']) => /:focus/.test(selector) && /outline: \d/.test(body))
+      .map(([, selector = '']) => selector.trim());
+    // The grabber of a sheet has its ring around the bar
+    expect(rings).toEqual([':focus-visible', '.sheet-grabber:focus-visible::before']);
+  });
+
+  it('stands inside a filled panel, whose ink is dark in both themes', () => {
+    expect(bodyOf('ui.css', '.on-fill:focus-visible')).toMatch(/outline-offset: -\d/);
+  });
+});
+
 describe('text size', () => {
+  it('follows the setting of iOS, where the normal size is 17 px', () => {
+    const ios = css.split('@supports (-webkit-touch-callout: none) {')[1]?.split('\n}')[0];
+    expect(ios).toMatch(/html \{\s*font: -apple-system-body;/);
+    expect(ios).toMatch(/:root \{\s*--u: clamp\(0\.8px, calc\(1rem \/ 17\), 2px\);/);
+  });
+
   // The tab bar, the day numbers of the week and the text in charts keep their size
   const FIXED = [
     '.tabbar a',

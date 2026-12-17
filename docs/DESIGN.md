@@ -93,7 +93,7 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 - Long names wrap; they are never cut off. A number stays on one line with its unit where it fits.
 
 **Text size.** The sizes above are those at the normal text size. Text follows the size set on the
-phone or in the browser, also while the app is open:
+iPhone or in the browser, also while the app is open. Android's own setting is not checked yet:
 
 | Text | Grows to |
 | --- | --- |
@@ -333,6 +333,9 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 | A moved session | the title of its new page |
 | Undo in Plan's history | the title of Plan. When undo asks first, the question; Keep goes back to Undo |
 | Closing a sheet | what opened it, or the title of the page when that is gone |
+
+The keyboard's focus has a ring in ink, 2 wide and 2 away from the control. On a filled panel that is a
+link it stands inside, in the dark ink of the fill.
 
 **App-wide warnings** (a change, result or plan that couldn't be saved or restored) are notices at the
 top of every page; on a workout they sit under the hero.

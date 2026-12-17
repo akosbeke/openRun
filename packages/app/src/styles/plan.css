@@ -43,7 +43,7 @@ button.chart-week {
 }
 
 .chart-week:focus-visible {
-  outline: 2px solid var(--ink);
+  outline-offset: 0;
 }
 
 .chart-bar {
@@ -345,6 +345,11 @@ button.chart-week {
   margin: var(--space-2) -18px 0;
   padding: 0 18px;
   overflow-x: auto;
+}
+
+/* It fills its panel from side to side */
+.pace-chart:focus-visible {
+  outline-offset: -2px;
 }
 
 .pace-chart svg {
