@@ -384,7 +384,13 @@ describe('PlanScreen chain', () => {
         plan={baseOpenEnded}
         date="2027-03-01"
         today="2027-03-01"
-        readOnly={{ title: 'Base plan', outcome: 'completed', id: 'a1', pendingIds: [], end: '2027-01-05' }}
+        readOnly={{
+          title: 'Base plan',
+          outcome: 'completed',
+          id: 'a1',
+          pendingIds: [],
+          end: '2027-01-05',
+        }}
       />,
     );
     expect(screen.getByText('14 Dec–5 Jan · Completed')).toBeTruthy();
