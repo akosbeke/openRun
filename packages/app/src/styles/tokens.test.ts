@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const css = read('./tokens.css');
@@ -88,11 +89,68 @@ describe('colour tokens', () => {
   });
 });
 
-it.each(['base.css', 'setup.css', 'sheet.css', 'ui.css', 'activity.css'])(
-  'numbers in %s have tabular figures',
-  (file) => {
-    const rules = read(`./${file}`).match(/[^{}]+\{[^{}]*var\(--font-num\)[^{}]*\}/g) ?? [];
-    const proportional = rules.filter((rule) => !/font-variant-numeric: tabular-nums/.test(rule));
-    expect(proportional).toEqual([]);
-  },
-);
+const STYLES = import.meta.dirname;
+const SOURCE = join(STYLES, '..');
+
+const styles = readdirSync(STYLES)
+  .filter((file) => file.endsWith('.css'))
+  .map((file) => read(`./${file}`))
+  .join('\n')
+  .replace(/\/\*[\s\S]*?\*\//g, '');
+
+const code = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.|^test\//.test(file))
+  .map((file) => readFileSync(join(SOURCE, file), 'utf8'))
+  .join('\n');
+
+// Classes whose last part the code fills in, such as `choice-${variant}`
+const BUILT = [
+  'button-quiet',
+  'choice-chip',
+  'figures-2',
+  'figures-3',
+  'preview-after',
+  'preview-before',
+  'week-bar-dim',
+  'week-bar-outline',
+];
+
+describe('old styles', () => {
+  it('every class in the styles is used', () => {
+    const selectors = [...styles.matchAll(/([^{};]+)\{/g)].map(([, selector = '']) => selector);
+    const classes = new Set(
+      selectors.flatMap((s) => [...s.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = '']) => name)),
+    );
+    expect(classes.size).toBeGreaterThan(100);
+    const isUsed = (name: string) =>
+      BUILT.includes(name)
+        ? code.includes(`${name.slice(0, name.lastIndexOf('-') + 1)}\${`)
+        : new RegExp(`['"\`\\s]${name}['"\`\\s]`).test(code);
+    expect([...classes].filter((name) => !isUsed(name))).toEqual([]);
+  });
+
+  it('every token is used', () => {
+    const names = new Set([...css.matchAll(/^\s*(--[\w-]+):/gm)].map(([, name = '']) => name));
+    // The code puts the number behind these two
+    const isUsed = (name: string) =>
+      /^--(fill|effort)-\d$/.test(name)
+        ? code.includes(`var(${name.slice(0, -1)}\${`)
+        : styles.includes(`var(${name})`) || code.includes(`'${name}'`);
+    expect([...names].filter((name) => !isUsed(name))).toEqual([]);
+  });
+
+  it.each(['--paper', '--surface', '--ink-3', '--font-num'])('%s is gone', (name) => {
+    expect(styles.match(new RegExp(`${name}(?![\\w-])`))).toBeNull();
+  });
+});
+
+it.each([
+  ['base.css', '.measure-num'],
+  ['setup.css', '.setup-input-num'],
+  ['setup.css', '.stepper-value'],
+  ['activity.css', '.zones-max-value'],
+  ['activity.css', '.zones-limit'],
+])('numbers in %s %s have tabular figures', (file, selector) => {
+  const [, rule] = read(`./${file}`).split(`\n${selector} {`);
+  expect(rule?.split('}')[0]).toContain('font-variant-numeric: tabular-nums');
+});

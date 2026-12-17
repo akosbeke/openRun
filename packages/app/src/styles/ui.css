@@ -36,8 +36,13 @@
 
 .page-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
+}
+
+/* The first line of 36 stands in the middle of the button of 44, without more space under the text */
+.page-header-text {
+  margin: 4px 0 -4px;
 }
 
 .page-title {
@@ -55,12 +60,15 @@
 }
 
 /* Without a title the sub line stands in the middle, between two round buttons */
-.page-header-untitled .page-header-text {
-  text-align: center;
+.page-header-untitled {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
 }
 
-.page-header-untitled .page-header-text:last-child {
-  padding-right: 58px;
+.page-header-untitled .page-header-text {
+  margin: 0;
+  text-align: center;
 }
 
 .page-header-untitled .page-sub {
@@ -289,14 +297,12 @@ label.row-title {
 }
 
 /* A row brings its own height, so the panel's padding shrinks beside it */
-.panel > .row:first-child,
-.panel > .rows:first-child {
-  margin-top: -14px;
+.panel:has(> :is(.row, .rows):first-child) {
+  padding-top: 4px;
 }
 
-.panel > .row:last-child,
-.panel > .rows:last-child {
-  margin-bottom: -14px;
+.panel:has(> :is(.row, .rows, .table, .past-run-list):last-child) {
+  padding-bottom: 4px;
 }
 
 .row:has(> .row-icon) {
@@ -443,10 +449,6 @@ label.row-title {
   padding-bottom: 4px;
 }
 
-.group > .panel > .row {
-  margin: 0;
-}
-
 /* A sub line can wrap, so it needs air between text and line */
 .group > .panel > .row:has(.row-sub) {
   padding: var(--space-2) 0;
@@ -462,7 +464,6 @@ label.row-title {
 .on-fill {
   --ink: var(--on-fill);
   --ink-2: var(--on-fill);
-  --ink-3: var(--on-fill);
   color: var(--on-fill);
 }
 
@@ -609,7 +610,6 @@ label.row-title {
 
 .table {
   width: 100%;
-  margin-bottom: -14px;
   border-collapse: collapse;
   font-size: 16px;
   line-height: 22px;
@@ -697,11 +697,6 @@ label.row-title {
 }
 
 /* Settings */
-
-.shell:has(> .settings) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
 
 .settings {
   display: flex;

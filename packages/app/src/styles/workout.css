@@ -1,4 +1,4 @@
-/* The hero reaches the edges and the top; the panels under it stand 16 from the edge, as on Today */
+/* The hero reaches the edges and the top; the panels under it stand 16 from the edge */
 .shell:has(> .workout-page) {
   padding-top: 0;
   padding-right: 0;

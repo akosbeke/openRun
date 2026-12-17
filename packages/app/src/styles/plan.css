@@ -1,9 +1,3 @@
-/* The panels stand 16 from the edge, as on Today */
-.shell:has(> .plan) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 .plan,
 .plan-weeks {
   display: flex;
@@ -40,7 +34,7 @@
   color: var(--ink-2);
   background: none;
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: 6px;
   -webkit-tap-highlight-color: transparent;
 }
 

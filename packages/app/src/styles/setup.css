@@ -5,12 +5,6 @@
   margin-bottom: calc(-1 * (var(--space-12) + var(--space-8)));
 }
 
-/* The panels stand 16 from the edge, as on Today */
-.shell:has(> .setup) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 /* As high as its buttons, which the first step of a first plan does not have */
 .setup-bar {
   display: flex;
@@ -189,7 +183,6 @@ legend.setup-label {
 }
 
 .setup-input-num {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 
@@ -317,7 +310,6 @@ legend.setup-label {
 
 .stepper-value {
   min-width: 48px;
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 20px;
   font-weight: 650;

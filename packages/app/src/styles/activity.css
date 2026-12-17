@@ -1,9 +1,3 @@
-/* The panels stand as far from the edge as on Plan */
-.shell:has(> .activity) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 .activity {
   display: flex;
   flex-direction: column;
@@ -116,7 +110,6 @@
 /* A run: its shape, name and date, then distance, time and pace */
 
 .past-run-list {
-  margin-bottom: -14px;
   padding: 0;
   list-style: none;
 }
@@ -304,7 +297,7 @@
 }
 
 .fitness-chart-axis {
-  stroke: var(--ink-3);
+  stroke: var(--ink-2);
 }
 
 .fitness-chart-text {
@@ -412,7 +405,6 @@
 }
 
 .zones-max-value {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-size: 24px;
   line-height: 30px;
@@ -444,7 +436,7 @@
   width: 64px;
   height: 44px;
   padding: 0;
-  font-family: var(--font-num);
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 17px;
   font-weight: 600;
@@ -460,7 +452,7 @@
 }
 
 .table + .activity-error {
-  margin-top: 28px;
+  margin-top: 14px;
 }
 
 .activity-note + .activity-error {

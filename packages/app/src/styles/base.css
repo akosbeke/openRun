@@ -10,7 +10,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-text);
   -webkit-font-smoothing: antialiased;
@@ -44,7 +44,7 @@ a {
   max-width: 430px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--margin)
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) 16px
     calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
@@ -60,12 +60,10 @@ a {
 }
 
 .measure-num {
-  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 
 .measure-unit {
-  font-family: var(--font-text);
   font-size: 0.75em;
   color: var(--ink-2);
 }

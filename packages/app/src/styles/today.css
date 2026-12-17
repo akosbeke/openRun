@@ -1,9 +1,3 @@
-/* The panels stand 16 from the edge, the header's text 20 */
-.shell:has(> .today) {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
 .today {
   display: flex;
   flex-direction: column;
@@ -88,7 +82,7 @@
   color: var(--ink-2);
   background: none;
   border: 0;
-  border-radius: var(--radius-l);
+  border-radius: 12px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
