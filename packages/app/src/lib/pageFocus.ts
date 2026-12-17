@@ -44,7 +44,9 @@ export function focusPressed(): () => void {
   const onClick = ({ target }: MouseEvent) => {
     if (!(target instanceof Element)) return;
     const control = target.closest<HTMLElement>('button, a[href]');
-    if (control && control !== document.activeElement) focusOn(control);
+    if (!control || control === document.activeElement) return;
+    // On an iPhone the first tap would draw the keyboard's ring
+    control.focus({ preventScroll: true, focusVisible: false });
   };
   // Before React's own handlers
   document.addEventListener('click', onClick, { capture: true });

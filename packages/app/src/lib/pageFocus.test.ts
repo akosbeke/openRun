@@ -118,10 +118,10 @@ describe('focusPressed', () => {
     ['icon', 'button'],
     ['link', 'link'],
     ['text', 'link'],
-  ])('a click on the %s focuses the %s, without scrolling', (id, control) => {
+  ])('a click on the %s focuses the %s, without scrolling or a ring', (id, control) => {
     click(id);
     expect(focused()?.id).toBe(control);
-    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
   });
 
   it('focuses the control before its own click handler runs', () => {
