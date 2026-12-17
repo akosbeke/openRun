@@ -1266,7 +1266,9 @@ describe('App', () => {
     storeFixture('baseOpenEnded');
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
-    const missing = screen.getByText('This plan is not in Past plans.').closest('section');
+    const missing = screen
+      .getByRole('heading', { level: 1, name: 'This plan is not in Past plans.' })
+      .closest('section');
     expect(missing?.className).toBe('panel notice');
     const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
     expect(link.className).toBe('button button-primary');
@@ -1274,7 +1276,9 @@ describe('App', () => {
     unmount();
     window.location.hash = '#/next';
     render(<App />);
-    expect(screen.getByText('No plan follows this one yet.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'No plan follows this one yet.' }),
+    ).toBeTruthy();
   });
 
   it('says when a past plan is there but cannot be read', () => {
@@ -1487,7 +1491,9 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/nope?date=2027-02-30';
     render(<App />);
-    expect(screen.getByText('This session is not in the current plan.')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+    ).toBeTruthy();
     const page = within(screen.getByRole('main'));
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       '#/today?date=2026-12-11',

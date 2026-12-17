@@ -755,7 +755,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
   const notViewed = typeof viewedPlan === 'string' && (
     <div className="plan">
-      <Notice text={viewedPlan}>
+      <Notice text={<h1>{viewedPlan}</h1>}>
         <BackLink
           className="button button-primary"
           href={toHash({ name: 'plan' }, date)}
