@@ -164,8 +164,8 @@ function arrive({ bySystem = false, byTabBar = false } = {}) {
   // As with the scroll, only the way back and a change within the screen keep them
   if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
-  // A redirect at launch leads to the first page
   const redirected = nav === 'replace' && !sameScreen && !goingBack;
+  // A redirect before the first page was left is still the first page
   const stillFirst = here.left === undefined && redirected;
   const left = isChangingPage() || stillFirst ? here.left : here.hash;
   goingBack = false;

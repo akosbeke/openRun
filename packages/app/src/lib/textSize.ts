@@ -1,8 +1,7 @@
-// The width of the probe, which is 100 at the normal size
+// In probe pixels; 100 is the normal text size
 const LARGE = 110;
 
-// Marks the page for the layouts of large text, from 1.1 times the normal size on. Ends with the
-// returned function
+// Marks the page for the layouts of large text. Ends with the returned function
 export function watchTextSize(): () => void {
   const root = document.documentElement;
   // As wide as 100 px of the design: the styles know the normal text size, and nothing else tells

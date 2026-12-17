@@ -31,7 +31,7 @@ export function focusPage({
   byTabBar,
 }: Pick<Place, 'nav' | 'hash' | 'left' | 'byTabBar'>) {
   if (left === undefined || byTabBar || pageOf(left) === pageOf(hash)) return;
-  // An open sheet has the focus, or takes it next
+  // A sheet is open, or something on the page already has the focus
   if (document.querySelector('.sheet-backdrop, main :focus')) return;
   const link = nav === 'pop' ? opener(left) : undefined;
   if (link) focusOn(link);
