@@ -60,6 +60,14 @@ export const weekDays = (page: Page) => page.getByRole('list', { name: /^Week \d
 export const historyEntries = (page: Page) =>
   page.getByRole('region', { name: 'History' }).getByRole('listitem');
 
+export async function expectNoSidewaysScroll(page: Page) {
+  const { wide, shown } = await page.evaluate(() => ({
+    wide: document.documentElement.scrollWidth,
+    shown: document.documentElement.clientWidth,
+  }));
+  expect(wide).toBeLessThanOrEqual(shown);
+}
+
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 export async function cont(page: Page) {

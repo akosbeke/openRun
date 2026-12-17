@@ -83,7 +83,10 @@ export const PlanScreen: FC<
   >();
   const close = () => setSheet(undefined);
   const weeks = useRef<WeeksHandle>(null);
-  const showWeek = (index: number) => weeks.current?.show(index);
+  const showWeek = (index: number) => {
+    if (!weeks.current) throw new Error('The weeks are not on the page');
+    weeks.current.show(index);
+  };
   if (readOnly) {
     const { id: planId, title, outcome, pendingIds, end, archivedOn, goalResult } = readOnly;
     return (

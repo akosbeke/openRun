@@ -1,16 +1,7 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { createRacePlan, isoDaysFromToday, runPanel } from './helpers';
+import { createRacePlan, expectNoSidewaysScroll, isoDaysFromToday, runPanel } from './helpers';
 
 const LONG_NAME = 'Frankfurt Mainova Half Marathon 2027';
-
-async function expectNoSidewaysScroll(page: Page) {
-  const { wide, shown } = await page.evaluate(() => ({
-    wide: document.documentElement.scrollWidth,
-    shown: document.documentElement.clientWidth,
-  }));
-  expect(wide).toBeLessThanOrEqual(shown);
-}
 
 test.describe('the day on Today', () => {
   test('a long race name wraps on Today and on its page on a small phone', async ({ page }) => {

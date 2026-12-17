@@ -115,7 +115,6 @@ function pastText({ plan, outcome, raceResult, end }: ArchivedPlan, unit: Distan
   return [
     planDates(plan, end),
     OUTCOME_NAMES[outcome],
-    // A plan timed by minutes plans no distance
     ...(plannedM > 0
       ? [`${formatDistance(doneM, unit)} of ${formatDistance(plannedM, unit)}`]
       : []),

@@ -135,7 +135,7 @@
   gap: var(--space-3);
 }
 
-/* Scrolled to, its panel stands 8 under the clock */
+/* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
 .plan-week-title {
   scroll-margin-top: calc(26px + env(safe-area-inset-top));
   font-size: 20px;
@@ -337,7 +337,7 @@
   margin-top: 3px;
 }
 
-/* With more than four sessions it scrolls, up to the edges of its panel */
+/* Scrolls sideways when the sessions don't fit, up to the edges of its panel */
 .pace-chart {
   margin: var(--space-2) -18px 0;
   padding: 0 18px;

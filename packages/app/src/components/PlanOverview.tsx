@@ -12,10 +12,11 @@ import { Row } from './ui/Row';
 
 const BAR_MAX = 96;
 const BAR_MIN = 8;
-// The chart on a phone 360 wide, a character of a phase name in Inter, the widest font, and the
-// space to the next name
+// A phase name that doesn't fit its weeks becomes its first letter. The widths are estimated, not
+// measured, for the tightest case: a phone 360 wide and Inter, the widest font
 const CHART_WIDTH = 296;
 const PHASE_CHAR_WIDTH = 7.2;
+// Space before the next name
 const PHASE_GAP = 6;
 
 type Volume = { size: number; text: string };

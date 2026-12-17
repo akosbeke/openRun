@@ -2,6 +2,18 @@ import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
+type RowContent = {
+  icon?: IconName;
+  title: string;
+  sub?: ReactNode;
+  value?: string;
+  end?: ReactNode;
+};
+
+type RowAction =
+  | { href?: string; onClick?: () => void; disabled?: never }
+  | { href?: never; onClick: () => void; disabled?: boolean };
+
 export function Row({
   icon,
   title,
@@ -11,17 +23,7 @@ export function Row({
   href,
   onClick,
   disabled = false,
-}: {
-  icon?: IconName;
-  title: string;
-  sub?: ReactNode;
-  value?: string;
-  end?: ReactNode;
-  href?: string;
-  onClick?: () => void;
-  // Only with onClick
-  disabled?: boolean;
-}) {
+}: RowContent & RowAction) {
   const opens = !disabled && (href !== undefined || onClick !== undefined);
   // The spaces keep the parts apart in the accessible name; flex layout hides them
   const content = (

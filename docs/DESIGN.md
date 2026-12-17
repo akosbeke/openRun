@@ -372,8 +372,8 @@ From top to bottom: header, overview, weeks, your plans, history, details.
     It judges the last three sessions with rep paces. Without one it reads "No paced runs since 2 Dec".
   - **Speed / Long** switches between the two kinds of session.
   - **Chart:** a column per session, with its slowest to fastest rep against the target band. The mark has
-    the colour of the effort you logged, which also stands under the date. More than four sessions scroll
-    sideways inside the panel.
+    the colour of the effort you logged, which also stands under the date. The chart scrolls sideways
+    inside the panel when the sessions don't fit.
   - Sessions without rep paces are listed under the chart.
   - A plan that sets paces by effort has no pace check, and the page says so.
 - **Not built yet:**
