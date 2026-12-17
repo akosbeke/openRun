@@ -11,6 +11,10 @@ import {
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
 import { toHash } from '../lib/route';
 
 const SAVE_FAILED = "Couldn't save on this device.";
@@ -25,6 +29,9 @@ const LIMIT_RANGE = `Use a number between ${ZONE_LIMIT_RANGE.min} and ${ZONE_LIM
 
 const messageOf = (e: InvalidRequestError) =>
   /^hr\.limits\[\d\]$/.test(e.field) ? LIMIT_RANGE : (MESSAGES[e.field] ?? e.message);
+
+// Where an error stands: under the control that caused it
+type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'limits';
 
 function ranges(limits: ZoneLimits): string[] {
   return [
@@ -50,36 +57,51 @@ export function Zones({
   onSave: (setting: HrSetting) => boolean;
   date: IsoDate;
 }) {
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ text: string; at: ErrorPlace }>();
   const zones = resolveZones(setting, healthBirthDate, today);
 
   // Reports whether the edit was saved
-  const change = (edit: () => HrSetting): boolean => {
+  const change = (at: ErrorPlace, edit: () => HrSetting): boolean => {
     let next: HrSetting;
     try {
       next = edit();
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
-      setError(messageOf(e));
+      setError({ text: messageOf(e), at });
       return false;
     }
     const saved = onSave(next);
-    setError(saved ? undefined : SAVE_FAILED);
+    setError(saved ? undefined : { text: SAVE_FAILED, at });
     return saved;
   };
 
   const typedMax = (text: string) => {
     const value = text.trim();
     if (value === '') return;
-    change(() => setMaxHr(setting, /^\d+$/.test(value) ? Number(value) : Number.NaN));
+    change('typedMax', () => setMaxHr(setting, /^\d+$/.test(value) ? Number(value) : Number.NaN));
   };
 
+  const errorAt = (at: ErrorPlace) =>
+    error?.at === at && (
+      <p role="alert" className="zones-error">
+        {error.text}
+      </p>
+    );
+
   return (
-    <div className="workout zones">
-      <header className="workout-header">
-        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
-      </header>
-      <h1 className="display">Heart rate zones</h1>
+    <div className="activity">
+      <PageHeader
+        back={
+          <BackLink
+            className="icon-button"
+            href={toHash({ name: 'activity' }, date)}
+            label="Activity"
+          >
+            <Icon name="back" />
+          </BackLink>
+        }
+        title="Heart rate zones"
+      />
       {zones === undefined ? (
         <div className="setup-fields">
           <p className="body">
@@ -87,19 +109,20 @@ export function Zones({
             enter the max you know.
           </p>
           <label className="setup-field">
-            <span className="label">Birth date</span>
+            <span className="setup-label">Birth date</span>
             <input
               className="setup-input"
               type="date"
               onChange={(e) => {
                 const value = e.currentTarget.value;
-                if (value !== '') change(() => setBirthDate(setting, value, today));
+                if (value !== '') change('birthDate', () => setBirthDate(setting, value, today));
               }}
             />
           </label>
+          {errorAt('birthDate')}
           <span className="zones-or">or</span>
           <label className="setup-field">
-            <span className="label">Max heart rate</span>
+            <span className="setup-label">Max heart rate</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -108,25 +131,25 @@ export function Zones({
               onBlur={(e) => typedMax(e.currentTarget.value)}
             />
           </label>
+          {errorAt('typedMax')}
           <p className="setup-hint">
             Stays on this phone. Used only to split your runs into zones.
           </p>
         </div>
       ) : (
         <>
-          <div className="zones-max">
-            <p className="label">Max heart rate</p>
-            <div className="zones-max-row">
+          <Panel title="Max heart rate" label="Max heart rate">
+            <div className="zones-max">
               <output className="zones-max-value" aria-label="Max heart rate">
                 {zones.maxHr}
               </output>
               <span className="zones-unit">bpm</span>
-              <div className="zones-step">
+              <div className="stepper">
                 <button
                   type="button"
                   aria-label="Lower max heart rate"
                   disabled={zones.maxHr <= MAX_HR_RANGE.min}
-                  onClick={() => change(() => setMaxHr(setting, zones.maxHr - 1))}
+                  onClick={() => change('max', () => setMaxHr(setting, zones.maxHr - 1))}
                 >
                   −
                 </button>
@@ -134,83 +157,85 @@ export function Zones({
                   type="button"
                   aria-label="Raise max heart rate"
                   disabled={zones.maxHr >= MAX_HR_RANGE.max}
-                  onClick={() => change(() => setMaxHr(setting, zones.maxHr + 1))}
+                  onClick={() => change('max', () => setMaxHr(setting, zones.maxHr + 1))}
                 >
                   +
                 </button>
               </div>
             </div>
-            <p className="setup-hint">
+            <p className="activity-note">
               {zones.maxHrFrom === 'set'
                 ? 'Set by you.'
                 : `From your age (${MAX_HR_AGE_BASE - zones.maxHr})${setting.birthDate === undefined ? ', birth date from Health' : ''}.`}
             </p>
-          </div>
-          <table className="zones-table">
-            <thead>
-              <tr>
-                <th scope="col">Zone</th>
-                <th scope="col">Range</th>
-                <th scope="col">Up to</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ranges(zones.limits).map((range, i) => (
-                <tr key={i}>
-                  <th scope="row">
-                    <span className="zones-tick" style={{ background: `var(--effort-${i + 1})` }} />
-                    Zone {i + 1}
-                  </th>
-                  <td className="zones-range">{range}</td>
-                  <td>
-                    {i < 4 && (
-                      <input
-                        key={zones.limits[i]}
-                        className="zones-limit"
-                        type="text"
-                        inputMode="numeric"
-                        aria-label={`Zone ${i + 1} up to`}
-                        defaultValue={zones.limits[i]}
-                        onBlur={(e) => {
-                          const input = e.currentTarget;
-                          const current = String(zones.limits[i]);
-                          const text = input.value.trim();
-                          if (text === current) return;
-                          const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
-                          const [a, b, c, d] = zones.limits.map((l, j) => (j === i ? value : l));
-                          // A rejected edit restores the field's last value.
-                          if (!change(() => setZoneLimits(setting, [a, b, c, d] as ZoneLimits))) {
-                            input.value = current;
-                          }
-                        }}
-                      />
-                    )}
-                  </td>
+            {errorAt('max')}
+          </Panel>
+          <Panel label="Zones">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Zone</th>
+                  <th scope="col">Range</th>
+                  <th scope="col">Up to</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="setup-hint">
+              </thead>
+              <tbody>
+                {ranges(zones.limits).map((range, i) => (
+                  <tr key={i}>
+                    <th scope="row">
+                      <span
+                        className="zones-tick"
+                        style={{ background: `var(--effort-${i + 1})` }}
+                      />
+                      Zone {i + 1}
+                    </th>
+                    <td className="table-faint">{range}</td>
+                    <td>
+                      {i < 4 && (
+                        <input
+                          key={zones.limits[i]}
+                          className="zones-limit"
+                          type="text"
+                          inputMode="numeric"
+                          aria-label={`Zone ${i + 1} up to`}
+                          defaultValue={zones.limits[i]}
+                          onBlur={(e) => {
+                            const input = e.currentTarget;
+                            const current = String(zones.limits[i]);
+                            const text = input.value.trim();
+                            if (text === current) return;
+                            const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+                            const [a, b, c, d] = zones.limits.map((l, j) => (j === i ? value : l));
+                            // A rejected edit restores the field's last value.
+                            if (
+                              !change('limits', () =>
+                                setZoneLimits(setting, [a, b, c, d] as ZoneLimits),
+                              )
+                            ) {
+                              input.value = current;
+                            }
+                          }}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {errorAt('limits')}
+          </Panel>
+          <p className="activity-note">
             Zones follow your max heart rate. Change a limit to fit your own; changing max heart
             rate sets them back.
           </p>
           {(setting.maxHr !== undefined || setting.limits !== undefined) && (
-            <button
-              type="button"
-              className="today-link"
-              onClick={() => change(() => setMaxHr(setting, undefined))}
-            >
+            <Button kind="quiet" onClick={() => change('max', () => setMaxHr(setting, undefined))}>
               {(setting.birthDate ?? healthBirthDate) === undefined
                 ? 'Clear your max heart rate'
                 : 'Back to the default from your age'}
-            </button>
+            </Button>
           )}
         </>
-      )}
-      {error !== undefined && (
-        <p role="alert" className="setup-hint">
-          {error}
-        </p>
       )}
     </div>
   );

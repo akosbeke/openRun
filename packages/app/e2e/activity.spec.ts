@@ -37,7 +37,7 @@ test.describe('Activity', () => {
     await setMax.click();
     await expect(page).toHaveURL(/#\/zones/);
     await page.getByLabel('Max heart rate').fill('198');
-    await page.getByRole('link', { name: 'Run', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to Run' }).click();
 
     await expect(
       page.getByRole('img', {
@@ -80,7 +80,7 @@ test.describe('Activity', () => {
     await expect(page).toHaveURL(/#\/zones/);
     await expectStill(page);
 
-    await page.getByRole('link', { name: 'Run', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to Run' }).click();
 
     await expect(zones).toBeInViewport();
     await expectStill(page);

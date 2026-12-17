@@ -2443,7 +2443,7 @@ describe('App run screen', () => {
     render(<App />);
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
-    fireEvent.click(await screen.findByRole('link', { name: 'Run' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to Run' }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
   });
@@ -2456,7 +2456,7 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
     fireEvent.click(screen.getByRole('link', { name: /^Heart rate zones/ }));
     await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
-    expect(runBack().textContent).toBe('Settings');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Settings');
     expect(runBack().getAttribute('href')).toBe('#/settings?date=2026-12-11');
   });
 
@@ -2470,7 +2470,7 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
     await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
-    expect(runBack().textContent).toBe('Run');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Run');
     expect(runBack().getAttribute('href')).toBe('#/run/w1?date=2026-12-11');
   });
 

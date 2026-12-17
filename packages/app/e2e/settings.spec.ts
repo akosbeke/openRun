@@ -33,7 +33,7 @@ test.describe('settings', () => {
     await page.getByRole('link', { name: /Heart rate zones/ }).click();
     await expect(page).toHaveURL(/#\/zones/);
 
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Back to Settings' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
 

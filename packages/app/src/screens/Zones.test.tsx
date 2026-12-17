@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { HrSetting } from '@openrun/engine';
 import { vi } from 'vitest';
 import { Zones } from './Zones';
@@ -40,9 +40,50 @@ describe('Zones', () => {
     expect(screen.getByText('up to 120')).toBeTruthy();
     expect(screen.getByText('121–149')).toBeTruthy();
     expect(screen.getByText('179 and up')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
-      `#/activity?date=${TODAY}`,
-    );
+    const back = screen.getByRole('link', { name: 'Back to Activity' });
+    expect(back.getAttribute('href')).toBe(`#/activity?date=${TODAY}`);
+  });
+
+  it('names the page it was opened from in its back link', () => {
+    window.history.replaceState({ index: 1, from: '#/settings' }, '');
+    show();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeTruthy();
+    window.history.replaceState({ index: 1, from: '#/run/w1' }, '');
+    show();
+    expect(screen.getByRole('link', { name: 'Back to Run' })).toBeTruthy();
+    window.history.replaceState(null, '');
+  });
+
+  it('puts the max heart rate and the zones in their own panels', () => {
+    show();
+    const max = screen.getByRole('region', { name: 'Max heart rate' });
+    expect(within(max).getByText('184')).toBeTruthy();
+    expect(within(max).getByText('bpm')).toBeTruthy();
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+  });
+
+  it('puts a refused limit right under the zones and shows the old value again', () => {
+    show();
+    const input = limitInput(2) as HTMLInputElement;
+    commit(input, '100');
+    const table = screen.getByRole('table');
+    expect(table.nextElementSibling).toBe(screen.getByRole('alert'));
+    expect(input.value).toBe('149');
+  });
+
+  it('puts the error of a typed max under its field', () => {
+    show({}, { health: null });
+    const field = screen.getByLabelText('Max heart rate');
+    commit(field, '50');
+    expect(field.closest('label')?.nextElementSibling).toBe(screen.getByRole('alert'));
+  });
+
+  it('puts the error of a stepper under the max heart rate', () => {
+    show({ maxHr: 190 }, { onSave: vi.fn(() => false) });
+    fireEvent.click(screen.getByRole('button', { name: 'Raise max heart rate' }));
+    const max = screen.getByRole('region', { name: 'Max heart rate' });
+    expect(within(max).getByRole('alert').textContent).toBe("Couldn't save on this device.");
   });
 
   it('asks for a birth date when Health has none', () => {
@@ -140,6 +181,19 @@ describe('Zones', () => {
     const { onSave } = show({ maxHr: 190, limits: [120, 150, 165, 180], birthDate: '1990-06-01' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to the default from your age' }));
     expect(onSave).toHaveBeenCalledWith({ birthDate: '1990-06-01' });
+  });
+
+  it('shows the reset as a quiet button', () => {
+    show({ maxHr: 190 });
+    const reset = screen.getByRole('button', { name: 'Back to the default from your age' });
+    expect(reset.className).toContain('button-quiet');
+  });
+
+  it('says under the max heart rate when a reset could not be saved', () => {
+    show({ maxHr: 190 }, { onSave: vi.fn(() => false) });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default from your age' }));
+    const max = screen.getByRole('region', { name: 'Max heart rate' });
+    expect(within(max).getByRole('alert').textContent).toBe("Couldn't save on this device.");
   });
 
   it('offers a reset without a birth date, which asks for one again', () => {
