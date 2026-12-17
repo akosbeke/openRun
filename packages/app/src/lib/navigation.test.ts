@@ -441,6 +441,24 @@ describe('links to a tab', () => {
     expect(history.length).toBe(length);
   });
 
+  it('say whether the tab bar or the page held them', () => {
+    history.replaceState(null, '', '#/today');
+    openPlace();
+    let place: Place | undefined;
+    const stop = followPlace((next) => (place = next));
+    const { a } = link('#/plan');
+    const bar = document.createElement('nav');
+    bar.className = 'tabbar';
+    document.body.append(bar);
+    bar.append(a);
+    fireEvent.click(a);
+    expect(place).toMatchObject({ nav: 'tab', byTabBar: true });
+    fireEvent.click(link('#/activity').a);
+    stop();
+    expect(place).toMatchObject({ nav: 'tab', hash: '#/activity' });
+    expect(place).not.toHaveProperty('byTabBar');
+  });
+
   it.each([
     { metaKey: true },
     { ctrlKey: true },

@@ -12,13 +12,14 @@ export interface Entry {
 
 // The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
 // the app moves from the last page to this one. left: the hash that was on screen before; left out
-// on the first page
+// on the first page. byTabBar: opened with the tab bar
 export interface Place extends Entry {
   hash: string;
   nav: NavKind;
   animated: boolean;
   scrollY?: number;
   left?: string;
+  byTabBar?: true;
 }
 
 export const isTab = (route: Route): boolean =>
@@ -144,7 +145,7 @@ function isAnimated(nav: NavKind, from: Route, to: Route): boolean {
 
 // Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
 // which the system has animated already
-function arrive(bySystem = false) {
+function arrive({ bySystem = false, byTabBar = false } = {}) {
   const { hash } = window.location;
   let entry = readEntry();
   const from = parseHash(here.hash).route;
@@ -175,6 +176,7 @@ function arrive(bySystem = false) {
     animated,
     ...(scrollY !== undefined && { scrollY }),
     ...(left !== undefined && { left }),
+    ...(byTabBar && { byTabBar }),
   };
   onChange?.(here);
 }
@@ -191,7 +193,7 @@ function onBrowserChange() {
     }
   }
   // A link makes an entry without a state
-  arrive(entry !== undefined && !goingBack);
+  arrive({ bySystem: entry !== undefined && !goingBack });
 }
 
 export function pushHash(hash: string) {
@@ -200,10 +202,10 @@ export function pushHash(hash: string) {
   arrive();
 }
 
-export function replaceHash(hash: string) {
+export function replaceHash(hash: string, { byTabBar = false } = {}) {
   if (hash === window.location.hash) return;
   window.history.replaceState(ownEntry(), '', hash);
-  arrive();
+  arrive({ byTabBar });
 }
 
 const staysOnTabs = (hash: string): boolean =>
@@ -241,10 +243,11 @@ export const isPlainClick = (
 
 function onClick(e: MouseEvent) {
   if (e.defaultPrevented || !isPlainClick(e) || !(e.target instanceof Element)) return;
-  const hash = e.target.closest('a[href^="#"]')?.getAttribute('href');
-  if (hash === null || hash === undefined || !staysOnTabs(hash)) return;
+  const link = e.target.closest('a[href^="#"]');
+  const hash = link?.getAttribute('href');
+  if (!link || !hash || !staysOnTabs(hash)) return;
   e.preventDefault();
-  replaceHash(hash);
+  replaceHash(hash, { byTabBar: link.closest('.tabbar') !== null });
 }
 
 // The page the app opens on

@@ -33,6 +33,7 @@ describe('focusPage', () => {
     ['a push to another screen', 'push', SETTINGS, TODAY],
     ['a push from the hash the app opens on', 'push', SETTINGS, ''],
     ['a replace by another screen', 'replace', TODAY, SETTINGS],
+    ['a link in the page to another tab', 'tab', TODAY, '#/plan'],
     ['a moved session', 'replace', '#/workout/b?date=2026-12-11', WORKOUT],
     ['the next setup step', 'push', '#/setup/race', '#/setup/kind'],
     ['a redirect to another setup step', 'replace', '#/setup/start', '#/setup/preview'],
@@ -60,7 +61,7 @@ describe('focusPage', () => {
   });
 
   it.each([
-    ['another tab', { nav: 'tab', hash: '#/plan', left: TODAY }],
+    ['a tap on the tab bar', { nav: 'tab', hash: '#/plan', left: TODAY, byTabBar: true }],
     ['another day', { nav: 'replace', hash: '#/today?date=2026-12-12', left: TODAY }],
     ['a first day from the hash the app opens on', { nav: 'replace', hash: TODAY, left: '' }],
     ['the first page', { nav: 'replace', hash: TODAY }],

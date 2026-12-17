@@ -272,6 +272,29 @@ test.describe('navigation', () => {
     await expect(page.getByRole('button', { name: 'More' })).toBeFocused();
   });
 
+  test('a page that changes under the preview of a move has the focus on its title', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await openWeek6Run(page);
+    await proposeMove(page);
+    await expect(page.getByRole('dialog', { name: 'Proposed change' })).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(heading(page)).toBeFocused();
+  });
+
+  test('a rest day opened from Plan has the focus on the title of Today', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expect(tab(page, 'Plan')).toBeFocused();
+    await expectStill(page);
+    await page.locator('main a[href^="#/today"]').first().click();
+    await expect(page).toHaveURL(/#\/today/);
+    await expect(heading(page)).toBeFocused();
+  });
+
   test('each setup step has the focus on its question', async ({ page }) => {
     await page.goto('/');
     await expect(heading(page)).toHaveText('What’s next?');
