@@ -176,7 +176,9 @@ describe('history entries', () => {
     let y = 0;
     let max = 0;
     let grow: () => void = () => undefined;
-    const disconnect = vi.fn();
+    const disconnect = vi.fn(() => {
+      grow = () => undefined;
+    });
 
     // Back on Plan, which was left at 640, while it is only tall enough for max
     const backOnPlan = () => {
@@ -194,6 +196,8 @@ describe('history entries', () => {
         y = Math.min(to, max);
       }) as typeof window.scrollTo);
       vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+      const page = document.documentElement;
+      vi.spyOn(page, 'scrollHeight', 'get').mockImplementation(() => page.clientHeight + max);
       y = 640;
       max = 100;
       disconnect.mockClear();
@@ -219,6 +223,39 @@ describe('history entries', () => {
       growTo(900);
       expect(y).toBe(640);
       expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    // As the tap on the status bar, which the page sees only as a scroll
+    const systemScrollTo = (to: number) => {
+      y = to;
+      window.dispatchEvent(new Event('scroll'));
+    };
+
+    it('lets a scroll up by the system win', () => {
+      backOnPlan();
+      systemScrollTo(60);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      growTo(900);
+      expect(y).toBe(60);
+    });
+
+    it('is not ended by its own scroll, also when the page grew before the event came', () => {
+      backOnPlan();
+      window.dispatchEvent(new Event('scroll'));
+      max = 300;
+      window.dispatchEvent(new Event('scroll'));
+      expect(disconnect).not.toHaveBeenCalled();
+      growTo(900);
+      expect(y).toBe(640);
+    });
+
+    it('is not ended by a page that gets shorter for a moment', () => {
+      backOnPlan();
+      max = 40;
+      systemScrollTo(40);
+      expect(disconnect).not.toHaveBeenCalled();
+      growTo(900);
+      expect(y).toBe(640);
     });
 
     it.each(['wheel', 'touchstart', 'pointerdown', 'keydown'])('lets go on %s', (type) => {

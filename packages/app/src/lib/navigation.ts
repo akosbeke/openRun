@@ -48,21 +48,32 @@ const GROW_LIMIT_MS = 2000;
 const SCROLL_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 // Scrolls to y, and again as the page grows, since a page can open short while its data loads. Ends
-// once there, when the runner takes over, or after a while. Returns a function that ends it
+// once there, when the runner or the system scrolls, or after a while. Returns a function that ends
+// it
 export function scrollToPlace(y: number): () => void {
   window.scrollTo(0, y);
-  const there = () => Math.abs(window.scrollY - y) <= 1;
+  let reached = window.scrollY;
+  const there = () => Math.abs(reached - y) <= 1;
   if (there() || typeof ResizeObserver === 'undefined') return () => undefined;
   const observer = new ResizeObserver(() => {
     window.scrollTo(0, y);
+    reached = window.scrollY;
     if (there()) end();
   });
   const timer = window.setTimeout(end, GROW_LIMIT_MS);
+  // A tap on the status bar sends no input, only the scroll. A page that got shorter also scrolls
+  // up, but stays at its end
+  const onScroll = () => {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    if (window.scrollY < Math.min(reached, scrollHeight - clientHeight) - 1) end();
+  };
   function end() {
     observer.disconnect();
     window.clearTimeout(timer);
+    window.removeEventListener('scroll', onScroll);
     for (const type of SCROLL_INPUTS) window.removeEventListener(type, end);
   }
+  window.addEventListener('scroll', onScroll, { passive: true });
   for (const type of SCROLL_INPUTS) window.addEventListener(type, end, { passive: true });
   observer.observe(document.body);
   return end;
