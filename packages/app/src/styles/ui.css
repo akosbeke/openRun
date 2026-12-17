@@ -300,6 +300,10 @@ button.row {
 }
 
 .row-value {
+  /* Leaves the title its place beside a long value */
+  max-width: 70%;
+  overflow-wrap: anywhere;
+  text-align: right;
   font-size: 16px;
   line-height: 22px;
   font-variant-numeric: tabular-nums;
@@ -450,6 +454,12 @@ button.row {
 .figures-3 {
   display: grid;
   grid-template-columns: repeat(3, auto);
+  column-gap: var(--space-2);
+}
+
+/* "161.00 km" in 27 hours: the unit goes under its number before a figure leaves the panel */
+.figures-3 .figure-value {
+  white-space: normal;
 }
 
 .figures-2 {
@@ -527,8 +537,16 @@ button.row {
   color: var(--ink-2);
 }
 
+.table thead th + th {
+  text-align: right;
+}
+
 .table .table-faint {
   color: var(--ink-2);
+}
+
+.table-dense tbody :is(th, td) {
+  height: 44px;
 }
 
 /* Tab bar */

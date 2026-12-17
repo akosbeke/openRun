@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import { averagePaceS, hrSummary, repResults, timeInZones, unitSplits } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -15,9 +15,14 @@ import { BackLink } from '../components/BackLink';
 import { HrChart } from '../components/HrChart';
 import { SheetForm } from '../components/SheetForm';
 import { SplitsTable } from '../components/SplitsTable';
-import { StatBlock } from '../components/StatBlock';
+import { WorkoutShape } from '../components/WorkoutShape';
 import { ZoneBar } from '../components/ZoneBar';
 import { Button } from '../components/ui/Button';
+import { Figures } from '../components/ui/Figures';
+import { Icon } from '../components/ui/Icon';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { Row } from '../components/ui/Row';
 import {
   formatDate,
   formatPace,
@@ -34,30 +39,24 @@ const DELETE_FAILED = "Couldn't delete the run on this device.";
 const TRACK_UNREADABLE = "This run's details couldn't be read.";
 
 const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
-  inBand: '✓ in range',
+  inBand: 'in range',
   fast: 'fast',
   slow: 'slow',
 };
 
 const paceOf = (kph: number, unit: DistanceUnit) => formatPace(3600 / kph, unit);
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section className="run-section" aria-labelledby={id}>
-      <h2 id={id} className="run-section-title">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
+const Back = ({ date }: { date: IsoDate }) => (
+  <BackLink className="icon-button" href={toHash({ name: 'activity' }, date)} label="Activity">
+    <Icon name="back" />
+  </BackLink>
+);
 
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
   return (
-    <Section title="Plan vs actual">
-      <table className="run-table">
+    <Panel title="Plan vs actual" label="Plan vs actual">
+      <table className="table table-dense">
         <thead>
           <tr>
             <th scope="col">Rep</th>
@@ -73,17 +72,22 @@ function Reps({ planned }: { planned: RunPlanned }) {
             <tr key={i}>
               <th scope="row">Rep {i + 1}</th>
               <td>{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
-              <td className="run-table-faint">
+              <td className="table-faint">
                 {paceOf(rep.band.maxKph, unit)}–{paceOf(rep.band.minKph, unit)}
               </td>
-              <td className={`run-verdict run-verdict-${rep.verdict ?? 'none'}`}>
-                {rep.verdict === undefined ? '' : VERDICT_TEXT[rep.verdict]}
+              <td>
+                {rep.verdict === 'inBand' && (
+                  <span className="row-check">
+                    <Icon name="check" size={16} />
+                  </span>
+                )}
+                {rep.verdict !== undefined && VERDICT_TEXT[rep.verdict]}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </Section>
+    </Panel>
   );
 }
 
@@ -96,22 +100,14 @@ function ZonesSection({
   zones: ResolvedZones | undefined;
   date: IsoDate;
 }) {
-  const href = toHash({ name: 'zones' }, date);
   return (
-    <Section title="Heart rate zones">
-      {zones === undefined ? (
-        <a className="today-link" href={href}>
-          Set your max heart rate
-        </a>
-      ) : (
-        <>
-          <ZoneBar seconds={timeInZones(track, zones.limits)} />
-          <a className="today-link" href={href}>
-            Edit zones
-          </a>
-        </>
-      )}
-    </Section>
+    <Panel title="Heart rate zones" label="Heart rate zones">
+      {zones && <ZoneBar seconds={timeInZones(track, zones.limits)} />}
+      <Row
+        title={zones ? 'Edit zones' : 'Set your max heart rate'}
+        href={toHash({ name: 'zones' }, date)}
+      />
+    </Panel>
   );
 }
 
@@ -127,15 +123,15 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
     setFailed(!(await onDelete()));
   };
   return (
-    <>
+    <div>
       {failed && (
-        <p role="alert" className="setup-hint">
+        <p role="alert" className="activity-text">
           {DELETE_FAILED}
         </p>
       )}
-      <button type="button" className="today-link" onClick={() => setOpen(true)}>
+      <Button kind="quiet" onClick={() => setOpen(true)}>
         Delete run
-      </button>
+      </Button>
       {open && (
         <SheetForm
           title="Delete this run?"
@@ -154,7 +150,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
           </p>
         </SheetForm>
       )}
-    </>
+    </div>
   );
 }
 
@@ -184,50 +180,60 @@ export function RunScreen({
   const effort = linked?.effort ?? run.effort;
   const splits = run.location === 'outdoor' ? unitSplits(points, unit) : [];
   return (
-    <div className="workout run">
-      <header className="workout-header">
-        <BackLink href={toHash({ name: 'activity' }, date)} label="Activity" />
-      </header>
-      <div className="run-head">
-        <p className="label">
-          {formatDate(run.date, 'weekday')} {formatDate(run.date, 'short')} ·{' '}
-          {run.location === 'outdoor' ? 'Outdoor' : 'Indoor'}
-        </p>
-        <h1 className="display">{planned?.sessionName ?? 'Run'}</h1>
-        {planned && <p className="run-planned">Planned: {planned.sessionName}</p>}
-      </div>
-      <div className="stats run-stats">
-        <StatBlock label="Distance" value={formatRunDistance(run.distanceM, unit)} />
-        <StatBlock label="Time" value={formatRaceTime(run.movingS)} />
-        <StatBlock
-          label="Avg pace"
-          value={pace === undefined ? '–' : formatPaceWithUnit(pace, unit)}
+    <div className="activity">
+      <PageHeader
+        back={<Back date={date} />}
+        title={planned?.sessionName ?? 'Run'}
+        sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')} · ${
+          run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
+        }`}
+      />
+      <Panel>
+        <Figures
+          columns={3}
+          figures={[
+            { label: 'Distance', value: formatRunDistance(run.distanceM, unit) },
+            { label: 'Time', value: formatRaceTime(run.movingS) },
+            {
+              label: 'Avg pace',
+              value: pace === undefined ? '–' : formatPaceWithUnit(pace, unit),
+            },
+            ...(hr ? [{ label: 'Avg HR', value: `${hr.avg} bpm` }] : []),
+            ...(effort === undefined ? [] : [{ label: 'Effort', value: `${effort} /10` }]),
+          ]}
         />
-        {hr && <StatBlock label="Avg HR" value={`${hr.avg} bpm`} />}
-        {effort !== undefined && <StatBlock label="Effort" value={`${effort} /10`} />}
-      </div>
+        {planned?.shape && (
+          <div className="planned-shape">
+            <p className="figure-label">Planned</p>
+            <WorkoutShape bars={planned.shape} size="panel" />
+          </div>
+        )}
+      </Panel>
       {planned && planned.reps.length > 0 && <Reps planned={planned} />}
-      {track.kind === 'unreadable' && <p className="body">{TRACK_UNREADABLE}</p>}
+      {track.kind === 'unreadable' && (
+        <Panel>
+          <p className="activity-text">{TRACK_UNREADABLE}</p>
+        </Panel>
+      )}
       {splits.length > 0 && (
-        <Section title="Splits">
+        <Panel title="Splits" label="Splits">
           <SplitsTable splits={splits} />
-        </Section>
+        </Panel>
       )}
       {hr && (
-        <Section title="Heart rate">
+        <Panel title="Heart rate" label="Heart rate">
           <HrChart
             track={points}
             over={run.location === 'outdoor' ? 'distance' : 'time'}
             avg={hr.avg}
             max={hr.max}
           />
-        </Section>
+        </Panel>
       )}
       {hr && <ZonesSection track={points} zones={zones} date={date} />}
-      <dl className="run-source">
-        <dt>Source</dt>
-        <dd>{run.source.app}</dd>
-      </dl>
+      <Panel>
+        <Row title="Source" value={run.source.app} />
+      </Panel>
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
   );
@@ -240,13 +246,11 @@ export function RunRoute({
   const track = useRunTrack(run);
   if (run === undefined) {
     return (
-      <div className="workout">
-        <p className="body">This run is no longer here.</p>
-        <BackLink
-          className="today-link"
-          href={toHash({ name: 'activity' }, rest.date)}
-          label="Activity"
-        />
+      <div className="activity">
+        <PageHeader back={<Back date={rest.date} />} title="Run" />
+        <Panel>
+          <p className="activity-text">This run is no longer here.</p>
+        </Panel>
       </div>
     );
   }

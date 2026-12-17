@@ -52,6 +52,23 @@ describe('WorkoutShape', () => {
     ]);
   });
 
+  it('draws the same blocks, only taller, in a panel', () => {
+    render(<WorkoutShape bars={bars} size="panel" />);
+    const shape = screen.getByRole('img', { name: 'Effort shape: easy, hard, recovery' });
+    expect(shape.className).toBe('block-shape');
+    const drawn = ([...shape.children] as HTMLElement[]).map(({ style }) => ({
+      grow: Number(style.flexGrow),
+      height: parseFloat(style.height),
+      colour: style.background,
+      opacity: style.opacity,
+    }));
+    expect(drawn.slice(0, 3)).toEqual([
+      { grow: 600, height: 32, colour: 'var(--effort-2)', opacity: '' },
+      { grow: 240, height: 80, colour: 'var(--effort-5)', opacity: '' },
+      { grow: 120, height: 16, colour: 'var(--effort-1)', opacity: '' },
+    ]);
+  });
+
   it('keeps the blocks of a row apart, unless so many gaps would leave the reps too narrow', () => {
     const rep: ShapeBar[] = [
       { weight: 45, effort: 5, rest: false },

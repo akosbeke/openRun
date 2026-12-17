@@ -46,9 +46,8 @@ const show = (
   );
 
 const stat = (label: string) => {
-  const block = screen.getByText(label, { selector: '.label' }).closest('.stat');
-  if (!block) throw new Error(`no stat ${label}`);
-  return block.textContent;
+  const [figure] = screen.getAllByText(label, { selector: '.figure-label' });
+  return figure?.closest('.figure')?.textContent;
 };
 
 const withoutHr = (run: RunRecord): RunRecord => ({
@@ -59,41 +58,73 @@ const withoutHr = (run: RunRecord): RunRecord => ({
 const region = (name: string) => screen.getByRole('region', { name });
 
 describe('RunScreen', () => {
-  it('shows name, date, "Planned: Tempo 2-1-1" and the hero stats', () => {
+  it('shows name, date, place and the figures', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeTruthy();
-    expect(screen.getByText(/Thu 10 Dec/)).toBeTruthy();
-    expect(screen.getByText('Planned: Tempo 2-1-1')).toBeTruthy();
-    expect(stat('Distance')).toBe('Distance5.00 km');
-    expect(stat('Time')).toBe('Time27:30');
-    expect(stat('Avg pace')).toBe('Avg pace5:30 /km');
-    expect(stat('Avg HR')).toBe(`Avg HR${hrSummary(tempo.track)?.avg} bpm`);
+    expect(screen.getByText('Thu 10 Dec · Outdoor')).toBeTruthy();
+    expect(stat('Distance')).toBe('Distance 5.00 km');
+    expect(stat('Time')).toBe('Time 27:30');
+    expect(stat('Avg pace')).toBe('Avg pace 5:30 /km');
+    expect(stat('Avg HR')).toBe(`Avg HR ${hrSummary(tempo.track)?.avg} bpm`);
     expect(screen.getByText('Workout')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Back to Activity' }).getAttribute('href')).toBe(
       toHash({ name: 'activity' }, DATE),
     );
+  });
+
+  it('says when a run was indoors', () => {
+    show({ ...tempo, location: 'indoor' });
+    expect(screen.getByText('Thu 10 Dec · Indoor')).toBeTruthy();
+  });
+
+  it('shows the planned shape under the figures', () => {
+    const { planned } = tempo;
+    if (!planned) throw new Error('fixture has a snapshot');
+    show({
+      ...tempo,
+      planned: {
+        ...planned,
+        shape: [
+          { weight: 600, effort: 2, rest: false },
+          { weight: 600, effort: 4, rest: false },
+        ],
+      },
+    });
+    const shape = screen.getByRole('img', { name: 'Effort shape: easy, threshold' });
+    expect(shape.previousElementSibling?.textContent).toBe('Planned');
+  });
+
+  it('shows no planned shape for a planned run saved without one', () => {
+    show();
+    expect(screen.queryByText('Planned')).toBeNull();
+    expect(screen.queryByRole('img', { name: /effort shape/i })).toBeNull();
   });
 
   it('links back to the screen it was opened from', () => {
     history.replaceState({ index: 1, from: RECORDS }, '');
     show();
-    expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(RECORDS);
-    expect(screen.queryByRole('link', { name: 'Activity' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to Records' }).getAttribute('href')).toBe(
+      RECORDS,
+    );
+    expect(screen.queryByRole('link', { name: 'Back to Activity' })).toBeNull();
   });
 
   it('links back to the screen it was opened from when the run is no longer here', () => {
     history.replaceState({ index: 1, from: RECORDS }, '');
     render(<RunRoute run={undefined} zones={ZONES} date={DATE} onDelete={vi.fn()} />);
-    expect(screen.getByText('This run is no longer here.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(RECORDS);
+    expect(screen.getByText('This run is no longer here.').closest('.panel')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Records' }).getAttribute('href')).toBe(
+      RECORDS,
+    );
   });
 
-  it('calls a run without a snapshot Run and shows no planned line or reps', () => {
+  it('calls a run without a snapshot Run and shows no planned shape or reps', () => {
     const free = structuredClone(tempo);
     delete (free as { planned?: unknown }).planned;
     show(free);
     expect(screen.getByRole('heading', { level: 1, name: 'Run' })).toBeTruthy();
-    expect(screen.queryByText(/^Planned:/)).toBeNull();
+    expect(screen.queryByText(/^Planned/)).toBeNull();
+    expect(screen.queryByRole('img', { name: /effort shape/i })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Plan vs actual' })).toBeNull();
   });
 
@@ -110,10 +141,16 @@ describe('RunScreen', () => {
     });
     const rows = within(region('Plan vs actual')).getAllByRole('row').slice(1);
     expect(rows.map((r) => [...r.querySelectorAll('td, th')].map((c) => c.textContent))).toEqual([
-      ['Rep 1', '5:08', '5:00–5:16', '✓ in range'],
+      ['Rep 1', '5:08', '5:00–5:16', 'in range'],
       ['Rep 2', '4:48', '5:00–5:16', 'fast'],
       ['Rep 3', '5:30', '5:00–5:16', 'slow'],
       ['Rep 4', '–', '5:00–5:16', ''],
+    ]);
+    expect(rows.map((r) => r.querySelector('.row-check') !== null)).toEqual([
+      true,
+      false,
+      false,
+      false,
     ]);
   });
 
@@ -174,6 +211,13 @@ describe('RunScreen', () => {
     expect(within(hr).getByText(`${summary?.max}`)).toBeTruthy();
   });
 
+  it('shows the average and max heart rate as figures', () => {
+    show();
+    const figures = [...region('Heart rate').querySelectorAll('.figure')];
+    const { avg, max } = hrSummary(tempo.track) ?? {};
+    expect(figures.map((f) => f.textContent)).toEqual([`Avg ${avg} bpm`, `Max ${max} bpm`]);
+  });
+
   it('draws the heart rate over time for an indoor run', () => {
     show({ ...tempo, location: 'indoor' });
     expect(
@@ -218,7 +262,7 @@ describe('RunScreen', () => {
 
   it('shows the effort when the run has one', () => {
     show();
-    expect(stat('Effort')).toBe('Effort6 /10');
+    expect(stat('Effort')).toBe('Effort 6 /10');
   });
 
   it('shows no effort when neither the run nor a linked log has one', () => {
@@ -251,7 +295,7 @@ describe('RunScreen', () => {
 
   it('shows the effort of the log linked to the run over the run’s own', () => {
     show(tempo, { plan: linkedPlan() });
-    expect(stat('Effort')).toBe('Effort8 /10');
+    expect(stat('Effort')).toBe('Effort 8 /10');
   });
 
   it('says the session stays done when deleting a run a done log links to', () => {
@@ -296,17 +340,21 @@ describe('RunScreen', () => {
     show(tempo, { onDelete: async () => false });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      "Couldn't delete the run on this device.",
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe("Couldn't delete the run on this device.");
+    expect(alert.nextElementSibling).toBe(screen.getByRole('button', { name: 'Delete run' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeTruthy();
   });
 
-  it('shows the stats while the track loads, then the splits', () => {
+  it('shows the figures, the source and Delete while the track loads, then the splits', () => {
     const { rerender } = show(tempo, { track: { kind: 'loading' } });
-    expect(stat('Distance')).toBe('Distance5.00 km');
-    expect(stat('Time')).toBe('Time27:30');
-    expect(screen.queryByRole('heading', { name: 'Splits' })).toBeNull();
+    expect(stat('Distance')).toBe('Distance 5.00 km');
+    expect(stat('Time')).toBe('Time 27:30');
+    expect(screen.getByText('Source')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete run' })).toBeTruthy();
+    expect(screen.queryByText("This run's details couldn't be read.")).toBeNull();
+    for (const name of ['Splits', 'Heart rate', 'Heart rate zones'])
+      expect(screen.queryByRole('region', { name })).toBeNull();
     rerender(
       <RunScreen
         run={summarize(tempo)}
@@ -321,16 +369,15 @@ describe('RunScreen', () => {
 
   it("says the details couldn't be read when the track is unreadable", () => {
     show(tempo, { track: { kind: 'unreadable' } });
-    expect(screen.getByText("This run's details couldn't be read.")).toBeTruthy();
-    expect(stat('Distance')).toBe('Distance5.00 km');
+    expect(screen.getByText("This run's details couldn't be read.").closest('.panel')).toBeTruthy();
+    expect(stat('Distance')).toBe('Distance 5.00 km');
     expect(screen.queryByRole('region', { name: 'Splits' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete run' })).toBeTruthy();
   });
 
   it('names the source app', () => {
     show({ ...tempo, source: { bundleId: 'com.runna.app', app: 'Runna' } });
-    const source = screen.getByText('Source').closest('dl');
-    expect(source?.querySelector('dd')?.textContent).toBe('Runna');
+    expect(screen.getByText('Source').closest('.row')?.textContent).toBe('Source  Runna');
   });
 
   it('shows distance, pace and splits in miles', () => {
@@ -343,8 +390,8 @@ describe('RunScreen', () => {
         onDelete={vi.fn()}
       />,
     );
-    expect(stat('Distance')).toBe('Distance3.11 mi');
-    expect(stat('Avg pace')).toBe('Avg pace8:51 /mi');
+    expect(stat('Distance')).toBe('Distance 3.11 mi');
+    expect(stat('Avg pace')).toBe('Avg pace 8:51 /mi');
     const rows = within(region('Splits')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(unitSplits(tempo.track, 'mi').length);
     expect(within(region('Splits')).getByRole('columnheader', { name: 'Mile' })).toBeTruthy();
@@ -361,7 +408,7 @@ describe('RunScreen', () => {
         onDelete={vi.fn()}
       />,
     );
-    expect(stat('Avg pace')).toBe('Avg pace7:30 /mi');
+    expect(stat('Avg pace')).toBe('Avg pace 7:30 /mi');
   });
 
   it('shows rep paces and their range per mile', () => {
@@ -378,7 +425,7 @@ describe('RunScreen', () => {
       />,
     );
     expect(within(region('Plan vs actual')).getAllByRole('row')[1]?.textContent).toBe(
-      'Rep 18:038:03–8:28✓ in range',
+      'Rep 18:038:03–8:28in range',
     );
   });
 });

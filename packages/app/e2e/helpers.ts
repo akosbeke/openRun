@@ -219,15 +219,15 @@ export async function pacedQualityRuns(page: Page): Promise<Quality[]> {
   });
 }
 
-export async function seedRun(page: Page) {
-  const { track, ...summary } = run;
-  const { hasTrack, bests } = summarize(checkRunRecord(run));
+export async function seedRun(page: Page, record: typeof run = run) {
+  const { track, ...summary } = record;
+  const { hasTrack, bests } = summarize(checkRunRecord(record));
   await page.evaluate(
     ([id, trackText, runsText]) => {
       localStorage.setItem(`openrun.track.${id}`, trackText);
       localStorage.setItem('openrun.runSummaries', runsText);
     },
-    [run.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
+    [record.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
   );
   await page.reload();
 }

@@ -9,9 +9,16 @@ const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn(
 vi.mock('./storage', () => ({ trackStore: () => tracks }));
 
 const tempo = runFixture as RunRecord;
-const first = summarize(tempo);
-const second: RunSummary = { ...first, id: 'run-2' };
+// The track read last is kept between tests, so each has its own runs
+let count = 0;
+const newRun = (): RunSummary => ({ ...summarize(tempo), id: `run-${++count}` });
+let first = newRun();
+let second = newRun();
 
+beforeEach(() => {
+  first = newRun();
+  second = newRun();
+});
 afterEach(() => vi.resetAllMocks());
 
 describe('useRunTrack', () => {
@@ -64,5 +71,42 @@ describe('useRunTrack', () => {
     await waitFor(() => expect(result.current).toEqual({ kind: 'ready', track: tempo.track }));
     await act(async () => finishSecond('[]'));
     expect(result.current).toEqual({ kind: 'ready', track: tempo.track });
+  });
+
+  it('shows the run read last at once, and still reads it again', async () => {
+    tracks.read.mockResolvedValue(JSON.stringify(tempo.track));
+    const { result, unmount } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current.kind).toBe('ready'));
+    unmount();
+
+    const shown: string[] = [];
+    const again = renderHook(() => {
+      const state = useRunTrack(first);
+      shown.push(state.kind);
+      return state;
+    });
+    expect(shown[0]).toBe('ready');
+    expect(again.result.current).toEqual({ kind: 'ready', track: tempo.track });
+    expect(tracks.read).toHaveBeenCalledTimes(2);
+    await act(() => Promise.resolve());
+  });
+
+  it('starts another run than the one read last without a track', async () => {
+    tracks.read.mockResolvedValueOnce(JSON.stringify(tempo.track));
+    const { result, unmount } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current.kind).toBe('ready'));
+    unmount();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(second)).result.current).toEqual({ kind: 'loading' });
+  });
+
+  it('replaces the track read last when the new read finds it unreadable', async () => {
+    tracks.read.mockResolvedValueOnce(JSON.stringify(tempo.track));
+    const { result, unmount } = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(result.current.kind).toBe('ready'));
+    unmount();
+    tracks.read.mockResolvedValue(undefined);
+    const again = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(again.result.current).toEqual({ kind: 'unreadable' }));
   });
 });

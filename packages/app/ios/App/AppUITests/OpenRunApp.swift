@@ -54,7 +54,7 @@ extension XCTestCase {
 
     // From a run's page
     func backToActivity(_ app: XCUIApplication) {
-        app.webViews.links["Activity"].tap()
+        app.webViews.links["Back to Activity"].tap()
         XCTAssertTrue(firstRunRow(app).waitForExistence(timeout: 10), "Activity did not open again")
     }
 

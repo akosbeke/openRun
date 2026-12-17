@@ -8,18 +8,25 @@ export type TrackState =
 
 const NO_TRACK: TrackState = { kind: 'ready', track: [] };
 
+// Keyed by run id, so a result read for another run is never shown
+type Loaded = { id: string; state: TrackState };
+
+// Shown until it is read again, so Back to a run opens it at its full height
+let lastRead: Loaded | undefined;
+
 // A run without a track is ready at once, without a read
 export function useRunTrack(run: RunSummary | undefined): TrackState {
   const id = run?.hasTrack ? run.id : undefined;
-  // Keyed by run id, so a result read for another run is never shown
-  const [loaded, setLoaded] = useState<{ id: string; state: TrackState }>();
+  const [loaded, setLoaded] = useState(lastRead);
 
   useEffect(() => {
     if (id === undefined) return;
     // A read that ends after the run changed must not replace a newer result
     let current = true;
     const show = (state: TrackState) => {
-      if (current) setLoaded({ id, state });
+      if (!current) return;
+      lastRead = { id, state };
+      setLoaded(lastRead);
     };
     loadTrack(trackStore(), id).then(
       (track) => show(track ? { kind: 'ready', track } : { kind: 'unreadable' }),

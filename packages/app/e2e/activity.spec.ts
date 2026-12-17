@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import {
+  createRacePlan,
+  expectNoSidewaysScroll,
+  expectStill,
+  scrollY,
+  seedRun,
+  tab,
+} from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 test.describe('Activity', () => {
@@ -55,5 +62,80 @@ test.describe('Activity', () => {
 
     await page.reload();
     await expect(page.getByText('No runs yet.')).toBeVisible();
+  });
+
+  test('Back from the zones keeps the place on a run', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page);
+    await page.evaluate(() => localStorage.setItem('openrun.hr', JSON.stringify({ maxHr: 198 })));
+    await page.reload();
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    const zones = page.getByRole('link', { name: 'Edit zones' });
+    await zones.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expectStill(page);
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(300);
+    await zones.click();
+    await expect(page).toHaveURL(/#\/zones/);
+    await expectStill(page);
+
+    await page.getByRole('link', { name: 'Run', exact: true }).click();
+
+    await expect(zones).toBeInViewport();
+    await expectStill(page);
+    expect(await scrollY(page)).toBe(before);
+  });
+
+  test('the figures of a slow marathon fit at 375 px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await createRacePlan(page);
+    const last = run.track.at(-1);
+    if (!last) throw new Error('The fixture has no track');
+    const [distanceM, movingS] = [42_195, 26_160];
+    await seedRun(page, {
+      ...run,
+      distanceM,
+      movingS,
+      elapsedS: movingS,
+      end: new Date(Date.parse(run.start) + movingS * 1000).toISOString(),
+      effort: 10,
+      track: run.track.map(({ t, d, hr }) => ({
+        t: (t / last.t) * movingS,
+        d: (d / last.d) * distanceM,
+        hr,
+      })),
+    });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await expect(page.getByRole('row', { name: /^42 / })).toBeVisible();
+    await expectStill(page);
+
+    const panel = page.locator('.panel').filter({ hasText: 'Avg pace' });
+    const figures = panel.locator('.figure');
+    await expect(figures).toHaveText([
+      'Distance 42.20 km',
+      'Time 7:16:00',
+      'Avg pace 10:20 /km',
+      /^Avg HR \d{3} bpm$/,
+      'Effort 10 /10',
+    ]);
+    const boxes = await panel.evaluate((el) =>
+      [el, ...el.querySelectorAll('.figure')].map((e) => {
+        const { left, right, top, bottom } = e.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    const [outer, ...inner] = boxes;
+    if (!outer) throw new Error('no panel');
+    inner.forEach((a, i) => {
+      expect(a.left).toBeGreaterThanOrEqual(outer.left + 18);
+      expect(a.right).toBeLessThanOrEqual(outer.right - 18);
+      for (const b of inner.slice(i + 1))
+        expect(a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top).toBe(
+          true,
+        );
+    });
+    await expectNoSidewaysScroll(page);
   });
 });

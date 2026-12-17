@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { Button, IconButton } from './Button';
 import { EffortPanel } from './EffortPanel';
+import { Figures } from './Figures';
 import { Notice } from './Notice';
 import { PageHeader } from './PageHeader';
 import { Panel } from './Panel';
@@ -314,5 +315,38 @@ describe('Panel', () => {
       </Panel>,
     );
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('Figures', () => {
+  const figure = (label: string, value: string) => {
+    const { container } = render(<Figures figures={[{ label, value }]} />);
+    const texts = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((el) => el.textContent);
+    return {
+      label: texts('.figure-label'),
+      value: texts('.figure-value'),
+      nums: texts('.measure-num'),
+      units: texts('.measure-unit'),
+    };
+  };
+
+  it('sets the numbers apart from the units, and the qualifier beside the label', () => {
+    expect(figure('Time', 'about 1 h 05 min')).toEqual({
+      label: ['Time about'],
+      value: ['1 h 05 min'],
+      nums: ['1', '05'],
+      units: ['h', 'min'],
+    });
+  });
+
+  it('keeps every word of a longer qualifier', () => {
+    const { label, value } = figure('Pace', 'no faster than 5:27 /km');
+    expect([label, value]).toEqual([['Pace no faster than'], ['5:27 /km']]);
+  });
+
+  it('has only its label when the value starts with a number', () => {
+    const { label, value } = figure('Distance', '10 km');
+    expect([label, value]).toEqual([['Distance'], ['10 km']]);
   });
 });

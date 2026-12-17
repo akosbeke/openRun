@@ -2411,8 +2411,9 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w9?date=2026-12-11';
     render(<App />);
     const notice = await screen.findByText('This run is no longer here.');
-    const page = notice.parentElement ?? document.body;
-    expect(within(page).getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+    expect(notice.closest('.panel')).toBeTruthy();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Back to Activity' }).getAttribute('href')).toBe(
       '#/activity?date=2026-12-11',
     );
   });
@@ -2431,7 +2432,7 @@ describe('App run screen', () => {
     render(<App />);
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Records');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
     expect(runBack().getAttribute('href')).toBe('#/records?date=2026-12-11');
   });
 
@@ -2444,7 +2445,7 @@ describe('App run screen', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Run' }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Records');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
   });
 
   it('Zones opened from Settings goes back to Settings', async () => {
@@ -2488,7 +2489,7 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Activity');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
   });
 
   it('goes back to Activity from a run opened by a direct link', async () => {
@@ -2497,7 +2498,7 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Activity');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
     expect(runBack().getAttribute('href')).toBe('#/activity?date=2026-12-11');
   });
 
@@ -2548,7 +2549,9 @@ describe('App run screen', () => {
     fireEvent.click(period().getByRole('button', { name: 'Year' }));
     fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
+    );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     expect(period().getByRole('button', { name: 'Year' }).getAttribute('aria-pressed')).toBe(
       'true',

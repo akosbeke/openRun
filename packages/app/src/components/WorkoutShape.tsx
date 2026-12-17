@@ -73,7 +73,7 @@ export function WorkoutShape({
     );
   }
 
-  if (tone === 'onFill' || size === 'row') {
+  if (tone === 'onFill' || size === 'row' || size === 'panel') {
     return (
       <div
         className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}

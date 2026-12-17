@@ -253,7 +253,7 @@
   white-space: nowrap;
 }
 
-/* Fitness and Records: notes between panels, and the figures on the right of a row */
+/* Fitness and Records: notes between panels, and the figures on the right of a listed row */
 
 .activity > .activity-note {
   margin-top: 0;
@@ -264,7 +264,7 @@
   margin-top: 0;
 }
 
-.activity .row-value {
+.activity .rows .row-value {
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
@@ -316,4 +316,86 @@
 .records-space {
   flex: none;
   width: 20px;
+}
+
+/* A run: the planned shape under its figures, the result of each rep, heart rate and zones */
+
+.planned-shape {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: 18px;
+}
+
+.planned-shape .figure-label {
+  color: var(--ink-2);
+}
+
+/* "Rep 12", a pace and its range per mile, and "in range" just fit at 375 px */
+.activity .table.table-dense * + :is(th, td) {
+  padding-left: var(--space-2);
+}
+
+.activity .table .row-check {
+  display: inline-block;
+  margin-right: var(--space-1);
+  vertical-align: -3px;
+}
+
+.hr-chart {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-top: 18px;
+}
+
+.hr-chart-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.hr-chart-avg {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.zone-bar {
+  display: flex;
+  gap: 3px;
+  height: 16px;
+  margin-top: 6px;
+}
+
+.zone-bar span {
+  min-width: 3px;
+  border-radius: 5px;
+}
+
+.zone-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.zone-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.zone-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.zone-list + .row {
+  border-top: 1px solid var(--line);
 }
