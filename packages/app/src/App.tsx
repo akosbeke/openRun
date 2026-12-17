@@ -981,6 +981,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       {tabbed && <TabBar active={route.name} date={date} />}
       {watch.kind === 'needsPermission' && (
         <WatchPermissionSheet
+          watchDenied={watch.watchDenied === true}
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
           onContinue={() => void askPermission().then(refreshHistory)}
           onNotNow={notNow}

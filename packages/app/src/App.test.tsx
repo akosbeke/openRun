@@ -432,6 +432,21 @@ describe('App', () => {
     }
   });
 
+  it.each([
+    ['denied', 'openRun reads back the runs you finish to log them in your plan.'],
+    ['notDetermined', /^openRun puts your next week of runs on your Apple Watch/],
+  ])('asks to read back runs with the watch permission %s', async (authorization, text) => {
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    render(<App />);
+    const sheet = await screen.findByRole('dialog', { name: 'Runs on your Apple Watch' });
+    expect(within(sheet).getByText(text)).toBeTruthy();
+  });
+
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {
     storeFixture('benchmark');
     const runs = fixturePlans.benchmark.weeks

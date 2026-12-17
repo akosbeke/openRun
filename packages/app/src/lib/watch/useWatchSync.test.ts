@@ -33,6 +33,8 @@ const status = (authorization: WatchStatus['authorization']): WatchStatus => ({
   supported: true,
   authorization,
 });
+// Reading back runs is still to be asked, with the watch already refused
+const REFUSED = { kind: 'needsPermission', watchDenied: true };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -76,7 +78,7 @@ describe('useWatchSync', () => {
     plugin.status.mockResolvedValue(status('notDetermined'));
     plugin.requestAuthorization.mockResolvedValue(allowed);
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
-    await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+    await waitFor(() => expect(result.current.state).toStrictEqual({ kind: 'needsPermission' }));
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     await act(() => result.current.askPermission());
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
@@ -122,7 +124,7 @@ describe('useWatchSync', () => {
       plugin.requestAuthorization.mockResolvedValue(status(a));
       runImport.status.mockResolvedValue({ available: true, asked: false });
       const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
-      await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+      await waitFor(() => expect(result.current.state).toEqual(REFUSED));
       await act(() => result.current.askPermission());
       expect(runImport.requestAuthorization).toHaveBeenCalledTimes(1);
       expect(result.current.state).toEqual({ kind: 'denied' });
@@ -135,7 +137,7 @@ describe('useWatchSync', () => {
     plugin.requestAuthorization.mockResolvedValue(status('denied'));
     runImport.status.mockResolvedValue({ available: true, asked: false });
     const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
-    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    await waitFor(() => expect(first.result.current.state).toEqual(REFUSED));
     await act(() => first.result.current.askPermission());
     first.unmount();
     runImport.status.mockResolvedValue({ available: true, asked: true });
@@ -148,7 +150,7 @@ describe('useWatchSync', () => {
     plugin.status.mockResolvedValue(status('denied'));
     runImport.status.mockResolvedValue({ available: true, asked: false });
     const first = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
-    await waitFor(() => expect(first.result.current.state).toEqual({ kind: 'needsPermission' }));
+    await waitFor(() => expect(first.result.current.state).toEqual(REFUSED));
     act(() => first.result.current.notNow());
     first.unmount();
 
