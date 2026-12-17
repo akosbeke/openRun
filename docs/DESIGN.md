@@ -135,14 +135,17 @@ same form (section 3.5).
 
 - **Screen header:** title, one sub line, at most one round button. Today adds a "Today" pill.
 - **Page header:** a round back button, a title or the date, at most one round button.
-- **Panel:** a surface for rows or text, with an optional title.
+- **Panel:** a surface for rows or text, with an optional title. A title that opens a page is one link,
+  with a chevron at the right edge.
 - **Row:** optional icon in a 40 pt circle, title, sub line, value, then a chevron or a control. At
   least 52 high, 68 with an icon. A row that opens something is one link or button as a whole.
   - **Disabled:** the icon and the title fade to 40% and the chevron goes. The sub line stays readable,
     as it can say why the row is off.
 - **Effort panel:** the filled panel: a word, the hero, a sentence, the shape and the figures.
 - **Figures:** a small label above a big number, side by side and without boxes. A word such as
-  "about" or "no faster than" joins the label.
+  "about" or "no faster than" joins the label. In two or three columns they line up over several rows.
+- **Table:** a small `ink-2` label over each column, the first column on the left in 600, the others on the
+  right with tabular figures, and a `line` between rows. Rows are 52 high, or 44 in a dense table.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
@@ -167,6 +170,7 @@ A drawing of a run's structure, used everywhere a run appears.
 - **Bar colour:** the effort colour. Rests are level-1 bars; repeats are visible as a rhythm.
 - **On a filled panel,** and in Plan's row of today: separate rounded blocks in `on-fill`, from 48%
   opacity at level 1 to 100% at level 5.
+- **On the run page:** separate rounded blocks in their effort colours.
 - **In a row:** small blocks in their effort colours. With more than eight, the gaps go.
 - **Strength:** a single hatched ink block, in lists only.
 - **Race and tune-up:** a single level-5 block in lists, no shape on their panel.
@@ -175,9 +179,9 @@ A drawing of a run's structure, used everywhere a run appears.
 | --- | --- | --- |
 | Micro | 12 pt | change preview |
 | Row | 20 pt | Plan's day rows, the list of runs in Activity |
-| Panel | 80 pt | Today |
+| Panel | 80 pt | Today, the planned shape on the run page |
 | Hero | 88 pt | workout detail |
-| Overlay | 120 pt | activity detail: the planned shape behind the actual pace trace |
+| Overlay, not built yet | 120 pt | activity detail: the planned shape behind the actual pace trace |
 
 Shapes are generated from the same structured workout that goes to WorkoutKit, so the picture
 always matches what the watch will do.
@@ -415,8 +419,9 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
   ("Now at March 2019"; runs fill in as they come), or a notice that none were found or some failed.
 - **Volume:** a Week / Month / Year / All switch (Month on first open) and, except for All, a ‹ period ›
   stepper; the distance, time and run count of the period; an `ink` bar chart. The bars are days, the
-  month's Monday weeks, months and years. Future periods have no bar, and Next stops at today.
-  - The values stand over the bars up to 7 bars; from 16 the labels skip every second bar.
+  month's Monday weeks, months and years. One without a run, also one still to come, has a short
+  `inset` stub. Next stops at today.
+  - The values stand over the bars up to 7 bars; over 16 bars the labels skip every second one.
   - The title row has the same height in every period, so the panel doesn't jump.
 - **Records:** 5K, 10K and Longest run with the date of each, and the panel title opens the Records page.
   "–" where there is no run that long.
@@ -437,7 +442,7 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
 
 ### Activity detail
 
-The page of one run. It opens from a run in the list or a record.
+The page of one run. It opens from a run in the list, a record, or "View run" on a workout.
 
 - **Header:** a round back button, the planned session's name ("Tempo 2-1-1") or "Run", and under it the
   weekday, date and "Outdoor" or "Indoor". A run from another app has no session name.

@@ -31,7 +31,7 @@ const MAX_BAR = 68;
 const MIN_BAR = 5;
 // Over this many bars the numbers over them would touch, and the gaps shrink
 const MAX_NUMBERED = 7;
-// From this many bars only every second one has a label
+// Over this many bars only every second one has a label
 const MAX_LABELLED = 16;
 
 interface Props {
