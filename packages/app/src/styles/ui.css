@@ -260,7 +260,7 @@
 
 a.row,
 button.row,
-label.row {
+label.row-title {
   cursor: pointer;
 }
 
@@ -319,6 +319,17 @@ label.row {
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
+}
+
+/* The title of a switch takes the taps of its row, down to the sub line */
+.row-text:has(> label) {
+  align-self: stretch;
+}
+
+label.row-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
 }
 
 .row-sub {

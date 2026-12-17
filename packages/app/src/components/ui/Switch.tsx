@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-// The whole row is the label, so the switch takes only the title as its name
+// The sub line stands outside the label, so a tap on it changes nothing
 export function SwitchRow({
   title,
   sub,
@@ -15,26 +15,26 @@ export function SwitchRow({
   const id = useId();
   const subId = `${id}-sub`;
   return (
-    <label className="row">
-      <span className="row-text">
-        <span className="row-title" id={id}>
+    <div className="row">
+      <div className="row-text">
+        <label className="row-title" htmlFor={id}>
           {title}
-        </span>
+        </label>
         {sub !== undefined && (
           <span className="row-sub" id={subId}>
             {sub}
           </span>
         )}
-      </span>
+      </div>
       <input
+        id={id}
         className="switch"
         type="checkbox"
         role="switch"
-        aria-labelledby={id}
         aria-describedby={sub === undefined ? undefined : subId}
         checked={on}
         onChange={() => onChange()}
       />
-    </label>
+    </div>
   );
 }

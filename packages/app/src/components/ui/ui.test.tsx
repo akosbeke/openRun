@@ -122,11 +122,15 @@ describe('SwitchRow', () => {
     expect(checked()).toBe(false);
   });
 
-  it.each(['Workouts', 'Not removed yet.'])('changes once for a click on "%s"', (text) => {
+  it('changes once for a click on its title or the switch, and not on the sub line', () => {
     const onChange = vi.fn();
     render(row(false, onChange));
-    fireEvent.click(screen.getByText(text));
-    expect(onChange).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('Not removed yet.'));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Workouts'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('switch'));
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });
 
