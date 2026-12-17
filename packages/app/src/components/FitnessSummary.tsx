@@ -12,10 +12,11 @@ const LABELS = ['5K', '10K', 'Half', 'Marathon'] as const;
 export const RaceEstimates: FC<{ entry: FitnessEntry }> = ({ entry }) => (
   <Figures
     columns={2}
-    figures={raceEstimates(entry.vdot).map((e, i) => ({
-      label: LABELS[i],
-      value: formatRaceTime(e.timeS),
-    }))}
+    figures={raceEstimates(entry.vdot).map((e, i) => {
+      const label = LABELS[i];
+      if (label === undefined) throw new Error(`No label for race estimate ${i}`);
+      return { label, value: formatRaceTime(e.timeS) };
+    })}
   />
 );
 
