@@ -91,7 +91,7 @@ describe('warningTexts', () => {
   });
 
   it('writes a single week and a warning without a week as explain does', () => {
-    const plain: Reason = { code: 'INJURY_GROWTH_REDUCED', params: undefined };
+    const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
     expect(warningTexts([fit(2), plain], 'km')).toEqual([
       explain(fit(2), 'km'),
       explain(plain, 'km'),
@@ -105,7 +105,7 @@ describe('warningTexts', () => {
   });
 
   it('puts a group where its first warning stood', () => {
-    const plain: Reason = { code: 'INJURY_GROWTH_REDUCED', params: undefined };
+    const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
     const texts = warningTexts([plain, fit(2), downgraded(1, 'light'), fit(3)], 'km');
     expect(texts[0]).toBe(explain(plain, 'km'));
     expect(texts[1]).toMatch(/^Weeks 2 and 3 are too small/);
