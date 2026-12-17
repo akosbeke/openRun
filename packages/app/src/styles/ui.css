@@ -408,6 +408,12 @@ label.row {
   line-height: 20px;
 }
 
+/* Scrolled to when it fills */
+.status-notes {
+  scroll-margin: calc(var(--space-6) + env(safe-area-inset-top)) 0
+    calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+
 .group-note {
   color: var(--ink-2);
 }

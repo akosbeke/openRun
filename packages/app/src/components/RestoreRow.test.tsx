@@ -66,6 +66,17 @@ describe('RestoreRow', () => {
     expect(status.textContent).toBe('FirstSecond');
   });
 
+  it('scrolls to a note that fills later, not to one that stands there from the start', () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue(undefined);
+    const { rerender } = render(<StatusNotes notes={['First']} />);
+    rerender(<StatusNotes notes={['First']} />);
+    rerender(<StatusNotes notes={[undefined]} />);
+    expect(scroll).not.toHaveBeenCalled();
+    rerender(<StatusNotes notes={['First']} />);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('status'));
+  });
+
   it('puts focus back on the button when the preview closes', () => {
     const view = draw(true, undefined, true);
     const button = screen.getByRole('button', { name: 'Restore from a file' });

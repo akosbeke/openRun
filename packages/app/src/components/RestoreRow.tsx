@@ -15,12 +15,23 @@ const NOTES: Record<RestoreProblem, string> = {
 export const restoreNote = (problem: RestoreProblem | undefined): string | undefined =>
   problem === undefined && !readStorage.loaded() ? NOTES.unreadableHere : problem && NOTES[problem];
 
-// The container stays mounted and empty, so a screen reader announces a note when it is filled
-export const StatusNotes = ({ notes }: { notes: readonly (string | undefined)[] }): ReactNode => (
-  <div className="status-notes" role="status">
-    {notes.map((note) => note && <p key={note}>{note}</p>)}
-  </div>
-);
+// The container stays mounted and empty, so a screen reader announces a note when it is filled. A
+// note that follows an action can fill off screen, so it is scrolled to
+export function StatusNotes({ notes }: { notes: readonly (string | undefined)[] }): ReactNode {
+  const container = useRef<HTMLDivElement>(null);
+  const text = notes.filter(Boolean).join(' ');
+  const lastText = useRef(text);
+  useEffect(() => {
+    if (text !== '' && text !== lastText.current)
+      container.current?.scrollIntoView({ block: 'nearest' });
+    lastText.current = text;
+  }, [text]);
+  return (
+    <div ref={container} className="status-notes" role="status">
+      {notes.map((note) => note && <p key={note}>{note}</p>)}
+    </div>
+  );
+}
 
 // For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled or,
 // as in Safari, not focused by the tap

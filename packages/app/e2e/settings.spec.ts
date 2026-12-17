@@ -82,6 +82,21 @@ test.describe('settings', () => {
     await expect(page.getByRole('switch')).toHaveCount(0);
   });
 
+  test('a note about your data comes on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await createRacePlan(page);
+    await page.goto('/#/settings');
+    await page
+      .getByLabel('Restore from a file')
+      .and(page.locator('input'))
+      .setInputFiles({
+        name: 'other.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{}'),
+      });
+    await expect(page.getByText("This isn't an openRun export.")).toBeInViewport({ ratio: 1 });
+  });
+
   test('Settings fits at 375 px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await createRacePlan(page);

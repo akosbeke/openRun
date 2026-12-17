@@ -79,6 +79,11 @@
   pointer-events: none;
 }
 
+/* As high as the footer with its fade */
+.setup-body .status-notes {
+  scroll-margin-bottom: calc(24px + 52px + var(--space-8) + env(safe-area-inset-bottom));
+}
+
 /* Only on the page: a sheet has fields and choices too, and can be open over setup */
 .setup-body > .setup-fields {
   &,

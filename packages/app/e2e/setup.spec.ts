@@ -242,6 +242,41 @@ test.describe('on a short phone', () => {
   });
 });
 
+test.describe('a note about your data', () => {
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+  ] as const)
+    for (const stored of ['nothing stored', 'an unreadable plan'])
+      test(`comes on screen above Continue at ${width} x ${height}, with ${stored}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        if (stored === 'an unreadable plan') {
+          await page.evaluate(() => localStorage.setItem('openrun.plan', 'garbage'));
+          await page.reload();
+        }
+        await expectStep(page, 'kind');
+        await page
+          .getByLabel('Restore from a file')
+          .and(page.locator('input'))
+          .setInputFiles({
+            name: 'other.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from('{}'),
+          });
+        const text = page.getByText("This isn't an openRun export.");
+        await expect(text).toBeVisible();
+        await frames(page);
+        const note = await text.boundingBox();
+        const button = await page.getByRole('button', { name: 'Continue' }).boundingBox();
+        if (!note || !button) throw new Error('The note or Continue is not on the page');
+        expect(note.y).toBeGreaterThanOrEqual(0);
+        expect(note.y + note.height).toBeLessThanOrEqual(button.y);
+      });
+});
+
 test.describe('preview', () => {
   for (const unit of ['km', 'miles'] as const)
     test(`a long race name fits the preview at 375 px, in ${unit}`, async ({ page }) => {
