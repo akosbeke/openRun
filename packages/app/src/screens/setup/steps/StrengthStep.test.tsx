@@ -1,9 +1,14 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('StrengthStep', () => {
+  it('names the group for screen readers only, as the page says it already', () => {
+    renderStep('strength', { kind: 'race' });
+    expectHiddenLabel('Strength');
+  });
+
   it('lets Off alone enable Continue', () => {
     const { draft } = renderStep('strength', { kind: 'race' });
     expect(isDisabled(continueButton())).toBe(true);

@@ -1,10 +1,16 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { expectNoKm } from '../../../test/miles';
-import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('YouStep', () => {
+  it('names the groups for screen readers only, as the page says it already', () => {
+    renderStep('you', { kind: 'race' });
+    expectHiddenLabel('Ability');
+    expectHiddenLabel('Injuries in the last year');
+  });
+
   it('shows the five abilities with their descriptions', () => {
     renderStep('you', { kind: 'race' });
     for (const name of ['New', 'Returning', 'Regular', 'Advanced', 'Competitive']) {

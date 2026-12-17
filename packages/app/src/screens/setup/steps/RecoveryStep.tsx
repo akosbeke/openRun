@@ -26,7 +26,6 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
         {DISTANCES.map(({ id, label }) => (
           <ChoiceRow
             key={id}
-            variant="line"
             label={label}
             selected={recovery.distance === id}
             onSelect={() => set('distance', id)}

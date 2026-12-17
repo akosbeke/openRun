@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { expectNoKm } from '../../../test/miles';
-import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) =>
@@ -8,6 +8,11 @@ const type = (label: string, value: string) =>
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
 describe('FitnessStep', () => {
+  it('names the group for screen readers only, as the page says it already', () => {
+    renderStep('fitness', { kind: 'race' });
+    expectHiddenLabel('No result');
+  });
+
   it('lets "No recent time" with weekly km and longest run enable Continue', () => {
     const { draft } = renderStep('fitness', { kind: 'race' });
     press('No recent time We estimate from your ability and check it with a time trial early on.');

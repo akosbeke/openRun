@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import {
   chooseKind,
   cont,
   createPlan,
   createRacePlan,
+  expectNoSidewaysScroll,
   expectStep,
   expectToday,
   fitness,
@@ -206,6 +208,33 @@ test.describe('strength step', () => {
       expect(last.x + last.width).toBeLessThanOrEqual(group.x + group.width + 0.5);
       expect(last.height).toBe(44);
     }
+  });
+});
+
+test.describe('on a short phone', () => {
+  test('the last answer scrolls clear of Continue', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const expectClear = async (last: Locator) => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const answer = await last.boundingBox();
+      const button = await page.getByRole('button', { name: 'Continue' }).boundingBox();
+      if (!answer || !button) throw new Error('The end of the step is not on screen');
+      // The fade above the button is 24 high
+      expect(answer.y + answer.height).toBeLessThanOrEqual(button.y - 24);
+      await expectNoSidewaysScroll(page);
+    };
+    await chooseKind(page, 'Train for a race');
+    await expectClear(page.getByText("Your target for race day. Paces don't change."));
+    await raceStep(page);
+    await expectClear(
+      page.getByRole('group', { name: 'Injuries in the last year' }).getByRole('button').last(),
+    );
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    await expectClear(page.getByRole('button', { name: /^On separate days/ }));
   });
 });
 

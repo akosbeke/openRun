@@ -12,6 +12,7 @@ import {
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import { PlanOverview } from '../../../components/PlanOverview';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
+import { Button } from '../../../components/ui/Button';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
@@ -109,14 +110,12 @@ export const PreviewStep: FC<{
 
   const footer = (
     <div className="setup-create">
-      <button
-        type="button"
-        className="setup-continue"
+      <Button
         disabled={!preview.ok}
         onClick={() => (confirmReplace ? setConfirming(true) : create())}
       >
         Create plan
-      </button>
+      </Button>
       {confirming && <ReplaceSheet onConfirm={create} onCancel={() => setConfirming(false)} />}
     </div>
   );

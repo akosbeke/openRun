@@ -54,11 +54,10 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
 
   return (
     <div className="setup-fields">
-      <ChoiceGroup label="Ability">
+      <ChoiceGroup label="Ability" hideLabel>
         {LEVELS.map(({ level, label, detail }) => (
           <ChoiceRow
             key={level}
-            variant="line"
             label={label}
             detail={typeof detail === 'string' ? detail : detail[unit]}
             selected={you.level === level}
@@ -68,7 +67,7 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
       </ChoiceGroup>
       <p className="setup-question">Any running injuries in the last year?</p>
       <p className="setup-why-inline">We ramp more gently and keep more easy days.</p>
-      <ChoiceGroup label="Injuries in the last year" columns={2}>
+      <ChoiceGroup label="Injuries in the last year" hideLabel columns={2}>
         <ChoiceRow
           variant="chip"
           label="No"

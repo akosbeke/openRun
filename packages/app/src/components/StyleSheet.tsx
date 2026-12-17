@@ -100,7 +100,6 @@ export const StyleSheet: FC<{
           {VOLUMES.map(({ value, label, detail }) => (
             <ChoiceRow
               key={value}
-              variant="line"
               label={label}
               detail={detail}
               selected={style.volume === value}
@@ -112,7 +111,6 @@ export const StyleSheet: FC<{
           {DIFFICULTIES.map(({ value, label, detail }) => (
             <ChoiceRow
               key={value}
-              variant="line"
               label={label}
               detail={detail}
               selected={style.difficulty === value}

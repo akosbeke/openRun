@@ -20,12 +20,14 @@ export function renderStep(
     fixedStart,
     unit = 'km',
     onUnit,
+    notice,
     dataActions,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     unit?: DistanceUnit;
     onUnit?: (unit: DistanceUnit) => void;
+    notice?: string;
     dataActions?: ReactNode;
   } = {},
 ) {
@@ -46,6 +48,7 @@ export function renderStep(
         fixedStart={fixedStart}
         onCreate={onCreate}
         onUnit={onUnit}
+        notice={notice}
         dataActions={dataActions}
       />
     );
@@ -61,5 +64,11 @@ export function renderStep(
 }
 
 export const continueButton = () => screen.getByRole('button', { name: 'Continue' });
+
+// The label of a group that repeats the page's title: only for screen readers
+export const expectHiddenLabel = (name: string) => {
+  const id = screen.getByRole('group', { name }).getAttribute('aria-labelledby') ?? '';
+  expect(document.getElementById(id)?.className).toBe('visually-hidden');
+};
 
 export const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled;

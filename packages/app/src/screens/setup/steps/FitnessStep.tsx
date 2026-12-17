@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { distanceMetres } from '@openrun/engine';
+import { Button } from '../../../components/ui/Button';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { formatTime, parseTime } from '../../../lib/setup/time';
@@ -113,9 +114,8 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
           onChange={(r) => set('result', r)}
         />
       )}
-      <ChoiceGroup label="No result">
+      <ChoiceGroup label="No result" hideLabel>
         <ChoiceRow
-          variant="line"
           label="No recent time"
           detail="We estimate from your ability and check it with a time trial early on."
           selected={none}
@@ -129,16 +129,15 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
               <span className="setup-label">
                 Longer race <span className="setup-optional">(optional)</span>
               </span>
-              <button
-                type="button"
-                className="setup-link"
+              <Button
+                kind="quiet"
                 onClick={() => {
                   setShowLonger(false);
                   set('longer', undefined);
                 }}
               >
                 Remove
-              </button>
+              </Button>
             </div>
             <ResultFields
               name="Longer race"
@@ -148,9 +147,9 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
             />
           </div>
         ) : (
-          <button type="button" className="setup-link" onClick={() => setShowLonger(true)}>
+          <Button kind="quiet" onClick={() => setShowLonger(true)}>
             Add a longer race (optional)
-          </button>
+          </Button>
         ))}
       <div className="setup-pair">
         <DistanceField

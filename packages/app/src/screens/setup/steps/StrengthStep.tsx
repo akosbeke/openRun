@@ -21,16 +21,14 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
 
   return (
     <div className="setup-fields">
-      <ChoiceGroup label="Strength">
+      <ChoiceGroup label="Strength" hideLabel>
         <ChoiceRow
-          variant="line"
           label="Off"
           detail="Running only."
           selected={strength?.mode === 'off'}
           onSelect={() => update({ strength: { mode: 'off' } })}
         />
         <ChoiceRow
-          variant="line"
           label="Checklist"
           detail="A short list on strength days. Tick it off and go."
           selected={checklist}
@@ -48,7 +46,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
           }
         />
         <ChoiceRow
-          variant="line"
           label="openGym"
           detail="Sets and weights from your openGym."
           tag="Later"
@@ -61,7 +58,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
         <>
           <ChoiceGroup label="Focus">
             <ChoiceRow
-              variant="line"
               label="Strength for running"
               detail="Legs, core, hips and feet. No upper body."
               tag="Recommended"
@@ -69,7 +65,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               onSelect={() => set({ focus: 'running' })}
             />
             <ChoiceRow
-              variant="line"
               label="Overall strength"
               detail="Legs, upper body and core."
               selected={strength?.focus === 'overall'}
@@ -78,21 +73,18 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
           </ChoiceGroup>
           <ChoiceGroup label="Equipment">
             <ChoiceRow
-              variant="line"
               label="Gym"
               detail="Barbells, machines and cables."
               selected={strength?.equipment === 'gym'}
               onSelect={() => set({ equipment: 'gym' })}
             />
             <ChoiceRow
-              variant="line"
               label="Dumbbells at home"
               detail="Dumbbells or kettlebells and a bench or chair."
               selected={strength?.equipment === 'dumbbells'}
               onSelect={() => set({ equipment: 'dumbbells' })}
             />
             <ChoiceRow
-              variant="line"
               label="No equipment"
               detail="Bodyweight, a wall and a step."
               selected={strength?.equipment === 'none'}
@@ -132,7 +124,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
           )}
           <ChoiceGroup label="Leg day goes">
             <ChoiceRow
-              variant="line"
               label="With my hard runs"
               detail="Hard days hard, easy days easy. The next rest day covers both."
               tag="Recommended"
@@ -140,7 +131,6 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               onSelect={() => set({ legDay: 'withHardRuns' })}
             />
             <ChoiceRow
-              variant="line"
               label="On separate days"
               detail="On easy or rest days, two days or more before a hard run."
               selected={legDay === 'separate'}

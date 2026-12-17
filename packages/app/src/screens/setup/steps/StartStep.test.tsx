@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { SetupDraft } from '../../../lib/setup/draft';
-import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const answers: Partial<SetupDraft> = {
   kind: 'race',
@@ -19,6 +19,11 @@ describe('StartStep', () => {
     vi.setSystemTime(new Date(2026, 11, 10, 12));
   });
   afterEach(() => vi.useRealTimers());
+
+  it('names the group for screen readers only, as the page says it already', () => {
+    renderStep('start', answers);
+    expectHiddenLabel('Start date');
+  });
 
   it('shows one row per start option with its plan length', () => {
     renderStep('start', answers);

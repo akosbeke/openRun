@@ -36,7 +36,6 @@ export const RunWalkStep: FC<StepProps> = ({ draft, update }) => {
         {COMMON.map(({ minutes: value, label, detail }) => (
           <ChoiceRow
             key={value}
-            variant="line"
             label={label}
             detail={detail}
             selected={minutes === value}

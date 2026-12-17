@@ -26,7 +26,7 @@ const KINDS: readonly { kind: PlanKind; label: string; detail: string }[] = [
 export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
   const unit = useUnit();
   return (
-    <>
+    <div className="setup-fields">
       {onUnit && (
         <Panel>
           <UnitControl unit={unit} onUnit={onUnit} />
@@ -45,6 +45,6 @@ export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
           />
         ))}
       </div>
-    </>
+    </div>
   );
 };

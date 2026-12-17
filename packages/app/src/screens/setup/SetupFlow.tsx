@@ -1,5 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import { Button } from '../../components/ui/Button';
+import { Notice } from '../../components/ui/Notice';
 import { formatDate } from '../../lib/format';
 import { pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
@@ -168,25 +170,23 @@ export const SetupFlow: FC<{
     <SetupFrame
       {...frame}
       footer={
-        <button
-          type="button"
-          className="setup-continue"
+        <Button
           disabled={!canContinue}
           onClick={() => {
             if (next !== undefined) pushHash(setupHash(next));
           }}
         >
           Continue
-        </button>
+        </Button>
       }
     >
-      {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
-      {step === 'kind' && dataActions}
+      {step === 'kind' && notice !== undefined && <Notice role="status" text={notice} />}
       {fixed !== undefined ? (
         <p className="setup-summary">{formatDate(fixed, 'long')}</p>
       ) : (
         Body && <Body draft={draft} update={update} onUnit={onUnit} />
       )}
+      {step === 'kind' && dataActions}
     </SetupFrame>
   );
 };

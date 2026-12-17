@@ -51,7 +51,6 @@ export const BaseStep: FC<StepProps> = ({ draft, update }) => {
         {LENGTHS.map(({ weeks, label, detail }) => (
           <ChoiceRow
             key={weeks}
-            variant="line"
             label={label}
             detail={detail}
             selected={base.weeks === weeks}
