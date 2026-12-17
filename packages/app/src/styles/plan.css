@@ -276,6 +276,11 @@ button.chart-week {
   grid-column: 3;
 }
 
+/* A rest day has no size, so no second row */
+:root[data-text='large'] .plan-day-rest ~ .plan-day-mark {
+  grid-row: 1;
+}
+
 /* Your plans, the history and the details */
 
 .plan-group + .plan-group,
@@ -309,6 +314,11 @@ button.chart-week {
   display: flex;
   gap: var(--space-2);
   padding: var(--space-1) 0 var(--space-3);
+}
+
+/* A zone stays on one line with its number */
+.plan-hr-zones th {
+  white-space: nowrap;
 }
 
 /* The pace check */

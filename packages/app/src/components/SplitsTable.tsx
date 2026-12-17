@@ -22,7 +22,7 @@ function splitLabel(s: Split, unit: DistanceUnit): string {
 export function SplitsTable({ splits }: { splits: readonly Split[] }) {
   const unit = useUnit();
   return (
-    <table className="table table-dense">
+    <table className="table table-dense table-tight">
       <thead>
         <tr>
           <th scope="col">{unit === 'mi' ? 'Mile' : 'Km'}</th>

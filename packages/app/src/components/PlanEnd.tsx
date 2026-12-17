@@ -9,6 +9,7 @@ import {
   formatPaceCeiling,
   formatPaceWithUnit,
   formatRaceTime,
+  unbroken,
 } from '../lib/format';
 import type { ChainState } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -182,18 +183,20 @@ export const YourPlans = ({
 
 const ZonePanel = ({
   title,
+  className = 'table',
   rows,
 }: {
   title: string;
+  className?: string;
   rows: readonly (readonly [name: string, value: string])[];
 }) => (
   <Panel title={title} label={title}>
-    <table className="table" aria-label={title}>
+    <table className={className} aria-label={title}>
       <tbody>
         {rows.map(([name, value]) => (
           <tr key={name}>
             <th scope="row">{name}</th>
-            <td className="table-faint">{value}</td>
+            <td className="table-faint">{unbroken(value)}</td>
           </tr>
         ))}
       </tbody>
@@ -222,6 +225,7 @@ export function PlanDetails({ plan }: { plan: Plan }) {
       {hrZones && (
         <ZonePanel
           title="Heart rate zones"
+          className="table table-tight plan-hr-zones"
           rows={hrZones.map((zone, i) => [`Zone ${i + 1}`, `${zone.min}–${zone.max} bpm`])}
         />
       )}

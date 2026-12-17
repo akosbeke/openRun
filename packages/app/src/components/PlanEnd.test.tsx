@@ -258,7 +258,7 @@ describe('PlanDetails', () => {
       />,
     );
     const zones = within(screen.getByRole('table', { name: 'Pace zones' }));
-    expect(zones.getAllByRole('cell').every((c) => c.textContent?.endsWith(' /mi'))).toBe(true);
+    expect(zones.getAllByRole('cell').every((c) => /\s\/mi$/.test(c.textContent ?? ''))).toBe(true);
     expect(screen.getByText(/starts at about 20 mi a week/)).toBeTruthy();
     expectNoKm();
   });

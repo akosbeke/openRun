@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { formatRaceTime } from '../lib/format';
+import { formatRaceTime, unbroken } from '../lib/format';
 import { longestText, recordDate, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
@@ -43,7 +43,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
             {rows.map((r) => (
               <tr key={r.name}>
                 <th scope="row">{r.name}</th>
-                <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
+                <td className={r.run ? undefined : 'table-faint'}>{unbroken(r.value)}</td>
                 <td className="table-faint">{r.run ? recordDate(r.run.date, today) : ''}</td>
               </tr>
             ))}

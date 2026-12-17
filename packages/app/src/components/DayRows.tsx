@@ -4,7 +4,7 @@ import type { DistanceUnit, IsoDate, Plan, RunSession, Session } from '@openrun/
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { capitalized } from '../lib/format';
+import { capitalized, unbroken } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
 import { sessionRowText } from '../lib/session';
@@ -48,7 +48,7 @@ function SessionRow({
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
-      title={`${name}, ${size}`}
+      title={unbroken(`${name}, ${size}`)}
       {...(note !== undefined && { sub: capitalized(note) })}
       href={toHash({ name: 'workout', id: session.id }, date)}
     />

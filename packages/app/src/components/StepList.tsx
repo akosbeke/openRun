@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Block, RunSession, Step } from '@openrun/engine';
-import { splitMeasure } from '../lib/format';
+import { splitMeasure, unbroken } from '../lib/format';
 import { EFFORT_NAMES, stepGoal, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useUnit } from '../lib/unit';
@@ -17,6 +17,7 @@ function StepRow({
 }: StepProps & { step: Step; heading?: string | undefined }) {
   const unit = useUnit();
   const { effort } = step.target;
+  const target = stepTarget(step, mode, unit);
   return (
     <div className="step">
       <span
@@ -32,7 +33,7 @@ function StepRow({
           <Measure parts={splitMeasure(stepGoal(step, session, unit)).parts} />
         </span>
       </div>
-      <span className="step-target">{stepTarget(step, mode, unit)}</span>
+      <span className="step-target">{unbroken(target)}</span>
     </div>
   );
 }

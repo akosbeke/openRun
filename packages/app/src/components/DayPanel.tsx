@@ -2,6 +2,7 @@ import type { IsoDate, RunSummary, Session } from '@openrun/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import { dayTitle, mainSession, restLine } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
+import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
 import { dayEffort } from '../lib/session';
 import { useUnit } from '../lib/unit';
@@ -39,7 +40,9 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
         <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
-        <span className="next-run-name">{nameAndSize(next, ctx.plan.request, unit, ', ')}</span>
+        <span className="next-run-name">
+          {unbroken(nameAndSize(next, ctx.plan.request, unit, ', '))}
+        </span>
       </span>
       <Icon name="chevron" />
     </a>

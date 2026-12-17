@@ -708,6 +708,13 @@ label.row-title {
   height: 44px;
 }
 
+/* From 1.5 times the text size it takes up to 10 of its panel's padding, on both sides */
+.table-tight {
+  --outset: clamp(0px, 20 * (var(--u) - 1.5px), 10px);
+  width: calc(100% + 2 * var(--outset));
+  margin: 0 calc(-1 * var(--outset));
+}
+
 /* Tab bar */
 
 .tabbar {

@@ -326,7 +326,7 @@ describe('Today rows under the panel', () => {
     const strength = sessionsOn(benchmark, RUN_DAY).find((s) => s.kind === 'strength');
     if (strength?.kind !== 'strength') throw new Error('expected strength');
     const row = screen.getByRole('link', { name: /^Strength/ });
-    expect(row.textContent).toContain(`Strength, ${strength.minutes} min`);
+    expect(row.textContent).toContain(`Strength, ${strength.minutes}\u00a0min`);
     expect(row.textContent).toContain(`Lower body, ${strength.intensity}`);
     expect(row.getAttribute('href')).toBe(workout(strength, RUN_DAY));
     expect(isAfter(row, dayPanel())).toBe(true);

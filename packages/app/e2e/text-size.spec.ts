@@ -112,15 +112,15 @@ async function open(page: Page, hash: string, textSize = 16) {
   await frames(page);
 }
 
-// Texts wider than their box or their panel, words cut in two, and texts that overlap. Left out:
-// charts, which keep their size, the weeks beside the shown one, and setup's footer, which the page
-// scrolls under
+// Texts wider than their box or their panel, words cut in two, numbers without their unit, and texts
+// that overlap. Left out: charts, which keep their size, the weeks beside the shown one, and setup's
+// footer, which the page scrolls under
 const badTexts = (page: Page) =>
   page.evaluate(() => {
     const root = document.querySelector('[role="dialog"]') ?? document.querySelector('#root');
     if (!root) throw new Error('No page');
     const skip =
-      'svg, .visually-hidden, .rep-table thead, [inert], .chart, .volume-chart-wrap, .pace-chart, nav, .setup-footer';
+      'svg, .visually-hidden, .rep-table thead, .zones-table thead, [inert], .chart, .volume-chart-wrap, .pace-chart, nav, .setup-footer';
     const bad: string[] = [];
     const lines: { text: string; box: DOMRect; node: Node }[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -128,8 +128,9 @@ const badTexts = (page: Page) =>
       const text = node.textContent?.trim();
       const parent = node.parentElement;
       if (!text || !parent || parent.closest(skip) || parent.tagName === 'OPTION') continue;
-      // The splits take 10 of their panel's padding
-      const slack = parent.closest('.table-dense:not(.rep-table)') ? 11 : 1;
+      // Near the largest size, the splits and the zones take 10 of their panel's padding
+      const isLargest = parseFloat(getComputedStyle(document.documentElement).fontSize) > 24;
+      const slack = isLargest && parent.closest('.table-tight') ? 11 : 1;
       const range = document.createRange();
       range.selectNodeContents(node);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0);
@@ -159,6 +160,15 @@ const badTexts = (page: Page) =>
         // The first word of the race is wider than a title has room for
         if (tops.size > 1 && word !== 'Internationaler') bad.push(`"${word}" breaks in "${text}"`);
       }
+      if (parent.closest('td, th, .step, .checklist, .next-run, .today .row-title'))
+        for (const { 0: value, index } of (node.textContent ?? '').matchAll(
+          /\d+\s×\s\d+|[\d:.–]+\s(?:\/?(?:km|mi)|m|s|min|bpm|mph)\b|[\d:.]+–[\d:.]+|Zone \d/g,
+        )) {
+          range.setStart(node, index);
+          range.setEnd(node, index + value.length);
+          const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+          if (tops.size > 1) bad.push(`"${value}" breaks in "${text}"`);
+        }
       for (const box of rects) lines.push({ text, box, node });
     }
     // A glyph box is a little higher than its line, so only its middle half counts
@@ -284,6 +294,22 @@ for (const unit of ['km', 'mi'] as const)
       }
     });
   });
+
+test('a rest day stands in the middle of its row', async ({ page }) => {
+  await seed(page, DATA);
+  await open(page, '/plan', 18);
+  const off = await page.locator('.plan-day:has(> .plan-day-rest)').evaluateAll((rows) =>
+    rows.map((row) => {
+      const middle = (el: Element) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return (top + bottom) / 2;
+      };
+      return Math.max(...[...row.children].map((el) => Math.abs(middle(el) - middle(row))));
+    }),
+  );
+  expect(off.length).toBeGreaterThan(0);
+  expect(Math.max(...off)).toBeLessThan(0.6);
+});
 
 const fontSize = (page: Page, selector: string) =>
   page

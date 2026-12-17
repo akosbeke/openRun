@@ -18,6 +18,7 @@ import {
   paceUnit,
   speedUnit,
   splitMeasure,
+  unbroken,
 } from './format';
 
 describe('pace', () => {
@@ -293,5 +294,20 @@ describe('formatRaceDistance', () => {
     [1609.344, '1 mi'],
   ])('names a %s m race %s in miles', (metres, text) => {
     expect(formatRaceDistance(metres, 'mi')).toBe(text);
+  });
+});
+
+describe('unbroken', () => {
+  it.each([
+    ['no faster than 6:04 /km', 'no faster than 6:04_/km'],
+    ['10.5–11.5 km/h', '10.5–11.5_km/h'],
+    ['120–150 bpm', '120–150_bpm'],
+    ['Easy run, 5 km', 'Easy run, 5_km'],
+    ['Back squat 4 × 5', 'Back squat 4_×_5'],
+    ['Side plank 3 × 40 s each side', 'Side plank 3_×_40_s each side'],
+    ['1 h 05 min', '1_h 05_min'],
+    ['Spring 10K 3 months', 'Spring 10K 3 months'],
+  ])('keeps the numbers of "%s" with their units', (text, kept) => {
+    expect(unbroken(text)).toBe(kept.replaceAll('_', '\u00a0'));
   });
 });
