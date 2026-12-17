@@ -2,6 +2,8 @@ import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
+import { Panel } from '../../components/ui/Panel';
+import { Row } from '../../components/ui/Row';
 import { formatDate } from '../../lib/format';
 import { goBack, onFirstClick, pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
@@ -182,7 +184,9 @@ export const SetupFlow: FC<{
     >
       {step === 'kind' && notice !== undefined && <Notice role="status" text={notice} />}
       {fixed !== undefined ? (
-        <p className="setup-summary">{formatDate(fixed, 'long')}</p>
+        <Panel>
+          <Row title={formatDate(fixed, 'long')} />
+        </Panel>
       ) : (
         Body && <Body draft={draft} update={update} onUnit={onUnit} />
       )}

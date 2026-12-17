@@ -60,12 +60,6 @@
   padding: var(--space-6) 0;
 }
 
-.setup-notice {
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--ink);
-}
-
 .setup-footer {
   position: sticky;
   bottom: 0;
@@ -435,55 +429,7 @@ legend.setup-label {
   opacity: 0.4;
 }
 
-.setup-summary {
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-2);
-}
-
-.setup-warnings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-left: var(--space-4);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-2);
-}
-
-.setup-error {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.setup-built ul {
-  padding: 0;
-  margin: var(--space-1) 0 0;
-  list-style: none;
-}
-
-.setup-built a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-size: 14px;
-  line-height: 19px;
-  text-decoration: none;
-  border-top: 1px solid var(--line);
-}
-
-.setup-built a::after {
-  margin-left: auto;
-  color: var(--ink-2);
-  content: '›';
-}
-
-.setup-create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.setup-sentences .row-title {
+  font-size: 16px;
+  font-weight: 400;
 }

@@ -242,6 +242,36 @@ test.describe('on a short phone', () => {
   });
 });
 
+test.describe('preview', () => {
+  for (const unit of ['km', 'miles'] as const)
+    test(`a long race name fits the preview at 375 px, in ${unit}`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await chooseKind(page, 'Train for a race', unit);
+      await raceStep(page, 'Internationaler Spreewald-Marathon Lübben');
+      await you(page);
+      await week(page);
+      await fitness(page, unit);
+      await start(page);
+      await strengthOff(page);
+      await style(page);
+      for (const name of [
+        'Internationaler Spreewald-Marathon Lübben',
+        'Spreewaldmarathonlauf'.repeat(2).slice(0, 40),
+      ]) {
+        await page.goto('/#/setup/race');
+        await page.getByLabel('Name').fill(name);
+        await page.goto('/#/setup/preview');
+        const title = page.getByRole('heading', { level: 1, name });
+        await expect(title).toBeVisible();
+        await expectNoSidewaysScroll(page);
+        expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const row = page.getByRole('list', { name: 'Built from' }).getByRole('link').first();
+        await expect(row).toContainText(name);
+        expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+    });
+});
+
 test.describe('fitness step', () => {
   test('a time typed with a colon is accepted', async ({ page }) => {
     await chooseKind(page, 'Train for a race');

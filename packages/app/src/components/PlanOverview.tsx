@@ -75,7 +75,7 @@ function VolumeChart({
 }: {
   plan: Plan;
   current: number | undefined;
-  onWeek: (index: number) => void;
+  onWeek: ((index: number) => void) | undefined;
 }) {
   const volume = volumeOf(plan, useUnit());
   const max = Math.max(1, ...plan.weeks.map((w) => volume(w).size));
@@ -91,21 +91,28 @@ function VolumeChart({
     >
       {plan.weeks.map((w, i) => {
         const share = doneShare(plan, w);
-        return (
-          <button
-            key={w.index}
-            type="button"
-            className="chart-week"
-            style={{ gridColumn: i + 1 }}
-            aria-label={`Week ${w.index}, ${volume(w).text}`}
-            aria-current={w.index === current ? 'true' : undefined}
-            onClick={() => onWeek(w.index)}
-          >
+        const column = {
+          className: 'chart-week',
+          style: { gridColumn: i + 1 },
+          'aria-label': `Week ${w.index}, ${volume(w).text}`,
+          'aria-current': w.index === current ? ('true' as const) : undefined,
+        };
+        const content = (
+          <>
             <span className="chart-bar" style={{ height: barHeight(w) }}>
               {share > 0 && <span className="chart-done" style={{ height: `${share * 100}%` }} />}
             </span>
             <span className="chart-number">{hasNumber(w, i) && w.index}</span>
+          </>
+        );
+        return onWeek ? (
+          <button key={w.index} type="button" {...column} onClick={() => onWeek(w.index)}>
+            {content}
           </button>
+        ) : (
+          <div key={w.index} role="img" {...column}>
+            {content}
+          </div>
         );
       })}
       {last && raceSession(plan) && (
@@ -134,7 +141,7 @@ const raceFigures = ({ date, forecast, goalTimeS }: RaceSession, today: IsoDate)
 ];
 
 // shown: the part of the plan before its follower takes over; today left out: a read-only plan,
-// with the chart only
+// with the chart only; onWeek left out: the weeks open nothing
 export function PlanOverview({
   plan,
   shown,
@@ -148,7 +155,7 @@ export function PlanOverview({
   current: number | undefined;
   today?: IsoDate;
   fitnessHref?: string;
-  onWeek: (index: number) => void;
+  onWeek?: (index: number) => void;
 }) {
   const unit = useUnit();
   const race = raceSession(plan);

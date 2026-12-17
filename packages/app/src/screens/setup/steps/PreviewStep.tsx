@@ -13,6 +13,9 @@ import type { DistanceUnit, Plan } from '@openrun/engine';
 import { PlanOverview } from '../../../components/PlanOverview';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { Button } from '../../../components/ui/Button';
+import { Notice } from '../../../components/ui/Notice';
+import { Panel } from '../../../components/ui/Panel';
+import { Row } from '../../../components/ui/Row';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
@@ -110,7 +113,7 @@ export const PreviewStep: FC<{
   };
 
   const footer = (
-    <div className="setup-create">
+    <>
       <Button
         disabled={!preview.ok}
         onClick={onFirstClick(() => (confirmReplace ? setConfirming(true) : create()))}
@@ -118,50 +121,47 @@ export const PreviewStep: FC<{
         Create plan
       </Button>
       {confirming && <ReplaceSheet onConfirm={create} onCancel={() => setConfirming(false)} />}
-    </div>
+    </>
   );
 
   return (
     <SetupFrame
       {...frame}
-      title={preview.ok ? planName(preview.request, unit) : frame.title}
+      {...(preview.ok && {
+        title: planName(preview.request, unit),
+        why: summary(preview.plan, unit),
+      })}
       footer={footer}
     >
       {preview.ok ? (
         <>
-          <p className="setup-summary">{summary(preview.plan, unit)}</p>
-          <PlanOverview
-            plan={preview.plan}
-            shown={preview.plan}
-            current={undefined}
-            onWeek={() => undefined}
-          />
+          <PlanOverview plan={preview.plan} shown={preview.plan} current={undefined} />
           {preview.plan.warnings.length > 0 && (
-            <ul className="setup-warnings" aria-label="Warnings">
-              {preview.plan.warnings.map((w, i) => (
-                <li key={i}>{explain(w, unit)}</li>
-              ))}
-            </ul>
+            <Panel title="Warnings">
+              <ul className="rows setup-sentences" aria-label="Warnings">
+                {preview.plan.warnings.map((w, i) => (
+                  <li key={i}>
+                    <Row title={explain(w, unit)} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
           )}
         </>
       ) : (
-        <div role="alert" className="setup-error">
-          <p className="setup-notice">{preview.message}</p>
-          <a className="setup-hint" href={setupHash(preview.step)}>
-            Change {FIX_NAMES[preview.step]}
-          </a>
-        </div>
+        <Notice role="alert" text={preview.message}>
+          <Button href={setupHash(preview.step)}>Change {FIX_NAMES[preview.step]}</Button>
+        </Notice>
       )}
-      <section className="setup-built">
-        <p className="setup-label">Built from · tap to change</p>
-        <ul aria-label="Built from">
+      <Panel title="Built from">
+        <ul className="rows setup-sentences" aria-label="Built from">
           {facts.map(({ step, text }) => (
             <li key={step}>
-              <a href={setupHash(step)}>{text}</a>
+              <Row title={text} href={setupHash(step)} />
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
     </SetupFrame>
   );
 };

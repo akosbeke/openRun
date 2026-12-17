@@ -45,8 +45,11 @@
   background: none;
   border: 0;
   border-radius: var(--radius-s);
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+button.chart-week {
+  cursor: pointer;
 }
 
 .chart-week:focus-visible {
