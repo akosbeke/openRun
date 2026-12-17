@@ -97,6 +97,22 @@
    "h": 874,
    "title": "Adjust sheet",
    "radius": 44
+  },
+  "H0-Refined.dc.html": {
+   "x": 0,
+   "y": 5322,
+   "w": 1480,
+   "h": 800,
+   "title": "Logo",
+   "radius": 44
+  },
+  "N3-Pulse-runs-a-lap.dc.html": {
+   "x": 1560,
+   "y": 5322,
+   "w": 402,
+   "h": 950,
+   "title": "Loading",
+   "radius": 44
   }
  },
  "order": [
@@ -110,7 +126,9 @@
   "B2-Workout.dc.html",
   "B2-Activity.dc.html",
   "B2-Settings.dc.html",
-  "B2-Adjust.dc.html"
+  "B2-Adjust.dc.html",
+  "H0-Refined.dc.html",
+  "N3-Pulse-runs-a-lap.dc.html"
  ],
  "notes": {
   "tB": {
@@ -126,6 +144,13 @@
    "text": "Every kind of screen",
    "kind": "title1",
    "maxW": 1848
+  },
+  "tC": {
+   "x": 0,
+   "y": 5082,
+   "text": "Logo and loading",
+   "kind": "title1",
+   "maxW": 1962
   }
  },
  "designSystems": []
