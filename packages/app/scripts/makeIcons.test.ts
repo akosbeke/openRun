@@ -1,0 +1,67 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { iconSvg } from './makeIcons';
+
+// Vitest runs in packages/app
+const appDir = `${process.cwd()}/`;
+const iconSet = `${appDir}ios/App/App/Assets.xcassets/AppIcon.appiconset`;
+
+function pngHeader(path: string) {
+  const bytes = readFileSync(path);
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+    bitDepth: bytes[24],
+    colourType: bytes[25],
+  };
+}
+
+function contentsFilenames(): string[] {
+  const contents = JSON.parse(readFileSync(`${iconSet}/Contents.json`, 'utf8')) as {
+    images: { filename: string }[];
+  };
+  return contents.images.map((image) => image.filename);
+}
+
+function pngFilesInSet(): string[] {
+  return readdirSync(iconSet).filter((name) => name.endsWith('.png'));
+}
+
+it('draws the master logo in the given colours', () => {
+  const svg = iconSvg({ background: '#141416', track: '#FFFFFF', straight: '#EC8350' });
+  expect(svg).toContain('#141416');
+  expect(svg).toContain('M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z');
+});
+
+it('leaves the background out when none is given', () => {
+  const svg = iconSvg({ track: '#FFFFFF', straight: '#EC8350' });
+  expect(svg).not.toContain('<rect');
+});
+
+it('rounds the background corners by the given radius', () => {
+  const svg = iconSvg({ background: '#141416', track: '#FFF', straight: '#EC8350', radius: 22.5 });
+  expect(svg).toContain('rx="22.5"');
+});
+
+it.each(['AppIcon.png', 'AppIcon-dark.png', 'AppIcon-tinted.png'])('%s is 1024 by 1024', (name) => {
+  expect(pngHeader(`${iconSet}/${name}`)).toMatchObject({ width: 1024, height: 1024 });
+});
+
+it('has no transparency in the standard icon', () => {
+  expect(pngHeader(`${iconSet}/AppIcon.png`).colourType).toBe(2);
+});
+
+it('has a transparent background in the dark icon', () => {
+  expect(pngHeader(`${iconSet}/AppIcon-dark.png`).colourType).toBe(6);
+});
+
+it('makes the touch icon 180 by 180 without transparency', () => {
+  expect(pngHeader(`${appDir}public/apple-touch-icon.png`)).toMatchObject({
+    width: 180,
+    height: 180,
+    colourType: 2,
+  });
+});
+
+it('names every file of the icon set that exists, and only those', () => {
+  expect(contentsFilenames().sort()).toEqual(pngFilesInSet().sort());
+});
