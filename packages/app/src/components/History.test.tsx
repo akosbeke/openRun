@@ -29,7 +29,8 @@ const row = (label: string) => {
 describe('History', () => {
   const focus = vi.spyOn(HTMLElement.prototype, 'focus');
   afterEach(() => {
-    for (const call of focus.mock.calls) expect(call).toEqual([{ preventScroll: true }]);
+    for (const call of focus.mock.calls)
+      expect(call).toEqual([{ preventScroll: true, focusVisible: false }]);
     focus.mockClear();
   });
 

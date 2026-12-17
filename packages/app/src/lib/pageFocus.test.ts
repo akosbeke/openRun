@@ -1,5 +1,5 @@
 import { afterEach, vi } from 'vitest';
-import { focusPage, focusPressed } from './pageFocus';
+import { focusOn, focusPage, focusPressed } from './pageFocus';
 
 const TODAY = '#/today?date=2026-12-11';
 const WORKOUT = '#/workout/a?date=2026-12-11';
@@ -23,8 +23,9 @@ const title = () => document.querySelector('h1');
 describe('focusPage', () => {
   const focus = vi.spyOn(HTMLElement.prototype, 'focus');
   afterEach(() => {
-    // Wherever it goes, the page keeps its scroll
-    for (const call of focus.mock.calls) expect(call).toEqual([{ preventScroll: true }]);
+    // Wherever it goes, the page keeps its scroll, and shows no ring before any input
+    for (const call of focus.mock.calls)
+      expect(call).toEqual([{ preventScroll: true, focusVisible: false }]);
     focus.mockClear();
     document.body.replaceChildren();
   });
@@ -81,7 +82,7 @@ describe('focusPage', () => {
   it('leaves the focus on a part of the page that took it', () => {
     show(PAGE);
     const input = document.querySelector('input');
-    input?.focus({ preventScroll: true });
+    input?.focus({ preventScroll: true, focusVisible: false });
     focusPage({ nav: 'push', hash: TODAY, left: SETTINGS });
     expect(focused()).toBe(input);
   });
@@ -122,6 +123,44 @@ describe('focusPressed', () => {
     click(id);
     expect(focused()?.id).toBe(control);
     expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
+  });
+
+  describe('the ring of a focus the app sets', () => {
+    const ring = { preventScroll: true };
+    const noRing = { preventScroll: true, focusVisible: false };
+    const button = () => {
+      const el = document.getElementById('button');
+      if (!el) throw new Error('no #button');
+      return el;
+    };
+    const press = () => button().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+    const tap = () => button().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+    it.each([
+      ['does not show before any input', [], noRing],
+      ['does not show after a tap', [tap], noRing],
+      ['is left to the browser after a key', [press], ring],
+      ['does not show after a tap that follows typing', [press, tap], noRing],
+      ['is left to the browser after a key that follows a tap', [tap, press], ring],
+    ])('%s', (_case, inputs, options) => {
+      for (const input of inputs) input();
+      focusOn(button());
+      expect(focus.mock.calls).toEqual([[options]]);
+    });
+
+    it('sees an input that the page keeps to itself', () => {
+      button().addEventListener('keydown', (e) => e.stopPropagation());
+      press();
+      focusOn(button());
+      expect(focus.mock.calls).toEqual([[ring]]);
+    });
+
+    it('forgets the last input when it ends', () => {
+      press();
+      stop();
+      focusOn(button());
+      expect(focus.mock.calls).toEqual([[noRing]]);
+    });
   });
 
   it('focuses the control before its own click handler runs', () => {

@@ -84,7 +84,7 @@ describe('RestoreRow', () => {
     const focus = vi.spyOn(button, 'focus');
     view.rerender(<RestoreRow pick={pick} disabled={false} busy={undefined} open={false} />);
     expect(document.activeElement).toBe(button);
-    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
   });
 
   it('does not take focus when it was never open', () => {

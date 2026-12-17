@@ -335,7 +335,8 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 | Closing a sheet | what opened it, or the title of the page when that is gone |
 
 The keyboard's focus has a ring in ink, 2 wide and 2 away from the control. On a filled panel that is a
-link it stands inside, in the dark ink of the fill.
+link it stands inside, in the dark ink of the fill. A focus the app moves after a tap, a click or a swipe
+has no ring.
 
 **App-wide warnings** (a change, result or plan that couldn't be saved or restored) are notices at the
 top of every page; on a workout they sit under the hero.

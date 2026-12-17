@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
@@ -7,7 +7,14 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 // A workout's Back is an icon that says where it goes
 const backTo = (page: Page, place: string) =>
   page.getByRole('link', { name: `Back to ${place}`, exact: true });
+const ringOf = (control: Locator) => control.evaluate((el) => getComputedStyle(el).outlineStyle);
 const hash = (page: Page) => new URL(page.url()).hash;
+
+async function tabTo(page: Page, control: Locator, key = 'Tab') {
+  const isThere = () => control.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 80 && !(await isThere()); i++) await page.keyboard.press(key);
+  await expect(control).toBeFocused();
+}
 
 async function openWeek6Run(page: Page) {
   await tab(page, 'Plan').click();
@@ -89,6 +96,66 @@ test.describe('navigation', () => {
     await tab(page, 'Plan').press('Enter');
     await expect(heading(page)).toHaveText('Plan');
     await expect(tab(page, 'Plan')).toBeFocused();
+  });
+
+  test('Back shows a ring around what opened the page only after a key', async ({ page }) => {
+    await createRacePlan(page);
+    await expectStill(page);
+    const panel = runPanel(page);
+    for (const back of [
+      () => backTo(page, 'Today').click(),
+      // As a swipe from the edge of the screen, without an input of its own
+      () => page.goBack(),
+    ]) {
+      await panel.click();
+      await expect(heading(page)).toBeFocused();
+      await expectStill(page);
+      await back();
+      await expect(panel).toBeFocused();
+      expect(await ringOf(panel)).toBe('none');
+      await expectStill(page);
+    }
+
+    // From the day before the panel, through the rest of the week
+    await page.getByRole('group', { name: 'Week' }).locator('[aria-pressed="true"]').focus();
+    await tabTo(page, panel);
+    expect(await ringOf(panel)).toBe('solid');
+    await page.keyboard.press('Enter');
+    await expect(heading(page)).toBeFocused();
+    expect(await ringOf(heading(page))).toBe('none');
+    await expectStill(page);
+    await tabTo(page, backTo(page, 'Today'), 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeFocused();
+    expect(await ringOf(panel)).toBe('solid');
+  });
+
+  test('a closed sheet shows a ring around what opened it only after a key', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    const adjust = page.getByRole('button', { name: 'Adjust plan' });
+    const sheet = page.getByRole('dialog');
+    await adjust.click();
+    await sheet.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('none');
+
+    await page.keyboard.press('Tab');
+    await tabTo(page, adjust, 'Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('solid');
+
+    // A key typed in a sheet, then a click that closes it
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeFocused();
+    await page.keyboard.press('Tab');
+    await sheet.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(adjust).toBeFocused();
+    expect(await ringOf(adjust)).toBe('none');
   });
 
   test('browser Back also returns to the same place in Plan', async ({ page }) => {

@@ -4,8 +4,13 @@ import { parseHash } from './route';
 // The screen with its session, run or step, without the date
 const pageOf = (hash: string): string => JSON.stringify(parseHash(hash).route);
 
-// Without scrolling, as each page has its own scroll
-export const focusOn = (el: HTMLElement) => el.focus({ preventScroll: true });
+// The last input was a key, not a tap or a click
+let byKey = false;
+
+// Without scrolling, as each page has its own scroll. After a tap also without the keyboard's ring,
+// which an iPhone would draw
+export const focusOn = (el: HTMLElement) =>
+  el.focus({ preventScroll: true, ...(!byKey && { focusVisible: false }) });
 
 export function focusTitle() {
   const title = document.querySelector<HTMLElement>('main h1');
@@ -38,17 +43,26 @@ export function focusPage({
   else focusTitle();
 }
 
+const INPUTS = ['pointerdown', 'keydown'];
+
 // Safari gives a tapped button or link no focus, so nothing would know what opened a sheet. Returns
-// a function that ends it
+// a function that ends it. Also keeps the last input for focusOn: a swipe back sends none of its own
 export function focusPressed(): () => void {
+  const onInput = ({ type }: Event) => {
+    byKey = type === 'keydown';
+  };
   const onClick = ({ target }: MouseEvent) => {
     if (!(target instanceof Element)) return;
     const control = target.closest<HTMLElement>('button, a[href]');
     if (!control || control === document.activeElement) return;
-    // On an iPhone the first tap would draw the keyboard's ring
-    control.focus({ preventScroll: true, focusVisible: false });
+    focusOn(control);
   };
   // Before React's own handlers
   document.addEventListener('click', onClick, { capture: true });
-  return () => document.removeEventListener('click', onClick, { capture: true });
+  for (const type of INPUTS) document.addEventListener(type, onInput, { capture: true });
+  return () => {
+    document.removeEventListener('click', onClick, { capture: true });
+    for (const type of INPUTS) document.removeEventListener(type, onInput, { capture: true });
+    byKey = false;
+  };
 }

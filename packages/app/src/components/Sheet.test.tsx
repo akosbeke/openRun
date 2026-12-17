@@ -102,7 +102,7 @@ describe('Sheet', () => {
     const focus = vi.spyOn(opener, 'focus');
     unmount();
     expect(document.activeElement).toBe(opener);
-    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
   });
 
   describe('closing without its opener', () => {
