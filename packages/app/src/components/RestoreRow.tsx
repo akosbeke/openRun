@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { focusOn } from '../lib/pageFocus';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { readStorage } from '../lib/storage';
 import { Row } from './ui/Row';
@@ -39,7 +40,7 @@ export function useReturnFocus(open: boolean): RefObject<HTMLButtonElement | nul
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
   useEffect(() => {
-    if (wasOpen.current && !open) button.current?.focus();
+    if (wasOpen.current && !open && button.current) focusOn(button.current);
     wasOpen.current = open;
   }, [open]);
   return button;

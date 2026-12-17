@@ -94,13 +94,15 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('gives focus back when it closes', () => {
+  it('gives focus back when it closes, without scrolling the page', () => {
     render(<button type="button">Opener</button>);
     const opener = screen.getByRole('button', { name: 'Opener' });
     opener.focus();
     const { unmount } = open();
+    const focus = vi.spyOn(opener, 'focus');
     unmount();
     expect(document.activeElement).toBe(opener);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   describe('closing without its opener', () => {

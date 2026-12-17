@@ -77,12 +77,14 @@ describe('RestoreRow', () => {
     expect(scroll.mock.contexts[0]).toBe(screen.getByRole('status'));
   });
 
-  it('puts focus back on the button when the preview closes', () => {
+  it('puts focus back on the button when the preview closes, without scrolling', () => {
     const view = draw(true, undefined, true);
     const button = screen.getByRole('button', { name: 'Restore from a file' });
     expect(document.activeElement).not.toBe(button);
+    const focus = vi.spyOn(button, 'focus');
     view.rerender(<RestoreRow pick={pick} disabled={false} busy={undefined} open={false} />);
     expect(document.activeElement).toBe(button);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   it('does not take focus when it was never open', () => {
