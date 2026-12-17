@@ -67,8 +67,8 @@ final class SetupTests: XCTestCase {
     }
 
     private func expectUnit(_ app: XCUIApplication, _ name: String) {
-        // The styled radio is exposed as a generic element, with the value "1" when chosen
-        let chosen = app.webViews.descendants(matching: .other)
+        // A button that is pressed or not is exposed as a switch, with the value "1" when pressed
+        let chosen = app.webViews.switches
             .matching(NSPredicate(format: "label == %@ AND value == '1'", name)).firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 20), "Setup did not start in \(name)")
     }

@@ -187,7 +187,7 @@ export async function expectToday(page: Page) {
 }
 
 export async function chooseUnit(page: Page, unit: Unit) {
-  await page.getByRole('radiogroup', { name: 'Units' }).getByText(unit, { exact: true }).click();
+  await page.getByRole('group', { name: 'Units' }).getByRole('button', { name: unit }).click();
 }
 
 // Without a unit, setup keeps the km of the test's region

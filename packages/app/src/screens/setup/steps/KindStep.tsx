@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import type { PlanKind } from '@openrun/engine';
 import { UnitControl } from '../../../components/UnitControl';
+import { Panel } from '../../../components/ui/Panel';
 import { useUnit } from '../../../lib/unit';
 import { ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
@@ -26,7 +27,11 @@ export const KindStep: FC<StepProps> = ({ draft, update, onUnit }) => {
   const unit = useUnit();
   return (
     <>
-      {onUnit && <UnitControl unit={unit} onUnit={onUnit} />}
+      {onUnit && (
+        <Panel>
+          <UnitControl unit={unit} onUnit={onUnit} />
+        </Panel>
+      )}
       <div className="choice-list">
         {KINDS.map(({ kind, label, detail }) => (
           <ChoiceRow

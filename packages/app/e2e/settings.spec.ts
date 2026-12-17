@@ -1,5 +1,38 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import type { Page } from '@playwright/test';
+import { chooseUnit, createRacePlan, expectNoSidewaysScroll } from './helpers';
+
+// The title, value and control of a row stand beside each other, inside the panel's padding
+async function expectRowsFit(page: Page) {
+  const rows = await page.locator('.settings .row').evaluateAll((all) =>
+    all.map((row) => {
+      const box = (el: Element) => {
+        // With its text, which can be wider than its box
+        const range = document.createRange();
+        range.selectNode(el);
+        const { left, right } = range.getBoundingClientRect();
+        return { left, right };
+      };
+      const title = row.querySelector('.row-title');
+      if (!title) throw new Error('A row has no title');
+      return {
+        name: row.textContent,
+        row: box(row),
+        parts: [
+          title,
+          ...row.querySelectorAll('.row-value, .segments, .row-chevron, .row-share'),
+        ].map(box),
+      };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  for (const { name, row, parts } of rows) {
+    expect(parts.at(-1)?.right, name ?? '').toBeLessThanOrEqual(row.right);
+    parts.slice(1).forEach((part, i) => {
+      expect(parts[i]?.right, name ?? '').toBeLessThanOrEqual(part.left);
+    });
+  }
+}
 
 test.describe('settings', () => {
   test('opens Settings from Today and goes back', async ({ page }) => {
@@ -9,7 +42,7 @@ test.describe('settings', () => {
     await expect(page).toHaveURL(/#\/settings/);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 
-    await page.getByRole('main').getByRole('link', { name: 'Today' }).click();
+    await page.getByRole('link', { name: 'Back to Today' }).click();
     await expect(page).toHaveURL(/#\/today/);
   });
 
@@ -17,13 +50,15 @@ test.describe('settings', () => {
     await createRacePlan(page);
     await page.goto('/#/settings');
 
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByText('Dark').click();
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(14, 14, 16)');
-    await expect(page.getByRole('radiogroup', { name: 'Theme' }).getByLabel('Dark')).toBeChecked();
+    await expect(
+      page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('heart rate zones opens Zones and returns to Settings', async ({ page }) => {
@@ -42,8 +77,34 @@ test.describe('settings', () => {
     await page.goto('/#/settings');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByText('Watch & Health')).toHaveCount(0);
+    await expect(page.getByText('Watch and Health')).toHaveCount(0);
     await expect(page.getByText('Apple Health')).toHaveCount(0);
     await expect(page.getByRole('switch')).toHaveCount(0);
+  });
+
+  test('Settings fits at 375 px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await createRacePlan(page);
+    await page.goto('/#/settings');
+    const fits = async () => {
+      await expectNoSidewaysScroll(page);
+      await expectRowsFit(page);
+    };
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await fits();
+
+    await chooseUnit(page, 'miles');
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('button', { name: /^Your plan is still in km/ })).toBeVisible();
+    await fits();
+
+    // The file is put together from an async generator, which now never gives its first part
+    await page.evaluate(() => {
+      const { prototype } = Object.getPrototypeOf(async function* () {});
+      prototype.next = () => new Promise(() => {});
+    });
+    await page.getByRole('button', { name: /^Export everything/ }).click();
+    await expect(page.getByRole('button', { name: 'Export everything Preparing…' })).toBeVisible();
+    await fits();
   });
 });

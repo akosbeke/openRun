@@ -3,12 +3,17 @@ import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine
 import type { Theme } from '@openrun/capacitor-watch';
 import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
-import { Chevron, Group, RowText } from '../components/SettingsRow';
 import { SheetForm } from '../components/SheetForm';
 import { UnitControl } from '../components/UnitControl';
 import { UnitSheet } from '../components/UnitSheet';
 import { UNSUPPORTED } from '../components/WatchStatus';
 import { Button } from '../components/ui/Button';
+import { Group } from '../components/ui/Group';
+import { Icon } from '../components/ui/Icon';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Row } from '../components/ui/Row';
+import { Segmented } from '../components/ui/Segmented';
+import { SwitchRow } from '../components/ui/Switch';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -21,18 +26,13 @@ const WATCH_DENIED =
 const CLEAR_FAILED = "Couldn't remove workouts from your watch. openRun will try again.";
 const HEALTH_TITLE = 'Apple Health';
 const SOURCE = 'https://github.com/akosbeke/openRun';
-const THEMES: readonly { theme: Theme; label: string }[] = [
-  { theme: 'system', label: 'System' },
-  { theme: 'light', label: 'Light' },
-  { theme: 'dark', label: 'Dark' },
+const THEMES: readonly { value: Theme; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 
-function zonesValue(zones: ResolvedZones | undefined): string {
-  if (zones === undefined) return 'Not set';
-  return `Max ${zones.maxHr} · ${zones.maxHrFrom === 'set' ? 'set by you' : 'by age'}`;
-}
-
-type WatchRow = { kind: 'switch'; on: boolean } | { kind: 'denied' } | { kind: 'unsupported' };
+type WatchRow = { kind: 'switch'; on: boolean } | { kind: 'refused'; reason: string };
 
 function watchRow(watch: WatchState): WatchRow {
   switch (watch.kind) {
@@ -40,13 +40,15 @@ function watchRow(watch: WatchState): WatchRow {
     case 'needsPermission':
       return { kind: 'switch', on: false };
     case 'denied':
-      return { kind: 'denied' };
+      return { kind: 'refused', reason: WATCH_DENIED };
     case 'idle':
       return { kind: 'switch', on: true };
     case 'synced': {
       const { result } = watch;
-      if ('error' in result && result.error === 'notAuthorized') return { kind: 'denied' };
-      if ('error' in result && result.error === 'unsupported') return { kind: 'unsupported' };
+      if ('error' in result && result.error === 'notAuthorized')
+        return { kind: 'refused', reason: WATCH_DENIED };
+      if ('error' in result && result.error === 'unsupported')
+        return { kind: 'refused', reason: UNSUPPORTED };
       // A failed send keeps sync on; Today says why
       return { kind: 'switch', on: true };
     }
@@ -65,28 +67,16 @@ function WatchSetting({
   onWatchOff(): void;
 }) {
   const row = watchRow(watch);
-  return (
-    <div className="settings-item">
-      {row.kind === 'switch' ? (
-        <label className="settings-row">
-          <span className="settings-title">{WATCH_TITLE}</span>
-          <input
-            className="settings-switch"
-            type="checkbox"
-            role="switch"
-            checked={row.on}
-            onChange={() => (row.on ? onWatchOff() : onWatchOn())}
-          />
-        </label>
-      ) : (
-        <div className="settings-row">
-          <span className="settings-title">{WATCH_TITLE}</span>
-        </div>
-      )}
-      {row.kind === 'denied' && <p className="settings-note body">{WATCH_DENIED}</p>}
-      {row.kind === 'unsupported' && <p className="settings-note body">{UNSUPPORTED}</p>}
-      {clearFailed && <p className="settings-note body">{CLEAR_FAILED}</p>}
-    </div>
+  const problem = clearFailed ? CLEAR_FAILED : undefined;
+  return row.kind === 'switch' ? (
+    <SwitchRow
+      title={WATCH_TITLE}
+      sub={problem}
+      on={row.on}
+      onChange={row.on ? onWatchOff : onWatchOn}
+    />
+  ) : (
+    <Row title={WATCH_TITLE} sub={problem ? `${row.reason} ${problem}` : row.reason} />
   );
 }
 
@@ -168,11 +158,15 @@ export function Settings({
   const showHealth =
     access !== undefined && access !== 'unavailable' && readBackAsked !== undefined;
   return (
-    <div className="workout settings">
-      <header className="workout-header">
-        <BackLink href={toHash({ name: 'today' }, date)} label="Today" />
-      </header>
-      <h1 className="display">Settings</h1>
+    <div className="settings">
+      <PageHeader
+        back={
+          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)} label="Today">
+            <Icon name="back" />
+          </BackLink>
+        }
+        title="Settings"
+      />
       <Group label="You">
         <UnitControl
           unit={unit}
@@ -182,63 +176,45 @@ export function Settings({
           }}
         />
         {canFollow && (
-          <button type="button" className="settings-row" onClick={() => setUnitOpen(true)}>
-            Your plan is still in {unit === 'mi' ? 'km' : 'miles'} · Change
-          </button>
+          <Row
+            title={`Your plan is still in ${unit === 'mi' ? 'km' : 'miles'}`}
+            value="Change"
+            onClick={() => setUnitOpen(true)}
+          />
         )}
-        <a className="settings-row" href={toHash({ name: 'zones' }, date)}>
-          <RowText title="Heart rate zones" value={zonesValue(zones)} />
-          <Chevron />
-        </a>
+        <Row
+          title="Heart rate zones"
+          sub={zones && (zones.maxHrFrom === 'set' ? 'Set by you' : 'From your age')}
+          value={zones ? `Max ${zones.maxHr}` : 'Not set'}
+          href={toHash({ name: 'zones' }, date)}
+        />
       </Group>
       {native && (
-        <Group label="Watch & Health">
+        <Group label="Watch and Health">
           <WatchSetting
             watch={watch}
             clearFailed={clearFailed}
             onWatchOn={onWatchOn}
             onWatchOff={onWatchOff}
           />
-          {showHealth &&
-            (readBackAsked ? (
-              <button type="button" className="settings-row" onClick={() => setHealthOpen(true)}>
-                <RowText title={HEALTH_TITLE} value="Asked" />
-                <Chevron />
-              </button>
-            ) : (
-              <button type="button" className="settings-row" onClick={health.onAllow}>
-                <RowText title={HEALTH_TITLE} value="Allow" />
-              </button>
-            ))}
+          {showHealth && (
+            <Row
+              title={HEALTH_TITLE}
+              value={readBackAsked ? 'Asked' : 'Allow'}
+              onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
+            />
+          )}
         </Group>
       )}
       <Group label="Appearance">
-        <div className="settings-row">
-          <span className="settings-title" id="settings-theme">
-            Theme
-          </span>
-          <div className="segmented" role="radiogroup" aria-labelledby="settings-theme">
-            {THEMES.map((t) => (
-              <label key={t.theme}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={t.theme}
-                  checked={theme === t.theme}
-                  onChange={() => onTheme(t.theme)}
-                />
-                {t.label}
-              </label>
-            ))}
-          </div>
-        </div>
+        <Row
+          title="Theme"
+          end={<Segmented label="Theme" options={THEMES} value={theme} onChange={onTheme} />}
+        />
       </Group>
       <ExportRows version={version} />
       <Group label="About">
-        <a className="settings-row" href={SOURCE} target="_blank" rel="noreferrer">
-          <RowText title="Source code and licence" value="MPL-2.0" />
-          <Chevron />
-        </a>
+        <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />
       </Group>
       <p className="settings-footer">openRun {version} · open source · no tracking</p>
       {unitOpen && canFollow && (

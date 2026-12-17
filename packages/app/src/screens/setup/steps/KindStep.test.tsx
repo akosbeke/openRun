@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, vi } from 'vitest';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
@@ -45,18 +45,18 @@ describe('KindStep', () => {
   it('shows the unit choice only when it is given one to change', () => {
     const onUnit = vi.fn();
     renderStep('kind', {}, { unit: 'mi', onUnit });
-    const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement;
-    expect(screen.getByRole('radiogroup', { name: 'Units' })).toBeTruthy();
-    expect(radio('miles').checked).toBe(true);
-    fireEvent.click(radio('km'));
+    const units = screen.getByRole('group', { name: 'Units' });
+    const unit = (name: string) => within(units).getByRole('button', { name });
+    expect(units.closest('.panel')).toBeTruthy();
+    expect(unit('miles').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(unit('km'));
     expect(onUnit).toHaveBeenCalledWith('km');
     // Above the plan kinds, where the Continue footer cannot cut it
-    const units = screen.getByRole('radiogroup', { name: 'Units' });
     expect(
       units.compareDocumentPosition(kindRow(/Train for a race/)) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     cleanup();
     renderStep('kind');
-    expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Units' })).toBeNull();
   });
 });

@@ -76,7 +76,7 @@ test.describe('restore', () => {
   test('an export restored from the first setup step brings everything back', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/settings');
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByText('Dark').click();
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
     await seedRun(page);
     const saved = await exportText(page);
 

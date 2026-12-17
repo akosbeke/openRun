@@ -73,16 +73,6 @@
   padding-top: var(--space-6);
 }
 
-/* The units row comes first, so there is nothing to divide it from */
-.setup-body > .settings-row {
-  border-top: 0;
-}
-
-/* The export and restore buttons sit in a wrapper of their own, so they need the width */
-.setup-body > div > .settings-row {
-  width: 100%;
-}
-
 .setup-notice {
   font-size: 15px;
   line-height: 22px;

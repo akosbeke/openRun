@@ -48,9 +48,9 @@ final class ExportTests: XCTestCase {
         app.swipeUp()
         screenshot("Settings Your data after the \(closed) closed")
         app.swipeDown()
-        let today = app.webViews.links["Today"].firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 10), "Settings has no Today link")
-        today.tap()
+        let back = app.webViews.links["Back to Today"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Settings has no link back to Today")
+        back.tap()
         XCTAssertTrue(app.webViews.links["Settings"].waitForExistence(timeout: 10), "The page did not respond to a tap")
     }
 }

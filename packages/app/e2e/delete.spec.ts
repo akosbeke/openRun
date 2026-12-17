@@ -31,7 +31,7 @@ test.describe('delete', () => {
   test('deleting from Settings empties openRun and leaves other data alone', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/settings');
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByText('Dark').click();
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.evaluate(() => localStorage.setItem('other.app', 'kept'));
     await seedRun(page);

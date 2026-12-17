@@ -3115,9 +3115,8 @@ describe('App units', () => {
     render(<App />);
   };
   const unit = (name: 'km' | 'miles') =>
-    within(screen.getByRole('radiogroup', { name: 'Units' })).getByRole('radio', {
-      name,
-    }) as HTMLInputElement;
+    within(screen.getByRole('group', { name: 'Units' })).getByRole('button', { name });
+  const chosen = (name: 'km' | 'miles') => unit(name).getAttribute('aria-pressed') === 'true';
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const apply = () =>
     fireEvent.click(
@@ -3138,7 +3137,7 @@ describe('App units', () => {
     storeFixture('benchmark');
     openSettings();
     await act(() => Promise.resolve());
-    expect(unit('km').checked).toBe(true);
+    expect(chosen('km')).toBe(true);
     expect(storedRequest()?.unit).toBeUndefined();
     expect(localStorage.getItem(UNIT_KEY)).toBeNull();
   });
@@ -3158,7 +3157,7 @@ describe('App units', () => {
     expect(text()).not.toMatch(/\d km/);
     cleanup();
     openSettings();
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
   });
 
   it('builds the plan that follows in miles at once', () => {
@@ -3193,8 +3192,8 @@ describe('App units', () => {
     act(() => {
       window.location.hash = '#/settings?date=2026-12-11';
     });
-    await screen.findByRole('button', { name: 'Your plan is still in km · Change' });
-    expect(unit('miles').checked).toBe(true);
+    await screen.findByRole('button', { name: 'Your plan is still in km Change' });
+    expect(chosen('miles')).toBe(true);
   });
 
   it('after Not now the row opens the sheet again, and going back to km opens none', () => {
@@ -3202,7 +3201,7 @@ describe('App units', () => {
     openSettings();
     fireEvent.click(unit('miles'));
     press('Not now');
-    press('Your plan is still in km · Change');
+    press('Your plan is still in km Change');
     screen.getByRole('dialog', { name: 'Plan in miles too?' });
     press('Not now');
     fireEvent.click(unit('km'));
@@ -3241,7 +3240,7 @@ describe('App units', () => {
     storeFixture('benchmark');
     openSettings();
     fireEvent.click(unit('miles'));
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
   });
@@ -3346,7 +3345,7 @@ describe('App units', () => {
     const full = refuseUnit();
     openSettings();
     fireEvent.click(unit('miles'));
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
     const lost = "Couldn't save on this device. This change will be lost when you close the app.";
     expect(screen.getByText(lost).closest('[role="status"]')).toBeTruthy();
     full.mockRestore();
@@ -3395,7 +3394,7 @@ describe('App units', () => {
     it('starts in the unit of the region and keeps it with the first plan', async () => {
       language('en-US');
       openSetup();
-      await waitFor(() => expect(unit('miles').checked).toBe(true));
+      await waitFor(() => expect(chosen('miles')).toBe(true));
       expect(localStorage.getItem(UNIT_KEY)).toBeNull();
       await create();
       expect(storedRequest()?.unit).toBe('mi');
@@ -3427,7 +3426,7 @@ describe('App units', () => {
       fireEvent.click(unit('miles'));
       fireEvent.click(unit('km'));
       await act(async () => arrive({ region: 'US' }));
-      expect(unit('km').checked).toBe(true);
+      expect(chosen('km')).toBe(true);
       expect(localStorage.getItem(UNIT_KEY)).toBe('km');
     });
 
@@ -3438,7 +3437,7 @@ describe('App units', () => {
       window.location.hash = '#/setup/kind';
       render(<App />);
       screen.getByRole('button', { name: /Train for a race/ });
-      expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Units' })).toBeNull();
     });
   });
 });
