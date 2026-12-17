@@ -17,9 +17,9 @@ final class HistoryTests: XCTestCase {
         screenshot("history-old-run")
         backToActivity(app)
 
-        let allRecords = web.links["Records"]
-        XCTAssertTrue(allRecords.waitForExistence(timeout: 20), "The All records link did not appear")
-        allRecords.tap()
+        let records = web.links["Records"]
+        XCTAssertTrue(records.waitForExistence(timeout: 20), "The Records link did not appear")
+        records.tap()
 
         XCTAssertTrue(web.staticTexts["Run · HealthSeeder"].waitForExistence(timeout: 10), "The 10K record does not name its run")
         // XCUITest exposes no row elements for the web table, so the time must share the row label's line

@@ -59,14 +59,10 @@ describe('FitnessSummary', () => {
       'Marathon',
     ]);
     const marathon = screen.getByText('Marathon');
-    expect(marathon.compareDocumentPosition(within(region).getByRole('img'))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(
-      within(region)
-        .getByText(/10K .* faster since 22 Sep/)
-        .compareDocumentPosition(marathon),
-    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    const image = within(region).getByRole('img');
+    expect(marathon.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const change = within(region).getByText(/10K .* faster since 22 Sep/);
+    expect(image.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('renders nothing for an empty log', () => {

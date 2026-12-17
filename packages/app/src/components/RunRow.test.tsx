@@ -1,11 +1,23 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { summarize } from '@openrun/engine';
 import type { RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { RunRow } from './RunRow';
 
-const planned = summarize(runFixture as RunRecord);
+const fixture = summarize(runFixture as RunRecord);
+if (!fixture.planned) throw new Error('The run fixture has no planned snapshot');
+const planned: RunSummary = {
+  ...fixture,
+  planned: {
+    ...fixture.planned,
+    shape: [
+      { weight: 600, effort: 2, rest: false },
+      { weight: 480, effort: 4, rest: false },
+      { weight: 600, effort: 2, rest: false },
+    ],
+  },
+};
 const unplanned: RunSummary = { ...structuredClone(planned) };
 delete (unplanned as { planned?: unknown }).planned;
 
@@ -22,7 +34,7 @@ describe('RunRow', () => {
     const link = screen.getByRole('link');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(link.getAttribute('href')).toBe('#/run/run-2026-12-10-tempo?date=2026-12-13');
-    expect(link.querySelector('[role="img"]')).not.toBeNull();
+    expect(within(link).getByRole('img', { name: 'Effort shape: easy, threshold' })).toBeTruthy();
     expect(screen.getByText(planned.planned?.sessionName ?? '')).toBeTruthy();
     expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
     expect(screen.getByText('5.00 km')).toBeTruthy();
@@ -33,6 +45,14 @@ describe('RunRow', () => {
     show(unplanned);
     expect(screen.getByText('Run')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+  });
+
+  it('draws a neutral shape for a planned run whose shape is missing', () => {
+    const noShape: RunSummary = structuredClone(planned);
+    delete (noShape.planned as { shape?: unknown }).shape;
+    show(noShape);
+    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+    expect(screen.getByText('Tempo 2-1-1')).toBeTruthy();
   });
 
   it('names the app of a run from another app', () => {
