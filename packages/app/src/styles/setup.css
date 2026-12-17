@@ -97,6 +97,10 @@
     border-radius: 28px;
   }
 
+  & .button-quiet {
+    background: var(--panel);
+  }
+
   /* As the label of a Group */
   & .setup-label:has(+ .choice-list) {
     margin-bottom: 4px;
