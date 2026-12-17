@@ -145,7 +145,8 @@ same form (section 3.5).
   right with tabular figures, and a `line` between rows. Rows are 52 high, or 44 in a dense table.
 - **Group:** a panel with a small `ink-2` label above it and, if needed, a note under it. Settings and the
   options in setup use it.
-- **Switch row:** a row that ends in a switch. The whole row turns it on or off.
+- **Switch row:** a row that ends in a switch. A tap on its name or the switch turns it on or off; one on
+  the text below does nothing.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
