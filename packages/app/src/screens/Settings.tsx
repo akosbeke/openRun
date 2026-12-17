@@ -102,7 +102,7 @@ function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): vo
       <p className="body">
         openRun reads your finished runs from Apple Health to log them in your plan.
       </p>
-      {access === 'asked' && <p className="body">It also reads your past runs for Progress.</p>}
+      {access === 'asked' && <p className="body">It also reads your past runs for Activity.</p>}
       <p className="body">
         iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings ›
         Apps › Health › Data Access & Devices › openRun.

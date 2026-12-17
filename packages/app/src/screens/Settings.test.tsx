@@ -162,7 +162,7 @@ describe('Settings', () => {
     within(sheet).getByText(
       'openRun reads your finished runs from Apple Health to log them in your plan.',
     );
-    within(sheet).getByText('It also reads your past runs for Progress.');
+    within(sheet).getByText('It also reads your past runs for Activity.');
     within(sheet).getByText(
       "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
     );
@@ -170,10 +170,10 @@ describe('Settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('leaves out Progress when its history was not asked', () => {
+  it('leaves out Activity when its history was not asked', () => {
     show({ health: { access: 'notAsked', readBackAsked: true, onAllow: vi.fn() } });
     fireEvent.click(screen.getByRole('button', { name: 'Apple Health Asked' }));
-    expect(screen.queryByText('It also reads your past runs for Progress.')).toBeNull();
+    expect(screen.queryByText('It also reads your past runs for Activity.')).toBeNull();
   });
 
   it('picking Dark calls onTheme("dark") and the pressed button follows theme', () => {
