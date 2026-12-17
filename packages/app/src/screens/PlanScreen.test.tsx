@@ -10,7 +10,7 @@ import { FIXTURES } from '../lib/planSource';
 import type { HistoryEntry } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
-import { customRacePlan, fixturePlans, raceChain, withTuneUp } from '../test/plans';
+import { customRacePlan, fixturePlans, raceChain } from '../test/plans';
 import { PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
@@ -68,7 +68,7 @@ const currentWeeks = () =>
     .filter((b) => b.getAttribute('aria-current') === 'true')
     .map((b) => b.getAttribute('aria-label'));
 
-const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+ · / });
+const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+$/ });
 
 describe('PlanScreen', () => {
   const originalScroll = Element.prototype.scrollIntoView;
@@ -113,109 +113,37 @@ describe('PlanScreen', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10 km race');
   });
 
-  it('lists one heading per week with dates, total and phase, and marks the cutback', () => {
-    show(benchmark, '2026-11-23');
-    const headings = weekHeadings();
-    expect(headings).toHaveLength(9);
-    expect(headings[0]?.textContent).toMatch(/^Week 1 · 23 Nov–29 Nov · \d+(\.\d)? km · Build$/);
-    expect(headings[3]?.textContent).toContain('Cutback week');
-    expect(headings[2]?.textContent).not.toContain('Cutback week');
-  });
-
-  it('shows a tune-up with its name, distance and predicted time, and notes its week', () => {
-    const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
-    show(tuned, '2026-12-11');
-    const row = screen.getByRole('link', { name: /Parkrun/ });
-    expect(row.textContent).toMatch(/Parkrun.*Tune-up · Predicted \d+:\d{2}.*5 km/);
-    expect(weekHeadings()[3]?.textContent).toContain('Tune-up race');
-    expect(weekHeadings()[0]?.textContent).not.toContain('Tune-up race');
-  });
-
-  it('notes weeks adjusted for time off', () => {
-    const adjusted: Plan = {
-      ...benchmark,
-      weeks: benchmark.weeks.map((w, i) =>
-        i === 1
-          ? { ...w, adjustment: 'away' }
-          : i === 2
-            ? { ...w, adjustment: 'easing' }
-            : i === 4
-              ? { ...w, adjustment: 'return' }
-              : w,
-      ),
-    };
-    show(adjusted, '2026-11-23');
-    const headings = weekHeadings();
-    expect(headings[1]?.textContent).toContain('Away');
-    expect(headings[2]?.textContent).toContain('Easing off');
-    expect(headings[4]?.textContent).toContain('Building back');
-    expect(headings[0]?.textContent).not.toMatch(/Away|Easing off|Building back/);
-  });
-
-  it('shows seven day rows per week, with rest days as a weekday only', () => {
-    show(benchmark, '2026-11-23');
-    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
-    const weekdays = within(week1)
-      .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
-      .map((el) => el.textContent);
-    expect(weekdays).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    const friday = within(week1).getByText('Fri').closest('li');
-    expect(friday?.textContent).toBe('Fri');
-  });
-
-  it('opens a rest day of the current plan on Today', () => {
-    show(benchmark, '2026-11-23');
-    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
-    const rest = within(week1).getByRole('link', { name: 'Friday 27 November, rest' });
-    expect(rest.getAttribute('href')).toBe('#/today?date=2026-11-27');
-  });
-
-  it('ends a mid-week lead-in week on its Sunday and marks week 1 from its Monday', () => {
+  it('marks week 1 from its Monday after a mid-week lead-in week', () => {
     const request = FIXTURES.find((f) => f.id === 'marathon315')?.request;
     if (!request) throw new Error('no marathon fixture');
-    const plan = generatePlan({ ...request, startDate: '2026-12-09' });
-    show(plan, '2026-12-15');
-    expect(weekHeadings()[0]?.textContent).toMatch(/^Week 0 · 9 Dec–13 Dec · /);
-    const week0 = screen.getByRole('list', { name: 'Week 0 days' });
-    expect(
-      within(week0)
-        .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
-        .map((el) => el.textContent),
-    ).toEqual(['Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    show(generatePlan({ ...request, startDate: '2026-12-09' }), '2026-12-15');
     expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 1, /)]);
-  });
-
-  it('shows strength rows with length, type and intensity', () => {
-    show(benchmark, '2026-11-23');
-    const week1 = screen.getByRole('list', { name: 'Week 1 days' });
-    expect(within(week1).getByText('upper body, moderate')).toBeTruthy();
-    expect(within(week1).getAllByText('75 min').length).toBeGreaterThan(0);
   });
 
   it('links a run row to its workout with the viewed date', () => {
     const run = benchmark.weeks[0]?.sessions.find((s) => s.kind === 'run');
     if (!run) throw new Error('expected a run in week 1');
-    show(benchmark, '2026-12-01');
+    show(benchmark, '2026-11-26');
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain(toHash({ name: 'workout', id: run.id }, '2026-12-01'));
+    expect(hrefs).toContain(toHash({ name: 'workout', id: run.id }, '2026-11-26'));
   });
 
   it('links a strength row to its detail page', () => {
     const strength = benchmark.weeks[0]?.sessions.find((s) => s.kind === 'strength');
     if (!strength) throw new Error('expected strength in week 1');
-    show(benchmark, '2026-12-01');
+    show(benchmark, '2026-11-26');
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain(toHash({ name: 'workout', id: strength.id }, '2026-12-01'));
+    expect(hrefs).toContain(toHash({ name: 'workout', id: strength.id }, '2026-11-26'));
   });
 
   it('links the race row to the race', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');
-    show(benchmark, '2026-12-01');
+    show(benchmark, '2026-11-26');
     const link = screen
       .getAllByRole('link')
       .find(
-        (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2026-12-01'),
+        (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2026-11-26'),
       );
     expect(link?.textContent).toContain('10 km');
   });
@@ -258,19 +186,36 @@ describe('PlanScreen', () => {
     expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
   });
 
-  it.each([
-    ['smoothly', false, 'smooth'],
-    ['at once with Reduced Motion', true, 'auto'],
-  ])('scrolls %s to a tapped week', (_case, matches, behavior) => {
+  it('opens the earlier weeks and scrolls to the one tapped in the chart', () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query) => ({ matches: query.includes('reduce') && matches }) as MediaQueryList,
-    );
-    show(benchmark, '2026-12-01');
+    show(benchmark, '2027-01-12');
+    expect(weekHeadings().map((h) => h.textContent)).toEqual(['Week 8', 'Week 9']);
     fireEvent.click(screen.getByRole('button', { name: /^Week 3, / }));
-    expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior, block: 'start' });
-    expect((scroll.mock.contexts[0] as Element).id).toBe('week-3');
+    expect(weekHeadings()).toHaveLength(9);
+    expect(scroll).toHaveBeenCalledOnce();
+    expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 3');
+  });
+
+  it('folds and fills by today, not by the date in the route', () => {
+    showChain(benchmark, { date: '2026-12-01', today: '2027-01-12' });
+    expect(screen.getByRole('button', { name: '7 earlier weeks' })).toBeTruthy();
+    expect(screen.getByRole('link', { current: 'date' }).getAttribute('aria-label')).toMatch(
+      /^Tuesday 12 January, /,
+    );
+  });
+
+  it('says a run is recorded while its treadmill speeds are missing, and a race done', () => {
+    const run = benchmark.weeks[7]?.sessions[0];
+    const race = raceSession(benchmark);
+    if (!run || !race) throw new Error('expected a run and a race');
+    showChain(benchmark, {
+      today: '2027-01-13',
+      pendingIds: [run.id],
+      goalResult: { distanceM: 10_000, timeS: 2980, date: race.date },
+    });
+    expect(screen.getByRole('link', { name: /^Monday 11 January, .*, recorded$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
   it('shows the VDOT, the pace zones and the HR zones for a paced plan', () => {
@@ -370,7 +315,7 @@ describe('PlanScreen chain', () => {
     expect(within(details()).getByText('Run/walk plan, starts 14 Dec')).toBeTruthy();
   });
 
-  it('an open-ended base shows no day after its follower takes over', () => {
+  describe('an open-ended base whose follower takes over on a Wednesday', () => {
     const req = benchmark.request;
     if (req.kind !== 'race') throw new Error('benchmark is a race request');
     const lined = generatePlan({
@@ -378,18 +323,33 @@ describe('PlanScreen chain', () => {
       startDate: '2027-01-06',
       race: { ...req.race, date: '2027-05-02' },
     });
-    showChain(baseOpenEnded, {
-      chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
+    const showOn = (today: IsoDate) =>
+      showChain(baseOpenEnded, {
+        today,
+        chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
+      });
+
+    it('shows no day after the takeover', () => {
+      showOn('2026-12-15');
+      expect(weekHeadings()).toHaveLength(4);
+      const days = within(screen.getByRole('list', { name: 'Week 4 days' }));
+      expect(days.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual([
+        expect.stringMatching(/^Monday 4 January, /),
+        'Tuesday 5 January, rest',
+      ]);
     });
-    expect(weekHeadings().at(-1)?.textContent).toMatch(/^Week \d+ · 4 Jan–5 Jan · /);
-    const ids = new Set(
-      baseOpenEnded.weeks
-        .flatMap((w) => w.sessions)
-        .filter((s) => s.date > '2027-01-05')
-        .map((s) => s.id),
-    );
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs.some((h) => [...ids].some((id) => h.includes(`/workout/${id}?`)))).toBe(false);
+
+    it('marks and folds weeks until its last day', () => {
+      showOn('2027-01-05');
+      expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 4, /)]);
+      expect(screen.getByRole('button', { name: '3 earlier weeks' })).toBeTruthy();
+    });
+
+    it('marks and folds none once its follower should have taken over', () => {
+      showOn('2027-01-06');
+      expect(currentWeeks()).toEqual([]);
+      expect(screen.queryByRole('button', { name: /earlier week/ })).toBeNull();
+    });
   });
 
   it('a lined-up plan behind a race plan shows the start after the recovery', () => {
@@ -541,6 +501,51 @@ describe('PlanScreen chain', () => {
     expect(screen.queryByRole('region', { name: 'Past plans' })).toBeNull();
   });
 
+  it('a past plan stopped halfway has no missed run after that day, and no current week', () => {
+    render(
+      <PlanScreen
+        plan={race}
+        date="2026-12-29"
+        today="2026-12-29"
+        readOnly={{
+          title: 'Spring 10K',
+          outcome: 'abandoned',
+          id: 'a1',
+          archivedOn: '2026-12-10',
+        }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^Tuesday 8 December, .*, missed$/ })).toBeTruthy();
+    for (const day of [
+      'Thursday 10 December, Continuous tempo',
+      'Saturday 12 December',
+      'Monday 28 December',
+    ]) {
+      expect(screen.getByRole('link', { name: new RegExp(`^${day}, .*, planned$`) })).toBeTruthy();
+    }
+    expect(currentWeeks()).toEqual([]);
+    expect(screen.queryByRole('link', { current: 'date' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /earlier week/ })).toBeNull();
+  });
+
+  it('a past race with a saved result is done', () => {
+    render(
+      <PlanScreen
+        plan={race}
+        date="2027-03-01"
+        today="2027-03-01"
+        readOnly={{
+          title: 'Spring 10K',
+          outcome: 'completed',
+          id: 'a1',
+          archivedOn: '2027-01-25',
+          goalResult: { distanceM: 10_000, timeS: 2980, date: '2027-01-24' },
+        }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
+  });
+
   it('a past plan opens read-only without Adjust', () => {
     render(
       <PlanScreen
@@ -603,7 +608,7 @@ describe('PlanScreen in miles', () => {
       />,
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
-    expect(weekHeadings()[1]?.textContent).toMatch(/ · \d+(\.\d)? mi · /);
+    expect(screen.getByText('21.8 mi')).toBeTruthy();
     const zones = within(screen.getByRole('table', { name: 'Pace zones' }));
     expect(zones.getAllByRole('cell').every((c) => c.textContent?.endsWith(' /mi'))).toBe(true);
     expect(screen.getByText(/starts at about 20 mi a week/)).toBeTruthy();

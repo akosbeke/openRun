@@ -16,7 +16,7 @@ export interface DayContext {
   goalResult?: RaceResult | undefined;
 }
 
-const STATE_WORDS: Record<SessionState, string | undefined> = {
+export const STATE_WORDS: Record<SessionState, string | undefined> = {
   done: 'done',
   skipped: 'skipped',
   waiting: 'recorded',

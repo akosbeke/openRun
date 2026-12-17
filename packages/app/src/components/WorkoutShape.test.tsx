@@ -37,6 +37,21 @@ describe('WorkoutShape', () => {
     expect(Number(rest?.getAttribute('height'))).toBeLessThan(88 / 4);
   });
 
+  it('draws separate rounded blocks in the effort colours in a row', () => {
+    render(<WorkoutShape bars={bars} size="row" />);
+    const shape = screen.getByRole('img', { name: 'Effort shape: easy, hard, recovery' });
+    const drawn = ([...shape.children] as HTMLElement[]).map(({ style }) => ({
+      grow: Number(style.flexGrow),
+      height: parseFloat(style.height),
+      colour: style.background,
+    }));
+    expect(drawn.slice(0, 3)).toEqual([
+      { grow: 600, height: 8, colour: 'var(--effort-2)' },
+      { grow: 240, height: 20, colour: 'var(--effort-5)' },
+      { grow: 120, height: 4, colour: 'var(--effort-1)' },
+    ]);
+  });
+
   it('draws a run with no planned session as one neutral bar at easy height', () => {
     const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
     expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();

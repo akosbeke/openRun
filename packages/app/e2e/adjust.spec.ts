@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, weekDays } from './helpers';
 
 const MAX_ROWS = 14;
 
@@ -7,12 +7,12 @@ test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
-    const rows = page.locator('a.plan-row[href*="/workout/"]');
+    const rows = weekDays(page).locator('a[href*="/workout/"]');
     await expect(rows.first()).toBeVisible();
     const found = await rows.evaluateAll((els) =>
       els.map((el) => ({
         href: el.getAttribute('href') ?? '',
-        weekday: el.querySelector('.plan-weekday')?.textContent ?? '',
+        weekday: el.getAttribute('aria-label')?.split(' ')[0] ?? '',
       })),
     );
 
@@ -52,18 +52,19 @@ test.describe('adjusting a plan', () => {
     const movedId = new URL(page.url()).hash.split('?')[0];
 
     await page.goto('/#/plan');
-    const originalRow = page.locator(`a.plan-row[href^="${originalId}?"]`);
+    const originalRow = weekDays(page).locator(`a[href^="${originalId}?"]`);
     const label = page.locator('.history-label');
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
-    await expect(page.locator(`a.plan-row[href^="${movedId}?"]`)).toContainText(day.slice(0, 3));
+    const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
+    await expect(movedRow).toHaveAccessibleName(new RegExp(`^${day}`));
 
     await page.reload();
     await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(label).toHaveCount(0);
-    await expect(originalRow).toContainText(originalDay);
+    await expect(originalRow).toHaveAccessibleName(new RegExp(`^${originalDay}`));
     await originalRow.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   });

@@ -38,14 +38,13 @@ test.describe('missed runs', () => {
     await expect(page.getByRole('region', { name: 'Missed runs' })).toHaveCount(0);
 
     await page.goto('/#/plan');
-    await expect(
-      page.locator('.plan-week-note', { hasText: 'Building back' }).first(),
-    ).toBeVisible();
+    const buildingBack = page.getByText(/ · Building back$/);
+    await expect(buildingBack.first()).toBeVisible();
     await expect(page.locator('.history-label')).toHaveText(/^Ease back in/);
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.history-label')).toHaveCount(0);
-    await expect(page.locator('.plan-week-note', { hasText: 'Building back' })).toHaveCount(0);
+    await expect(buildingBack).toHaveCount(0);
     await page.goto('/#/today');
     await expect(page.getByRole('region', { name: 'Missed runs' })).toContainText('Ease back in?');
   });

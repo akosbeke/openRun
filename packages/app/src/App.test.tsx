@@ -13,7 +13,7 @@ import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import runFixture from './test/fixtures/run.json';
-import { ARCHIVE_KEY, loadArchive } from './lib/archiveStore';
+import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
@@ -28,7 +28,7 @@ import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
-import { writeStorage } from './lib/storage';
+import { readWriteStorage, writeStorage } from './lib/storage';
 import { UNIT_KEY } from './lib/unit';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { OFF_KEY } from './lib/watch/useWatchSync';
@@ -1175,6 +1175,24 @@ describe('App', () => {
     const back = await screen.findByRole('link', { name: 'Back to Past plan' });
     expect(screen.queryByRole('button', { name: /^(Log run|Edit)$/ })).toBeNull();
     expect(back.getAttribute('href')).toBe(pastHash);
+  });
+
+  it('a past plan stopped halfway shows no missed run after that day', () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('baseOpenEnded');
+    archivePlan(readWriteStorage, {
+      id: 'old',
+      plan: fixturePlans.benchmark,
+      history: [],
+      outcome: 'abandoned',
+      archivedAt: new Date(2026, 11, 10, 18).toISOString(),
+      raceResult: { distanceM: 10_000, timeS: 2980, date: '2027-01-24' },
+    });
+    window.location.hash = '#/past/old';
+    render(<App />);
+    expect(screen.getByRole('link', { name: /^Tuesday 8 December, .*, missed$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Saturday 12 December, .*, planned$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
   it('the Then row opens the recovery read-only', async () => {

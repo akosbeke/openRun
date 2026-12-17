@@ -103,3 +103,153 @@
   color: var(--ink-2);
   white-space: nowrap;
 }
+
+/* The weeks: a panel each, the ones that are over behind a button */
+
+.plan-weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.plan-earlier {
+  gap: var(--space-2);
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.plan-earlier .icon {
+  color: var(--ink-2);
+  rotate: 90deg;
+}
+
+.plan-earlier[aria-expanded='true'] .icon {
+  rotate: -90deg;
+}
+
+.plan-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Scrolled to, its panel stands 8 under the clock */
+.plan-week-title {
+  scroll-margin-top: calc(26px + env(safe-area-inset-top));
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+}
+
+.plan-week-sub {
+  margin-bottom: var(--space-2);
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.plan-week-volume {
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* A filled last day stands as far from the bottom of the panel as from its sides */
+.plan-week-days {
+  margin-bottom: -10px;
+}
+
+.plan-week-days > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.plan-week-days > li:has(> .plan-day-today),
+.plan-week-days > li:has(> .plan-day-today) + li {
+  border-top-color: transparent;
+}
+
+.plan-day {
+  display: grid;
+  grid-template-columns: 40px 40px minmax(0, 1fr) auto 18px;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+  text-decoration: none;
+}
+
+.plan-day-today {
+  margin: 0 -10px;
+  padding: 6px 10px;
+  background: var(--inset);
+  border-radius: 16px;
+}
+
+.plan-day-weekday {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.plan-day-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+
+.plan-day-name,
+.plan-day-rest {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.plan-day-rest {
+  grid-column: 3 / 5;
+  color: var(--ink-2);
+}
+
+.plan-day-note {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.plan-day-size {
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.plan-day-mark {
+  color: var(--ink-2);
+}
+
+.plan-day-mark .icon {
+  stroke-width: 2;
+}
+
+.plan-day-done {
+  color: var(--effort-2);
+}
+
+.plan-day-done .icon {
+  stroke-width: 2.4;
+}
+
+.on-fill > .plan-day-done {
+  color: inherit;
+}
+
+.plan-day-today .plan-day-weekday {
+  font-weight: 700;
+}
+
+.plan-day-today .plan-day-name {
+  font-weight: 650;
+}

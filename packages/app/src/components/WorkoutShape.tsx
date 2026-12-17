@@ -75,9 +75,13 @@ export function WorkoutShape({
     );
   }
 
-  if (tone === 'onFill') {
+  if (tone === 'onFill' || size === 'row') {
     return (
-      <div className="fill-shape" role="img" aria-label={label(bars)}>
+      <div
+        className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}
+        role="img"
+        aria-label={label(bars)}
+      >
         {bars.map((b, i) => {
           const effort = b.rest ? 1 : b.effort;
           return (
@@ -86,7 +90,9 @@ export function WorkoutShape({
               style={{
                 flexGrow: b.weight,
                 height: (height * effort) / 5,
-                opacity: FILL_OPACITY[effort],
+                ...(tone === 'onFill'
+                  ? { opacity: FILL_OPACITY[effort] }
+                  : { background: `var(--effort-${effort})` }),
               }}
             />
           );

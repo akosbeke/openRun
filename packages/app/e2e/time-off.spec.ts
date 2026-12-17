@@ -20,7 +20,7 @@ test.describe('time off', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    const away = page.locator('.plan-week-note', { hasText: 'Away' });
+    const away = page.getByText(/ · Away$/);
     await expect(away.first()).toBeVisible();
     await expect(page.locator('.history-label')).toHaveText(/^Going away/);
 
@@ -44,6 +44,6 @@ test.describe('time off', () => {
 
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.locator('.history-label')).toHaveText(/^Not feeling 100%/);
-    await expect(page.locator('.plan-week-note', { hasText: 'Easing off' }).first()).toBeVisible();
+    await expect(page.getByText(/ · Easing off$/).first()).toBeVisible();
   });
 });

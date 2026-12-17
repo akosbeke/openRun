@@ -1,0 +1,352 @@
+import { createRef } from 'react';
+import type { ComponentProps } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { cutPlanAt, generatePlan, logSession } from '@openrun/engine';
+import type { IsoDate, Plan, Session, SessionLog } from '@openrun/engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DayContext } from '../lib/dayState';
+import { openPlace } from '../lib/navigation';
+import { renderInMiles } from '../test/miles';
+import { fixturePlans, withTuneUp } from '../test/plans';
+import { PlanWeeks } from './PlanWeeks';
+import type { WeeksHandle } from './PlanWeeks';
+
+const { benchmark, baseOpenEnded, marathon315, runWalkFirstTimer } = fixturePlans;
+const FIRST_DAY = '2026-11-23';
+
+type Options = Partial<Omit<DayContext, 'plan'>> &
+  Pick<ComponentProps<typeof PlanWeeks>, 'until' | 'readOnly' | 'ref'>;
+
+const weeks = (plan: Plan, today: IsoDate, { until, readOnly, ref, ...ctx }: Options = {}) => (
+  <PlanWeeks
+    plan={plan}
+    ctx={{ plan, today, pendingIds: [], ...ctx }}
+    href={(id) => `#/workout/${id}`}
+    {...(until !== undefined && { until })}
+    {...(readOnly !== undefined && { readOnly })}
+    {...(ref !== undefined && { ref })}
+  />
+);
+const show = (...args: Parameters<typeof weeks>) => render(weeks(...args));
+
+const sessionOn = (plan: Plan, date: IsoDate, kind: Session['kind'] = 'run'): Session => {
+  const found = plan.weeks
+    .flatMap((w) => w.sessions)
+    .find((s) => s.date === date && s.kind === kind);
+  if (!found) throw new Error(`no ${kind} on ${date}`);
+  return found;
+};
+const log = (plan: Plan, date: IsoDate, status: SessionLog['status'] = 'done'): Plan =>
+  logSession(
+    plan,
+    {
+      sessionId: sessionOn(plan, date).id,
+      date,
+      status,
+      ...(status === 'skipped' && { skipReason: 'ill' as const }),
+    },
+    date,
+  );
+
+const weekHead = (index: number) => {
+  const head = screen.getByRole('heading', { level: 2, name: `Week ${index}` }).parentElement
+    ?.parentElement;
+  if (!head) throw new Error(`week ${index} has no head`);
+  return within(head);
+};
+const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+const days = (index: number) => within(screen.getByRole('list', { name: `Week ${index} days` }));
+const row = (name: string | RegExp) => screen.getByRole('link', { name });
+const filled = (container: HTMLElement) => [
+  ...container.querySelectorAll<HTMLElement>('[aria-current="date"]'),
+];
+const earlier = () => screen.queryByRole('button', { name: /earlier week/ });
+
+// The opened weeks are kept in the history entry
+beforeEach(() => void openPlace());
+
+describe('a week', () => {
+  it('heads a week with its number, dates, phase and distance', () => {
+    show(baseOpenEnded, '2026-12-14');
+    expect(weekHead(3).getByText('28 Dec–3 Jan · Base')).toBeTruthy();
+    expect(weekHead(3).getByText('26 km')).toBeTruthy();
+    expect(weekHead(1).getByText('14–20 Dec · Base')).toBeTruthy();
+  });
+
+  it('starts a mid-week lead-in week on its first day and ends it on Sunday', () => {
+    const plan = generatePlan({ ...marathon315.request, startDate: '2026-12-09' });
+    show(plan, '2026-12-09');
+    expect(weekHead(0).getByText(/^9–13 Dec · /)).toBeTruthy();
+    expect(
+      days(0)
+        .getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
+        .map((el) => el.textContent),
+    ).toEqual(['Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  });
+
+  it('counts the distance of the runs done', () => {
+    const plan = log(log(benchmark, '2026-11-30'), '2026-12-01');
+    show(log(plan, '2026-12-03', 'skipped'), '2026-12-05', { readOnly: true });
+    expect(weekHead(2).getByText('19 of 33.4 km')).toBeTruthy();
+    expect(weekHead(3).getByText('36.9 km')).toBeTruthy();
+  });
+
+  it('counts the race once its result is saved', () => {
+    const goalResult = { distanceM: 10_000, timeS: 2980, date: '2027-01-24' };
+    show(benchmark, '2027-01-25', { readOnly: true, goalResult });
+    expect(weekHead(9).getByText('10 of 22.1 km')).toBeTruthy();
+  });
+
+  it('measures a week by time when a run has no distance', () => {
+    show(log(runWalkFirstTimer, '2026-12-14'), '2026-12-15');
+    expect(weekHead(1).getByText('34 min of 1 h 46 min')).toBeTruthy();
+    expect(weekHead(2).getByText('1 h 55 min')).toBeTruthy();
+  });
+
+  it('says which weeks are cut back or adjusted', () => {
+    const adjustments = ['away', 'easing', 'tuneUp', undefined, 'return'] as const;
+    const plan: Plan = {
+      ...benchmark,
+      weeks: benchmark.weeks.map((w, i) => {
+        const adjustment = adjustments[i];
+        return adjustment ? { ...w, adjustment } : w;
+      }),
+    };
+    show(plan, FIRST_DAY);
+    expect(weekHead(1).getByText('23–29 Nov · Build · Away')).toBeTruthy();
+    expect(weekHead(2).getByText(/ · Easing off$/)).toBeTruthy();
+    expect(weekHead(3).getByText(/ · Tune-up race$/)).toBeTruthy();
+    expect(weekHead(4).getByText('14–20 Dec · Build · Cutback week')).toBeTruthy();
+    expect(weekHead(5).getByText(/ · Building back$/)).toBeTruthy();
+    expect(weekHead(6).getByText('28 Dec–3 Jan · Build')).toBeTruthy();
+  });
+
+  it('shows its distances in miles', () => {
+    renderInMiles(weeks(log(benchmark, FIRST_DAY), '2026-11-24'));
+    expect(weekHead(1).getByText('6.2 of 19.6 mi')).toBeTruthy();
+    expect(row('Monday 23 November, Long run, 6.2 mi, done')).toBeTruthy();
+  });
+});
+
+describe('a day', () => {
+  it('names each day with its session and state', () => {
+    const plan = log(log(benchmark, FIRST_DAY), '2026-11-24', 'skipped');
+    show(plan, '2026-11-28', { pendingIds: [sessionOn(plan, '2026-11-28').id] });
+    expect(
+      days(1)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('aria-label')),
+    ).toEqual([
+      'Monday 23 November, Long run, 10 km, done',
+      'Tuesday 24 November, Easy run, 9 km, skipped',
+      'Wednesday 25 November, Strength, upper body, moderate, 75 min',
+      'Thursday 26 November, Cruise kilometres, 6.5 km, missed',
+      expect.stringMatching(/^Thursday 26 November, Strength, .*, 75 min$/),
+      'Friday 27 November, rest',
+      'Saturday 28 November, Structured fartlek, 6.1 km, recorded',
+      'Sunday 29 November, rest',
+    ]);
+    expect(row('Thursday 10 December, Continuous tempo, 8.1 km, planned')).toBeTruthy();
+  });
+
+  it('a waiting treadmill run is recorded, not missed', () => {
+    show(benchmark, '2026-11-25', { pendingIds: [sessionOn(benchmark, FIRST_DAY).id] });
+    const waiting = row(/^Monday 23 November, Long run/);
+    expect(waiting.getAttribute('aria-label')).toMatch(/, recorded$/);
+    expect(waiting.textContent).toContain('Recorded');
+    expect(waiting.textContent).not.toMatch(/missed/i);
+  });
+
+  it('a done run has a check, others a chevron; skipped and missed say so', () => {
+    show(log(log(benchmark, FIRST_DAY), '2026-11-24', 'skipped'), '2026-11-27');
+    const done = row(/^Monday 23 November/);
+    const skipped = row(/^Tuesday 24 November/);
+    const missed = row(/^Thursday 26 November, Cruise/);
+    const planned = row(/^Saturday 28 November/);
+    const mark = (el: HTMLElement) => el.querySelector('.plan-day-mark')?.className;
+    expect(mark(done)).toContain('plan-day-done');
+    for (const el of [skipped, missed, planned]) {
+      expect(mark(el)).toBeTruthy();
+      expect(mark(el)).not.toContain('plan-day-done');
+    }
+    expect(within(skipped).getByText('Skipped')).toBeTruthy();
+    expect(within(missed).getByText('Missed')).toBeTruthy();
+    expect(planned.textContent).not.toMatch(/skipped|missed/i);
+  });
+
+  it('opens its session', () => {
+    show(benchmark, FIRST_DAY);
+    const { id } = sessionOn(benchmark, FIRST_DAY);
+    expect(row(/^Monday 23 November/).getAttribute('href')).toBe(`#/workout/${id}`);
+  });
+
+  it('shows what a strength session and a tune-up are', () => {
+    const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
+    show(tuned, '2026-12-11');
+    expect(
+      within(row(/^Wednesday 16 December, Strength/)).getByText('Upper body, light'),
+    ).toBeTruthy();
+    const race = row(
+      /^Saturday 19 December, Parkrun, Tune-up · Predicted \d+:\d\d, 5 km, planned$/,
+    );
+    expect(race.textContent).toMatch(/Parkrun.*Tune-up · Predicted \d+:\d\d.*5 km/);
+  });
+
+  it('a rest day says Rest and opens Today on that date', () => {
+    show(benchmark, FIRST_DAY);
+    const rest = row('Friday 27 November, rest');
+    expect(rest.textContent).toContain('Rest');
+    expect(rest.getAttribute('href')).toBe('#/today?date=2026-11-27');
+  });
+
+  it('a rest day of a read-only plan is not a link', () => {
+    show(benchmark, FIRST_DAY, { readOnly: true });
+    expect(screen.queryByRole('link', { name: /, rest$/ })).toBeNull();
+    expect(days(1).getByText('Fri').closest('li')?.textContent).toContain('Rest');
+  });
+
+  it('two sessions on a day: the weekday is shown once, and the run carries the fill', () => {
+    const { container } = show(benchmark, '2026-12-10');
+    expect(days(3).getAllByText('Thu')).toHaveLength(1);
+    expect(within(row(/^Thursday 10 December, Continuous tempo/)).getByText('Thu')).toBeTruthy();
+    expect(row(/^Thursday 10 December, Strength/)).toBeTruthy();
+    expect(filled(container)).toEqual([row(/^Thursday 10 December, Continuous tempo/)]);
+  });
+});
+
+describe('today', () => {
+  it('fills today in the effort of its day', () => {
+    const { container } = show(benchmark, '2026-12-10');
+    const [tempo] = filled(container);
+    expect(tempo?.classList.contains('on-fill')).toBe(true);
+    expect(tempo?.style.background).toBe('var(--fill-4)');
+  });
+
+  it.each([
+    ['a rest day', benchmark, '2026-12-11', /, rest$/],
+    ['a strength day', benchmark, '2026-12-09', /, Strength, /],
+    ['a skipped run', log(benchmark, '2026-12-08', 'skipped'), '2026-12-08', /, skipped$/],
+  ] as const)('%s has the neutral fill', (_case, plan, today, name) => {
+    const { container } = show(plan, today);
+    const [now, ...others] = filled(container);
+    expect(others).toEqual([]);
+    expect(now?.getAttribute('aria-label')).toMatch(name);
+    expect(now?.classList.contains('plan-day-today')).toBe(true);
+    expect(now?.classList.contains('on-fill')).toBe(false);
+    expect(now?.style.background).toBe('');
+  });
+
+  it('is not filled in a read-only plan', () => {
+    const { container } = show(benchmark, '2026-12-10', { readOnly: true });
+    expect(filled(container)).toEqual([]);
+  });
+});
+
+describe('the weeks that are over', () => {
+  it('are folded', () => {
+    show(benchmark, '2027-01-19');
+    expect(headings()).toEqual(['Week 9']);
+    const button = screen.getByRole('button', { name: '8 earlier weeks' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(headings()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Week ${n}`));
+    fireEvent.click(button);
+    expect(headings()).toEqual(['Week 9']);
+  });
+
+  it('are counted in the singular too, from the Monday after', () => {
+    const { unmount } = show(benchmark, '2026-11-29');
+    expect(earlier()).toBeNull();
+    unmount();
+    show(benchmark, '2026-11-30');
+    expect(earlier()?.textContent).toBe('1 earlier week');
+  });
+
+  it.each([
+    ['in the first week', '2026-11-25', {}],
+    ['before the plan starts', '2026-11-01', {}],
+    ['after the plan has ended', '2027-01-25', {}],
+    ['in a read-only plan', '2027-01-19', { readOnly: true }],
+  ])('are not folded %s', (_case, today, options) => {
+    show(benchmark, today, options);
+    expect(earlier()).toBeNull();
+    expect(headings()).toHaveLength(9);
+  });
+
+  it('stay open for the history entry, and not once closed again', () => {
+    const { unmount } = show(benchmark, '2027-01-19');
+    fireEvent.click(screen.getByRole('button', { name: '8 earlier weeks' }));
+    unmount();
+    const second = show(benchmark, '2027-01-19');
+    expect(headings()).toHaveLength(9);
+    fireEvent.click(screen.getByRole('button', { name: '8 earlier weeks' }));
+    second.unmount();
+    show(benchmark, '2027-01-19');
+    expect(headings()).toHaveLength(1);
+  });
+});
+
+describe('a plan cut short by its follower', () => {
+  const until = '2027-01-05';
+  const cut = cutPlanAt(baseOpenEnded, until);
+  if (!cut) throw new Error('expected a part of the base');
+
+  it('shows no day after a follower takes over', () => {
+    show(cut, '2027-01-04', { until });
+    expect(weekHead(4).getByText(/^4–5 Jan · /)).toBeTruthy();
+    expect(days(4).getAllByRole('listitem')).toHaveLength(2);
+    expect(earlier()?.textContent).toBe('3 earlier weeks');
+  });
+
+  it('folds and fills nothing from the day its follower takes over', () => {
+    const { container } = show(cut, '2027-01-06', { until });
+    expect(earlier()).toBeNull();
+    expect(headings()).toHaveLength(4);
+    expect(filled(container)).toEqual([]);
+  });
+});
+
+describe('showing a week', () => {
+  const originalScroll = Element.prototype.scrollIntoView;
+  const scroll = vi.fn();
+  const reducedMotion = (reduced: boolean) =>
+    vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation(
+        (query) => ({ matches: query.includes('reduce') && reduced }) as MediaQueryList,
+      );
+  const showWeek = (index: number) => {
+    const ref = createRef<WeeksHandle>();
+    show(benchmark, '2027-01-12', { ref });
+    act(() => ref.current?.show(index));
+  };
+  beforeEach(() => {
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalScroll;
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['smoothly', false, 'smooth'],
+    ['at once with Reduced Motion', true, 'auto'],
+  ])('scrolls to it %s', (_case, reduced, behavior) => {
+    reducedMotion(reduced);
+    showWeek(9);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior, block: 'start' });
+    expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 9');
+    expect(headings()).toEqual(['Week 8', 'Week 9']);
+  });
+
+  it('opens the earlier weeks for one of them', () => {
+    reducedMotion(false);
+    showWeek(3);
+    expect(earlier()?.getAttribute('aria-expanded')).toBe('true');
+    const target = scroll.mock.contexts[0] as Element;
+    expect(target.textContent).toBe('Week 3');
+    expect(target.isConnected).toBe(true);
+  });
+});

@@ -4,7 +4,10 @@ import { useHashRoute } from '../useHashRoute';
 import {
   cameFromHash,
   isTab,
+  keepHere,
+  keptHere,
   navKind,
+  openPlace,
   placeName,
   pushHash,
   replaceHash,
@@ -128,6 +131,42 @@ describe('history entries', () => {
     act(() => history.back());
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
     expect(history.scrollRestoration).toBe('manual');
+  });
+
+  it('keeps a name for its entry only', () => {
+    openAt('#/plan');
+    expect(keptHere('open')).toBe(false);
+    keepHere('open');
+    act(() => pushHash('#/workout/a'));
+    expect(keptHere('open')).toBe(false);
+    act(() => history.back());
+    expect(window.location.hash).toBe('#/plan');
+    expect(keptHere('open')).toBe(true);
+    expect(keptHere('other')).toBe(false);
+    act(() => replaceHash('#/plan?date=2026-12-12'));
+    expect(keptHere('open')).toBe(true);
+    act(() => replaceHash('#/today'));
+    act(() => replaceHash('#/plan'));
+    expect(keptHere('open')).toBe(false);
+  });
+
+  it('a page pushed where a kept one was starts without its names', () => {
+    openAt('#/plan');
+    act(() => pushHash('#/past/a'));
+    keepHere('open');
+    act(() => history.back());
+    act(() => pushHash('#/past/b'));
+    expect(keptHere('open')).toBe(false);
+  });
+
+  it('lets go of a name, and of every name after a reload', () => {
+    openAt('#/plan');
+    keepHere('open');
+    keepHere('open', false);
+    expect(keptHere('open')).toBe(false);
+    keepHere('open');
+    openPlace();
+    expect(keptHere('open')).toBe(false);
   });
 
   describe('on a page that grows after it opened', () => {

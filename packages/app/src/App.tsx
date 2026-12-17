@@ -713,7 +713,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // not shown
   const viewed = (
     id: string,
-  ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | string => {
+  ):
+    | (Pick<ArchivedPlan, 'plan' | 'end' | 'raceResult'> & {
+        title: string;
+        outcome?: ArchivedPlan['outcome'];
+        archivedOn?: IsoDate;
+      })
+    | string => {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
       return next
@@ -728,7 +734,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       plan: entry.plan,
       title: planName(entry.plan.request, unit),
       outcome: entry.outcome,
+      archivedOn: localToday(new Date(entry.archivedAt)),
       ...(entry.end !== undefined && { end: entry.end }),
+      ...(entry.raceResult && { raceResult: entry.raceResult }),
     };
   };
   const viewId = viewedId(route);
@@ -801,6 +809,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onNewPlan={newPlan}
             onUndo={undo}
             pendingIds={pendingIds}
+            goalResult={goalResult}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
@@ -819,6 +828,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               id: viewId,
               ...(view.outcome && { outcome: view.outcome }),
               ...(view.end !== undefined && { end: view.end }),
+              ...(view.archivedOn !== undefined && { archivedOn: view.archivedOn }),
+              ...(view.raceResult && { goalResult: view.raceResult }),
             }}
           />
         )}

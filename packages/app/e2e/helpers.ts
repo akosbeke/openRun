@@ -53,6 +53,9 @@ export async function dragFinger(
 export const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
 
+// The days of each week that Plan shows
+export const weekDays = (page: Page) => page.getByRole('list', { name: /^Week \d+ days$/ });
+
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 export async function cont(page: Page) {

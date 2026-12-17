@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, weekDays } from './helpers';
 
 test.describe('change running days', () => {
   test('new days are previewed, applied and undone', async ({ page }) => {
@@ -22,17 +22,16 @@ test.describe('change running days', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.locator('.history-label')).toHaveText(/^Change running days: from /);
     const run = (weekday: string) =>
-      page
-        .locator('.plan-week')
+      weekDays(page)
         .nth(3)
-        .locator('a.plan-row[href*="/workout/"]')
-        .filter({ has: page.locator('.plan-weekday', { hasText: new RegExp(`^${weekday}$`) }) });
-    await expect(run('Wed')).toHaveCount(1);
-    await expect(run('Thu')).toHaveCount(0);
+        .getByRole('link', { name: new RegExp(`^${weekday} `) })
+        .and(page.locator('a[href*="/workout/"]'));
+    await expect(run('Wednesday')).toHaveCount(1);
+    await expect(run('Thursday')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.history-label')).toHaveCount(0);
-    await expect(run('Thu')).toHaveCount(1);
-    await expect(run('Wed')).toHaveCount(0);
+    await expect(run('Thursday')).toHaveCount(1);
+    await expect(run('Wednesday')).toHaveCount(0);
   });
 });
