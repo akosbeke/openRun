@@ -1,5 +1,5 @@
 import { afterEach, vi } from 'vitest';
-import { focusPage } from './pageFocus';
+import { focusPage, focusPressed } from './pageFocus';
 
 const TODAY = '#/today?date=2026-12-11';
 const WORKOUT = '#/workout/a?date=2026-12-11';
@@ -85,4 +85,66 @@ describe('focusPage', () => {
     focusPage({ nav: 'push', hash: TODAY, left: SETTINGS });
     expect(focused()).toBe(input);
   });
+});
+
+// A click here gives no focus, as a tap in Safari
+describe('focusPressed', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  let stop: () => void;
+  beforeEach(() => {
+    stop = focusPressed();
+    show(`
+      <input id="field" />
+      <label id="label" for="box">Label</label><input id="box" type="checkbox" />
+      <select id="select"></select>
+      <button id="button"><svg id="icon"></svg></button>
+      <a id="link" href="#/plan"><span id="text">Plan</span></a>
+      <button id="off" disabled><span id="off-text">Off</span></button>
+      <p id="plain">Text</p>`);
+    focus.mockClear();
+  });
+  afterEach(() => {
+    stop();
+    document.body.replaceChildren();
+  });
+  const click = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) throw new Error(`no #${id}`);
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  };
+
+  it.each([
+    ['button', 'button'],
+    ['icon', 'button'],
+    ['link', 'link'],
+    ['text', 'link'],
+  ])('a click on the %s focuses the %s, without scrolling', (id, control) => {
+    click(id);
+    expect(focused()?.id).toBe(control);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it('focuses the control before its own click handler runs', () => {
+    let opener: Element | null = null;
+    document.getElementById('button')?.addEventListener('click', () => (opener = focused()));
+    click('icon');
+    expect(opener).toBe(document.getElementById('button'));
+  });
+
+  it('does nothing when the control has the focus already', () => {
+    document.getElementById('button')?.focus();
+    focus.mockClear();
+    click('icon');
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it.each(['label', 'box', 'select', 'plain', 'off', 'off-text'])(
+    'a click on the %s leaves the focus where it is',
+    (id) => {
+      const field = document.getElementById('field');
+      field?.focus();
+      click(id);
+      expect(focused()).toBe(field);
+    },
+  );
 });

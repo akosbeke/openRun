@@ -2110,6 +2110,25 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Split tempo/);
   });
 
+  it('gives the focus back to a tapped button that did not take it, as in Safari', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    const more = await screen.findByRole('button', { name: 'More' });
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(more);
+
+    more.blur();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
   it('a moved session takes the place of the old page, so Back returns to Plan', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

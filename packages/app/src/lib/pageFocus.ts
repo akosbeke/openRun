@@ -37,3 +37,16 @@ export function focusPage({
   if (link) focusOn(link);
   else focusTitle();
 }
+
+// Safari gives a tapped button or link no focus, so nothing would know what opened a sheet. Returns
+// a function that ends it
+export function focusPressed(): () => void {
+  const onClick = ({ target }: MouseEvent) => {
+    if (!(target instanceof Element)) return;
+    const control = target.closest<HTMLElement>('button, a[href]');
+    if (control && control !== document.activeElement) focusOn(control);
+  };
+  // Before React's own handlers
+  document.addEventListener('click', onClick, { capture: true });
+  return () => document.removeEventListener('click', onClick, { capture: true });
+}
