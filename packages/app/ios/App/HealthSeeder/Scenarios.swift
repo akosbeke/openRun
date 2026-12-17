@@ -1,7 +1,7 @@
 import HealthKit
 
 enum Scenario: String {
-    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, deleteLast
+    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, oldRunUnlinked, deleteLast
 }
 
 enum ScenarioError: Error, CustomStringConvertible {
@@ -29,6 +29,7 @@ private struct RunSpec {
     var pause: (at: Int, length: Int)?
     var heartRate: ClosedRange<Double>?
     var effort: Double?
+    var linked = true
 }
 
 private func spec(for scenario: Scenario) -> RunSpec? {
@@ -43,6 +44,8 @@ private func spec(for scenario: Scenario) -> RunSpec? {
         RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, heartRate: 140...170)
     case .oldRunCopy:
         RunSpec(startedAgo: 40 * 86_400, meters: 9_950, movingSeconds: 3300)
+    case .oldRunUnlinked:
+        RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, linked: false)
     case .deleteLast:
         nil
     }
@@ -100,7 +103,11 @@ private func write(_ run: RunSpec, scenario: Scenario, store: HKHealthStore, now
     configuration.locationType = run.indoor ? .indoor : .outdoor
     let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
     try await builder.beginCollection(at: start)
-    try await builder.addSamples(samples)
+    if run.linked {
+        try await builder.addSamples(samples)
+    } else {
+        try await store.save(samples)
+    }
     if let pause = run.pause {
         let pausedAt = wall(pause.at, endOfSample: true)
         try await builder.addWorkoutEvents([

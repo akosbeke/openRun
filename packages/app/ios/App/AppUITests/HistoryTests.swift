@@ -35,6 +35,13 @@ final class HistoryTests: XCTestCase {
         screenshot("history-copies-record")
     }
 
+    // Such a run has no distance of its own, but its track is found by time
+    func testRunWithoutLinkedSamplesSetsRecords() {
+        let app = readPastRuns(["oldRunUnlinked"])
+        openRecordsWithTenK(app)
+        screenshot("history-unlinked-record")
+    }
+
     func testWatchPermissionAlsoReadsHistory() {
         let app = importScenarios(["oldRun"])
         XCTAssertTrue(app.webViews.staticTexts["10.00 km"].waitForExistence(timeout: 60), "The past run is not listed")
