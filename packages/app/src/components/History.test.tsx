@@ -66,6 +66,42 @@ describe('History', () => {
     expect(onUndo).not.toHaveBeenCalled();
   });
 
+  it('moves the focus to the question, and back to Undo when the change is kept', () => {
+    show();
+    const oldest = within(row('Move Easy run to Friday'));
+    const undo = oldest.getByRole('button', { name: 'Undo' });
+    fireEvent.click(undo);
+    expect(document.activeElement).toBe(
+      oldest.getByRole('group', { name: 'This also undoes 2 later changes.' }),
+    );
+    fireEvent.click(oldest.getByRole('button', { name: 'Keep' }));
+    expect(document.activeElement).toBe(undo);
+  });
+
+  it('moves the focus to the question of another change', () => {
+    show();
+    for (const [label, text] of [
+      ['Move Easy run to Friday', 'This also undoes 2 later changes.'],
+      ['Update race time: 10K in 48:30', 'This also undoes 1 later change.'],
+    ] as const) {
+      fireEvent.click(within(row(label)).getByRole('button', { name: 'Undo' }));
+      expect(document.activeElement).toBe(screen.getByRole('group', { name: text }));
+    }
+  });
+
+  it('moves the focus to the title of the page after Undo all', () => {
+    render(
+      <main>
+        <h1>Plan</h1>
+        <History history={history} onUndo={vi.fn()} />
+      </main>,
+    );
+    const oldest = within(row('Move Easy run to Friday'));
+    fireEvent.click(oldest.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(oldest.getByRole('button', { name: 'Undo all' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
   it('an empty history renders nothing', () => {
     const { container } = render(<History history={[]} onUndo={vi.fn()} />);
     expect(container.innerHTML).toBe('');
