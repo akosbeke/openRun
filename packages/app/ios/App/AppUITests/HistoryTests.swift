@@ -17,13 +17,7 @@ final class HistoryTests: XCTestCase {
         screenshot("history-old-run")
         backToActivity(app)
 
-        let records = web.links["Records"]
-        XCTAssertTrue(records.waitForExistence(timeout: 20), "The Records link did not appear")
-        records.tap()
-
-        // One link per record: its label holds the distance, the run and the time
-        let tenK = web.links.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label MATCHES %@", "10K", "Run · HealthSeeder", ".*5[45]:[0-9]{2}.*")).firstMatch
-        XCTAssertTrue(tenK.waitForExistence(timeout: 10), "The 10K record is not one link with its run and a time near 55:00")
+        openRecordsWithTenK(app)
         XCTAssertTrue(web.staticTexts["No run this long yet"].exists, "The half marathon row should have no run yet")
         screenshot("history-old-run-record")
     }
@@ -35,12 +29,27 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(web.staticTexts.matching(identifier: "10.00 km").count, 1, "The run is listed more than once")
         XCTAssertFalse(web.staticTexts["9.95 km"].exists, "The shorter copy is listed")
         screenshot("history-copies")
+
+        // Both copies come from one app, so Health adds their distance samples up
+        openRecordsWithTenK(app)
+        screenshot("history-copies-record")
     }
 
     func testWatchPermissionAlsoReadsHistory() {
         let app = importScenarios(["oldRun"])
         XCTAssertTrue(app.webViews.staticTexts["10.00 km"].waitForExistence(timeout: 60), "The past run is not listed")
         screenshot("history-watch-path")
+    }
+
+    private func openRecordsWithTenK(_ app: XCUIApplication) {
+        let web = app.webViews
+        let records = web.links["Records"]
+        XCTAssertTrue(records.waitForExistence(timeout: 20), "The Records link did not appear")
+        records.tap()
+
+        // One link per record: its label holds the distance, the run and the time
+        let tenK = web.links.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label MATCHES %@", "10K", "Run · HealthSeeder", ".*5[45]:[0-9]{2}.*")).firstMatch
+        XCTAssertTrue(tenK.waitForExistence(timeout: 10), "The 10K record is not one link with its run and a time near 55:00")
     }
 
     // Skips the Watch sheet, then asks Health from the Activity card. Only the Health sheet follows; no notification alert.
