@@ -33,8 +33,8 @@ export function StatusNotes({ notes }: { notes: readonly (string | undefined)[] 
   );
 }
 
-// For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled or,
-// as in Safari, not focused by the tap
+// For the button that opens a sheet. The sheet cannot hand focus back when the button was disabled
+// in the meantime
 export function useReturnFocus(open: boolean): RefObject<HTMLButtonElement | null> {
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
