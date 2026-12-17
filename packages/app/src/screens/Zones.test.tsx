@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { HrSetting } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -24,6 +25,23 @@ const show = (
   );
   return { onSave, view };
 };
+
+// As the app does: a failed save still changes the setting, so the page can switch under the error
+function UnsavedZones({ initial }: { initial: HrSetting }) {
+  const [setting, setSetting] = useState(initial);
+  return (
+    <Zones
+      setting={setting}
+      healthBirthDate={undefined}
+      today={TODAY}
+      onSave={(next) => {
+        setSetting(next);
+        return false;
+      }}
+      date={TODAY}
+    />
+  );
+}
 
 const limitInput = (zone: number) => screen.getByLabelText(`Zone ${zone} up to`);
 const commit = (el: HTMLElement, value: string) => {
@@ -224,5 +242,24 @@ describe('Zones', () => {
     show({}, { onSave: vi.fn(() => false) });
     commit(limitInput(2), '150');
     expect(screen.getByRole('alert').textContent).toBe("Couldn't save on this device.");
+  });
+
+  it.each([
+    ['birth date', () => screen.getByLabelText('Birth date'), '1990-06-01'],
+    ['max heart rate', () => screen.getByLabelText('Max heart rate'), '190'],
+  ])('says under the new max heart rate that a first %s was not saved', (_name, field, value) => {
+    render(<UnsavedZones initial={{}} />);
+    commit(field(), value);
+    const max = screen.getByRole('region', { name: 'Max heart rate' });
+    expect(within(max).getByRole('alert').textContent).toBe("Couldn't save on this device.");
+  });
+
+  it('says under the empty max field that clearing the max heart rate was not saved', () => {
+    render(<UnsavedZones initial={{ maxHr: 190 }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear your max heart rate' }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe("Couldn't save on this device.");
+    const field = screen.getByLabelText('Max heart rate');
+    expect(field.closest('label')?.nextElementSibling).toBe(alert);
   });
 });

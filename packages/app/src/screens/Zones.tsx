@@ -28,7 +28,7 @@ const LIMIT_RANGE = `Use a number between ${ZONE_LIMIT_RANGE.min} and ${ZONE_LIM
 const messageOf = (e: InvalidRequestError) =>
   /^hr\.limits\[\d\]$/.test(e.field) ? LIMIT_RANGE : (MESSAGES[e.field] ?? e.message);
 
-// Where an error stands: under the control that caused it
+// The control that caused an error, which stands under it
 type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'limits';
 
 function ranges(limits: ZoneLimits): string[] {
@@ -79,8 +79,15 @@ export function Zones({
     change('typedMax', () => setMaxHr(setting, /^\d+$/.test(value) ? Number(value) : Number.NaN));
   };
 
+  // A failed save can still switch between the fields and the zones, and the control that caused it
+  // goes: its error then stands at the max heart rate
+  const place = (at: ErrorPlace): ErrorPlace => {
+    if (zones === undefined) return at === 'birthDate' ? at : 'typedMax';
+    return at === 'limits' ? at : 'max';
+  };
   const errorAt = (at: ErrorPlace) =>
-    error?.at === at && (
+    error !== undefined &&
+    place(error.at) === at && (
       <p role="alert" className="zones-error">
         {error.text}
       </p>
