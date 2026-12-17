@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FC, ReactNode } from 'react';
+import { focusTitle } from '../lib/pageFocus';
 import { watchPullDown } from '../lib/pullDown';
 
 // As long as the way out in sheet.css
@@ -32,7 +33,12 @@ export const Sheet: FC<{
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (opener instanceof HTMLElement) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+        opener.focus();
+      } else if (document.activeElement === document.body) {
+        // The next page or another sheet has not taken the focus
+        focusTitle();
+      }
     };
   }, []);
 
