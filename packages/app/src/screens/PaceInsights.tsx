@@ -4,6 +4,11 @@ import { paceCheck } from '@openrun/engine';
 import type { IsoDate, PaceCheck, PaceSession, Plan } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { PaceChart, hasPaceData } from '../components/PaceChart';
+import { Icon } from '../components/ui/Icon';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { Row } from '../components/ui/Row';
+import { Segmented } from '../components/ui/Segmented';
 import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 
@@ -15,33 +20,33 @@ const STATUS: Record<Exclude<PaceCheck['status'], 'noData'>, string> = {
   struggling: 'Struggling',
 };
 
-const TABS: readonly { kind: Kind; name: string }[] = [
-  { kind: 'speed', name: 'Speed' },
-  { kind: 'long', name: 'Long' },
+const KINDS: readonly { value: Kind; label: string }[] = [
+  { value: 'speed', label: 'Speed' },
+  { value: 'long', label: 'Long' },
 ];
 
 function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   const paced = sessions.filter(hasPaceData);
-  const outdoor = sessions.filter((s) => !hasPaceData(s));
-  if (sessions.length === 0) return <p className="body">None logged yet.</p>;
+  const unpaced = sessions.filter((s) => !hasPaceData(s));
   return (
-    <>
+    <Panel>
+      {sessions.length === 0 && <p className="plan-text">None logged yet.</p>}
       {paced.length > 0 && (
         <>
-          <p className="insights-key">Shaded: target band. Higher is faster.</p>
+          <p className="pace-note">Shaded: target band. Higher is faster.</p>
           <PaceChart sessions={paced} />
         </>
       )}
-      {outdoor.length > 0 && (
-        <ul className="insights-outdoor">
-          {outdoor.map((s) => (
-            <li key={s.sessionId} className="body">
-              {formatDate(s.date, 'short')} · {s.name} · no rep paces recorded
+      {unpaced.length > 0 && (
+        <ul className="rows">
+          {unpaced.map((s) => (
+            <li key={s.sessionId}>
+              <Row title={s.name} sub={`${formatDate(s.date, 'short')} · no rep paces recorded`} />
             </li>
           ))}
         </ul>
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -50,22 +55,13 @@ function Check({ check }: { check: PaceCheck }) {
   const since = formatDate(check.sinceDate, 'short');
   return (
     <>
-      <p role="status" className="insights-status">
-        {check.status === 'noData' ? `No paced runs since ${since}` : STATUS[check.status]}
-      </p>
-      {check.status !== 'noData' && <p className="label">Since {since}</p>}
-      <div className="segmented insights-tabs">
-        {TABS.map((tab) => (
-          <button
-            key={tab.kind}
-            type="button"
-            aria-pressed={kind === tab.kind}
-            onClick={() => setKind(tab.kind)}
-          >
-            {tab.name}
-          </button>
-        ))}
-      </div>
+      <Panel>
+        <p role="status" className="pace-status">
+          {check.status === 'noData' ? `No paced runs since ${since}` : STATUS[check.status]}
+        </p>
+        {check.status !== 'noData' && <p className="pace-note">Since {since}</p>}
+      </Panel>
+      <Segmented label="Sessions" options={KINDS} value={kind} onChange={setKind} />
       <Sessions sessions={check.sessions.filter((s) => s.kind === kind)} />
     </>
   );
@@ -78,15 +74,21 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
 }) => {
   const check = paceCheck(plan, today);
   return (
-    <div className="insights">
-      <header className="workout-header">
-        <BackLink href={toHash({ name: 'today' }, date)} label="Back" />
-      </header>
-      <h1 className="title">Pace check</h1>
+    <div className="plan">
+      <PageHeader
+        back={
+          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)} label="Today">
+            <Icon name="back" />
+          </BackLink>
+        }
+        title="Pace check"
+      />
       {check ? (
         <Check check={check} />
       ) : (
-        <p className="body">This plan sets paces by effort, so it has no pace check.</p>
+        <Panel>
+          <p className="plan-text">This plan sets paces by effort, so it has no pace check.</p>
+        </Panel>
       )}
     </div>
   );

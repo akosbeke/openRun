@@ -28,6 +28,18 @@ describe('Row', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('cannot be pressed while disabled, and then shows no chevron but keeps its sub line', () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      <Row title="Strength setup" sub="Coming later" onClick={onClick} disabled />,
+    );
+    const button = screen.getByRole('button', { name: 'Strength setup Coming later' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
   it('is plain text without a chevron when it does nothing', () => {
     const { container } = render(<Row title="Ready" sub="On your watch" />);
     expect(screen.getByText('Ready')).toBeTruthy();

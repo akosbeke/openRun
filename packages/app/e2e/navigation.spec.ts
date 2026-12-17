@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStill, runPanel, scrollY, tab } from './helpers';
+import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -13,8 +13,8 @@ const hash = (page: Page) => new URL(page.url()).hash;
 async function openWeek6Run(page: Page) {
   await tab(page, 'Plan').click();
   await expectStill(page);
-  const week = page.locator('section', { has: page.locator('#week-6') });
-  const row = week.locator('a.plan-row[href*="-run-"]').first();
+  const week = page.getByRole('list', { name: 'Week 6 days' });
+  const row = week.locator('a[href*="-run-"]').first();
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const before = await scrollY(page);
   expect(before).toBeGreaterThan(300);
@@ -24,6 +24,18 @@ async function openWeek6Run(page: Page) {
   await expect(page).toHaveURL(/#\/workout\//);
   await expect(heading(page)).toBeVisible();
   return { before, href };
+}
+
+// Plan on the Monday of the plan's third week, with two weeks over
+async function openPlanInWeek3(page: Page) {
+  const monday = await page.evaluate(() => {
+    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    return plan.weeks[2].startDate as string;
+  });
+  await page.clock.setFixedTime(new Date(`${monday}T12:00:00`));
+  await page.goto('about:blank');
+  await page.goto('/#/plan');
+  await expect(weekDays(page).first()).toBeVisible();
 }
 
 test.describe('navigation', () => {
@@ -44,6 +56,45 @@ test.describe('navigation', () => {
     await page.goBack();
     await expect(page).toHaveURL(/#\/plan/);
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+  });
+
+  test('Back to an opened earlier week', async ({ page }) => {
+    await createRacePlan(page);
+    await openPlanInWeek3(page);
+    const earlier = page.getByRole('button', { name: '2 earlier weeks' });
+    const shown = await weekDays(page).count();
+    await earlier.click();
+    await expect(weekDays(page)).toHaveCount(shown + 2);
+    const row = weekDays(page).nth(1).locator('a[href*="-run-"]').last();
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(300);
+    await row.click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expectStill(page);
+
+    await backTo(page, 'Plan').click();
+
+    await expect(page).toHaveURL(/#\/plan/);
+    await expect(earlier).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toBeInViewport();
+    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+
+    await tab(page, 'Today').click();
+    await tab(page, 'Plan').click();
+    await expect(earlier).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('an earlier week tapped in the chart opens with its heading at the top', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await openPlanInWeek3(page);
+    const button = page.getByRole('group', { name: 'Weeks' }).getByRole('button').nth(1);
+    const name = (await button.getAttribute('aria-label'))?.split(',')[0] ?? '';
+    await button.click();
+    const heading = page.getByRole('heading', { name, exact: true });
+    await expect.poll(async () => Math.round((await heading.boundingBox())?.y ?? -1)).toBe(26);
   });
 
   test('a workout opened from Today goes back to the same date', async ({ page }) => {
@@ -140,8 +191,9 @@ test.describe('navigation', () => {
     await page.getByRole('button', { name: 'More' }).click();
     await page
       .getByRole('dialog', { name: 'Move to another day' })
+      .getByRole('listitem')
       .getByRole('button')
-      .and(page.locator('.adjust-option:enabled'))
+      .and(page.locator(':enabled'))
       .first()
       .click();
     await page

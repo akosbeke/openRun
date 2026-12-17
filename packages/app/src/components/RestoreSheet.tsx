@@ -5,7 +5,8 @@ import { formatDate } from '../lib/format';
 import type { PlanLine, RestoreSummary } from '../lib/restore/merge';
 import { planName } from '../lib/session';
 import { useUnit } from '../lib/unit';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 const TITLE = 'Restore from a file';
 
@@ -91,43 +92,41 @@ export const RestoreSheet: FC<{
   const cannotRead = unreadableText(summary.unreadable);
 
   return (
-    <Sheet title={TITLE} onClose={busy ? undefined : onCancel}>
-      <div className="race-time">
-        <div className="adjust-head">
-          <h2 className="adjust-title">{TITLE}</h2>
-          {summary.savedAt !== undefined && (
-            <p className="adjust-subtitle">
-              Saved {formatDate(localToday(new Date(summary.savedAt)), 'long')}
-            </p>
-          )}
-        </div>
-        <dl className="restore-list">
-          <Line label="Your plan" lines={planLines} />
-          {summary.pastPlansAdded > 0 && (
-            <Line label="Past plans" lines={[`${summary.pastPlansAdded} added`]} />
-          )}
-          <Line label="Runs" lines={runLines} />
-          {summary.unlogged > 0 && <Line label="After this file was saved" lines={[unlogged]} />}
-          {cannotRead !== '' && <Line label="Can't be read" lines={[cannotRead]} />}
-        </dl>
-        {summary.incomplete && (
-          <p className="preview-note">Some data was already missing when this file was saved.</p>
-        )}
-        <div role="status">{exportNote && <p className="preview-note">{exportNote}</p>}</div>
-        {canExport && (
-          <button type="button" className="preview-cancel" disabled={busy} onClick={onExport}>
-            {exporting ? 'Preparing…' : "Export what's here now"}
-          </button>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" disabled={busy} onClick={onRestore}>
+    <SheetForm
+      title={TITLE}
+      {...(summary.savedAt !== undefined && {
+        sub: `Saved ${formatDate(localToday(new Date(summary.savedAt)), 'long')}`,
+      })}
+      onClose={busy ? undefined : onCancel}
+      actions={
+        <>
+          <Button disabled={busy} onClick={onRestore}>
             {restoring ? 'Restoring…' : 'Restore'}
-          </button>
-          <button type="button" className="preview-cancel" disabled={busy} onClick={onCancel}>
+          </Button>
+          <Button kind="quiet" disabled={busy} onClick={onCancel}>
             Cancel
-          </button>
-        </div>
-      </div>
-    </Sheet>
+          </Button>
+        </>
+      }
+    >
+      <dl className="restore-list">
+        <Line label="Your plan" lines={planLines} />
+        {summary.pastPlansAdded > 0 && (
+          <Line label="Past plans" lines={[`${summary.pastPlansAdded} added`]} />
+        )}
+        <Line label="Runs" lines={runLines} />
+        {summary.unlogged > 0 && <Line label="After this file was saved" lines={[unlogged]} />}
+        {cannotRead !== '' && <Line label="Can't be read" lines={[cannotRead]} />}
+      </dl>
+      {summary.incomplete && (
+        <p className="setup-hint">Some data was already missing when this file was saved.</p>
+      )}
+      <div role="status">{exportNote && <p className="sheet-message">{exportNote}</p>}</div>
+      {canExport && (
+        <Button kind="quiet" disabled={busy} onClick={onExport}>
+          {exporting ? 'Preparing…' : "Export what's here now"}
+        </Button>
+      )}
+    </SheetForm>
   );
 };

@@ -1,8 +1,11 @@
 import type { FC } from 'react';
 import type { Plan } from '@openrun/engine';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import type { IconName } from './ui/Icon';
+import { Row } from './ui/Row';
 
-type Option = { title: string; desc: string; onSelect?: () => void; note?: string };
+// Without onSelect the sub line says why the option is off
+type Option = { icon: IconName; title: string; sub: string; onSelect?: () => void };
 
 export const AdjustSheet: FC<{
   plan: Plan;
@@ -21,8 +24,9 @@ export const AdjustSheet: FC<{
       ? []
       : [
           {
+            icon: 'today',
             title: 'Update race time',
-            desc: 'A new result or a better estimate. Paces follow.',
+            sub: 'Your paces follow',
             onSelect: onRaceTime,
           },
         ];
@@ -30,65 +34,61 @@ export const AdjustSheet: FC<{
     plan.request.kind === 'race'
       ? [
           {
+            icon: 'target',
             title: 'Goal time',
-            desc: "Set or clear a goal for race day. Paces don't change.",
+            sub: "For race day. Paces don't change",
             onSelect: onGoal,
           },
         ]
       : [];
   const options: Option[] = [
-    { title: 'Going away', desc: 'Holiday or travel. Eases the days around it.', onSelect: onAway },
+    { icon: 'away', title: 'Going away', sub: 'Eases the days around it', onSelect: onAway },
     {
+      icon: 'heart',
       title: 'Not feeling 100%',
-      desc: 'Easier sessions and no pace targets for 3–14 days.',
+      sub: 'Easier sessions for 3–14 days',
       onSelect: onEase,
     },
     {
+      icon: 'flag',
       title: 'Add a tune-up race',
-      desc: 'Taper and recover around a shorter race.',
       ...(plan.request.kind === 'race'
-        ? { onSelect: onTuneUp }
-        : { note: 'Only for plans with a goal race.' }),
+        ? { sub: 'Taper and recover around it', onSelect: onTuneUp }
+        : { sub: 'Only for plans with a goal race.' }),
     },
     ...raceTime,
     ...goal,
     {
+      icon: 'swap',
       title: 'Change running days',
-      desc: 'Available days, long-run day, runs per week.',
+      sub: 'Days, long run, runs per week',
       onSelect: onDays,
     },
     {
+      icon: 'bars',
       title: 'Volume and difficulty',
-      desc: 'Steady or progressive, comfortable to challenging.',
+      sub: 'Steady to challenging',
       onSelect: onStyle,
     },
-    { title: 'Strength setup', desc: 'Sessions per week, leg-day placement, openGym.' },
+    { icon: 'strength', title: 'Strength setup', sub: 'Coming later' },
   ];
 
   return (
-    <Sheet title="Adjust your plan" onClose={onClose}>
-      <header className="adjust-head">
-        <h2 className="adjust-title">Adjust your plan</h2>
-        <p className="adjust-subtitle">Every change shows a preview before anything moves.</p>
-      </header>
-      <ul className="adjust-options">
-        {options.map(({ title, desc, onSelect, note }) => (
+    <SheetForm title="Adjust your plan" onClose={onClose} actions={null}>
+      <ul className="rows">
+        {options.map(({ icon, title, sub, onSelect }) => (
           <li key={title}>
-            <button
-              type="button"
-              className="adjust-option"
+            <Row
+              icon={icon}
+              title={title}
+              sub={sub}
               disabled={onSelect === undefined}
-              onClick={onSelect}
-            >
-              <span className="adjust-option-title">{title}</span>
-              <span className="adjust-option-desc">{desc}</span>
-              {onSelect === undefined && (
-                <span className="adjust-option-later">{note ?? 'Coming later'}</span>
-              )}
-            </button>
+              onClick={() => onSelect?.()}
+            />
           </li>
         ))}
       </ul>
-    </Sheet>
+      <p className="sheet-note">You see every change before it happens.</p>
+    </SheetForm>
   );
 };

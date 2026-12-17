@@ -41,7 +41,7 @@ test.describe('Activity', () => {
 
     await page.getByRole('button', { name: 'Delete run' }).click();
     await page
-      .getByRole('dialog', { name: 'Delete run' })
+      .getByRole('dialog', { name: 'Delete this run?' })
       .getByRole('button', { name: 'Delete', exact: true })
       .click();
 

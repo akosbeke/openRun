@@ -133,6 +133,7 @@ describe('date', () => {
     expect(formatDate('2026-12-11', 'weekday')).toBe('Fri');
     expect(formatDate('2026-12-11', 'dayName')).toBe('Friday');
     expect(formatDate('2026-11-26', 'full')).toBe('Thursday 26 November');
+    expect(formatDate('2027-03-14', 'dayMonth')).toBe('14 March');
     expect(formatDate('2027-01-24', 'long')).toBe('Sun 24 Jan 2027');
   });
 

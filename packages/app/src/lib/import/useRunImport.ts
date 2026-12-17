@@ -17,7 +17,7 @@ import {
   saveImportFailure,
 } from './importStatus';
 import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
-import type { PendingTreadmill } from './importState';
+import type { ImportState, PendingTreadmill } from './importState';
 import { importPass } from './runImport';
 import type { PassResult } from './runImport';
 
@@ -66,6 +66,7 @@ export function useRunImport({
   removeRuns,
   onPassEnd,
 }: Options): {
+  treadmill: ImportState['treadmill'];
   pendingTreadmill: PendingTreadmill[];
   importFailedAt: string | undefined;
   active: boolean;
@@ -284,6 +285,7 @@ export function useRunImport({
   );
   // Hidden while off, as no pass runs to update it; kept stored so turning it on shows the truth
   return {
+    treadmill,
     pendingTreadmill: pending,
     importFailedAt: active ? importFailedAt : undefined,
     active,

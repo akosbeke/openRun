@@ -99,6 +99,18 @@ let onChange: ((place: Place) => void) | undefined;
 // True from goBack until the app has gone back
 let goingBack = false;
 const scrolls = new Map<number, number>();
+// Names a page keeps for the way back, by entry
+const kept = new Map<number, ReadonlySet<string>>();
+
+export const keptHere = (name: string): boolean => kept.get(here.index)?.has(name) ?? false;
+
+// Kept for the entry on screen, like its scroll: gone after another tab or a reload
+export function keepHere(name: string, keep = true) {
+  const names = new Set(kept.get(here.index));
+  if (keep) names.add(name);
+  else names.delete(name);
+  kept.set(here.index, names);
+}
 
 const ownEntry = (): Entry =>
   here.from === undefined ? { index: here.index } : { index: here.index, from: here.from };
@@ -129,6 +141,8 @@ function arrive(bySystem = false) {
   // A page that never came on screen would have opened at its own scroll
   scrolls.set(here.index, (isChangingPage() ? here.scrollY : undefined) ?? window.scrollY);
   const scrollY = scrollAfter(nav, from.name === to.name, scrolls.get(entry.index));
+  // As with the scroll, only the way back and a change within the screen keep them
+  if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
   goingBack = false;
   here = { ...entry, hash, nav, animated, ...(scrollY !== undefined && { scrollY }) };
@@ -197,6 +211,7 @@ export function openPlace(): Place {
   const entry = readEntry() ?? { index: 0 };
   stamp(entry);
   goingBack = false;
+  kept.clear();
   here = { ...entry, hash: window.location.hash, nav: 'replace', animated: false };
   return here;
 }

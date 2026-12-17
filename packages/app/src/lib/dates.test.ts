@@ -6,7 +6,6 @@ import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import {
   addDays,
   changeMondays,
-  countdown,
   defaultDate,
   findSession,
   isValidIsoDate,
@@ -14,6 +13,7 @@ import {
   nextMonday,
   nextRunAfter,
   planRange,
+  raceCountdown,
   raceSession,
   sessionsOn,
   weekEnd,
@@ -156,20 +156,24 @@ describe('mid-week lead-in week', () => {
   });
 });
 
-describe('countdown', () => {
+describe('raceCountdown', () => {
+  const RACE = '2027-03-14';
   it('counts whole weeks and leftover days before the race', () => {
-    expect(countdown('2026-12-11', '2027-01-24')).toBe('6 weeks 2 days');
-    expect(countdown('2027-01-10', '2027-01-24')).toBe('2 weeks');
-    expect(countdown('2027-01-16', '2027-01-24')).toBe('1 week 1 day');
-    expect(countdown('2027-01-19', '2027-01-24')).toBe('5 days');
-    expect(countdown('2027-01-23', '2027-01-24')).toBe('1 day');
+    expect(raceCountdown('2026-12-20', RACE)).toEqual({ label: 'Race in', value: '12 weeks' });
+    expect(raceCountdown('2027-03-05', RACE)).toEqual({
+      label: 'Race in',
+      value: '1 week 2 days',
+    });
+    expect(raceCountdown('2027-03-06', RACE).value).toBe('1 week 1 day');
+    expect(raceCountdown('2027-03-09', RACE).value).toBe('5 days');
+    expect(raceCountdown('2027-03-13', RACE).value).toBe('1 day');
   });
-  it('says race day on the race date', () => {
-    expect(countdown('2027-01-24', '2027-01-24')).toBe('Race day');
+  it('says today on the race date', () => {
+    expect(raceCountdown(RACE, RACE)).toEqual({ label: 'Race', value: 'Today' });
   });
   it('counts days since a past race', () => {
-    expect(countdown('2027-01-25', '2027-01-24')).toBe('Race was 1 day ago');
-    expect(countdown('2027-02-03', '2027-01-24')).toBe('Race was 10 days ago');
+    expect(raceCountdown('2027-03-15', RACE)).toEqual({ label: 'Race was', value: '1 day ago' });
+    expect(raceCountdown('2027-03-24', RACE).value).toBe('10 days ago');
   });
 });
 

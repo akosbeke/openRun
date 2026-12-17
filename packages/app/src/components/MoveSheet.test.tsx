@@ -40,17 +40,17 @@ const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?
 
 const days = () =>
   within(screen.getByRole('dialog', { name: 'Move to another day' }))
-    .getAllByRole('button')
-    .filter((b) => b.className === 'adjust-option') as HTMLButtonElement[];
-const enabled = () =>
-  days()
-    .filter((b) => !b.disabled)
-    .map((b) => b.querySelector('.adjust-option-title')?.textContent);
+    .getAllByRole('listitem')
+    .map((day) => within(day).getByRole('button') as HTMLButtonElement);
+// "Friday 11 Dec" of "Friday 11 Dec Rest"
+const dates = (buttons: HTMLButtonElement[]) =>
+  buttons.map((b) => b.textContent?.split(' ').slice(0, 3).join(' '));
+const enabled = () => dates(days().filter((b) => !b.disabled));
 
 describe('MoveSheet', () => {
   it('lists the seven days of the week and disables the session’s own day and past days', () => {
     show('2026-12-12-run-1');
-    expect(days().map((b) => b.querySelector('.adjust-option-title')?.textContent)).toEqual([
+    expect(dates(days())).toEqual([
       'Monday 7 Dec',
       'Tuesday 8 Dec',
       'Wednesday 9 Dec',
@@ -70,11 +70,10 @@ describe('MoveSheet', () => {
   it('shows what is on each day, or rest', () => {
     show('2026-12-12-run-1');
     const [, , wednesday, thursday, friday] = days();
-    expect(wednesday?.querySelector('.adjust-option-desc')?.textContent).toBe('Strength');
-    expect(thursday?.querySelector('.adjust-option-desc')?.textContent).toBe(
-      'Continuous tempo, Strength',
-    );
-    expect(friday?.querySelector('.adjust-option-desc')?.textContent).toBe('Rest');
+    if (!wednesday || !thursday || !friday) throw new Error('expected seven days');
+    within(wednesday).getByText('Strength');
+    within(thursday).getByText('Continuous tempo, Strength');
+    within(friday).getByText('Rest');
   });
 
   it('disables the race day and the days after it in race week', () => {
@@ -85,10 +84,7 @@ describe('MoveSheet', () => {
     const first = week?.sessions.find((s) => s.kind === 'run');
     if (!week || !first) throw new Error('expected a run in race week');
     show(first.id, plan);
-    const before = days().filter((b) => {
-      const title = b.querySelector('.adjust-option-title')?.textContent ?? '';
-      return /^(Fri|Sat|Sun)/.test(title);
-    });
+    const before = days().filter((b) => /^(Fri|Sat|Sun)/.test(b.textContent ?? ''));
     expect(before.every((b) => b.disabled)).toBe(true);
     expect(enabled().length).toBeGreaterThan(0);
   });
@@ -191,7 +187,7 @@ describe('MoveSheet', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(days().at(-1)?.querySelector('.adjust-option-desc')?.textContent).toBe('9.3 mi race');
+    expect(days().at(-1)?.textContent).toContain('9.3 mi race');
     expectNoKm();
   });
 });

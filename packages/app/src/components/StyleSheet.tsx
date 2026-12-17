@@ -8,8 +8,9 @@ import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
+import { Button } from './ui/Button';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
@@ -36,17 +37,17 @@ export const StyleSheet: FC<{
 
   if (from === undefined) {
     return (
-      <Sheet title="Volume and difficulty" onClose={onClose}>
-        <div className="race-time">
-          <h2 className="adjust-title">Volume and difficulty</h2>
-          <p className="setup-hint">Your plan has no full week left to change.</p>
-          <div className="preview-actions">
-            <button type="button" className="preview-cancel" onClick={onClose}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      </Sheet>
+      <SheetForm
+        title="Volume and difficulty"
+        onClose={onClose}
+        actions={
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        }
+      >
+        <p className="setup-hint">Your plan has no full week left to change.</p>
+      </SheetForm>
     );
   }
 
@@ -70,63 +71,56 @@ export const StyleSheet: FC<{
   };
 
   return (
-    <Sheet title="Volume and difficulty" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Volume and difficulty</h2>
-        <div className="setup-fields">
-          <StartMonday
-            mondays={mondays}
-            today={today}
-            value={from}
-            onChange={(date) => {
-              setPicked(date);
-              edit(undefined);
-            }}
-          />
-          <ChoiceGroup label="Weekly distance">
-            {VOLUMES.map(({ value, label, detail }) => (
-              <ChoiceRow
-                key={value}
-                variant="line"
-                label={label}
-                detail={detail}
-                selected={style.volume === value}
-                onSelect={() => edit({ ...style, volume: value })}
-              />
-            ))}
-          </ChoiceGroup>
-          <ChoiceGroup label="Difficulty">
-            {DIFFICULTIES.map(({ value, label, detail }) => (
-              <ChoiceRow
-                key={value}
-                variant="line"
-                label={label}
-                detail={detail}
-                selected={style.difficulty === value}
-                onSelect={() => edit({ ...style, difficulty: value })}
-              />
-            ))}
-          </ChoiceGroup>
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button
-            type="button"
-            className="preview-apply"
-            disabled={sameStyle(style, styleOn(plan, from))}
-            onClick={submit}
-          >
+    <SheetForm
+      title="Volume and difficulty"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={sameStyle(style, styleOn(plan, from))} onClick={submit}>
             Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
             Cancel
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <StartMonday
+          mondays={mondays}
+          today={today}
+          value={from}
+          onChange={(date) => {
+            setPicked(date);
+            edit(undefined);
+          }}
+        />
+        <ChoiceGroup label="Weekly distance">
+          {VOLUMES.map(({ value, label, detail }) => (
+            <ChoiceRow
+              key={value}
+              variant="line"
+              label={label}
+              detail={detail}
+              selected={style.volume === value}
+              onSelect={() => edit({ ...style, volume: value })}
+            />
+          ))}
+        </ChoiceGroup>
+        <ChoiceGroup label="Difficulty">
+          {DIFFICULTIES.map(({ value, label, detail }) => (
+            <ChoiceRow
+              key={value}
+              variant="line"
+              label={label}
+              detail={detail}
+              selected={style.difficulty === value}
+              onSelect={() => edit({ ...style, difficulty: value })}
+            />
+          ))}
+        </ChoiceGroup>
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

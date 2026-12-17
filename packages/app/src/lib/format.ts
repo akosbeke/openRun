@@ -138,7 +138,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 export function formatDate(
   iso: IsoDate,
-  style: 'day' | 'short' | 'long' | 'full' | 'weekday' | 'dayName',
+  style: 'day' | 'short' | 'long' | 'full' | 'weekday' | 'dayName' | 'dayMonth',
 ): string {
   const d = new Date(`${iso}T00:00:00Z`);
   const day = d.getUTCDate();
@@ -153,6 +153,8 @@ export function formatDate(
       return `${weekday} ${day} ${month} ${d.getUTCFullYear()}`;
     case 'full':
       return `${DAY_NAMES[d.getUTCDay()]} ${day} ${MONTH_NAMES[d.getUTCMonth()]}`;
+    case 'dayMonth':
+      return `${day} ${MONTH_NAMES[d.getUTCMonth()]}`;
     case 'weekday':
       return `${weekday}`;
     case 'dayName':

@@ -10,7 +10,7 @@ import {
   withUnit,
 } from '@openrun/engine';
 import type { DistanceUnit, Plan } from '@openrun/engine';
-import { PlanTimeline } from '../../../components/PlanTimeline';
+import { PlanOverview } from '../../../components/PlanOverview';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { planRange, raceSession } from '../../../lib/dates';
 import { formatDate, formatDistance } from '../../../lib/format';
@@ -130,7 +130,12 @@ export const PreviewStep: FC<{
       {preview.ok ? (
         <>
           <p className="setup-summary">{summary(preview.plan, unit)}</p>
-          <PlanTimeline plan={preview.plan} current={undefined} onWeek={() => undefined} />
+          <PlanOverview
+            plan={preview.plan}
+            shown={preview.plan}
+            current={undefined}
+            onWeek={() => undefined}
+          />
           {preview.plan.warnings.length > 0 && (
             <ul className="setup-warnings" aria-label="Warnings">
               {preview.plan.warnings.map((w, i) => (

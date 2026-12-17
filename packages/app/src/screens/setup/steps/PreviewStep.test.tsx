@@ -54,10 +54,13 @@ const createButton = () => screen.getByRole('button', { name: 'Create plan' });
 const fixLink = () => screen.getByRole('link', { name: /^Change / });
 
 describe('PreviewStep', () => {
-  it('shows the plan timeline and the plan length', () => {
+  it('shows the volume of the weeks and the plan length', () => {
     const weeks = generatePlan(draftToRequest(draft)).weeks.length;
     renderStep('preview', draft);
-    expect(screen.getByRole('img', { name: /^Weekly volume/ })).toBeTruthy();
+    const chart = within(screen.getByRole('group', { name: 'Weeks' }));
+    expect(chart.getAllByRole('button')).toHaveLength(weeks);
+    expect(chart.getByRole('img', { name: 'Race' })).toBeTruthy();
+    expect(screen.queryByText('Race in')).toBeNull();
     expect(
       screen.getByText(new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+ km$`)),
     ).toBeTruthy();
@@ -127,7 +130,7 @@ describe('PreviewStep', () => {
       expect(within(alert).getByText(message)).toBeTruthy();
       expect(alert.textContent).not.toMatch(/[a-z]\.[a-z]|[a-z][A-Z]|\d{4}-\d\d/);
       expect(fixLink().getAttribute('href')).toBe(href);
-      expect(screen.queryByRole('img', { name: /^Weekly volume/ })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Weeks' })).toBeNull();
       expect(isDisabled(createButton())).toBe(true);
     },
   );

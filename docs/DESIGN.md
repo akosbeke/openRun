@@ -21,8 +21,9 @@ the core components, and each screen.
 
 ## 2. Visual foundations
 
-Today and workout detail have this look in full. The other screens have its colours, font and tab bar,
-and get the rest one by one (section 9).
+Today, workout detail, Plan with its pace check, and every sheet have this look in full. Setup has it in
+its fields and choices, except the large cards. The other screens have its colours, font and tab bar, and
+get the rest one by one (section 9).
 
 ### Colour
 
@@ -57,7 +58,8 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
 - **`fill-1` to `fill-5`** are for filled panels: the day's session, the top of its page and the next
   run. They are the same in both themes, always with `on-fill` (`#150703`) for text and icons.
 - **Never** use an effort colour for text, a button or a notice. The check mark in a row is
-  `effort-2`. Some warnings and errors on screens without the new look still break this.
+  `effort-2`. Two places still break this: the messages of the plan picker for developers, and "in
+  range" in a run's splits.
 - **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
   other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
   its strides show in the shape and the steps. A run with any easy running is never Recovery, however
@@ -81,13 +83,14 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 | Hero, small | 38/40, 800 | a hero that needs more than two lines |
 | Screen title | 36/40, 800 | the tabs |
 | Page title | 30/36, 800 | pages with a back button |
-| Figure | 24/29, 650 | time, pace, heart rate |
+| Sheet title | 26/32, 800 | |
+| Figure | 24/29, 650 | time, pace, heart rate, the status of the pace check |
 | Panel title | 20/26, 650 | |
 | Row title, button | 17/22, 600 | |
 | Body | 16/22, 400 | notices, sentences, sub lines of a screen |
-| Secondary | 14–15 | sub lines of a row, the word above a hero |
-| Small | 13 | figure labels, day numbers |
-| Tab label | 12 | |
+| Secondary | 14–15 | sub lines of a row or sheet, the word above a hero, segments and chips |
+| Small | 13 | figure labels, day numbers, text in the pace chart |
+| Tab label | 12 | also the week numbers in Plan's chart |
 
 - No uppercase labels. Titles are set tight (-2.5%, the hero -4%).
 - Long names wrap; they are never cut off.
@@ -98,8 +101,8 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 - **Spacing:** a 4 pt grid, with steps 4, 8, 12, 16, 24, 32, 48. Panels stand 18 apart and 16 from the
   edge of the screen; their own padding is 18, or 22 on a filled panel. The content is at most 430
   wide.
-- **Corner radius:** 28 for panels, 36 for sheets and the bottom of the workout's hero. Buttons,
-  segments and the tab bar are pills.
+- **Corner radius:** 28 for panels, 36 for sheets and the bottom of the workout's hero, 14 for fields.
+  Buttons, segments, chips, steppers and the tab bar are pills.
 - **Icons:** our own line icons in one file, on a 24 grid with a 1.8 stroke. No icon package.
 
 ### Motion and haptics
@@ -111,7 +114,8 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 | Today to its workout, and back | the day's panel grows into the top of the page, 320 ms |
 | Sheet | slides up, 250 ms, and follows the finger down |
 
-- Another day or week on Today changes at once.
+- Another day or week on Today changes at once, and so do Plan's earlier weeks when they open.
+- A week tapped in Plan's chart scrolls into view. With Reduced Motion it jumps there.
 - **Reduced Motion** turns everything into fades. Without view transitions a page changes at once.
 - A tap on another tab lands while a fade still runs.
 - **Haptics:** a light tap on another tab, another segment and Apply in a change preview. Only in the
@@ -126,13 +130,16 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 
 ### Parts
 
-Every screen with the new look is built from the same parts (`components/ui/`).
+Every screen with the new look is built from the same parts (`components/ui/`), and every sheet from the
+same form (section 3.5).
 
 - **Screen header:** title, one sub line, at most one round button. Today adds a "Today" pill.
 - **Page header:** a round back button, a title or the date, at most one round button.
 - **Panel:** a surface for rows or text, with an optional title.
 - **Row:** optional icon in a 40 pt circle, title, sub line, value, then a chevron or a control. At
   least 52 high, 68 with an icon. A row that opens something is one link or button as a whole.
+  - **Disabled:** the icon and the title fade to 40% and the chevron goes. The sub line stays readable,
+    as it can say why the row is off.
 - **Effort panel:** the filled panel: a word, the hero, a sentence, the shape and the figures.
 - **Figures:** a small label above a big number, side by side and without boxes. A word such as
   "about" or "no faster than" joins the label.
@@ -140,6 +147,14 @@ Every screen with the new look is built from the same parts (`components/ui/`).
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
 - **Notice:** a panel with a message and up to three buttons.
+- **Fields and choices** have no border. They are filled with `panel` on a page and `inset` in a sheet.
+  A chosen day or chip is filled with `ink`.
+  - **Field:** 52 high, with its label above it. A placeholder is `ink-2`.
+  - **Stepper:** a pill with round minus and plus buttons around the value.
+  - **Weekdays:** a row of seven circles.
+  - **Chips:** pills in a grid, for short answers such as a distance.
+  - **Lines:** rows with a ring in front, for answers that need a few words. The ring of the chosen one is
+    thick.
 
 ## 3. Signature components
 
@@ -150,8 +165,9 @@ A drawing of a run's structure, used everywhere a run appears.
 - **x axis:** time (estimated duration of each step).
 - **Bar height:** effort level (1–5).
 - **Bar colour:** the effort colour. Rests are level-1 bars; repeats are visible as a rhythm.
-- **On a filled panel:** separate rounded blocks in `on-fill`, from 48% opacity at level 1 to 100%
-  at level 5.
+- **On a filled panel,** and in Plan's row of today: separate rounded blocks in `on-fill`, from 48%
+  opacity at level 1 to 100% at level 5.
+- **In a row:** small blocks in their effort colours. With more than eight, the gaps go.
 - **Strength:** a single hatched ink block, in lists only.
 - **Race and tune-up:** a single level-5 block in lists, no shape on their panel.
 
@@ -196,19 +212,24 @@ Seven days, Mon–Sun, each with a bar over its date number.
 ### 3.3 The change preview
 
 One component for every plan change: an adjustment you make, an adaptation the engine suggests,
-or an AI proposal (in-app or through MCP).
+or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
 
-- **Header:** what and why. Example: "Holiday 23–29 Dec. Easing the week before and after."
-- **Body:** affected days as before → after rows, each showing the shape, name and distance.
-  Unchanged days are collapsed.
-- **Footer:**
-  - Apply and Cancel.
-  - "Edit" for manual tweaks.
-  - Warnings in plain text, e.g. "Leg day is now 30 h before your long run."
+- **Title:** the change, such as "Going away 23–29 Dec", with the weeks it touches under it: "Weeks 5–7".
+- **Body:** a row per changed day: the day, before, an arrow, after. Each side shows the shape, the name
+  and the size, or "Rest". The name before is struck through.
+  - The rows are grouped by week. The first two weeks show, and "3 more weeks changed" opens the rest.
+  - Days that don't change are left out.
+- **Warnings** stand in one `inset` block, in plain text. When a change leaves too little time for the
+  goal, the block has a "Change goal time" button.
+- **Buttons:** Apply and Cancel. A line under them says where to undo the change.
+- **Nothing changes:** the preview says so and has no Apply.
+- **Out of date,** when a run arrives or the plan changes while it is open: it says so in `ink`, Apply is
+  gone, and Close is left.
 - Every applied change is kept in **Plan → History**, with undo. Undo keeps the runs
   done since the change and gives back the days after them.
+- **Not built yet:** "Edit" for manual tweaks.
 
-MCP tools return the same preview as structured data, so Claude can show it before you agree.
+MCP tools will return the same preview as structured data, so Claude can show it before you agree.
 
 ### 3.4 Effort and feel check-in
 
@@ -232,6 +253,14 @@ Every question, form and preview opens in a sheet: a panel 8 from the edges of t
   grabber is dimmed.
 - The focus moves into the sheet, and back to what opened it.
 
+**Inside,** every sheet has the same order:
+
+- **Title,** with a sub line if it needs one.
+- **Content:** text, rows, or fields and choices (section 2).
+- **An error** in `ink`, 600, right above the buttons.
+- **Buttons:** primary first, then quiet. They stand side by side when their texts fit, else one under the
+  other. A sheet where a tap on a row is the answer, such as Adjust or Move, has none.
+
 ## 4. Navigation
 
 A floating bar at the bottom with an icon and a label per tab: **Today · Plan · Activity · Coach**.
@@ -244,8 +273,8 @@ A floating bar at the bottom with an icon and a label per tab: **Today · Plan �
 **Back** goes to the page you came from, at the same scroll position: a workout opened from Plan
 returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 
-- With nothing before it, a page goes to its parent: a workout to Today, a past plan's workout to that
-  plan. A reload keeps where you came from.
+- With nothing before it, a page goes to its parent: a workout and the pace check to Today, a past plan's
+  workout to that plan. A reload keeps where you came from.
 - Tabs and days leave no trail, so Back never walks through them.
 - A moved session takes the place of the old one, so Back never lands on a session that is gone.
 - Swipe back from the screen edge is not in the app yet.
@@ -296,26 +325,62 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - A quick session ("Not on the plan? Give me a session").
 
 ### Plan
-_New look to come._
+From top to bottom: header, overview, weeks, your plans, history, details.
 
-- **Header:** race name, date and countdown ("6 weeks 4 days"), plus the estimated finish
-  range.
-- **Plan timeline:** phases (Base / Build / Peak / Taper) as labelled bands behind weekly volume
-  bars. Done volume is filled ink; planned volume is an outline. The race is a flag at the end.
-  Tap a week to scroll to it.
-- **Week list:** each week has a heading (dates, total km, "cutback week" if relevant), then day
-  rows with day, row shape, name and distance (or time for strength).
-  - Long-press to drag a session; the preview appears on drop.
-- **List / Month toggle:** the month view shows micro shapes in a grid.
-- **Adjust** (a button in the header) opens a sheet:
-  - Holiday, not feeling 100%, add a tune-up race.
-  - Change days, change volume or difficulty, update race time.
+- **Header:** "Plan", with the race and its date under it ("Spring 10K, 14 March"). A plan without a race
+  shows its name and its length. The round button opens Adjust.
+- **Overview,** one panel:
+  - **Figures,** for a race: the countdown ("Race in 6 weeks 4 days"), the estimated finish, and your goal if
+    you have one.
+  - **Chart:** a bar per week, as high as its planned distance, or its time when not every week has a
+    distance. The bar is `inset` and fills with `ink` from the bottom by the share of its runs that are
+    done.
+    - This week has a ring and a bold number. From 17 weeks on, not every week has its number.
+    - The phases, such as Base, Build, Peak and Taper, stand under their weeks; a name that doesn't fit becomes its
+      first letter. The race is a flag over the last bar.
+    - Tap a week to scroll to it. An earlier week opens first.
+  - **Fitness today,** for a race: the time for the race distance and where it comes from. It opens the
+    pace check.
+- **Weeks,** a panel each: "Week 3" and its distance or time ("12 of 34 km" once something is done), then
+  its dates, its phase, "Cutback week" and what was adjusted ("Away", "Easing off", "Tune-up race",
+  "Building back").
+  - **A row per day:** weekday, shape, name and size, then a check when done, else a chevron. Under the
+    name: "Skipped", "Missed", "Recorded" for a run that waits for its treadmill speeds, the type and
+    intensity of strength, or a tune-up's target.
+  - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped run
+    with `inset`.
+  - A session opens its workout, a rest day opens Today on that date.
+  - **Earlier weeks** are folded behind a button, "2 earlier weeks". They are still open when you come Back
+    from a workout, and folded again after another tab. A plan that is over folds none.
+- **Your plans:** the next plan with "Set up next plan", or Change and Remove; past plans with their dates,
+  outcome, distance and race time; New plan and Plans.
+- **History:** every applied change with its date and Undo. An older one first asks, as it also undoes the
+  later ones.
+- **Details:** pace zones, heart rate zones, VDOT and the plan's warnings.
+- **A past plan and the next plan** open the same page with a back button: the chart, the weeks and the
+  details, without actions. Nothing is folded and no row is today's.
+- **Adjust** opens a sheet of rows:
+  - Going away, Not feeling 100%, Add a tune-up race, Update race time, Goal time, Change running days,
+    Volume and difficulty.
+  - Goal time is only there for a race, and Update race time not for run/walk. A tune-up race is off
+    without a goal race. Strength setup is off: "Coming later".
   - Every option ends in a change preview.
   - A change never touches a run that is done: days off and easing skip its day, and days, volume,
     difficulty and units start from a later Monday.
-  - If a run arrives while a preview is open, the preview asks to make the change again.
-- **Plan details:** setup answers, pace zones table, HR zones, strength setup, export (JSON, ICS
-  feed URL), History, and the plan queue (next plan, recovery plan).
+- **Pace check,** a page that opens from Fitness today, and from "Why" in a pace suggestion:
+  - **The status** as a figure: "On target", "Running fast" or "Struggling", with "Since 2 Dec" under it.
+    It judges the last three sessions with rep paces. Without one it reads "No paced runs since 2 Dec".
+  - **Speed / Long** switches between the two kinds of session.
+  - **Chart:** a column per session, with its slowest to fastest rep against the target band. The mark has
+    the colour of the effort you logged, which also stands under the date. The chart scrolls sideways
+    inside the panel when the sessions don't fit.
+  - Sessions without rep paces are listed under the chart.
+  - A plan that sets paces by effort has no pace check, and the page says so.
+- **Not built yet:**
+  - Long-press to drag a session, with the preview on drop. Move to another day is on the workout.
+  - A List / Month toggle: the month view shows micro shapes in a grid.
+  - Strength setup.
+  - In the details: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.
 
 ### Workout detail
 - **Hero:** the day's panel from Today as the top of the page, up to the edges of the screen: back,
@@ -448,8 +513,9 @@ filling the screen per step, and tabular numbers.
 The new look comes tab by tab. The mockups are in `design/mockups/`; some of their text is not in the
 app, as it has no data for it.
 
-1. Plan: the screen, the Adjust sheets, the change preview and pace insights.
-2. Activity: fitness, records, activity detail and heart rate zones.
-3. Settings and setup.
-4. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
+Done: Today, workout detail, Plan, the pace check, every sheet and the change preview. Still to come:
+
+1. Activity: fitness, records, activity detail and heart rate zones.
+2. Settings and setup.
+3. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
    The old styles and IBM Plex Mono go.

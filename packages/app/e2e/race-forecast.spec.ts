@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, historyEntries } from './helpers';
 
 test.describe('race forecast', () => {
   test('race plan shows forecast and a goal set in Adjust', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    const forecast = page.locator('.stat', { hasText: 'Estimated finish' });
-    await expect(forecast.locator('.stat-value')).toHaveText(/^\d{1,2}:\d{2}–\d{1,2}:\d{2}$/);
+    const forecast = page.locator('.figure', { hasText: 'Estimated finish' });
+    await expect(forecast.locator('.figure-value')).toHaveText(/^\d{1,2}:\d{2}–\d{1,2}:\d{2}$/);
     await expect(page.getByText('Fitness today')).toBeVisible();
     await expect(page.getByText('from the 10K time you entered')).toBeVisible();
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await page.getByRole('button', { name: /^Goal time/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Goal time' });
     await sheet.getByLabel('Time').fill('50:00');
@@ -24,10 +24,10 @@ test.describe('race forecast', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByText('Your goal', { exact: true })).toBeVisible();
     await expect(page.getByText('50:00', { exact: true })).toBeVisible();
-    await expect(page.locator('.history-label')).toHaveText(/^Goal time: 50:00/);
+    await expect(historyEntries(page)).toHaveText(/^Goal time: 50:00/);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.history-label')).toHaveCount(0);
+    await expect(historyEntries(page)).toHaveCount(0);
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);
   });
 });

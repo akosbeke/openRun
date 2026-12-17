@@ -4,26 +4,20 @@ import { fixturePlans } from '../test/plans';
 import { AdjustSheet } from './AdjustSheet';
 
 const OPTIONS = [
-  ['Going away', 'Holiday or travel. Eases the days around it.'],
-  ['Not feeling 100%', 'Easier sessions and no pace targets for 3–14 days.'],
-  ['Add a tune-up race', 'Taper and recover around a shorter race.'],
-  ['Update race time', 'A new result or a better estimate. Paces follow.'],
-  ['Change running days', 'Available days, long-run day, runs per week.'],
-  ['Volume and difficulty', 'Steady or progressive, comfortable to challenging.'],
-  ['Strength setup', 'Sessions per week, leg-day placement, openGym.'],
+  ['Going away', 'Eases the days around it'],
+  ['Not feeling 100%', 'Easier sessions for 3–14 days'],
+  ['Add a tune-up race', 'Taper and recover around it'],
+  ['Update race time', 'Your paces follow'],
+  ['Goal time', "For race day. Paces don't change"],
+  ['Change running days', 'Days, long run, runs per week'],
+  ['Volume and difficulty', 'Steady to challenging'],
+  ['Strength setup', 'Coming later'],
 ] as const;
 
+const options = () =>
+  within(screen.getByRole('list')).getAllByRole('button') as HTMLButtonElement[];
 const option = (title: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${title.replace(/[%]/g, '\\$&')}`) });
-
-const ACTIVE = [
-  'Going away',
-  'Not feeling 100%',
-  'Add a tune-up race',
-  'Update race time',
-  'Change running days',
-  'Volume and difficulty',
-];
+  within(screen.getByRole('list')).getByRole('button', { name: new RegExp(`^${title}`) });
 
 const sheet = (
   plan = fixturePlans.benchmark,
@@ -51,18 +45,13 @@ describe('AdjustSheet', () => {
     const onRaceTime = vi.fn();
     sheet(fixturePlans.benchmark, onRaceTime);
     expect(screen.getByRole('heading', { name: 'Adjust your plan' })).toBeTruthy();
-    expect(screen.getByText('Every change shows a preview before anything moves.')).toBeTruthy();
-    for (const [title, desc] of OPTIONS) {
-      const button = option(title) as HTMLButtonElement;
-      expect(button.textContent).toContain(desc);
-      if (ACTIVE.includes(title)) {
-        expect(button.disabled).toBe(false);
-        expect(button.textContent).not.toContain('Coming later');
-      } else {
-        expect(button.disabled).toBe(true);
-        expect(button.textContent).toContain('Coming later');
-      }
-    }
+    expect(screen.getByText('You see every change before it happens.')).toBeTruthy();
+    expect(options().map((b) => b.textContent)).toEqual(
+      OPTIONS.map(([title, sub]) => `${title} ${sub} `),
+    );
+    expect(options().map((b) => b.disabled)).toEqual(
+      OPTIONS.map(([title]) => title === 'Strength setup'),
+    );
     fireEvent.click(option('Update race time'));
     expect(onRaceTime).toHaveBeenCalledOnce();
   });
@@ -70,7 +59,7 @@ describe('AdjustSheet', () => {
   it('leaves out Update race time for a run/walk plan', () => {
     sheet(fixturePlans.runWalkFirstTimer);
     expect(screen.queryByRole('button', { name: /^Update race time/ })).toBeNull();
-    expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(6);
+    expect(options()).toHaveLength(6);
   });
 
   it('opens the matching sheet for Going away, Not feeling 100% and Add a tune-up race', () => {
@@ -120,15 +109,13 @@ describe('AdjustSheet', () => {
     const button = option('Add a tune-up race') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('Only for plans with a goal race.');
-    expect(button.textContent).not.toContain('Coming later');
+    expect(button.textContent).not.toContain('Taper and recover');
   });
 
   it('offers Goal time for race plans only', () => {
     const onGoal = vi.fn();
     sheet(fixturePlans.benchmark, vi.fn(), vi.fn(), vi.fn(), onGoal);
-    const button = option('Goal time') as HTMLButtonElement;
-    expect(button.textContent).toContain("Set or clear a goal for race day. Paces don't change.");
-    fireEvent.click(button);
+    fireEvent.click(option('Goal time'));
     expect(onGoal).toHaveBeenCalledOnce();
     cleanup();
     sheet(fixturePlans.baseOpenEnded);

@@ -8,8 +8,9 @@ import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
+import { Button } from './ui/Button';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
@@ -36,17 +37,17 @@ export const DaysSheet: FC<{
 
   if (from === undefined) {
     return (
-      <Sheet title="Change running days" onClose={onClose}>
-        <div className="race-time">
-          <h2 className="adjust-title">Change running days</h2>
-          <p className="setup-hint">Your plan has no full week left to change.</p>
-          <div className="preview-actions">
-            <button type="button" className="preview-cancel" onClick={onClose}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      </Sheet>
+      <SheetForm
+        title="Change running days"
+        onClose={onClose}
+        actions={
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        }
+      >
+        <p className="setup-hint">Your plan has no full week left to change.</p>
+      </SheetForm>
     );
   }
 
@@ -86,56 +87,54 @@ export const DaysSheet: FC<{
   };
 
   return (
-    <Sheet title="Change running days" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Change running days</h2>
-        <div className="setup-fields">
-          <StartMonday
-            mondays={mondays}
-            today={today}
-            value={from}
-            onChange={(date) => {
-              setPicked(date);
-              edit(undefined);
-            }}
-          />
-          <Stepper
-            label="Runs per week"
-            value={runsPerWeek}
-            min={plan.request.kind === 'race' ? 2 : 1}
-            max={7}
-            decreaseLabel="Fewer runs"
-            increaseLabel="More runs"
-            onChange={(n) => edit({ ...draft, runsPerWeek: n })}
-          />
-          <DayPicker label="Days you can run" selected={availableDays} onToggle={toggleAvailable} />
-          <DayPicker
-            label="Long run day"
-            selected={longRunDay === undefined ? [] : [longRunDay]}
-            disabled={WEEKDAYS.map((w) => w.day).filter((d) => !availableDays.includes(d))}
-            onToggle={(day) => edit({ ...draft, longRunDay: day })}
-          />
-          {availableDays.length > 0 && runsPerWeek > availableDays.length && (
-            <p role="status" className="setup-hint">
-              {runsPerWeek} runs need {runsPerWeek} days, and you picked {availableDays.length}. Add
-              a day or run less often.
-            </p>
-          )}
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
+    <SheetForm
+      title="Change running days"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={!valid} onClick={submit}>
+            Preview change
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <StartMonday
+          mondays={mondays}
+          today={today}
+          value={from}
+          onChange={(date) => {
+            setPicked(date);
+            edit(undefined);
+          }}
+        />
+        <Stepper
+          label="Runs per week"
+          value={runsPerWeek}
+          min={plan.request.kind === 'race' ? 2 : 1}
+          max={7}
+          decreaseLabel="Fewer runs"
+          increaseLabel="More runs"
+          onChange={(n) => edit({ ...draft, runsPerWeek: n })}
+        />
+        <DayPicker label="Days you can run" selected={availableDays} onToggle={toggleAvailable} />
+        <DayPicker
+          label="Long run day"
+          selected={longRunDay === undefined ? [] : [longRunDay]}
+          disabled={WEEKDAYS.map((w) => w.day).filter((d) => !availableDays.includes(d))}
+          onToggle={(day) => edit({ ...draft, longRunDay: day })}
+        />
+        {availableDays.length > 0 && runsPerWeek > availableDays.length && (
+          <p role="status" className="setup-hint">
+            {runsPerWeek} runs need {runsPerWeek} days, and you picked {availableDays.length}. Add a
+            day or run less often.
           </p>
         )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" disabled={!valid} onClick={submit}>
-            Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

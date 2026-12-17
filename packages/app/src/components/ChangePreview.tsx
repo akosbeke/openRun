@@ -9,6 +9,7 @@ import { sessionBars, sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { Sheet } from './Sheet';
 import { WorkoutShape } from './WorkoutShape';
+import { Button } from './ui/Button';
 
 type Day = PlanDiff['days'][number];
 type WeekGroup = { index: number; days: Day[] };
@@ -27,13 +28,11 @@ function groupByWeek(proposal: Proposal): WeekGroup[] {
   return groups;
 }
 
-function weeksText(groups: readonly WeekGroup[]): string {
+function weeksText(groups: readonly WeekGroup[]): string | undefined {
   const first = groups[0];
   const last = groups[groups.length - 1];
-  if (!first || !last) return 'Proposed change';
-  return first === last
-    ? `Proposed change · Week ${first.index}`
-    : `Proposed change · Weeks ${first.index}–${last.index}`;
+  if (!first || !last) return undefined;
+  return first === last ? `Week ${first.index}` : `Weeks ${first.index}–${last.index}`;
 }
 
 function Side({
@@ -91,21 +90,22 @@ export const ChangePreview: FC<{
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
   const hidden = groups.length - shown.length;
   const { proposed } = proposal;
+  const weeks = weeksText(groups);
   const empty = groups.length === 0;
 
   return (
     <Sheet title="Proposed change" onClose={onCancel}>
-      <div className="preview">
-        <header className="preview-head">
-          <p className="preview-eyebrow">{weeksText(groups)}</p>
-          <h2 className="preview-title">{label}</h2>
+      <div className="sheet-form">
+        <header>
+          <h2 className="sheet-title">{label}</h2>
+          {weeks !== undefined && <p className="sheet-sub">{weeks}</p>}
         </header>
         {empty ? (
-          <p className="preview-empty">Nothing changes.</p>
+          <p className="body">Nothing changes.</p>
         ) : (
-          <div className="preview-days">
+          <div>
             {shown.map((group) => (
-              <section key={group.index} className="preview-week">
+              <section key={group.index}>
                 {groups.length > 1 && <h3 className="preview-week-heading">Week {group.index}</h3>}
                 <ul aria-label={`Week ${group.index} changes`}>
                   {group.days.map((day) => (
@@ -115,50 +115,46 @@ export const ChangePreview: FC<{
               </section>
             ))}
             {hidden > 0 && (
-              <button type="button" className="preview-more" onClick={() => setExpanded(true)}>
+              <Button kind="quiet" onClick={() => setExpanded(true)}>
                 {hidden} more {hidden === 1 ? 'week' : 'weeks'} changed
-              </button>
+              </Button>
             )}
           </div>
         )}
         {proposal.warnings.length > 0 && (
-          <div className="preview-warnings">
+          <div className="preview-warnings" role="group" aria-label="Warnings">
             {proposal.warnings.map((w, i) => (
               <p key={i}>{explain(w, unit)}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (
-                <button type="button" className="today-link" onClick={onChangeGoalTime}>
+                <Button kind="quiet" onClick={onChangeGoalTime}>
                   Change goal time
-                </button>
+                </Button>
               )}
           </div>
         )}
         {outdated && (
-          <p role="alert" className="setup-hint">
+          <p role="alert" className="sheet-message">
             Your runs or your plan changed while this was open. Close it and make the change again.
           </p>
         )}
-        <div className="preview-actions">
+        <div className="sheet-actions">
           {!empty && !outdated && (
-            <button
-              type="button"
-              className="preview-apply"
+            <Button
               onClick={() => {
                 tapHaptic();
                 onApply();
               }}
             >
               Apply
-            </button>
+            </Button>
           )}
-          <button type="button" className="preview-cancel" onClick={onCancel}>
+          <Button kind="quiet" onClick={onCancel}>
             {outdated ? 'Close' : 'Cancel'}
-          </button>
+          </Button>
         </div>
-        <p className="preview-note">
-          Applied changes go to Plan › History, where you can undo them.
-        </p>
+        <p className="sheet-note">Applied changes go to Plan › History, where you can undo them.</p>
       </div>
     </Sheet>
   );

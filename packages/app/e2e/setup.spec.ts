@@ -188,6 +188,27 @@ test.describe('start step', () => {
   });
 });
 
+test.describe('strength step', () => {
+  test('the session lengths fit between the margins on a narrow phone', async ({ page }) => {
+    await chooseKind(page, 'Start running');
+    await you(page);
+    await week(page);
+    await page.getByRole('button', { name: /^Not yet/ }).click();
+    await cont(page);
+    await start(page);
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    const lengths = page.getByRole('group', { name: 'Session length' });
+    for (const width of [375, 360]) {
+      await page.setViewportSize({ width, height: 780 });
+      const group = await lengths.boundingBox();
+      const last = await lengths.getByRole('button').last().boundingBox();
+      if (!group || !last) throw new Error('The session lengths are not on screen');
+      expect(last.x + last.width).toBeLessThanOrEqual(group.x + group.width + 0.5);
+      expect(last.height).toBe(44);
+    }
+  });
+});
+
 test.describe('fitness step', () => {
   test('a time typed with a colon is accepted', async ({ page }) => {
     await chooseKind(page, 'Train for a race');
@@ -208,7 +229,7 @@ test.describe('New plan over an existing plan', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
     await page.getByRole('button', { name: 'New plan' }).click();
     await expectStep(page, 'kind');
 
@@ -233,7 +254,7 @@ test.describe('New plan over an existing plan', () => {
 
     await expectToday(page);
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: 'Base plan' })).toBeVisible();
+    await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
 
   test('Close from the run/walk step returns to the plan with the old plan intact', async ({
@@ -251,6 +272,6 @@ test.describe('New plan over an existing plan', () => {
     await page.getByRole('button', { name: 'Close' }).click();
 
     await expect(page).toHaveURL(/#\/plan/);
-    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
   });
 });

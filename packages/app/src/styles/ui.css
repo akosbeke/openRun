@@ -31,6 +31,7 @@
   font-size: 16px;
   line-height: 20px;
   color: var(--ink-2);
+  overflow-wrap: break-word;
 }
 
 .page-header {
@@ -143,7 +144,7 @@
 }
 
 .segments button,
-.segmented :is(button, label) {
+.segmented label {
   flex: 1;
   min-height: 44px;
   padding: 0 11px;
@@ -159,7 +160,6 @@
 }
 
 .segments button[aria-pressed='true'],
-.segmented button[aria-pressed='true'],
 .segmented label:has(input:checked) {
   font-weight: 650;
   color: var(--bg);
@@ -225,8 +225,20 @@ button.row {
   cursor: pointer;
 }
 
-.row + .row {
+/* Only the icon and the title fade: the sub line can say why it is off */
+.row:disabled {
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+  cursor: default;
+}
+
+.row + .row,
+.rows > li + li {
   border-top: 1px solid var(--line);
+}
+
+/* Rows of a list often wrap, so they need air between text and line */
+.rows .row {
+  padding: var(--space-2) 0;
 }
 
 /* A row brings its own height, so the panel's padding shrinks beside it */
@@ -234,7 +246,8 @@ button.row {
   margin-top: -14px;
 }
 
-.panel > .row:last-child {
+.panel > .row:last-child,
+.panel > .rows:last-child {
   margin-bottom: -14px;
 }
 
@@ -392,17 +405,27 @@ button.row {
   color: var(--ink-2);
 }
 
-.fill-shape {
+.block-shape {
   display: flex;
   align-items: flex-end;
   gap: 4px;
 }
 
-.fill-shape span {
+/* In a list the blocks are as small as the shape */
+.block-shape-row {
+  gap: 1px;
+}
+
+.block-shape span {
   flex: 1 1 0;
   min-width: 2px;
   background: var(--on-fill);
   border-radius: 7px;
+}
+
+.block-shape-row span {
+  min-width: 1px;
+  border-radius: 2px;
 }
 
 .figures {
@@ -433,6 +456,12 @@ button.row {
 .figure-value .measure-unit {
   font-size: 14px;
   font-weight: 500;
+}
+
+/* A value without a number, such as "Today" */
+.figure-value .measure-unit:only-child {
+  font: inherit;
+  color: inherit;
 }
 
 /* Tab bar */

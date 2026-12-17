@@ -8,7 +8,8 @@ import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { parseTime } from '../lib/setup/time';
 import { toKm, useUnit } from '../lib/unit';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 const PRESETS = [
   { label: '1 mile', distanceM: 1609.344 },
@@ -108,95 +109,93 @@ export const TuneUpSheet: FC<{
   };
 
   return (
-    <Sheet title="Add a tune-up race" onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">Add a tune-up race</h2>
-        <div className="setup-fields">
-          <label className="setup-field">
-            <span className="setup-label">Name</span>
-            <input
-              className="setup-input"
-              type="text"
-              maxLength={60}
-              value={name}
-              onChange={(e) => changed(setTypedName)(e.target.value)}
-            />
-          </label>
-          <label className="setup-field">
-            <span className="setup-label">Date</span>
-            <input
-              className="setup-input setup-input-num"
-              type="date"
-              min={today}
-              value={date}
-              onChange={(e) => changed(setDate)(e.target.value)}
-            />
-          </label>
-          <fieldset className="setup-field">
-            <legend className="setup-label">Distance</legend>
-            <div className="choice-list">
-              {[...presets.map((p) => p.label), OTHER].map((label) => (
-                <label key={label} className="choice-line">
-                  <input
-                    type="radio"
-                    name="distance"
-                    checked={choice === label}
-                    onChange={() => changed(setChoice)(label)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            {choice === OTHER && (
-              <label className="setup-field">
-                <span className="setup-label">
-                  {unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
-                </span>
+    <SheetForm
+      title="Add a tune-up race"
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={!valid} onClick={submit}>
+            Preview change
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <label className="setup-field">
+          <span className="setup-label">Name</span>
+          <input
+            className="setup-input"
+            type="text"
+            maxLength={60}
+            value={name}
+            onChange={(e) => changed(setTypedName)(e.target.value)}
+          />
+        </label>
+        <label className="setup-field">
+          <span className="setup-label">Date</span>
+          <input
+            className="setup-input setup-input-num"
+            type="date"
+            min={today}
+            value={date}
+            onChange={(e) => changed(setDate)(e.target.value)}
+          />
+        </label>
+        <fieldset className="setup-field">
+          <legend className="setup-label">Distance</legend>
+          <div className="choice-list">
+            {[...presets.map((p) => p.label), OTHER].map((label) => (
+              <label key={label} className="choice-line">
                 <input
-                  className="setup-input setup-input-num"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="7.5"
-                  value={other}
-                  onChange={(e) => changed(setOther)(e.target.value)}
+                  type="radio"
+                  name="distance"
+                  checked={choice === label}
+                  onChange={() => changed(setChoice)(label)}
                 />
+                {label}
               </label>
-            )}
-          </fieldset>
-          <div className="setup-field">
+            ))}
+          </div>
+          {choice === OTHER && (
             <label className="setup-field">
-              <span className="setup-label">Goal time</span>
+              <span className="setup-label">
+                {unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
+              </span>
               <input
                 className="setup-input setup-input-num"
                 type="text"
-                placeholder="22:30"
-                aria-describedby={hintId}
-                value={goalTime}
-                onChange={(e) => changed(setGoalTime)(e.target.value)}
+                inputMode="decimal"
+                placeholder="7.5"
+                value={other}
+                onChange={(e) => changed(setOther)(e.target.value)}
               />
             </label>
-            <span id={hintId} className="setup-hint">
-              Leave empty to use your predicted time.
-            </span>
-            {goalTimeS === null && (
-              <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
-            )}
-          </div>
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" disabled={!valid} onClick={submit}>
-            Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
-            Cancel
-          </button>
+          )}
+        </fieldset>
+        <div className="setup-field">
+          <label className="setup-field">
+            <span className="setup-label">Goal time</span>
+            <input
+              className="setup-input setup-input-num"
+              type="text"
+              placeholder="22:30"
+              aria-describedby={hintId}
+              value={goalTime}
+              onChange={(e) => changed(setGoalTime)(e.target.value)}
+            />
+          </label>
+          <span id={hintId} className="setup-hint">
+            Leave empty to use your predicted time.
+          </span>
+          {goalTimeS === null && (
+            <span className="setup-hint">Write the time as 22:30 or 1:05:00.</span>
+          )}
         </div>
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import { createRacePlan, historyEntries } from './helpers';
 
 test.describe('change volume and difficulty', () => {
   test('a new difficulty is previewed, applied and undone', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await page.getByRole('button', { name: /^Volume and difficulty/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Volume and difficulty' });
     // Setup recommends Balanced for a Regular runner
@@ -21,9 +21,9 @@ test.describe('change volume and difficulty', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.locator('.history-label')).toHaveText(/^Volume and difficulty: from /);
+    await expect(historyEntries(page)).toHaveText(/^Volume and difficulty: from /);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.history-label')).toHaveCount(0);
+    await expect(historyEntries(page)).toHaveCount(0);
   });
 });

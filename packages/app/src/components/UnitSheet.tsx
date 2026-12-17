@@ -6,8 +6,9 @@ import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
+import { Button } from './ui/Button';
 
 const FIELD_MESSAGES = {
   'change.from': 'Pick a Monday inside your plan, from today on.',
@@ -50,35 +51,31 @@ export const UnitSheet: FC<{
   };
 
   return (
-    <Sheet title={title} onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">{title}</h2>
-        <p className="body">
-          {`Runs are re-planned to round ${WORDS[unit]}, so weekly distances shift a little.`}
-        </p>
-        <StartMonday
-          mondays={mondays}
-          today={today}
-          value={from}
-          onChange={(date) => {
-            setPicked(date);
-            setError(undefined);
-          }}
-        />
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" onClick={submit}>
-            Preview change
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
+    <SheetForm
+      title={title}
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button onClick={submit}>Preview change</Button>
+          <Button kind="quiet" onClick={onClose}>
             Not now
-          </button>
-        </div>
-      </div>
-    </Sheet>
+          </Button>
+        </>
+      }
+    >
+      <p className="body">
+        {`Runs are re-planned to round ${WORDS[unit]}, so weekly distances shift a little.`}
+      </p>
+      <StartMonday
+        mondays={mondays}
+        today={today}
+        value={from}
+        onChange={(date) => {
+          setPicked(date);
+          setError(undefined);
+        }}
+      />
+    </SheetForm>
   );
 };

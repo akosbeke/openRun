@@ -1,10 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { countsForPaceCheck, logSession, paceCheck, pacedReps } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import { afterEach, vi } from 'vitest';
 import { formatDate } from '../lib/format';
+import { openPlace } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { fixturePlans, withTreadmillLogs } from '../test/plans';
 import { PaceInsights } from './PaceInsights';
+
+const { tapHaptic } = vi.hoisted(() => ({ tapHaptic: vi.fn() }));
+vi.mock('../lib/haptics', () => ({ tapHaptic }));
 
 const { benchmark, runWalkFirstTimer } = fixturePlans;
 
@@ -39,9 +44,27 @@ const firstRun = (plan: Plan, kind: 'speed' | 'long') => {
   return run;
 };
 
+// The panel that holds an element
+const panelOf = (el: HTMLElement) => el.closest('section');
+
+const openedFrom = (from: string | undefined) => {
+  history.replaceState(from === undefined ? { index: 0 } : { index: 1, from }, '', '#/insights');
+  openPlace();
+};
+
 const columns = () => screen.queryAllByTestId('pace-column');
 
 describe('PaceInsights', () => {
+  afterEach(() => {
+    openedFrom(undefined);
+    tapHaptic.mockClear();
+  });
+
+  it('is titled Pace check', () => {
+    show(benchmark, '2026-12-11');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pace check');
+  });
+
   it.each([
     [[6, 6, 6], 'On target'],
     [[4, 4, 6], 'Running fast'],
@@ -62,12 +85,46 @@ describe('PaceInsights', () => {
     expect(screen.queryByText(/^Since /)).toBeNull();
   });
 
-  it('the page says when the window started', () => {
+  it('the start of the window is under the status, in the same panel', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [6, 6, 6]);
     const check = paceCheck(plan, today);
     if (!check) throw new Error('expected a pace check');
     show(plan, today);
-    expect(screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`)).toBeTruthy();
+    const status = screen.getByRole('status');
+    const since = screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`);
+    expect(status.nextElementSibling).toBe(since);
+    expect(panelOf(status)).not.toBeNull();
+  });
+
+  it('a tap on the other kind of session gives a haptic, one on the same kind none', () => {
+    show(benchmark, '2026-12-11');
+    const sessions = within(screen.getByRole('group', { name: 'Sessions' }));
+    expect(sessions.getAllByRole('button').map((b) => b.textContent)).toEqual(['Speed', 'Long']);
+    fireEvent.click(sessions.getByRole('button', { name: 'Speed' }));
+    expect(tapHaptic).not.toHaveBeenCalled();
+    fireEvent.click(sessions.getByRole('button', { name: 'Long' }));
+    expect(tapHaptic).toHaveBeenCalledTimes(1);
+  });
+
+  it('a kind without sessions says so in its panel', () => {
+    show(benchmark, '2026-12-11');
+    expect(panelOf(screen.getByText('None logged yet.'))).not.toBeNull();
+  });
+
+  it('the chart and the sessions without rep paces share a panel', () => {
+    const [paced, unpaced] = countedRuns(benchmark, 'speed');
+    if (!paced || !unpaced) throw new Error('expected two counted speed runs');
+    const plan = logSession(
+      logTreadmill(benchmark, paced, atPlanned(paced)),
+      { sessionId: unpaced.id, date: unpaced.date, status: 'done', where: 'outdoors', effort: 6 },
+      unpaced.date,
+    );
+    show(plan, unpaced.date);
+    const list = screen.getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    const panel = panelOf(list);
+    expect(panel).not.toBeNull();
+    expect(panelOf(columns()[0] as HTMLElement)).toBe(panel);
   });
 
   it('Speed and Long tabs list their sessions', () => {
@@ -147,7 +204,8 @@ describe('PaceInsights', () => {
     );
     show(plan, run.date);
     expect(columns()).toHaveLength(0);
-    const item = screen.getByText(/no rep paces recorded/);
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toContain('no rep paces recorded');
     expect(item.textContent).toContain(formatDate(run.date, 'short'));
     expect(item.textContent).toContain(run.name);
   });
@@ -176,9 +234,18 @@ describe('PaceInsights', () => {
     expect(screen.queryByRole('button', { name: 'Speed' })).toBeNull();
   });
 
-  it('links Back to Today', () => {
+  it('opened from Plan, Back returns to Plan', () => {
+    openedFrom('#/plan?date=2026-12-11');
     show(benchmark, '2026-12-11');
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Back to Plan' }).getAttribute('href')).toBe(
+      '#/plan?date=2026-12-11',
+    );
+  });
+
+  it('with nothing before it, Back goes to Today', () => {
+    openedFrom(undefined);
+    show(benchmark, '2026-12-11');
+    expect(screen.getByRole('link', { name: 'Back to Today' }).getAttribute('href')).toBe(
       toHash({ name: 'today' }, '2026-12-11'),
     );
   });

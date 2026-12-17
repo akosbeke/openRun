@@ -55,6 +55,7 @@ import { defaultDate, findSession, localToday } from './lib/dates';
 import { collectExport, hasOtherData } from './lib/export/collect';
 import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
+import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
@@ -425,6 +426,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
   // are still recorded for Progress, without logging them in the plan
   const {
+    treadmill,
     pendingTreadmill,
     importFailedAt,
     active: importing,
@@ -713,7 +715,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // not shown
   const viewed = (
     id: string,
-  ): { plan: Plan; title: string; outcome?: ArchivedPlan['outcome']; end?: IsoDate } | string => {
+  ):
+    | (Pick<ArchivedPlan, 'plan' | 'end' | 'raceResult'> & {
+        title: string;
+        outcome?: ArchivedPlan['outcome'];
+        archivedOn?: IsoDate;
+      })
+    | string => {
     if (id === NEXT) {
       const next = loadedPlan.next?.plan;
       return next
@@ -728,12 +736,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       plan: entry.plan,
       title: planName(entry.plan.request, unit),
       outcome: entry.outcome,
+      archivedOn: localToday(new Date(entry.archivedAt)),
       ...(entry.end !== undefined && { end: entry.end }),
+      ...(entry.raceResult && { raceResult: entry.raceResult }),
     };
   };
   const viewId = viewedId(route);
   const viewedPlan = viewId === undefined ? undefined : viewed(viewId);
   const view = typeof viewedPlan === 'string' ? undefined : viewedPlan;
+  // A run after the day a plan was archived belongs to the plan after it, whose ids can be the same
+  const waitingIn = ({ plan: shown, archivedOn }: { plan: Plan; archivedOn?: IsoDate }) =>
+    waitingTreadmill(
+      shown,
+      treadmill.filter((t) => archivedOn === undefined || t.date <= archivedOn),
+    ).map((t) => t.sessionId);
   const notViewed = typeof viewedPlan === 'string' && (
     <div className="workout">
       <p className="body">{viewedPlan}</p>
@@ -801,6 +817,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onNewPlan={newPlan}
             onUndo={undo}
             pendingIds={pendingIds}
+            goalResult={goalResult}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
@@ -817,8 +834,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             readOnly={{
               title: view.title,
               id: viewId,
+              pendingIds: waitingIn(view),
               ...(view.outcome && { outcome: view.outcome }),
               ...(view.end !== undefined && { end: view.end }),
+              ...(view.archivedOn !== undefined && { archivedOn: view.archivedOn }),
+              ...(view.raceResult && { goalResult: view.raceResult }),
             }}
           />
         )}

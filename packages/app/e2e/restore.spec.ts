@@ -109,7 +109,7 @@ test.describe('restore', () => {
     await restore(page);
 
     await page.goto('/#/plan');
-    await expect(page.getByRole('heading', { level: 1, name: /Spring 10K/ })).toBeVisible();
+    await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
     const past = page.getByRole('region', { name: 'Past plans' }).getByRole('link');
     await expect(past).toHaveCount(1);
     await expect(past).toContainText('Base plan');

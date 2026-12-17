@@ -1,0 +1,364 @@
+/* The panels stand 16 from the edge, as on Today */
+.shell:has(> .plan) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.plan,
+.plan-weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* The overview: figures, the volume of the weeks, and the fitness row */
+
+.panel > .figures .figure-label {
+  color: var(--ink-2);
+}
+
+.panel > .figures + .chart {
+  margin-top: 18px;
+}
+
+.chart + .row {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.fitness-source {
+  display: block;
+}
+
+/* A column per week. A bar leaves 2 free on each side, so the first and last reach the edges */
+.chart {
+  display: grid;
+  margin: 0 -2px;
+}
+
+.chart-week {
+  display: flex;
+  grid-row: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 2px;
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chart-week:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+.chart-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: var(--inset);
+  border-radius: 6px;
+}
+
+.chart-week[aria-current='true'] .chart-bar {
+  outline: 2px solid var(--ink);
+}
+
+.chart-done {
+  background: var(--ink);
+}
+
+/* A number can be wider than its week when the weeks beside it have none */
+.chart-number {
+  display: flex;
+  justify-content: center;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-week[aria-current='true'] .chart-number {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Over the last bar: above its number, and as high as the bar is */
+.chart-flag {
+  display: flex;
+  grid-row: 1;
+  grid-column: -2;
+  align-self: end;
+  justify-content: center;
+  margin-bottom: 26px;
+  pointer-events: none;
+}
+
+.chart-phase {
+  position: relative;
+  grid-row: 2;
+  padding: 2px 0 0 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* The weeks: a panel each, the ones that are over behind a button */
+
+.plan-earlier {
+  gap: var(--space-2);
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.plan-earlier .icon {
+  color: var(--ink-2);
+  rotate: 90deg;
+}
+
+.plan-earlier[aria-expanded='true'] .icon {
+  rotate: -90deg;
+}
+
+.plan-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
+.plan-week-title {
+  scroll-margin-top: calc(26px + env(safe-area-inset-top));
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+}
+
+.plan-week-sub {
+  margin-bottom: var(--space-2);
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.plan-week-volume {
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* A filled last day stands as far from the bottom of the panel as from its sides */
+.plan-week-days {
+  margin-bottom: -10px;
+}
+
+.plan-week-days > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.plan-week-days > li:has(> .plan-day-today),
+.plan-week-days > li:has(> .plan-day-today) + li {
+  border-top-color: transparent;
+}
+
+.plan-day {
+  display: grid;
+  grid-template-columns: 40px 40px minmax(0, 1fr) auto 18px;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+  text-decoration: none;
+}
+
+.plan-day-today {
+  margin: 0 -10px;
+  padding: 6px 10px;
+  background: var(--inset);
+  border-radius: 16px;
+}
+
+.plan-day-weekday {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.plan-day-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+
+.plan-day-name,
+.plan-day-rest {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.plan-day-rest {
+  grid-column: 3 / 5;
+  color: var(--ink-2);
+}
+
+.plan-day-note {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.plan-day-size {
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.plan-day-mark {
+  color: var(--ink-2);
+}
+
+.plan-day-mark .icon {
+  stroke-width: 2;
+}
+
+.plan-day-done {
+  color: var(--effort-2);
+}
+
+.plan-day-done .icon {
+  stroke-width: 2.4;
+}
+
+.on-fill > .plan-day-done {
+  color: inherit;
+}
+
+.plan-day-today .plan-day-weekday {
+  font-weight: 700;
+}
+
+.plan-day-today .plan-day-name {
+  font-weight: 650;
+}
+
+/* Your plans, the history and the details */
+
+.plan-group + .plan-group,
+.plan-group + .row {
+  border-top: 1px solid var(--line);
+}
+
+.plan-group + .plan-group {
+  padding-top: var(--space-3);
+}
+
+.plan-group-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.plan-text {
+  padding: var(--space-1) 0;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: break-word;
+}
+
+.plan-text + .plan-group-title {
+  margin-top: var(--space-2);
+}
+
+.plan-buttons {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-3);
+}
+
+.plan-table {
+  width: 100%;
+  margin-bottom: -14px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.plan-table tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.plan-table :is(th, td) {
+  height: 52px;
+  padding: 0;
+}
+
+.plan-table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.plan-table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-2);
+}
+
+/* The pace check */
+
+.pace-status {
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.pace-note {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.pace-status + .pace-note {
+  margin-top: 3px;
+}
+
+/* Scrolls sideways when the sessions don't fit, up to the edges of its panel */
+.pace-chart {
+  margin: var(--space-2) -18px 0;
+  padding: 0 18px;
+  overflow-x: auto;
+}
+
+.pace-chart svg {
+  display: block;
+}
+
+.pace-chart-band {
+  fill: var(--line);
+}
+
+.pace-chart-text {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink-2);
+}
+
+.pace-chart + .rows {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}

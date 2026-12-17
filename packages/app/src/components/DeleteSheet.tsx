@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { Line } from './RestoreSheet';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 const TITLE = 'Delete my data';
 
@@ -27,49 +28,49 @@ export const DeleteSheet: FC<{
 }) => {
   const busy = deleting || exporting;
   return (
-    <Sheet title={TITLE} onClose={busy ? undefined : onCancel}>
-      <div className="race-time">
-        <div className="adjust-head">
-          <h2 className="adjust-title">{TITLE}</h2>
-        </div>
-        <dl className="restore-list">
-          <Line
-            label={native ? 'Deleted from this iPhone' : 'Deleted from this browser'}
-            lines={['Your plans, runs, fitness history and settings']}
-          />
-          {native && (
-            <Line label="Removed from your Watch" lines={['The workouts openRun scheduled']} />
-          )}
-          <Line
-            label="Not deleted"
-            lines={[
-              native
-                ? 'Runs in Apple Health, files you exported and iPhone backups'
-                : 'Files you exported',
-            ]}
-          />
-        </dl>
-        <p className="preview-note">This can&apos;t be undone.</p>
-        <div role="status">
-          {failed && (
-            <p className="preview-note">Couldn&apos;t delete your data. Nothing was changed.</p>
-          )}
-          {exportNote && <p className="preview-note">{exportNote}</p>}
-        </div>
-        {canExport && (
-          <button type="button" className="preview-cancel" disabled={busy} onClick={onExport}>
-            {exporting ? 'Preparing…' : 'Export everything'}
-          </button>
-        )}
-        <div className="preview-actions">
-          <button type="button" className="preview-apply" disabled={busy} onClick={onDelete}>
+    <SheetForm
+      title={TITLE}
+      onClose={busy ? undefined : onCancel}
+      actions={
+        <>
+          <Button disabled={busy} onClick={onDelete}>
             {deleting ? 'Deleting…' : 'Delete everything'}
-          </button>
-          <button type="button" className="preview-cancel" disabled={busy} onClick={onCancel}>
+          </Button>
+          <Button kind="quiet" disabled={busy} onClick={onCancel}>
             Cancel
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <dl className="restore-list">
+        <Line
+          label={native ? 'Deleted from this iPhone' : 'Deleted from this browser'}
+          lines={['Your plans, runs, fitness history and settings']}
+        />
+        {native && (
+          <Line label="Removed from your Watch" lines={['The workouts openRun scheduled']} />
+        )}
+        <Line
+          label="Not deleted"
+          lines={[
+            native
+              ? 'Runs in Apple Health, files you exported and iPhone backups'
+              : 'Files you exported',
+          ]}
+        />
+      </dl>
+      <p className="setup-hint">This can&apos;t be undone.</p>
+      <div role="status">
+        {failed && (
+          <p className="sheet-message">Couldn&apos;t delete your data. Nothing was changed.</p>
+        )}
+        {exportNote && <p className="sheet-message">{exportNote}</p>}
       </div>
-    </Sheet>
+      {canExport && (
+        <Button kind="quiet" disabled={busy} onClick={onExport}>
+          {exporting ? 'Preparing…' : 'Export everything'}
+        </Button>
+      )}
+    </SheetForm>
   );
 };

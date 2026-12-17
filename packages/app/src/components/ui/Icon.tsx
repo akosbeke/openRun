@@ -14,7 +14,12 @@ export type IconName =
   | 'flag'
   | 'rest'
   | 'feel'
-  | 'sliders';
+  | 'sliders'
+  | 'away'
+  | 'heart'
+  | 'swap'
+  | 'bars'
+  | 'target';
 
 const SHAPES: Record<IconName, ReactNode> = {
   today: (
@@ -66,6 +71,19 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
       <circle cx="15" cy="8" r="2" />
       <circle cx="9" cy="16" r="2" />
+    </>
+  ),
+  away: <path d="m4 13 16-8-5 15-3.5-5.5z" />,
+  heart: (
+    <path d="M12 19.5s-7.5-4.3-7.5-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7.5 2c0 5.2-7.5 9.5-7.5 9.5z" />
+  ),
+  swap: <path d="M5 9h13l-3-3M19 15H6l3 3" />,
+  bars: <path d="M5 20v-5M12 20V10M19 20V5" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="12" cy="12" r="0.5" />
     </>
   ),
 };

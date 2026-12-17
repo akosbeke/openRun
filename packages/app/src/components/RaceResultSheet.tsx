@@ -6,7 +6,8 @@ import type { DraftResult } from '../lib/setup/draft';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { ResultFields } from '../screens/setup/steps/FitnessStep';
-import { Sheet } from './Sheet';
+import { SheetForm } from './SheetForm';
+import { Button } from './ui/Button';
 
 const TITLE = 'Your race result';
 
@@ -34,39 +35,32 @@ export const RaceResultSheet: FC<{
   };
 
   return (
-    <Sheet title={TITLE} onClose={onClose}>
-      <div className="race-time">
-        <h2 className="adjust-title">{TITLE}</h2>
-        <div className="setup-fields">
-          <ResultFields
-            name="Result"
-            options={[{ label: formatRaceDistance(distanceM, unit), distanceM }]}
-            value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
-            onChange={(r) => {
-              setResult(r);
-              setError(undefined);
-            }}
-          />
-        </div>
-        {error !== undefined && (
-          <p role="alert" className="setup-hint">
-            {error}
-          </p>
-        )}
-        <div className="preview-actions">
-          <button
-            type="button"
-            className="preview-apply"
-            disabled={result === undefined}
-            onClick={submit}
-          >
+    <SheetForm
+      title={TITLE}
+      onClose={onClose}
+      error={error}
+      actions={
+        <>
+          <Button disabled={result === undefined} onClick={submit}>
             Save
-          </button>
-          <button type="button" className="preview-cancel" onClick={onClose}>
+          </Button>
+          <Button kind="quiet" onClick={onClose}>
             Cancel
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <div className="setup-fields">
+        <ResultFields
+          name="Result"
+          options={[{ label: formatRaceDistance(distanceM, unit), distanceM }]}
+          value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
+          onChange={(r) => {
+            setResult(r);
+            setError(undefined);
+          }}
+        />
       </div>
-    </Sheet>
+    </SheetForm>
   );
 };

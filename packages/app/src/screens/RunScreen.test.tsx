@@ -276,7 +276,7 @@ describe('RunScreen', () => {
     show(tempo, { onDelete });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     expect(onDelete).not.toHaveBeenCalled();
-    const sheet = screen.getByRole('dialog', { name: 'Delete run' });
+    const sheet = screen.getByRole('dialog', { name: 'Delete this run?' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Delete' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(confirm).not.toHaveBeenCalled();

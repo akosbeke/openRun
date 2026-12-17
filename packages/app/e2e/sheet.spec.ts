@@ -8,7 +8,7 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 }
 async function openSheet(page: Page, name: string) {
   await createRacePlan(page);
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Adjust' }).click();
+  await page.getByRole('button', { name: 'Adjust plan' }).click();
   await page.getByRole('dialog').getByRole('button', { name }).click();
   const sheet = page.getByRole('dialog', { name });
   await atRest(sheet);
@@ -54,7 +54,7 @@ test.describe('a sheet', () => {
     const { sheet, cdp } = await openSheet(page, 'Going away');
     await drag(page, cdp, await middle(sheet.getByRole('heading')), 200);
     await expect(sheet).toBeHidden();
-    await page.getByRole('button', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
     await expect(page.getByRole('dialog', { name: 'Adjust your plan' })).toBeVisible();
   });
 
@@ -112,6 +112,17 @@ test.describe('a sheet', () => {
     expect(ring).toBe('solid');
     await page.keyboard.press('Enter');
     await expect(sheet).toBeHidden();
+  });
+
+  test('has weekdays that are wide enough to tap on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 667 });
+    const { sheet } = await openSheet(page, 'Change running days');
+    const days = sheet.getByRole('group', { name: 'Days you can run' }).getByRole('button');
+    await expect(days).toHaveCount(7);
+    const widths = await days.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().width),
+    );
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(43.99);
   });
 
   test('keeps the page behind it still', async ({ page }) => {

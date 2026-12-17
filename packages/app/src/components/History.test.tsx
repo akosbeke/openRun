@@ -29,12 +29,11 @@ const row = (label: string) => {
 describe('History', () => {
   it('lists changes newest first with their applied date', () => {
     show();
-    expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
-    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    const items = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringContaining('Move Long run to Sunday10 Dec'),
-      expect.stringContaining('Update race time: 10K in 48:308 Dec'),
-      expect.stringContaining('Move Easy run to Friday2 Dec'),
+      expect.stringContaining('Move Long run to Sunday 10 Dec'),
+      expect.stringContaining('Update race time: 10K in 48:30 8 Dec'),
+      expect.stringContaining('Move Easy run to Friday 2 Dec'),
     ]);
   });
 
