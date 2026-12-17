@@ -135,7 +135,7 @@ export const ChangePreview: FC<{
           </div>
         )}
         {outdated && (
-          <p role="alert" className="sheet-error">
+          <p role="alert" className="sheet-message">
             Your runs or your plan changed while this was open. Close it and make the change again.
           </p>
         )}

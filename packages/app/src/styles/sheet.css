@@ -146,7 +146,7 @@ html:has(.sheet-backdrop) {
   color: var(--ink-2);
 }
 
-.sheet-error {
+.sheet-message {
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;

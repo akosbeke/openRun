@@ -121,7 +121,7 @@ export const RestoreSheet: FC<{
       {summary.incomplete && (
         <p className="setup-hint">Some data was already missing when this file was saved.</p>
       )}
-      <div role="status">{exportNote && <p className="sheet-error">{exportNote}</p>}</div>
+      <div role="status">{exportNote && <p className="sheet-message">{exportNote}</p>}</div>
       {canExport && (
         <Button kind="quiet" disabled={busy} onClick={onExport}>
           {exporting ? 'Preparing…' : "Export what's here now"}

@@ -25,7 +25,7 @@ export const SheetForm = ({
       </header>
       {children}
       {error !== undefined && (
-        <p role="alert" className="sheet-error">
+        <p role="alert" className="sheet-message">
           {error}
         </p>
       )}

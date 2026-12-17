@@ -136,6 +136,7 @@ export const PlanScreen: FC<
   const next = chain.next?.plan;
   const shown = chainPart(plan, next) ?? plan;
   const end = chainEnd(plan, next);
+  const changeProps = { plan, today, pendingIds, propose, onClose: close };
   return (
     <div className="plan">
       <ScreenHeader
@@ -184,61 +185,13 @@ export const PlanScreen: FC<
           onGoal={() => setSheet('goal')}
         />
       )}
-      {sheet === 'away' && (
-        <AwaySheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
-      {sheet === 'ease' && (
-        <EaseSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
-      {sheet === 'tuneUp' && (
-        <TuneUpSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
-      {sheet === 'days' && (
-        <DaysSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
-      {sheet === 'style' && (
-        <StyleSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
+      {sheet === 'away' && <AwaySheet {...changeProps} />}
+      {sheet === 'ease' && <EaseSheet {...changeProps} />}
+      {sheet === 'tuneUp' && <TuneUpSheet {...changeProps} />}
+      {sheet === 'days' && <DaysSheet {...changeProps} />}
+      {sheet === 'style' && <StyleSheet {...changeProps} />}
       {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}
-      {sheet === 'raceTime' && (
-        <RaceTimeSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          onClose={close}
-        />
-      )}
+      {sheet === 'raceTime' && <RaceTimeSheet {...changeProps} />}
     </div>
   );
 };

@@ -68,6 +68,7 @@ function SessionDay({
   const { request, profile } = ctx.plan;
   const { name, size, note } = sessionRowText(session, request, unit);
   const state = sessionState(session, ctx);
+  const done = state === 'done';
   const word = STATE_WORDS[state];
   const said = SAID.includes(state) ? word : note;
   // As on Today, strength and a skipped run have no colour
@@ -94,15 +95,9 @@ function SessionDay({
         {said !== undefined && <span className="plan-day-note">{capitalized(said)}</span>}
       </span>
       <span className="plan-day-size">{size}</span>
-      {state === 'done' ? (
-        <span className="plan-day-mark plan-day-done">
-          <Icon name="check" size={18} />
-        </span>
-      ) : (
-        <span className="plan-day-mark">
-          <Icon name="chevron" size={18} />
-        </span>
-      )}
+      <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
+        <Icon name={done ? 'check' : 'chevron'} size={18} />
+      </span>
     </a>
   );
 }

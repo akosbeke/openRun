@@ -62,9 +62,9 @@ export const DeleteSheet: FC<{
       <p className="setup-hint">This can&apos;t be undone.</p>
       <div role="status">
         {failed && (
-          <p className="sheet-error">Couldn&apos;t delete your data. Nothing was changed.</p>
+          <p className="sheet-message">Couldn&apos;t delete your data. Nothing was changed.</p>
         )}
-        {exportNote && <p className="sheet-error">{exportNote}</p>}
+        {exportNote && <p className="sheet-message">{exportNote}</p>}
       </div>
       {canExport && (
         <Button kind="quiet" disabled={busy} onClick={onExport}>

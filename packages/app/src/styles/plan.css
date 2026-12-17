@@ -4,7 +4,8 @@
   padding-left: 16px;
 }
 
-.plan {
+.plan,
+.plan-weeks {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -111,12 +112,6 @@
 }
 
 /* The weeks: a panel each, the ones that are over behind a button */
-
-.plan-weeks {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
 
 .plan-earlier {
   gap: var(--space-2);
