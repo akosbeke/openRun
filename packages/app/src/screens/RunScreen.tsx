@@ -239,11 +239,22 @@ export function RunScreen({
   );
 }
 
-export function RunRoute({
-  run,
-  ...rest
-}: Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & { run: RunSummary | undefined }) {
+type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & {
+  run: RunSummary | undefined;
+};
+
+export function RunRoute(props: RunRouteProps) {
+  // What the page showed when a delete began: the run and its log's effort are gone before the page
+  // changes
+  const [deleting, setDeleting] = useState<RunRouteProps>();
+  const { run, ...rest } = deleting ?? props;
   const track = useRunTrack(run);
+  const onDelete = async () => {
+    setDeleting(props);
+    const deleted = await props.onDelete();
+    if (!deleted) setDeleting(undefined);
+    return deleted;
+  };
   if (run === undefined) {
     return (
       <div className="activity">
@@ -254,5 +265,5 @@ export function RunRoute({
       </div>
     );
   }
-  return <RunScreen run={run} track={track} {...rest} />;
+  return <RunScreen {...rest} run={run} track={track} onDelete={onDelete} />;
 }

@@ -138,4 +138,37 @@ test.describe('Activity', () => {
     });
     await expectNoSidewaysScroll(page);
   });
+
+  test('deletes a run opened from Records', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page);
+    const heading = page.getByRole('heading', { level: 1 });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: 'Records' }).click();
+    await page.getByRole('link', { name: /^Longest run/ }).click();
+    await expect(heading).toHaveText('Tempo 2-1-1');
+    await expectStill(page);
+    // Every page title and text on the way back, as one may show for only a frame
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        if (document.body.textContent.includes('no longer here')) seen.add('gone');
+        seen.add(document.querySelector('h1')?.textContent ?? '');
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    await page.getByRole('button', { name: 'Delete run' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+    await expect(heading).toHaveText('Records');
+    await expect(page).toHaveURL(/#\/records/);
+    expect(
+      await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]),
+    ).toEqual(['Tempo 2-1-1', 'Records']);
+    await expectStill(page);
+    await page.goBack();
+    await expect(heading).toHaveText('Activity');
+    await expect(page.getByText('No runs yet.')).toBeVisible();
+  });
 });

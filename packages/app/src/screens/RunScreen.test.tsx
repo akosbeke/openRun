@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { hrSummary, logSession, summarize, timeInZones, unitSplits } from '@openrun/engine';
 import type { Plan, ResolvedZones, RunRecord, RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -56,6 +56,27 @@ const withoutHr = (run: RunRecord): RunRecord => ({
 });
 
 const region = (name: string) => screen.getByRole('region', { name });
+
+// A plan whose first run has a done log linked to the fixture run
+const linkedPlan = (): Plan => {
+  const { benchmark } = fixturePlans;
+  const session = benchmark.weeks
+    .flatMap((w) => w.sessions)
+    .find((s): s is RunSession => s.kind === 'run');
+  if (!session) throw new Error('expected a run');
+  return logSession(
+    benchmark,
+    {
+      sessionId: session.id,
+      date: session.date,
+      status: 'done',
+      where: 'outdoors',
+      effort: 8,
+      runId: tempo.id,
+    },
+    DATE,
+  );
+};
 
 describe('RunScreen', () => {
   it('shows name, date, place and the figures', () => {
@@ -272,27 +293,6 @@ describe('RunScreen', () => {
     expect(screen.queryByText('Effort')).toBeNull();
   });
 
-  // A plan whose first run has a done log linked to the fixture run
-  const linkedPlan = (): Plan => {
-    const { benchmark } = fixturePlans;
-    const session = benchmark.weeks
-      .flatMap((w) => w.sessions)
-      .find((s): s is RunSession => s.kind === 'run');
-    if (!session) throw new Error('expected a run');
-    return logSession(
-      benchmark,
-      {
-        sessionId: session.id,
-        date: session.date,
-        status: 'done',
-        where: 'outdoors',
-        effort: 8,
-        runId: tempo.id,
-      },
-      DATE,
-    );
-  };
-
   it('shows the effort of the log linked to the run over the run’s own', () => {
     show(tempo, { plan: linkedPlan() });
     expect(stat('Effort')).toBe('Effort 8 /10');
@@ -427,5 +427,58 @@ describe('RunScreen', () => {
     expect(within(region('Plan vs actual')).getAllByRole('row')[1]?.textContent).toBe(
       'Rep 18:038:03–8:28in range',
     );
+  });
+});
+
+describe('RunRoute', () => {
+  const run = { ...summarize(tempo), hasTrack: false };
+  const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+  const GONE = 'This run is no longer here.';
+
+  // onDelete ends with finish
+  const open = (plan?: Plan) => {
+    let finish: (deleted: boolean) => void = () => undefined;
+    const props = {
+      zones: ZONES,
+      date: DATE,
+      onDelete: () => new Promise<boolean>((resolve) => (finish = resolve)),
+    };
+    const { rerender } = render(<RunRoute run={run} {...props} {...(plan && { plan })} />);
+    return {
+      confirmDelete: () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      },
+      finish: (deleted: boolean) => act(async () => finish(deleted)),
+      runGoes: () => rerender(<RunRoute run={undefined} {...props} />),
+    };
+  };
+
+  it('keeps showing the run until the page has changed', async () => {
+    const { confirmDelete, finish, runGoes } = open(linkedPlan());
+    confirmDelete();
+    runGoes();
+    expect(title()).toBe('Tempo 2-1-1');
+    await finish(true);
+    expect(title()).toBe('Tempo 2-1-1');
+    // The log no longer points at the run, but its effort stays as well
+    expect(stat('Effort')).toBe('Effort 8 /10');
+    expect(screen.queryByText(GONE)).toBeNull();
+  });
+
+  it('says a run that goes away by itself is no longer here', () => {
+    const { runGoes } = open();
+    runGoes();
+    expect(screen.getByText(GONE).closest('.panel')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Activity' })).toBeTruthy();
+  });
+
+  it('says so too when the run goes away after a delete that failed', async () => {
+    const { confirmDelete, finish, runGoes } = open();
+    confirmDelete();
+    await finish(false);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    runGoes();
+    expect(screen.getByText(GONE)).toBeTruthy();
   });
 });

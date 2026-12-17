@@ -2540,6 +2540,43 @@ describe('App run screen', () => {
     expect(window.history.length).toBe(length);
   });
 
+  it.each([
+    ['Activity', '#/activity?date=2026-12-11'],
+    ['Records', '#/records?date=2026-12-11'],
+  ])('goes back to where a deleted run was opened: %s', async (name, from) => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+    act(() => goToHash(from));
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByRole('heading', { level: 1, name });
+    expect(window.location.hash).toBe(from);
+    expect(window.history.length).toBe(length);
+
+    act(() => window.history.back());
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+  });
+
+  it('stays on the page the runner went to while the run was deleted', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    act(() => goToHash('#/settings?date=2026-12-11'));
+    await waitFor(() => expect(storedSummaries()).toEqual([]));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(window.location.hash).toBe('#/settings?date=2026-12-11');
+  });
+
   it('keeps the chosen period after opening a run', async () => {
     storeFixture('benchmark');
     storeRun(record(true));
