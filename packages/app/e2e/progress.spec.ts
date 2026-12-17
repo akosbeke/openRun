@@ -91,7 +91,15 @@ test.describe('Progress', () => {
     await expect(page.getByRole('button', { name: 'Previous period' })).toHaveCount(0);
     await expect(stat('Distance')).toHaveText('Distance 23.0 km');
 
-    await page.getByRole('link', { name: 'Records', exact: true }).click();
+    const records = page.getByRole('link', { name: 'Records', exact: true });
+    await records.scrollIntoViewIfNeeded();
+    // The table under the link must not take the taps on its lower edge
+    const tappable = await records.evaluate((link) => {
+      const { left, bottom } = link.getBoundingClientRect();
+      return document.elementFromPoint(left + 20, bottom - 0.5) === link;
+    });
+    expect(tappable).toBe(true);
+    await records.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
     await expect(tabs).toBeHidden();
     await page.getByRole('link', { name: 'Back to Activity' }).click();

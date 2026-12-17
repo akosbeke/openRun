@@ -261,7 +261,9 @@
   font-weight: 650;
 }
 
+/* Its 44 px reach over what follows, so it lies on top */
 .panel-link {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
