@@ -27,6 +27,12 @@ const row = (label: string) => {
 };
 
 describe('History', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  afterEach(() => {
+    for (const call of focus.mock.calls) expect(call).toEqual([{ preventScroll: true }]);
+    focus.mockClear();
+  });
+
   it('lists changes newest first with their applied date', () => {
     show();
     const items = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
@@ -89,13 +95,32 @@ describe('History', () => {
     }
   });
 
-  it('moves the focus to the title of the page after Undo all', () => {
+  const showOnPlan = () =>
     render(
       <main>
         <h1>Plan</h1>
         <History history={history} onUndo={vi.fn()} />
       </main>,
     );
+
+  it('moves the focus to the title of the page after Undo on the newest change', () => {
+    showOnPlan();
+    const newest = within(row('Move Long run to Sunday'));
+    fireEvent.click(newest.getByRole('button', { name: 'Undo' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('closes the question of another change when the newest is undone', () => {
+    show();
+    const undo = (label: string) =>
+      fireEvent.click(within(row(label)).getByRole('button', { name: 'Undo' }));
+    undo('Update race time: 10K in 48:30');
+    undo('Move Long run to Sunday');
+    expect(screen.queryByText(/^This also undoes/)).toBeNull();
+  });
+
+  it('moves the focus to the title of the page after Undo all', () => {
+    showOnPlan();
     const oldest = within(row('Move Easy run to Friday'));
     fireEvent.click(oldest.getByRole('button', { name: 'Undo' }));
     fireEvent.click(oldest.getByRole('button', { name: 'Undo all' }));

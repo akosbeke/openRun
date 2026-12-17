@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FC } from 'react';
 import { localToday } from '../lib/dates';
 import { formatDate } from '../lib/format';
-import { focusTitle } from '../lib/pageFocus';
+import { focusOn, focusTitle } from '../lib/pageFocus';
 import type { HistoryEntry } from '../lib/planStore';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
@@ -21,7 +21,9 @@ function UndoQuestion({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const textId = useId();
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    if (ref.current) focusOn(ref.current);
+  }, []);
   return (
     <div ref={ref} role="group" aria-labelledby={textId} tabIndex={-1}>
       <p id={textId} className="plan-text">
@@ -44,6 +46,11 @@ export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string
 }) => {
   const [asking, setAsking] = useState<string>();
   const undoButton = useRef<HTMLElement>(null);
+  const undo = (id: string) => {
+    setAsking(undefined);
+    onUndo(id);
+    focusTitle();
+  };
   if (history.length === 0) return null;
   return (
     <Panel title="History" label="History">
@@ -58,7 +65,7 @@ export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string
                   kind="quiet"
                   onClick={(e) => {
                     if (i === 0) {
-                      onUndo(entry.id);
+                      undo(entry.id);
                       return;
                     }
                     undoButton.current = e.currentTarget;
@@ -72,14 +79,10 @@ export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string
             {asking === entry.id && (
               <UndoQuestion
                 later={i}
-                onUndo={() => {
-                  setAsking(undefined);
-                  onUndo(entry.id);
-                  focusTitle();
-                }}
+                onUndo={() => undo(entry.id)}
                 onKeep={() => {
                   setAsking(undefined);
-                  undoButton.current?.focus();
+                  if (undoButton.current) focusOn(undoButton.current);
                 }}
               />
             )}
