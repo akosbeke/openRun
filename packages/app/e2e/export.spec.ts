@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
 import { createRacePlan } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 test.describe('export', () => {
   test('Export everything downloads the plan as JSON', async ({ page }) => {

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, expectNoSidewaysScroll, isoDaysFromToday, runPanel } from './helpers';
+import { expect, test } from './test';
 
 const LONG_NAME = 'Frankfurt Mainova Half Marathon 2027';
 

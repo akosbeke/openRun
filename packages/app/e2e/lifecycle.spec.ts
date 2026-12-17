@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, expectToday } from './helpers';
+import { expect, test } from './test';
 
 // The day after the stored plan's race, as a Date at noon
 async function dayAfterRace(page: Page): Promise<{ raceDate: string; after: Date }> {

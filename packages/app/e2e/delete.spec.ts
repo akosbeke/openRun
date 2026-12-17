@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, expectStep, seedRun, storedData } from './helpers';
+import { expect, test } from './test';
 
 const DELETED = 'Your data is deleted from this browser.';
 const UNREADABLE = "Your saved plan couldn't be read, so let's set up a new one.";

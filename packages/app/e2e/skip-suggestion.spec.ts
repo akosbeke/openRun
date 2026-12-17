@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries } from './helpers';
+import { expect, test } from './test';
 
 type Run = { id: string; date: string };
 

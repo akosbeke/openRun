@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   chooseUnit,
@@ -7,6 +6,7 @@ import {
   historyEntries,
   pacedQualityRuns,
 } from './helpers';
+import { expect, test } from './test';
 
 const MILE_M = 1609.344;
 

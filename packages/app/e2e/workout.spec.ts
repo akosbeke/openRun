@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { createRacePlan, expectStill, pacedQualityRuns } from './helpers';
+import { expect, test } from './test';
 
 const NOTCH = 62;
 

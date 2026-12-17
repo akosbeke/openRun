@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, historyEntries, isoDaysFromToday } from './helpers';
+import { expect, test } from './test';
 
 test.describe('time off', () => {
   test('a break is previewed, applied and undone', async ({ page }) => {

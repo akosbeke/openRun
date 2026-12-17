@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import { createRacePlan, dragFinger, frames } from './helpers';
+import { expect, test } from './test';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
 

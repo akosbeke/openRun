@@ -713,7 +713,8 @@ filling the screen per step, and tabular numbers.
   overwritten.
 - **The loading screen** stands in `packages/app/index.html`, so it shows before the scripts load. It has
   its own copies, to change by hand:
-  - The drawing, with the paths of the light and the gap. No test compares it with the logo.
+  - The drawing. A test compares the track and the straight with the logo, but not the paths of the
+    light and the gap.
   - `bg` and `ink`. A test compares them with the tokens.
 - The launch screen has a copy of `bg` in `LaunchBackground.colorset`, and the icon script one of `ink`
   and `fill-4`. No test compares these with the tokens.

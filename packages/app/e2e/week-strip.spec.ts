@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { CDPSession, Page } from '@playwright/test';
 import { createRacePlan, dragFinger, scrollY } from './helpers';
+import { expect, skipSplash, test } from './test';
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -109,6 +109,7 @@ test.describe('the week on Today', () => {
         hasTouch: false,
         isMobile: false,
       });
+      await skipSplash(context);
       const page = await context.newPage();
       await createRacePlan(page);
       const box = await week(page).getByRole('button').first().boundingBox();

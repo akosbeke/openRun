@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { cont, createRacePlan, expectStep, expectStill, runPanel, scrollY, tab } from './helpers';
+import { expect, test } from './test';
 
 // Keeps the running animations of every page change, as "pseudo-element name duration"
 async function recordMoves(page: Page) {

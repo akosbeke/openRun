@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { checkRunRecord, generatePlan, logSession, summarize } from '@openrun/engine';
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectNoSidewaysScroll, expectStill, expectStep, frames } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 const TODAY = '2026-12-15';
 const RACE = 'Internationaler Spreewald-Marathon Lübben';

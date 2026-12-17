@@ -77,3 +77,30 @@ it.each([
   expect(svg).toBe(iconSvg({ track: ink, straight: ink, size: 200 }));
   expect(svg).toContain('width="200" height="200"');
 });
+
+it.each([
+  ['brand/logo.svg', {}],
+  ['public/favicon.svg', { background: '#141416', radius: 22.5, straightShift: 2 }],
+])('%s is the logo that the script draws', (path, options) => {
+  expect(readFileSync(appDir + path, 'utf8')).toBe(
+    iconSvg({ track: '#FFFFFF', straight: '#EC8350', ...options }),
+  );
+});
+
+it('has the same drawing in index.html as in the logo', () => {
+  const parse = (text: string) => new DOMParser().parseFromString(text, 'text/html');
+  const page = parse(readFileSync(`${appDir}index.html`, 'utf8'));
+  const logo = parse(iconSvg({ track: '#FFFFFF', straight: '#EC8350' }));
+  const shapes = (root: Document, selector: string) =>
+    [...root.querySelectorAll(selector)].map((el) =>
+      ['d', 'cx', 'cy', 'r', 'stroke-width'].map((name) => el.getAttribute(name)),
+    );
+  const drawing = shapes(logo, 'g > *');
+  expect(drawing).toHaveLength(4);
+  expect([
+    ...shapes(page, '#splash-logo [data-part="track"] > *'),
+    ...shapes(page, '#splash-logo [data-part="straight"]'),
+  ]).toEqual(drawing);
+  const place = (root: Document) => root.querySelector('svg > g')?.getAttribute('transform');
+  expect(place(page)).toBe(place(logo));
+});

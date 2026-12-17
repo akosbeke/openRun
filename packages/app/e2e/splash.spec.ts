@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { createRacePlan, isoDaysFromToday, runPanel } from './helpers';
+import { createRacePlan, frames, isoDaysFromToday, runPanel } from './helpers';
 
 const ENTRY = '**/src/main.tsx';
 const SLOW = 'This is taking longer than usual.';
@@ -201,7 +201,7 @@ test('a page told to skip the loading screen has none', async ({ page }) => {
 
 interface Seen {
   states: (string | undefined)[];
-  // The parts of #splash that moved, with the duration
+  // The parts of #splash that moved, with the duration, and 'lap' when a light that was held ends one
   moved: string[];
   transitions: number;
   // As #splash went: the fill of the straight and the title of the page
@@ -209,10 +209,11 @@ interface Seen {
   title: string | undefined;
 }
 
-// Records the loading screen of the next page loads. hold stops a part as it starts to move
+// Records the loading screen of the next page loads. hold stops a part as it starts to move, the
+// light in the middle of its first lap
 async function recordSplash(
   page: Page,
-  { inApp = false, hold }: { inApp?: boolean; hold?: 'solid' | 'block' } = {},
+  { inApp = false, hold }: { inApp?: boolean; hold?: 'light' | 'solid' | 'colour' | 'block' } = {},
 ) {
   await page.addInitScript(
     ([app, stop]) => {
@@ -220,6 +221,31 @@ async function recordSplash(
       Object.assign(window, { seen: record });
       if (app)
         Object.assign(window, { webkit: { messageHandlers: { splash: { postMessage() {} } } } });
+
+      // A held part may stay longer than the ending may take
+      const setTimer = window.setTimeout;
+      if (stop)
+        Object.assign(window, {
+          setTimeout: (run: TimerHandler, ms?: number, ...args: unknown[]) =>
+            ms === 4000 ? 0 : setTimer(run, ms, ...args),
+        });
+      if (stop === 'light') {
+        const lightOf = ({ target }: Event) =>
+          target instanceof SVGElement && target.dataset['part'] === stop ? target : undefined;
+        document.addEventListener('animationstart', (e) =>
+          lightOf(e)
+            ?.getAnimations()
+            .forEach((lap) => {
+              lap.pause();
+              lap.currentTime = 500;
+            }),
+        );
+        document.addEventListener(
+          'animationiteration',
+          (e) => lightOf(e) && record.moved.push('lap'),
+          { capture: true },
+        );
+      }
 
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
@@ -372,6 +398,84 @@ test('a page that opens under the loading screen does so at once', async ({ page
   expect(moved.at(-1)).toBe('splash 360');
   expect(moved.join()).not.toContain('block');
   expect(fill).toBe('');
+});
+
+test('a panel that goes while the straight fills leaves nothing to grow', async ({ page }) => {
+  await createRacePlan(page);
+  const workout = await runPanel(page).getAttribute('href');
+  if (!workout) throw new Error('The panel has no link');
+  await recordSplash(page, { inApp: true, hold: 'colour' });
+  await page.reload();
+  await expect.poll(async () => (await seen(page)).moved).toContain('colour 260');
+  await page.evaluate((hash) => (location.hash = hash), workout);
+  await expect(page.locator('.effort-hero')).toBeVisible();
+  await expect(runPanel(page)).toHaveCount(0);
+  await resume(part(page, 'colour'));
+
+  await expectOpen(page);
+  const { moved, fill } = await seen(page);
+  expect(fill).not.toBe('');
+  expect(moved.at(-1)).toBe('splash 360');
+  expect(moved.join()).not.toContain('block');
+});
+
+// Opens Today in a browser that loads the app only when the returned function is called
+async function openLate(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(ENTRY, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await expect(splash(page)).toHaveAttribute('data-state', 'laps');
+  return release;
+}
+
+test('an app that is ready in the middle of a lap lets it end before the final lap', async ({
+  page,
+}) => {
+  await createRacePlan(page);
+  await recordSplash(page, { hold: 'light' });
+  const loadApp = await openLate(page);
+  await page.evaluate(() => {
+    const api = window.openrunSplash;
+    if (!api) throw new Error('There is no loading screen');
+    const { ready } = api;
+    api.ready = () => {
+      document.documentElement.dataset['ready'] = '';
+      ready();
+    };
+  });
+  loadApp();
+  await expect(page.locator('html')).toHaveAttribute('data-ready', '');
+  await frames(page, 5);
+  expect((await seen(page)).moved).toEqual([]);
+  await resume(part(page, 'light'));
+
+  await expectOpen(page);
+  const { moved } = await seen(page);
+  expect(moved[0]).toBe('lap');
+  expect(moved.filter((name) => name === 'lap')).toHaveLength(1);
+  const steps = moved.filter((name) => /^(solid 600|colour 260|block 360)$/.test(name));
+  expect(steps).toEqual(['solid 600', 'colour 260', 'block 360']);
+});
+
+test('a tap on the logo does nothing until the app is ready', async ({ page }) => {
+  await createRacePlan(page);
+  await recordSplash(page);
+  const loadApp = await openLate(page);
+  await logo(page).click();
+  await frames(page);
+  await expect(splash(page)).toHaveAttribute('data-state', 'laps');
+  expect(await lightAnimations(page)).toEqual(LAPS);
+  expect((await seen(page)).moved).toEqual([]);
+  loadApp();
+
+  await expectOpen(page);
+  const { moved } = await seen(page);
+  expect(moved).toContain('solid 600');
+  expect(moved).toContain('block 360');
 });
 
 test('on a rest day nothing grows', async ({ page }) => {

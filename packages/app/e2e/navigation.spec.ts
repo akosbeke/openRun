@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 // A workout's Back is an icon that says where it goes

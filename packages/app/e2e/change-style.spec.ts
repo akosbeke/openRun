@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, historyEntries } from './helpers';
+import { expect, test } from './test';
 
 test.describe('change volume and difficulty', () => {
   test('a new difficulty is previewed, applied and undone', async ({ page }) => {

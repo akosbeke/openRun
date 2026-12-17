@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   chooseKind,
@@ -18,6 +17,7 @@ import {
   you,
 } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 const TRACK_POINTS = 2000;
 const TOO_MANY_RUNS = 200; // about 12 MB of tracks; the browser keeps 5 MB
