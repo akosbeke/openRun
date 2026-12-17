@@ -88,7 +88,7 @@ export function Zones({
   const errorAt = (at: ErrorPlace) =>
     error !== undefined &&
     place(error.at) === at && (
-      <p role="alert" className="zones-error">
+      <p role="alert" className="activity-error">
         {error.text}
       </p>
     );

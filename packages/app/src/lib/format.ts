@@ -164,7 +164,7 @@ export function formatDate(
 
 export type MeasurePart = { text: string; num: boolean };
 
-// A race name such as 5K counts as a number, a thousand 1,418 too
+// A race name such as 5K and a grouped number such as 1,418 count as numbers
 const NUMBER = /^[\d:.,–]+K?$/;
 
 // Splits a formatted value so numbers can be set in mono and units or qualifiers in text.

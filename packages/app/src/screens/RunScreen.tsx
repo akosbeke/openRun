@@ -119,7 +119,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
   return (
     <div>
       {failed && (
-        <p role="alert" className="activity-text">
+        <p role="alert" className="activity-error">
           {DELETE_FAILED}
         </p>
       )}

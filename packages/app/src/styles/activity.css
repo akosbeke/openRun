@@ -1,4 +1,4 @@
-/* The panels stand 16 from the edge, as on Plan */
+/* The panels stand as far from the edge as on Plan */
 .shell:has(> .activity) {
   padding-right: 16px;
   padding-left: 16px;
@@ -17,7 +17,19 @@
   line-height: 22px;
 }
 
-.activity-text + .button {
+.activity-error {
+  margin-top: var(--space-4);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.activity-error:first-child {
+  margin-top: 0;
+}
+
+.activity-text + .button,
+.activity-error + .button {
   margin-top: 14px;
 }
 
@@ -263,7 +275,8 @@
   color: var(--ink);
 }
 
-/* The chart is as wide as its panel; its text is 13 in a viewBox about as wide as a phone's panel */
+/* The chart is as wide as its panel. Its viewBox is about as wide as a phone's panel, so its text
+   keeps about its size */
 
 .fitness-chart {
   display: block;
@@ -319,7 +332,7 @@
   color: var(--ink-2);
 }
 
-/* "Rep 12", a pace and its range per mile, and "in range" just fit at 375 px */
+/* "Rep 12", a pace and its range per mile, and "in range" just fit on a small phone */
 .activity .table.table-dense * + :is(th, td) {
   padding-left: var(--space-2);
 }
@@ -442,21 +455,14 @@
   border-radius: 14px;
 }
 
-.zones-error {
-  margin-top: var(--space-4);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
-.setup-fields > .zones-error {
+.setup-fields > .activity-error {
   margin-top: -8px;
 }
 
-.table + .zones-error {
+.table + .activity-error {
   margin-top: 28px;
 }
 
-.activity-note + .zones-error {
+.activity-note + .activity-error {
   margin-top: var(--space-2);
 }

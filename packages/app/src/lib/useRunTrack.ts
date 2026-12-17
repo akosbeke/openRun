@@ -8,7 +8,6 @@ export type TrackState =
 
 const NO_TRACK: TrackState = { kind: 'ready', track: [] };
 
-// Keyed by run id, so a result read for another run is never shown
 type Loaded = { id: string; state: TrackState };
 
 // A track that was read, shown until it is read again, so Back to a run opens it at its full height
