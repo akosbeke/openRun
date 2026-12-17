@@ -320,6 +320,51 @@ test.describe('New plan over an existing plan', () => {
     await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
 
+  test('a double tap on Create plan leaves the question open and the old plan in place', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await createRacePlan(page);
+    await page.goto('/#/plan');
+    await page.getByRole('button', { name: 'New plan' }).click();
+    await page.getByRole('button', { name: /^Build a base/ }).click();
+    await cont(page);
+    await page.getByRole('button', { name: /^12 weeks/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await expectStep(page, 'preview');
+    const planId = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('openrun.plan') ?? '{}').currentId);
+    const before = await planId();
+
+    const create = await page.getByRole('button', { name: 'Create plan' }).boundingBox();
+    if (!create) throw new Error('Create plan is not on screen');
+    const at = [create.x + create.width * 0.35, create.y + create.height / 2] as const;
+    await page.mouse.click(...at);
+    await page.waitForTimeout(200);
+    // The second click of a double one; click() with a count of 2 would send both
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    // The plan would be replaced, and Today opened, a moment later
+    await frames(page, 10);
+
+    const confirm = page
+      .getByRole('dialog', { name: 'Start a new plan?' })
+      .getByRole('button', { name: 'Start new plan' });
+    await expect(confirm).toBeVisible();
+    // The second tap was on this button
+    expect(
+      await confirm.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), at),
+    ).toBe(true);
+    await expectStep(page, 'preview');
+    expect(await planId()).toBe(before);
+  });
+
   for (const transitions of [true, false]) {
     test(`a double tap on Continue or Back goes one step, ${transitions ? 'with' : 'without'} view transitions`, async ({
       page,

@@ -24,6 +24,7 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
 import { raceSession, weekOn } from '../lib/dates';
 import { formatDate } from '../lib/format';
+import { onFirstClick } from '../lib/navigation';
 import type { HistoryEntry, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
@@ -147,7 +148,11 @@ export const PlanScreen: FC<
         title="Plan"
         sub={headerLine(plan, today, unit)}
         action={
-          <IconButton icon="sliders" label="Adjust plan" onClick={() => setSheet('adjust')} />
+          <IconButton
+            icon="sliders"
+            label="Adjust plan"
+            onClick={onFirstClick(() => setSheet('adjust'))}
+          />
         }
       />
       <PlanOverview

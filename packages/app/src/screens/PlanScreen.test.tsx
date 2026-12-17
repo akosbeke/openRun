@@ -260,6 +260,15 @@ describe('PlanScreen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it("opens nothing on the second click of a double one, which was for setup's Close", () => {
+    show(benchmark, '2026-12-11');
+    const adjust = screen.getByRole('button', { name: 'Adjust plan' });
+    fireEvent.click(adjust, { detail: 2 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(adjust, { detail: 1 });
+    expect(screen.getByRole('dialog', { name: 'Adjust your plan' })).toBeTruthy();
+  });
+
   it('opens the Change running days sheet from Adjust', () => {
     show(benchmark, '2026-12-11');
     fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
