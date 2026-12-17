@@ -92,8 +92,10 @@ export async function expectFiguresFit(panel: Locator) {
 
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
+// Until the next step is in place, as both have a Continue
 export async function cont(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
+  await expectStill(page);
 }
 
 export async function expectStep(page: Page, step: string) {

@@ -1649,8 +1649,11 @@ describe('App', () => {
     render(<App />);
     const create = await screen.findByRole('button', { name: 'Create plan' });
     vi.setSystemTime(new Date('2026-12-22T00:10:00'));
+    const { length } = history;
     fireEvent.click(create);
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/setup\/start/));
+    // As any redirect: at once, and not a page to go back from
+    expect(history.length).toBe(length);
     expect(await screen.findByRole('heading', { name: 'When do you start?' })).toBeTruthy();
     expect((storedChain() as StoredChain & { lined?: unknown }).lined).toBeUndefined();
   });

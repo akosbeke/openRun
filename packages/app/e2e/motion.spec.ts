@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStill, runPanel, scrollY, tab } from './helpers';
+import { cont, createRacePlan, expectStep, expectStill, runPanel, scrollY, tab } from './helpers';
 
 // Keeps the running animations of every page change, as "pseudo-element name duration"
 async function recordMoves(page: Page) {
@@ -68,6 +68,17 @@ test.describe('page changes', () => {
     expect(closed).toContainEqual(
       expect.stringMatching(/^::view-transition-group\(session-panel\) .* 320$/),
     );
+  });
+
+  test('setup steps slide in, and Back slides them out', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Train for a race/ }).click();
+    await recordMoves(page);
+    await cont(page);
+    expect(await nextMove(page, 1)).toContain('::view-transition-new(root) page-from-right 280');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    expect(await nextMove(page, 2)).toContain('::view-transition-old(root) page-to-right 280');
+    await expectStep(page, 'kind');
   });
 
   test('a tab change fades, and the tab bar stays where it is', async ({ page }) => {

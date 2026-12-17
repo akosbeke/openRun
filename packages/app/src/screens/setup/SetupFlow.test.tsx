@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, vi } from 'vitest';
+import { pushHash } from '../../lib/navigation';
 import { stepsFor } from '../../lib/setup/steps';
 import { continueButton, renderStep } from '../../test/setupFlow';
 
@@ -63,6 +64,26 @@ describe('SetupFlow', () => {
     renderStep('race', { kind: 'race' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(window.location.hash).toBe('#/setup/kind');
+  });
+
+  it('goes back to the step before it when another step opened this one', () => {
+    act(() => pushHash('#/setup/preview'));
+    act(() => pushHash('#/setup/race'));
+    const { length } = history;
+    renderStep('race', { kind: 'race' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.location.hash).toBe('#/setup/kind');
+    expect(history.length).toBe(length);
+  });
+
+  it('goes back in the history to the step that opened this one', async () => {
+    act(() => pushHash('#/setup/kind'));
+    act(() => pushHash('#/setup/race'));
+    const { length } = history;
+    renderStep('race', { kind: 'race' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    expect(history.length).toBe(length);
   });
 
   it('heads a step with a word as it is written, the title and the reason', () => {

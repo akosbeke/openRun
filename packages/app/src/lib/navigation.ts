@@ -119,10 +119,12 @@ const nextEntry = (): Entry => ({ index: here.index + 1, from: here.hash || '#/'
 
 const stamp = (entry: Entry) => window.history.replaceState(entry, '');
 
-// A change by the app between two screens. Setup is left at once, as the plan it made has replaced
-// its answers by then
-const isAnimated = (nav: NavKind, from: Route, to: Route): boolean =>
-  from.name !== to.name && from.name !== 'setup' && (nav !== 'replace' || goingBack);
+// A change by the app between two screens or two setup steps. Setup is left at once, as the plan it
+// made has replaced its answers by then
+function isAnimated(nav: NavKind, from: Route, to: Route): boolean {
+  const moves = from.name === 'setup' ? to.name === 'setup' : from.name !== to.name;
+  return moves && (nav !== 'replace' || goingBack);
+}
 
 // Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
 // which the system has animated already
@@ -185,12 +187,14 @@ export function goToHash(hash: string) {
   else pushHash(hash);
 }
 
-// Goes to the page this one was opened from, or to parent with nothing before it. The browser goes
-// back later, and the old page stays a moment longer, so a double click would go back twice
-export function goBack(parent: string) {
+// Goes to the page this one was opened from, or to parent with nothing before it. only: to parent,
+// whatever opened this page. The browser goes back later, and the old page stays a moment longer, so
+// a double click would go back twice
+export function goBack(parent: string, { only = false }: { only?: boolean } = {}) {
   if (goingBack || isChangingPage()) return;
   goingBack = true;
-  if (cameFromHash() === undefined) replaceHash(parent);
+  const from = cameFromHash();
+  if (from === undefined || (only && from !== parent)) replaceHash(parent);
   else window.history.back();
 }
 

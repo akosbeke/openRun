@@ -626,7 +626,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       // Midnight passed with the preview open. Setup resumes the kept draft without the start that
       // has come, so the runner picks it again
       setSetupKey((k) => k + 1);
-      go({ name: 'setup', step: 'start' }, date);
+      go({ name: 'setup', step: 'start' }, date, { replace: true });
       return false;
     }
     store(chain);

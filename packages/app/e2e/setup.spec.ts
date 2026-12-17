@@ -7,6 +7,7 @@ import {
   createRacePlan,
   expectNoSidewaysScroll,
   expectStep,
+  expectStill,
   expectToday,
   fitness,
   isoDaysFromToday,
@@ -146,6 +147,8 @@ test.describe('navigation', () => {
     await raceStep(page);
     await expectStep(page, 'you');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectStep(page, 'race');
+    await expectStill(page);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expectStep(page, 'kind');
     await page.getByRole('button', { name: /^Start running/ }).click();
@@ -284,6 +287,30 @@ test.describe('New plan over an existing plan', () => {
     await expectToday(page);
     await page.goto('/#/plan');
     await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
+  });
+
+  test('a double tap on Continue goes one step', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('/#/plan');
+    await page.getByRole('button', { name: 'New plan' }).click();
+    await expectStep(page, 'kind');
+    await expectStill(page);
+    const continueTwice = async () => {
+      await page.getByRole('button', { name: 'Continue' }).dblclick();
+      await expectStill(page);
+    };
+    await continueTwice();
+    await expect(page.getByRole('heading', { level: 1, name: 'Which race?' })).toBeVisible();
+    await expectStep(page, 'race');
+
+    await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
+    await continueTwice();
+    // Answered by the old plan, so its own Continue would take the second tap
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'How do you run now?' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await expectStep(page, 'you');
   });
 
   test('Close from the run/walk step returns to the plan with the old plan intact', async ({

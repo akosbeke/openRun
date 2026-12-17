@@ -3,7 +3,7 @@ import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Notice';
 import { formatDate } from '../../lib/format';
-import { pushHash } from '../../lib/navigation';
+import { goBack, pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -131,7 +131,7 @@ export const SetupFlow: FC<{
   const next = nextStep(draft, step);
   const hasPlan = draft.mode !== 'first';
   let back: (() => void) | undefined;
-  if (prev !== undefined) back = () => pushHash(setupHash(prev));
+  if (prev !== undefined) back = () => goBack(setupHash(prev), { only: true });
   else if (hasPlan) back = () => pushHash('#/plan');
   const close = hasPlan
     ? () => {
