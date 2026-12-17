@@ -8,12 +8,12 @@ import { parseHash } from '../lib/route';
 export function BackLink({
   href,
   label,
-  className = 'workout-back',
+  className,
   children,
 }: {
   href: string;
   label: string;
-  className?: string;
+  className: string;
   children?: ReactNode;
 }) {
   const from = cameFromHash();

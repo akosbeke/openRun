@@ -5,7 +5,7 @@ import type { Exporter } from '../lib/export/useSheetExport';
 import type { useWipe } from '../lib/wipe/useWipe';
 import { DeleteSheet } from './DeleteSheet';
 import { useReturnFocus } from './RestoreRow';
-import { Chevron } from './SettingsRow';
+import { Row } from './ui/Row';
 
 type Wipe = ReturnType<typeof useWipe>;
 
@@ -36,16 +36,12 @@ export function DeleteRow({
   const button = useReturnFocus(open);
   return (
     <>
-      <button
+      <Row
         ref={button}
-        type="button"
-        className="settings-row"
+        title="Delete my data"
         disabled={disabled || wipe.phase === 'deleting'}
         onClick={wipe.open}
-      >
-        <span className="settings-title">Delete my data</span>
-        <Chevron />
-      </button>
+      />
       {open && <DeletePreview wipe={wipe} exporter={exporter} />}
     </>
   );

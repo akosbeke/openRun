@@ -1,10 +1,6 @@
 import type { FC, ReactNode } from 'react';
-
-const Icon: FC<{ path: string }> = ({ path }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d={path} stroke="currentColor" strokeWidth="1.75" />
-  </svg>
-);
+import { IconButton } from '../../components/ui/Button';
+import { onFirstClick } from '../../lib/navigation';
 
 export type FrameProps = {
   eyebrow: string;
@@ -29,13 +25,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
 }) => (
   <div className="setup">
     <div className="setup-bar">
-      {onBack ? (
-        <button type="button" className="setup-icon" aria-label="Back" onClick={onBack}>
-          <Icon path="M15 5l-7 7 7 7" />
-        </button>
-      ) : (
-        <span className="setup-icon" />
-      )}
+      {onBack && <IconButton icon="back" label="Back" onClick={onFirstClick(onBack)} />}
       <div
         className="setup-progress"
         role="progressbar"
@@ -46,17 +36,11 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
       >
         <div style={{ width: `${(position / total) * 100}%` }} />
       </div>
-      {onClose ? (
-        <button type="button" className="setup-icon" aria-label="Close" onClick={onClose}>
-          <Icon path="M6 6l12 12M18 6L6 18" />
-        </button>
-      ) : (
-        <span className="setup-icon" />
-      )}
+      {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
     </div>
     <div className="setup-head">
       <p className="setup-eyebrow">{eyebrow}</p>
-      <h1 className="setup-title">{title}</h1>
+      <h1 className="page-title">{title}</h1>
       {why !== undefined && <p className="setup-why">{why}</p>}
     </div>
     <div className="setup-body">{children}</div>

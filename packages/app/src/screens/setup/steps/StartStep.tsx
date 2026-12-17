@@ -19,13 +19,12 @@ export const StartStep: FC<StepProps> = ({ draft, update }) => {
 
   return (
     <div className="setup-fields">
-      <ChoiceGroup label="Start date">
+      <ChoiceGroup label="Start date" hideLabel>
         {options.map((o) => {
           const day = `${formatDate(o.date, 'weekday')} ${formatDate(o.date, 'short')}`;
           return (
             <ChoiceRow
               key={o.label}
-              variant="line"
               label={o.label}
               detail={
                 o.ok

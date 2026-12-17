@@ -1,14 +1,17 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, vi } from 'vitest';
 import { Button, IconButton } from './Button';
 import { EffortPanel } from './EffortPanel';
 import { Figures } from './Figures';
+import { Group } from './Group';
 import { Notice } from './Notice';
 import { PageHeader } from './PageHeader';
 import { Panel } from './Panel';
 import { Row } from './Row';
 import { ScreenHeader } from './ScreenHeader';
 import { Segmented } from './Segmented';
+import { SwitchRow } from './Switch';
 
 const tapHaptic = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/haptics', () => ({ tapHaptic }));
@@ -55,6 +58,79 @@ describe('Row', () => {
     rerender(<Row title="Zones" href="#/zones" end={<span>New</span>} />);
     expect(container.querySelector('svg')).toBeNull();
     expect(screen.getByText('New')).toBeTruthy();
+  });
+
+  it('gives its button to a ref', () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(<Row ref={ref} title="Log run" onClick={() => {}} />);
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Log run' }));
+  });
+
+  it('opens a new tab only for a link to another site', () => {
+    const { rerender } = render(<Row title="Source code" href="https://example.com" external />);
+    const link = screen.getByRole('link', { name: 'Source code' });
+    expect([link.getAttribute('target'), link.getAttribute('rel')]).toEqual([
+      '_blank',
+      'noreferrer',
+    ]);
+    rerender(<Row title="Zones" href="#/zones" />);
+    const zones = screen.getByRole('link', { name: 'Zones' });
+    expect([zones.getAttribute('target'), zones.getAttribute('rel')]).toEqual([null, null]);
+  });
+});
+
+describe('Group', () => {
+  it('is a region named by its heading, with the rows in a panel and the note under it', () => {
+    const { container } = render(
+      <Group label="You" note="Only on this phone.">
+        <Row title="Units" />
+      </Group>,
+    );
+    const region = screen.getByRole('region', { name: 'You' });
+    expect(within(region).getByRole('heading', { level: 2, name: 'You' })).toBeTruthy();
+    const panel = container.querySelector('.panel');
+    expect(panel?.textContent?.trim()).toBe('Units');
+    const note = within(region).getByText('Only on this phone.');
+    expect(panel?.contains(note)).toBe(false);
+  });
+});
+
+describe('SwitchRow', () => {
+  const row = (on: boolean, onChange = () => {}) => (
+    <SwitchRow title="Workouts" sub="Not removed yet." on={on} onChange={onChange} />
+  );
+
+  it('is one switch named by its title and described by its sub line', () => {
+    render(row(true));
+    const control = screen.getByRole('switch', {
+      name: 'Workouts',
+      description: 'Not removed yet.',
+    });
+    expect(screen.getAllByRole('switch')).toEqual([control]);
+  });
+
+  it('has no description without a sub line', () => {
+    render(<SwitchRow title="Workouts" on onChange={() => {}} />);
+    expect(screen.getByRole('switch').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('is checked only when it is on', () => {
+    const { rerender } = render(row(true));
+    const checked = () => (screen.getByRole('switch') as HTMLInputElement).checked;
+    expect(checked()).toBe(true);
+    rerender(row(false));
+    expect(checked()).toBe(false);
+  });
+
+  it('changes once for a click on its title or the switch, and not on the sub line', () => {
+    const onChange = vi.fn();
+    render(row(false, onChange));
+    fireEvent.click(screen.getByText('Not removed yet.'));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Workouts'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('switch'));
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });
 

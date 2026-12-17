@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
+
+type OnClick = (event: MouseEvent<HTMLElement>) => void;
 
 export function Button({
   kind = 'primary',
@@ -10,7 +12,7 @@ export function Button({
   children,
 }: {
   kind?: 'primary' | 'quiet';
-  onClick?: () => void;
+  onClick?: OnClick;
   href?: string;
   disabled?: boolean;
   children: ReactNode;
@@ -37,7 +39,7 @@ export function IconButton({
 }: {
   icon: IconName;
   label: string;
-  onClick?: () => void;
+  onClick?: OnClick;
 } & ({ href?: undefined; disabled?: boolean } | { href: string; disabled?: never })) {
   return href === undefined ? (
     <button

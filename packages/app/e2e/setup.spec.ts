@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import {
   chooseKind,
   cont,
   createPlan,
   createRacePlan,
+  expectNoSidewaysScroll,
   expectStep,
+  expectStill,
   expectToday,
   fitness,
+  frames,
   isoDaysFromToday,
   pickDays,
   raceStep,
@@ -144,6 +148,8 @@ test.describe('navigation', () => {
     await raceStep(page);
     await expectStep(page, 'you');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expectStep(page, 'race');
+    await expectStill(page);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expectStep(page, 'kind');
     await page.getByRole('button', { name: /^Start running/ }).click();
@@ -209,6 +215,98 @@ test.describe('strength step', () => {
   });
 });
 
+test.describe('on a short phone', () => {
+  test('the last answer scrolls clear of Continue', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const expectClear = async (last: Locator) => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const answer = await last.boundingBox();
+      const button = await page.getByRole('button', { name: 'Continue' }).boundingBox();
+      if (!answer || !button) throw new Error('The end of the step is not on screen');
+      // The fade above the button is 24 high
+      expect(answer.y + answer.height).toBeLessThanOrEqual(button.y - 24);
+      await expectNoSidewaysScroll(page);
+    };
+    await chooseKind(page, 'Train for a race');
+    await expectClear(page.getByText("Your target for race day. Paces don't change."));
+    await raceStep(page);
+    await expectClear(
+      page.getByRole('group', { name: 'Injuries in the last year' }).getByRole('button').last(),
+    );
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await page.getByRole('button', { name: /^Checklist/ }).click();
+    await expectClear(page.getByRole('button', { name: /^On separate days/ }));
+  });
+});
+
+test.describe('a note about your data', () => {
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+  ] as const)
+    for (const stored of ['nothing stored', 'an unreadable plan'])
+      test(`comes on screen above Continue at ${width} x ${height}, with ${stored}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        if (stored === 'an unreadable plan') {
+          await page.evaluate(() => localStorage.setItem('openrun.plan', 'garbage'));
+          await page.reload();
+        }
+        await expectStep(page, 'kind');
+        await page
+          .getByLabel('Restore from a file')
+          .and(page.locator('input'))
+          .setInputFiles({
+            name: 'other.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from('{}'),
+          });
+        const text = page.getByText("This isn't an openRun export.");
+        await expect(text).toBeVisible();
+        await frames(page);
+        const note = await text.boundingBox();
+        const button = await page.getByRole('button', { name: 'Continue' }).boundingBox();
+        if (!note || !button) throw new Error('The note or Continue is not on the page');
+        expect(note.y).toBeGreaterThanOrEqual(0);
+        expect(note.y + note.height).toBeLessThanOrEqual(button.y);
+      });
+});
+
+test.describe('preview', () => {
+  for (const unit of ['km', 'miles'] as const)
+    test(`a long race name fits the preview at 375 px, in ${unit}`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await chooseKind(page, 'Train for a race', unit);
+      await raceStep(page, 'Internationaler Spreewald-Marathon Lübben');
+      await you(page);
+      await week(page);
+      await fitness(page, unit);
+      await start(page);
+      await strengthOff(page);
+      await style(page);
+      for (const name of [
+        'Internationaler Spreewald-Marathon Lübben',
+        'Spreewaldmarathonlauf'.repeat(2).slice(0, 40),
+      ]) {
+        await page.goto('/#/setup/race');
+        await page.getByLabel('Name').fill(name);
+        await page.goto('/#/setup/preview');
+        const title = page.getByRole('heading', { level: 1, name });
+        await expect(title).toBeVisible();
+        await expectNoSidewaysScroll(page);
+        expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const row = page.getByRole('list', { name: 'Built from' }).getByRole('link').first();
+        await expect(row).toContainText(name);
+        expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+    });
+});
+
 test.describe('fitness step', () => {
   test('a time typed with a colon is accepted', async ({ page }) => {
     await chooseKind(page, 'Train for a race');
@@ -256,6 +354,89 @@ test.describe('New plan over an existing plan', () => {
     await page.goto('/#/plan');
     await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
+
+  test('a double tap on Create plan leaves the question open and the old plan in place', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await createRacePlan(page);
+    await page.goto('/#/plan');
+    await page.getByRole('button', { name: 'New plan' }).click();
+    await page.getByRole('button', { name: /^Build a base/ }).click();
+    await cont(page);
+    await page.getByRole('button', { name: /^12 weeks/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await fitness(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await expectStep(page, 'preview');
+    const planId = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('openrun.plan') ?? '{}').currentId);
+    const before = await planId();
+
+    const create = await page.getByRole('button', { name: 'Create plan' }).boundingBox();
+    if (!create) throw new Error('Create plan is not on screen');
+    const at = [create.x + create.width * 0.35, create.y + create.height / 2] as const;
+    await page.mouse.click(...at);
+    await page.waitForTimeout(200);
+    // The second click of a double one; click() with a count of 2 would send both
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    // The plan would be replaced, and Today opened, a moment later
+    await frames(page, 10);
+
+    const confirm = page
+      .getByRole('dialog', { name: 'Start a new plan?' })
+      .getByRole('button', { name: 'Start new plan' });
+    await expect(confirm).toBeVisible();
+    // The second tap was on this button
+    expect(
+      await confirm.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), at),
+    ).toBe(true);
+    await expectStep(page, 'preview');
+    expect(await planId()).toBe(before);
+  });
+
+  for (const transitions of [true, false]) {
+    test(`a double tap on Continue or Back goes one step, ${transitions ? 'with' : 'without'} view transitions`, async ({
+      page,
+    }) => {
+      if (!transitions)
+        await page.addInitScript(() => {
+          Reflect.deleteProperty(Document.prototype, 'startViewTransition');
+        });
+      await createRacePlan(page);
+      await page.goto('/#/plan');
+      await page.getByRole('button', { name: 'New plan' }).click();
+      await expectStep(page, 'kind');
+      await expectStill(page);
+      // Each press takes 60 ms, so the taps are about 120 ms apart
+      const tapTwice = async (name: string) => {
+        await page.getByRole('button', { name, exact: true }).dblclick({ delay: 60 });
+        await expectStill(page);
+      };
+      const title = (name: string) => page.getByRole('heading', { level: 1, name });
+      await tapTwice('Continue');
+      await expect(title('Which race?')).toBeVisible();
+      await expectStep(page, 'race');
+
+      await page.getByLabel('Date', { exact: true }).fill(isoDaysFromToday(84));
+      await tapTwice('Continue');
+      // Answered by the old plan, so its own Continue would take the second tap
+      await expect(title('How do you run now?')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+      await expectStep(page, 'you');
+
+      await tapTwice('Back');
+      await expect(title('Which race?')).toBeVisible();
+      // A second step back would come a moment later
+      await frames(page, 10);
+      await expectStep(page, 'race');
+    });
+  }
 
   test('Close from the run/walk step returns to the plan with the old plan intact', async ({
     page,

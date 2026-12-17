@@ -1,7 +1,11 @@
 import type { FC, ReactNode } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import { Button } from '../../components/ui/Button';
+import { Notice } from '../../components/ui/Notice';
+import { Panel } from '../../components/ui/Panel';
+import { Row } from '../../components/ui/Row';
 import { formatDate } from '../../lib/format';
-import { pushHash } from '../../lib/navigation';
+import { goBack, onFirstClick, pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -129,7 +133,7 @@ export const SetupFlow: FC<{
   const next = nextStep(draft, step);
   const hasPlan = draft.mode !== 'first';
   let back: (() => void) | undefined;
-  if (prev !== undefined) back = () => pushHash(setupHash(prev));
+  if (prev !== undefined) back = () => goBack(setupHash(prev), { only: true });
   else if (hasPlan) back = () => pushHash('#/plan');
   const close = hasPlan
     ? () => {
@@ -168,25 +172,25 @@ export const SetupFlow: FC<{
     <SetupFrame
       {...frame}
       footer={
-        <button
-          type="button"
-          className="setup-continue"
+        <Button
           disabled={!canContinue}
-          onClick={() => {
+          onClick={onFirstClick(() => {
             if (next !== undefined) pushHash(setupHash(next));
-          }}
+          })}
         >
           Continue
-        </button>
+        </Button>
       }
     >
-      {step === 'kind' && notice !== undefined && <p className="setup-notice">{notice}</p>}
-      {step === 'kind' && dataActions}
+      {step === 'kind' && notice !== undefined && <Notice role="status" text={notice} />}
       {fixed !== undefined ? (
-        <p className="setup-summary">{formatDate(fixed, 'long')}</p>
+        <Panel>
+          <Row title={formatDate(fixed, 'long')} />
+        </Panel>
       ) : (
         Body && <Body draft={draft} update={update} onUnit={onUnit} />
       )}
+      {step === 'kind' && dataActions}
     </SetupFrame>
   );
 };

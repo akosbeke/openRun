@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { LEGACY_KEY, PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { writeStorage } from '../lib/storage';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 
 // The draft goes too: a broken draft would otherwise crash setup again after the reload
 function resetSavedPlan() {
@@ -23,12 +25,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <main className="shell error-page">
-        <h1 className="title">Something went wrong</h1>
-        <p className="body">{error.message}</p>
-        <button type="button" className="picker-generate" onClick={resetSavedPlan}>
-          Reset saved plan
-        </button>
+      <main className="shell">
+        <div className="plan">
+          <h1 className="page-title">Something went wrong</h1>
+          <Notice text={error.message}>
+            <Button onClick={resetSavedPlan}>Reset saved plan</Button>
+          </Notice>
+        </div>
       </main>
     );
   }

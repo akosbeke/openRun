@@ -28,7 +28,6 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
         {VOLUMES.map(({ value, label, detail }) => (
           <ChoiceRow
             key={value}
-            variant="line"
             label={label}
             detail={detail}
             tag={value === recommended.volume ? 'Recommended' : undefined}
@@ -41,7 +40,6 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
         {DIFFICULTIES.map(({ value, label, detail }) => (
           <ChoiceRow
             key={value}
-            variant="line"
             label={label}
             detail={detail}
             tag={value === recommended.difficulty ? 'Recommended' : undefined}

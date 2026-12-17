@@ -19,7 +19,9 @@ export type IconName =
   | 'heart'
   | 'swap'
   | 'bars'
-  | 'target';
+  | 'target'
+  | 'share'
+  | 'close';
 
 const SHAPES: Record<IconName, ReactNode> = {
   today: (
@@ -86,6 +88,8 @@ const SHAPES: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="0.5" />
     </>
   ),
+  share: <path d="M12 14V4M8 8l4-4 4 4M5 19h14" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
 };
 
 export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (

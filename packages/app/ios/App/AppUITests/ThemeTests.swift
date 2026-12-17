@@ -29,7 +29,7 @@ final class ThemeTests: XCTestCase {
         let app = openSettings()
         chooseTheme(app, "Dark")
         XCTAssertLessThan(backgroundLuminance(), 0.2)
-        app.webViews.links["Today"].tap()
+        app.webViews.links["Back to Today"].tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertGreaterThan(clockLuminance().max, 0.8, "The clock is not white on Today")
         // A first week has a run on Saturday, unless the plan starts on the Sunday

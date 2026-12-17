@@ -116,7 +116,8 @@
 
 /* In a header or a row a button is only as wide as its text */
 .screen-header > .button,
-.row > .button {
+.row > .button,
+.setup-row-between > .button {
   flex: none;
   width: auto;
   min-height: 44px;
@@ -134,18 +135,15 @@
   cursor: default;
 }
 
-/* Segmented: each button is 44 high, the filled thumb is 38.
-   .segmented: the markup of the screens still without the component */
+/* Segmented: each button is 44 high, the filled thumb is 38 */
 
-.segments,
-.segmented {
+.segments {
   display: flex;
   background: var(--inset);
   border-radius: 22px;
 }
 
-.segments button,
-.segmented label {
+.segments button {
   flex: 1;
   min-height: 44px;
   padding: 0 11px;
@@ -160,28 +158,64 @@
   cursor: pointer;
 }
 
-.segments button[aria-pressed='true'],
-.segmented label:has(input:checked) {
+.segments button[aria-pressed='true'] {
   font-weight: 650;
   color: var(--bg);
   background-color: var(--ink);
 }
 
-.segmented label {
+.row > .segments {
+  flex: none;
+}
+
+/* Switch: the thumb is 26, 3 from the edge */
+
+.switch {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  padding: 3px;
+  background: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  border-radius: 16px;
+  appearance: none;
+  cursor: pointer;
 }
 
-.segmented input {
+/* Takes taps 44 high */
+.switch::after {
   position: absolute;
-  opacity: 0;
-  pointer-events: none;
+  inset: -6px 0;
+  content: '';
 }
 
-.segmented label:has(input:focus-visible) {
+.switch::before {
+  display: block;
+  width: 26px;
+  height: 26px;
+  background: #ffffff;
+  border-radius: 50%;
+  content: '';
+}
+
+.switch:checked {
+  background: var(--effort-2);
+}
+
+.switch:checked::before {
+  translate: 20px 0;
+}
+
+.switch:focus-visible {
   outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switch::before {
+    transition: translate 150ms;
+  }
 }
 
 /* Panels and rows */
@@ -233,7 +267,8 @@
 }
 
 a.row,
-button.row {
+button.row,
+label.row-title {
   cursor: pointer;
 }
 
@@ -254,7 +289,8 @@ button.row {
 }
 
 /* A row brings its own height, so the panel's padding shrinks beside it */
-.panel > .row:first-child {
+.panel > .row:first-child,
+.panel > .rows:first-child {
   margin-top: -14px;
 }
 
@@ -293,10 +329,25 @@ button.row {
   font-weight: 600;
 }
 
+/* The title of a switch takes the taps of its row, down to the sub line */
+.row-text:has(> label) {
+  align-self: stretch;
+}
+
+label.row-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
 .row-sub {
   font-size: 14px;
   line-height: 18px;
   color: var(--ink-2);
+}
+
+.row-sub-line {
+  display: block;
 }
 
 .row-value {
@@ -310,7 +361,8 @@ button.row {
   color: var(--ink-2);
 }
 
-.row-chevron {
+.row-chevron,
+.row-share {
   color: var(--ink-2);
 }
 
@@ -338,6 +390,11 @@ button.row {
 .notice-text {
   font-size: 16px;
   line-height: 22px;
+  overflow-wrap: break-word;
+}
+
+.notice-text > h1 {
+  font: inherit;
 }
 
 .notice-actions {
@@ -349,6 +406,54 @@ button.row {
 .notice-actions > .button {
   flex: 1 1 auto;
   width: auto;
+}
+
+/* Groups: a label, a panel of rows and a note */
+
+.group-label {
+  margin-bottom: 10px;
+  padding: 0 18px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.group-note,
+.status-notes p {
+  margin-top: 12px;
+  padding: 0 18px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Scrolled to when it fills */
+.status-notes {
+  scroll-margin: calc(var(--space-6) + env(safe-area-inset-top)) 0
+    calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+
+.group-note {
+  color: var(--ink-2);
+}
+
+/* The rows stand between things that take no space: a file input and an open sheet */
+.group > .panel {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.group > .panel > .row {
+  margin: 0;
+}
+
+/* A sub line can wrap, so it needs air between text and line */
+.group > .panel > .row:has(.row-sub) {
+  padding: var(--space-2) 0;
+}
+
+.group > .panel > .row ~ .row {
+  border-top: 1px solid var(--line);
 }
 
 /* Filled panels */
@@ -589,4 +694,25 @@ button.row {
 
 .tabbar a[aria-current='page'] .icon {
   stroke-width: 2.2;
+}
+
+/* Settings */
+
+.shell:has(> .settings) {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.settings-footer {
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink-2);
 }

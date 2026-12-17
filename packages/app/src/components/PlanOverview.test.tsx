@@ -100,6 +100,20 @@ describe('PlanOverview', () => {
     expect(onWeek).toHaveBeenCalledExactlyOnceWith(3);
   });
 
+  it('only names the weeks when they open nothing', () => {
+    render(<PlanOverview plan={benchmark} shown={benchmark} current={undefined} />);
+    expect(within(weeks()).queryByRole('button')).toBeNull();
+    const names = within(weeks())
+      .getAllByRole('img')
+      .map((w) => w.getAttribute('aria-label'));
+    expect(names).toEqual([
+      ...benchmark.weeks.map(
+        (w) => `Week ${w.index}, ${formatDistance(w.plannedDistanceM ?? NaN, 'km')}`,
+      ),
+      'Race',
+    ]);
+  });
+
   it('names the weeks by duration when one has no distance', () => {
     render(overview(runWalkFirstTimer));
     expect(weekButtons().map((b) => b.getAttribute('aria-label'))).toEqual(

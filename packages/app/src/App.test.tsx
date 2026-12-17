@@ -432,6 +432,21 @@ describe('App', () => {
     }
   });
 
+  it.each([
+    ['denied', 'openRun reads back the runs you finish to log them in your plan.'],
+    ['notDetermined', /^openRun puts your next week of runs on your Apple Watch/],
+  ])('asks to read back runs with the watch permission %s', async (authorization, text) => {
+    native.on = true;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    render(<App />);
+    const sheet = await screen.findByRole('dialog', { name: 'Runs on your Apple Watch' });
+    expect(within(sheet).getByText(text)).toBeTruthy();
+  });
+
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {
     storeFixture('benchmark');
     const runs = fixturePlans.benchmark.weeks
@@ -613,9 +628,12 @@ describe('App', () => {
     window.location.hash = '#/setup/kind';
     render(<App wiped="failed" />);
     await act(async () => undefined);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      "Couldn't finish deleting your data. Reopen openRun to try again.",
-    );
+    const notice = screen.getByRole('status');
+    expect(notice.className).toBe('panel notice');
+    within(notice).getByRole('heading', {
+      level: 1,
+      name: "Couldn't finish deleting your data. Reopen openRun to try again.",
+    });
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(window.location.hash).toBe('#/setup/kind');
@@ -635,6 +653,7 @@ describe('App', () => {
     window.location.hash = '#/plans';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Choose a plan' })).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
     expect(window.location.hash).toBe('#/plans');
   });
 
@@ -1247,7 +1266,11 @@ describe('App', () => {
     storeFixture('baseOpenEnded');
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
-    expect(screen.getByText('This plan is not in Past plans.')).toBeTruthy();
+    const missing = screen.getByText('This plan is not in Past plans.').closest('section');
+    expect(missing?.className).toBe('panel notice');
+    const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
+    expect(link.className).toBe('button button-primary');
+    expect(link.getAttribute('href')).toBe('#/plan?date=2026-12-14');
     unmount();
     window.location.hash = '#/next';
     render(<App />);
@@ -1649,8 +1672,11 @@ describe('App', () => {
     render(<App />);
     const create = await screen.findByRole('button', { name: 'Create plan' });
     vi.setSystemTime(new Date('2026-12-22T00:10:00'));
+    const { length } = history;
     fireEvent.click(create);
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/setup\/start/));
+    // As any redirect: at once, and not a page to go back from
+    expect(history.length).toBe(length);
     expect(await screen.findByRole('heading', { name: 'When do you start?' })).toBeTruthy();
     expect((storedChain() as StoredChain & { lined?: unknown }).lined).toBeUndefined();
   });
@@ -3115,9 +3141,8 @@ describe('App units', () => {
     render(<App />);
   };
   const unit = (name: 'km' | 'miles') =>
-    within(screen.getByRole('radiogroup', { name: 'Units' })).getByRole('radio', {
-      name,
-    }) as HTMLInputElement;
+    within(screen.getByRole('group', { name: 'Units' })).getByRole('button', { name });
+  const chosen = (name: 'km' | 'miles') => unit(name).getAttribute('aria-pressed') === 'true';
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const apply = () =>
     fireEvent.click(
@@ -3138,7 +3163,7 @@ describe('App units', () => {
     storeFixture('benchmark');
     openSettings();
     await act(() => Promise.resolve());
-    expect(unit('km').checked).toBe(true);
+    expect(chosen('km')).toBe(true);
     expect(storedRequest()?.unit).toBeUndefined();
     expect(localStorage.getItem(UNIT_KEY)).toBeNull();
   });
@@ -3158,7 +3183,7 @@ describe('App units', () => {
     expect(text()).not.toMatch(/\d km/);
     cleanup();
     openSettings();
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
   });
 
   it('builds the plan that follows in miles at once', () => {
@@ -3193,8 +3218,8 @@ describe('App units', () => {
     act(() => {
       window.location.hash = '#/settings?date=2026-12-11';
     });
-    await screen.findByRole('button', { name: 'Your plan is still in km · Change' });
-    expect(unit('miles').checked).toBe(true);
+    await screen.findByRole('button', { name: 'Your plan is still in km Change' });
+    expect(chosen('miles')).toBe(true);
   });
 
   it('after Not now the row opens the sheet again, and going back to km opens none', () => {
@@ -3202,7 +3227,7 @@ describe('App units', () => {
     openSettings();
     fireEvent.click(unit('miles'));
     press('Not now');
-    press('Your plan is still in km · Change');
+    press('Your plan is still in km Change');
     screen.getByRole('dialog', { name: 'Plan in miles too?' });
     press('Not now');
     fireEvent.click(unit('km'));
@@ -3241,7 +3266,7 @@ describe('App units', () => {
     storeFixture('benchmark');
     openSettings();
     fireEvent.click(unit('miles'));
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Your plan is still/ })).toBeNull();
   });
@@ -3346,7 +3371,7 @@ describe('App units', () => {
     const full = refuseUnit();
     openSettings();
     fireEvent.click(unit('miles'));
-    expect(unit('miles').checked).toBe(true);
+    expect(chosen('miles')).toBe(true);
     const lost = "Couldn't save on this device. This change will be lost when you close the app.";
     expect(screen.getByText(lost).closest('[role="status"]')).toBeTruthy();
     full.mockRestore();
@@ -3395,7 +3420,7 @@ describe('App units', () => {
     it('starts in the unit of the region and keeps it with the first plan', async () => {
       language('en-US');
       openSetup();
-      await waitFor(() => expect(unit('miles').checked).toBe(true));
+      await waitFor(() => expect(chosen('miles')).toBe(true));
       expect(localStorage.getItem(UNIT_KEY)).toBeNull();
       await create();
       expect(storedRequest()?.unit).toBe('mi');
@@ -3427,7 +3452,7 @@ describe('App units', () => {
       fireEvent.click(unit('miles'));
       fireEvent.click(unit('km'));
       await act(async () => arrive({ region: 'US' }));
-      expect(unit('km').checked).toBe(true);
+      expect(chosen('km')).toBe(true);
       expect(localStorage.getItem(UNIT_KEY)).toBe('km');
     });
 
@@ -3438,7 +3463,7 @@ describe('App units', () => {
       window.location.hash = '#/setup/kind';
       render(<App />);
       screen.getByRole('button', { name: /Train for a race/ });
-      expect(screen.queryByRole('radiogroup', { name: 'Units' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Units' })).toBeNull();
     });
   });
 });
@@ -3493,7 +3518,7 @@ describe('App tab bar and warnings', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plans?date=2026-12-11';
     render(<App />);
-    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Plan' });
+    const back = within(screen.getByRole('main')).getByRole('link', { name: 'Back to Plan' });
     expect(back.getAttribute('href')).toBe('#/plan?date=2026-12-11');
   });
 

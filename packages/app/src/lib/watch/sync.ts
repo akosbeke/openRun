@@ -14,7 +14,8 @@ export type SyncResult =
   { at: string; sessionIds: string[] } | { at: string; error: WatchErrorCode };
 export type WatchState =
   | { kind: 'off' }
-  | { kind: 'needsPermission' }
+  // watchDenied: the watch is already refused, and only reading back runs is still to be asked
+  | { kind: 'needsPermission'; watchDenied?: true }
   | { kind: 'denied' }
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };

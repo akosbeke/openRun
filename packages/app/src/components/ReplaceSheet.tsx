@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { onFirstClick } from '../lib/navigation';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
@@ -13,7 +14,7 @@ export const ReplaceSheet: FC<{ onConfirm: () => void; onCancel: () => void }> =
     onClose={onCancel}
     actions={
       <>
-        <Button onClick={onConfirm}>Start new plan</Button>
+        <Button onClick={onFirstClick(onConfirm)}>Start new plan</Button>
         <Button kind="quiet" onClick={onCancel}>
           Cancel
         </Button>

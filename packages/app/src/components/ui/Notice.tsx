@@ -8,7 +8,7 @@ export const Notice = ({
 }: {
   text?: ReactNode;
   label?: string;
-  role?: 'status';
+  role?: 'status' | 'alert';
   children?: ReactNode;
 }) => (
   <section className="panel notice" role={role} aria-label={label}>

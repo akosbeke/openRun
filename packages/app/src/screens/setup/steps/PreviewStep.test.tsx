@@ -51,33 +51,62 @@ const draft: SetupDraft = {
 };
 
 const createButton = () => screen.getByRole('button', { name: 'Create plan' });
+const heading = (name: string) => screen.getByRole('heading', { level: 2, name });
 const fixLink = () => screen.getByRole('link', { name: /^Change / });
 
 describe('PreviewStep', () => {
-  it('shows the volume of the weeks and the plan length', () => {
+  it('shows the plan name, its length under it and the volume of the weeks', () => {
     const weeks = generatePlan(draftToRequest(draft)).weeks.length;
     renderStep('preview', draft);
     const chart = within(screen.getByRole('group', { name: 'Weeks' }));
-    expect(chart.getAllByRole('button')).toHaveLength(weeks);
+    expect(chart.getAllByRole('img', { name: /^Week \d+, [\d.]+ km$/ })).toHaveLength(weeks);
+    expect(chart.queryByRole('button')).toBeNull();
     expect(chart.getByRole('img', { name: 'Race' })).toBeTruthy();
     expect(screen.queryByText('Race in')).toBeNull();
-    expect(
-      screen.getByText(new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+ km$`)),
-    ).toBeTruthy();
+    const title = screen.getByRole('heading', { level: 1, name: '10 km race' });
+    expect(title.nextElementSibling?.textContent).toMatch(
+      new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+ km$`),
+    );
+  });
+
+  it('creates no plan on the second click of a double one, which was for Continue', () => {
+    const { onCreate } = renderStep('preview', draft);
+    fireEvent.click(createButton(), { detail: 2 });
+    expect(onCreate).not.toHaveBeenCalled();
+    fireEvent.click(createButton(), { detail: 1 });
+    expect(onCreate).toHaveBeenCalledOnce();
   });
 
   it('links each built-from sentence to its step', () => {
     renderStep('preview', draft);
     const list = screen.getByRole('list', { name: 'Built from' });
-    const links = within(list).getAllByRole('link');
-    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
-      builtFrom(draft, 'km').map((s) => [s.text, `#/setup/${s.step}`]),
-    );
+    expect(list.closest('.panel')?.contains(heading('Built from'))).toBe(true);
+    const facts = builtFrom(draft, 'km');
+    expect(within(list).getAllByRole('link')).toHaveLength(facts.length);
+    for (const { step, text } of facts) {
+      const link = within(list).getByRole('link', { name: text });
+      expect(link.getAttribute('href')).toBe(`#/setup/${step}`);
+    }
   });
 
-  it('shows the plan warnings', () => {
+  it('lists the plan warnings in a panel', () => {
     renderStep('preview', draft);
-    expect(screen.getByText(/^Weekly volume stops growing/)).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Warnings' });
+    expect(within(list).getByText(/^Weekly volume stops growing/)).toBeTruthy();
+    expect(list.closest('.panel')?.contains(heading('Warnings'))).toBe(true);
+  });
+
+  it('has no warnings panel for a plan without warnings', () => {
+    const easy: SetupDraft = {
+      ...draft,
+      strength: { mode: 'off' },
+      style: { volume: 'steady', difficulty: 'comfortable' },
+    };
+    expect(generatePlan(draftToRequest(easy)).warnings).toEqual([]);
+    renderStep('preview', easy);
+    expect(screen.getByRole('group', { name: 'Weeks' })).toBeTruthy();
+    expect(screen.queryByText('Warnings')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Warnings' })).toBeNull();
   });
 
   it('shows the race name as text', () => {
@@ -127,9 +156,13 @@ describe('PreviewStep', () => {
     (_case, patch, href, message) => {
       renderStep('preview', { ...draft, ...patch } as SetupDraft);
       const alert = screen.getByRole('alert');
+      expect(alert.classList).toContain('panel');
       expect(within(alert).getByText(message)).toBeTruthy();
       expect(alert.textContent).not.toMatch(/[a-z]\.[a-z]|[a-z][A-Z]|\d{4}-\d\d/);
+      expect(alert.contains(fixLink())).toBe(true);
       expect(fixLink().getAttribute('href')).toBe(href);
+      expect(fixLink().className).toBe('button button-primary');
+      expect(screen.getByRole('list', { name: 'Built from' })).toBeTruthy();
       expect(screen.queryByRole('group', { name: 'Weeks' })).toBeNull();
       expect(isDisabled(createButton())).toBe(true);
     },
@@ -188,6 +221,14 @@ describe('PreviewStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start new plan' }));
     expect(onCreate).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it('asks nothing on the second click of a double one, which was for Continue', () => {
+    renderStep('preview', draft, { confirmReplace: true });
+    fireEvent.click(createButton(), { detail: 2 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(createButton(), { detail: 1 });
+    expect(screen.getByRole('dialog', { name: 'Start a new plan?' })).toBeTruthy();
   });
 
   it('shows the plan and the answers in miles', () => {

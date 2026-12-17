@@ -22,10 +22,6 @@
   border-top: 1px solid var(--line);
 }
 
-.fitness-source {
-  display: block;
-}
-
 /* A column per week. A bar leaves 2 free on each side, so the first and last reach the edges */
 .chart {
   display: grid;
@@ -45,8 +41,11 @@
   background: none;
   border: 0;
   border-radius: var(--radius-s);
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+button.chart-week {
+  cursor: pointer;
 }
 
 .chart-week:focus-visible {

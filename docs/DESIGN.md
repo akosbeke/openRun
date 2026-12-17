@@ -7,8 +7,8 @@ the core components, and each screen.
 
 1. **Colour means effort, nothing else.** Today's session fills its panel with its effort colour;
    everything around it is neutral. One look at the screen tells you how hard the day is, one look
-   at the week tells you where the hard days are. The exceptions are the check mark and, once
-   Settings has the new look, a switch that is on: both in the easy green.
+   at the week tells you where the hard days are. The exceptions are the check mark and
+   a switch that is on: both in the easy green.
 2. **Read it, don't decode it.** The session is the biggest thing on the screen, in words
    ("Tempo, 8 km"), with one sentence on what it is for. Numbers are big and tabular. Everything
    you can tap looks tappable: a panel, a row with a chevron, or a button.
@@ -21,9 +21,7 @@ the core components, and each screen.
 
 ## 2. Visual foundations
 
-Today, workout detail, Plan with its pace check, Activity with its pages, and every sheet have this look
-in full. Setup has it in its fields and choices, except the large cards. The other screens have its
-colours, font and tab bar, and get the rest one by one (section 9).
+Every screen has this look. A final pass over all of them is still to come (section 9).
 
 ### Colour
 
@@ -58,8 +56,7 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
 - **`fill-1` to `fill-5`** are for filled panels: the day's session, the top of its page and the next
   run. They are the same in both themes, always with `on-fill` (`#150703`) for text and icons.
 - **Never** use an effort colour for text, a button or a notice. The check mark in a row is
-  `effort-2`. Two places still break this: the messages of the plan picker for developers, and "in
-  range" in a run's splits.
+  `effort-2`.
 - **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
   other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
   its strides show in the shape and the steps. A run with any easy running is never Recovery, however
@@ -110,7 +107,7 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 | Change | Motion |
 | --- | --- |
 | Another tab | cross-fade, 150 ms |
-| Opening a page | slides in from the right, 280 ms; Back slides it out again |
+| Opening a page, or the next setup step | slides in from the right, 280 ms; Back slides it out again |
 | Today to its workout, and back | the day's panel grows into the top of the page, 320 ms |
 | Sheet | slides up, 250 ms, and follows the finger down |
 
@@ -146,6 +143,10 @@ same form (section 3.5).
   "about" or "no faster than" joins the label. In two or three columns they line up over several rows.
 - **Table:** a small `ink-2` label over each column, the first column on the left in 600, the others on the
   right with tabular figures, and a `line` between rows. Rows are 52 high, or 44 in a dense table.
+- **Group:** a panel with a small `ink-2` label above it and, if needed, a note under it. Settings and the
+  options in setup use it.
+- **Switch row:** a row that ends in a switch. A tap on its name or the switch turns it on or off; one on
+  the text below does nothing.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
@@ -158,6 +159,8 @@ same form (section 3.5).
   - **Chips:** pills in a grid, for short answers such as a distance.
   - **Lines:** rows with a ring in front, for answers that need a few words. The ring of the chosen one is
     thick.
+    On a page they stand in a panel, in a sheet directly on it.
+  - **Tag:** a small `inset` pill beside a name, such as "Recommended".
 
 ## 3. Signature components
 
@@ -479,42 +482,62 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   (server mode only).
 
 ### Plan setup (onboarding)
-_New look to come._
 
-- **One topic per screen,** with large type and a thin progress line at the top.
-- **Answers are big, tappable rows,** not a form.
-- **Each screen has one sentence of why it's asked** (e.g. injury history: "We'll ramp more
-  gently and keep more easy days").
-- **Units (km or miles)** sit above the plan kinds in the first setup only, preselected from the
-  phone's region.
-- **The fitness step shows the estimate from Apple Health** as a sentence: "Your recent runs
-  suggest about 52:00 for 10K." It's editable inline.
-- **Final screen:**
-  - The plan timeline preview with phases and volume.
-  - A "Built from" list of sentences, each tappable to edit.
-  - "Create plan".
-- **Second plan:** a single summary screen with your previous answers prefilled.
+Pages without a tab bar, one topic each: plan kind, the race (or base, or the race you ran), you, your week,
+fitness, start date, strength, style, then the preview.
+
+- **Top:** a round back button, a progress line and, when there is a plan to return to, a round close
+  button. Without a button on a side the line runs to that edge.
+- **Heading:** a small word for the topic ("About you"), the question, and one sentence on why it is asked.
+- **Answers** are rows with a ring in a panel, or chips, weekdays, steppers and fields on the page. A label
+  that only repeats the question is there for VoiceOver alone.
+- **Bottom:** Continue stays in view, and the page fades out above it. It is off until the step is answered.
+  A double tap counts as one, so no step is skipped.
+- **First step:** units (in the first setup only, preselected from the phone's region), then the plan kinds.
+  Without a plan, "Your data" follows with Restore from a file, and Export and Delete while data is
+  still stored. A message, such as that everything is deleted, is a notice at the top.
+- **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's warnings, and
+  "Built from": a row per answer that opens its step. Create plan asks first when it replaces a plan.
+  - A plan that can't be built says why in a notice, with a button to the answer to change.
+  - The weeks of the chart open nothing here.
+- **Second plan:** the same steps with your last answers filled in. A plan after the current one shows its start
+  date instead of asking for it.
+- **Not built yet:**
+  - The fitness estimate from Apple Health: "Your recent runs suggest about 52:00 for 10K."
+  - A second plan as a single summary screen.
 
 ### Settings
-_New look to come._
 
-- **Profile:** units, max HR and zones, birthday.
+A page that opens from Today and Activity. Each group is a label above a panel of rows.
+
+- **You:**
   - **Units:** km or miles. Labels change at once; the plan changes only after a preview.
-  - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
-    too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
-  - While the plan is in the other unit, a row under Units reads "Your plan is still in km ·
-    Change" and opens the same sheet.
-- **Watch & Health:** HealthKit permissions, WorkoutKit status, how far ahead to schedule.
-- **Workout defaults:** pace targets on easy runs, open warm-up, track mode.
-- **Reminders** and their time.
-- **Connections:** your server, openGym, AI.
-- **Appearance:** theme, haptics.
-- **Data:** export is built (Export everything as JSON, Export runs as CSV, through the share
-  sheet), and so is restore (Restore from a file, with a preview; also on the first setup step when
-  there is no plan). The last row, Delete my data, opens a sheet that lists what is deleted and what
-  isn't, offers the export first and then deletes everything; without a plan it is on the first setup
-  step while data is still stored.
-- **About:** licence and source link.
+    - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
+      too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
+    - While the plan is in the other unit, a row under Units reads "Your plan is still in km" with
+      "Change", and opens the same sheet.
+  - **Heart rate zones:** the max heart rate and where it comes from. Opens the zones page.
+- **Watch and Health,** on iPhone only:
+  - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why instead.
+  - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+- **Appearance:** the theme, as System, Light or Dark.
+- **Your data:** Export everything (JSON) and Export runs (CSV) through the share sheet, Restore from a file with
+  a preview, and Delete my data. Its sheet lists what is deleted and what isn't, and offers the export
+  first. While one runs, the others are off. A note says what the files hold, and a message how it ended.
+- **About:** source code and licence, with the version under it.
+- **Not built yet:**
+  - How far ahead to schedule workouts.
+  - Workout defaults: pace targets on easy runs, open warm-up, track mode.
+  - Reminders and their time, and a switch for haptics.
+  - Connections: your server, openGym, AI.
+
+**When the Watch is asked for:** a sheet explains it before iOS asks. When the Watch permission is refused, it
+asks only to read back runs, and says where to allow workouts on the Watch.
+
+### Plans and error pages
+
+- **Plans** is a page for developers: example plans as rows, and a box for a request as JSON.
+- **A page that can't be shown** says why in a notice, with a button that leads on.
 
 ## 6. On the watch (WorkoutKit)
 
@@ -547,12 +570,8 @@ filling the screen per step, and tabular numbers.
 
 ## 9. Next steps
 
-The new look comes tab by tab. The mockups are in `design/mockups/`; some of their text is not in the
+The new look is on every screen. The mockups are in `design/mockups/`; some of their text is not in the
 app, as it has no data for it.
 
-Done: Today, workout detail, Plan, the pace check, Activity with Fitness, Records, the run page and the
-heart rate zones, every sheet and the change preview. Still to come:
-
-1. Settings and setup.
-2. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
-   The old styles and IBM Plex Mono go.
+Still to come: a final pass over every screen, for light mode, large text, VoiceOver, Reduced Motion and
+small phones. The old styles and IBM Plex Mono go.

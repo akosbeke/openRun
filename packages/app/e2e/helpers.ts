@@ -92,8 +92,10 @@ export async function expectFiguresFit(panel: Locator) {
 
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
+// Until the next step is in place, as both have a Continue
 export async function cont(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
+  await expectStill(page);
 }
 
 export async function expectStep(page: Page, step: string) {
@@ -187,7 +189,7 @@ export async function expectToday(page: Page) {
 }
 
 export async function chooseUnit(page: Page, unit: Unit) {
-  await page.getByRole('radiogroup', { name: 'Units' }).getByText(unit, { exact: true }).click();
+  await page.getByRole('group', { name: 'Units' }).getByRole('button', { name: unit }).click();
 }
 
 // Without a unit, setup keeps the km of the test's region

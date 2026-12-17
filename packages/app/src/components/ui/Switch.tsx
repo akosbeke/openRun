@@ -1,0 +1,40 @@
+import { useId } from 'react';
+
+// The sub line stands outside the label, so a tap on it changes nothing
+export function SwitchRow({
+  title,
+  sub,
+  on,
+  onChange,
+}: {
+  title: string;
+  sub?: string | undefined;
+  on: boolean;
+  onChange: () => void;
+}) {
+  const id = useId();
+  const subId = `${id}-sub`;
+  return (
+    <div className="row">
+      <div className="row-text">
+        <label className="row-title" htmlFor={id}>
+          {title}
+        </label>
+        {sub !== undefined && (
+          <span className="row-sub" id={subId}>
+            {sub}
+          </span>
+        )}
+      </div>
+      <input
+        id={id}
+        className="switch"
+        type="checkbox"
+        role="switch"
+        aria-describedby={sub === undefined ? undefined : subId}
+        checked={on}
+        onChange={() => onChange()}
+      />
+    </div>
+  );
+}

@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import { withUnit } from '@openrun/engine';
 import type { DistanceUnit, PlanRequest } from '@openrun/engine';
+import { Button } from '../components/ui/Button';
+import { Notice } from '../components/ui/Notice';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { Row } from '../components/ui/Row';
 import { FIXTURES, describeRequest, generateFromJson } from '../lib/planSource';
 import type { FixtureId, Generated, Loaded } from '../lib/planSource';
 import { useUnit } from '../lib/unit';
@@ -35,10 +40,12 @@ function generate(json: string, unit: DistanceUnit): Generated {
   }
 }
 
+// back: the way back to the plan, when there is one
 export const Picker: FC<{
+  back?: ReactNode;
   current?: PlanRequest | undefined;
   onSelect: (loaded: Loaded) => void;
-}> = ({ current, onSelect }) => {
+}> = ({ back, current, onSelect }) => {
   const unit = useUnit();
   const [text, setText] = useState(() => JSON.stringify(current ?? {}, null, 2));
   const [error, setError] = useState<string | null>(null);
@@ -56,49 +63,38 @@ export const Picker: FC<{
   const currentJson = current === undefined ? undefined : sortedJson(current);
 
   return (
-    <div className="picker">
-      <p className="label">Developer view</p>
-      <h1 className="title">Choose a plan</h1>
-      <ul className="picker-list">
-        {FIXTURES.map((f) => {
-          const isCurrent = sortedJson(f.request) === currentJson;
-          return (
-            <li key={f.id}>
-              <button
-                type="button"
-                className="picker-row"
-                aria-current={isCurrent ? 'true' : undefined}
-                onClick={() => submit(JSON.stringify(f.request))}
-              >
-                <span className="body picker-name">
-                  {NAMES[f.id]}
-                  {isCurrent && <span className="label"> Current</span>}
-                </span>
-                <span className="picker-summary">{describeRequest(f.request, unit)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <label className="label" htmlFor="custom-request">
-        Custom request
+    <div className="plan">
+      <PageHeader back={back} title="Choose a plan" sub="Developer view" />
+      <Panel>
+        <ul className="rows">
+          {FIXTURES.map((f) => {
+            const isCurrent = sortedJson(f.request) === currentJson;
+            return (
+              <li key={f.id}>
+                <Row
+                  title={NAMES[f.id]}
+                  sub={describeRequest(f.request, unit)}
+                  value={isCurrent ? 'Current' : undefined}
+                  current={isCurrent}
+                  onClick={() => submit(JSON.stringify(f.request))}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+      <label className="setup-field">
+        <span className="setup-label">Custom request</span>
+        <textarea
+          className="setup-input setup-textarea json-input"
+          rows={12}
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </label>
-      <textarea
-        id="custom-request"
-        className="picker-json"
-        rows={12}
-        spellCheck={false}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button type="button" className="picker-generate" onClick={() => submit(text)}>
-        Generate
-      </button>
-      {error !== null && (
-        <p className="body picker-error" role="alert">
-          {error}
-        </p>
-      )}
+      <Button onClick={() => submit(text)}>Generate</Button>
+      {error !== null && <Notice role="alert" text={error} />}
     </div>
   );
 };

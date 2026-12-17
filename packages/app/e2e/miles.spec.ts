@@ -115,7 +115,7 @@ test.describe('miles', () => {
     await expect(heading).toHaveText(new RegExp(`(?<![\\d.])${miles} mi\\b`));
     await page.goto('/#/settings');
     await expect(
-      page.getByRole('button', { name: 'Your plan is still in km · Change' }),
+      page.getByRole('button', { name: 'Your plan is still in km Change' }),
     ).toBeVisible();
   });
 });

@@ -119,10 +119,15 @@ const nextEntry = (): Entry => ({ index: here.index + 1, from: here.hash || '#/'
 
 const stamp = (entry: Entry) => window.history.replaceState(entry, '');
 
-// A change by the app between two screens. Setup is left at once, as the plan it made has replaced
-// its answers by then
-const isAnimated = (nav: NavKind, from: Route, to: Route): boolean =>
-  from.name !== to.name && from.name !== 'setup' && (nav !== 'replace' || goingBack);
+const isOtherStep = (from: Route, to: Route): boolean =>
+  from.name === 'setup' && to.name === 'setup' && from.step !== to.step;
+
+// A change by the app between two screens or two setup steps. Setup is left at once, as the plan it
+// made has replaced its answers by then
+function isAnimated(nav: NavKind, from: Route, to: Route): boolean {
+  const moves = from.name === 'setup' ? isOtherStep(from, to) : from.name !== to.name;
+  return moves && (nav !== 'replace' || goingBack);
+}
 
 // Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
 // which the system has animated already
@@ -140,7 +145,8 @@ function arrive(bySystem = false) {
   }
   // A page that never came on screen would have opened at its own scroll
   scrolls.set(here.index, (isChangingPage() ? here.scrollY : undefined) ?? window.scrollY);
-  const scrollY = scrollAfter(nav, from.name === to.name, scrolls.get(entry.index));
+  const sameScreen = from.name === to.name && !isOtherStep(from, to);
+  const scrollY = scrollAfter(nav, sameScreen, scrolls.get(entry.index));
   // As with the scroll, only the way back and a change within the screen keep them
   if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
@@ -185,14 +191,25 @@ export function goToHash(hash: string) {
   else pushHash(hash);
 }
 
-// Goes to the page this one was opened from, or to parent with nothing before it. The browser goes
-// back later, and the old page stays a moment longer, so a double click would go back twice
-export function goBack(parent: string) {
+// Goes to the page this one was opened from, or to parent with nothing before it. only: to parent,
+// whatever opened this page. The browser goes back later, and the old page stays a moment longer, so
+// a double click would go back twice
+export function goBack(parent: string, { only = false }: { only?: boolean } = {}) {
   if (goingBack || isChangingPage()) return;
+  const from = cameFromHash();
+  const replaces = from === undefined || (only && from !== parent);
+  if (replaces && parent === window.location.hash) return;
   goingBack = true;
-  if (cameFromHash() === undefined) replaceHash(parent);
+  if (replaces) replaceHash(parent);
   else window.history.back();
 }
+
+// Leaves out the second click of a double one, which would land on the button of the next page
+export const onFirstClick =
+  (act: () => void) =>
+  ({ detail }: Pick<MouseEvent, 'detail'>) => {
+    if (detail <= 1) act();
+  };
 
 export const isPlainClick = (
   e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,

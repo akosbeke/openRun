@@ -3,6 +3,8 @@ import { afterEach, vi } from 'vitest';
 import { useHashRoute } from '../useHashRoute';
 import {
   cameFromHash,
+  followPlace,
+  goBack,
   isTab,
   keepHere,
   keptHere,
@@ -13,6 +15,7 @@ import {
   replaceHash,
   scrollAfter,
 } from './navigation';
+import type { Place } from './navigation';
 import type { Route } from './route';
 
 const TODAY: Route = { name: 'today' };
@@ -253,6 +256,82 @@ describe('history entries', () => {
     act(() => result.current.go({ name: 'activity' }, '2026-12-12', { replace: true }));
     expect(result.current).toMatchObject({ route: { name: 'activity' }, nav: 'replace' });
     expect(history.length).toBe(length + 1);
+  });
+});
+
+describe('what is animated in setup', () => {
+  let place: Place;
+  let stop: () => void;
+  const openAt = (hash: string) => {
+    history.replaceState(null, '', hash);
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+  };
+  afterEach(() => stop());
+
+  it('a step to the next one', () => {
+    openAt('#/setup/kind');
+    pushHash('#/setup/race');
+    expect(place).toMatchObject({ nav: 'push', animated: true });
+  });
+
+  it("the app's way back to the step before", async () => {
+    openAt('#/setup/kind');
+    pushHash('#/setup/race');
+    goBack('#/setup/kind');
+    await vi.waitFor(() => expect(place.hash).toBe('#/setup/kind'));
+    expect(place).toMatchObject({ nav: 'pop', animated: true });
+  });
+
+  it('not a redirect to another step', () => {
+    openAt('#/setup/preview');
+    replaceHash('#/setup/kind');
+    expect(place).toMatchObject({ nav: 'replace', animated: false });
+  });
+
+  it.each(['#/plan', '#/today'])('not the way out to %s', (hash) => {
+    openAt('#/setup/preview');
+    pushHash(hash);
+    expect(place).toMatchObject({ nav: 'push', animated: false });
+  });
+});
+
+it('a redirect to another setup step opens at the top', () => {
+  history.replaceState(null, '', '#/setup/preview');
+  openPlace();
+  let place: Place | undefined;
+  const stop = followPlace((next) => (place = next));
+  replaceHash('#/setup/start');
+  stop();
+  expect(place).toMatchObject({ nav: 'replace', scrollY: 0 });
+});
+
+describe('going back to a parent', () => {
+  it('still works after a call to go back to the page that is open', () => {
+    history.replaceState(null, '', '#/settings');
+    openPlace();
+    goBack('#/settings');
+    goBack('#/today');
+    expect(window.location.hash).toBe('#/today');
+  });
+
+  it('goes to the parent itself when asked, not to the page that opened this one', () => {
+    history.replaceState(null, '', '#/setup/preview');
+    openPlace();
+    pushHash('#/setup/race');
+    goBack('#/setup/kind', { only: true });
+    expect(window.location.hash).toBe('#/setup/kind');
+    expect(cameFromHash()).toBe('#/setup/preview');
+  });
+
+  it('goes back in the history to the parent that opened this page', async () => {
+    history.replaceState(null, '', '#/setup/kind');
+    openPlace();
+    pushHash('#/setup/race');
+    goBack('#/setup/kind', { only: true });
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    // A replace would have kept the index and where the page came from
+    expect(history.state).toEqual({ index: 0 });
   });
 });
 

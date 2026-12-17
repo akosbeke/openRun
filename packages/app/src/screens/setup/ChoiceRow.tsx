@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { CSSProperties, FC, ReactNode } from 'react';
 
-export type ChoiceVariant = 'card' | 'line' | 'chip';
+export type ChoiceVariant = 'line' | 'chip';
 
 export const ChoiceRow: FC<{
   label: string;
@@ -11,7 +11,7 @@ export const ChoiceRow: FC<{
   disabled?: boolean;
   onSelect: () => void;
   variant?: ChoiceVariant;
-}> = ({ label, detail, tag, selected, disabled = false, onSelect, variant = 'card' }) => (
+}> = ({ label, detail, tag, selected, disabled = false, onSelect, variant = 'line' }) => (
   <button
     type="button"
     className={`choice choice-${variant}`}
@@ -27,7 +27,12 @@ export const ChoiceRow: FC<{
         <span className="choice-text">
           <span className="choice-label">
             {label}
-            {tag !== undefined && <span className="choice-tag">{tag}</span>}
+            {tag !== undefined && (
+              <>
+                {' '}
+                <span className="choice-tag">{tag}</span>
+              </>
+            )}
           </span>
           {detail !== undefined && <span className="choice-detail">{detail}</span>}
         </span>
@@ -36,16 +41,18 @@ export const ChoiceRow: FC<{
   </button>
 );
 
-// A labelled set of choices: a list of rows, or a grid of chips when columns is given
+// A labelled set of choices: a list of rows, or a grid of chips when columns is given. hideLabel: the
+// title of the page says it already, so only screen readers get the label
 export const ChoiceGroup: FC<{
   label: string;
   columns?: number;
+  hideLabel?: boolean;
   children: ReactNode;
-}> = ({ label, columns, children }) => {
+}> = ({ label, columns, hideLabel = false, children }) => {
   const id = useId();
   return (
     <div className="setup-field" role="group" aria-labelledby={id}>
-      <span id={id} className="setup-label">
+      <span id={id} className={hideLabel ? 'visually-hidden' : 'setup-label'}>
         {label}
       </span>
       {columns === undefined ? (
