@@ -266,7 +266,9 @@ describe('RunScreen', () => {
       const mm = `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
       expect(items[i]).toBe(`Z${i + 1}${mm}${Math.round((s / total) * 100)}%`);
     });
-    expect(within(zones).getByRole('img', { name: /^Zone 1 \d+ percent/ })).toBeTruthy();
+    // The list says what the bar shows
+    expect(zones.querySelector('.zone-bar')).toBeTruthy();
+    expect(within(zones).queryByRole('img')).toBeNull();
     expect(within(zones).getByRole('link', { name: 'Edit zones' }).getAttribute('href')).toBe(
       toHash({ name: 'zones' }, DATE),
     );

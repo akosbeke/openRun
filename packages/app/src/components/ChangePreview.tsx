@@ -68,6 +68,7 @@ function DayRow({ day, plan }: { day: Day; plan: Plan }) {
       <span className="preview-arrow" aria-hidden="true">
         →
       </span>
+      <span className="visually-hidden">becomes</span>
       <Side sessions={day.after} plan={plan} side="after" />
     </li>
   );

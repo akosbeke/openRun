@@ -47,8 +47,8 @@ final class RunScreenTests: XCTestCase {
         app.buttons["Done"].tap()
         web.links["Back to Run"].firstMatch.tap()
 
-        let zones = web.images.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Zone 1", "percent")).firstMatch
-        XCTAssertTrue(zones.waitForExistence(timeout: 10), "The zone bar is missing")
+        let zones = web.staticTexts["Z1"]
+        XCTAssertTrue(zones.waitForExistence(timeout: 10), "The time in zones is missing")
         app.swipeUp()
         screenshot("run-outdoor-zones")
     }

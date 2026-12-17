@@ -24,7 +24,9 @@ function StepRow({
         className="step-tick"
         style={{ height: 6 + effort * 4, background: `var(--effort-${effort})` }}
       >
-        <span className="visually-hidden">{EFFORT_NAMES[effort]}</span>
+        {target !== EFFORT_NAMES[effort] && (
+          <span className="visually-hidden">{EFFORT_NAMES[effort]}</span>
+        )}
       </span>
       <div className="step-name">
         {heading === undefined ? stepName(step, mode) : <h2>{heading}</h2>}{' '}

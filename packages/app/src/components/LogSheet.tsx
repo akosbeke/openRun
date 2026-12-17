@@ -195,20 +195,22 @@ export const LogSheet: FC<
                 ),
               );
             return (
-              <li key={i} className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
-                <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
-                <div className="stepper">
-                  <button type="button" aria-label="Slower" onClick={() => set(-1)}>
-                    −
-                  </button>
-                  <span className="stepper-value log-rep-speed">
-                    {speedNumber(kph, unit)} {speedUnit(unit)}
-                  </span>
-                  <button type="button" aria-label="Faster" onClick={() => set(1)}>
-                    +
-                  </button>
+              <li key={i}>
+                <div className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
+                  <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
+                  <div className="stepper">
+                    <button type="button" aria-label="Slower" onClick={() => set(-1)}>
+                      −
+                    </button>
+                    <output className="stepper-value log-rep-speed">
+                      {speedNumber(kph, unit)} {speedUnit(unit)}
+                    </output>
+                    <button type="button" aria-label="Faster" onClick={() => set(1)}>
+                      +
+                    </button>
+                  </div>
+                  <span className="log-rep-delta">{change}</span>
                 </div>
-                <span className="log-rep-delta">{change}</span>
               </li>
             );
           })}

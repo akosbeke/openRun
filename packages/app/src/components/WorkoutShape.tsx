@@ -65,8 +65,7 @@ export function WorkoutShape({
     return (
       <div
         className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}
-        role="img"
-        aria-label="No effort shape"
+        aria-hidden="true"
       >
         <span style={{ height: (height * 2) / 5, background: 'var(--ink-2)', opacity: 0.5 }} />
       </div>

@@ -47,6 +47,20 @@ describe('StepList', () => {
     expect(goals()).toEqual(['3.1 mi']);
   });
 
+  it('says the effort of a step once when its target is that effort', () => {
+    const walk = fixturePlans.runWalkFirstTimer.weeks[0]?.sessions.find((s) => s.kind === 'run');
+    if (!walk) throw new Error('no run/walk session');
+    render(<StepList session={walk} mode="outdoor" />);
+    const steps = [...document.querySelectorAll('.step')].map((step) => step.textContent);
+    expect(steps.length).toBeGreaterThan(0);
+    for (const text of steps) expect(text?.match(/Recovery|Easy/g)).toHaveLength(1);
+  });
+
+  it('still says the effort of a step that has a pace', () => {
+    render(<StepList session={session('intervals-1000')} mode="outdoor" />);
+    expect(screen.getAllByText('Hard').length).toBeGreaterThan(0);
+  });
+
   it('groups repeats under how often they run, and leaves single steps out of a group', () => {
     const run = session('intervals-1000');
     render(<StepList session={run} mode="outdoor" />);

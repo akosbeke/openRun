@@ -40,11 +40,10 @@ test.describe('Activity', () => {
     await page.getByLabel('Max heart rate').fill('198');
     await page.getByRole('link', { name: 'Back to Run' }).click();
 
-    await expect(
-      page.getByRole('img', {
-        name: /^Zone 1 \d+ percent, Zone 2 \d+ percent, Zone 3 \d+ percent, Zone 4 \d+ percent, Zone 5 \d+ percent$/,
-      }),
-    ).toBeVisible();
+    const zones = page.getByRole('region', { name: 'Heart rate zones' }).getByRole('listitem');
+    await expect(zones).toHaveText(
+      [1, 2, 3, 4, 5].map((n) => new RegExp(`^Z${n}\\d+:\\d\\d\\d+%$`)),
+    );
     await expect(page.getByRole('link', { name: 'Edit zones' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete run' }).click();

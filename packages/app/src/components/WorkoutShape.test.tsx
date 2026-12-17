@@ -87,14 +87,16 @@ describe('WorkoutShape', () => {
   });
 
   it('draws a run with no planned session as one neutral bar at easy height', () => {
-    render(<WorkoutShape bars="unplanned" size="row" />);
-    const shape = screen.getByRole('img', { name: 'No effort shape' });
-    const bars = shape.querySelectorAll('span');
+    const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
+    const shape = container.firstElementChild;
+    const bars = shape?.querySelectorAll('span') ?? [];
     expect(bars).toHaveLength(1);
     expect(bars[0]?.style.background).toBe('var(--ink-2)');
     expect(bars[0]?.style.opacity).toBe('0.5');
     expect(bars[0]?.style.height).toBe('8px');
-    expect(shape.className).toContain('block-shape-row');
+    expect(shape?.className).toContain('block-shape-row');
+    // It says nothing about the run, so a screen reader passes over it
+    expect(shape?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('draws strength as one hatched block', () => {

@@ -44,14 +44,16 @@ describe('RunRow', () => {
   it('names a run without a session "Run" and draws a neutral shape', () => {
     show(unplanned);
     expect(screen.getByText('Run')).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+    expect(document.querySelector('.block-shape')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('draws a neutral shape for a planned run whose shape is missing', () => {
     const noShape: RunSummary = structuredClone(planned);
     delete (noShape.planned as { shape?: unknown }).shape;
     show(noShape);
-    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
+    expect(document.querySelector('.block-shape')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByText('Tempo 2-1-1')).toBeTruthy();
   });
 
