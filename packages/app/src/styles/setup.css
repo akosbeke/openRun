@@ -399,13 +399,6 @@ legend.setup-label {
   align-items: center;
 }
 
-.setup-row-between > .button {
-  width: auto;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  font-size: 15px;
-}
-
 /* A tag that does not fit beside the name goes under it */
 .choice-label {
   display: flex;

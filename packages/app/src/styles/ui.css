@@ -116,7 +116,8 @@
 
 /* In a header or a row a button is only as wide as its text */
 .screen-header > .button,
-.row > .button {
+.row > .button,
+.setup-row-between > .button {
   flex: none;
   width: auto;
   min-height: 44px;
