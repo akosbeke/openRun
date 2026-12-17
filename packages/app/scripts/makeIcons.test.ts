@@ -30,6 +30,7 @@ it('draws the master logo in the given colours', () => {
   const svg = iconSvg({ background: '#141416', track: '#FFFFFF', straight: '#EC8350' });
   expect(svg).toContain('#141416');
   expect(svg).toContain('M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z');
+  expect(svg).toContain('M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z');
 });
 
 it('leaves the background out when none is given', () => {

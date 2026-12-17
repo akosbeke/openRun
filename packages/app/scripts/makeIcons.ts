@@ -38,7 +38,7 @@ export function iconSvg({
     '<g transform="translate(50 50) scale(0.9) translate(-54 -50)">' +
     `<path d="M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6" fill="none" stroke="${track}" stroke-width="12.5"/>` +
     `<circle cx="81.44" cy="54.6" r="6.25" fill="${track}"/>` +
-    `<path d="M52.5 24.75H62.3L57.9 37.25H52.5Z" fill="${track}"/>` +
+    `<path d="M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z" fill="${track}"/>` +
     `<path d="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" fill="${straight}"${shift}/>` +
     '</g></svg>'
   );
