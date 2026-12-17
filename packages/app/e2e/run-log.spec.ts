@@ -1,3 +1,5 @@
+import { countsForPaceCheck, pacedReps } from '@openrun/engine';
+import type { Plan, RunSession } from '@openrun/engine';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
@@ -72,5 +74,61 @@ test.describe('run log and pace check', () => {
       await page.goto(`/#/workout/${encodeURIComponent(run.id)}?date=${run.date}`);
       await expect(page.getByText('Done · treadmill · effort 4')).toBeVisible();
     }
+  });
+
+  test('the pace check opens on the newest session', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await createRacePlan(page);
+    // Every paced run of the plan, logged on target
+    const stored = await page.evaluate(() => localStorage.getItem('openrun.plan') ?? '{}');
+    const data = JSON.parse(stored) as { plan: Plan };
+    const log = data.plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s))
+      .map((r) => ({
+        sessionId: r.id,
+        date: r.date,
+        status: 'done',
+        where: 'treadmill',
+        effort: 5,
+        repKph: pacedReps(r, 'km').map((rep) => rep.plannedKph),
+      }));
+    const lastDate = log.at(-1)?.date;
+    const seeded = JSON.stringify({ ...data, plan: { ...data.plan, log } });
+    await page.evaluate((text) => localStorage.setItem('openrun.plan', text), seeded);
+    expect(lastDate).toBeDefined();
+    await page.clock.setFixedTime(new Date(`${lastDate}T12:00:00`));
+    await page.goto('/#/insights');
+    await page.reload();
+
+    const chart = page.locator('.pace-chart');
+    const atNewest = async () => {
+      const columns = page.getByTestId('pace-column');
+      const last = await columns.last().boundingBox();
+      const box = await chart.boundingBox();
+      if (!last || !box) throw new Error('The chart is not drawn');
+      return last.x + last.width <= box.x + box.width + 1;
+    };
+    await expect(chart).toBeVisible();
+    expect(await chart.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect.poll(atNewest).toBe(true);
+
+    await page
+      .getByRole('group', { name: 'Sessions' })
+      .getByRole('button', { name: 'Long' })
+      .click();
+    await expect(chart).toBeVisible();
+    await expect.poll(atNewest).toBe(true);
+    await page
+      .getByRole('group', { name: 'Sessions' })
+      .getByRole('button', { name: 'Speed' })
+      .click();
+    await expect.poll(atNewest).toBe(true);
+
+    await chart.evaluate((el) => {
+      el.scrollLeft = 0;
+    });
+    await page.waitForTimeout(300);
+    expect(await chart.evaluate((el) => el.scrollLeft)).toBe(0);
   });
 });
