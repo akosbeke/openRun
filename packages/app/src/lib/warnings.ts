@@ -8,12 +8,13 @@ function joinWeeks(weeks: readonly number[]): string {
   const parts: string[] = [];
   for (let i = 0; i < weeks.length;) {
     let end = i;
-    while (weeks[end + 1] === weeks[end]! + 1) end++;
+    while (weeks[end + 1] === Number(weeks[end]) + 1) end++;
     if (end - i >= 2) parts.push(`${weeks[i]}–${weeks[end]}`);
     else for (let j = i; j <= end; j++) parts.push(String(weeks[j]));
     i = end + 1;
   }
-  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  const last = parts.pop();
+  return parts.length === 0 ? `${last}` : `${parts.join(', ')} and ${last}`;
 }
 
 // "Week 2 is too small …, so it has 0" -> "Weeks 2 and 3 are too small …, so they have 0"
@@ -22,8 +23,9 @@ const plural = (rest: string): string =>
 
 // One text per warning, except that warnings equal apart from their week share a line
 export function warningTexts(warnings: readonly Reason[], unit: DistanceUnit): string[] {
-  const groups = new Map<string, { rest: string; weeks: Set<number> }>();
-  const lines: (string | { key: string })[] = [];
+  type Group = { rest: string; weeks: Set<number> };
+  const groups = new Map<string, Group>();
+  const lines: (string | Group)[] = [];
   for (const warning of warnings) {
     const text = explain(warning, unit);
     const week = WEEK_TEXT.exec(text);
@@ -34,13 +36,14 @@ export function warningTexts(warnings: readonly Reason[], unit: DistanceUnit): s
     const rest = text.slice(week[0].length);
     const group = groups.get(rest);
     if (group === undefined) {
-      groups.set(rest, { rest, weeks: new Set([Number(week[1])]) });
-      lines.push({ key: rest });
+      const added = { rest, weeks: new Set([Number(week[1])]) };
+      groups.set(rest, added);
+      lines.push(added);
     } else group.weeks.add(Number(week[1]));
   }
   return lines.map((line) => {
     if (typeof line === 'string') return line;
-    const { rest, weeks } = groups.get(line.key)!;
+    const { rest, weeks } = line;
     if (weeks.size === 1) return `Week ${[...weeks][0]}${rest}`;
     return `Weeks ${joinWeeks([...weeks].sort((a, b) => a - b))}${plural(rest)}`;
   });
