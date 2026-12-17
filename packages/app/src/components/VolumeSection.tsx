@@ -10,20 +10,29 @@ import {
   volumeLabel,
 } from '../lib/progressText';
 import { useUnit } from '../lib/unit';
+import { IconButton } from './ui/Button';
+import { Figures } from './ui/Figures';
+import { Panel } from './ui/Panel';
+import { Segmented } from './ui/Segmented';
 
 export interface ProgressView {
   readonly period: VolumePeriod;
   readonly anchor: IsoDate;
 }
 
-const PERIODS: readonly { period: VolumePeriod; label: string; name: string }[] = [
-  { period: 'week', label: 'W', name: 'Week' },
-  { period: 'month', label: 'M', name: 'Month' },
-  { period: 'year', label: 'Y', name: 'Year' },
-  { period: 'all', label: 'All', name: 'All time' },
+const PERIODS: readonly { value: VolumePeriod; label: string }[] = [
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+  { value: 'all', label: 'All' },
 ];
 
-const CHART_HEIGHT = 100;
+const MAX_BAR = 68;
+const MIN_BAR = 5;
+// Over this many bars the numbers over them would touch, and the gaps shrink
+const MAX_NUMBERED = 7;
+// Over this many bars only every second one has a label
+const MAX_LABELLED = 16;
 
 interface Props {
   runs: readonly VolumeRun[];
@@ -50,109 +59,86 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   );
   const canGoBack = firstRun !== undefined && !contains(firstRun);
   const canGoForward = !contains(today);
+  const count = volume.buckets.length;
+  const dense = count > MAX_NUMBERED;
   const max = Math.max(...volume.buckets.map((b) => b.distanceM));
-  const columns = { gridTemplateColumns: `repeat(${volume.buckets.length}, minmax(0, 1fr))` };
-  const gap = volume.buckets.length > 7 ? 6 : 10;
+  const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
+  const stepper = (
+    shown: Exclude<VolumePeriod, 'all'>,
+    icon: 'back' | 'chevron',
+    label: string,
+    step: 1 | -1,
+    disabled: boolean,
+  ) => (
+    <IconButton
+      icon={icon}
+      label={label}
+      disabled={disabled}
+      onClick={() => onView({ period, anchor: shiftPeriod(shown, anchor, step) })}
+    />
+  );
 
   return (
-    <section className="volume">
-      <div className="volume-switch" role="group" aria-label="Period">
-        {PERIODS.map((p) => (
-          <button
-            key={p.period}
-            type="button"
-            aria-label={p.name}
-            aria-pressed={p.period === period}
-            onClick={() => onView({ period: p.period, anchor })}
+    <>
+      <Segmented
+        label="Period"
+        options={PERIODS}
+        value={period}
+        onChange={(next) => onView({ period: next, anchor })}
+      />
+      <Panel label="Volume">
+        <div className="volume-stepper">
+          {period !== 'all' && stepper(period, 'back', 'Previous period', -1, !canGoBack)}
+          <span className="volume-title" aria-live="polite">
+            {periodTitle(period, volume)}
+          </span>
+          {period !== 'all' && stepper(period, 'chevron', 'Next period', 1, !canGoForward)}
+        </div>
+        <Figures
+          columns={3}
+          figures={[
+            { label: 'Distance', value: `${formatVolume(volume.distanceM, unit)} ${unit}` },
+            { label: 'Time', value: `${formatHours(volume.movingS)} h` },
+            { label: 'Runs', value: String(volume.runs) },
+          ]}
+        />
+        <div className={dense ? 'volume-chart-wrap volume-dense' : 'volume-chart-wrap'}>
+          <div
+            className="volume-chart"
+            role="img"
+            aria-label={volumeLabel(period, volume, unit)}
+            style={columns}
           >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <div className="volume-stepper">
-        {period === 'all' ? null : (
-          <button
-            type="button"
-            className="volume-step"
-            aria-label="Previous period"
-            disabled={!canGoBack}
-            onClick={() => onView({ period, anchor: shiftPeriod(period, anchor, -1) })}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="1.75" />
-            </svg>
-          </button>
-        )}
-        <span className="volume-title" aria-live="polite">
-          {periodTitle(period, volume)}
-        </span>
-        {period === 'all' ? null : (
-          <button
-            type="button"
-            className="volume-step"
-            aria-label="Next period"
-            disabled={!canGoForward}
-            onClick={() => onView({ period, anchor: shiftPeriod(period, anchor, 1) })}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="1.75" />
-            </svg>
-          </button>
-        )}
-      </div>
-      <div className="volume-stats">
-        <div className="volume-stat">
-          <div className="volume-stat-label">Distance</div>
-          <div className="volume-stat-value">
-            {formatVolume(volume.distanceM, unit)}
-            <span className="volume-unit"> {unit}</span>
+            {volume.buckets.map((b) => (
+              <div key={b.start} className="volume-column">
+                {!dense && b.distanceM > 0 && (
+                  <span className="volume-value">{formatVolume(b.distanceM, unit)}</span>
+                )}
+                {b.distanceM > 0 ? (
+                  <div
+                    className="volume-bar"
+                    data-bar={b.start}
+                    style={{
+                      height: Math.max(MIN_BAR, Math.round((b.distanceM / max) * MAX_BAR)),
+                    }}
+                  />
+                ) : (
+                  <div className="volume-stub" data-bar={b.start} />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="volume-labels" style={columns} aria-hidden="true">
+            {volume.buckets.map((b, i) => (
+              <span key={b.start} className="volume-label">
+                {count > MAX_LABELLED && (count - 1 - i) % 2 === 1
+                  ? ''
+                  : bucketLabel(period, b, count)}
+              </span>
+            ))}
           </div>
         </div>
-        <div className="volume-stat">
-          <div className="volume-stat-label">Time</div>
-          <div className="volume-stat-value">
-            {formatHours(volume.movingS)}
-            <span className="volume-unit"> h</span>
-          </div>
-        </div>
-        <div className="volume-stat">
-          <div className="volume-stat-label">Runs</div>
-          <div className="volume-stat-value">{volume.runs}</div>
-        </div>
-      </div>
-      <div className="volume-chart-wrap">
-        <div
-          className="volume-chart"
-          role="img"
-          aria-label={volumeLabel(period, volume, unit)}
-          style={{ ...columns, gap }}
-        >
-          {volume.buckets.map((b) => (
-            <div key={b.start} className="volume-column">
-              {period !== 'year' && !b.future && b.distanceM > 0 ? (
-                <span className="volume-value">{formatVolume(b.distanceM, unit)}</span>
-              ) : null}
-              {b.future ? null : (
-                <div
-                  className="volume-bar"
-                  data-bar={b.start}
-                  style={{
-                    height:
-                      b.distanceM > 0
-                        ? Math.max(3, Math.round((b.distanceM / max) * CHART_HEIGHT))
-                        : 0,
-                  }}
-                />
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="volume-labels" style={{ ...columns, gap }} aria-hidden="true">
-          {volume.buckets.map((b) => (
-            <span key={b.start}>{bucketLabel(period, b)}</span>
-          ))}
-        </div>
-      </div>
-    </section>
+      </Panel>
+    </>
   );
 };

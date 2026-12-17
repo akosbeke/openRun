@@ -44,15 +44,16 @@ describe('RecordsSummary', () => {
         today="2026-12-15"
       />,
     );
-    expect(screen.getByRole('heading', { name: 'Records' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Records' })).toBeTruthy();
     expect(screen.getAllByRole('row').map((r) => r.textContent)).toEqual([
       '5K26:1114 Nov',
       '10K52:5114 Nov',
       'Longest run16.0 km29 Nov',
     ]);
-    expect(screen.getByRole('link', { name: 'All records' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Records' }).getAttribute('href')).toBe(
       '#/records?date=2026-12-15',
     );
+    expect(screen.queryByRole('link', { name: 'All records' })).toBeNull();
   });
 
   it('shows a dash for a distance not run yet', () => {
@@ -91,7 +92,7 @@ describe('RecordsSummary', () => {
     render(<RecordsSummary records={records({})} pending date="2026-12-15" today="2026-12-15" />);
     expect(screen.getByText('Records show once every run has been read.')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getByRole('link', { name: 'All records' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Records' })).toBeTruthy();
   });
 
   it('shows the year of a run from an earlier year', () => {

@@ -62,7 +62,7 @@ function Check({ check }: { check: PaceCheck }) {
         {check.status !== 'noData' && <p className="pace-note">Since {since}</p>}
       </Panel>
       <Segmented label="Sessions" options={KINDS} value={kind} onChange={setKind} />
-      <Sessions sessions={check.sessions.filter((s) => s.kind === kind)} />
+      <Sessions key={kind} sessions={check.sessions.filter((s) => s.kind === kind)} />
     </>
   );
 }

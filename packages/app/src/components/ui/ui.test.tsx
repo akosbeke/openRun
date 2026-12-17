@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { Button, IconButton } from './Button';
 import { EffortPanel } from './EffortPanel';
+import { Figures } from './Figures';
 import { Notice } from './Notice';
 import { PageHeader } from './PageHeader';
 import { Panel } from './Panel';
@@ -194,6 +195,15 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('does nothing when it is disabled', () => {
+    const onClick = vi.fn();
+    render(<IconButton icon="back" label="Previous" disabled onClick={onClick} />);
+    const button = screen.getByRole('button', { name: 'Previous' });
+    expect(button).toHaveProperty('disabled', true);
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('is a link when it has a target', () => {
     render(<IconButton icon="profile" label="Settings" href="#/settings" />);
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('#/settings');
@@ -284,5 +294,59 @@ describe('Panel', () => {
     const region = screen.getByRole('region', { name: 'Your records' });
     expect(within(region).getByRole('heading', { level: 2, name: 'Records' })).toBeTruthy();
     expect(within(region).getByText('5K')).toBeTruthy();
+  });
+
+  it('makes the title a link with a chevron when it has a target', () => {
+    render(
+      <Panel title="Records" href="#/records">
+        <p>5K</p>
+      </Panel>,
+    );
+    const heading = screen.getByRole('heading', { level: 2 });
+    const link = within(heading).getByRole('link', { name: 'Records' });
+    expect(link.getAttribute('href')).toBe('#/records');
+    expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('has no link without a target', () => {
+    render(
+      <Panel title="Records">
+        <p>5K</p>
+      </Panel>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('Figures', () => {
+  const figure = (label: string, value: string) => {
+    const { container } = render(<Figures figures={[{ label, value }]} />);
+    const texts = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((el) => el.textContent);
+    return {
+      label: texts('.figure-label'),
+      value: texts('.figure-value'),
+      nums: texts('.measure-num'),
+      units: texts('.measure-unit'),
+    };
+  };
+
+  it('sets the numbers apart from the units, and the qualifier beside the label', () => {
+    expect(figure('Time', 'about 1 h 05 min')).toEqual({
+      label: ['Time about'],
+      value: ['1 h 05 min'],
+      nums: ['1', '05'],
+      units: ['h', 'min'],
+    });
+  });
+
+  it('keeps every word of a longer qualifier', () => {
+    const { label, value } = figure('Pace', 'no faster than 5:27 /km');
+    expect([label, value]).toEqual([['Pace no faster than'], ['5:27 /km']]);
+  });
+
+  it('has only its label when the value starts with a number', () => {
+    const { label, value } = figure('Distance', '10 km');
+    expect([label, value]).toEqual([['Distance'], ['10 km']]);
   });
 });

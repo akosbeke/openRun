@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { shiftPeriod } from '@openrun/engine';
 import type { VolumeRun } from '@openrun/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -15,6 +15,14 @@ const runs: VolumeRun[] = [
   { date: '2026-12-10', distanceM: 8300, movingS: 3000 },
   { date: '2026-12-13', distanceM: 8000, movingS: 3220 },
 ];
+
+// One run a year, the last in 2026
+const yearlyRuns = (count: number): VolumeRun[] =>
+  Array.from({ length: count }, (_, i) => ({
+    date: `${2027 - count + i}-06-01`,
+    distanceM: 10000,
+    movingS: 3000,
+  }));
 
 function setup(view: ProgressView, list: readonly VolumeRun[] = runs) {
   const onView = vi.fn();
@@ -76,22 +84,77 @@ describe('VolumeSection', () => {
     expect(screen.queryByRole('button', { name: 'Next period' })).toBeNull();
   });
 
-  it('draws no bar for future buckets and no values in Y', () => {
-    const { container, rerender } = setup({ period: 'month', anchor: today });
-    expect(container.querySelector('[data-bar="2026-12-14"]')).toBeTruthy();
-    expect(container.querySelector('[data-bar="2026-12-21"]')).toBeNull();
-    expect(container.querySelector('[data-bar="2026-12-28"]')).toBeNull();
-    expect(container.querySelectorAll('.volume-value').length).toBeGreaterThan(0);
-    rerender(
-      <VolumeSection
-        runs={runs}
-        view={{ period: 'year', anchor: today }}
-        today={today}
-        onView={() => {}}
-      />,
-    );
-    expect(container.querySelectorAll('.volume-bar').length).toBe(12);
-    expect(container.querySelectorAll('.volume-value').length).toBe(0);
+  it('draws a stub for a bucket without distance', () => {
+    const { container } = setup({ period: 'month', anchor: today });
+    const bars = (selector: string) =>
+      [...container.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.bar);
+    expect(bars('.volume-bar')).toEqual(['2026-12-01', '2026-12-07']);
+    expect(bars('.volume-stub')).toEqual(['2026-12-14', '2026-12-21', '2026-12-28']);
+  });
+
+  it('shows the distance over each bar up to seven bars', () => {
+    const { container } = setup({ period: 'month', anchor: today });
+    expect([...container.querySelectorAll('.volume-value')].map((el) => el.textContent)).toEqual([
+      '18.2',
+      '34.3',
+    ]);
+  });
+
+  it.each([
+    { bars: 7, numbers: 7 },
+    { bars: 8, numbers: 0 },
+  ])('shows $numbers numbers over $bars bars', ({ bars, numbers }) => {
+    const { container } = setup({ period: 'all', anchor: today }, yearlyRuns(bars));
+    expect(container.querySelectorAll('.volume-bar')).toHaveLength(bars);
+    expect(container.querySelectorAll('.volume-value')).toHaveLength(numbers);
+  });
+
+  it('labels every second bar from 17', () => {
+    const labels = (count: number) => {
+      const { container, unmount } = setup({ period: 'all', anchor: today }, yearlyRuns(count));
+      const text = [...container.querySelectorAll('.volume-label')].map((el) => el.textContent);
+      unmount();
+      return text;
+    };
+    expect(labels(16).filter(Boolean)).toHaveLength(16);
+    const seventeen = labels(17);
+    expect(seventeen).toHaveLength(17);
+    expect(seventeen.filter(Boolean)).toHaveLength(9);
+    expect(seventeen.at(-1)).toBe('26');
+  });
+
+  it('shows zeros and only stubs for a month without runs', () => {
+    const { container } = setup({ period: 'month', anchor: '2026-11-10' });
+    expect(stat('Distance')).toContain('0.0 km');
+    expect(stat('Time')).toContain('0:00 h');
+    expect(stat('Runs')).toBe('Runs 0');
+    expect(container.querySelectorAll('.volume-bar')).toHaveLength(0);
+    expect(container.querySelectorAll('.volume-stub').length).toBeGreaterThan(0);
+  });
+
+  it('steps on from a month without runs, and shows no NaN there', () => {
+    const anchor = '2026-11-10';
+    const { container, onView } = setup({ period: 'month', anchor }, [
+      { date: '2026-10-01', distanceM: 5000, movingS: 1500 },
+    ]);
+    expect(stat('Runs')).toBe('Runs 0');
+    expect(container.innerHTML).not.toContain('NaN');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', anchor, -1),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    expect(onView).toHaveBeenLastCalledWith({
+      period: 'month',
+      anchor: shiftPeriod('month', anchor, 1),
+    });
+  });
+
+  it('shows All with its title and no stepper', () => {
+    setup({ period: 'all', anchor: today });
+    expect(screen.getByText('All time').getAttribute('aria-live')).toBe('polite');
+    expect(screen.queryByRole('button', { name: /period$/ })).toBeNull();
   });
 
   it('labels the chart', () => {
@@ -101,13 +164,15 @@ describe('VolumeSection', () => {
     );
   });
 
-  it('names the period buttons in full and announces the period title', () => {
+  it('names the periods in full and announces the period title', () => {
     setup({ period: 'month', anchor: today });
-    expect(
-      screen
-        .getAllByRole('button', { name: /^(Week|Month|Year|All time)$/ })
-        .map((b) => b.textContent),
-    ).toEqual(['W', 'M', 'Y', 'All']);
+    const group = within(screen.getByRole('group', { name: 'Period' }));
+    expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Week',
+      'Month',
+      'Year',
+      'All',
+    ]);
     expect(screen.getByText('December 2026').getAttribute('aria-live')).toBe('polite');
   });
 

@@ -128,6 +128,7 @@
   background: var(--panel);
 }
 
+.icon-button:disabled,
 .button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -198,6 +199,17 @@
   font-size: 20px;
   line-height: 26px;
   font-weight: 650;
+}
+
+.panel-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: -9px;
+  margin-bottom: -9px;
+  color: inherit;
+  text-decoration: none;
 }
 
 /* Its rows can all have nothing to show */
@@ -288,6 +300,10 @@ button.row {
 }
 
 .row-value {
+  /* Leaves the title its place beside a long value */
+  max-width: 70%;
+  overflow-wrap: anywhere;
+  text-align: right;
   font-size: 16px;
   line-height: 22px;
   font-variant-numeric: tabular-nums;
@@ -435,6 +451,22 @@ button.row {
   gap: var(--space-3);
 }
 
+.figures-3 {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  column-gap: var(--space-2);
+}
+
+/* "161.00 km" in 27 hours: the unit goes under its number before a figure leaves the panel */
+.figures-3 .figure-value {
+  white-space: normal;
+}
+
+.figures-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .figure {
   display: flex;
   flex-direction: column;
@@ -462,6 +494,59 @@ button.row {
 .figure-value .measure-unit:only-child {
   font: inherit;
   color: inherit;
+}
+
+.panel > .figures .figure-label {
+  color: var(--ink-2);
+}
+
+/* A table: the cells in ink, the faint ones in ink-2 */
+
+.table {
+  width: 100%;
+  margin-bottom: -14px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.table tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.table :is(th, td) {
+  height: 52px;
+  padding: 0;
+}
+
+.table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table thead :is(th, td) {
+  height: 36px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.table thead th + th {
+  text-align: right;
+}
+
+.table .table-faint {
+  color: var(--ink-2);
+}
+
+.table-dense tbody :is(th, td) {
+  height: 44px;
 }
 
 /* Tab bar */

@@ -45,7 +45,7 @@ final class RunScreenTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "The max heart rate field is missing")
         replaceText(in: field, with: "190")
         app.buttons["Done"].tap()
-        web.links["Run"].firstMatch.tap()
+        web.links["Back to Run"].firstMatch.tap()
 
         let zones = web.images.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Zone 1", "percent")).firstMatch
         XCTAssertTrue(zones.waitForExistence(timeout: 10), "The zone bar is missing")

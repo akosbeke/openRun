@@ -21,9 +21,9 @@ the core components, and each screen.
 
 ## 2. Visual foundations
 
-Today, workout detail, Plan with its pace check, and every sheet have this look in full. Setup has it in
-its fields and choices, except the large cards. The other screens have its colours, font and tab bar, and
-get the rest one by one (section 9).
+Today, workout detail, Plan with its pace check, Activity with its pages, and every sheet have this look
+in full. Setup has it in its fields and choices, except the large cards. The other screens have its
+colours, font and tab bar, and get the rest one by one (section 9).
 
 ### Colour
 
@@ -135,14 +135,17 @@ same form (section 3.5).
 
 - **Screen header:** title, one sub line, at most one round button. Today adds a "Today" pill.
 - **Page header:** a round back button, a title or the date, at most one round button.
-- **Panel:** a surface for rows or text, with an optional title.
+- **Panel:** a surface for rows or text, with an optional title. A title that opens a page is one link,
+  with a chevron at the right edge.
 - **Row:** optional icon in a 40 pt circle, title, sub line, value, then a chevron or a control. At
   least 52 high, 68 with an icon. A row that opens something is one link or button as a whole.
   - **Disabled:** the icon and the title fade to 40% and the chevron goes. The sub line stays readable,
     as it can say why the row is off.
 - **Effort panel:** the filled panel: a word, the hero, a sentence, the shape and the figures.
 - **Figures:** a small label above a big number, side by side and without boxes. A word such as
-  "about" or "no faster than" joins the label.
+  "about" or "no faster than" joins the label. In two or three columns they line up over several rows.
+- **Table:** a small `ink-2` label over each column, the first column on the left in 600, the others on the
+  right with tabular figures, and a `line` between rows. Rows are 52 high, or 44 in a dense table.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
 - **Button:** primary (filled `ink`) or quiet (`inset`), 52 high and full width; 44 high and as wide as
   its text in a header or row. Links inside a sentence are underlined.
@@ -167,6 +170,7 @@ A drawing of a run's structure, used everywhere a run appears.
 - **Bar colour:** the effort colour. Rests are level-1 bars; repeats are visible as a rhythm.
 - **On a filled panel,** and in Plan's row of today: separate rounded blocks in `on-fill`, from 48%
   opacity at level 1 to 100% at level 5.
+- **On the run page:** separate rounded blocks in their effort colours.
 - **In a row:** small blocks in their effort colours. With more than eight, the gaps go.
 - **Strength:** a single hatched ink block, in lists only.
 - **Race and tune-up:** a single level-5 block in lists, no shape on their panel.
@@ -175,9 +179,9 @@ A drawing of a run's structure, used everywhere a run appears.
 | --- | --- | --- |
 | Micro | 12 pt | change preview |
 | Row | 20 pt | Plan's day rows, the list of runs in Activity |
-| Panel | 80 pt | Today |
+| Panel | 80 pt | Today, the planned shape on the run page |
 | Hero | 88 pt | workout detail |
-| Overlay | 120 pt | activity detail: the planned shape behind the actual pace trace |
+| Overlay, not built yet | 120 pt | activity detail: the planned shape behind the actual pace trace |
 
 Shapes are generated from the same structured workout that goes to WorkoutKit, so the picture
 always matches what the watch will do.
@@ -268,13 +272,14 @@ A floating bar at the bottom with an icon and a label per tab: **Today · Plan �
 - It is hidden on every other page and in setup.
 - **Coach** is not built yet. It is hidden if no AI is set up, and then reappears as a "Set up coach"
   link in Settings.
-- **Settings** opens from the round button on Today. It's not a tab.
+- **Settings** opens from the round button on Today and on Activity. It's not a tab.
 
 **Back** goes to the page you came from, at the same scroll position: a workout opened from Plan
 returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 
 - With nothing before it, a page goes to its parent: a workout and the pace check to Today, a past plan's
-  workout to that plan. A reload keeps where you came from.
+  workout to that plan, a run, Fitness, Records and the zones to Activity. A reload keeps where you
+  came from.
 - Tabs and days leave no trail, so Back never walks through them.
 - A moved session takes the place of the old one, so Back never lands on a session that is gone.
 - Swipe back from the screen edge is not in the app yet.
@@ -373,7 +378,8 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - **Speed / Long** switches between the two kinds of session.
   - **Chart:** a column per session, with its slowest to fastest rep against the target band. The mark has
     the colour of the effort you logged, which also stands under the date. The chart scrolls sideways
-    inside the panel when the sessions don't fit.
+    inside the panel when the sessions don't fit, and opens on the newest session at its right end.
+    Switching between Speed and Long opens it there again.
   - Sessions without rep paces are listed under the chart.
   - A plan that sets paces by effort has no pace check, and the page says so.
 - **Not built yet:**
@@ -403,34 +409,65 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   Workout app".
 
 ### Activity (history and progress)
-_New look to come._
 
-- **Volume:** a W / M / Y / All switch (default M) and a ‹ period › stepper; distance, time and
-  run count for the period; an ink bar chart (days, the month's Monday weeks, months, years).
-  No effort colour. Future buckets have no bar.
-- **Records:** 5K, 10K and the longest run, and "All records": a plain table of distance, time
-  and the run it came from (1K, 1 mile, 5K, 10K, half, marathon, longest run), found inside any
-  outdoor run from any app. No badges.
-- **If you raced today:** 5K / 10K / half / marathon from the plan's fitness, a 10K trend line
-  and a link to the Fitness page.
-- **All time:** runs, distance, time, since the first run in Apple Health.
-- **Runs:** name, date, distance, time and pace; runs from other apps read "Run" with the app's
-  name after the date.
-- **Shoes:** later, a separate feature.
+From top to bottom: header, Health history, volume, records, fitness, all time, runs.
+
+- **Header:** "Activity", with the distance of this month under it ("42.3 km in December") once there is
+  a run this month. The round button opens Settings.
+- **Notices:** saved runs that couldn't be read, and how many, as panels at the top.
+- **Health history:** a panel that asks to read the runs ("Read my runs"), a progress bar while it reads
+  ("Now at March 2019"; runs fill in as they come), or a notice that none were found or some failed.
+- **Volume:** a Week / Month / Year / All switch (Month on first open) and, except for All, a ‹ period ›
+  stepper; the distance, time and run count of the period; an `ink` bar chart. The bars are days, the
+  month's Monday weeks, months and years. One without a run, also one still to come, has a short
+  `inset` stub. Next stops at today.
+  - The values stand over the bars up to 7 bars; over 16 bars the labels skip every second one.
+  - The title row has the same height in every period, so the panel doesn't jump.
+- **Records:** 5K, 10K and Longest run with the date of each, and the panel title opens the Records page.
+  "–" where there is no run that long.
+- **If you raced today:** 5K, 10K, half and marathon from the plan's fitness, a small 10K trend and its
+  change. The panel title opens Fitness. It is hidden until the plan has recorded a fitness.
+- **All time:** runs, distance and time, with the date of the first run.
+- **Runs:** every run, newest first: its shape, name, weekday and date, distance, time and pace. A run
+  from another app has the app's name after the date, and a run without a plan reads "Run".
+- **No runs yet** shows in a panel; the volume, records and all time are hidden until there is a run.
+- **Records page:** a row per distance (1K, 1 mile, 5K, 10K, half marathon, marathon) and the longest
+  run, with the time, the run and its date. A row opens that run. Treadmill runs don't count. Until every run has
+  been read it says so instead of the rows.
+- **Fitness page:** the same four estimates with a note on where they come from, the 10K trend as a line
+  chart ("Faster is higher") with its change, and "What changed it": a row for each time the fitness
+  moved, newest first, with its cause, date and basis, and the 10K it gave.
+- **Not built yet:**
+  - Shoes.
 
 ### Activity detail
-_New look to come._
 
-- **Header:** name, date, and the matched session ("Planned: Tempo 2-1-1"). Then hero
-  stats: distance, time, average pace, heart rate, elevation, cadence.
-- **Plan vs actual:** the planned shape as a faint background with the actual pace line drawn
-  over it. Each rep shows ✓ in range / fast / slow. This replaces lap bars and is the core
-  "did I do it" view.
-- **Splits table:** km or mile, pace, ± vs previous, heart rate. Tabular figures, no coloured bars.
-- **Charts:** pace (pace/speed switch), heart rate, elevation. Each is thin-lined and shares one
-  x-axis, so scrubbing one moves the cursor on all three.
-- **HR zones:** one stacked horizontal bar, with a minutes list under it.
-- **Check-in, shoe, notes, and source** ("Apple Health").
+The page of one run. It opens from a run in the list, a record, or "View run" on a workout.
+
+- **Header:** a round back button, the planned session's name ("Tempo 2-1-1") or "Run", and under it the
+  weekday, date and "Outdoor" or "Indoor". A run from another app has no session name.
+- **Figures:** distance, time, average pace, average heart rate and the effort you gave it, then the
+  planned shape under "Planned". Heart rate and effort are left out when the run has none.
+- **Plan vs actual,** for a run matched to a session with paced reps: a table with each rep's pace, its
+  target and the result. A rep inside its target has a check mark and "in range"; a rep outside it just
+  says "fast" or "slow", as the target is the point and not the colour.
+- **Splits,** outdoors only: km or mile, pace, the change from the split before (a faster one is −) and
+  heart rate. A last split that is not a full km or mile is labelled with its length.
+- **Heart rate:** the average and max, and a thin `ink` line over distance (outdoors) or time (indoors).
+- **Heart rate zones:** one bar in the effort colours with the time and share of each zone. Its row opens
+  the zones page, or asks for your max heart rate while there are no zones.
+- **Source,** "Apple Health" or another app, and **Delete run** (a quiet button, then a sheet). The
+  sheet says the track and heart rate are removed, and that the session stays done when one is linked.
+- **A track that can't be read** is said in a panel; the figures stay. Back to a run opens it at its
+  full height.
+- **Zones page:** the max heart rate (a stepper, with where it comes from: your age or set by you) and
+  the five zones, each with an editable upper limit. Without a birth date the page asks for one, or for
+  a max you know. An error stands under the control that caused it. A quiet button sets it all back.
+- **Not built yet:**
+  - The planned shape as a faint background with the pace line over it.
+  - Pace, elevation and cadence charts, and one shared x-axis that scrubs all of them.
+  - Elevation and cadence figures.
+  - Check-in after the run, shoe and notes.
 
 ### Coach
 - **A chat.** Proposals from the AI arrive as change-preview cards inline, with Apply right there.
@@ -513,9 +550,9 @@ filling the screen per step, and tabular numbers.
 The new look comes tab by tab. The mockups are in `design/mockups/`; some of their text is not in the
 app, as it has no data for it.
 
-Done: Today, workout detail, Plan, the pace check, every sheet and the change preview. Still to come:
+Done: Today, workout detail, Plan, the pace check, Activity with Fitness, Records, the run page and the
+heart rate zones, every sheet and the change preview. Still to come:
 
-1. Activity: fitness, records, activity detail and heart rate zones.
-2. Settings and setup.
-3. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
+1. Settings and setup.
+2. A final pass over every screen: light mode, large text, VoiceOver, Reduced Motion and small phones.
    The old styles and IBM Plex Mono go.

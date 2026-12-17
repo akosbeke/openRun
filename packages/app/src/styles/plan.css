@@ -13,10 +13,6 @@
 
 /* The overview: figures, the volume of the weeks, and the fitness row */
 
-.panel > .figures .figure-label {
-  color: var(--ink-2);
-}
-
 .panel > .figures + .chart {
   margin-top: 18px;
 }
@@ -288,34 +284,6 @@
   display: flex;
   gap: var(--space-2);
   padding: var(--space-1) 0 var(--space-3);
-}
-
-.plan-table {
-  width: 100%;
-  margin-bottom: -14px;
-  border-collapse: collapse;
-  font-size: 16px;
-  line-height: 22px;
-}
-
-.plan-table tr + tr {
-  border-top: 1px solid var(--line);
-}
-
-.plan-table :is(th, td) {
-  height: 52px;
-  padding: 0;
-}
-
-.plan-table th {
-  font-weight: 600;
-  text-align: left;
-}
-
-.plan-table td {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: var(--ink-2);
 }
 
 /* The pace check */

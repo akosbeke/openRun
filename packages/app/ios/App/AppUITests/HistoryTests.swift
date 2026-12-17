@@ -17,19 +17,13 @@ final class HistoryTests: XCTestCase {
         screenshot("history-old-run")
         backToActivity(app)
 
-        let allRecords = web.links["All records"]
-        XCTAssertTrue(allRecords.waitForExistence(timeout: 20), "The All records link did not appear")
-        allRecords.tap()
+        let records = web.links["Records"]
+        XCTAssertTrue(records.waitForExistence(timeout: 20), "The Records link did not appear")
+        records.tap()
 
-        XCTAssertTrue(web.staticTexts["Run · HealthSeeder"].waitForExistence(timeout: 10), "The 10K record does not name its run")
-        // XCUITest exposes no row elements for the web table, so the time must share the row label's line
-        let row = web.staticTexts["10K"]
-        XCTAssertTrue(row.exists, "There is no 10K row")
-        let time = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^5[45]:[0-9]{2}$")).firstMatch
-        XCTAssertTrue(time.exists, "No record has a time near 55:00")
-        XCTAssertTrue(
-            time.frame.minY < row.frame.maxY && time.frame.maxY > row.frame.minY,
-            "The time near 55:00 is not in the 10K row")
+        // One link per record: its label holds the distance, the run and the time
+        let tenK = web.links.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label MATCHES %@", "10K", "Run · HealthSeeder", ".*5[45]:[0-9]{2}.*")).firstMatch
+        XCTAssertTrue(tenK.waitForExistence(timeout: 10), "The 10K record is not one link with its run and a time near 55:00")
         XCTAssertTrue(web.staticTexts["No run this long yet"].exists, "The half marathon row should have no run yet")
         screenshot("history-old-run-record")
     }

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { PaceSession } from '@openrun/engine';
 import { formatDate, speedNumber, speedUnit } from '../lib/format';
 import { useUnit } from '../lib/unit';
@@ -72,8 +73,14 @@ function Column({ session, x }: { session: Paced; x: number }) {
 
 export function PaceChart({ sessions }: { sessions: readonly Paced[] }) {
   const width = sessions.length * COLUMN_W;
+  const scroller = useRef<HTMLDivElement>(null);
+  // Opens on the newest session, at the right end
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, []);
   return (
-    <div className="pace-chart">
+    <div className="pace-chart" ref={scroller}>
       <svg
         width={width}
         height={2 * PAD + PLOT_H + LABELS_H}

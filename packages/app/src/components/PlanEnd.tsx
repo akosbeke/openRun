@@ -188,12 +188,12 @@ const ZonePanel = ({
   rows: readonly (readonly [name: string, value: string])[];
 }) => (
   <Panel title={title} label={title}>
-    <table className="plan-table" aria-label={title}>
+    <table className="table" aria-label={title}>
       <tbody>
         {rows.map(([name, value]) => (
           <tr key={name}>
             <th scope="row">{name}</th>
-            <td>{value}</td>
+            <td className="table-faint">{value}</td>
           </tr>
         ))}
       </tbody>

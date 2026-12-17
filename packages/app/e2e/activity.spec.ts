@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { createRacePlan } from './helpers';
+import {
+  createRacePlan,
+  expectFiguresFit,
+  expectNoSidewaysScroll,
+  expectStill,
+  scrollY,
+  seedRun,
+  tab,
+} from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 test.describe('Activity', () => {
@@ -30,7 +38,7 @@ test.describe('Activity', () => {
     await setMax.click();
     await expect(page).toHaveURL(/#\/zones/);
     await page.getByLabel('Max heart rate').fill('198');
-    await page.getByRole('link', { name: 'Run', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to Run' }).click();
 
     await expect(
       page.getByRole('img', {
@@ -54,6 +62,99 @@ test.describe('Activity', () => {
     ).toBeNull();
 
     await page.reload();
+    await expect(page.getByText('No runs yet.')).toBeVisible();
+  });
+
+  test('Back from the zones keeps the place on a run', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page);
+    await page.evaluate(() => localStorage.setItem('openrun.hr', JSON.stringify({ maxHr: 198 })));
+    await page.reload();
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    const zones = page.getByRole('link', { name: 'Edit zones' });
+    await zones.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expectStill(page);
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(300);
+    await zones.click();
+    await expect(page).toHaveURL(/#\/zones/);
+    await expectStill(page);
+
+    await page.getByRole('link', { name: 'Back to Run' }).click();
+
+    await expect(zones).toBeInViewport();
+    await expectStill(page);
+    expect(await scrollY(page)).toBe(before);
+  });
+
+  test('the figures of a slow marathon fit at 375 px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await createRacePlan(page);
+    const last = run.track.at(-1);
+    if (!last) throw new Error('The fixture has no track');
+    const [distanceM, movingS] = [42_195, 26_160];
+    await seedRun(page, {
+      ...run,
+      distanceM,
+      movingS,
+      elapsedS: movingS,
+      end: new Date(Date.parse(run.start) + movingS * 1000).toISOString(),
+      effort: 10,
+      track: run.track.map(({ t, d, hr }) => ({
+        t: (t / last.t) * movingS,
+        d: (d / last.d) * distanceM,
+        hr,
+      })),
+    });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await expect(page.getByRole('row', { name: /^42 / })).toBeVisible();
+    await expectStill(page);
+
+    const panel = page.locator('.panel').filter({ hasText: 'Avg pace' });
+    const figures = panel.locator('.figure');
+    await expect(figures).toHaveText([
+      'Distance 42.20 km',
+      'Time 7:16:00',
+      'Avg pace 10:20 /km',
+      /^Avg HR \d{3} bpm$/,
+      'Effort 10 /10',
+    ]);
+    await expectFiguresFit(panel);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('deletes a run opened from Records', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page);
+    const heading = page.getByRole('heading', { level: 1 });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: 'Records' }).click();
+    await page.getByRole('link', { name: /^Longest run/ }).click();
+    await expect(heading).toHaveText('Tempo 2-1-1');
+    await expectStill(page);
+    // Every page title and text on the way back, as one may show for only a frame
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        if (document.body.textContent.includes('no longer here')) seen.add('gone');
+        seen.add(document.querySelector('h1')?.textContent ?? '');
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    await page.getByRole('button', { name: 'Delete run' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+    await expect(heading).toHaveText('Records');
+    await expect(page).toHaveURL(/#\/records/);
+    expect(
+      await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]),
+    ).toEqual(['Tempo 2-1-1', 'Records']);
+    await expectStill(page);
+    await page.goBack();
+    await expect(heading).toHaveText('Activity');
     await expect(page.getByText('No runs yet.')).toBeVisible();
   });
 });

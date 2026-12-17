@@ -61,7 +61,7 @@ import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
-import { replaceHash } from './lib/navigation';
+import { goBack, replaceHash } from './lib/navigation';
 import type { Loaded } from './lib/planSource';
 import {
   applyProposal,
@@ -759,7 +759,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   const deleteRun = async (id: string): Promise<boolean> => {
     if (!(await removeRuns([id], unlinkRun(plan, id)))) return false;
-    go({ name: 'activity' }, date, { replace: true });
+    // The runner may have left the page while the files were deleted
+    const { route: open } = parseHash(window.location.hash);
+    if (open.name === 'run' && open.id === id) goBack(toHash({ name: 'activity' }, date));
     return true;
   };
 

@@ -22,7 +22,7 @@ function splitLabel(s: Split, unit: DistanceUnit): string {
 export function SplitsTable({ splits }: { splits: readonly Split[] }) {
   const unit = useUnit();
   return (
-    <table className="run-table">
+    <table className="table table-dense">
       <thead>
         <tr>
           <th scope="col">{unit === 'mi' ? 'Mile' : 'Km'}</th>
@@ -36,7 +36,7 @@ export function SplitsTable({ splits }: { splits: readonly Split[] }) {
           <tr key={s.index}>
             <th scope="row">{splitLabel(s, unit)}</th>
             <td>{formatPace(s.paceS, unit)}</td>
-            <td className="run-table-faint">{change(s.deltaS, unit)}</td>
+            <td className="table-faint">{change(s.deltaS, unit)}</td>
             <td>{s.avgHr ?? '–'}</td>
           </tr>
         ))}

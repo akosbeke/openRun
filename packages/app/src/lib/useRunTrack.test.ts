@@ -9,10 +9,25 @@ const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn(
 vi.mock('./storage', () => ({ trackStore: () => tracks }));
 
 const tempo = runFixture as RunRecord;
-const first = summarize(tempo);
-const second: RunSummary = { ...first, id: 'run-2' };
+// The track read last is kept between tests, so each has its own runs
+let count = 0;
+const newRun = (): RunSummary => ({ ...summarize(tempo), id: `run-${++count}` });
+let first = newRun();
+let second = newRun();
 
+beforeEach(() => {
+  first = newRun();
+  second = newRun();
+});
 afterEach(() => vi.resetAllMocks());
+
+// Opens the first run until its track is read, then leaves it
+const readFirst = async () => {
+  tracks.read.mockResolvedValueOnce(JSON.stringify(tempo.track));
+  const { result, unmount } = renderHook(() => useRunTrack(first));
+  await waitFor(() => expect(result.current.kind).toBe('ready'));
+  unmount();
+};
 
 describe('useRunTrack', () => {
   it('is ready with no points for a run without a track, without reading', () => {
@@ -64,5 +79,54 @@ describe('useRunTrack', () => {
     await waitFor(() => expect(result.current).toEqual({ kind: 'ready', track: tempo.track }));
     await act(async () => finishSecond('[]'));
     expect(result.current).toEqual({ kind: 'ready', track: tempo.track });
+  });
+
+  it('shows the run read last at once, and still reads it again', async () => {
+    await readFirst();
+    tracks.read.mockResolvedValue(JSON.stringify(tempo.track));
+    const shown: string[] = [];
+    const again = renderHook(() => {
+      const state = useRunTrack(first);
+      shown.push(state.kind);
+      return state;
+    });
+    expect(shown[0]).toBe('ready');
+    expect(again.result.current).toEqual({ kind: 'ready', track: tempo.track });
+    expect(tracks.read).toHaveBeenCalledTimes(2);
+    await act(() => Promise.resolve());
+  });
+
+  it('starts another run than the one read last without a track', async () => {
+    await readFirst();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(second)).result.current).toEqual({ kind: 'loading' });
+  });
+
+  it('replaces the track read last when the new read finds it unreadable', async () => {
+    await readFirst();
+    tracks.read.mockResolvedValue(undefined);
+    const again = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(again.result.current).toEqual({ kind: 'unreadable' }));
+  });
+
+  it('starts loading again when the track read last was found unreadable since', async () => {
+    await readFirst();
+    tracks.read.mockResolvedValueOnce(undefined);
+    const gone = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(gone.result.current).toEqual({ kind: 'unreadable' }));
+    gone.unmount();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(first)).result.current).toEqual({ kind: 'loading' });
+  });
+
+  it('starts loading again when the read of the track read last failed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await readFirst();
+    tracks.read.mockRejectedValueOnce(new Error('disk'));
+    const failed = renderHook(() => useRunTrack(first));
+    await waitFor(() => expect(failed.result.current).toEqual({ kind: 'unreadable' }));
+    failed.unmount();
+    tracks.read.mockReturnValue(new Promise(() => undefined));
+    expect(renderHook(() => useRunTrack(first)).result.current).toEqual({ kind: 'loading' });
   });
 });

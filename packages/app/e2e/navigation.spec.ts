@@ -4,7 +4,6 @@ import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from '.
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
-const backLink = (page: Page) => page.locator('.workout-back');
 // A workout's Back is an icon that says where it goes
 const backTo = (page: Page, place: string) =>
   page.getByRole('link', { name: `Back to ${place}`, exact: true });
@@ -151,7 +150,7 @@ test.describe('navigation', () => {
     await zones.click();
     await expect(page).toHaveURL(/#\/zones/);
 
-    await backLink(page).click();
+    await backTo(page, 'Run').click();
 
     await expect(page).toHaveURL(/#\/run\//);
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
@@ -163,7 +162,7 @@ test.describe('navigation', () => {
     await page.goto('/#/settings');
     await page.getByRole('link', { name: /^Heart rate zones/ }).click();
     await expect(heading(page)).toHaveText('Heart rate zones');
-    await backLink(page).evaluate((el: HTMLElement) => {
+    await backTo(page, 'Settings').evaluate((el: HTMLElement) => {
       el.click();
       el.click();
     });
@@ -233,8 +232,7 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await page.goto('/#/settings');
     await page.getByRole('link', { name: /^Heart rate zones/ }).click();
-    await expect(backLink(page)).toHaveText('Settings');
-    await backLink(page).click();
+    await backTo(page, 'Settings').click();
     await expect(heading(page)).toHaveText('Settings');
   });
 });

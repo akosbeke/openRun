@@ -52,6 +52,23 @@ describe('WorkoutShape', () => {
     ]);
   });
 
+  it('draws the same blocks, only taller, in a panel', () => {
+    render(<WorkoutShape bars={bars} size="panel" />);
+    const shape = screen.getByRole('img', { name: 'Effort shape: easy, hard, recovery' });
+    expect(shape.className).toBe('block-shape');
+    const drawn = ([...shape.children] as HTMLElement[]).map(({ style }) => ({
+      grow: Number(style.flexGrow),
+      height: parseFloat(style.height),
+      colour: style.background,
+      opacity: style.opacity,
+    }));
+    expect(drawn.slice(0, 3)).toEqual([
+      { grow: 600, height: 32, colour: 'var(--effort-2)', opacity: '' },
+      { grow: 240, height: 80, colour: 'var(--effort-5)', opacity: '' },
+      { grow: 120, height: 16, colour: 'var(--effort-1)', opacity: '' },
+    ]);
+  });
+
   it('keeps the blocks of a row apart, unless so many gaps would leave the reps too narrow', () => {
     const rep: ShapeBar[] = [
       { weight: 45, effort: 5, rest: false },
@@ -70,12 +87,14 @@ describe('WorkoutShape', () => {
   });
 
   it('draws a run with no planned session as one neutral bar at easy height', () => {
-    const { container } = render(<WorkoutShape bars="unplanned" size="row" />);
-    expect(screen.getByRole('img', { name: 'No effort shape' })).toBeTruthy();
-    const rects = container.querySelectorAll('rect');
-    expect(rects).toHaveLength(1);
-    expect(rects[0]?.getAttribute('fill')).toBe('var(--ink-3)');
-    expect(Number(rects[0]?.getAttribute('height'))).toBe((20 * 2) / 5);
+    render(<WorkoutShape bars="unplanned" size="row" />);
+    const shape = screen.getByRole('img', { name: 'No effort shape' });
+    const bars = shape.querySelectorAll('span');
+    expect(bars).toHaveLength(1);
+    expect(bars[0]?.style.background).toBe('var(--ink-2)');
+    expect(bars[0]?.style.opacity).toBe('0.5');
+    expect(bars[0]?.style.height).toBe('8px');
+    expect(shape.className).toContain('block-shape-row');
   });
 
   it('draws strength as one hatched block', () => {

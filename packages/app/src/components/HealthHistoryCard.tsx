@@ -1,4 +1,7 @@
 import type { FC } from 'react';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
+import { Panel } from './ui/Panel';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 
@@ -11,17 +14,14 @@ export const HealthHistoryCard: FC<
   switch (props.kind) {
     case 'ask':
       return (
-        <section className="history-card">
-          <h2 className="history-card-heading">See your past runs</h2>
-          <p className="body">
+        <Panel title="See your past runs" label="See your past runs">
+          <p className="activity-text">
             openRun reads every run in Apple Health, from any app and as far back as it goes, to
             show your totals and records. Only workouts, distance and heart rate are read, and they
             stay on this phone.
           </p>
-          <button type="button" className="history-card-button" onClick={props.onAsk}>
-            Read my runs
-          </button>
-        </section>
+          <Button onClick={props.onAsk}>Read my runs</Button>
+        </Panel>
       );
     case 'reading': {
       // Counts are absent until the first page is read
@@ -30,39 +30,40 @@ export const HealthHistoryCard: FC<
         props.read === undefined || total === undefined ? undefined : Math.min(props.read, total);
       const share = read === undefined || !total ? 0 : Math.round((read / total) * 100);
       return (
-        <section className="history-card">
-          <div className="history-card-head">
-            <span role="status" className="history-card-title">
+        <Panel label="Reading your runs">
+          <div className="reading-head">
+            <span role="status" className="reading-title">
               Reading your runs from Apple Health
             </span>
             {read !== undefined && (
-              <span className="history-card-count">
+              <span className="reading-count">
                 {read}/{total}
               </span>
             )}
           </div>
-          <div className="history-card-bar">
-            <div className="history-card-fill" style={{ width: `${share}%` }} />
+          <div className="reading-bar">
+            <div className="reading-fill" style={{ width: `${share}%` }} />
           </div>
-          <p className="history-card-note">
+          <p className="activity-note">
             {at !== undefined && `Now at ${MONTH.format(new Date(at))}. `}
             Runs fill in as they&apos;re read; you can keep using openRun.
           </p>
-        </section>
+        </Panel>
       );
     }
     case 'noneFound':
       return (
-        <p role="status" className="history-card body">
-          No runs found in Apple Health. If you didn&apos;t allow openRun to read workouts, turn it
-          on in Settings under Health, Data Access &amp; Devices.
-        </p>
+        <Notice
+          role="status"
+          text="No runs found in Apple Health. If you didn't allow openRun to read workouts, turn it on in Settings under Health, Data Access & Devices."
+        />
       );
     case 'failed':
       return (
-        <p role="status" className="history-card body">
-          Some past runs couldn&apos;t be read. openRun tries again next time you open it.
-        </p>
+        <Notice
+          role="status"
+          text="Some past runs couldn't be read. openRun tries again next time you open it."
+        />
       );
   }
 };

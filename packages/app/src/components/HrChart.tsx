@@ -1,4 +1,5 @@
 import type { TrackPoint } from '@openrun/engine';
+import { Figures } from './ui/Figures';
 
 const W = 350;
 const H = 120;
@@ -27,6 +28,13 @@ export function HrChart({
   const line = points.map((p) => `${xOf(p.x).toFixed(1)},${yOf(p.hr).toFixed(1)}`).join(' ');
   return (
     <>
+      <Figures
+        columns={2}
+        figures={[
+          { label: 'Avg', value: `${avg} bpm` },
+          { label: 'Max', value: `${max} bpm` },
+        ]}
+      />
       <svg
         className="hr-chart"
         viewBox={`0 0 ${W} ${H}`}
@@ -37,20 +45,6 @@ export function HrChart({
         <line className="hr-chart-avg" x1={0} x2={W} y1={yOf(avg)} y2={yOf(avg)} />
         <polyline className="hr-chart-line" points={line} />
       </svg>
-      <dl className="hr-summary">
-        <div>
-          <dt className="label">Avg</dt>
-          <dd>
-            <span className="measure-num">{avg}</span> bpm
-          </dd>
-        </div>
-        <div>
-          <dt className="label">Max</dt>
-          <dd>
-            <span className="measure-num">{max}</span> bpm
-          </dd>
-        </div>
-      </dl>
     </>
   );
 }

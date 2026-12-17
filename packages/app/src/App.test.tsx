@@ -2411,8 +2411,9 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w9?date=2026-12-11';
     render(<App />);
     const notice = await screen.findByText('This run is no longer here.');
-    const page = notice.parentElement ?? document.body;
-    expect(within(page).getByRole('link', { name: 'Activity' }).getAttribute('href')).toBe(
+    expect(notice.closest('.panel')).toBeTruthy();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Back to Activity' }).getAttribute('href')).toBe(
       '#/activity?date=2026-12-11',
     );
   });
@@ -2431,7 +2432,7 @@ describe('App run screen', () => {
     render(<App />);
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Records');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
     expect(runBack().getAttribute('href')).toBe('#/records?date=2026-12-11');
   });
 
@@ -2442,9 +2443,9 @@ describe('App run screen', () => {
     render(<App />);
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
-    fireEvent.click(await screen.findByRole('link', { name: 'Run' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to Run' }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Records');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
   });
 
   it('Zones opened from Settings goes back to Settings', async () => {
@@ -2455,7 +2456,7 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
     fireEvent.click(screen.getByRole('link', { name: /^Heart rate zones/ }));
     await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
-    expect(runBack().textContent).toBe('Settings');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Settings');
     expect(runBack().getAttribute('href')).toBe('#/settings?date=2026-12-11');
   });
 
@@ -2469,7 +2470,7 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
     await screen.findByRole('heading', { level: 1, name: 'Heart rate zones' });
-    expect(runBack().textContent).toBe('Run');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Run');
     expect(runBack().getAttribute('href')).toBe('#/run/w1?date=2026-12-11');
   });
 
@@ -2482,11 +2483,13 @@ describe('App run screen', () => {
     await screen.findByRole('heading', { level: 1, name: cruise().name });
     fireEvent.click(runBack());
     await screen.findByRole('heading', { level: 1, name: 'Records' });
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
+    );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Activity');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
   });
 
   it('goes back to Activity from a run opened by a direct link', async () => {
@@ -2495,7 +2498,7 @@ describe('App run screen', () => {
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    expect(runBack().textContent).toBe('Activity');
+    expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
     expect(runBack().getAttribute('href')).toBe('#/activity?date=2026-12-11');
   });
 
@@ -2537,6 +2540,70 @@ describe('App run screen', () => {
     expect(window.history.length).toBe(length);
   });
 
+  it.each([
+    ['Activity', '#/activity?date=2026-12-11'],
+    ['Records', '#/records?date=2026-12-11'],
+  ])('goes back to where a deleted run was opened: %s', async (name, from) => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+    act(() => goToHash(from));
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    const { length } = window.history;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByRole('heading', { level: 1, name });
+    expect(window.location.hash).toBe(from);
+    expect(window.history.length).toBe(length);
+
+    act(() => window.history.back());
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+  });
+
+  it('goes back to the workout a deleted run was opened from, once', async () => {
+    saveChain(writeStorage, newChainState(linkedPlan()));
+    storeRun(record(true));
+    window.location.hash = '#/settings?date=2026-11-26';
+    render(<App />);
+    const workout = `#/workout/${CRUISE}?date=2026-11-26`;
+    act(() => goToHash(workout));
+    fireEvent.click(await screen.findByRole('link', { name: 'View run' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const { length } = window.history;
+    // Held back, so what the page shows between the delete and the way back stays on screen
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(back).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByText('This run is no longer here.')).toBeNull();
+    back.mockRestore();
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.hash).toBe(workout));
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'View run' })).toBeNull();
+    expect(window.history.length).toBe(length);
+
+    act(() => window.history.back());
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+  });
+
+  it('stays on the page the runner went to while the run was deleted', async () => {
+    storeFixture('benchmark');
+    storeRun(record(true));
+    window.location.hash = '#/records?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    act(() => goToHash('#/settings?date=2026-12-11'));
+    await waitFor(() => expect(storedSummaries()).toEqual([]));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(window.location.hash).toBe('#/settings?date=2026-12-11');
+  });
+
   it('keeps the chosen period after opening a run', async () => {
     storeFixture('benchmark');
     storeRun(record(true));
@@ -2546,7 +2613,9 @@ describe('App run screen', () => {
     fireEvent.click(period().getByRole('button', { name: 'Year' }));
     fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
     await screen.findByRole('heading', { level: 1, name: cruise().name });
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Activity' }));
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
+    );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     expect(period().getByRole('button', { name: 'Year' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -2675,7 +2744,8 @@ describe('fitness log', () => {
   const openPlan = () => open(() => tabBar().getByRole('link', { name: 'Plan' }), 'Plan');
   const openActivity = () =>
     open(() => tabBar().getByRole('link', { name: 'Activity' }), 'Activity');
-  const openFitness = () => open(() => screen.getByRole('link', { name: 'Fitness' }), 'Fitness');
+  const openFitness = () =>
+    open(() => screen.getByRole('link', { name: 'If you raced today' }), 'Fitness');
 
   it('seeds the fitness log on first load', async () => {
     storeFixture('benchmark');
@@ -2696,10 +2766,10 @@ describe('fitness log', () => {
     await openActivity();
     expect(tenK()).toContain('52:01');
     await openFitness();
-    expect(screen.getByRole('cell', { name: new RegExp(LABEL) })).toBeTruthy();
+    expect(screen.getByText(new RegExp(LABEL))).toBeTruthy();
     await waitFor(() => expect(storedLog()).toHaveLength(2));
 
-    await open(() => screen.getByRole('link', { name: 'Activity' }), 'Activity');
+    await open(() => screen.getByRole('link', { name: 'Back to Activity' }), 'Activity');
     await openPlan();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await openActivity();

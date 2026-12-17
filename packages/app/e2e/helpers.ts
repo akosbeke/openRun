@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { checkRunRecord, summarize } from '@openrun/engine';
 import { expect } from '@playwright/test';
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 
 // Local calendar date, n days from today, as the YYYY-MM-DD a date input takes
@@ -66,6 +66,28 @@ export async function expectNoSidewaysScroll(page: Page) {
     shown: document.documentElement.clientWidth,
   }));
   expect(wide).toBeLessThanOrEqual(shown);
+}
+
+// The figures of a panel stay inside its padding and apart from each other
+export async function expectFiguresFit(panel: Locator) {
+  const [outer, ...figures] = await panel.evaluate((el) =>
+    [el, ...el.querySelectorAll('.figure')].map((e) => {
+      // With its text, which can be wider than a figure's cell
+      const range = document.createRange();
+      range.selectNode(e);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }),
+  );
+  if (!outer || figures.length === 0) throw new Error('The panel has no figures');
+  figures.forEach((a, i) => {
+    expect(a.left).toBeGreaterThanOrEqual(outer.left + 18);
+    expect(a.right).toBeLessThanOrEqual(outer.right - 18);
+    for (const b of figures.slice(i + 1))
+      expect(a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top).toBe(
+        true,
+      );
+  });
 }
 
 export const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
@@ -219,15 +241,15 @@ export async function pacedQualityRuns(page: Page): Promise<Quality[]> {
   });
 }
 
-export async function seedRun(page: Page) {
-  const { track, ...summary } = run;
-  const { hasTrack, bests } = summarize(checkRunRecord(run));
+export async function seedRun(page: Page, record: typeof run = run) {
+  const { track, ...summary } = record;
+  const { hasTrack, bests } = summarize(checkRunRecord(record));
   await page.evaluate(
     ([id, trackText, runsText]) => {
       localStorage.setItem(`openrun.track.${id}`, trackText);
       localStorage.setItem('openrun.runSummaries', runsText);
     },
-    [run.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
+    [record.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
   );
   await page.reload();
 }

@@ -162,6 +162,13 @@ describe('splitMeasure', () => {
     ]);
   });
 
+  it('keeps a grouped number in one part', () => {
+    expect(splitMeasure('1,418 km').parts).toEqual([
+      { text: '1,418', num: true },
+      { text: 'km', num: false },
+    ]);
+  });
+
   it('keeps mile units as text and a race name as a number', () => {
     expect(splitMeasure('5.5 mi').parts).toEqual([
       { text: '5.5', num: true },

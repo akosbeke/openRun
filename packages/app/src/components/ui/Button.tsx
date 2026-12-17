@@ -33,14 +33,20 @@ export function IconButton({
   label,
   href,
   onClick,
+  disabled,
 }: {
   icon: IconName;
   label: string;
-  href?: string;
   onClick?: () => void;
-}) {
+} & ({ href?: undefined; disabled?: boolean } | { href: string; disabled?: never })) {
   return href === undefined ? (
-    <button type="button" className="icon-button" aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+    >
       <Icon name={icon} />
     </button>
   ) : (
