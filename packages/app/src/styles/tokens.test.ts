@@ -3,6 +3,9 @@ import { join } from 'node:path';
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const css = read('./tokens.css');
+// What stands between the braces of a rule
+const bodyOf = (file: string, selector: string) =>
+  read(`./${file}`).split(`\n${selector} {`)[1]?.split('}')[0];
 
 // The custom properties of the first block that opens with this selector
 function block(selector: string): Record<string, string> {
@@ -115,7 +118,7 @@ const BUILT = [
   'week-bar-outline',
 ];
 
-describe('old styles', () => {
+describe('classes and tokens', () => {
   it('every class in the styles is used', () => {
     const selectors = [...styles.matchAll(/([^{};]+)\{/g)].map(([, selector = '']) => selector);
     const classes = new Set(
@@ -139,8 +142,11 @@ describe('old styles', () => {
     expect([...names].filter((name) => !isUsed(name))).toEqual([]);
   });
 
-  it.each(['--paper', '--surface', '--ink-3', '--font-num'])('%s is gone', (name) => {
-    expect(styles.match(new RegExp(`${name}(?![\\w-])`))).toBeNull();
+  it('every token the styles use has a value', () => {
+    const names = new Set([...styles.matchAll(/var\((--[\w-]+)/g)].map(([, name = '']) => name));
+    // Set in the styles, or by the code on an element
+    const isSet = (name: string) => styles.includes(`${name}:`) || code.includes(`'${name}'`);
+    expect([...names].filter((name) => !isSet(name))).toEqual([]);
   });
 });
 
@@ -174,10 +180,9 @@ describe('text size', () => {
     ['ui.css', '.panel-title'],
     ['plan.css', '.plan-week-title'],
   ])('a title in a panel in %s, %s, stays under the title of its page', (file, selector) => {
-    const [, rule] = read(`./${file}`).split(`\n${selector} {`);
-    const sizes = rule
-      ?.split('}')[0]
-      ?.match(/(font-size|line-height): calc\(\d+ \* var\(--u-title\)\)/g);
+    const sizes = bodyOf(file, selector)?.match(
+      /(font-size|line-height): calc\(\d+ \* var\(--u-title\)\)/g,
+    );
     expect(sizes).toHaveLength(2);
   });
 
@@ -190,10 +195,8 @@ describe('text size', () => {
       ['setup.css', '.setup-input'],
       ['setup.css', '.json-input'],
       ['activity.css', '.zones-limit'],
-    ] as const) {
-      const [, rule] = read(`./${file}`).split(`\n${selector} {`);
-      expect(rule?.split('}')[0]).toMatch(/font-size: max\(16px,/);
-    }
+    ] as const)
+      expect(bodyOf(file, selector)).toMatch(/font-size: max\(16px,/);
   });
 });
 
@@ -204,6 +207,5 @@ it.each([
   ['activity.css', '.zones-max-value'],
   ['activity.css', '.zones-limit'],
 ])('numbers in %s %s have tabular figures', (file, selector) => {
-  const [, rule] = read(`./${file}`).split(`\n${selector} {`);
-  expect(rule?.split('}')[0]).toContain('font-variant-numeric: tabular-nums');
+  expect(bodyOf(file, selector)).toContain('font-variant-numeric: tabular-nums');
 });

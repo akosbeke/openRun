@@ -12,7 +12,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  /* All of it, as html has the font of iOS there */
+  /* The whole font, as on iOS html has the system's text style */
   font: 400 calc(16 * var(--u)) / normal var(--font-text);
   -webkit-font-smoothing: antialiased;
 }

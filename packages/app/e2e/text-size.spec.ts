@@ -133,6 +133,11 @@ const badTexts = (page: Page) =>
       const slack = isLargest && parent.closest('.table-tight') ? 11 : 1;
       const range = document.createRange();
       range.selectNodeContents(node);
+      const isBroken = (start: number, length: number) => {
+        range.setStart(node, start);
+        range.setEnd(node, start + length);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      };
       const rects = [...range.getClientRects()].filter((r) => r.width > 0);
       for (
         let box: Element | null = parent;
@@ -154,21 +159,15 @@ const badTexts = (page: Page) =>
       }
       for (const { 0: word, index } of text.matchAll(/[^\s\-–/·]+/g)) {
         const start = (node.textContent ?? '').indexOf(text) + index;
-        range.setStart(node, start);
-        range.setEnd(node, start + word.length);
-        const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
         // The first word of the race is wider than a title has room for
-        if (tops.size > 1 && word !== 'Internationaler') bad.push(`"${word}" breaks in "${text}"`);
+        if (word !== 'Internationaler' && isBroken(start, word.length))
+          bad.push(`"${word}" breaks in "${text}"`);
       }
       if (parent.closest('td, th, .step, .checklist, .next-run, .today .row-title'))
         for (const { 0: value, index } of (node.textContent ?? '').matchAll(
           /\d+\s×\s\d+|[\d:.–]+\s(?:\/?(?:km|mi)|m|s|min|bpm|mph)\b|[\d:.]+–[\d:.]+|Zone \d/g,
-        )) {
-          range.setStart(node, index);
-          range.setEnd(node, index + value.length);
-          const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
-          if (tops.size > 1) bad.push(`"${value}" breaks in "${text}"`);
-        }
+        ))
+          if (isBroken(index, value.length)) bad.push(`"${value}" breaks in "${text}"`);
       for (const box of rects) lines.push({ text, box, node });
     }
     // A glyph box is a little higher than its line, so only its middle half counts

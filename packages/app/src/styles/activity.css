@@ -358,9 +358,9 @@
   padding-left: var(--space-1);
 }
 
-/* With large text: the rep and its pace, and under them the target and the result. The zones share the
-   first rules */
-:root[data-text='large'] :is(.rep-table, .zones-table) {
+/* With large text each row of these tables takes two lines */
+:root[data-text='large'] :is(.rep-table, .zones-table),
+:root[data-text='large'] :is(.rep-table, .zones-table) tbody {
   display: block;
 }
 
@@ -369,33 +369,35 @@
   clip-path: inset(50%);
 }
 
-:root[data-text='large'] :is(.rep-table, .zones-table) tbody {
-  display: block;
+:root[data-text='large'] :is(.rep-table, .zones-table) tbody tr {
+  padding: var(--space-2) 0;
 }
 
+:root[data-text='large'] :is(.rep-table, .zones-table) tbody :is(th, td) {
+  height: auto;
+}
+
+/* The rep and its pace, and under them the target and the result */
 :root[data-text='large'] .rep-table tbody tr {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  padding: var(--space-2) 0;
 }
 
 :root[data-text='large'] .rep-table tbody :is(th, td) {
   flex: 1 0 50%;
-  height: auto;
 }
 
 :root[data-text='large'] .activity .rep-table tbody * + td {
   padding-left: 0;
 }
 
-:root[data-text='large'] .rep-table tbody .table-faint {
+:root[data-text='large'] .rep-table tbody td:is(.table-faint, :last-child) {
   flex-basis: auto;
-  text-align: left;
 }
 
-:root[data-text='large'] .rep-table tbody td:last-child {
-  flex-basis: auto;
+:root[data-text='large'] .rep-table tbody .table-faint {
+  text-align: left;
 }
 
 .activity .table .row-check {
@@ -505,10 +507,6 @@
   color: var(--ink-2);
 }
 
-:root[data-text='large'] .table th:has(> .zones-tick) {
-  white-space: nowrap;
-}
-
 .zones-tick {
   display: inline-block;
   width: 4px;
@@ -523,11 +521,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  padding: var(--space-2) 0;
 }
 
-:root[data-text='large'] .zones-table tbody :is(th, td) {
-  height: auto;
+:root[data-text='large'] .zones-table tbody th {
+  white-space: nowrap;
 }
 
 :root[data-text='large'] .activity .zones-table tbody td:nth-child(2) {

@@ -50,25 +50,16 @@ async function openPlanInWeek3(page: Page) {
 }
 
 test.describe('navigation', () => {
-  test('a workout opened from Plan goes back to the same place in Plan', async ({ page }) => {
-    await createRacePlan(page);
-    const { before } = await openWeek6Run(page);
-    await expect.poll(() => scrollY(page)).toBe(0);
-
-    await backTo(page, 'Plan').click();
-
-    await expect(page).toHaveURL(/#\/plan/);
-    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
-  });
-
   test('Back from a workout keeps the place in Plan and focuses its row', async ({ page }) => {
     await createRacePlan(page);
     const { before, href } = await openWeek6Run(page);
+    await expect.poll(() => scrollY(page)).toBe(0);
     await expect(heading(page)).toBeFocused();
     await expectStill(page);
 
     await backTo(page, 'Plan').click();
 
+    await expect(page).toHaveURL(/#\/plan/);
     await expect(page.locator(`main a[href="${href}"]`)).toBeFocused();
     await expectStill(page);
     expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
