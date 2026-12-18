@@ -364,15 +364,11 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
         ),
       regenerated,
     );
-  // Before the trips: an activity clears the runs around it, then a trip moves what it must
-  const placed = (plan.adjustments ?? []).reduce(
-    (p, record) =>
-      record.kind === 'activity' && fromMonday(record.date)
-        ? placeActivity(p, record, fromMonday)
-        : p,
-    spliced,
-  );
+  // In the order the runner made the changes: each one sees the runs the earlier ones left
   const replayed = (plan.adjustments ?? []).reduce((p, record) => {
+    if (record.kind === 'activity' && fromMonday(record.date)) {
+      return placeActivity(p, record, fromMonday);
+    }
     if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
       return applyTrip(p, record.trip, fromMonday);
     }
@@ -383,7 +379,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       return applyRealign(p, record, fromMonday);
     }
     return p;
-  }, placed);
+  }, spliced);
   // After the logs are carried: a logged run keeps the paces it was run at
   const result = withConditions(
     carryLog(
