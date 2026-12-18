@@ -11,7 +11,7 @@ export {
   isOpenEndedBase,
 } from './chain.js';
 export { daysBetween, isInstant } from './dates.js';
-export { FEET_PER_METRE, explain } from './explain.js';
+export { explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
@@ -45,7 +45,7 @@ export {
 export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-export { MILE_M, metresPer, stepSpeed } from './units.js';
+export { FEET_PER_METRE, MILE_M, metresPer, stepSpeed } from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';

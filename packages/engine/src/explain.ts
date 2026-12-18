@@ -13,9 +13,7 @@ import type {
   StrengthSession,
   StyleBasis,
 } from './types.js';
-import { metresPer } from './units.js';
-
-export const FEET_PER_METRE = 3.28084;
+import { FEET_PER_METRE, metresPer } from './units.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
