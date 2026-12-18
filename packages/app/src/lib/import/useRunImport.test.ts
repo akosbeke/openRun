@@ -870,6 +870,34 @@ describe('useRunImport', () => {
       expect(error).toHaveBeenCalledWith('Could not read the activities', expect.any(Error));
     });
 
+    it('removes an activity saved in the same pass when Health reports it deleted', async () => {
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      plugin.deletedRuns.mockResolvedValue({ workoutIds: ['a1'], anchor: 'a1' });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(runs.saveActivities).toHaveBeenCalledOnce();
+      expect(runs.removeActivities).toHaveBeenCalledWith(['a1']);
+      expect(plugin.confirmDeleted).toHaveBeenCalledWith({ anchor: 'a1' });
+    });
+
+    it('says only the activities failed when the runs were imported', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugin.foundActivities.mockRejectedValue(new Error('boom'));
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+      expect(hook.current.importFailedActivitiesOnly).toBe(true);
+      expect(JSON.parse(localStorage.getItem(IMPORT_FAILED_KEY) ?? '{}').activitiesOnly).toBe(true);
+    });
+
+    it('says the runs failed when both failed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugin.foundActivities.mockRejectedValue(new Error('boom'));
+      importPass.mockResolvedValue(result({ failed: 1 }));
+      const { result: hook } = mount();
+      await waitFor(() => expect(hook.current.importFailedAt).toBeDefined());
+      expect(hook.current.importFailedActivitiesOnly).toBe(false);
+    });
+
     it('a deletion removes a held activity and unlinks a held run in one pass', async () => {
       runs.runIds = ['r1'];
       runs.activityIds = new Set(['a1']);

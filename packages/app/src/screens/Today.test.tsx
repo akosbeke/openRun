@@ -411,6 +411,14 @@ describe('Today notices', () => {
   const at = '2026-12-13T13:02:00Z';
   const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
+  it('say activities when only they could not be imported', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
+    show(today, { plan, importFailedAt: at, importFailedActivitiesOnly: true });
+    expect(screen.getByRole('status').textContent).toBe(
+      `Activities couldn't be imported (last tried ${time})`,
+    );
+  });
+
   it('stand between the week and the day', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
     show(today, { plan, importFailedAt: at });

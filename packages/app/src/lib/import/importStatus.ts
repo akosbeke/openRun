@@ -27,8 +27,24 @@ export function loadImportFailure(storage: Pick<PlanStorage, 'getItem'>): string
   return undefined;
 }
 
-export function saveImportFailure(storage: Pick<PlanStorage, 'setItem'>, at: Date): void {
-  storage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: at.toISOString() }));
+// activitiesOnly: the runs were imported and only the activities were not
+export function saveImportFailure(
+  storage: Pick<PlanStorage, 'setItem'>,
+  at: Date,
+  activitiesOnly = false,
+): void {
+  storage.setItem(
+    IMPORT_FAILED_KEY,
+    JSON.stringify({ at: at.toISOString(), ...(activitiesOnly && { activitiesOnly }) }),
+  );
+}
+
+export function loadActivitiesOnlyFailure(storage: Pick<PlanStorage, 'getItem'>): boolean {
+  if (loadImportFailure(storage) === undefined) return false;
+  const parsed = JSON.parse(storage.getItem(IMPORT_FAILED_KEY) ?? 'null') as {
+    activitiesOnly?: unknown;
+  };
+  return parsed.activitiesOnly === true;
 }
 
 export function clearImportFailure(storage: Pick<PlanStorage, 'removeItem'>): void {

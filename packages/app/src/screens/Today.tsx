@@ -82,6 +82,8 @@ export const Today: FC<{
   onTurnOn: () => void;
   importSettled: boolean;
   importFailedAt?: string;
+  // The runs were imported; only the activities were not
+  importFailedActivitiesOnly?: boolean;
   goal?: Goal | undefined;
   raceResult?: AddRaceResult | undefined;
 }> = ({
@@ -102,6 +104,7 @@ export const Today: FC<{
   onTurnOn,
   importSettled,
   importFailedAt,
+  importFailedActivitiesOnly,
   goal,
   raceResult,
 }) => {
@@ -141,7 +144,7 @@ export const Today: FC<{
       {importFailedAt !== undefined && (
         <Notice
           role="status"
-          text={`Runs couldn't be imported (last tried ${new Date(
+          text={`${importFailedActivitiesOnly ? 'Activities' : 'Runs'} couldn't be imported (last tried ${new Date(
             importFailedAt,
           ).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`}
         />

@@ -449,6 +449,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     treadmill,
     pendingTreadmill,
     importFailedAt,
+    importFailedActivitiesOnly,
     active: importing,
     settled: importSettled,
   } = useRunImport({
@@ -831,7 +832,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             watch={watch}
             onTurnOn={turnOn}
             importSettled={importSettled}
-            {...(importFailedAt !== undefined && { importFailedAt })}
+            {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
           />
