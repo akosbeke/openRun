@@ -1368,4 +1368,24 @@ describe('planned activities', () => {
       .filter((s) => s.kind === 'activity');
     expect(activities.map((s) => s.date)).toEqual([date]);
   });
+
+  it('a repeated run/walk week leaves later planned activities on their dates', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const date = addDays(week(runWalk, 4).startDate, 5);
+    const planned: Session = { ...hike, id: `${date}-activity-0`, date };
+    const record = { kind: 'activity', date, type: 'hike', minutes: 180 } as const;
+    const withIt: Plan = {
+      ...runWalk,
+      weeks: runWalk.weeks.map((w) =>
+        w.index === 4 ? { ...w, sessions: sortSessions([...w.sessions, planned]) } : w,
+      ),
+      adjustments: [record],
+    };
+    const { proposed } = repeatWeek(withIt, 2);
+    const held = proposed.weeks.filter((w) => w.sessions.some((s) => s.kind === 'activity'));
+    expect(held).toHaveLength(1);
+    expect(held[0]?.sessions.find((s) => s.kind === 'activity')).toEqual(planned);
+    expect(held[0]?.startDate <= date && date <= addDays(held[0]?.startDate ?? '', 6)).toBe(true);
+    expect(proposed.adjustments).toEqual([record]);
+  });
 });

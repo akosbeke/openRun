@@ -1207,6 +1207,15 @@ describe('activity sessions', () => {
     expect(brokenRule(plan).rule).toBe('records');
   });
 
+  it('rejects an activity with a foreign id', () => {
+    const foreign = activity('2026-12-12', { id: 'hike-saturday' });
+    const error = brokenRule(withActivities(buildPlan(), foreign));
+    expect([error.rule, error.message]).toEqual([
+      'activity',
+      expect.stringContaining('id the engine did not make'),
+    ]);
+  });
+
   it('rejects a third activity on one day', () => {
     const second = activity('2026-12-12', { id: '2026-12-12-activity-1', type: 'swim' });
     const third = activity('2026-12-12', { id: '2026-12-12-activity-2', type: 'yoga' });

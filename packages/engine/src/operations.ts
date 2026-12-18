@@ -470,11 +470,21 @@ function movedWeek(w: Week): Week {
   };
 }
 
-// A planned activity belongs to its date: the copy of the repeated week does not repeat it
+// A planned activity belongs to its date: no copy of a week repeats it
 const withoutActivities = (w: Week): Week => ({
   ...w,
   sessions: w.sessions.filter((s) => s.kind !== 'activity'),
 });
+
+// Activities of later weeks stay on their dates, in the week that now holds each date
+function withActivitiesOnTheirDates(weeks: Week[], activities: readonly Session[]): Week[] {
+  return weeks.map((w) => {
+    const here = activities.filter(
+      (a) => a.date >= w.startDate && a.date <= addDays(w.startDate, 6),
+    );
+    return here.length === 0 ? w : { ...w, sessions: sortSessions([...w.sessions, ...here]) };
+  });
+}
 
 // Warnings of later weeks move on one week; the repeated week's warnings apply to its copy too
 function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reason[] {
@@ -488,8 +498,8 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   if ('from' in r) return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
-  if (r.kind === 'heat' || r.kind === 'activity')
-    return r.date > weekEnd ? { ...r, date: addDays(r.date, 7) } : r;
+  if (r.kind === 'activity') return r;
+  if (r.kind === 'heat') return r.date > weekEnd ? { ...r, date: addDays(r.date, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;
     return start > weekEnd
@@ -543,10 +553,13 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       startWeek: p.startWeek > weekIndex ? p.startWeek + 1 : p.startWeek,
       endWeek: p.endWeek >= weekIndex ? p.endWeek + 1 : p.endWeek,
     })),
-    weeks: [
-      ...plan.weeks.slice(0, at + 1),
-      ...plan.weeks.slice(at).map((w, i) => movedWeek(i === 0 ? withoutActivities(w) : w)),
-    ],
+    weeks: withActivitiesOnTheirDates(
+      [
+        ...plan.weeks.slice(0, at + 1),
+        ...plan.weeks.slice(at).map((w) => movedWeek(withoutActivities(w))),
+      ],
+      plan.weeks.slice(at + 1).flatMap((w) => w.sessions.filter((s) => s.kind === 'activity')),
+    ),
     warnings: repeatedWarnings(plan.warnings, weekIndex),
     ...(plan.adjustments && {
       adjustments: plan.adjustments.map((r) => movedRecord(r, weekEnd)),

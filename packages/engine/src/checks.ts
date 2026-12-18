@@ -534,6 +534,12 @@ const checkActivity: Check = (plan) => {
             ? 'why'
             : undefined;
     if (bad) fail('activity', week.index, `activity ${session.id} has an invalid ${bad}`);
+    const ids = Array.from({ length: MAX_ACTIVITIES_PER_DAY }, (_, n) =>
+      sessionId(session.date, 'activity', n),
+    );
+    if (!ids.includes(session.id)) {
+      fail('activity', week.index, `activity ${session.id} has an id the engine did not make`);
+    }
     const count = (perDay.get(session.date) ?? 0) + 1;
     if (count > MAX_ACTIVITIES_PER_DAY) {
       fail(
