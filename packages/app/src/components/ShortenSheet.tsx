@@ -1,13 +1,23 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { metresPer, shortenLimits, shortenSession } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
+import { InvalidRequestError, metresPer, shortenLimits, shortenSession } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
 import { distanceNumber, formatDistance, formatDuration } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+
+// Rounded up, so the least length shown is one the engine takes
+const leastDistance = (metres: number, unit: DistanceUnit): string =>
+  `${Math.ceil((metres / metresPer(unit)) * 10) / 10} ${unit}`;
+
+// A comma too, as many keyboards give only that for decimals
+const parseLength = (text: string): number => {
+  const trimmed = text.trim();
+  return /^\d+([.,]\d+)?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
+};
 
 export const ShortenSheet: FC<{
   plan: Plan;
@@ -34,8 +44,12 @@ export const ShortenSheet: FC<{
   const [error, setError] = useState<string>();
   const hintId = useId();
 
-  const value = text.trim() === '' ? NaN : Number(text);
-  const valid = Number.isFinite(value) && value > 0;
+  const range = metres
+    ? `${leastDistance(metres.min, unit)} and ${formatDistance(metres.current, unit)}`
+    : `${formatDuration(minS)} and ${formatDuration(currentS)}`;
+
+  const value = parseLength(text);
+  const valid = value > 0;
 
   const submit = () => {
     const [target, length]: [ShortenTarget, string] = metres
@@ -48,7 +62,10 @@ export const ShortenSheet: FC<{
       );
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e));
+      // The engine gives the least length in minutes; a runner typing a distance needs it in the unit
+      if (metres && e instanceof InvalidRequestError && e.field === 'target') {
+        setError(`Enter between ${range}.`);
+      } else setError(engineErrorMessage(e));
     }
   };
 
@@ -87,9 +104,7 @@ export const ShortenSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {metres
-              ? `Between ${formatDistance(metres.min, unit)} and ${formatDistance(metres.current, unit)}`
-              : `Between ${formatDuration(minS)} and ${formatDuration(currentS)}`}
+            Between {range}
           </span>
         </div>
       </div>

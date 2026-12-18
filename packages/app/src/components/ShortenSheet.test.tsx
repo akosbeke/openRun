@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, shortenSession } from '@openrun/engine';
 import type { Plan, Proposal } from '@openrun/engine';
+import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -17,10 +18,12 @@ const TODAY = '2026-12-11';
 // Planned by time: a long run of 55 minutes, at least 15
 const TIMED = fixturePlans.firstMarathonInjury;
 const TIMED_RUN = '2026-12-20-run-1';
-// Planned by distance: an easy run of 3.5 mi
+// Planned by distance: an easy run of 3.5 mi, at least 1.96 mi
 const MILES_RUN = '2026-12-15-run-1';
+// Planned by distance: an easy run of 5.5 km
+const KM_RUN = '2026-12-15-run-1';
 
-const show = (plan: Plan, id: string, render_ = render) => {
+const show = (plan: Plan, id: string, render_: (ui: ReactElement) => unknown = render) => {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new Error(`expected a run ${id}`);
   const propose = vi.fn<(proposal: Proposal, label: string) => void>();
@@ -76,6 +79,32 @@ describe('ShortenSheet', () => {
     );
   });
 
+  it('takes a decimal comma', () => {
+    const { session, propose } = show(fixturePlans.benchmark, KM_RUN);
+    type('Length in km', '3,5');
+    expect(preview().disabled).toBe(false);
+    fireEvent.click(preview());
+    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${session.name} to 3.5 km`);
+  });
+
+  it('rounds the least distance up, so the hint’s own minimum is taken', () => {
+    // At least 2.929 km, which rounds down to 2.9
+    const { propose } = show(fixturePlans.half205Hilly, '2026-12-17-run-1');
+    expect(screen.getByText('Between 3 km and 8 km')).toBeTruthy();
+    type('Length in km', '3');
+    fireEvent.click(preview());
+    expect(propose).toHaveBeenCalledOnce();
+  });
+
+  it('gives the range in the unit for a distance below the shortest, and proposes nothing', () => {
+    const { propose } = show(milesPlan(), MILES_RUN, renderInMiles);
+    type('Length in miles', '1.5');
+    fireEvent.click(preview());
+    expect(screen.getByRole('alert').textContent).toBe('Enter between 2 mi and 3.5 mi.');
+    expectNoKm();
+    expect(propose).not.toHaveBeenCalled();
+  });
+
   it('shows the engine’s message and proposes nothing below the shortest length', () => {
     const { propose, onClose } = show(TIMED, TIMED_RUN);
     type('Length in minutes', '10');
@@ -95,7 +124,7 @@ describe('ShortenSheet', () => {
 
   it('shows a plain message for an engine bug and keeps the plan', () => {
     vi.mocked(shortenSession).mockImplementationOnce(() => {
-      throw new PlanInvariantError('broken');
+      throw new PlanInvariantError('dates', 3, 'out of order');
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { propose } = show(TIMED, TIMED_RUN);

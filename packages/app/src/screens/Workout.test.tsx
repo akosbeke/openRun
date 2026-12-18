@@ -334,6 +334,9 @@ describe('Workout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const move = screen.getByRole('button', { name: /^Move to another day/ }) as HTMLButtonElement;
     expect(move.disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /^Shorten/ }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 });
 
