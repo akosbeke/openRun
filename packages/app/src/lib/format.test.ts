@@ -1,5 +1,6 @@
 import {
   formatAbout,
+  formatClimb,
   formatDate,
   formatDateRange,
   formatDuration,
@@ -309,5 +310,14 @@ describe('unbroken', () => {
     ['Spring 10K 3 months', 'Spring 10K 3 months'],
   ])('keeps the numbers of "%s" with their units', (text, kept) => {
     expect(unbroken(text)).toBe(kept.replaceAll('_', '\u00a0'));
+  });
+});
+
+describe('formatClimb', () => {
+  it('shows whole metres in km and whole feet in miles', () => {
+    expect(formatClimb(120.4, 'km')).toBe('120 m');
+    expect(formatClimb(0, 'km')).toBe('0 m');
+    expect(formatClimb(120, 'mi')).toBe('394 ft');
+    expect(formatClimb(1200, 'mi')).toBe('3937 ft');
   });
 });

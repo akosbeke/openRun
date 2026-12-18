@@ -542,7 +542,8 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
   change. The panel title opens Fitness. It is hidden until the plan has recorded a fitness.
 - **All time:** runs, distance and time, with the date of the first run.
 - **Runs:** every run, newest first: its shape, name, weekday and date, distance, time and pace. A run
-  from another app has the app's name after the date, and a run without a plan reads "Run".
+  from another app has the app's name after the date, then the climb when there is one ("120 m climb",
+  feet in miles), and a run without a plan reads "Run".
 - **No runs yet** shows in a panel; the volume, records and all time are hidden until there is a run.
 - **Records page:** a row per distance (1K, 1 mile, 5K, 10K, half marathon, marathon) and the longest
   run, with the time, the run and its date. A row opens that run. Treadmill runs don't count. Until
@@ -559,8 +560,9 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
 
 - **Header:** a round back button, the planned session's name ("Tempo 2-1-1") or "Run", and under it the
   weekday, date and "Outdoor" or "Indoor". A run from another app has no session name.
-- **Figures:** distance, time, average pace, average heart rate and the effort you gave it, then the
-  planned shape under "Planned". Heart rate and effort are left out when the run has none.
+- **Figures:** distance, time, average pace, average heart rate, the effort you gave it, and climb and
+  descent when Health has them, then the planned shape under "Planned". Heart rate, effort, climb and
+  descent are left out when the run has none.
 - **Plan vs actual,** for a run matched to a session with paced reps: a table with each rep's pace, its
   target and the result. A rep inside its target has a check mark and "in range"; a rep outside it just
   says "fast" or "slow", as the target is the point and not the colour.
@@ -581,7 +583,7 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
 - **Not built yet:**
   - The planned shape as a faint background with the pace line over it.
   - Pace, elevation and cadence charts, and one shared x-axis that scrubs all of them.
-  - Elevation and cadence figures.
+  - Cadence figures.
   - Shoe and notes.
 
 ### Coach

@@ -14,11 +14,17 @@ final class RunScreenTests: XCTestCase {
         XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 10), "The indoor run is not listed")
         XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The indoor run's duration and pace are wrong")
         XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 10), "The run without heart rate is not listed")
+        let climbs = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "climb"))
+        XCTAssertTrue(
+            web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "120 m climb")).firstMatch.exists,
+            "The outdoor run's climb is missing from its row")
+        XCTAssertEqual(climbs.count, 1, "Only the outdoor run has a climb")
         screenshot("import-activity")
 
         openRun(app, "6.00 km")
         XCTAssertTrue(web.staticTexts["Heart rate"].waitForExistence(timeout: 10), "The indoor run did not open")
         XCTAssertFalse(web.staticTexts["Splits"].exists, "An indoor run has no splits")
+        XCTAssertFalse(web.staticTexts["Climb"].exists, "A run without climb data has no climb figure")
         screenshot("run-indoor")
         backToActivity(app)
 
@@ -36,6 +42,8 @@ final class RunScreenTests: XCTestCase {
         XCTAssertEqual(web.staticTexts.matching(identifier: "5:30").count, 5, "Expected five 5:30 splits")
         XCTAssertFalse(web.staticTexts["1.00"].exists, "The last split is labelled 1.00, not 5")
         XCTAssertTrue(web.staticTexts["6 /10"].exists, "The effort is missing")
+        XCTAssertTrue(web.staticTexts["120 m"].exists, "The climb is missing")
+        XCTAssertTrue(web.staticTexts["118 m"].exists, "The descent is missing")
         screenshot("run-outdoor-top")
 
         let setMax = web.links["Set your max heart rate"]

@@ -24,6 +24,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import {
+  formatClimb,
   formatDate,
   formatPace,
   formatPaceWithUnit,
@@ -203,6 +204,12 @@ export function RunScreen({
             },
             ...(hr ? [{ label: 'Avg HR', value: `${hr.avg} bpm` }] : []),
             ...(effort === undefined ? [] : [{ label: 'Effort', value: `${effort} /10` }]),
+            ...(run.ascentM === undefined
+              ? []
+              : [{ label: 'Climb', value: formatClimb(run.ascentM, unit) }]),
+            ...(run.descentM === undefined
+              ? []
+              : [{ label: 'Descent', value: formatClimb(run.descentM, unit) }]),
           ]}
         />
         {planned?.shape && (
