@@ -62,6 +62,14 @@ final class RunImportStore {
         try locked { try read().askAgain ?? .no }
     }
 
+    // Only while the import is on and Health was asked for this install, so it shows no prompt.
+    func birthDateReadable() throws -> Bool {
+        try locked {
+            let state = try read()
+            return state.enabled && (state.askAgain ?? .no) == .no
+        }
+    }
+
     // The broken record is not read, so nothing of it is reported or kept.
     func reset() throws {
         try locked {
