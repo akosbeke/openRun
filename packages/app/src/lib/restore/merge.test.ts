@@ -718,6 +718,15 @@ describe('mergeRestore: activities', () => {
     expect(storage.data.get(ACTIVITIES_KEY)).toBe('{ nope');
   });
 
+  it('leaves an unreadable activity list here as it is when every activity in the file is invalid', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage();
+    storage.data.set(ACTIVITIES_KEY, '{ nope');
+    const file = fileOf((f) => (f.activities = [{ id: 'bad' }]));
+    expect(restore(file, storage)).toMatchObject({ activitiesAdded: 0 });
+    expect(storage.data.get(ACTIVITIES_KEY)).toBe('{ nope');
+  });
+
   it('does not flag a readable activity list', () => {
     expect(restore(example, memoryStorage())).toMatchObject({ activitiesUnreadableHere: false });
   });

@@ -870,6 +870,22 @@ describe('useRunImport', () => {
       expect(error).toHaveBeenCalledWith('Could not read the activities', expect.any(Error));
     });
 
+    it('does not acknowledge an activity whose save never reached the disk', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      flushStorage.mockImplementation(async (keys?: string[]) => {
+        if (keys?.includes(ACTIVITIES_KEY)) throw new Error('disk');
+      });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.markHandled).not.toHaveBeenCalled();
+      await waitFor(() => expect(listeners.has('runsChanged')).toBe(true));
+      act(() => listeners.get('runsChanged')?.({}));
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+      expect(runs.saveActivities).toHaveBeenCalledOnce();
+      expect(plugin.markHandled).not.toHaveBeenCalled();
+    });
+
     it('removes an activity saved in the same pass when Health reports it deleted', async () => {
       plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
       plugin.deletedRuns.mockResolvedValue({ workoutIds: ['a1'], anchor: 'a1' });

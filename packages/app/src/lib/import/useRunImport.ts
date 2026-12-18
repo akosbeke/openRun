@@ -190,12 +190,14 @@ export function useRunImport({
     const fresh = activityRecordsOf(activities).filter((a) => !holdsActivity(a.id));
     // Acknowledged with the rest: one that cannot be recorded would only come back
     const handled = activities.map((a) => a.workoutId);
-    if (fresh.length === 0) return { handled, failed: false };
-    if (!saveActivitiesRef.current(fresh)) {
-      console.error('The activities were not saved');
-      return { handled: [], failed: true };
+    if (fresh.length > 0) {
+      if (!saveActivitiesRef.current(fresh)) {
+        console.error('The activities were not saved');
+        return { handled: [], failed: true };
+      }
+      for (const a of fresh) savedActivities.current.add(a.id);
     }
-    for (const a of fresh) savedActivities.current.add(a.id);
+    // Always, so an id this hook saved earlier is not acknowledged before its write reached the disk
     await flushStorage([ACTIVITIES_KEY]);
     return { handled, failed: false };
   }, []);
@@ -262,13 +264,13 @@ export function useRunImport({
         : result.state.treadmill,
     );
     await flushStorage([PLAN_KEY, IMPORT_KEY]);
+    const activities = await saveActivityPass();
     // A notification that cannot be posted must not hold back the acknowledgement
     for (const notice of result.notices) {
       await RunImport.notify(notice).catch((e: unknown) =>
         console.error('Could not post a run notification', e),
       );
     }
-    const activities = await saveActivityPass();
     await RunImport.markHandled({
       workoutIds: [...result.handledWorkoutIds, ...activities.handled],
     });

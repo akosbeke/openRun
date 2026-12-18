@@ -4,7 +4,7 @@ import {
   activityDistance,
   activityName,
   formatActivityTime,
-  formatClimb,
+  activityClimb,
   formatDate,
 } from '../lib/format';
 import { useUnit } from '../lib/unit';
@@ -120,9 +120,9 @@ export function ActivityRow({
   const { type, date, durationS, avgHr, ascentM } = activity;
   const distance = activityDistance(activity.distanceM, unit);
   const time = formatActivityTime(durationS);
-  const climb = ascentM === undefined ? '' : formatClimb(ascentM, unit);
+  const climb = activityClimb(ascentM, unit);
   const extra = [
-    climb === '' || climb.startsWith('0 ') ? undefined : `${climb} climb`,
+    climb === undefined ? undefined : `${climb} climb`,
     avgHr === undefined ? undefined : `${Math.round(avgHr)} bpm`,
   ].filter(Boolean);
   return (

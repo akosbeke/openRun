@@ -76,8 +76,16 @@ export function activityDistance(
   unit: DistanceUnit,
 ): string | undefined {
   if (metres === undefined) return undefined;
-  const text = formatRunDistance(metres, unit);
-  return text.startsWith('0.00 ') ? undefined : text;
+  return Number((metres / metresPer(unit)).toFixed(2)) === 0
+    ? undefined
+    : formatRunDistance(metres, unit);
+}
+
+// An activity's climb, or undefined when it rounds to zero
+export function activityClimb(metres: number | undefined, unit: DistanceUnit): string | undefined {
+  if (metres === undefined) return undefined;
+  const whole = Math.round(unit === 'mi' ? metres * FEET_PER_METRE : metres);
+  return whole === 0 ? undefined : formatClimb(metres, unit);
 }
 
 // Climb or descent in whole metres, or whole feet in miles
