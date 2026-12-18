@@ -22,6 +22,7 @@ import type {
   Plan,
   RaceResult,
   RepVerdict,
+  RunSession,
   SessionVerdict,
 } from './types.js';
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
@@ -62,8 +63,12 @@ interface Judged {
   readonly hasReps: boolean;
 }
 
-function conditionsOf(plan: Plan, date: IsoDate): PaceSession['conditions'] {
-  const { heat, altitude } = conditionsOn(plan, date);
+// The records of the day, or the reasons the run was eased by when it was logged: a record
+// cleared or undone since then does not make the run count
+function conditionsOf(plan: Plan, run: RunSession, date: IsoDate): PaceSession['conditions'] {
+  const records = conditionsOn(plan, date);
+  const heat = records.heat !== undefined || run.why.some((r) => r.code === 'HOT_DAY');
+  const altitude = records.altitude !== undefined || run.why.some((r) => r.code === 'ALTITUDE');
   if (heat && altitude) return 'both';
   if (heat) return 'heat';
   return altitude ? 'altitude' : undefined;
@@ -76,7 +81,7 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
       return [];
     }
     const role = getTemplate(run.templateId).role === 'long' ? 'long' : 'quality';
-    const conditions = conditionsOf(plan, entry.date);
+    const conditions = conditionsOf(plan, run, entry.date);
     const base = {
       sessionId: entry.sessionId,
       date: entry.date,

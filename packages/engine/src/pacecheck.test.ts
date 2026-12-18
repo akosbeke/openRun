@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atAltitude, hotDay } from './conditions.js';
+import { atAltitude, clearHotDay, hotDay } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
@@ -8,6 +8,7 @@ import { countsForPaceCheck, logSession, pacedReps } from './log.js';
 import { recalibrate } from './operations.js';
 import { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 import type { IsoDate, Plan, PlanRequest, RunSession, SessionLog } from './types.js';
+import { undoPlan } from './undo.js';
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
 
 const band = { minKph: 12.6, maxKph: 13.2 };
@@ -440,5 +441,18 @@ describe('paceCheck in heat and at altitude', () => {
     const check = paceCheck(later, tempo.date);
     expect(check?.status).toBe('struggling');
     expect(check?.suggestion).toBeUndefined();
+  });
+  it('a run logged in heat stays out of the evidence when the hot day is cleared or undone', () => {
+    const p = logSession(hot, treadmill(runOn(hot, cruise), 9), cruise.date);
+    const cleared = clearHotDay(p, cruise.date, cruise.date).proposed;
+    const undone = undoPlan(plan, p);
+    for (const q of [cleared, undone]) {
+      expect(q.adjustments?.some((r) => r.kind === 'heat' && r.date === cruise.date)).not.toBe(
+        true,
+      );
+      const check = paceCheck(q, cruise.date);
+      expect(check?.status).toBe('noData');
+      expect(check?.sessions[0]).toMatchObject({ conditions: 'heat', verdict: 'struggling' });
+    }
   });
 });
