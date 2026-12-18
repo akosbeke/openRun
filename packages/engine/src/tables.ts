@@ -611,8 +611,8 @@ export const ACTIVITY_METS: Record<ActivityType, number> = {
   elliptical: 5.0, // 02048 elliptical trainer, moderate effort
   stairs: 6.8, // 17131 stair climbing, general
   crossCountrySki: 8.5, // 19090 skiing, cross country, moderate speed and effort
-  downhillSki: 6.3, // 19160 skiing, downhill, moderate effort
-  snowboard: 6.3, // 19160 skiing, downhill, alpine or snowboarding, moderate effort
+  downhillSki: 6.3, // 19160 skiing, downhill, alpine or snowboarding, moderate effort, active time
+  snowboard: 6.3, // 19160 as above: one code covers both
   strength: 3.5, // 02054 resistance training, multiple exercises, 8-15 reps
   hiit: 7.0, // 02210 high-intensity interval exercise, moderate effort
   yoga: 2.3, // 02150 yoga, Hatha

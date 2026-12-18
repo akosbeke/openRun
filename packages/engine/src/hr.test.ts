@@ -170,6 +170,18 @@ describe('setting edits', () => {
     expect(setZoneLimits(set, undefined)).toEqual({ maxHr: 190 });
   });
 
+  it('setZoneLimits keeps the resting heart rate', () => {
+    expect(setZoneLimits({ maxHr: 190, restHr: 52 }, [120, 150, 170, 180])).toEqual({
+      maxHr: 190,
+      restHr: 52,
+      limits: [120, 150, 170, 180],
+    });
+  });
+
+  it('setBirthDate keeps the resting heart rate', () => {
+    expect(setBirthDate({ maxHr: 190, restHr: 52 }, '1985-01-01', today).restHr).toBe(52);
+  });
+
   it('setBirthDate drops edited limits when the max comes from age', () => {
     const limits = [120, 150, 170, 180] as const;
     expect(setBirthDate({ birthDate: '1990-06-15', limits }, '1985-01-01', today)).toEqual({

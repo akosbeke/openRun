@@ -115,6 +115,11 @@ describe('activityLoad', () => {
 });
 
 describe('effortLoad', () => {
+  it('rises at every effort from 1 to 5', () => {
+    const loads = ([1, 2, 3, 4, 5] as const).map((e) => effortLoad(e, 3600, 50));
+    loads.slice(1).forEach((load, i) => expect(load).toBeGreaterThan(loads[i] ?? Infinity));
+  });
+
   it('gives an easy 60 min run less load than a 60 min threshold run', () => {
     expect(effortLoad(2, 3600, 50)).toBeLessThan(effortLoad(4, 3600, 50));
   });

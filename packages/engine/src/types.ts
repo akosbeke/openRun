@@ -381,7 +381,7 @@ export interface SkipDismissal {
   readonly reason: SkipReason;
 }
 export interface ActivityDismissal {
-  readonly activityId: string; // the activity the suggestion was about
+  readonly sessionId: string; // the run the card was about
 }
 export interface ActivitySuggestion {
   readonly activityId: string;
@@ -392,6 +392,7 @@ export interface ActivitySuggestion {
   readonly when: 'today' | 'yesterday';
   readonly runDay: 'today' | 'tomorrow';
   readonly canShorten: boolean;
+  readonly canEase: boolean;
 }
 export interface MissedDismissal {
   readonly date: IsoDate; // the newest missed run when dismissed

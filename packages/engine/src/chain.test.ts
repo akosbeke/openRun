@@ -309,7 +309,7 @@ describe('cutPlanAt', () => {
 
   it('the next plan starts without an activity dismissal', () => {
     const base = generatePlan(RUNNERS.baseOpenEnded);
-    const dismissed = { ...base, activityDismissed: { activityId: 'a-1' } };
+    const dismissed = { ...base, activityDismissed: { sessionId: 'W1-R1' } };
     const cut = cutPlanAt(dismissed, addDays(base.weeks[2]?.startDate ?? '', 2));
     expect(cut).toBeDefined();
     expect(cut?.activityDismissed).toBeUndefined();

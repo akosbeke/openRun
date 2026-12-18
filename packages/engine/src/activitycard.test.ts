@@ -3,16 +3,19 @@ import {
   activityComparison,
   activitySuggestion,
   dismissActivitySuggestion,
+  easeForActivity,
   shortenForActivity,
 } from './activitycard.js';
+import { easeOff, goAway, withoutPaceTargets } from './adjust.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
-import { logSession } from './log.js';
+import { carryLogByPlan, logSession, pruneLog } from './log.js';
+import { moveSession, recalibrate } from './operations.js';
 import { easeSession, shortenLimits, shortenSession } from './shorten.js';
-import { ACTIVITY_CARD_MIN_S } from './tables.js';
+import { ACTIVITY_CARD_MIN_S, ACTIVITY_SHORTEN_TO } from './tables.js';
 import type { ActivityRecord, IsoDate, Plan, RunSession } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -57,6 +60,21 @@ describe('activitySuggestion', () => {
     });
     expect(s?.ratio).toBeGreaterThan(0.6);
     expect(s?.canShorten).toBe(true);
+  });
+
+  it('suggests easing for a quality run, but not for a long run that is already easy', () => {
+    const wed = '2026-12-09';
+    expect(activitySuggestion(plan, [hike(wed)], HR, wed)?.canEase).toBe(true);
+    expect(getTemplate(runOn(plan, MON, 'long').templateId).id).toBe('long-easy');
+    expect(activitySuggestion(plan, [hike(SUN)], HR, MON)?.canEase).toBe(false);
+  });
+
+  it('gives no card when the run can neither be shortened nor eased', () => {
+    const run = runOn(plan, MON, 'long');
+    const limits = shortenLimits(plan, run.id, MON);
+    if (!limits) throw new Error('expected limits');
+    const { proposed } = shortenSession(plan, run.id, { seconds: limits.minS }, MON);
+    expect(activitySuggestion(proposed, [hike(SUN)], HR, MON)).toBeUndefined();
   });
 
   it('suggests after a hike today before tomorrow’s long run', () => {
@@ -137,45 +155,111 @@ describe('activitySuggestion', () => {
     expect(activityComparison(ratio)).toBe(comparison);
   });
 
-  it('gives no card once dismissed for that activity', () => {
-    const dismissed = dismissActivitySuggestion(plan, `a-${SUN}`);
-    expect(activitySuggestion(dismissed, [hike(SUN)], HR, MON)).toBeUndefined();
+  it('gives no card once the run is dismissed, whatever the activity', () => {
+    const long = runOn(plan, MON, 'long');
+    const mon = activity({ date: MON, id: 'mon', durationS: 2 * 3600 });
+    // The second activity would give a card of its own, so the dismissal is what hides it
+    expect(activitySuggestion(plan, [mon], HR, MON)?.activityId).toBe('mon');
+    const first = activitySuggestion(plan, [hike(SUN), mon], HR, MON);
+    expect(first?.sessionId).toBe(long.id);
+    const dismissed = dismissActivitySuggestion(plan, long.id);
+    expect(activitySuggestion(dismissed, [hike(SUN), mon], HR, MON)).toBeUndefined();
   });
 
-  it('shows again for a new activity after a dismissal', () => {
-    const dismissed = dismissActivitySuggestion(plan, `a-${SUN}`);
-    const another = activity({ date: SUN, id: 'another' });
-    expect(activitySuggestion(dismissed, [hike(SUN), another], HR, MON)?.activityId).toBe(
-      'another',
+  it('shows again for another run after a dismissal', () => {
+    const dismissed = dismissActivitySuggestion(plan, runOn(plan, MON, 'long').id);
+    const wed = '2026-12-09';
+    expect(activitySuggestion(dismissed, [hike(wed)], HR, wed)?.sessionId).toBe(
+      runOn(plan, '2026-12-10', 'quality').id,
     );
   });
 
-  it('rejects an empty activity id when dismissing', () => {
+  it('rejects an empty run id when dismissing', () => {
     expect(() => dismissActivitySuggestion(plan, '')).toThrow(InvalidRequestError);
   });
 
-  it('offers no shortening when the run is already at its minimum', () => {
-    const run = runOn(plan, MON, 'long');
-    const limits = shortenLimits(plan, run.id, MON);
-    if (!limits) throw new Error('expected limits');
-    const { proposed } = shortenSession(plan, run.id, { seconds: limits.minS }, MON);
-    const s = activitySuggestion(proposed, [hike(SUN)], HR, MON);
-    expect(s).toBeDefined();
-    expect(s?.canShorten).toBe(false);
+  it('gives no card for a 60 min hike, lighter than the long run', () => {
+    const light = activity({ date: SUN, durationS: 3600 });
+    expect(activitySuggestion(plan, [light], HR, MON)).toBeUndefined();
+  });
+
+  it('suggests after a 75 min hike, just over the threshold', () => {
+    const just = activity({ date: SUN, durationS: 75 * 60 });
+    const s = activitySuggestion(plan, [just], HR, MON);
+    expect(s?.ratio).toBeGreaterThanOrEqual(0.6);
+    expect(s?.ratio).toBeLessThan(0.65);
+  });
+
+  it('gives no card for a run that is already past', () => {
+    const mon = activity({ date: MON });
+    expect(activitySuggestion(plan, [mon], HR, '2026-12-08')).toBeUndefined();
+  });
+
+  it('offers no shortening when two thirds of a short run would be below the minimum', () => {
+    // The sharpener of 2027-01-19 runs 1665 s against a minimum of 1331 s
+    const day = '2027-01-18';
+    const run = runOn(plan, '2027-01-19', 'quality');
+    const limits = shortenLimits(plan, run.id, day);
+    expect(limits).toBeDefined();
+    expect(Math.round((limits?.currentS ?? 0) * ACTIVITY_SHORTEN_TO)).toBeLessThanOrEqual(
+      limits?.minS ?? 0,
+    );
+    expect(activitySuggestion(plan, [hike(day)], HR, day)).toMatchObject({
+      sessionId: run.id,
+      canShorten: false,
+      canEase: true,
+    });
+  });
+
+  it('keeps no card after the run is dismissed, through plan changes', () => {
+    const run = runOn(plan, '2026-12-10', 'quality');
+    const dismissed = dismissActivitySuggestion(plan, run.id);
+    const kept = { sessionId: run.id };
+    expect(pruneLog(dismissed).activityDismissed).toEqual(kept);
+    const easyRun = runs(dismissed).find((r) => r.date === '2026-12-08');
+    if (!easyRun) throw new Error('fixture plan has no run on 2026-12-08');
+    const moved = moveSession(dismissed, easyRun.id, '2026-12-09');
+    expect(moved.proposed.activityDismissed).toEqual(kept);
+    const result = { distanceM: 5000, timeS: 1410, date: '2026-12-06' };
+    expect(recalibrate(dismissed, result).proposed.activityDismissed).toEqual(kept);
+    expect(carryLogByPlan(plan, dismissed).activityDismissed).toEqual(kept);
+    const wed = '2026-12-09';
+    expect(activitySuggestion(moved.proposed, [hike(wed)], HR, wed)).toBeUndefined();
   });
 });
 
 describe('shortenForActivity', () => {
-  it('shortens to two thirds', () => {
+  it('shortens to two thirds, and the run is not offered again', () => {
     const s = activitySuggestion(plan, [hike(SUN)], HR, MON);
     if (!s) throw new Error('expected a suggestion');
     const before = runOn(plan, MON, 'long');
-    const { proposed } = shortenForActivity(plan, s, MON);
-    const after = runs(proposed).find((r) => r.id === before.id);
+    const limits = shortenLimits(plan, before.id, MON);
+    if (!limits) throw new Error('expected limits');
+    const seconds = Math.max(limits.minS, Math.round(limits.currentS * ACTIVITY_SHORTEN_TO));
+    const expected = shortenSession(plan, before.id, { seconds }, MON);
+    expect(ACTIVITY_SHORTEN_TO).toBe(2 / 3);
+    const got = shortenForActivity(plan, s, MON);
+    expect(got.proposed).toEqual({
+      ...expected.proposed,
+      activityDismissed: { sessionId: before.id },
+    });
+    const after = runs(got.proposed).find((r) => r.id === before.id);
     expect(after?.estimatedDurationS).toBeLessThanOrEqual(
       Math.round((before.estimatedDurationS * 2) / 3),
     );
-    expect(after?.estimatedDurationS).toBeGreaterThan(before.estimatedDurationS / 2);
+    expect(activitySuggestion(got.proposed, [hike(SUN)], HR, MON)).toBeUndefined();
+  });
+});
+
+describe('easeForActivity', () => {
+  it('eases the run, and the run is not offered again', () => {
+    const wed = '2026-12-09';
+    const s = activitySuggestion(plan, [hike(wed)], HR, wed);
+    if (!s) throw new Error('expected a suggestion');
+    const { proposed } = easeForActivity(plan, s, wed);
+    const expected = easeSession(plan, s.sessionId, wed).proposed;
+    expect(proposed).toEqual({ ...expected, activityDismissed: { sessionId: s.sessionId } });
+    expect(activitySuggestion(proposed, [hike(wed)], HR, wed)).toBeUndefined();
   });
 });
 
@@ -191,6 +275,49 @@ describe('easeSession', () => {
       if (step) expect([1, 2]).toContain(step.target.effort);
     }
     expect(after.why.map((r) => r.code)).toContain('EASED_FOR_ACTIVITY');
+  });
+
+  it('turns a quality run into an easy run of about the same length', () => {
+    const wed = '2026-12-09';
+    const before = runOn(plan, '2026-12-10', 'quality');
+    const effort = (r: RunSession): number[] =>
+      [r.warmup, ...r.blocks.flatMap((b) => b.steps), r.cooldown].flatMap((st) =>
+        st ? [st.target.effort] : [],
+      );
+    expect(Math.max(...effort(before))).toBeGreaterThanOrEqual(3);
+    const { proposed } = easeSession(plan, before.id, wed);
+    const after = runs(proposed).find((r) => r.id === before.id);
+    if (!after) throw new Error('run is gone');
+    expect(after.templateId).not.toBe(before.templateId);
+    for (const e of effort(after)) expect([1, 2]).toContain(e);
+    expect(Math.abs(after.estimatedDurationS - before.estimatedDurationS)).toBeLessThan(180);
+    expect(after.why.map((r) => r.code)).toContain('EASED_FOR_ACTIVITY');
+  });
+
+  it('keeps a run without pace targets without them', () => {
+    const before = runOn(plan, MON, 'long');
+    const window = { start: MON, days: 3 };
+    const eased = easeOff(plan, window, '2026-12-01').proposed;
+    const paceless = runs(eased).find((r) => r.id === before.id);
+    if (!paceless) throw new Error('run is gone');
+    const paced = (r: RunSession): boolean =>
+      [r.warmup, ...r.blocks.flatMap((b) => b.steps), r.cooldown].some(
+        (st) => st?.target.pace !== undefined || st?.target.paceCeiling !== undefined,
+      );
+    expect(paced(paceless)).toBe(false);
+    const again = runs(easeSession(eased, before.id, MON).proposed).find((r) => r.id === before.id);
+    expect(again && paced(again)).toBe(false);
+  });
+
+  it('keeps its reason through a later adjustment of the same day', () => {
+    const wed = '2026-12-09';
+    const thu = '2026-12-10';
+    const run = runOn(plan, thu, 'quality');
+    const eased = easeSession(plan, run.id, wed).proposed;
+    const trip = { start: thu, end: thu, running: 'easy' } as const;
+    const after = runs(goAway(eased, trip, wed).proposed).find((r) => r.id === run.id);
+    const codes = after?.why.map((r) => r.code);
+    expect(codes).toEqual(expect.arrayContaining(['EASED_FOR_ACTIVITY', 'AWAY_EASY']));
   });
 
   it('rejects a race', () => {

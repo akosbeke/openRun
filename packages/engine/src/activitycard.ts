@@ -3,8 +3,8 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, runLoad } from './load.js';
 import type { LoadHr } from './load.js';
-import { checkedInput, isoDate } from './operations.js';
-import { isEasable, shortenLimits, shortenSession } from './shorten.js';
+import { checkedInput, checkedProposal, isoDate } from './operations.js';
+import { canEase, easeSession, isEasable, shortenLimits, shortenSession } from './shorten.js';
 import {
   ACTIVITY_CARD_MIN_S,
   ACTIVITY_CARD_RATIO,
@@ -48,18 +48,28 @@ export function activitySuggestion(
   const runs = plan.weeks
     .flatMap((w) => w.sessions)
     .filter((s): s is RunSession => s.kind === 'run')
-    .filter((s) => !waiting.includes(s.id) && isLongOrQuality(s) && isEasable(plan, s.id, today))
+    .filter(
+      (s) =>
+        !waiting.includes(s.id) &&
+        s.id !== plan.activityDismissed?.sessionId &&
+        isLongOrQuality(s) &&
+        isEasable(plan, s.id, today),
+    )
     .map((run) => ({ run, load: runLoad(run, plan.profile) }));
   let best: ActivitySuggestion | undefined;
   for (const a of activities) {
     if (a.date !== today && a.date !== yesterday) continue;
-    if (a.durationS < ACTIVITY_CARD_MIN_S || a.id === plan.activityDismissed?.activityId) continue;
+    if (a.durationS < ACTIVITY_CARD_MIN_S) continue;
     const load = activityLoad(a, hr, plan.profile.vdot);
     for (const { run, load: planned } of runs) {
       if (run.date !== a.date && run.date !== addDays(a.date, 1)) continue;
       const ratio = load / planned;
       if (ratio < ACTIVITY_CARD_RATIO || (best && ratio <= best.ratio)) continue;
       const limits = shortenLimits(plan, run.id, today);
+      const canShorten =
+        limits !== undefined && Math.round(limits.currentS * ACTIVITY_SHORTEN_TO) > limits.minS;
+      const easable = canEase(plan, run.id, today);
+      if (!canShorten && !easable) continue;
       best = {
         activityId: a.id,
         sessionId: run.id,
@@ -68,31 +78,34 @@ export function activitySuggestion(
         comparison: activityComparison(ratio),
         when: a.date === today ? 'today' : 'yesterday',
         runDay: run.date === today ? 'today' : 'tomorrow',
-        canShorten:
-          limits !== undefined && Math.round(limits.currentS * ACTIVITY_SHORTEN_TO) > limits.minS,
+        canShorten,
+        canEase: easable,
       };
     }
   }
   return best;
 }
 
-export function dismissActivitySuggestion(plan: Plan, activityId: string): Plan {
-  if (
-    typeof activityId !== 'string' ||
-    activityId === '' ||
-    activityId.length > MAX_RUN_ID_LENGTH
-  ) {
+export function dismissActivitySuggestion(plan: Plan, sessionId: string): Plan {
+  if (typeof sessionId !== 'string' || sessionId === '' || sessionId.length > MAX_RUN_ID_LENGTH) {
     throw new InvalidRequestError(
-      'activityId',
+      'sessionId',
       `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`,
     );
   }
-  return { ...plan, activityDismissed: { activityId } };
+  return { ...plan, activityDismissed: { sessionId } };
 }
+
+// Acting on the card is an answer to it: the run is not offered again
+const answered = (plan: Plan, proposal: Proposal, sessionId: string): Proposal =>
+  checkedProposal(plan, { ...proposal.proposed, activityDismissed: { sessionId } });
 
 export function shortenForActivity(plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal {
   const limits = shortenLimits(plan, s.sessionId, today);
   if (!limits) throw new InvalidRequestError('sessionId', 'cannot be shortened');
   const seconds = Math.max(limits.minS, Math.round(limits.currentS * ACTIVITY_SHORTEN_TO));
-  return shortenSession(plan, s.sessionId, { seconds }, today);
+  return answered(plan, shortenSession(plan, s.sessionId, { seconds }, today), s.sessionId);
 }
+
+export const easeForActivity = (plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal =>
+  answered(plan, easeSession(plan, s.sessionId, today), s.sessionId);

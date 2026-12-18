@@ -398,15 +398,15 @@ function validMissedDismissal(raw: unknown): MissedDismissal | undefined {
   return { date: d.date as IsoDate };
 }
 
-// Names an activity, which is not part of the plan, so only the shape is checked
+// Names a run that may no longer exist or be unlogged, so only the shape is checked
 function validActivityDismissal(raw: unknown): ActivityDismissal | undefined {
   if (raw === undefined) return undefined;
-  const d = object(raw, 'activityDismissed', ['activityId']);
-  const id = d.activityId;
+  const d = object(raw, 'activityDismissed', ['sessionId']);
+  const id = d.sessionId;
   if (typeof id !== 'string' || id === '' || id.length > MAX_RUN_ID_LENGTH) {
-    fail('activityDismissed.activityId', `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`);
+    fail('activityDismissed.sessionId', `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`);
   }
-  return { activityId: id };
+  return { sessionId: id };
 }
 
 export function checkLog(plan: Plan): void {

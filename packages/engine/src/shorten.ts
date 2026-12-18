@@ -32,7 +32,7 @@ import { object } from './validate.js';
 
 const PROGRESS_STEP = 0.05;
 
-// The run and its week, or why the session can't be shortened
+// The run and its week, or why the session can't be shortened or eased
 function shortenable(
   plan: Plan,
   sessionId: string,
@@ -292,6 +292,29 @@ export function shortenLimits(
 export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
   typeof shortenable(plan, sessionId, today) !== 'string';
 
+// The run as an easy run of the same length, without pace targets when it had none
+function eased(plan: Plan, week: Week, run: RunSession): RunSession {
+  const reason: Reason = { code: 'EASED_FOR_ACTIVITY', params: { week: week.index } };
+  const easy = toEasy(plan, run, run.estimatedDurationS, reason);
+  return hasPace(run) ? easy : withoutPaceTargets(easy);
+}
+
+const efforts = (run: RunSession): number[] =>
+  [run.warmup, ...run.blocks.flatMap((b) => b.steps), run.cooldown].flatMap((step) =>
+    step ? [step.target.effort] : [],
+  );
+
+// Whether easing the run would change it: not when it already is that easy run
+export function canEase(plan: Plan, sessionId: string, today: IsoDate): boolean {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today, 'eased');
+  if (typeof found === 'string') return false;
+  const run = seaLevel(found.run);
+  const easy = eased(plan, found.week, run);
+  return easy.templateId !== run.templateId || efforts(easy).join() !== efforts(run).join();
+}
+
 // The run keeps its length and becomes an easy run
 export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
   checkedInput(plan);
@@ -299,7 +322,5 @@ export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Prop
   const found = shortenable(plan, sessionId, today, 'eased');
   if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
   const { week } = found;
-  const run = seaLevel(found.run);
-  const reason: Reason = { code: 'EASED_FOR_ACTIVITY', params: { week: week.index } };
-  return withRun(plan, week, sessionId, toEasy(plan, run, run.estimatedDurationS, reason));
+  return withRun(plan, week, sessionId, eased(plan, week, seaLevel(found.run)));
 }

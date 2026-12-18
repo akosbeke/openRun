@@ -794,21 +794,24 @@ describe('activityDismissed', () => {
   const dismissed = (activityDismissed: unknown): Plan =>
     ({ ...generatePlan(benchmarkRequest()), activityDismissed }) as Plan;
 
-  it('checkLog accepts an activity id that is not a logged session', () => {
-    expect(() => checkLog(dismissed({ activityId: 'a-1' }))).not.toThrow();
+  it('checkLog accepts a run id that is not a logged session', () => {
+    expect(() => checkLog(dismissed({ sessionId: 'W1-R1' }))).not.toThrow();
   });
 
-  it.each([{ activityId: '' }, { activityId: 5 }, { activityId: 'a'.repeat(101) }, {}])(
-    'checkLog rejects %j',
-    (d) => {
-      expect(() => checkLog(dismissed(d))).toThrow(InvalidRequestError);
-    },
-  );
+  it.each([
+    { sessionId: '' },
+    { sessionId: 5 },
+    { sessionId: 'a'.repeat(101) },
+    { activityId: 'a-1' },
+    {},
+  ])('checkLog rejects %j', (d) => {
+    expect(() => checkLog(dismissed(d))).toThrow(InvalidRequestError);
+  });
 
   it('readableLog drops an unreadable dismissal and keeps a valid one', () => {
-    expect(readableLog(dismissed({ activityId: 'a-1' })).plan.activityDismissed).toEqual({
-      activityId: 'a-1',
+    expect(readableLog(dismissed({ sessionId: 'W1-R1' })).plan.activityDismissed).toEqual({
+      sessionId: 'W1-R1',
     });
-    expect(readableLog(dismissed({ activityId: '' })).plan.activityDismissed).toBeUndefined();
+    expect(readableLog(dismissed({ sessionId: '' })).plan.activityDismissed).toBeUndefined();
   });
 });
