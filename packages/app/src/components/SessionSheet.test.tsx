@@ -92,7 +92,7 @@ describe('SessionSheet', () => {
       '2026-12-15',
     );
     show(run, '2026-12-15', undefined, logged);
-    expect(rows()).toContainEqual(['Hot day Already run ', true]);
+    expect(rows()).toContainEqual(['Hot day Already logged ', true]);
     cleanup();
     show(run, '2026-12-16');
     expect(rows()).toContainEqual(['Hot day In the past ', true]);

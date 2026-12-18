@@ -75,7 +75,7 @@ describe('HeatSheet', () => {
     const { propose } = show(benchmark, TODAY, renderInMiles);
     expect(input().labels?.[0]?.textContent).toBe('Temperature in °F');
     expect(
-      screen.getByText('From 61 °F. From 90 °F the run goes by effort and heart rate.'),
+      screen.getByText('From 60 °F. From 89 °F the run goes by effort and heart rate.'),
     ).toBeTruthy();
     expectNoKm();
     type('86');
@@ -102,7 +102,7 @@ describe('HeatSheet', () => {
     show(benchmark, TODAY, renderInMiles);
     type('50');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter from 61 °F to 122 °F.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter from 60 °F to 122 °F.');
   });
 
   it('offers no Preview until a whole number is typed', () => {

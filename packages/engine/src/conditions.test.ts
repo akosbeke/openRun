@@ -624,7 +624,7 @@ describe('paceTargetsAtSeaLevel', () => {
     expect(paceTargetsAtSeaLevel(hot)).toBe(true);
   });
 
-  it('is false for a run without pace targets, and stays false above the cut-off', () => {
+  it('is false for a run without pace targets and true for one whose paces were dropped by the cut-off', () => {
     const effort = runOn(plan, TEMPO_DAY);
     const bare = withoutPaceTargets(effort);
     expect(paceTargetsAtSeaLevel(bare)).toBe(false);

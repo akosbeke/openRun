@@ -21,7 +21,7 @@ import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeatSheet } from '../components/HeatSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
-import { SessionSheet } from '../components/SessionSheet';
+import { SessionSheet, heatOff } from '../components/SessionSheet';
 import { ShortenSheet } from '../components/ShortenSheet';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
@@ -111,7 +111,9 @@ const canMove = (session: RunSession | StrengthSession, { plan, today, until }: 
 
 const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>
   canMove(session, move) ||
-  (session.kind === 'run' && shortenLimits(move.plan, session.id, move.today) !== undefined);
+  (session.kind === 'run' &&
+    (shortenLimits(move.plan, session.id, move.today) !== undefined ||
+      heatOff(move.plan, session, move.today) === undefined));
 
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({

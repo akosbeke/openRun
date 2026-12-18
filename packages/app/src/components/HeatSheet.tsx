@@ -1,6 +1,13 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { clearHotDay, conditionsOn, hotDay } from '@openrun/engine';
+import {
+  HEAT_MAX_C,
+  HEAT_MIN_C,
+  HEAT_PACE_CUTOFF_C,
+  clearHotDay,
+  conditionsOn,
+  hotDay,
+} from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
@@ -9,13 +16,13 @@ import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-// The engine's range and cut-off, in whole °C
-const MIN_C = 16;
-const MAX_C = 50;
-const NO_PACES_C = 32;
-
 const toF = (c: number) => Math.round((c * 9) / 5 + 32);
 const toC = (f: number) => Math.round(((f - 32) * 5) / 9);
+
+// The whole °F that round to the engine's °C: the least for a floor, the most for a ceiling
+const WHOLE_F = Array.from({ length: 300 }, (_, f) => f);
+const floorF = (c: number) => WHOLE_F.find((f) => toC(f) >= c) ?? 0;
+const ceilingF = (c: number) => WHOLE_F.filter((f) => toC(f) <= c).at(-1) ?? 0;
 
 export const HeatSheet: FC<{
   plan: Plan;
@@ -26,6 +33,9 @@ export const HeatSheet: FC<{
 }> = ({ plan, session, today, propose, onClose }) => {
   const fahrenheit = useUnit() === 'mi';
   const symbol = fahrenheit ? '°F' : '°C';
+  const low = fahrenheit ? floorF(HEAT_MIN_C) : HEAT_MIN_C;
+  const high = fahrenheit ? ceilingF(HEAT_MAX_C) : HEAT_MAX_C;
+  const noPaces = fahrenheit ? floorF(HEAT_PACE_CUTOFF_C) : HEAT_PACE_CUTOFF_C;
   const shown = (c: number) => (fahrenheit ? toF(c) : c);
   const recorded = conditionsOn(plan, session.date).heat;
   const [text, setText] = useState(recorded ? String(shown(recorded.celsius)) : '');
@@ -43,7 +53,7 @@ export const HeatSheet: FC<{
       setError(
         // The engine's message names "Celsius"; the runner typed their own unit
         engineErrorMessage(e, {
-          'day.celsius': `Enter from ${shown(MIN_C)} ${symbol} to ${shown(MAX_C)} ${symbol}.`,
+          'day.celsius': `Enter from ${low} ${symbol} to ${high} ${symbol}.`,
         }),
       );
     }
@@ -103,8 +113,7 @@ export const HeatSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            From {shown(MIN_C)} {symbol}. From {shown(NO_PACES_C)} {symbol} the run goes by effort
-            and heart rate.
+            From {low} {symbol}. From {noPaces} {symbol} the run goes by effort and heart rate.
           </span>
         </div>
       </div>

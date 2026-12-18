@@ -9,6 +9,16 @@ import { Row } from './ui/Row';
 // Without onSelect the sub line says why the option is off
 type Option = { icon: IconName; title: string; sub: string; onSelect?: () => void };
 
+// Why Hot day is off for a run; a run that is already hot keeps it on, so the runner can clear it
+export const heatOff = (plan: Plan, run: RunSession, today: IsoDate): string | undefined =>
+  logFor(plan, run.id) !== undefined
+    ? 'Already logged'
+    : run.date < today
+      ? 'In the past'
+      : !paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined
+        ? 'No pace targets to ease'
+        : undefined;
+
 export const SessionSheet: FC<{
   plan: Plan;
   session: RunSession | StrengthSession;
@@ -39,18 +49,16 @@ export const SessionSheet: FC<{
               : 'Already as short as it goes',
         }),
   });
-  // A run that is already hot keeps the row on, so the runner can clear it
-  const heat = (run: RunSession): Option => ({
-    icon: 'sliders',
-    title: 'Hot day',
-    ...(logFor(plan, run.id) !== undefined
-      ? { sub: 'Already run' }
-      : run.date < today
-        ? { sub: 'In the past' }
-        : !paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined
-          ? { sub: 'No pace targets to ease' }
-          : { sub: 'Eases the paces for the heat', onSelect: onHeat }),
-  });
+  const heat = (run: RunSession): Option => {
+    const off = heatOff(plan, run, today);
+    return {
+      icon: 'sliders',
+      title: 'Hot day',
+      ...(off === undefined
+        ? { sub: 'Eases the paces for the heat', onSelect: onHeat }
+        : { sub: off }),
+    };
+  };
   const options = [move, ...(session.kind === 'run' ? [shorten(session), heat(session)] : [])];
 
   return (
