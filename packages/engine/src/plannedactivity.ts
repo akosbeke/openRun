@@ -1,6 +1,6 @@
 import { rebuiltWeek } from './adjust.js';
 import { ACTIVITY_TYPES } from './activityrecord.js';
-import { addDays, daysBetween, mondayOf } from './dates.js';
+import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, effortLoad, runLoad } from './load.js';
@@ -13,6 +13,7 @@ import {
   moveSession,
   plannedId,
 } from './operations.js';
+import { runDaysOn } from './records.js';
 import { isEasable, shortenLimits, shortenSession } from './shorten.js';
 import { sessionId } from './steps.js';
 import {
@@ -207,7 +208,19 @@ function cleared(
         Math.abs(daysBetween(run.date, a)) - Math.abs(daysBetween(run.date, b)) ||
         a.localeCompare(b),
     );
-  for (const day of days) {
+  // Days the runner can run on and that sit next to no other hard day come first
+  const { availableDays } = runDaysOn(plan, week.startDate);
+  const hardDates = allSessions(plan)
+    .filter(
+      (s) =>
+        s.id !== run.id &&
+        (s.kind === 'race' || s.kind === 'tuneUp' || (s.kind === 'run' && isLongOrQuality(s))),
+    )
+    .map((s) => s.date);
+  const clean = (d: IsoDate): boolean =>
+    availableDays.includes(weekdayOf(d)) &&
+    !hardDates.some((h) => Math.abs(daysBetween(h, d)) === 1);
+  for (const day of [...days.filter(clean), ...days.filter((d) => !clean(d))]) {
     // The day's own sessions swap places with the run: a long or hard run would land in the clash
     const swapped = week.sessions.some(
       (s) => s.kind === 'run' && s.date === day && isLongOrQuality(s),

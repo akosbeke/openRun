@@ -16,6 +16,7 @@ import type {
   Plan,
   PlanRecord,
   PlanRequest,
+  Reason,
   RunSession,
   Session,
 } from './types.js';
@@ -32,6 +33,7 @@ const runOn = (p: Plan, date: IsoDate, role: string): RunSession => {
   if (!run) throw new Error(`no ${role} run on ${date}`);
   return run;
 };
+const codes = (r: readonly Reason[]): string[] => r.map((x) => x.code);
 const hike = (date: IsoDate, minutes = 240): PlannedActivity => ({ date, type: 'hike', minutes });
 const rejected = (fn: () => unknown): InvalidRequestError => {
   try {
@@ -126,6 +128,24 @@ describe('addActivity', () => {
     const p = addActivity(logged, hike('2026-12-20'), TODAY);
     expect(runOn(p.proposed, '2026-12-21', 'long')).toEqual(runOn(logged, '2026-12-21', 'long'));
     expect(p.warnings).toEqual([]);
+  });
+
+  it('prefers an available day away from other hard runs', () => {
+    const p = addActivity(bench, hike('2026-12-29'), '2026-12-28');
+    const long = runs(p.proposed).find((s) => s.movedFrom === '2026-12-28');
+    expect(long?.date).toBe('2027-01-02');
+    const why = codes(long?.why ?? []);
+    expect(why).toContain('MOVED_FOR_ACTIVITY');
+    expect(why).not.toContain('MOVED_RUN_UNAVAILABLE');
+    expect(why).not.toContain('MOVED_HARD_ADJACENT');
+    expect(codes(p.warnings)).toEqual([]);
+  });
+
+  it('moves two clashing runs, the day before and the day after', () => {
+    const p = addActivity(bench, hike('2027-01-08'), TODAY);
+    const moved = runs(p.proposed).filter((s) => s.movedFrom !== undefined);
+    expect(moved.map((s) => s.movedFrom)).toEqual(['2027-01-07', '2027-01-09']);
+    for (const run of moved) expect(codes(run.why)).toContain('MOVED_FOR_ACTIVITY');
   });
 
   it('a light activity does not touch the long run', () => {
