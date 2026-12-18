@@ -3,10 +3,10 @@
 openRun keeps your data on your device. "Export everything" and "Export runs", under "Your data" in Settings, write it to two files you can open
 without openRun:
 
-| File                          | What it holds                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| `openrun-YYYY-MM-DD.json`     | Everything openRun keeps: plans, past plans, logs, fitness history, runs with tracks.  |
-| `openrun-runs-YYYY-MM-DD.csv` | One row per run, for a spreadsheet. A summary of the runs in the JSON, without tracks. |
+| File                          | What it holds                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `openrun-YYYY-MM-DD.json`     | Everything openRun keeps: plans, past plans, logs, fitness history, runs with tracks, activities. |
+| `openrun-runs-YYYY-MM-DD.csv` | One row per run, for a spreadsheet. A summary of the runs in the JSON, without tracks.            |
 
 `YYYY-MM-DD` is the local date of the export, for example `openrun-2026-12-16.json`.
 
@@ -19,10 +19,11 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `2`.
+The JSON has `"format": "openrun-export"` and a `"version"`, now `3`.
 
 - `1`: the first format.
 - `2`: adds `ascentM` and `descentM` to runs.
+- `3`: adds `activities`.
 
 The rules for versions:
 
@@ -44,8 +45,8 @@ The rules for versions:
   zone.
 - A field marked optional is left out when it has no value. It is never `null`, with the two
   exceptions marked below (`settings.unit` and `training`).
-- The file is UTF-8 JSON. Each run is on one line of its own, so a large file can be read line by
-  line.
+- The file is UTF-8 JSON. Each run and each activity is on one line of its own, so a large file can be
+  read line by line.
 - There are no GPS positions. A track holds time, distance and heart rate only.
 
 ## Top level
@@ -63,6 +64,7 @@ The fields come in this order.
 | `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                                                                                                                       |
 | `fitness`    | The fitness (VDOT) history, oldest first.                                                                                                                                                                                                         |
 | `runs`       | Every stored run, newest first, each with its `track`.                                                                                                                                                                                            |
+| `activities` | Every stored activity, newest first. Version 3 on; a file of version 1 or 2 has none.                                                                                                                                                             |
 | `missing`    | What could not be read and is not in the file. Empty for a complete export.                                                                                                                                                                       |
 
 `missing` is last because lost tracks are only found while the runs are written.
@@ -143,20 +145,39 @@ a track (for example an indoor run) and when a track could not be read (see `mis
 
 Pace between two points is `(t2 - t1) / (d2 - d1) * 1000` seconds per kilometre.
 
+## Activities
+
+Each element of `activities` is a workout from Apple Health that is not a run, such as a walk, a
+hike or a ride, and sits on one line. Activities have no track and no GPS.
+
+| Field       | Meaning                                                                                                                                                                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Unique id, as for runs (see [Ids](#ids)).                                                                                                                                                                                                                                                                                                   |
+| `source`    | `{ bundleId, app }`: the app that recorded the activity (`app` is the name shown to the runner).                                                                                                                                                                                                                                            |
+| `start`     | Instant.                                                                                                                                                                                                                                                                                                                                    |
+| `end`       | Instant, not before `start`.                                                                                                                                                                                                                                                                                                                |
+| `date`      | The local day the activity ended.                                                                                                                                                                                                                                                                                                           |
+| `type`      | One of `walk`, `hike`, `cycle`, `swim`, `row`, `elliptical`, `stairs`, `crossCountrySki`, `downhillSki`, `snowboard`, `strength`, `hiit`, `yoga`, `pilates`, `dance`, `climbing`, `paddle`, `teamSport`, `racketSport`, `other`. In a file, another value fails the checks. openRun writes `other` for a workout of a kind it doesn't list. |
+| `durationS` | Active time in seconds, pauses removed. At most 24 hours.                                                                                                                                                                                                                                                                                   |
+| `distanceM` | Optional. Distance in metres, at most 1,000,000. Absent when Health has none, such as for yoga.                                                                                                                                                                                                                                             |
+| `avgHr`     | Optional. Average heart rate in beats per minute.                                                                                                                                                                                                                                                                                           |
+| `maxHr`     | Optional. Maximum heart rate in beats per minute, not below `avgHr`.                                                                                                                                                                                                                                                                        |
+| `ascentM`   | Optional. Total ascent in metres, at most 30,000, from Apple Health.                                                                                                                                                                                                                                                                        |
+
 ## Plans
 
 A plan is the engine's `Plan`. Its full definition, with comments, is in
 [`packages/engine/src/types.ts`](../packages/engine/src/types.ts). The main fields:
 
-| Field      | Meaning                                                                                                                                                                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`  | What the plan was made from: `kind` (`race`, `runWalk`, `base` or `recovery`), `startDate`, the runner, their fitness, style and strength preferences, and the race, base or recovery details. Optional `unit` is `km` or `mi`.          |
-| `profile`  | The fitness the plan is built on: `vdot` and `paces` (both optional; paces are seconds per km: `easyCeiling`, `marathon`, `threshold`, `interval`, `repetition`).                                                                        |
-| `phases`   | The phases and the weeks they cover.                                                                                                                                                                                                     |
-| `weeks`    | Each week has `index`, `startDate`, `phase`, `isCutback`, planned duration and distance, and its `sessions`.                                                                                                                             |
+| Field      | Meaning                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`  | What the plan was made from: `kind` (`race`, `runWalk`, `base` or `recovery`), `startDate`, the runner, their fitness, style and strength preferences, and the race, base or recovery details. Optional `unit` is `km` or `mi`.                                                                                                |
+| `profile`  | The fitness the plan is built on: `vdot` and `paces` (both optional; paces are seconds per km: `easyCeiling`, `marathon`, `threshold`, `interval`, `repetition`).                                                                                                                                                              |
+| `phases`   | The phases and the weeks they cover.                                                                                                                                                                                                                                                                                           |
+| `weeks`    | Each week has `index`, `startDate`, `phase`, `isCutback`, planned duration and distance, and its `sessions`.                                                                                                                                                                                                                   |
 | `sessions` | Inside a week. `kind` is `run`, `race`, `tuneUp` or `strength`. A run has `id`, `date`, `name`, `purpose`, `effort` (1 to 5), warm-up, `blocks` of steps (with goal and pace or heart-rate target), cool-down, and `why` (reason codes). A run in heat or at altitude has eased paces; its sea-level steps are in `baseSteps`. |
-| `log`      | Optional. What the runner did with each session, sorted by date: `sessionId`, `date`, `status` (`done` or `skipped`), and optionally `skipReason`, `where`, `effort`, `repKph`, `repUnit` and `runId`.                                   |
-| `warnings` | Reason codes for things the engine adjusted or wants the runner to know. Not listed here: `engineVersion`, `openEnded`, `nextPlan`, `adjustments` and the `*Dismissed` fields. See `types.ts`.                                           |
+| `log`      | Optional. What the runner did with each session, sorted by date: `sessionId`, `date`, `status` (`done` or `skipped`), and optionally `skipReason`, `where`, `effort`, `repKph`, `repUnit` and `runId`.                                                                                                                         |
+| `warnings` | Reason codes for things the engine adjusted or wants the runner to know. Not listed here: `engineVersion`, `openEnded`, `nextPlan`, `adjustments` and the `*Dismissed` fields. See `types.ts`.                                                                                                                                 |
 
 Two efforts exist for a run, and they are separate:
 
@@ -168,7 +189,9 @@ for the log in the current plan, then `training.next.plan`, then in each `pastPl
 
 ## Ids
 
-Compare ids, never parse them. A run `id` is unique across the file.
+Compare ids, never parse them. A run `id` is unique across the file, and so is an activity `id`. An
+activity `id` is not used as a file name, so it has no character rules beyond being 1 to 100
+characters long.
 
 Restoring uses the ids of runs and plans as file names, so they may hold only the letters `A` to `Z`
 and `a` to `z`, digits and `-`, and 1 to 100 characters. This goes for the `id` of a run, of
@@ -201,6 +224,8 @@ past plan, and none when they concern the current or next plan.
 | `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
 | `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
 | `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
+| `activities`  |          |         | The list of activities could not be read. `activities` is empty.                                                                                 |
+| `activity`    |          | yes     | That many activities could not be read and are left out.                                                                                         |
 | `track`       | yes      |         | The track of this run is missing, damaged or unreadable. The run is in the file with `track: []`.                                                |
 
 ## Not in the file
@@ -217,6 +242,8 @@ Also left out:
 - The raw text of data openRun couldn't read. It stays on the device. A run list or a list of past
   plans that can't be read, or a run list with a run that can't be read, is copied aside before a
   restore replaces it. Only the latest copy of each list is kept.
+  The list of activities is not copied aside: a restore that has activities replaces an unreadable
+  one, and a list with an activity that can't be read loses that activity when it is next saved.
 - A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
 
 ## Restoring
@@ -229,11 +256,12 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 
 - A file that isn't JSON, has another `format`, or has a `version` that isn't a whole number from 1
   up is refused.
-- A newer openRun reads files of older versions. An older openRun refuses a file with a newer
-  `version` and asks for an update.
-- A part that fails its checks is left out and counted in the preview; the rest is restored. A run or
-  a past plan whose `id` breaks the rules in [Ids](#ids), or repeats an earlier one, is left out this
-  way. So is a run with a field this page doesn't list.
+- A newer openRun reads files of older versions (versions 1 and 2 restore with no activities). An
+  older openRun refuses a file with a newer `version` and asks for an update.
+- A part that fails its checks is left out and counted in the preview; the rest is restored. An
+  activity that fails its checks, repeats an earlier `id` or has a field this page doesn't list is
+  left out this way. A run or a past plan whose `id` breaks the rules in [Ids](#ids), or repeats an
+  earlier one, is left out this way. So is a run with a field this page doesn't list.
 - A run whose `track` fails its checks is kept without it, and the track is counted.
 - `bests` is worked out again from the track, whatever the file says. A run without a track keeps the
   `bests` in the file, and is left out when they fail their checks.
@@ -253,6 +281,10 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   built again from the plans.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
+- **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the
+  device's copy is kept. When the list of activities on the device can't be read, the file's
+  activities replace it, and the preview says so. When the file has no activities, that list is left
+  as it is.
 - **Past plans:** merged by `id`; none that can be read is deleted. When two plans share an `id` but
   differ in `plan`, `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the
   one on the device; it is the file's past plan when the `id` belongs to a current or next plan, to a

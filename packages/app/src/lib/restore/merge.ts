@@ -1,5 +1,6 @@
 import { chainEnd, deepEqual, isOpenEndedBase } from '@openrun/engine';
 import type {
+  ActivityRecord,
   DistanceUnit,
   IsoDate,
   Plan,
@@ -7,6 +8,7 @@ import type {
   RunSummary,
   TrackPoint,
 } from '@openrun/engine';
+import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { advance, archived, rebuildNext } from '../chain';
@@ -41,6 +43,8 @@ export type RestoreSummary = {
   readonly pastPlansAdded: number;
   readonly runsAdded: number;
   readonly runsHere: number; // in both
+  readonly activitiesAdded: number;
+  readonly activitiesUnreadableHere: boolean; // replaced when the file has activities
   readonly unlogged: number;
   readonly unreadable: readonly Missing[];
   readonly incomplete: boolean;
@@ -294,6 +298,26 @@ function mergeRuns(
   };
 }
 
+// The copy here wins. An unreadable list here is replaced by the file's activities, and left alone
+// when the file has none
+function mergeActivities(
+  file: RestoreFile,
+  here: ExportSnapshot,
+  changes: Changes,
+): Pick<RestoreSummary, 'activitiesAdded' | 'activitiesUnreadableHere'> {
+  const incoming = file.snapshot.activities;
+  const activitiesUnreadableHere = here.missing.some((m) => m.kind === 'activities');
+  if (incoming.length === 0) return { activitiesAdded: 0, activitiesUnreadableHere };
+  const merged = new Map<string, ActivityRecord>(incoming.map((a) => [a.id, a]));
+  for (const activity of here.activities) merged.set(activity.id, activity);
+  changes.setItem(ACTIVITIES_KEY, JSON.stringify(sortNewest([...merged.values()])));
+  const ids = new Set(here.activities.map((a) => a.id));
+  return {
+    activitiesAdded: incoming.filter((a) => !ids.has(a.id)).length,
+    activitiesUnreadableHere,
+  };
+}
+
 // The settings and fitness log the file does not really hold. When stored files could not be read
 // for the export, a default may stand for a value that was not read
 function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']> {
@@ -384,6 +408,7 @@ export function mergeRestore(
   const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
   const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
   const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, changes);
+  const activities = mergeActivities(file, device, changes);
   if (restored) replaceTraining(file, chain, changes);
 
   return {
@@ -399,6 +424,7 @@ export function mergeRestore(
           },
       ...archive,
       ...runs,
+      ...activities,
       unlogged: restored && chainHere ? countUnlogged(chainHere, chain, filePlans, ids) : 0,
       unreadable: file.unreadable,
       incomplete: file.incomplete,

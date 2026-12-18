@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FC } from 'react';
-import type { IsoDate, Plan, RaceResult, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, Plan, RaceResult, RunSummary } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
 import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
@@ -71,6 +71,7 @@ export const Today: FC<{
   today: IsoDate;
   go: Go;
   runs: readonly RunSummary[];
+  activities: readonly ActivityRecord[];
   pendingIds: readonly string[];
   pendingTreadmill: readonly PendingTreadmill[];
   indoor: readonly string[];
@@ -82,6 +83,8 @@ export const Today: FC<{
   onTurnOn: () => void;
   importSettled: boolean;
   importFailedAt?: string;
+  // The runs were imported; only the activities were not
+  importFailedActivitiesOnly?: boolean;
   goal?: Goal | undefined;
   raceResult?: AddRaceResult | undefined;
 }> = ({
@@ -91,6 +94,7 @@ export const Today: FC<{
   today,
   go,
   runs,
+  activities,
   pendingIds,
   pendingTreadmill,
   indoor,
@@ -102,6 +106,7 @@ export const Today: FC<{
   onTurnOn,
   importSettled,
   importFailedAt,
+  importFailedActivitiesOnly,
   goal,
   raceResult,
 }) => {
@@ -141,7 +146,7 @@ export const Today: FC<{
       {importFailedAt !== undefined && (
         <Notice
           role="status"
-          text={`Runs couldn't be imported (last tried ${new Date(
+          text={`${importFailedActivitiesOnly ? 'Activities' : 'Runs'} couldn't be imported (last tried ${new Date(
             importFailedAt,
           ).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`}
         />
@@ -181,7 +186,12 @@ export const Today: FC<{
         </Notice>
       ) : (
         <>
-          <DayPanel ctx={ctx} date={date} run={runs.find((r) => r.id === runId)} />
+          <DayPanel
+            ctx={ctx}
+            date={date}
+            run={runs.find((r) => r.id === runId)}
+            activities={activities}
+          />
           <DayRows
             key={date}
             ctx={ctx}

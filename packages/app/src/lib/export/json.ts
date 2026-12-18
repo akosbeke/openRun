@@ -5,7 +5,7 @@ import type { ExportSnapshot, Missing } from './collect';
 
 export const EXPORT_FORMAT = 'openrun-export';
 // Every change to the format bumps this, also an added optional field
-export const EXPORT_VERSION = 2;
+export const EXPORT_VERSION = 3;
 
 export type ExportContext = {
   readonly snapshot: ExportSnapshot;
@@ -30,8 +30,8 @@ export async function trackOf(
   return [];
 }
 
-// The head, then one run per chunk and per line, then the end. Tracks are read while writing, so
-// the gaps found there reach `missing` last.
+// The head, then one run per chunk and per line, then the activities, then the end. Tracks are
+// read while writing, so the gaps found there reach `missing` last.
 export async function* jsonChunks(
   context: ExportContext & { readonly now: Date; readonly appVersion: string },
 ): AsyncGenerator<string> {
@@ -64,5 +64,7 @@ export async function* jsonChunks(
     separator = ',\n';
   }
   const gaps = [...snapshot.missing, ...found];
-  yield `${snapshot.runs.length > 0 ? '\n' : ''}],\n"missing":${JSON.stringify(gaps)}\n}\n`;
+  yield `${snapshot.runs.length > 0 ? '\n' : ''}],\n"activities":[`;
+  yield snapshot.activities.map((a) => `\n${JSON.stringify(a)}`).join(',');
+  yield `${snapshot.activities.length > 0 ? '\n' : ''}],\n"missing":${JSON.stringify(gaps)}\n}\n`;
 }

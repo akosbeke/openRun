@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { countedRuns, personalRecords, summarize, vdotFromResult } from '@openrun/engine';
-import type { FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { Activity } from './Activity';
@@ -50,6 +50,7 @@ const show = (
       date="2026-12-13"
       today="2026-12-13"
       fitness={[]}
+      activities={[]}
       indexReadable
       dropped={0}
       history={undefined}
@@ -89,6 +90,55 @@ describe('Activity', () => {
     expect(within(rows[0] ?? document.body).getByText('Tempo 2-1-1')).toBeTruthy();
     expect(within(rows[1] ?? document.body).getByText('Run')).toBeTruthy();
     expect(list().getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('lists runs and activities together, newest first', () => {
+    const hike: ActivityRecord = {
+      id: 'hike-1',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: '2026-12-09T10:00:00.000Z',
+      end: '2026-12-09T13:00:00.000Z',
+      date: '2026-12-09',
+      type: 'hike',
+      durationS: 10800,
+      distanceM: 12000,
+    };
+    const yoga: ActivityRecord = {
+      ...hike,
+      id: 'yoga-1',
+      start: '2026-12-12T18:00:00.000Z',
+      end: '2026-12-12T18:30:00.000Z',
+      date: '2026-12-12',
+      type: 'yoga',
+      durationS: 1800,
+    };
+    delete (yoga as { distanceM?: number }).distanceM;
+    show({ runs: [tempo, easy], activities: [yoga, hike] });
+    expect(region('Runs')).toBeNull();
+    const names = within(section('Recent'))
+      .getAllByRole('listitem')
+      .map((r) => r.querySelector('.past-run-name')?.textContent);
+    expect(names).toEqual(['Yoga', 'Tempo 2-1-1', 'Hike', 'Run']);
+    expect(list().getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByText('13.0 km in December')).toBeTruthy();
+  });
+
+  it('lists activities without runs', () => {
+    show({
+      runs: [],
+      activities: [
+        {
+          id: 'walk-1',
+          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          start: '2026-12-12T18:00:00.000Z',
+          end: '2026-12-12T18:30:00.000Z',
+          date: '2026-12-12',
+          type: 'walk',
+          durationS: 1800,
+        },
+      ],
+    });
+    expect(within(section('Recent')).getByText('Walk')).toBeTruthy();
   });
 
   it('shows the empty state without runs', () => {
@@ -179,7 +229,7 @@ describe('Activity', () => {
       section('Records'),
       section('If you raced today'),
       section('All time'),
-      section('Runs'),
+      section('Recent'),
     ];
     order.slice(1).forEach((next, i) => {
       expect(follows(order[i] ?? document.body, next)).toBe(true);
@@ -260,7 +310,7 @@ describe('Activity', () => {
     expect(screen.queryByRole('group', { name: 'Period' })).toBeNull();
     expect(region('Records')).toBeNull();
     expect(region('All time')).toBeNull();
-    expect(region('Runs')).toBeNull();
+    expect(region('Recent')).toBeNull();
     expect(screen.getByText('No runs yet.')).toBeTruthy();
     expect(section('If you raced today')).toBeTruthy();
   });
@@ -291,6 +341,7 @@ describe('Activity', () => {
         date="2026-12-13"
         today="2026-12-13"
         fitness={fitness}
+        activities={[]}
         indexReadable
         dropped={0}
         history={undefined}

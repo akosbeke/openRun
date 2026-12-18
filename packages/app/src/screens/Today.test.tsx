@@ -41,6 +41,7 @@ const view = (date: IsoDate, over: Partial<Props> = {}) => (
     today={date}
     go={vi.fn()}
     runs={[]}
+    activities={[]}
     pendingIds={over.pendingTreadmill?.map((t) => t.sessionId) ?? []}
     pendingTreadmill={[]}
     indoor={[]}
@@ -355,6 +356,26 @@ describe('Today watch row', () => {
   const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
   const denied: WatchState = { kind: 'denied' };
 
+  it('comes with the strength row under the day’s activities', () => {
+    show(RUN_DAY, {
+      watch: denied,
+      activities: [
+        {
+          id: 'hike-1',
+          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          start: `${RUN_DAY}T08:00:00.000Z`,
+          end: `${RUN_DAY}T11:00:00.000Z`,
+          date: RUN_DAY,
+          type: 'hike',
+          durationS: 10800,
+        },
+      ],
+    });
+    const hike = screen.getByRole('region', { name: 'Activities' });
+    expect(isAfter(screen.getByRole('link', { name: /^Strength/ }), hike)).toBe(true);
+    expect(isAfter(screen.getByText(DENIED), hike)).toBe(true);
+  });
+
   it('comes last under a run', () => {
     show(RUN_DAY, { watch: denied });
     expect(isAfter(screen.getByText(DENIED), screen.getByRole('link', { name: /^Strength/ }))).toBe(
@@ -410,6 +431,14 @@ describe('Today watch row', () => {
 describe('Today notices', () => {
   const at = '2026-12-13T13:02:00Z';
   const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  it('say activities when only they could not be imported', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
+    show(today, { plan, importFailedAt: at, importFailedActivitiesOnly: true });
+    expect(screen.getByRole('status').textContent).toBe(
+      `Activities couldn't be imported (last tried ${time})`,
+    );
+  });
 
   it('stand between the week and the day', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);

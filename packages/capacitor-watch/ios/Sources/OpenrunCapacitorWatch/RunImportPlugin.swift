@@ -23,6 +23,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "foundRuns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "foundActivities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "historyCount", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "historyRuns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "markHandled", returnType: CAPPluginReturnPromise),
@@ -261,6 +262,34 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // Workouts that are not runs, from the import window. No plan, track or effort; they are
+    // acknowledged with markHandled like runs.
+    @objc func foundActivities(_ call: CAPPluginCall) {
+        Self.gate.claim()
+        run(call, needsHealth: true) {
+            guard try RunImportStore.shared.enabled(), try RunImportStore.shared.askAgain() != .all
+            else { return ["activities": [JSObject]()] }
+            let handled = try RunImportStore.shared.handledIds()
+            let handledBefore = try RunImportStore.shared.handledBefore()
+            let cutoff = Date().addingTimeInterval(-Double(importKeepDays) * 24 * 60 * 60)
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForSamples(withStart: cutoff, end: nil),
+                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForWorkouts(with: .running))
+            ])
+            let workouts = try await HKSampleQueryDescriptor(
+                predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.endDate)]
+            ).result(for: Self.healthStore)
+            let activities = workouts.compactMap { workout -> JSObject? in
+                guard !handled.contains(workout.uuid.uuidString),
+                      !endedBeforeRecovery(workout.endDate, handledBefore: handledBefore),
+                      let type = activityType(workout.workoutActivityType)
+                else { return nil }
+                return Self.activityObject(workout, type: type)
+            }
+            return ["activities": activities]
+        }
+    }
+
     @objc func historyCount(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
             let before = historyCutoff(now: Date())
@@ -330,15 +359,16 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // Deletions come only from HealthKit's deleted objects, never from a workout missing from a
-    // read: a denied read returns nothing. The anchor is stored only once the app confirms it
-    // removed the runs, so a pass that fails half way is reported again.
+    // read: a denied read returns nothing. Every workout type is queried, since activities are
+    // stored too. The anchor is stored only once the app confirms it removed the workouts, so a
+    // pass that fails half way is reported again.
     @objc func deletedRuns(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
             guard try RunImportStore.shared.askAgain() != .all else {
                 throw RunReadError.askedAgain
             }
             let result = try await HKAnchoredObjectQueryDescriptor(
-                predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))],
+                predicates: [.workout()],
                 anchor: try Self.storedDeletionAnchor()
             ).result(for: Self.healthStore)
             let anchor = try NSKeyedArchiver.archivedData(withRootObject: result.newAnchor, requiringSecureCoding: true)
@@ -467,6 +497,29 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let raw = call.getArray(key, String.self) else { return nil }
         let ids = raw.compactMap(UUID.init(uuidString:))
         return ids.count == raw.count ? ids : nil
+    }
+
+    // The activity as the web app reads it: no track, no plan; optional fields only when Health has
+    // a value above zero.
+    private static func activityObject(_ workout: HKWorkout, type: String) -> JSObject {
+        let source = workout.sourceRevision.source
+        var activity: JSObject = [
+            "workoutId": workout.uuid.uuidString,
+            "start": ISO8601DateFormatter().string(from: workout.startDate),
+            "end": ISO8601DateFormatter().string(from: workout.endDate),
+            "type": type,
+            "durationS": workout.duration,
+            "source": ["bundleId": source.bundleIdentifier, "name": source.name]
+        ]
+        if let distance = workout.totalDistance?.doubleValue(for: .meter()), distance > 0 {
+            activity["distanceM"] = distance
+        }
+        let heartRate = workout.statistics(for: heartRateType)
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        if let average = heartRate?.averageQuantity()?.doubleValue(for: perMinute) { activity["avgHr"] = average }
+        if let maximum = heartRate?.maximumQuantity()?.doubleValue(for: perMinute) { activity["maxHr"] = maximum }
+        if let ascent = climb(workout.metadata).ascentM { activity["ascentM"] = ascent }
+        return activity
     }
 
     // The run as the web app reads it, without its plan id and steps; nil when its track could

@@ -31,6 +31,8 @@ const nothing: RestoreSummary = {
   plan: { kind: 'none', planHere: false },
   pastPlansAdded: 0,
   runsAdded: 0,
+  activitiesAdded: 0,
+  activitiesUnreadableHere: false,
   runsHere: 0,
   unlogged: 0,
   unreadable: [],

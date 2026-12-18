@@ -170,13 +170,29 @@
   color: var(--ink-2);
 }
 
+/* An activity: a glyph in place of the shape; its figures stay at the top beside a third line */
+.activity-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 2px;
+  background: var(--inset);
+  border-radius: 50%;
+}
+
+.activity-row > .past-run-stats {
+  align-self: start;
+}
+
 /* With large text: without the shape, and distance, time and pace under the name */
 :root[data-text='large'] .past-run-row {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 
-:root[data-text='large'] .past-run-row > :is(.shape, .block-shape) {
+:root[data-text='large'] .past-run-row > :is(.shape, .block-shape, .activity-glyph) {
   display: none;
 }
 

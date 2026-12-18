@@ -203,6 +203,9 @@ button.chart-week {
 }
 
 .plan-day-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   grid-column: 3 / 5;
   color: var(--ink-2);
 }

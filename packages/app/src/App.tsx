@@ -15,6 +15,7 @@ import {
   withRepKph,
 } from '@openrun/engine';
 import type {
+  ActivityRecord,
   DistanceUnit,
   FitnessEntry,
   HrSetting,
@@ -75,6 +76,7 @@ import {
   updatePlan,
 } from './lib/planStore';
 import type { ChainState, PlanState, Propose } from './lib/planStore';
+import { deleteActivities, loadActivities, saveActivities } from './lib/activityStore';
 import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
 import { parseHash, setupHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
@@ -281,6 +283,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // indexReadable false: the stored run list is unreadable and no run can be saved
   const [{ runs, dropped, indexReadable }, setRuns] = useState(() => loadRuns(readWriteStorage));
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
+  const [{ activities }, setActivities] = useState(() => loadActivities(readWriteStorage));
+  const activityIds = useMemo(() => new Set(activities.map((a) => a.id)), [activities]);
   // Held in state so the run screen shows new zones as soon as they are saved
   const [hrSetting, setHrSetting] = useState(() =>
     loadHrSetting(readStorage, localToday(new Date())),
@@ -422,6 +426,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setRuns((prev) => ({ ...prev, runs: prev.runs.filter((r) => !gone.has(r.id)) }));
     return true;
   };
+  const saveActivityRecords = (records: ActivityRecord[]): boolean => {
+    if (!saveActivities(readWriteStorage, records)) return false;
+    setActivities(loadActivities(readWriteStorage));
+    return true;
+  };
+  const removeActivities = (ids: string[]): boolean => {
+    if (!deleteActivities(readWriteStorage, ids)) return false;
+    setActivities(loadActivities(readWriteStorage));
+    return true;
+  };
   const {
     access: historyAccess,
     readBackAsked,
@@ -435,6 +449,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     treadmill,
     pendingTreadmill,
     importFailedAt,
+    importFailedActivitiesOnly,
     active: importing,
     settled: importSettled,
   } = useRunImport({
@@ -450,6 +465,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     runIds,
     saveRuns: saveRunRecords,
     removeRuns,
+    activityIds,
+    saveActivities: saveActivityRecords,
+    removeActivities,
     // A run on the last day of a plan is logged in it before the plan is archived
     onPassEnd: () => advanceRef.current(),
   });
@@ -804,6 +822,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             go={go}
             runs={runs}
+            activities={activities}
             pendingIds={pendingIds}
             pendingTreadmill={pendingTreadmill}
             indoor={indoor}
@@ -814,7 +833,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             watch={watch}
             onTurnOn={turnOn}
             importSettled={importSettled}
-            {...(importFailedAt !== undefined && { importFailedAt })}
+            {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
           />
@@ -822,6 +841,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
         {route.name === 'plan' && (
           <PlanScreen
+            activities={activities}
             plan={plan}
             date={date}
             today={today}
@@ -840,6 +860,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {notViewed}
         {view && viewId !== undefined && (route.name === 'past' || route.name === 'next') && (
           <PlanScreen
+            activities={activities}
             plan={view.plan}
             date={date}
             today={today}
@@ -885,6 +906,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             counted={counted}
             records={records}
             fitness={fitness}
+            activities={activities}
             date={date}
             today={today}
             indexReadable={indexReadable}

@@ -1,7 +1,14 @@
 import { useMemo } from 'react';
 import type { ComponentProps, FC } from 'react';
 import { periodVolume } from '@openrun/engine';
-import type { FitnessEntry, IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  FitnessEntry,
+  IsoDate,
+  PersonalRecords,
+  RunSummary,
+} from '@openrun/engine';
+import { ActivityRow } from '../components/ActivityRow';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { RecordsSummary } from '../components/RecordsSummary';
@@ -46,6 +53,7 @@ export const Activity: FC<{
   counted: readonly RunSummary[];
   records: PersonalRecords<RunSummary>;
   fitness: readonly FitnessEntry[];
+  activities: readonly ActivityRecord[];
   date: IsoDate;
   today: IsoDate;
   indexReadable: boolean;
@@ -59,6 +67,7 @@ export const Activity: FC<{
   counted,
   records,
   fitness,
+  activities,
   date,
   today,
   indexReadable,
@@ -70,6 +79,17 @@ export const Activity: FC<{
 }) => {
   const unit = useUnit();
   const hasRuns = counted.length > 0;
+  const recent = useMemo(
+    () =>
+      [
+        ...counted.map((run) => ({
+          end: run.end,
+          row: <RunRow key={run.id} run={run} date={date} />,
+        })),
+        ...activities.map((a) => ({ end: a.end, row: <ActivityRow key={a.id} activity={a} /> })),
+      ].sort((a, b) => Date.parse(b.end) - Date.parse(a.end)),
+    [counted, activities, date],
+  );
   return (
     <div className="activity">
       <ScreenHeader
@@ -102,13 +122,9 @@ export const Activity: FC<{
           <p className="activity-text">No runs yet.</p>
         </Panel>
       )}
-      {hasRuns && (
-        <Panel title="Runs" label="Runs">
-          <ul className="past-run-list">
-            {counted.map((run) => (
-              <RunRow key={run.id} run={run} date={date} />
-            ))}
-          </ul>
+      {recent.length > 0 && (
+        <Panel title="Recent" label="Recent">
+          <ul className="past-run-list">{recent.map((item) => item.row)}</ul>
         </Panel>
       )}
     </div>

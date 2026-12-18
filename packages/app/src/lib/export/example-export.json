@@ -1,6 +1,6 @@
 {
   "format": "openrun-export",
-  "version": 2,
+  "version": 3,
   "exportedAt": "2026-12-16T09:30:00.000Z",
   "appVersion": "0.1.0",
   "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
@@ -3553,6 +3553,30 @@
       },
       "bests": [],
       "track": []
+    }
+  ],
+  "activities": [
+    {
+      "id": "activity-yoga",
+      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "start": "2026-12-14T18:00:00.000Z",
+      "end": "2026-12-14T18:45:00.000Z",
+      "date": "2026-12-14",
+      "type": "yoga",
+      "durationS": 2700
+    },
+    {
+      "id": "activity-hike",
+      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "start": "2026-12-13T08:00:00.000Z",
+      "end": "2026-12-13T10:30:00.000Z",
+      "date": "2026-12-13",
+      "type": "hike",
+      "durationS": 8700,
+      "distanceM": 11200,
+      "avgHr": 118,
+      "maxHr": 151,
+      "ascentM": 640
     }
   ],
   "missing": []

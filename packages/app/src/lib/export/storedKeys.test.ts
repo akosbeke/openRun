@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY } from '../archiveStore';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
@@ -13,6 +14,7 @@ const EXPORTED = [
   ARCHIVE_KEY,
   FITNESS_KEY,
   RUN_SUMMARIES_KEY,
+  ACTIVITIES_KEY,
   'openrun.track.',
   UNIT_KEY,
   THEME_KEY,

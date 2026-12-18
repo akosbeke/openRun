@@ -1,7 +1,7 @@
 import HealthKit
 
 enum Scenario: String {
-    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, oldRunUnlinked, deleteLast
+    case outdoorRun, indoorRun, noHeartRate, oldRun, oldRunCopy, oldRunUnlinked, hike, deleteLast
 }
 
 enum ScenarioError: Error, CustomStringConvertible {
@@ -32,6 +32,7 @@ private struct RunSpec {
     var ascentM: Double?
     var descentM: Double?
     var linked = true
+    var activityType = HKWorkoutActivityType.running
 }
 
 private func spec(for scenario: Scenario) -> RunSpec? {
@@ -48,6 +49,8 @@ private func spec(for scenario: Scenario) -> RunSpec? {
         RunSpec(startedAgo: 40 * 86_400, meters: 9_950, movingSeconds: 3300)
     case .oldRunUnlinked:
         RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, linked: false)
+    case .hike:
+        RunSpec(startedAgo: 3 * 86_400, meters: 12_000, movingSeconds: 10_800, heartRate: 110...150, ascentM: 640, activityType: .hiking)
     case .deleteLast:
         nil
     }
@@ -101,7 +104,7 @@ private func write(_ run: RunSpec, scenario: Scenario, store: HKHealthStore, now
     }
 
     let configuration = HKWorkoutConfiguration()
-    configuration.activityType = .running
+    configuration.activityType = run.activityType
     configuration.locationType = run.indoor ? .indoor : .outdoor
     let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
     try await builder.beginCollection(at: start)

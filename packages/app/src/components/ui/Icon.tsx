@@ -92,7 +92,8 @@ const SHAPES: Record<IconName, ReactNode> = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
 };
 
-export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (
+// The line style every icon is drawn in
+export const IconSvg = ({ size = 22, children }: { size?: number; children: ReactNode }) => (
   <svg
     className="icon"
     width={size}
@@ -105,6 +106,10 @@ export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => 
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    {SHAPES[name]}
+    {children}
   </svg>
+);
+
+export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (
+  <IconSvg size={size}>{SHAPES[name]}</IconSvg>
 );

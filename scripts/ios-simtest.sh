@@ -11,7 +11,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests RunScreenTests DeletionTests HistoryTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests)
+classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -123,6 +123,10 @@ check_files() {
       [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "openrun.runSummaries.json should be missing or empty" >&2; exit 1; }
       check_file "$data/Library/openrun/openrun.plan.json"
       [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
+      ;;
+    ActivityTests/*)
+      check_file "$data/Library/openrun/openrun.activities.json"
+      grep -q '"type":"hike"' "$data/Library/openrun/openrun.activities.json" || { echo "openrun.activities.json should hold the hike" >&2; exit 1; }
       ;;
     SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
