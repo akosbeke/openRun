@@ -4,6 +4,7 @@ import {
   isRunWalk,
   rebuiltWeek,
   slotOf,
+  toEasy,
   withoutPaceTargets,
 } from './adjust.js';
 import { seaLevel } from './conditions.js';
@@ -31,19 +32,20 @@ import { object } from './validate.js';
 
 const PROGRESS_STEP = 0.05;
 
-// The run and its week, or why the session can't be shortened
+// The run and its week, or why the session can't be shortened or eased
 function shortenable(
   plan: Plan,
   sessionId: string,
   today: IsoDate,
+  verb = 'shortened',
 ): { readonly week: Week; readonly run: RunSession } | string {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
   if (!week || !session) return 'is not a session of the plan';
-  if (session.kind !== 'run') return 'only a run can be shortened';
-  if (session.templateId === 'time-trial-5k') return 'a time trial cannot be shortened';
+  if (session.kind !== 'run') return `only a run can be ${verb}`;
+  if (session.templateId === 'time-trial-5k') return `a time trial cannot be ${verb}`;
   if (session.date < today) return 'is in the past';
-  if (logFor(plan, sessionId)) return 'a logged session cannot be shortened';
+  if (logFor(plan, sessionId)) return `a logged session cannot be ${verb}`;
   return { week, run: session };
 }
 
@@ -196,6 +198,16 @@ function fitted(
   return undefined;
 }
 
+// The plan with the session replaced by the changed run
+function withRun(plan: Plan, week: Week, sessionId: string, run: RunSession): Proposal {
+  const sessions = week.sessions.map((s) => (s.id === sessionId ? run : s));
+  const proposed: Plan = {
+    ...plan,
+    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
+  };
+  return checkedProposal(plan, proposed);
+}
+
 export function shortenSession(
   plan: Plan,
   sessionId: string,
@@ -253,12 +265,7 @@ export function shortenSession(
     short = hasPace(run) ? moved : withoutPaceTargets(moved);
   }
 
-  const sessions = week.sessions.map((s) => (s.id === sessionId ? short : s));
-  const proposed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
-  };
-  return checkedProposal(plan, proposed);
+  return withRun(plan, week, sessionId, short);
 }
 
 export function shortenLimits(
@@ -279,4 +286,41 @@ export function shortenLimits(
   return currentM === undefined || least.m === undefined
     ? { minS, currentS }
     : { minS, currentS, minM: least.m, currentM };
+}
+
+// Whether easeSession would take the run: a run that is not logged, not past, not a time trial
+export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
+  typeof shortenable(plan, sessionId, today) !== 'string';
+
+// The run as an easy run of the same length, without pace targets when it had none
+function eased(plan: Plan, week: Week, run: RunSession): RunSession {
+  const reason: Reason = { code: 'EASED_FOR_ACTIVITY', params: { week: week.index } };
+  const easy = toEasy(plan, run, run.estimatedDurationS, reason);
+  return hasPace(run) ? easy : withoutPaceTargets(easy);
+}
+
+const efforts = (run: RunSession): number[] =>
+  [run.warmup, ...run.blocks.flatMap((b) => b.steps), run.cooldown].flatMap((step) =>
+    step ? [step.target.effort] : [],
+  );
+
+// Whether easing the run would change it: not when it already is that easy run
+export function canEase(plan: Plan, sessionId: string, today: IsoDate): boolean {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today, 'eased');
+  if (typeof found === 'string') return false;
+  const run = seaLevel(found.run);
+  const easy = eased(plan, found.week, run);
+  return easy.templateId !== run.templateId || efforts(easy).join() !== efforts(run).join();
+}
+
+// The run keeps its length and becomes an easy run
+export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today, 'eased');
+  if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
+  const { week } = found;
+  return withRun(plan, week, sessionId, eased(plan, week, seaLevel(found.run)));
 }

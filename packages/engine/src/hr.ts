@@ -6,6 +6,7 @@ import {
   HR_ZONES_FROM_MAX,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
+  REST_HR_RANGE,
   ZONE_LIMIT_RANGE,
 } from './tables.js';
 import type {
@@ -54,7 +55,7 @@ export function hrZones(runner: Runner): HrZones | undefined {
   return undefined;
 }
 
-const SETTING_FIELDS = ['birthDate', 'maxHr', 'limits'];
+const SETTING_FIELDS = ['birthDate', 'maxHr', 'restHr', 'limits'];
 
 function ageOn(birthDate: IsoDate, today: IsoDate): number {
   try {
@@ -111,7 +112,7 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
       throw new InvalidRequestError(`hr.${key}`, `unknown field hr.${key}`);
     }
   }
-  const out: { birthDate?: IsoDate; maxHr?: number; limits?: ZoneLimits } = {};
+  const out: { birthDate?: IsoDate; maxHr?: number; restHr?: number; limits?: ZoneLimits } = {};
   if (o.birthDate !== undefined) {
     if (typeof o.birthDate !== 'string') {
       throw new InvalidRequestError('hr.birthDate', 'birth date must be a YYYY-MM-DD date');
@@ -128,6 +129,15 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
       );
     }
     out.maxHr = m;
+  }
+  if (o.restHr !== undefined) {
+    if (!isWholeIn(o.restHr, REST_HR_RANGE)) {
+      throw new InvalidRequestError(
+        'hr.restHr',
+        `resting heart rate must be a whole number from ${REST_HR_RANGE.min} to ${REST_HR_RANGE.max}`,
+      );
+    }
+    out.restHr = o.restHr;
   }
   if (o.limits !== undefined) out.limits = checkedLimits(o.limits, out.maxHr);
   return out;
@@ -168,7 +178,11 @@ export function resolveZones(
 }
 
 export function setMaxHr(setting: HrSetting, maxHr: number | undefined): HrSetting {
-  return checkSetting({ birthDate: setting.birthDate, maxHr }, undefined);
+  return checkSetting({ birthDate: setting.birthDate, restHr: setting.restHr, maxHr }, undefined);
+}
+
+export function setRestHr(setting: HrSetting, restHr: number | undefined): HrSetting {
+  return checkSetting({ ...setting, restHr }, undefined);
 }
 
 export function setZoneLimits(setting: HrSetting, limits: ZoneLimits | undefined): HrSetting {

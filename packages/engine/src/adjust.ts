@@ -59,6 +59,7 @@ const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
   'TUNE_UP_BEFORE',
   'TUNE_UP_AFTER',
   'SHORTENED',
+  'EASED_FOR_ACTIVITY',
 ]);
 
 const sameReason = (a: Reason, b: Reason): boolean =>

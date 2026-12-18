@@ -307,6 +307,14 @@ describe('cutPlanAt', () => {
     expect(cut.phases.at(-1)?.endWeek).toBe(last?.index);
   });
 
+  it('the next plan starts without an activity dismissal', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const dismissed = { ...base, activityDismissed: { plannedId: 'W1-R1' } };
+    const cut = cutPlanAt(dismissed, addDays(base.weeks[2]?.startDate ?? '', 2));
+    expect(cut).toBeDefined();
+    expect(cut?.activityDismissed).toBeUndefined();
+  });
+
   it('drops the logs of the sessions it drops', () => {
     const base = generatePlan(RUNNERS.baseOpenEnded);
     const runs = sessions(base).filter((s) => s.kind === 'run');

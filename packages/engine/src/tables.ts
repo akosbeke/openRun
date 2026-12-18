@@ -1,5 +1,7 @@
 import type {
+  ActivityType,
   DistanceUnit,
+  Effort,
   Level,
   PhaseName,
   Purpose,
@@ -576,3 +578,49 @@ export const EFFORT_THRESHOLDS = {
   long: { easy: 4, hard: 8 },
 } as const;
 export const WATCH_DAYS = 7;
+// A distance step with no pace target is estimated at this pace (s/km); an open step at this length (s)
+export const FALLBACK_PACE = 420;
+export const OPEN_STEP_S = 300;
+
+// The suggestion after a big activity: its least length, its least load against the planned run's,
+// and how far a shortened run is cut
+export const ACTIVITY_CARD_MIN_S = 45 * 60;
+export const ACTIVITY_CARD_RATIO = 0.6;
+export const ACTIVITY_SHORTEN_TO = 2 / 3;
+// Load (Banister TRIMP, Morton et al. 1990). Resting HR used when none is set, and the range allowed (bpm)
+export const DEFAULT_REST_HR = 60;
+export const REST_HR_RANGE = { min: 30, max: 100 } as const;
+// VO2max (ml/kg/min) assumed on the MET path when the plan has no VDOT (run/walk plans)
+export const DEFAULT_VO2MAX = 35;
+// Fraction of VO2max each effort is run at (Daniels' intensities)
+export const EFFORT_VO2_FRACTION: Record<Effort, number> = {
+  1: 0.6,
+  2: 0.67,
+  3: 0.8,
+  4: 0.86,
+  5: 0.975,
+};
+// Typical intensity (MET) per activity type, 2024 Adult Compendium (Herrmann et al., J Sport Health
+// Sci 2024; pacompendium.com), with the code of the row each value is taken from
+export const ACTIVITY_METS: Record<ActivityType, number> = {
+  walk: 3.5, // 17160 walking for pleasure
+  hike: 6.0, // 17080 hiking, cross country
+  cycle: 7.0, // 01014 bicycling, general
+  swim: 6.0, // 18310 swimming, leisurely, general
+  row: 7.3, // 02070 rowing, stationary ergometer, general
+  elliptical: 5.0, // 02048 elliptical trainer, moderate effort
+  stairs: 6.8, // 17131 stair climbing, general
+  crossCountrySki: 8.5, // 19090 skiing, cross country, moderate speed and effort
+  downhillSki: 6.3, // 19160 skiing, downhill, alpine or snowboarding, moderate effort, active time
+  snowboard: 6.3, // 19160 as above: one code covers both
+  strength: 3.5, // 02054 resistance training, multiple exercises, 8-15 reps
+  hiit: 7.0, // 02210 high-intensity interval exercise, moderate effort
+  yoga: 2.3, // 02150 yoga, Hatha
+  pilates: 2.8, // 02105 pilates, general
+  dance: 5.5, // 03030 ballroom dancing, fast
+  climbing: 8.0, // 15533 rock or mountain climbing
+  paddle: 4.0, // 18020 canoeing, on camping trip
+  teamSport: 7.0, // 15610 soccer, casual, general
+  racketSport: 6.8, // 15675 tennis, general, moderate effort
+  other: 4.0, // not from the Compendium: a moderate default
+};

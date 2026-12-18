@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import {
+  DEFAULT_REST_HR,
   InvalidRequestError,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
+  REST_HR_RANGE,
   ZONE_LIMIT_RANGE,
   resolveZones,
   setBirthDate,
   setMaxHr,
+  setRestHr,
   setZoneLimits,
 } from '@openrun/engine';
 import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
@@ -21,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   'hr.limits': 'Each zone has to end above the one before.',
   hr: 'Zone 4 has to end below your max heart rate.',
   'hr.maxHr': `Max heart rate has to be between ${MAX_HR_RANGE.min} and ${MAX_HR_RANGE.max}.`,
+  'hr.restHr': `Resting heart rate has to be between ${REST_HR_RANGE.min} and ${REST_HR_RANGE.max}.`,
   'hr.birthDate': 'Check the birth date.',
 };
 const LIMIT_RANGE = `Use a number between ${ZONE_LIMIT_RANGE.min} and ${ZONE_LIMIT_RANGE.max}.`;
@@ -29,7 +33,7 @@ const messageOf = (e: InvalidRequestError) =>
   /^hr\.limits\[\d\]$/.test(e.field) ? LIMIT_RANGE : (MESSAGES[e.field] ?? e.message);
 
 // The control that caused an error, which stands under it
-type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'limits';
+type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'rest' | 'limits';
 
 function ranges(limits: ZoneLimits): string[] {
   return [
@@ -57,6 +61,7 @@ export function Zones({
 }) {
   const [error, setError] = useState<{ text: string; at: ErrorPlace }>();
   const zones = resolveZones(setting, healthBirthDate, today);
+  const restHr = setting.restHr ?? DEFAULT_REST_HR;
 
   // Reports whether the edit was saved
   const change = (at: ErrorPlace, edit: () => HrSetting): boolean => {
@@ -83,7 +88,7 @@ export function Zones({
   // goes: its error then stands at the max heart rate
   const place = (at: ErrorPlace): ErrorPlace => {
     if (zones === undefined) return at === 'birthDate' ? at : 'typedMax';
-    return at === 'limits' ? at : 'max';
+    return at === 'limits' || at === 'rest' ? at : 'max';
   };
   const errorAt = (at: ErrorPlace) =>
     error !== undefined &&
@@ -127,7 +132,7 @@ export function Zones({
           </label>
           {errorAt('typedMax')}
           <p className="setup-hint">
-            Stays on this phone. Used only to split your runs into zones.
+            Stays on this phone. Used to split your runs into zones and to measure your activities.
           </p>
         </div>
       ) : (
@@ -163,6 +168,46 @@ export function Zones({
                 : `From your age (${MAX_HR_AGE_BASE - zones.maxHr})${setting.birthDate === undefined ? ', birth date from Health' : ''}.`}
             </p>
             {errorAt('max')}
+          </Panel>
+          <Panel title="Resting heart rate" label="Resting heart rate">
+            <div className="zones-max">
+              <output className="zones-max-value" aria-label="Resting heart rate">
+                {restHr}
+              </output>
+              <span className="zones-unit">bpm</span>
+              <div className="stepper">
+                <button
+                  type="button"
+                  aria-label="Lower resting heart rate"
+                  disabled={restHr <= REST_HR_RANGE.min}
+                  onClick={() => change('rest', () => setRestHr(setting, restHr - 1))}
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  aria-label="Raise resting heart rate"
+                  disabled={restHr >= REST_HR_RANGE.max}
+                  onClick={() => change('rest', () => setRestHr(setting, restHr + 1))}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <p className="activity-note">
+              {setting.restHr === undefined
+                ? `Not set, so ${DEFAULT_REST_HR} is used.`
+                : 'Set by you.'}
+            </p>
+            {setting.restHr !== undefined && (
+              <Button
+                kind="quiet"
+                onClick={() => change('rest', () => setRestHr(setting, undefined))}
+              >
+                Back to the default
+              </Button>
+            )}
+            {errorAt('rest')}
           </Panel>
           <Panel label="Zones">
             {/* The roles stay when the styles lay its rows out in two lines, for large text */}

@@ -71,11 +71,11 @@ The fields come in this order.
 
 ### `settings`
 
-| Field       | Meaning                                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                        |
-| `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                |
-| `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
+| Field       | Meaning                                                                                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                                                                                       |
+| `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                                                                               |
+| `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `restHr` (resting bpm, 30-100; 60 is used when it is missing), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
 
 ### `training`
 

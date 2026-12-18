@@ -423,7 +423,7 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func birthDate(_ call: CAPPluginCall) {
         run(call, needsHealth: true) {
-            guard try RunImportStore.shared.askAgain() == .no else { return [:] }
+            guard try RunImportStore.shared.birthDateReadable() else { return [:] }
             do {
                 guard let birthDate = birthDateString(try Self.healthStore.dateOfBirthComponents()) else { return [:] }
                 return ["birthDate": birthDate]

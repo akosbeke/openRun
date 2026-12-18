@@ -1,6 +1,7 @@
 import { ACTIVITY_TYPES } from '@openrun/engine';
 import {
   activityName,
+  activityNoun,
   formatAbout,
   formatActivityTime,
   formatClimb,
@@ -8,6 +9,7 @@ import {
   formatDateRange,
   formatDuration,
   formatDistance,
+  formatHoursMinutes,
   formatLog,
   formatPace,
   formatPaceCeiling,
@@ -353,5 +355,24 @@ describe('formatActivityTime', () => {
 
   it('never shows 0 min', () => {
     expect(formatActivityTime(20)).toBe('1 min');
+  });
+});
+
+describe('formatHoursMinutes', () => {
+  it('shows whole hours and minutes without padding', () => {
+    expect(formatHoursMinutes(10800)).toBe('3 h');
+    expect(formatHoursMinutes(9000)).toBe('2 h 30 min');
+    expect(formatHoursMinutes(3900)).toBe('1 h 5 min');
+    expect(formatHoursMinutes(3000)).toBe('50 min');
+  });
+
+  it('rolls rounded minutes over into the hour', () => {
+    expect(formatHoursMinutes(7170)).toBe('2 h');
+  });
+});
+
+describe('activityNoun', () => {
+  it.each(ACTIVITY_TYPES)('has a noun for %s', (type) => {
+    expect(activityNoun(type).length).toBeGreaterThan(0);
   });
 });

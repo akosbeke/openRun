@@ -2,7 +2,7 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { getTemplate } from './library.js';
 import { buildProfile } from './profile.js';
-import { buildRunSession, sessionId } from './steps.js';
+import { buildRunSession, sessionId, stepDurationS } from './steps.js';
 import { MILE_M } from './units.js';
 import type { DistanceUnit, Profile, Reason, RunSession, Step, TemplateId } from './types.js';
 import { predictRaceTimeS } from './vdot.js';
@@ -493,5 +493,41 @@ describe('buildRunSession: miles', () => {
         build(id, { profile: timeProfile }),
       );
     }
+  });
+});
+
+describe('stepDurationS', () => {
+  const target = { effort: 2 } as const;
+  const step = (goal: Step['goal'], t: Step['target'] = target): Step => ({
+    kind: 'run',
+    goal,
+    target: t,
+  });
+
+  it('is the goal time for a time step', () => {
+    expect(stepDurationS(step({ type: 'time', seconds: 90 }), profile)).toBe(90);
+  });
+
+  it('is five minutes for an open step', () => {
+    expect(stepDurationS(step({ type: 'open' }), profile)).toBe(300);
+  });
+
+  it('uses the middle of the pace band for a distance step', () => {
+    const t = { effort: 4, pace: { fast: 280, slow: 300 } } as const;
+    expect(stepDurationS(step({ type: 'distance', metres: 2000 }, t), profile)).toBe(580);
+  });
+
+  it('uses the pace ceiling when there is no band', () => {
+    const t = { effort: 2, paceCeiling: 360 } as const;
+    expect(stepDurationS(step({ type: 'distance', metres: 1000 }, t), profile)).toBe(360);
+  });
+
+  it('falls back to the conversion pace, then the easy ceiling, then 7:00 per km', () => {
+    const goal = { type: 'distance', metres: 1000 } as const;
+    expect(stepDurationS(step(goal), { ...profile, conversionPace: 333 })).toBe(333);
+    const noConversion: Profile = { ...profile };
+    delete (noConversion as { conversionPace?: number }).conversionPace;
+    expect(stepDurationS(step(goal), noConversion)).toBe(must(profile.paces).easyCeiling);
+    expect(stepDurationS(step(goal), runWalkProfile)).toBe(420);
   });
 });

@@ -66,6 +66,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TUNE_UP_BEFORE: { code: 'TUNE_UP_BEFORE', params: { week: 5 } },
   TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week: 6 } },
   SHORTENED: { code: 'SHORTENED', params: { week: 6, easy: false } },
+  EASED_FOR_ACTIVITY: { code: 'EASED_FOR_ACTIVITY', params: { week: 6 } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
   REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
   HOT_DAY: { code: 'HOT_DAY', params: { celsius: 27, pct: 3.1, paces: true } },
@@ -91,6 +92,9 @@ describe('explain', () => {
     expect(explain(SAMPLES.TUNE_UP_BEFORE, 'km')).toBe('Easy before your tune-up race.');
     expect(explain(SAMPLES.TUNE_UP_AFTER, 'km')).toBe('Recovering from your tune-up race.');
     expect(explain(SAMPLES.SHORTENED, 'km')).toBe('Shorter than planned, at your request.');
+    expect(explain(SAMPLES.EASED_FOR_ACTIVITY, 'km')).toBe(
+      'Made easy after a big activity, at your request.',
+    );
     expect(explain({ code: 'SHORTENED', params: { week: 6, easy: true } }, 'km')).toBe(
       "Shorter than planned, at your request. Too short for its main set, so it's an easy run.",
     );

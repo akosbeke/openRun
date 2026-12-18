@@ -175,6 +175,7 @@ export interface ReasonParams {
   readonly TUNE_UP_BEFORE: { readonly week: number };
   readonly TUNE_UP_AFTER: { readonly week: number };
   readonly SHORTENED: { readonly week: number; readonly easy: boolean }; // easy: too short for its main set
+  readonly EASED_FOR_ACTIVITY: { readonly week: number };
   readonly MOVED_HARD_ADJACENT: {
     readonly week: number;
     readonly first: IsoDate;
@@ -369,6 +370,7 @@ export interface Plan {
   readonly paceDismissed?: PaceDismissal;
   readonly skipDismissed?: SkipDismissal;
   readonly missedDismissed?: MissedDismissal;
+  readonly activityDismissed?: ActivityDismissal;
 }
 export interface PaceDismissal {
   readonly sessionId: string; // a logged session
@@ -377,6 +379,20 @@ export interface PaceDismissal {
 export interface SkipDismissal {
   readonly sessionId: string; // a logged session
   readonly reason: SkipReason;
+}
+export interface ActivityDismissal {
+  readonly plannedId: string; // the run the card was about, by its id on its planned day
+}
+export interface ActivitySuggestion {
+  readonly activityId: string;
+  readonly sessionId: string; // the long or quality run to ease
+  readonly run: 'long' | 'quality';
+  readonly ratio: number; // the activity's load over the run's planned load
+  readonly comparison: 'harder' | 'aboutAs' | 'nearly';
+  readonly when: 'today' | 'yesterday';
+  readonly runDay: 'today' | 'tomorrow';
+  readonly canShorten: boolean;
+  readonly canEase: boolean;
 }
 export interface MissedDismissal {
   readonly date: IsoDate; // the newest missed run when dismissed
@@ -482,6 +498,7 @@ export type ZoneLimits = readonly [number, number, number, number];
 export interface HrSetting {
   readonly birthDate?: IsoDate;
   readonly maxHr?: number;
+  readonly restHr?: number;
   readonly limits?: ZoneLimits;
 }
 

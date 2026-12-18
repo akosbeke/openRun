@@ -1,0 +1,73 @@
+import type { FC } from 'react';
+import {
+  activitySuggestion,
+  dismissActivitySuggestion,
+  easeForActivity,
+  shortenForActivity,
+} from '@openrun/engine';
+import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
+import { activityNoun, formatHoursMinutes } from '../lib/format';
+import type { Propose } from '../lib/planStore';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
+
+const COMPARISON_WORDS = {
+  harder: 'harder than',
+  aboutAs: 'about as hard as',
+  nearly: 'nearly as hard as',
+};
+
+const RUN_WORDS = { long: 'long run', quality: 'workout' };
+
+export const ActivitySuggestion: FC<{
+  plan: Plan;
+  activities: readonly ActivityRecord[];
+  hr: LoadHr;
+  today: IsoDate;
+  pendingIds: readonly string[];
+  propose: Propose;
+  update: (plan: Plan) => void;
+}> = ({ plan, activities, hr, today, pendingIds, propose, update }) => {
+  const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
+  const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
+  if (!suggestion || !activity) return null;
+  const name = activityNoun(activity.type);
+  return (
+    <Notice
+      label="Big activity"
+      text={
+        <>
+          <p>
+            {`Your ${formatHoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
+          </p>
+          <p>Go easier on it?</p>
+        </>
+      }
+    >
+      {suggestion.canShorten && (
+        <Button
+          onClick={() =>
+            propose(shortenForActivity(plan, suggestion, today), `Shorten after your ${name}`)
+          }
+        >
+          Shorten it
+        </Button>
+      )}
+      {suggestion.canEase && (
+        <Button
+          onClick={() =>
+            propose(easeForActivity(plan, suggestion, today), `Ease after your ${name}`)
+          }
+        >
+          Make it easy
+        </Button>
+      )}
+      <Button
+        kind="quiet"
+        onClick={() => update(dismissActivitySuggestion(plan, suggestion.sessionId))}
+      >
+        Not now
+      </Button>
+    </Notice>
+  );
+};

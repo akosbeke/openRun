@@ -83,6 +83,44 @@ describe('Zones', () => {
     expectTableRoles(table);
   });
 
+  it('shows the default resting heart rate and lowers it from there', () => {
+    const { onSave } = show({ maxHr: 190 });
+    const rest = screen.getByRole('region', { name: 'Resting heart rate' });
+    expect(within(rest).getByRole('status').textContent).toBe('60');
+    expect(within(rest).getByText('Not set, so 60 is used.')).toBeTruthy();
+    expect(within(rest).queryByRole('button', { name: 'Back to the default' })).toBeNull();
+    fireEvent.click(within(rest).getByRole('button', { name: 'Lower resting heart rate' }));
+    expect(onSave).toHaveBeenLastCalledWith({ maxHr: 190, restHr: 59 });
+  });
+
+  it('sets and clears a resting heart rate', () => {
+    const { onSave } = show({ maxHr: 190, restHr: 52 });
+    const rest = screen.getByRole('region', { name: 'Resting heart rate' });
+    expect(within(rest).getByRole('status').textContent).toBe('52');
+    expect(within(rest).getByText('Set by you.')).toBeTruthy();
+    fireEvent.click(within(rest).getByRole('button', { name: 'Raise resting heart rate' }));
+    expect(onSave).toHaveBeenLastCalledWith({ maxHr: 190, restHr: 53 });
+    fireEvent.click(within(rest).getByRole('button', { name: 'Back to the default' }));
+    expect(onSave).toHaveBeenLastCalledWith({ maxHr: 190 });
+  });
+
+  it('stops the resting heart rate at the ends of its range', () => {
+    const { view } = show({ restHr: 30 });
+    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+    expect(button('Lower resting heart rate').disabled).toBe(true);
+    expect(button('Raise resting heart rate').disabled).toBe(false);
+    view.unmount();
+    show({ restHr: 100 });
+    expect(button('Raise resting heart rate').disabled).toBe(true);
+    expect(button('Lower resting heart rate').disabled).toBe(false);
+  });
+
+  it('keeps a resting heart rate when the max heart rate is cleared', () => {
+    const { onSave } = show({ maxHr: 190, restHr: 52 });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default from your age' }));
+    expect(onSave).toHaveBeenLastCalledWith({ restHr: 52 });
+  });
+
   it('puts a refused limit right under the zones and shows the old value again', () => {
     show();
     const input = limitInput(2) as HTMLInputElement;

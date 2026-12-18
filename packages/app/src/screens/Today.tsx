@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react';
 import type { FC } from 'react';
-import type { ActivityRecord, IsoDate, Plan, RaceResult, RunSummary } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  LoadHr,
+  Plan,
+  RaceResult,
+  RunSummary,
+} from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
+import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
 import { MissedSuggestion } from '../components/MissedSuggestion';
@@ -62,8 +70,9 @@ function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
 
 // next: the plan that follows `plan`; goalResult: the saved result of the plan's own race; goal:
 // the fallback base asks for a goal; raceResult: the recovery asks for the race's result; indoor:
-// the ids of the sessions run on a treadmill; importSettled: the Health import at launch has
-// ended, so the missed runs are not ones it is about to log
+// the ids of the sessions run on a treadmill; hr: what the load of an activity is measured with;
+// importSettled: the Health import at launch has ended, so the missed runs and the activities of
+// the last days are not ones it is about to bring
 export const Today: FC<{
   plan: Plan;
   next?: Plan | undefined;
@@ -72,6 +81,7 @@ export const Today: FC<{
   go: Go;
   runs: readonly RunSummary[];
   activities: readonly ActivityRecord[];
+  hr: LoadHr;
   pendingIds: readonly string[];
   pendingTreadmill: readonly PendingTreadmill[];
   indoor: readonly string[];
@@ -95,6 +105,7 @@ export const Today: FC<{
   go,
   runs,
   activities,
+  hr,
   pendingIds,
   pendingTreadmill,
   indoor,
@@ -167,14 +178,25 @@ export const Today: FC<{
         update={update}
       />
       {importSettled && (
-        <MissedSuggestion
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          propose={propose}
-          update={update}
-          goTo={goTo}
-        />
+        <>
+          <ActivitySuggestion
+            plan={plan}
+            activities={activities}
+            hr={hr}
+            today={today}
+            pendingIds={pendingIds}
+            propose={propose}
+            update={update}
+          />
+          <MissedSuggestion
+            plan={plan}
+            today={today}
+            pendingIds={pendingIds}
+            propose={propose}
+            update={update}
+            goTo={goTo}
+          />
+        </>
       )}
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}

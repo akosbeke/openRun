@@ -147,6 +147,8 @@ export function explain(reason: Reason, unit: DistanceUnit): string {
       return reason.params.easy
         ? "Shorter than planned, at your request. Too short for its main set, so it's an easy run."
         : 'Shorter than planned, at your request.';
+    case 'EASED_FOR_ACTIVITY':
+      return 'Made easy after a big activity, at your request.';
     case 'START_VOLUME_RAISED': {
       const { fromKm, toKm, stated } = reason.params;
       const given = distanceText(fromKm, unit);

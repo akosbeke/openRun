@@ -5,9 +5,11 @@ import type { Template } from './library.js';
 import {
   EDGE_FLOOR,
   EFFORT_BY_ZONE,
+  FALLBACK_PACE,
   GOAL_ROUNDING,
   GRADIENT_TEMPLATES,
   MAIN_SET_ROUNDING_S,
+  OPEN_STEP_S,
   PACE_WINDOW_S,
   TIME_TRIAL_DISTANCE_M,
   WARMUP,
@@ -59,6 +61,16 @@ export function sessionId(
   slot: number,
 ): string {
   return `${date}-${kind}-${slot}`;
+}
+
+export function stepDurationS(step: Step, profile: Profile): number {
+  const { goal, target } = step;
+  if (goal.type === 'time') return goal.seconds;
+  if (goal.type === 'open') return OPEN_STEP_S;
+  const pace = target.pace
+    ? (target.pace.fast + target.pace.slow) / 2
+    : (target.paceCeiling ?? profile.conversionPace ?? profile.paces?.easyCeiling ?? FALLBACK_PACE);
+  return (goal.metres / 1000) * pace;
 }
 
 function isHard(zone: Zone): zone is HardZone {

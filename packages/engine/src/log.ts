@@ -3,6 +3,7 @@ import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
 import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED } from './tables.js';
 import type {
+  ActivityDismissal,
   DistanceUnit,
   IsoDate,
   MissedDismissal,
@@ -210,14 +211,24 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
 export const byDate = (a: SessionLog, b: SessionLog): number =>
   a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId);
 
-const DISMISSALS = ['paceDismissed', 'skipDismissed', 'missedDismissed'] as const;
+const DISMISSALS = [
+  'paceDismissed',
+  'skipDismissed',
+  'missedDismissed',
+  'activityDismissed',
+] as const;
 type Dismissals = (typeof DISMISSALS)[number];
 
 // Sets the log and the dismissals, leaving out each one that is empty
 function withLog(
   plan: Plan,
   log: readonly SessionLog[],
-  { paceDismissed, skipDismissed, missedDismissed }: { [K in Dismissals]?: Plan[K] | undefined },
+  {
+    paceDismissed,
+    skipDismissed,
+    missedDismissed,
+    activityDismissed,
+  }: { [K in Dismissals]?: Plan[K] | undefined },
 ): Plan {
   const rest = Object.fromEntries(
     Object.entries(plan).filter(
@@ -230,6 +241,7 @@ function withLog(
     ...(paceDismissed !== undefined && { paceDismissed }),
     ...(skipDismissed !== undefined && { skipDismissed }),
     ...(missedDismissed !== undefined && { missedDismissed }),
+    ...(activityDismissed !== undefined && { activityDismissed }),
   };
 }
 
@@ -279,11 +291,18 @@ export function pruneLog(plan: Plan): Plan {
     ...(logged(plan.paceDismissed) && { paceDismissed: plan.paceDismissed }),
     ...(logged(plan.skipDismissed) && { skipDismissed: plan.skipDismissed }),
     missedDismissed: plan.missedDismissed,
+    activityDismissed: plan.activityDismissed,
   });
 }
 
 export function carryLog(target: Plan, from: Plan): Plan {
-  return pruneLog(withLog(target, from.log ?? [], from));
+  // A change made from the activity card dismisses it, over what the old plan had
+  return pruneLog(
+    withLog(target, from.log ?? [], {
+      ...from,
+      activityDismissed: target.activityDismissed ?? from.activityDismissed,
+    }),
+  );
 }
 
 // Carries each log of `from` to the session of `target` with the same planned id, on its date,
@@ -318,6 +337,7 @@ export function carryLogByPlan(target: Plan, from: Plan): Plan {
     paceDismissed: carried(from.paceDismissed),
     skipDismissed: carried(from.skipDismissed),
     missedDismissed: from.missedDismissed,
+    activityDismissed: from.activityDismissed,
   });
 }
 
@@ -352,6 +372,7 @@ export function readableLog(plan: Plan): { plan: Plan; dropped: number } {
     paceDismissed: readable(validDismissal, plan.paceDismissed),
     skipDismissed: readable(validSkipDismissal, plan.skipDismissed),
     missedDismissed: readable(validMissedDismissal, plan.missedDismissed),
+    activityDismissed: readable(validActivityDismissal, plan.activityDismissed),
   };
   return { plan: withLog(plan, log, dismissals), dropped };
 }
@@ -383,6 +404,17 @@ function validMissedDismissal(raw: unknown): MissedDismissal | undefined {
   return { date: d.date as IsoDate };
 }
 
+// Names a run that may no longer exist or be unlogged, so only the shape is checked
+function validActivityDismissal(raw: unknown): ActivityDismissal | undefined {
+  if (raw === undefined) return undefined;
+  const d = object(raw, 'activityDismissed', ['plannedId']);
+  const id = d.plannedId;
+  if (typeof id !== 'string' || id === '' || id.length > MAX_RUN_ID_LENGTH) {
+    fail('activityDismissed.plannedId', `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`);
+  }
+  return { plannedId: id };
+}
+
 export function checkLog(plan: Plan): void {
   const ids = new Set<string>();
   (plan.log ?? []).forEach((entry, i) => {
@@ -393,4 +425,5 @@ export function checkLog(plan: Plan): void {
   validDismissal(plan.paceDismissed, ids);
   validSkipDismissal(plan.skipDismissed, ids);
   validMissedDismissal(plan.missedDismissed);
+  validActivityDismissal(plan.activityDismissed);
 }

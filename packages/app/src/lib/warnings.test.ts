@@ -72,6 +72,7 @@ const reasons = (week: number): { [C in Reason['code']]: Extract<Reason, { code:
   TUNE_UP_BEFORE: { code: 'TUNE_UP_BEFORE', params: { week } },
   TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week } },
   SHORTENED: { code: 'SHORTENED', params: { week, easy: false } },
+  EASED_FOR_ACTIVITY: { code: 'EASED_FOR_ACTIVITY', params: { week } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
   REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
   HOT_DAY: { code: 'HOT_DAY', params: { celsius: 27, pct: 3.1, paces: true } },

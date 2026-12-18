@@ -1,0 +1,50 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
+import { useHealthBirthDate } from './useHealthBirthDate';
+
+const plugin = vi.hoisted(() => ({ birthDate: vi.fn() }));
+vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
+
+beforeEach(() => plugin.birthDate.mockResolvedValue({ birthDate: '1990-06-01' }));
+afterEach(() => vi.resetAllMocks());
+
+describe('useHealthBirthDate', () => {
+  it('reads the birth date once while the import is on and it is wanted', async () => {
+    const { result, rerender } = renderHook(({ wanted }) => useHealthBirthDate(wanted, true), {
+      initialProps: { wanted: true },
+    });
+    await waitFor(() => expect(result.current).toBe('1990-06-01'));
+    rerender({ wanted: false });
+    rerender({ wanted: true });
+    expect(plugin.birthDate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read while the import is off', () => {
+    renderHook(() => useHealthBirthDate(true, false));
+    expect(plugin.birthDate).not.toHaveBeenCalled();
+  });
+
+  it('forgets the birth date when the import turns off, and reads it again when it turns on', async () => {
+    const { result, rerender } = renderHook(({ on }) => useHealthBirthDate(true, on), {
+      initialProps: { on: true },
+    });
+    await waitFor(() => expect(result.current).toBe('1990-06-01'));
+    rerender({ on: false });
+    await waitFor(() => expect(result.current).toBeUndefined());
+    rerender({ on: true });
+    await waitFor(() => expect(result.current).toBe('1990-06-01'));
+    expect(plugin.birthDate).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a read that finishes after the import turned off', async () => {
+    let finish: (v: { birthDate: string }) => void = () => undefined;
+    plugin.birthDate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { result, rerender } = renderHook(({ on }) => useHealthBirthDate(true, on), {
+      initialProps: { on: true },
+    });
+    rerender({ on: false });
+    await act(async () => finish({ birthDate: '1990-06-01' }));
+    expect(result.current).toBeUndefined();
+  });
+});
