@@ -147,6 +147,41 @@ describe('shortenSession', () => {
     });
   });
 
+  it('explains a second shortening that drops the main set', () => {
+    const hard = first(distancePlan, 'tempo-continuous');
+    const week = weekOf(distancePlan, hard.id).index;
+    const once = shortenSession(
+      distancePlan,
+      hard.id,
+      { seconds: hard.estimatedDurationS - 300 },
+      today,
+    ).proposed;
+    expect(runOf(once, hard.id).templateId).toBe('tempo-continuous');
+    const twice = shortenSession(once, hard.id, { seconds: MIN_EASY_RUN_S[4] }, today).proposed;
+    const short = runOf(twice, hard.id);
+    expect(short.templateId).toBe('easy');
+    expect(short.why.filter((r) => r.code === 'SHORTENED')).toEqual([
+      { code: 'SHORTENED', params: { week, easy: true } },
+    ]);
+  });
+
+  it('still explains an easy run that was too short for its main set when shortened again', () => {
+    const hard = first(distancePlan, 'tempo-continuous');
+    const week = weekOf(distancePlan, hard.id).index;
+    const once = shortenSession(distancePlan, hard.id, { seconds: 1800 }, today).proposed;
+    const eased = runOf(once, hard.id);
+    expect(eased.templateId).toBe('easy');
+    const twice = shortenSession(
+      once,
+      hard.id,
+      { seconds: eased.estimatedDurationS - 300 },
+      today,
+    ).proposed;
+    expect(runOf(twice, hard.id).why.filter((r) => r.code === 'SHORTENED')).toEqual([
+      { code: 'SHORTENED', params: { week, easy: true } },
+    ]);
+  });
+
   it('keeps an eased run free of pace targets', () => {
     const long = first(distancePlan, 'long-easy', '2026-12-07');
     const eased = easeOff(distancePlan, { start: long.date, days: 3 }, today).proposed;
@@ -201,6 +236,10 @@ describe('shortenSession', () => {
       rejects('target', () => shorten({ seconds: -600 }));
       rejects('target', () => shorten({ metres: Number.NaN }));
       rejects('target', () => shorten({ metres: -1000 }));
+    });
+
+    it('a target with both seconds and metres', () => {
+      rejects('target', () => shorten({ seconds: 1800, metres: 5000 } as ShortenTarget));
     });
 
     it('metres for a session without a distance', () => {

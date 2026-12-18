@@ -130,13 +130,16 @@ export function shortenSession(
     throw new InvalidRequestError('target', `must be at least ${minS / 60} minutes`);
   }
 
-  const kept = sameKind(plan, week, run, targetS, {
+  // One SHORTENED reason per run; a run that lost its main set keeps saying so
+  const earlier = run.why.find((r) => r.code === 'SHORTENED');
+  const unshortened = { ...run, why: run.why.filter((r) => r.code !== 'SHORTENED') };
+  const shortened = (easy: boolean): Reason => ({
     code: 'SHORTENED',
-    params: { week: week.index, easy: false },
+    params: { week: week.index, easy: easy || earlier?.params.easy === true },
   });
   const built =
-    kept ??
-    toEasy(plan, run, targetS, { code: 'SHORTENED', params: { week: week.index, easy: true } });
+    sameKind(plan, week, unshortened, targetS, shortened(false)) ??
+    toEasy(plan, unshortened, targetS, shortened(true));
   const moved = run.movedFrom === undefined ? built : { ...built, movedFrom: run.movedFrom };
   const short = hasPace(run) ? moved : withoutPaceTargets(moved);
 
