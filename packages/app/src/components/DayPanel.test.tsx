@@ -1,6 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
-import type { IsoDate, Plan, RunRecord, RunSession, SessionLog } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  RunRecord,
+  RunSession,
+  SessionLog,
+} from '@openrun/engine';
 import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import type { DayContext } from '../lib/dayState';
@@ -341,5 +348,47 @@ describe('DayPanel without a run', () => {
     render(<DayPanel ctx={ctx(after)} date={after} />);
     expect(title()).toBe('Rest');
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('DayPanel with activities', () => {
+  const hike = (date: IsoDate): ActivityRecord => ({
+    id: `hike-${date}`,
+    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    start: `${date}T08:00:00.000Z`,
+    end: `${date}T11:02:00.000Z`,
+    date,
+    type: 'hike',
+    durationS: 10920,
+    distanceM: 12000,
+    avgHr: 118,
+    ascentM: 640,
+  });
+  const follows = (a: Node, b: Node) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const activities = () => screen.getByRole('region', { name: 'Activities' });
+
+  it('shows the day’s activities below the session', () => {
+    render(<DayPanel ctx={ctx(RUN_DAY)} date={RUN_DAY} activities={[hike(RUN_DAY)]} />);
+    expect(follows(panel() as Node, activities())).toBe(true);
+    const row = within(activities()).getByRole('listitem');
+    expect(within(row).getByText('Hike')).toBeTruthy();
+    expect(within(row).getByText('640 m climb · 118 bpm')).toBeTruthy();
+    expect(row.textContent).not.toContain('Thu 26 Nov');
+  });
+
+  it('a rest day with a hike shows the hike between Rest and the next run', () => {
+    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[hike(REST_DAY)]} />);
+    expect(title()).toBe('Rest');
+    expect(screen.getByText('Nothing planned today.')).toBeTruthy();
+    const next = screen.getByRole('link', { name: /^Tomorrow / });
+    expect(follows(panel() as Node, activities())).toBe(true);
+    expect(follows(activities(), next)).toBe(true);
+    expect(within(activities()).getByText('Hike')).toBeTruthy();
+  });
+
+  it('shows no activities panel on a day without one', () => {
+    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[]} />);
+    expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
   });
 });

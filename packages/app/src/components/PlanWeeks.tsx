@@ -2,11 +2,13 @@ import { useImperativeHandle, useState } from 'react';
 import type { Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { chainEnd } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
+import type { ActivityRecord, DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { STATE_WORDS, dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
 import type { DayContext, SessionState } from '../lib/dayState';
 import {
+  activityName,
+  activitySize,
   capitalized,
   distanceNumber,
   formatDate,
@@ -62,18 +64,36 @@ function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
   return doneM > 0 ? `${distanceNumber(doneM, unit)} of ${total}` : total;
 }
 
+// The activities of a day, as quiet lines and as words for its label
+function useActivityLines(activities: readonly ActivityRecord[]) {
+  const unit = useUnit();
+  const parts = activities.map((a) => ({
+    id: a.id,
+    name: activityName(a.type),
+    size: activitySize(a, unit),
+  }));
+  return {
+    label: parts.map(({ name, size }) => `${name} ${size}`),
+    lines: parts.map(({ id, name, size }) => (
+      <span key={id} className="plan-day-note">{`${name} · ${size}`}</span>
+    )),
+  };
+}
+
 function SessionDay({
   session,
   weekday,
   now,
   ctx,
   href,
+  activities,
 }: {
   session: Session;
   weekday: string | undefined;
   now: boolean;
   ctx: DayContext;
   href: string;
+  activities: readonly ActivityRecord[];
 }) {
   const unit = useUnit();
   const { request, profile } = ctx.plan;
@@ -86,11 +106,12 @@ function SessionDay({
   const effort =
     session.kind === 'strength' || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
+  const logged = useActivityLines(activities);
   return (
     <a
       {...look}
       href={href}
-      aria-label={[formatDate(session.date, 'full'), name, note, size, word]
+      aria-label={[formatDate(session.date, 'full'), name, note, size, word, ...logged.label]
         .filter(Boolean)
         .join(', ')}
       aria-current={now ? 'date' : undefined}
@@ -104,6 +125,7 @@ function SessionDay({
       <span className="plan-day-text">
         <span className="plan-day-name">{name}</span>
         {said !== undefined && <span className="plan-day-note">{capitalized(said)}</span>}
+        {logged.lines}
       </span>
       <span className="plan-day-size">{size}</span>
       <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
@@ -119,17 +141,23 @@ function RestDay({
   now,
   ctx,
   link,
+  activities,
 }: {
   day: IsoDate;
   now: boolean;
   ctx: DayContext;
   link: boolean;
+  activities: readonly ActivityRecord[];
 }) {
   const unit = useUnit();
+  const logged = useActivityLines(activities);
   const content = (
     <>
       <span className="plan-day-weekday">{formatDate(day, 'weekday')}</span>{' '}
-      <span className="plan-day-rest">Rest</span>
+      <span className="plan-day-rest">
+        Rest
+        {logged.lines}
+      </span>
     </>
   );
   if (!link) return <div className="plan-day">{content}</div>;
@@ -137,7 +165,7 @@ function RestDay({
     <a
       className={now ? 'plan-day plan-day-today' : 'plan-day'}
       href={toHash({ name: 'today' }, day)}
-      aria-label={dayLabel(day, [], ctx, unit)}
+      aria-label={[dayLabel(day, [], ctx, unit), ...logged.label].join(', ')}
       aria-current={now ? 'date' : undefined}
     >
       {content}
@@ -156,6 +184,7 @@ function WeekPanel({
   ctx,
   href,
   readOnly,
+  activities,
 }: {
   week: Week;
   last: IsoDate;
@@ -163,6 +192,7 @@ function WeekPanel({
   ctx: DayContext;
   href: (id: string) => string;
   readOnly: boolean;
+  activities: readonly ActivityRecord[];
 }) {
   const unit = useUnit();
   const { index, startDate, phase, isCutback, adjustment } = week;
@@ -186,10 +216,17 @@ function WeekPanel({
         {days.map((day) => {
           const sessions = week.sessions.filter((s) => s.date === day);
           const main = mainSession(sessions);
+          const own = activities.filter((a) => a.date === day);
           if (main === undefined)
             return (
               <li key={day}>
-                <RestDay day={day} now={day === today} ctx={ctx} link={!readOnly} />
+                <RestDay
+                  day={day}
+                  now={day === today}
+                  ctx={ctx}
+                  link={!readOnly}
+                  activities={own}
+                />
               </li>
             );
           return sessions.map((s, i) => (
@@ -200,6 +237,7 @@ function WeekPanel({
                 now={day === today && s === main}
                 ctx={ctx}
                 href={href(s.id)}
+                activities={i === 0 ? own : []}
               />
             </li>
           ));
@@ -224,6 +262,7 @@ export function PlanWeeks({
   plan,
   ctx,
   href,
+  activities,
   until,
   readOnly = false,
   ref,
@@ -231,6 +270,7 @@ export function PlanWeeks({
   plan: Plan;
   ctx: DayContext;
   href: (id: string) => string;
+  activities: readonly ActivityRecord[];
   until?: IsoDate | undefined;
   readOnly?: boolean;
   ref?: Ref<WeeksHandle>;
@@ -263,6 +303,7 @@ export function PlanWeeks({
       ctx={ctx}
       href={href}
       readOnly={readOnly}
+      activities={activities}
     />
   );
   return (

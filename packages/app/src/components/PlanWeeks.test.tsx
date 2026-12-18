@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { cutPlanAt, generatePlan, logSession } from '@openrun/engine';
-import type { IsoDate, Plan, Session, SessionLog } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, Plan, Session, SessionLog } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DayContext } from '../lib/dayState';
 import { openPlace } from '../lib/navigation';
@@ -17,12 +17,19 @@ const { benchmark, baseOpenEnded, marathon315, runWalkFirstTimer } = fixturePlan
 const FIRST_DAY = '2026-11-23';
 
 type Options = Partial<Omit<DayContext, 'plan'>> &
-  Pick<ComponentProps<typeof PlanWeeks>, 'until' | 'readOnly' | 'ref'>;
+  Pick<ComponentProps<typeof PlanWeeks>, 'until' | 'readOnly' | 'ref'> & {
+    activities?: readonly ActivityRecord[];
+  };
 
-const weeks = (plan: Plan, today: IsoDate, { until, readOnly, ref, ...ctx }: Options = {}) => (
+const weeks = (
+  plan: Plan,
+  today: IsoDate,
+  { until, readOnly, ref, activities = [], ...ctx }: Options = {},
+) => (
   <PlanWeeks
     plan={plan}
     ctx={{ plan, today, pendingIds: [], ...ctx }}
+    activities={activities}
     href={(id) => `#/workout/${id}`}
     {...(until !== undefined && { until })}
     {...(readOnly !== undefined && { readOnly })}
@@ -228,6 +235,30 @@ describe('a day', () => {
     const rest = row('Friday 27 November, rest');
     expect(rest.textContent).toContain('Rest');
     expect(rest.getAttribute('href')).toBe('#/today?date=2026-11-27');
+  });
+
+  it('shows an activity’s line on its day', () => {
+    const on = (date: IsoDate, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
+      id: `a-${date}`,
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: `${date}T08:00:00.000Z`,
+      end: `${date}T11:00:00.000Z`,
+      date,
+      type: 'hike',
+      durationS: 10800,
+      ...over,
+    });
+    show(benchmark, FIRST_DAY, {
+      activities: [
+        on('2026-11-27', { distanceM: 12000 }),
+        on(FIRST_DAY, { type: 'yoga', durationS: 1800 }),
+      ],
+    });
+    const rest = row('Friday 27 November, rest, Hike 12.00 km');
+    expect(within(rest).getByText('Hike · 12.00 km')).toBeTruthy();
+    const run = row(/^Monday 23 November, Long run, 10 km, planned, Yoga 30 min$/);
+    expect(within(run).getByText('Yoga · 30 min')).toBeTruthy();
+    expect(screen.getAllByText(/^(Hike|Yoga) · /)).toHaveLength(2);
   });
 
   it('a rest day of a read-only plan is not a link', () => {

@@ -1,6 +1,7 @@
 import {
   createRacePlan,
   expectFiguresFit,
+  isoDaysFromToday,
   expectNoSidewaysScroll,
   expectStill,
   scrollY,
@@ -62,6 +63,42 @@ test.describe('Activity', () => {
 
     await page.reload();
     await expect(page.getByText('No runs yet.')).toBeVisible();
+  });
+
+  test('a hike from Health shows on its day and with the runs', async ({ page }) => {
+    await createRacePlan(page);
+    const date = isoDaysFromToday(0);
+    const hike = {
+      id: 'hike-1',
+      source: { bundleId: 'com.apple.health.workout', app: 'Workout' },
+      start: `${date}T00:01:00.000Z`,
+      end: `${date}T00:02:00.000Z`,
+      date,
+      type: 'hike',
+      durationS: 10920,
+      distanceM: 12000,
+      avgHr: 118,
+      ascentM: 640,
+    };
+    await page.evaluate(
+      (text) => localStorage.setItem('openrun.activities', text),
+      JSON.stringify([hike]),
+    );
+    await seedRun(page);
+
+    // A new plan opens on its first run, which can be after today
+    await page.goto(`/#/today?date=${date}`);
+    const today = page.getByRole('region', { name: 'Activities' });
+    await expect(today.getByText('Hike')).toBeVisible();
+    await expect(today.getByText('640 m climb · 118 bpm')).toBeVisible();
+
+    await tab(page, 'Activity').click();
+    const recent = page.getByRole('region', { name: 'Recent' });
+    await expect(recent.getByRole('listitem')).toHaveCount(2);
+    await expect(recent.getByRole('listitem').first()).toContainText('Hike');
+    await expect(recent.getByText('12.00 km')).toBeVisible();
+    await expect(recent.getByRole('link')).toHaveCount(1);
+    await expectNoSidewaysScroll(page);
   });
 
   test('Back from the zones keeps the place on a run', async ({ page }) => {

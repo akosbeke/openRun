@@ -1,5 +1,13 @@
 import { FEET_PER_METRE, MILE_M, distanceMetres, metresPer } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, SessionLog, SkipReason, StepGoal } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  ActivityType,
+  DistanceUnit,
+  IsoDate,
+  SessionLog,
+  SkipReason,
+  StepGoal,
+} from '@openrun/engine';
 
 interface PaceRange {
   fast: number;
@@ -62,6 +70,16 @@ export function formatRunDistance(metres: number, unit: DistanceUnit): string {
   return `${(metres / metresPer(unit)).toFixed(2)} ${unit}`;
 }
 
+// An activity's distance, or undefined when it has none that shows as more than zero
+export function activityDistance(
+  metres: number | undefined,
+  unit: DistanceUnit,
+): string | undefined {
+  if (metres === undefined) return undefined;
+  const text = formatRunDistance(metres, unit);
+  return text.startsWith('0.00 ') ? undefined : text;
+}
+
 // Climb or descent in whole metres, or whole feet in miles
 export function formatClimb(metres: number, unit: DistanceUnit): string {
   return unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${Math.round(metres)} m`;
@@ -85,6 +103,45 @@ export function formatDuration(seconds: number): string {
   const minutes = totalMinutes % 60;
   return hours > 0 ? `${hours} h ${pad2(minutes)} min` : `${minutes} min`;
 }
+
+// An activity's time: "45 min", "3 h 02"
+export function formatActivityTime(seconds: number): string {
+  const totalMinutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours} h ${pad2(minutes)}` : `${minutes} min`;
+}
+
+const ACTIVITY_NAMES: Record<ActivityType, string> = {
+  walk: 'Walk',
+  hike: 'Hike',
+  cycle: 'Ride',
+  swim: 'Swim',
+  row: 'Row',
+  elliptical: 'Elliptical',
+  stairs: 'Stairs',
+  crossCountrySki: 'Cross-country ski',
+  downhillSki: 'Downhill ski',
+  snowboard: 'Snowboard',
+  strength: 'Strength',
+  hiit: 'HIIT',
+  yoga: 'Yoga',
+  pilates: 'Pilates',
+  dance: 'Dance',
+  climbing: 'Climbing',
+  paddle: 'Paddling',
+  teamSport: 'Team sport',
+  racketSport: 'Racket sport',
+  other: 'Workout',
+};
+
+export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
+
+// How much of it there was: its distance, or its time without one
+export const activitySize = (
+  { distanceM, durationS }: Pick<ActivityRecord, 'distanceM' | 'durationS'>,
+  unit: DistanceUnit,
+): string => activityDistance(distanceM, unit) ?? formatActivityTime(durationS);
 
 export function formatAbout(seconds: number): string {
   return `about ${formatDuration(seconds)}`;

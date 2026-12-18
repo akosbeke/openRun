@@ -41,6 +41,7 @@ const view = (date: IsoDate, over: Partial<Props> = {}) => (
     today={date}
     go={vi.fn()}
     runs={[]}
+    activities={[]}
     pendingIds={over.pendingTreadmill?.map((t) => t.sessionId) ?? []}
     pendingTreadmill={[]}
     indoor={[]}
@@ -354,6 +355,26 @@ describe('Today rows under the panel', () => {
 describe('Today watch row', () => {
   const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
   const denied: WatchState = { kind: 'denied' };
+
+  it('comes with the strength row under the day’s activities', () => {
+    show(RUN_DAY, {
+      watch: denied,
+      activities: [
+        {
+          id: 'hike-1',
+          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          start: `${RUN_DAY}T08:00:00.000Z`,
+          end: `${RUN_DAY}T11:00:00.000Z`,
+          date: RUN_DAY,
+          type: 'hike',
+          durationS: 10800,
+        },
+      ],
+    });
+    const hike = screen.getByRole('region', { name: 'Activities' });
+    expect(isAfter(screen.getByRole('link', { name: /^Strength/ }), hike)).toBe(true);
+    expect(isAfter(screen.getByText(DENIED), hike)).toBe(true);
+  });
 
   it('comes last under a run', () => {
     show(RUN_DAY, { watch: denied });

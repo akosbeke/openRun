@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import { chainEnd, chainPart } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
+import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
@@ -76,9 +76,11 @@ type ReadOnly = {
 };
 
 export const PlanScreen: FC<
-  { plan: Plan; date: IsoDate; today: IsoDate } & (Editable | ReadOnly)
+  { plan: Plan; date: IsoDate; today: IsoDate; activities: readonly ActivityRecord[] } & (
+    Editable | ReadOnly
+  )
 > = (props) => {
-  const { plan, date, today, readOnly } = props;
+  const { plan, date, today, activities, readOnly } = props;
   const unit = useUnit();
   const [sheet, setSheet] = useState<
     'adjust' | 'raceTime' | 'away' | 'altitude' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
@@ -118,6 +120,7 @@ export const PlanScreen: FC<
             goalResult,
           }}
           href={(id) => toHash({ name: 'pastWorkout', plan: planId, id }, date)}
+          activities={activities}
           until={end}
           readOnly
         />
@@ -169,6 +172,7 @@ export const PlanScreen: FC<
         plan={shown}
         ctx={{ plan: shown, today, pendingIds, goalResult }}
         href={(id) => toHash({ name: 'workout', id }, date)}
+        activities={activities}
         until={shown === plan ? undefined : end}
       />
       <YourPlans

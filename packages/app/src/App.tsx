@@ -822,6 +822,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             go={go}
             runs={runs}
+            activities={activities}
             pendingIds={pendingIds}
             pendingTreadmill={pendingTreadmill}
             indoor={indoor}
@@ -840,6 +841,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
         {route.name === 'plan' && (
           <PlanScreen
+            activities={activities}
             plan={plan}
             date={date}
             today={today}
@@ -858,6 +860,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {notViewed}
         {view && viewId !== undefined && (route.name === 'past' || route.name === 'next') && (
           <PlanScreen
+            activities={activities}
             plan={view.plan}
             date={date}
             today={today}
@@ -903,6 +906,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             counted={counted}
             records={records}
             fitness={fitness}
+            activities={activities}
             date={date}
             today={today}
             indexReadable={indexReadable}

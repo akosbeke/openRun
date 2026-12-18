@@ -1,5 +1,8 @@
+import { ACTIVITY_TYPES } from '@openrun/engine';
 import {
+  activityName,
   formatAbout,
+  formatActivityTime,
   formatClimb,
   formatDate,
   formatDateRange,
@@ -319,5 +322,36 @@ describe('formatClimb', () => {
     expect(formatClimb(0, 'km')).toBe('0 m');
     expect(formatClimb(120, 'mi')).toBe('394 ft');
     expect(formatClimb(1200, 'mi')).toBe('3937 ft');
+  });
+});
+
+describe('activityName', () => {
+  it.each(ACTIVITY_TYPES)('names %s', (type) => {
+    expect(activityName(type)).not.toBe('');
+  });
+
+  it('gives every type its own name', () => {
+    expect(new Set(ACTIVITY_TYPES.map(activityName)).size).toBe(ACTIVITY_TYPES.length);
+  });
+
+  it('names the common ones as Health does', () => {
+    expect((['hike', 'cycle', 'crossCountrySki', 'other'] as const).map(activityName)).toEqual([
+      'Hike',
+      'Ride',
+      'Cross-country ski',
+      'Workout',
+    ]);
+  });
+});
+
+describe('formatActivityTime', () => {
+  it('shows minutes under an hour, hours and minutes from one', () => {
+    expect(formatActivityTime(1800)).toBe('30 min');
+    expect(formatActivityTime(10920)).toBe('3 h 02');
+    expect(formatActivityTime(4500)).toBe('1 h 15');
+  });
+
+  it('never shows 0 min', () => {
+    expect(formatActivityTime(20)).toBe('1 min');
   });
 });

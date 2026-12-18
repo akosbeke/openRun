@@ -23,6 +23,7 @@ const show = (
 ) =>
   render(
     <PlanScreen
+      activities={[]}
       plan={plan}
       date={date}
       today={date}
@@ -43,6 +44,7 @@ type Editable = Extract<ComponentProps<typeof PlanScreen>, { onLineUp: unknown }
 const showChain = (plan: Plan, more: Partial<Editable>) =>
   render(
     <PlanScreen
+      activities={[]}
       plan={plan}
       date="2027-01-10"
       today="2027-01-10"
@@ -322,6 +324,7 @@ describe('PlanScreen chain', () => {
   it('a past plan stopped halfway has no missed run after that day, and no current week', () => {
     render(
       <PlanScreen
+        activities={[]}
         plan={race}
         date="2026-12-29"
         today="2026-12-29"
@@ -352,6 +355,7 @@ describe('PlanScreen chain', () => {
     if (!run) throw new Error('expected a run');
     render(
       <PlanScreen
+        activities={[]}
         plan={race}
         date="2026-12-11"
         today="2026-12-11"
@@ -371,6 +375,7 @@ describe('PlanScreen chain', () => {
   it('a past race with a saved result is done', () => {
     render(
       <PlanScreen
+        activities={[]}
         plan={race}
         date="2027-03-01"
         today="2027-03-01"
@@ -390,6 +395,7 @@ describe('PlanScreen chain', () => {
   it('an open-ended past base shows the day it stopped', () => {
     render(
       <PlanScreen
+        activities={[]}
         plan={baseOpenEnded}
         date="2027-03-01"
         today="2027-03-01"
@@ -408,6 +414,7 @@ describe('PlanScreen chain', () => {
   it('the next plan has its dates alone under its name', () => {
     render(
       <PlanScreen
+        activities={[]}
         plan={race}
         date="2026-11-01"
         today="2026-11-01"
@@ -420,6 +427,7 @@ describe('PlanScreen chain', () => {
   it('a past plan opens read-only, with its dates and outcome under its name', () => {
     render(
       <PlanScreen
+        activities={[]}
         plan={race}
         date="2027-03-01"
         today="2027-03-01"
@@ -453,6 +461,7 @@ describe('PlanScreen in miles', () => {
   it('shows the header, the weeks and the details in miles', () => {
     renderInMiles(
       <PlanScreen
+        activities={[]}
         plan={{ ...benchmark, warnings: [] }}
         date="2027-01-10"
         today="2027-01-10"
@@ -475,6 +484,7 @@ describe('PlanScreen in miles', () => {
   it('names an unnamed race of another length in its row', () => {
     renderInMiles(
       <PlanScreen
+        activities={[]}
         plan={customRacePlan()}
         date="2027-01-10"
         today="2027-01-10"

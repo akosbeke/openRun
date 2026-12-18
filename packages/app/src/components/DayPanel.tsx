@@ -1,4 +1,4 @@
-import type { IsoDate, RunSummary, Session } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunSummary, Session } from '@openrun/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import { dayTitle, mainSession, restLine } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
@@ -6,9 +6,11 @@ import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
 import { dayEffort } from '../lib/session';
 import { useUnit } from '../lib/unit';
+import { ActivityRow } from './ActivityRow';
 import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
 import { EffortPanel, fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
+import { Panel } from './ui/Panel';
 
 const workoutHref = (session: { id: string }, date: IsoDate) =>
   toHash({ name: 'workout', id: session.id }, date);
@@ -49,22 +51,42 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   );
 }
 
-// run: the record behind the day's run, when its log has one
+function Activities({ activities }: { activities: readonly ActivityRecord[] }) {
+  if (activities.length === 0) return null;
+  return (
+    <Panel label="Activities">
+      <ul className="past-run-list">
+        {activities.map((a) => (
+          <ActivityRow key={a.id} activity={a} dated={false} />
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+// run: the record behind the day's run, when its log has one; activities: those of every day
 export function DayPanel({
   ctx,
   date,
   run,
+  activities = [],
 }: {
   ctx: DayContext;
   date: IsoDate;
   run?: RunSummary | undefined;
+  activities?: readonly ActivityRecord[];
 }) {
   const main = mainSession(sessionsOn(ctx.plan, date));
+  const own = <Activities activities={activities.filter((a) => a.date === date)} />;
   return main ? (
-    <SessionPanel ctx={ctx} date={date} session={main} run={run} />
+    <>
+      <SessionPanel ctx={ctx} date={date} session={main} run={run} />
+      {own}
+    </>
   ) : (
     <>
       <EffortPanel icon="rest" title="Rest" sub={restLine(date, ctx)} />
+      {own}
       <NextRun ctx={ctx} date={date} />
     </>
   );

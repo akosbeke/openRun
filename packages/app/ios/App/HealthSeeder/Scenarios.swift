@@ -50,7 +50,7 @@ private func spec(for scenario: Scenario) -> RunSpec? {
     case .oldRunUnlinked:
         RunSpec(startedAgo: 40 * 86_400, meters: 10_000, movingSeconds: 3300, linked: false)
     case .hike:
-        RunSpec(startedAgo: 86_400, meters: 12_000, movingSeconds: 10_800, heartRate: 110...150, ascentM: 640, activityType: .hiking)
+        RunSpec(startedAgo: 3 * 86_400, meters: 12_000, movingSeconds: 10_800, heartRate: 110...150, ascentM: 640, activityType: .hiking)
     case .deleteLast:
         nil
     }
