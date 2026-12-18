@@ -13,6 +13,7 @@ import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import runFixture from './test/fixtures/run.json';
+import { ACTIVITIES_KEY } from './lib/activityStore';
 import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
 import { followerStart, lineUp, rebuildNext } from './lib/chain';
 import { addDays, findSession, raceSession } from './lib/dates';
@@ -25,6 +26,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
+import { HR_KEY } from './lib/hrSetting';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
@@ -2848,6 +2850,48 @@ describe('App run screen', () => {
     await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringMatching(/birth date/)));
     expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
     expect(warn.mock.calls.filter(([m]) => /Health birth date/.test(String(m)))).toHaveLength(1);
+  });
+
+  describe('Today after a big activity', () => {
+    const gentleHike = {
+      id: 'h1',
+      source: { bundleId: 'com.apple.health', app: 'Health' },
+      start: '2026-12-06T08:00:00Z',
+      end: '2026-12-06T11:00:00Z',
+      date: '2026-12-06',
+      type: 'hike',
+      durationS: 3 * 3600,
+      avgHr: 70,
+    };
+    const openToday = () => {
+      vi.setSystemTime(new Date('2026-12-07T12:00:00'));
+      storeFixture('benchmark');
+      localStorage.setItem(ACTIVITIES_KEY, JSON.stringify([gentleHike]));
+      window.location.hash = '#/';
+      render(<App />);
+    };
+    const card = () => screen.queryByRole('region', { name: 'Big activity' });
+
+    it('shows the card when no max heart rate is known', async () => {
+      openToday();
+      expect(await screen.findByRole('region', { name: 'Big activity' })).toBeTruthy();
+    });
+
+    it('measures the hike with the saved max heart rate, so a gentle one gives no card', async () => {
+      localStorage.setItem(HR_KEY, JSON.stringify({ maxHr: 190 }));
+      openToday();
+      await screen.findByRole('heading', { level: 1 });
+      expect(card()).toBeNull();
+    });
+
+    it('measures the hike with the max heart rate from the Health birth date', async () => {
+      quietNative();
+      runImport.birthDate.mockResolvedValue({ birthDate: '1990-06-01' });
+      openToday();
+      await waitFor(() => expect(runImport.birthDate).toHaveBeenCalled());
+      await screen.findByRole('heading', { level: 1 });
+      await waitFor(() => expect(card()).toBeNull());
+    });
   });
 });
 
