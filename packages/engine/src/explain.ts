@@ -15,6 +15,8 @@ import type {
 } from './types.js';
 import { metresPer } from './units.js';
 
+const FEET_PER_METRE = 3.28084;
+
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
   runWalk: 'Run/walk weeks build the habit and the tissue strength for continuous running.',
@@ -175,6 +177,23 @@ export function explain(reason: Reason, unit: DistanceUnit): string {
       return daysOff > REALIGN_MAX_DAYS_OFF
         ? `After this long off, the plan may need rethinking. ${advice}`
         : `This leaves little time before race day. ${advice}`;
+    }
+    case 'HOT_DAY': {
+      const { celsius, pct, paces } = reason.params;
+      const heat = unit === 'mi' ? `${Math.round((celsius * 9) / 5 + 32)} °F` : `${celsius} °C`;
+      return paces
+        ? `Paces eased by ${pct}% for ${heat} heat.`
+        : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
+    }
+    case 'ALTITUDE': {
+      const { metres, pct, paces } = reason.params;
+      const height =
+        unit === 'mi'
+          ? `${Math.round(metres * FEET_PER_METRE).toLocaleString('en-US')} ft`
+          : `${metres.toLocaleString('en-US')} m`;
+      return paces
+        ? `Paces eased by ${pct}% for ${height} altitude. Short fast reps keep their speed.`
+        : `At ${height} pace targets stop being useful: run by effort and heart rate.`;
     }
     default:
       // A reason read back from a stored plan may carry a code this engine does not know

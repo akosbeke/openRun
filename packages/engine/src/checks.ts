@@ -51,6 +51,7 @@ export const RULES = [
   'runsPerWeek',
   'taper',
   'hardStepTargets',
+  'conditions',
   'dates',
   'raceDay',
   'tuneUp',
@@ -597,11 +598,15 @@ const checkHardStepTargets: Check = (plan) => {
     if (!isRun(session)) continue;
     const template = getTemplate(session.templateId);
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
+    // Too hot or too high for pace targets: the run goes by effort and heart rate
+    const unpaced = session.why.some(
+      (r) => (r.code === 'HOT_DAY' || r.code === 'ALTITUDE') && !r.params.paces,
+    );
     for (const { target } of stepsOf(session)) {
       if (target.pace && !(target.pace.fast < target.pace.slow)) {
         fail('hardStepTargets', week.index, `step in ${session.id} has an empty pace window`);
       }
-      if (target.effort < HARD_STEP_EFFORT) continue;
+      if (target.effort < HARD_STEP_EFFORT || unpaced) continue;
       const hasTarget = target.pace !== undefined || target.hrZone !== undefined;
       const targetRequired = (paces ?? hrZones) !== undefined && !(effortOnly && !hrZones);
       if (!hasTarget && targetRequired) {
@@ -614,6 +619,23 @@ const checkHardStepTargets: Check = (plan) => {
       if (paces && !effortOnly && target.pace === undefined) {
         fail('hardStepTargets', week.index, `hard step in ${session.id} has no pace window`);
       }
+    }
+  }
+};
+
+// A run keeps its sea-level steps exactly when heat or altitude eased it
+const checkConditions: Check = (plan) => {
+  for (const { week, session } of allSessions(plan)) {
+    if (!isRun(session)) continue;
+    const reason = session.why.some((r) => r.code === 'HOT_DAY' || r.code === 'ALTITUDE');
+    if (reason !== (session.baseSteps !== undefined)) {
+      fail(
+        'conditions',
+        week.index,
+        reason
+          ? `${session.id} is eased for heat or altitude without its sea-level steps`
+          : `${session.id} keeps sea-level steps without heat or altitude`,
+      );
     }
   }
 };
@@ -641,6 +663,7 @@ const CHECKS: Record<Rule, Check> = {
   runsPerWeek: checkRunsPerWeek,
   taper: checkTaper,
   hardStepTargets: checkHardStepTargets,
+  conditions: checkConditions,
 };
 
 // `unitAt` gives a week's unit for a plan that does not hold its unit records yet

@@ -196,6 +196,9 @@ export interface ReasonParams {
   };
   readonly STYLE_RECOMMENDED: { readonly basis: StyleBasis };
   readonly REALIGN_LATE: { readonly daysOff: number; readonly goal: boolean };
+  // pct rounded to 0.1; paces false past the cut-off, where the run keeps only effort and HR
+  readonly HOT_DAY: { readonly celsius: number; readonly pct: number; readonly paces: boolean };
+  readonly ALTITUDE: { readonly metres: number; readonly pct: number; readonly paces: boolean };
 }
 export type StyleBasis = 'runWalk' | 'recovery' | 'newer' | 'injury' | 'regular' | 'experienced';
 export type ReasonCode = keyof ReasonParams;
@@ -254,6 +257,12 @@ export interface RunSession {
   readonly blocks: readonly Block[];
   readonly cooldown?: Step;
   readonly movedFrom?: IsoDate; // set when the runner moved the session off its planned date
+  readonly baseSteps?: RunSteps; // the sea-level steps; present exactly on a run eased for heat or altitude
+}
+export interface RunSteps {
+  readonly warmup?: Step;
+  readonly blocks: readonly Block[];
+  readonly cooldown?: Step;
 }
 export interface RaceSession {
   readonly kind: 'race';
@@ -318,6 +327,8 @@ export type Trip = {
   readonly running: 'none' | 'easy';
 };
 export type EaseWindow = { readonly start: IsoDate; readonly days: number };
+export type HotDay = { readonly date: IsoDate; readonly celsius: number };
+export type AltitudeStay = { readonly window: EaseWindow; readonly metres: number };
 export type ShortenTarget = { readonly seconds: number } | { readonly metres: number };
 // The shortest and current length of a session; metres when the session has a distance
 export interface ShortenLimits {
@@ -332,7 +343,9 @@ export type PlanRecord =
   | { readonly kind: 'days'; readonly from: IsoDate; readonly days: RunDays }
   | { readonly kind: 'style'; readonly from: IsoDate; readonly style: Style }
   | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
-  | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number };
+  | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number }
+  | ({ readonly kind: 'heat' } & HotDay)
+  | ({ readonly kind: 'altitude' } & AltitudeStay);
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;

@@ -68,6 +68,8 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   SHORTENED: { code: 'SHORTENED', params: { week: 6, easy: false } },
   STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
   REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
+  HOT_DAY: { code: 'HOT_DAY', params: { celsius: 27, pct: 3.1, paces: true } },
+  ALTITUDE: { code: 'ALTITUDE', params: { metres: 2000, pct: 6, paces: true } },
 };
 
 describe('explain', () => {

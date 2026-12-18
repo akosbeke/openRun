@@ -32,6 +32,16 @@ export {
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { shortenLimits, shortenSession } from './shorten.js';
+export {
+  altitudeSlowdown,
+  atAltitude,
+  clearHotDay,
+  conditionsOn,
+  heatSlowdown,
+  hotDay,
+  withConditions,
+} from './conditions.js';
+export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
 export { MILE_M, metresPer, stepSpeed } from './units.js';
@@ -93,7 +103,12 @@ export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
 export {
+  ALTITUDE_MAX_DAYS,
+  ALTITUDE_MAX_M,
+  ALTITUDE_MIN_M,
   EFFORT_RANGE,
+  HEAT_MAX_C,
+  HEAT_MIN_C,
   HR_SAMPLE_RANGE,
   MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,

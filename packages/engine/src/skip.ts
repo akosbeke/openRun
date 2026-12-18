@@ -25,6 +25,8 @@ export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
         case 'days':
         case 'style':
         case 'unit':
+        case 'heat':
+        case 'altitude':
           return false;
         default: {
           const unknown: never = r;

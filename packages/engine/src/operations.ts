@@ -484,6 +484,7 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   if ('from' in r) return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
+  if (r.kind === 'heat') return r.date > weekEnd ? { ...r, date: addDays(r.date, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;
     return start > weekEnd
