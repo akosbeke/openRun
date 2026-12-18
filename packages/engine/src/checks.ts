@@ -16,6 +16,7 @@ import {
   LOADED_WEEKS_BEFORE_CUTBACK,
   MIN_EASY_RUN_S,
   RECOVERY_LAST_WEEK_STRIDES,
+  MAX_REPEAT,
   RECOVERY_MAX_EFFORT,
   STRENGTH_INTENSITY_ORDER,
   STRENGTH_MINUTES,
@@ -629,6 +630,8 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const isCount = (v: unknown, min: number, max = Infinity): boolean =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
+const isNumber = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+
 const isStep = (v: unknown): boolean =>
   isObject(v) &&
   ['run', 'walk', 'recover'].includes(v.kind as string) &&
@@ -636,23 +639,30 @@ const isStep = (v: unknown): boolean =>
   isObject(v.target) &&
   isCount(v.target.effort, 1, 5);
 
+const hasNumericPaces = (step: unknown): boolean => {
+  const { pace, paceCeiling } = (step as { target: Record<string, unknown> }).target;
+  return (
+    (pace === undefined || (isObject(pace) && isNumber(pace.fast) && isNumber(pace.slow))) &&
+    (paceCeiling === undefined || isNumber(paceCeiling))
+  );
+};
+
 // Sea-level steps restored from a file have the shape the screens and the Watch walk
 const isRunSteps = (v: unknown): boolean =>
   isObject(v) &&
-  (v.warmup === undefined || isStep(v.warmup)) &&
-  (v.cooldown === undefined || isStep(v.cooldown)) &&
+  (v.warmup === undefined || (isStep(v.warmup) && hasNumericPaces(v.warmup))) &&
+  (v.cooldown === undefined || (isStep(v.cooldown) && hasNumericPaces(v.cooldown))) &&
   Array.isArray(v.blocks) &&
   v.blocks.length > 0 &&
   v.blocks.every(
     (b) =>
       isObject(b) &&
-      isCount(b.repeat, 1) &&
+      isCount(b.repeat, 1, MAX_REPEAT) &&
       Array.isArray(b.steps) &&
       b.steps.length > 0 &&
-      b.steps.every(isStep),
+      b.steps.every((st) => isStep(st) && hasNumericPaces(st)),
   );
 
-const isNumber = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
 const isBoolean = (v: unknown): boolean => typeof v === 'boolean';
 const CONDITION_PARAMS = {
   HOT_DAY: { celsius: isNumber, pct: isNumber, paces: isBoolean },

@@ -45,6 +45,8 @@ export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 // Plausible bpm for edited zone limits; each must also stay below the max heart rate.
 export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
+// The engine makes at most a few dozen; the walks over a plan are linear in the repeats
+export const MAX_REPEAT = 200;
 export const MAX_RESULTS = 2;
 export const MAX_FITNESS_ENTRIES = 1000;
 export const MAX_FITNESS_LABEL_LENGTH = 200;

@@ -352,6 +352,50 @@ describe('condition records', () => {
   });
 });
 
+describe('stored sea-level steps', () => {
+  const hot = () =>
+    runOn(hotDay(plan, { date: TEMPO_DAY, celsius: 27 }, today).proposed, TEMPO_DAY);
+  const rule = (p: Plan) => {
+    try {
+      checkPlan(p);
+    } catch (e) {
+      return (e as PlanInvariantError).rule;
+    }
+  };
+  const hotBase = () =>
+    JSON.parse(JSON.stringify(hot().baseSteps)) as {
+      blocks: [{ repeat: number; steps: [{ target: Record<string, unknown> }] }];
+    };
+  const hotPlan = (baseSteps: unknown): Plan => {
+    const eased = hotDay(plan, { date: TEMPO_DAY, celsius: 27 }, today).proposed;
+    const run = runOn(eased, TEMPO_DAY);
+    return {
+      ...eased,
+      weeks: eased.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((s) => (s.id === run.id ? { ...run, baseSteps } : s)),
+      })),
+    } as Plan;
+  };
+
+  it('rejects a block repeated absurdly often', () => {
+    const base = hotBase();
+    base.blocks[0].repeat = 1e9;
+    expect(rule(hotPlan(base))).toBe('conditions');
+  });
+
+  it.each(['pace', 'paceCeiling'])('rejects a %s that is not a number', (key) => {
+    const base = hotBase();
+    const target = base.blocks[0].steps[0].target;
+    target[key] = key === 'pace' ? { fast: '300', slow: '320' } : '400';
+    expect(rule(hotPlan(base))).toBe('conditions');
+  });
+
+  it('accepts the steps the engine keeps', () => {
+    expect(rule(hotPlan(hot().baseSteps))).toBeUndefined();
+  });
+});
+
 describe('explain', () => {
   const hot = (celsius: number, pct: number, paces: boolean): Reason => ({
     code: 'HOT_DAY',
