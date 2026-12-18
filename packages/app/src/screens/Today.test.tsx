@@ -514,17 +514,17 @@ describe('Today after missed runs', () => {
   });
 });
 
-describe('Today activity card', () => {
-  const hike: ActivityRecord = {
-    id: 'hike',
-    source: { bundleId: 'com.apple.health', app: 'Health' },
-    start: '2026-12-06T08:00:00Z',
-    end: '2026-12-06T11:00:00Z',
-    date: '2026-12-06',
-    type: 'hike',
-    durationS: 3 * 3600,
-  };
+const hike: ActivityRecord = {
+  id: 'hike',
+  source: { bundleId: 'com.apple.health', app: 'Health' },
+  start: '2026-12-06T08:00:00Z',
+  end: '2026-12-06T11:00:00Z',
+  date: '2026-12-06',
+  type: 'hike',
+  durationS: 3 * 3600,
+};
 
+describe('Today activity card', () => {
   it('offers to ease the long run after a big hike, once the import has settled', () => {
     const { rerender } = render(view('2026-12-07', { activities: [hike], importSettled: false }));
     expect(screen.queryByRole('region', { name: 'Big activity' })).toBeNull();
@@ -539,16 +539,7 @@ describe('Today activity card', () => {
 
 describe('Today activity card heart rate', () => {
   // A gentle 3 h walk: big by its type, small by its heart rate
-  const gentle: ActivityRecord = {
-    id: 'gentle',
-    source: { bundleId: 'com.apple.health', app: 'Health' },
-    start: '2026-12-06T08:00:00Z',
-    end: '2026-12-06T11:00:00Z',
-    date: '2026-12-06',
-    type: 'hike',
-    durationS: 3 * 3600,
-    avgHr: 70,
-  };
+  const gentle: ActivityRecord = { ...hike, id: 'gentle', avgHr: 70 };
 
   it('measures the activity with the heart rate it is given', () => {
     const { rerender } = render(view('2026-12-07', { activities: [gentle], hr: {} }));

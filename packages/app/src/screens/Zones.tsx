@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
+  DEFAULT_REST_HR,
   InvalidRequestError,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
-  DEFAULT_REST_HR,
   REST_HR_RANGE,
   ZONE_LIMIT_RANGE,
   resolveZones,
