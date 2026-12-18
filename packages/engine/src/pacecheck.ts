@@ -1,3 +1,4 @@
+import { conditionsOn } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { byDate, countsForPaceCheck, pacedBands, runById } from './log.js';
@@ -61,6 +62,13 @@ interface Judged {
   readonly hasReps: boolean;
 }
 
+function conditionsOf(plan: Plan, date: IsoDate): PaceSession['conditions'] {
+  const { heat, altitude } = conditionsOn(plan, date);
+  if (heat && altitude) return 'both';
+  if (heat) return 'heat';
+  return altitude ? 'altitude' : undefined;
+}
+
 function judged(plan: Plan, since: IsoDate): Judged[] {
   return [...(plan.log ?? [])].sort(byDate).flatMap((entry): Judged[] => {
     const run = runById(plan, entry.sessionId);
@@ -68,12 +76,14 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
       return [];
     }
     const role = getTemplate(run.templateId).role === 'long' ? 'long' : 'quality';
+    const conditions = conditionsOf(plan, entry.date);
     const base = {
       sessionId: entry.sessionId,
       date: entry.date,
       name: run.name,
       kind: role === 'long' ? 'long' : 'speed',
       ...(entry.effort !== undefined && { effort: entry.effort }),
+      ...(conditions && { conditions }),
     } as const;
     if (!entry.repKph || !entry.where) {
       return [{ session: base, hasReps: false }];
@@ -118,8 +128,9 @@ export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
   const sinceDate = fitnessBasis(plan.request)?.date ?? plan.request.startDate;
   const all = judged(plan, sinceDate);
   const sessions = all.map((j) => j.session);
+  // Heat and altitude slow a run for reasons other than fitness
   const window = all
-    .filter((j) => j.hasReps)
+    .filter((j) => j.hasReps && j.session.conditions === undefined)
     .slice(-PACE_WINDOW)
     .map((j) => j.session);
   const withVerdict = (v: SessionVerdict) => window.filter((s) => s.verdict === v);
@@ -158,7 +169,9 @@ export function dismissPaceSuggestion(plan: Plan, today: IsoDate): Plan {
   if (!check?.suggestion) {
     throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss');
   }
-  const newest = check.sessions.filter((s) => s.verdict !== undefined).at(-1) as PaceSession;
+  const newest = check.sessions
+    .filter((s) => s.verdict !== undefined && s.conditions === undefined)
+    .at(-1) as PaceSession;
   return {
     ...plan,
     paceDismissed: { sessionId: newest.sessionId, direction: check.suggestion.direction },

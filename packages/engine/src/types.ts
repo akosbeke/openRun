@@ -422,6 +422,7 @@ export interface PaceSession {
     readonly bands: readonly PacedRep['band'][];
   };
   readonly verdict?: SessionVerdict; // absent for logs without rep speeds
+  readonly conditions?: 'heat' | 'altitude' | 'both'; // in scope: judged, but not in the evidence
 }
 export interface PaceSuggestion {
   readonly direction: 'up' | 'down';

@@ -1,13 +1,7 @@
-import {
-  applyEasing,
-  applyRealign,
-  applyTrip,
-  easingEnd,
-  realignReach,
-  tripReach,
-} from './adjust.js';
+import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
-import { addDays, mondayOf, parseIsoDate, weekdayOf } from './dates.js';
+import { withConditions } from './conditions.js';
+import { addDays, mondayOf, parseIsoDate, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon } from './generate.js';
 import type { GenerateOptions } from './generate.js';
@@ -79,8 +73,9 @@ export function diffPlans(before: Plan, after: Plan): PlanDiff {
   };
 }
 
+// Each unlogged run's paces follow the heat and altitude records of its day
 export function checkedProposal(plan: Plan, changed: Plan): Proposal {
-  const proposed = pruneLog(changed);
+  const proposed = withConditions(pruneLog(changed));
   checkPlan(proposed);
   const before = planWarnings(plan);
   const warnings = planWarnings(proposed).filter((r) => !before.some((b) => deepEqual(b, r)));
@@ -372,7 +367,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
       return applyTrip(p, record.trip, fromMonday);
     }
-    if (record.kind === 'easing' && easingEnd(record.window) >= monday) {
+    if (record.kind === 'easing' && windowEnd(record.window) >= monday) {
       return applyEasing(p, record.window, fromMonday);
     }
     if (record.kind === 'realign' && realignReach(plan, record) >= monday) {
@@ -380,14 +375,17 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     }
     return p;
   }, spliced);
-  const result = carryLog(
-    {
-      ...replayed,
-      ...(replayed.nextPlan && {
-        nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
-      }),
-    },
-    plan,
+  // After the logs are carried: a logged run keeps the paces it was run at
+  const result = withConditions(
+    carryLog(
+      {
+        ...replayed,
+        ...(replayed.nextPlan && {
+          nextPlan: { ...replayed.nextPlan, style: styleOn(plan, lastDay(plan)) },
+        }),
+      },
+      plan,
+    ),
   );
   checkPlan(result);
   return result;
@@ -531,7 +529,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       : -1;
   if (at < 0) throw new InvalidRequestError('weekIndex', 'is not a week of the plan');
   const weekEnd = addDays((plan.weeks[at] as Week).startDate, 6);
-  const proposed: Plan = {
+  const proposed: Plan = withConditions({
     ...plan,
     phases: plan.phases.map((p) => ({
       ...p,
@@ -547,7 +545,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       nextPlan: { ...plan.nextPlan, startDate: addDays(plan.nextPlan.startDate, 7) },
     }),
     ...movedLog(plan, weekEnd),
-  };
+  });
   checkPlan(proposed);
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
 }
@@ -564,13 +562,13 @@ export function extendPlan(plan: Plan): Proposal {
   }
   const days = runDaysOn(plan, (plan.weeks.at(-1) as Week).startDate);
   const longer = continued(plan, plan.weeks, request, days, current + BASE_EXTEND_WEEKS);
-  const extended: Plan = {
+  const extended: Plan = withConditions({
     ...plan,
     openEnded: longer.openEnded,
     phases: longer.phases,
     weeks: [...plan.weeks, ...longer.weeks.filter((w) => w.index > current)],
     warnings: mergeWarnings(plan, longer, (week) => week > current),
-  };
+  });
   checkPlan(extended);
   return { proposed: extended, diff: diffPlans(plan, extended), warnings: [] };
 }

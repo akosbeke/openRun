@@ -1,4 +1,5 @@
-import { easingEnd, unchanged, withoutPaceTargets } from './adjust.js';
+import { unchanged, withoutPaceTargets } from './adjust.js';
+import { windowEnd } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { logFor } from './log.js';
 import { checkedInput, checkedProposal, deepEqual, isoDate, lastDay } from './operations.js';
@@ -58,7 +59,7 @@ export function altitudeSlowdown(metres: number): Slowdown {
 }
 
 const inStay = (stay: AltitudeStay, date: IsoDate): boolean =>
-  stay.window.start <= date && date <= easingEnd(stay.window);
+  stay.window.start <= date && date <= windowEnd(stay.window);
 
 export function conditionsOn(
   plan: Plan,
@@ -99,6 +100,10 @@ function withSteps(s: RunSession, steps: RunSteps, why: readonly Reason[]): RunS
     ...(steps.cooldown && { cooldown: steps.cooldown }),
   };
 }
+
+// The run with its sea-level steps, as an operation that rebuilds it starts from
+export const seaLevel = (s: RunSession): RunSession =>
+  s.baseSteps ? withSteps(s, s.baseSteps, s.why) : s;
 
 function conditioned(plan: Plan, s: RunSession): RunSession {
   const base: RunSteps = s.baseSteps ?? {
@@ -196,10 +201,7 @@ export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
   const date = inPlan(plan, checked.date, 'day.date', today);
   const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C);
   const records = (plan.adjustments ?? []).filter((r) => !(r.kind === 'heat' && r.date === date));
-  return checkedProposal(
-    plan,
-    withConditions(withRecords(plan, [...records, { kind: 'heat', date, celsius }])),
-  );
+  return checkedProposal(plan, withRecords(plan, [...records, { kind: 'heat', date, celsius }]));
 }
 
 export function clearHotDay(plan: Plan, date: IsoDate, today: IsoDate): Proposal {
@@ -209,7 +211,7 @@ export function clearHotDay(plan: Plan, date: IsoDate, today: IsoDate): Proposal
   const records = plan.adjustments ?? [];
   const kept = records.filter((r) => !(r.kind === 'heat' && r.date === date));
   if (kept.length === records.length) throw new InvalidRequestError('date', 'has no hot day');
-  return checkedProposal(plan, withConditions(withRecords(plan, kept)));
+  return checkedProposal(plan, withRecords(plan, kept));
 }
 
 export function atAltitude(plan: Plan, stay: AltitudeStay, today: IsoDate): Proposal {
@@ -221,9 +223,9 @@ export function atAltitude(plan: Plan, stay: AltitudeStay, today: IsoDate): Prop
   const days = int(window.days, 'stay.window.days', 1, ALTITUDE_MAX_DAYS);
   const metres = int(checked.metres, 'stay.metres', ALTITUDE_MIN_M, ALTITUDE_MAX_M);
   const record: PlanRecord = { kind: 'altitude', window: { start, days }, metres };
-  const end = easingEnd(record.window);
+  const end = windowEnd(record.window);
   const records = (plan.adjustments ?? []).filter(
-    (r) => !(r.kind === 'altitude' && r.window.start <= end && start <= easingEnd(r.window)),
+    (r) => !(r.kind === 'altitude' && r.window.start <= end && start <= windowEnd(r.window)),
   );
-  return checkedProposal(plan, withConditions(withRecords(plan, [...records, record])));
+  return checkedProposal(plan, withRecords(plan, [...records, record]));
 }

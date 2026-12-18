@@ -1,4 +1,4 @@
-import { addDays, mondayOf, weekdayOf } from './dates.js';
+import { mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import {
   ALTITUDE_MAX_DAYS,
@@ -159,7 +159,7 @@ export function checkRecords(plan: Plan): void {
       int(window.days, `${path}.window.days`, 1, ALTITUDE_MAX_DAYS);
       int(record.metres, `${path}.metres`, ALTITUDE_MIN_M, ALTITUDE_MAX_M);
       const start = window.start as IsoDate;
-      const end = addDays(start, (window.days as number) - 1);
+      const end = windowEnd({ start, days: window.days as number });
       if (stays.some((s) => s.start <= end && start <= s.end)) {
         throw new InvalidRequestError(path, 'overlaps another altitude stay');
       }

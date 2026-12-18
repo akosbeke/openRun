@@ -1,5 +1,5 @@
 import { InvalidRequestError } from './errors.js';
-import type { IsoDate, Weekday } from './types.js';
+import type { EaseWindow, IsoDate, Weekday } from './types.js';
 
 const MS_PER_DAY = 86_400_000;
 // Input dates stop here, so dates the engine counts on from them keep four-digit years
@@ -51,3 +51,6 @@ export function weekdayOf(d: IsoDate): Weekday {
 export function mondayOf(d: IsoDate): IsoDate {
   return addDays(d, -WEEKDAYS.indexOf(weekdayOf(d)));
 }
+
+// The last day of a window of days
+export const windowEnd = (window: EaseWindow): IsoDate => addDays(window.start, window.days - 1);
