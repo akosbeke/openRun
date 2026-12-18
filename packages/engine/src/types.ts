@@ -198,7 +198,12 @@ export interface ReasonParams {
   readonly REALIGN_LATE: { readonly daysOff: number; readonly goal: boolean };
   // pct rounded to 0.1; paces false past the cut-off, where the run keeps only effort and HR
   readonly HOT_DAY: { readonly celsius: number; readonly pct: number; readonly paces: boolean };
-  readonly ALTITUDE: { readonly metres: number; readonly pct: number; readonly paces: boolean };
+  readonly ALTITUDE: {
+    readonly metres: number;
+    readonly pct: number;
+    readonly paces: boolean;
+    readonly reps: boolean; // a repetition step kept its speed
+  };
 }
 export type StyleBasis = 'runWalk' | 'recovery' | 'newer' | 'injury' | 'regular' | 'experienced';
 export type ReasonCode = keyof ReasonParams;

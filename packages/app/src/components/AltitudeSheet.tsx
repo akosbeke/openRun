@@ -5,6 +5,7 @@ import {
   ALTITUDE_MAX_M,
   ALTITUDE_MIN_M,
   ALTITUDE_PACE_CUTOFF_M,
+  FEET_PER_METRE,
   atAltitude,
   daysBetween,
 } from '@openrun/engine';
@@ -16,14 +17,12 @@ import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-const FT_PER_M = 3.28084;
-const toM = (ft: number) => Math.round(ft / FT_PER_M);
+const toM = (ft: number) => Math.round(ft / FEET_PER_METRE);
 const grouped = (n: number) => n.toLocaleString('en-US');
 
 // The whole ft that round to the engine's metres: the least for a floor, the most for a ceiling
-const WHOLE_FT = Array.from({ length: 20_000 }, (_, ft) => ft);
-const floorFt = (m: number) => WHOLE_FT.find((ft) => toM(ft) >= m) ?? 0;
-const ceilingFt = (m: number) => WHOLE_FT.filter((ft) => toM(ft) <= m).at(-1) ?? 0;
+const floorFt = (m: number) => Math.ceil((m - 0.5) * FEET_PER_METRE);
+const ceilingFt = (m: number) => Math.ceil((m + 0.5) * FEET_PER_METRE) - 1;
 
 export const AltitudeSheet: FC<{
   plan: Plan;

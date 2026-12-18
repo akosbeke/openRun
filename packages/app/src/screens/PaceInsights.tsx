@@ -34,7 +34,10 @@ const NOT_COUNTED: Record<NonNullable<PaceSession['conditions']>, string> = {
 function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   const paced = sessions.filter(hasPaceData);
   const unpaced = sessions.filter((s) => !hasPaceData(s));
-  const conditioned = sessions.filter((s) => s.conditions !== undefined);
+  const conditioned = sessions.filter(
+    (s): s is PaceSession & { conditions: NonNullable<PaceSession['conditions']> } =>
+      s.conditions !== undefined,
+  );
   return (
     <Panel>
       {sessions.length === 0 && <p className="plan-text">None logged yet.</p>}
@@ -46,7 +49,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
       )}
       {conditioned.map(({ sessionId, date, conditions }) => (
         <p key={sessionId} className="pace-note">
-          {formatDate(date, 'short')} · {NOT_COUNTED[conditions as NonNullable<typeof conditions>]}
+          {formatDate(date, 'short')} · {NOT_COUNTED[conditions]}
         </p>
       ))}
       {unpaced.length > 0 && (

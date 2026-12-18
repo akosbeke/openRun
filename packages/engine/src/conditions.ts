@@ -130,26 +130,27 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
 
   const hot = heat && heatSlowdown(heat.celsius);
   const high = altitude && altitudeSlowdown(altitude.metres);
+  const repetition = plan.profile.paces?.repetition;
+  const isRep = ({ target: { pace } }: Step): boolean =>
+    pace !== undefined &&
+    repetition !== undefined &&
+    Math.abs((pace.fast + pace.slow) / 2 - repetition) < 0.5;
+  const reps = stepsOf(base).some(isRep);
   const reasons: Reason[] = [
     ...(heat && hot
       ? [{ code: 'HOT_DAY' as const, params: { celsius: heat.celsius, ...hot } }]
       : []),
     ...(altitude && high
-      ? [{ code: 'ALTITUDE' as const, params: { metres: altitude.metres, ...high } }]
+      ? [{ code: 'ALTITUDE' as const, params: { metres: altitude.metres, ...high, reps } }]
       : []),
   ];
   const heatFactor = 1 + (hot?.pct ?? 0) / 100;
   const altitudeFactor = 1 + (high?.pct ?? 0) / 100;
-  const repetition = plan.profile.paces?.repetition;
 
   // Reps keep their sea-level speed at altitude; heat slows them like every other step
   const eased = (step: Step): Step => {
     const { pace, paceCeiling } = step.target;
-    const isRep =
-      pace !== undefined &&
-      repetition !== undefined &&
-      Math.abs((pace.fast + pace.slow) / 2 - repetition) < 0.5;
-    const factor = heatFactor * (isRep ? 1 : altitudeFactor);
+    const factor = heatFactor * (isRep(step) ? 1 : altitudeFactor);
     return {
       ...step,
       target: {

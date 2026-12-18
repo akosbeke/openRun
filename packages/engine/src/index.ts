@@ -11,7 +11,7 @@ export {
   isOpenEndedBase,
 } from './chain.js';
 export { daysBetween, isInstant } from './dates.js';
-export { explain } from './explain.js';
+export { FEET_PER_METRE, explain } from './explain.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';

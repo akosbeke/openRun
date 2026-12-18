@@ -15,7 +15,7 @@ import type {
 } from './types.js';
 import { metresPer } from './units.js';
 
-const FEET_PER_METRE = 3.28084;
+export const FEET_PER_METRE = 3.28084;
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
@@ -186,13 +186,13 @@ export function explain(reason: Reason, unit: DistanceUnit): string {
         : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
     }
     case 'ALTITUDE': {
-      const { metres, pct, paces } = reason.params;
+      const { metres, pct, paces, reps } = reason.params;
       const height =
         unit === 'mi'
           ? `${Math.round(metres * FEET_PER_METRE).toLocaleString('en-US')} ft`
           : `${metres.toLocaleString('en-US')} m`;
       return paces
-        ? `Paces eased by ${pct}% for ${height} altitude. Short fast reps keep their speed.`
+        ? `Paces eased by ${pct}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
         : `At ${height} pace targets stop being useful: run by effort and heart rate.`;
     }
     default:

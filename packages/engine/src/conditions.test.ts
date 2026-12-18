@@ -235,7 +235,7 @@ describe('atAltitude', () => {
     );
     expect(after.why).toContainEqual({
       code: 'ALTITUDE',
-      params: { metres: 2000, pct: 6, paces: true },
+      params: { metres: 2000, pct: 6, paces: true, reps: true },
     });
 
     const intervals = runOn(plan, INTERVALS_DAY);
@@ -243,6 +243,10 @@ describe('atAltitude', () => {
     expect(stepsOf(runOn(proposed, INTERVALS_DAY))).toEqual(
       stepsOf(intervals).map((s) => scaled(s, 1.06)),
     );
+    expect(runOn(proposed, INTERVALS_DAY).why).toContainEqual({
+      code: 'ALTITUDE',
+      params: { metres: 2000, pct: 6, paces: true, reps: false },
+    });
     expect(proposed.adjustments).toEqual([{ kind: 'altitude', ...stay }]);
   });
 
@@ -353,9 +357,9 @@ describe('explain', () => {
     code: 'HOT_DAY',
     params: { celsius, pct, paces },
   });
-  const high = (metres: number, pct: number, paces: boolean): Reason => ({
+  const high = (metres: number, pct: number, paces: boolean, reps = true): Reason => ({
     code: 'ALTITUDE',
-    params: { metres, pct, paces },
+    params: { metres, pct, paces, reps },
   });
 
   it('explains heat and altitude in km', () => {
@@ -368,6 +372,12 @@ describe('explain', () => {
     );
     expect(explain(high(2800, 10.8, false), 'km')).toBe(
       'At 2,800 m pace targets stop being useful: run by effort and heart rate.',
+    );
+  });
+
+  it('leaves out the rep sentence when no rep kept its speed', () => {
+    expect(explain(high(2000, 6, true, false), 'km')).toBe(
+      'Paces eased by 6% for 2,000 m altitude.',
     );
   });
 
@@ -611,7 +621,7 @@ describe('atAltitude above 2500 m', () => {
     }
     expect(after.why).toContainEqual({
       code: 'ALTITUDE',
-      params: { metres: 2800, pct: 10.8, paces: false },
+      params: expect.objectContaining({ metres: 2800, pct: 10.8, paces: false }),
     });
   });
 });

@@ -20,9 +20,8 @@ const toF = (c: number) => Math.round((c * 9) / 5 + 32);
 const toC = (f: number) => Math.round(((f - 32) * 5) / 9);
 
 // The whole °F that round to the engine's °C: the least for a floor, the most for a ceiling
-const WHOLE_F = Array.from({ length: 300 }, (_, f) => f);
-const floorF = (c: number) => WHOLE_F.find((f) => toC(f) >= c) ?? 0;
-const ceilingF = (c: number) => WHOLE_F.filter((f) => toC(f) <= c).at(-1) ?? 0;
+const floorF = (c: number) => Math.ceil(32 + ((c - 0.5) * 9) / 5);
+const ceilingF = (c: number) => Math.ceil(32 + ((c + 0.5) * 9) / 5) - 1;
 
 export const HeatSheet: FC<{
   plan: Plan;

@@ -45,11 +45,26 @@ test.describe('hot day', () => {
 });
 
 test.describe('at altitude', () => {
-  test('an interval run in a stay at 2000 m is eased through the preview', async ({ page }) => {
+  test('a paced run in a stay at 2000 m is eased through the preview', async ({ page }) => {
     await createRacePlan(page);
     const today = isoDaysFromToday(0);
-    const run = (await pacedQualityRuns(page)).find((r) => r.date >= today);
-    if (!run) throw new Error('The plan has no upcoming paced quality run');
+    // Not a rep session: reps keep their sea-level speed at altitude
+    const slowed = new Set(['cruise-1k', 'cruise-2k', 'tempo-continuous', 'tempo-split']);
+    const templates = await page.evaluate(() => {
+      const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+      return plan.weeks
+        .flatMap((w: { sessions: unknown[] }) => w.sessions)
+        .map((s: { id: string; templateId?: string }): [string, string | undefined] => [
+          s.id,
+          s.templateId,
+        ]);
+    });
+    const byId = new Map<string, string | undefined>(templates);
+    const run = (await pacedQualityRuns(page)).find(
+      (r) => r.date >= today && slowed.has(byId.get(r.id) ?? ''),
+    );
+    if (!run) throw new Error('The plan has no upcoming threshold run with paces');
+    const before = await slowestPace(page, run.id);
 
     await page.goto('/#/plan');
     await page.getByRole('button', { name: 'Adjust plan' }).click();
@@ -73,5 +88,6 @@ test.describe('at altitude', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.goto(`/#/workout/${encodeURIComponent(run.id)}`);
     await expect(page.getByText(/Paces eased by 6% for 2,000 m altitude\./)).toBeVisible();
+    await expect.poll(() => slowestPace(page, run.id)).toBeGreaterThan(before);
   });
 });
