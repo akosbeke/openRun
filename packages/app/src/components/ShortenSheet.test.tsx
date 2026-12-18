@@ -57,7 +57,7 @@ describe('ShortenSheet', () => {
     const { session, propose, onClose } = show(TIMED, TIMED_RUN);
     expect(screen.getByRole('heading', { name: 'Shorten' })).toBeTruthy();
     expect(input('Length in minutes').value).toBe('55');
-    expect(screen.getByText('Between 15 min and 55 min')).toBeTruthy();
+    expect(screen.getByText('Between 15 and 55 min')).toBeTruthy();
     type('Length in minutes', '40');
     fireEvent.click(preview());
     expect(propose).toHaveBeenCalledOnce();

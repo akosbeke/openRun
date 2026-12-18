@@ -46,7 +46,7 @@ export const ShortenSheet: FC<{
 
   const range = metres
     ? `${leastDistance(metres.min, unit)} and ${formatDistance(metres.current, unit)}`
-    : `${formatDuration(minS)} and ${formatDuration(currentS)}`;
+    : `${Math.ceil(minS / 60)} and ${Math.round(currentS / 60)} min`;
 
   const value = parseLength(text);
   const valid = value > 0;
@@ -62,7 +62,7 @@ export const ShortenSheet: FC<{
       );
       onClose();
     } catch (e) {
-      // The engine gives the least length in minutes; a runner typing a distance needs it in the unit
+      // The engine gives the least length in metres; a runner typing a distance needs it in the unit
       if (metres && e instanceof InvalidRequestError && e.field === 'target') {
         setError(`Enter between ${range}.`);
       } else setError(engineErrorMessage(e));
