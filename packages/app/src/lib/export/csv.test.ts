@@ -10,7 +10,7 @@ import { csvChunks } from './csv';
 import type { ExportContext } from './json';
 
 const HEADER =
-  'id,date,start,end,app,location,distance_m,moving_s,elapsed_s,avg_pace_s_per_km,avg_hr,max_hr,effort,session_name';
+  'id,date,start,end,app,location,distance_m,moving_s,elapsed_s,avg_pace_s_per_km,avg_hr,max_hr,effort,session_name,ascent_m,descent_m';
 
 const record = checkRunRecord(runJson);
 const outdoor = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({
@@ -103,9 +103,19 @@ describe('csvChunks', () => {
     expect(chunks[0]?.startsWith('\uFEFF')).toBe(true);
     expect(text).toBe(
       `\uFEFF${HEADER}\r\n` +
-        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,162,175,4,Tempo 2-1-1\r\n` +
-        `run-a,2026-12-10,2026-12-10T07:00:00.000Z,2026-12-10T07:28:30.000Z,Workout,outdoor,5000,1650,1710,330,,,,\r\n`,
+        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,162,175,4,Tempo 2-1-1,,\r\n` +
+        `run-a,2026-12-10,2026-12-10T07:00:00.000Z,2026-12-10T07:28:30.000Z,Workout,outdoor,5000,1650,1710,330,,,,,,\r\n`,
     );
+  });
+
+  it('writes the metres climbed and descended, and leaves them empty without', async () => {
+    const climbed = outdoor('r', { ascentM: 120.4, descentM: 118 });
+    const { text } = await write({ runs: [climbed] });
+    expect(rows(text)[1]).toMatch(/,120\.4,118$/);
+    expect(cell(text, 'ascent_m')).toBe('120.4');
+    expect(cell(text, 'descent_m')).toBe('118');
+    const { ascentM, descentM, ...flat } = climbed;
+    expect(rows((await write({ runs: [flat] })).text)[1]).toMatch(/,Tempo 2-1-1,,$/);
   });
 
   it('uses the effort typed in the plan over the Watch rating', async () => {
@@ -165,7 +175,7 @@ describe('csvChunks', () => {
   ])('keeps the name %j in one harmless cell', async (name, written) => {
     const run = outdoor('r', { planned: { ...planned, sessionName: name } });
     const { text } = await write({ runs: [run] });
-    expect(text.endsWith(`,${written}\r\n`)).toBe(true);
+    expect(text.endsWith(`,${written},,\r\n`)).toBe(true);
   });
 
   it('guards the id and app text columns too', async () => {

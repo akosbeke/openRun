@@ -254,11 +254,13 @@ function mergePastPlans(
 
 // The copy here wins; the file fills its empty fields, and its track when none is stored here
 function mergeRun(own: RunSummary, other: RunSummary, addTrack: boolean): RunSummary {
-  const { effort, steps, planned, hasTrack, bests } = other;
+  const { effort, steps, planned, ascentM, descentM, hasTrack, bests } = other;
   return {
     ...(effort !== undefined && { effort }),
     ...(steps !== undefined && { steps }),
     ...(planned !== undefined && { planned }),
+    ...(ascentM !== undefined && { ascentM }),
+    ...(descentM !== undefined && { descentM }),
     ...own,
     ...(addTrack && { hasTrack, bests }),
   };

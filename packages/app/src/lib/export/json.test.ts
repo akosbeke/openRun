@@ -103,6 +103,17 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).not.toHaveProperty('hasTrack');
   });
 
+  it('writes the ascent and descent of a run', async () => {
+    const climbed = { ...outdoor('a'), ascentM: 120, descentM: 118 };
+    const { context } = setup([climbed], async () => stored);
+    const doc = JSON.parse((await write(context)).join('')) as { runs: Record<string, unknown>[] };
+    expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
+  });
+
+  it('is version 2', () => {
+    expect(EXPORT_VERSION).toBe(2);
+  });
+
   it.each([[[]], [[outdoor('a'), outdoor('b'), outdoor('c')]]])(
     'writes valid JSON with no runs, and with several',
     async (runs) => {

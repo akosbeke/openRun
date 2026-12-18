@@ -116,7 +116,7 @@ describe('useRestore', () => {
 
   it.each([
     ['notExport', '{"format":"other"}'],
-    ['newer', JSON.stringify({ ...exampleJson, version: 2 })],
+    ['newer', JSON.stringify({ ...exampleJson, version: 3 })],
   ])('stays idle and says why for %s', async (problem, text) => {
     const { result } = render();
     await act(() => result.current.pick(fileOf(text)));
