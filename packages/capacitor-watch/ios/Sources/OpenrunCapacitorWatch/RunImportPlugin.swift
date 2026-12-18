@@ -484,6 +484,9 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
             "elapsedS": workout.endDate.timeIntervalSince(workout.startDate),
             "source": ["bundleId": source.bundleIdentifier, "name": source.name]
         ]
+        let climbed = climb(workout.metadata)
+        if let ascent = climbed.ascentM { run["ascentM"] = ascent }
+        if let descent = climbed.descentM { run["descentM"] = descent }
         do {
             run["track"] = try await track(of: workout, pauses: pauses).map { point -> JSObject in
                 var object: JSObject = ["t": point.t, "d": point.d]

@@ -18,6 +18,8 @@ const HEADER = [
   'max_hr',
   'effort',
   'session_name',
+  'ascent_m',
+  'descent_m',
 ];
 
 // A spreadsheet that separates cells with `;` starts a new cell after one, quoted or not
@@ -83,5 +85,7 @@ function rowOf(
     hr?.max,
     effort,
     run.planned === undefined ? undefined : text(run.planned.sessionName),
+    run.ascentM,
+    run.descentM,
   ]);
 }

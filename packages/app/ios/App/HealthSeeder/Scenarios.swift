@@ -29,13 +29,15 @@ private struct RunSpec {
     var pause: (at: Int, length: Int)?
     var heartRate: ClosedRange<Double>?
     var effort: Double?
+    var ascentM: Double?
+    var descentM: Double?
     var linked = true
 }
 
 private func spec(for scenario: Scenario) -> RunSpec? {
     switch scenario {
     case .outdoorRun:
-        RunSpec(startedAgo: 86_400, meters: 5000, movingSeconds: 1650, pause: (900, 60), heartRate: 140...175, effort: 6)
+        RunSpec(startedAgo: 86_400, meters: 5000, movingSeconds: 1650, pause: (900, 60), heartRate: 140...175, effort: 6, ascentM: 120, descentM: 118)
     case .indoorRun:
         RunSpec(startedAgo: 7200, meters: 6000, movingSeconds: 2160, indoor: true, heartRate: 150...150)
     case .noHeartRate:
@@ -117,6 +119,12 @@ private func write(_ run: RunSpec, scenario: Scenario, store: HKHealthStore, now
     }
     var workoutMeta = meta
     if run.indoor { workoutMeta[HKMetadataKeyIndoorWorkout] = true }
+    if let ascent = run.ascentM {
+        workoutMeta[HKMetadataKeyElevationAscended] = HKQuantity(unit: .meter(), doubleValue: ascent)
+    }
+    if let descent = run.descentM {
+        workoutMeta[HKMetadataKeyElevationDescended] = HKQuantity(unit: .meter(), doubleValue: descent)
+    }
     try await builder.addMetadata(workoutMeta)
     try await builder.endCollection(at: end)
     guard let workout = try await builder.finishWorkout() else { throw ScenarioError.workoutNotSaved }

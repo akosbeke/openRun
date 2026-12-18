@@ -1,6 +1,6 @@
 {
   "format": "openrun-export",
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-12-16T09:30:00.000Z",
   "appVersion": "0.1.0",
   "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
@@ -3489,6 +3489,8 @@
       "distanceM": 4120,
       "movingS": 1500,
       "elapsedS": 1570,
+      "ascentM": 86,
+      "descentM": 84,
       "effort": 5,
       "steps": [{ "durationS": 1500, "distanceM": 4120 }],
       "planned": {

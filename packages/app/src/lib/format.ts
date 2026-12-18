@@ -1,4 +1,4 @@
-import { MILE_M, distanceMetres, metresPer } from '@openrun/engine';
+import { FEET_PER_METRE, MILE_M, distanceMetres, metresPer } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, SessionLog, SkipReason, StepGoal } from '@openrun/engine';
 
 interface PaceRange {
@@ -60,6 +60,11 @@ export function formatDistance(metres: number, unit: DistanceUnit): string {
 // A recorded run's distance, with two decimals
 export function formatRunDistance(metres: number, unit: DistanceUnit): string {
   return `${(metres / metresPer(unit)).toFixed(2)} ${unit}`;
+}
+
+// Climb or descent in whole metres, or whole feet in miles
+export function formatClimb(metres: number, unit: DistanceUnit): string {
+  return unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${Math.round(metres)} m`;
 }
 
 const RACE_NAMES: ReadonlyMap<number, string> = new Map([

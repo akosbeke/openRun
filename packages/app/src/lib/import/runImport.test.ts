@@ -1026,6 +1026,14 @@ describe('importPass runs that are already stored', () => {
     expect(result.records).toEqual([]);
   });
 
+  it('leaves the stored record of a run as it is when the import now has its ascent', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { ascentM: 120 });
+    const result = await t.pass(stored);
+    expect(result.handledWorkoutIds).toEqual(['w1']);
+    expect(result.records).toEqual([]);
+  });
+
   it('keeps the stored record in a record-only pass', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1' });
@@ -1414,6 +1422,47 @@ describe('importPass run records', () => {
     warn.mockRestore();
     expect(result.records).toHaveLength(1);
     expect(result.records[0]).toMatchObject({ id: 'w1', distanceM: 5000, track: [] });
+  });
+
+  it('keeps the ascent and descent Health has on the record', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, ascentM: 120, descentM: 118 });
+    const result = await t.pass();
+    expect(result.records[0]).toMatchObject({ ascentM: 120, descentM: 118 });
+  });
+
+  it('makes a record without climbing when Health has none', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), measured);
+    const result = await t.pass();
+    expect(result.records[0]).not.toHaveProperty('ascentM');
+    expect(result.records[0]).not.toHaveProperty('descentM');
+  });
+
+  it('keeps the run without its climbing when the climbing is invalid', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, ascentM: -5, descentM: 40 });
+    const result = await t.pass();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('without its climbing'));
+    warn.mockRestore();
+    expect(result.records[0]?.id).toBe('w1');
+    expect(result.records[0]).not.toHaveProperty('ascentM');
+    expect(result.records[0]).not.toHaveProperty('descentM');
+  });
+
+  it('keeps a run whose track and climbing are both invalid', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    const track = [
+      { t: 5, d: 10 },
+      { t: 3, d: 20 },
+    ];
+    t.findsUnplanned('w1', endOn(first.date), { ...measured, track, ascentM: Infinity });
+    const result = await t.pass();
+    warn.mockRestore();
+    expect(result.records[0]?.track).toEqual([]);
+    expect(result.records[0]).not.toHaveProperty('ascentM');
   });
 
   // A found run with no sent entry

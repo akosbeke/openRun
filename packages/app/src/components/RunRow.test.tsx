@@ -62,6 +62,39 @@ describe('RunRow', () => {
     expect(screen.getByText('Thu 10 Dec · Runna')).toBeTruthy();
   });
 
+  it('adds the climb after the date', () => {
+    const { unmount } = show({ ...unplanned, ascentM: 120 });
+    expect(screen.getByText('Thu 10 Dec · 120 m climb')).toBeTruthy();
+    unmount();
+    show({
+      ...unplanned,
+      ascentM: 120,
+      source: { bundleId: 'com.strava.app', app: 'Strava' },
+    });
+    expect(screen.getByText('Thu 10 Dec · Strava · 120 m climb')).toBeTruthy();
+  });
+
+  it('shows the climb in feet in miles', () => {
+    renderInMiles(
+      <ul>
+        <RunRow run={{ ...unplanned, ascentM: 120 }} date="2026-12-13" />
+      </ul>,
+    );
+    expect(screen.getByText('Thu 10 Dec · 394 ft climb')).toBeTruthy();
+    expectNoKm();
+  });
+
+  it.each([
+    ['a flat run', { ascentM: 0.4 }],
+    ['a run without climb', {}],
+    ['a run with no climb', { ascentM: 0 }],
+    ['a run with only descent', { descentM: 40 }],
+  ])('shows no climb for %s', (_name, climbing) => {
+    show({ ...unplanned, ...climbing });
+    expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
+    expect(screen.queryByText(/climb/)).toBeNull();
+  });
+
   it('shows a dash for the pace of a run without distance', () => {
     show({ ...unplanned, distanceM: 0 });
     expect(screen.getByText('27:30 · –')).toBeTruthy();

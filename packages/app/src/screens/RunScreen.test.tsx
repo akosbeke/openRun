@@ -286,6 +286,42 @@ describe('RunScreen', () => {
     ).toBe(toHash({ name: 'zones' }, DATE));
   });
 
+  it('shows the climb and descent Health recorded', () => {
+    show({ ...tempo, ascentM: 120, descentM: 118 });
+    expect(stat('Climb')).toBe('Climb 120 m');
+    expect(stat('Descent')).toBe('Descent 118 m');
+  });
+
+  it('shows climbing in feet in miles', () => {
+    renderInMiles(
+      <RunScreen
+        run={summarize({ ...tempo, ascentM: 120, descentM: 118 })}
+        track={{ kind: 'loading' }}
+        zones={ZONES}
+        date={DATE}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(stat('Climb')).toBe('Climb 394 ft');
+    expect(stat('Descent')).toBe('Descent 387 ft');
+  });
+
+  it('shows only the climbing the run has', () => {
+    const { unmount } = show({ ...tempo, descentM: 40 });
+    expect(stat('Descent')).toBe('Descent 40 m');
+    expect(screen.queryByText('Climb')).toBeNull();
+    unmount();
+    show({ ...tempo, ascentM: 0 });
+    expect(stat('Climb')).toBe('Climb 0 m');
+    expect(screen.queryByText('Descent')).toBeNull();
+  });
+
+  it('shows no climbing for a run without it', () => {
+    show();
+    expect(screen.queryByText('Climb')).toBeNull();
+    expect(screen.queryByText('Descent')).toBeNull();
+  });
+
   it('shows the effort when the run has one', () => {
     show();
     expect(stat('Effort')).toBe('Effort 6 /10');

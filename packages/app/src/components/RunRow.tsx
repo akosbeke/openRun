@@ -1,6 +1,12 @@
 import { averagePaceS, isAppleSource } from '@openrun/engine';
 import type { IsoDate, RunSummary } from '@openrun/engine';
-import { formatDate, formatPaceWithUnit, formatRaceTime, formatRunDistance } from '../lib/format';
+import {
+  formatClimb,
+  formatDate,
+  formatPaceWithUnit,
+  formatRaceTime,
+  formatRunDistance,
+} from '../lib/format';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 import { WorkoutShape } from './WorkoutShape';
@@ -8,6 +14,7 @@ import { WorkoutShape } from './WorkoutShape';
 export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
   const unit = useUnit();
   const pace = averagePaceS(run, unit);
+  const climb = run.ascentM === undefined ? '' : formatClimb(run.ascentM, unit);
   return (
     <li>
       <a className="past-run-row" href={toHash({ name: 'run', id: run.id }, date)}>
@@ -17,6 +24,7 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
           <span className="past-run-date">
             {`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`}
             {isAppleSource(run.source.bundleId) ? '' : ` · ${run.source.app}`}
+            {climb === '' || climb.startsWith('0 ') ? '' : ` · ${climb} climb`}
           </span>
         </span>
         <span className="past-run-stats">

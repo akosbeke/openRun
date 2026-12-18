@@ -30,7 +30,7 @@ test.describe('export', () => {
     expect(file.suggestedFilename()).toMatch(/^openrun-runs-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
     expect(text.split(/\r?\n/)[0]).toBe(
-      '﻿id,date,start,end,app,location,distance_m,moving_s,elapsed_s,avg_pace_s_per_km,avg_hr,max_hr,effort,session_name',
+      '﻿id,date,start,end,app,location,distance_m,moving_s,elapsed_s,avg_pace_s_per_km,avg_hr,max_hr,effort,session_name,ascent_m,descent_m',
     );
   });
 

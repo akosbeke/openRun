@@ -19,7 +19,12 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `1`.
+The JSON has `"format": "openrun-export"` and a `"version"`, now `2`.
+
+- `1`: the first format.
+- `2`: adds `ascentM` and `descentM` to runs.
+
+The rules for versions:
 
 - Every change to the format gets a new version, also an added optional field. A reader can then
   trust a version number to mean one exact layout.
@@ -117,6 +122,8 @@ Each element of `runs` is one run and sits on one line.
 | `distanceM`    | Distance in metres.                                                                                                                                                                                                                                                                                                                                                                  |
 | `movingS`      | Moving time in seconds.                                                                                                                                                                                                                                                                                                                                                              |
 | `elapsedS`     | Elapsed time in seconds, pauses included.                                                                                                                                                                                                                                                                                                                                            |
+| `ascentM`      | Optional. Total ascent in metres, from Apple Health. Absent when Health has none, which is usual for indoor runs.                                                                                                                                                                                                                                                                    |
+| `descentM`     | Optional. Total descent in metres, as above.                                                                                                                                                                                                                                                                                                                                         |
 | `effort`       | Optional. The Watch's effort rating, 1 to 10.                                                                                                                                                                                                                                                                                                                                        |
 | `steps`        | Optional. The workout steps the Watch recorded, each `{ durationS, distanceM }`.                                                                                                                                                                                                                                                                                                     |
 | `planned`      | Optional. The planned session this run was matched to: `sessionName`, `where` (`"treadmill"` or `"outdoors"`), `reps` (each `{ band: { minKph, maxKph }, kph? }`, `kph` is the speed done), `repUnit` (optional, `"mi"`: the speeds were typed in mph), `shape` (optional: bars `{ weight, effort, rest }` of the workout's outline, with `effort` 1 to 5 unlike the run's 1 to 10). |
@@ -245,7 +252,7 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   is on the device when the file's value couldn't be read. A fitness history that couldn't be read is
   built again from the plans.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
-  kept. The file only fills in a missing `effort`, `steps`, `planned` or track.
+  kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Past plans:** merged by `id`; none that can be read is deleted. When two plans share an `id` but
   differ in `plan`, `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the
   one on the device; it is the file's past plan when the `id` belongs to a current or next plan, to a
@@ -289,6 +296,8 @@ spreadsheet and holds no tracks.
 | `max_hr`            | Highest heart rate in bpm, from the track.                                          |
 | `effort`            | The effort typed in the log linked to the run, otherwise the Watch rating. 1 to 10. |
 | `session_name`      | The name of the planned session the run was matched to.                             |
+| `ascent_m`          | Metres climbed.                                                                     |
+| `descent_m`         | Metres descended.                                                                   |
 
 ## Examples
 

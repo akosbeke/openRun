@@ -542,6 +542,26 @@ describe('mergeRestore: runs', () => {
     expect(merged.summary).toMatchObject({ runsAdded: 1, runsHere: 1 });
   });
 
+  it('fills the climbing of a run here that lacks it, and keeps the climbing it has', () => {
+    const fileClimb = { ascentM: 86, descentM: 84 };
+    expect(fileRun('run-outdoor')).toMatchObject(fileClimb);
+    const storage = memoryStorage();
+    const bare = { ...fileRun('run-outdoor') };
+    delete bare.ascentM;
+    delete bare.descentM;
+    saveSummaries(storage, [{ ...bare, hasTrack: false, bests: [] }]);
+    apply(storage, merge(example, storage));
+    expect(loadRuns(storage).runs.find((r) => r.id === 'run-outdoor')).toMatchObject(fileClimb);
+
+    const own = memoryStorage();
+    saveSummaries(own, [{ ...bare, ascentM: 100, hasTrack: false, bests: [] }]);
+    apply(own, merge(example, own));
+    expect(loadRuns(own).runs.find((r) => r.id === 'run-outdoor')).toMatchObject({
+      ascentM: 100,
+      descentM: 84,
+    });
+  });
+
   it('adds the track again when its file is gone here', () => {
     const storage = memoryStorage();
     saveSummaries(storage, [{ ...fileRun('run-outdoor'), bests: [] }]);
