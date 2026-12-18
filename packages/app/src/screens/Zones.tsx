@@ -132,7 +132,7 @@ export function Zones({
           </label>
           {errorAt('typedMax')}
           <p className="setup-hint">
-            Stays on this phone. Used only to split your runs into zones.
+            Stays on this phone. Used to split your runs into zones and to measure your activities.
           </p>
         </div>
       ) : (
