@@ -43,9 +43,9 @@ export const isHard = (s: RunSession): boolean => s.quality;
 export const isLongRun = (s: RunSession): boolean => getTemplate(s.templateId).role === 'long';
 export const isRunWalk = (s: RunSession): boolean => s.templateId === 'run-walk';
 
-const STRENGTH_ORDER: readonly Adjustment[] = ['return', 'tuneUp', 'easing', 'away'];
+const STRENGTH_ORDER: readonly Adjustment[] = ['shortened', 'return', 'tuneUp', 'easing', 'away'];
 
-function slotOf(id: string): number {
+export function slotOf(id: string): number {
   const slot = Number(id.slice(id.lastIndexOf('-') + 1));
   if (!Number.isInteger(slot)) throw new InvalidRequestError('id', `Bad session id "${id}"`);
   return slot;
@@ -57,13 +57,14 @@ const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
   'RETURN',
   'TUNE_UP_BEFORE',
   'TUNE_UP_AFTER',
+  'SHORTENED',
 ]);
 
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
 
 // Earlier adjustment reasons plus this one, never the same twice
-const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => {
+export const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => {
   const earlier = why.filter((r) => ADJUSTMENT_CODES.has(r.code));
   return earlier.some((r) => sameReason(r, reason)) ? earlier : [...earlier, reason];
 };

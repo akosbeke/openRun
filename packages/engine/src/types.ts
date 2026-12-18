@@ -174,6 +174,7 @@ export interface ReasonParams {
   readonly TUNE_UP: { readonly week: number };
   readonly TUNE_UP_BEFORE: { readonly week: number };
   readonly TUNE_UP_AFTER: { readonly week: number };
+  readonly SHORTENED: { readonly week: number; readonly easy: boolean }; // easy: too short for its main set
   readonly MOVED_HARD_ADJACENT: {
     readonly week: number;
     readonly first: IsoDate;
@@ -300,7 +301,7 @@ export interface Week {
   readonly startDate: IsoDate;
   readonly phase: PhaseName;
   readonly isCutback: boolean;
-  readonly adjustment?: 'away' | 'easing' | 'tuneUp' | 'return'; // set by time-off operations; relaxes week-to-week checks
+  readonly adjustment?: 'shortened' | 'away' | 'easing' | 'tuneUp' | 'return'; // set by adjusting operations; relaxes week-to-week checks
   readonly plannedDurationS: number;
   readonly plannedDistanceM?: number;
   readonly sessions: readonly Session[]; // sorted by date, run before strength
@@ -317,6 +318,14 @@ export type Trip = {
   readonly running: 'none' | 'easy';
 };
 export type EaseWindow = { readonly start: IsoDate; readonly days: number };
+export type ShortenTarget = { readonly seconds: number } | { readonly metres: number };
+// The shortest and current length of a session; metres when the session has a distance
+export interface ShortenLimits {
+  readonly minS: number;
+  readonly currentS: number;
+  readonly minM?: number;
+  readonly currentM?: number;
+}
 export type PlanRecord =
   | { readonly kind: 'away'; readonly trip: Trip }
   | { readonly kind: 'easing'; readonly window: EaseWindow }

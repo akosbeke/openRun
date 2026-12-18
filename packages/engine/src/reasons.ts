@@ -19,6 +19,7 @@ const WEEK_SCOPED: Record<WeekScopedCode, true> = {
   TUNE_UP: true,
   TUNE_UP_BEFORE: true,
   TUNE_UP_AFTER: true,
+  SHORTENED: true,
   QUALITY_FIT_TO_WEEK: true,
   MOVED_HARD_ADJACENT: true,
   MOVED_STRENGTH_AFTER_LONG: true,

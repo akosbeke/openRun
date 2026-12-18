@@ -31,6 +31,7 @@ export {
   setZoneLimits,
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
+export { shortenLimits, shortenSession } from './shorten.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
 export { MILE_M, metresPer, stepSpeed } from './units.js';
