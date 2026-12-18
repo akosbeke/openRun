@@ -14,11 +14,11 @@ import type {
 } from '@openrun/engine';
 import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
+import { HeatSheet } from '../components/HeatSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
-import { HeatSheet } from '../components/HeatSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
 import { SessionSheet, heatOff } from '../components/SessionSheet';

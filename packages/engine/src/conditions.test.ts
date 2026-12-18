@@ -621,7 +621,7 @@ describe('atAltitude above 2500 m', () => {
     }
     expect(after.why).toContainEqual({
       code: 'ALTITUDE',
-      params: expect.objectContaining({ metres: 2800, pct: 10.8, paces: false }),
+      params: { metres: 2800, pct: 10.8, paces: false, reps: false },
     });
   });
 });

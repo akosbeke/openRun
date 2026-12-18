@@ -10,14 +10,14 @@ import { Row } from './ui/Row';
 type Option = { icon: IconName; title: string; sub: string; onSelect?: () => void };
 
 // Why Hot day is off for a run; a run that is already hot keeps it on, so the runner can clear it
-export const heatOff = (plan: Plan, run: RunSession, today: IsoDate): string | undefined =>
-  logFor(plan, run.id) !== undefined
-    ? 'Already logged'
-    : run.date < today
-      ? 'In the past'
-      : !paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined
-        ? 'No pace targets to ease'
-        : undefined;
+export function heatOff(plan: Plan, run: RunSession, today: IsoDate): string | undefined {
+  if (logFor(plan, run.id) !== undefined) return 'Already logged';
+  if (run.date < today) return 'In the past';
+  if (!paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined) {
+    return 'No pace targets to ease';
+  }
+  return undefined;
+}
 
 export const SessionSheet: FC<{
   plan: Plan;

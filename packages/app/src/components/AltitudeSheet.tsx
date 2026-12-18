@@ -24,6 +24,15 @@ const grouped = (n: number) => n.toLocaleString('en-US');
 const floorFt = (m: number) => Math.ceil((m - 0.5) * FEET_PER_METRE);
 const ceilingFt = (m: number) => Math.ceil((m + 0.5) * FEET_PER_METRE) - 1;
 
+// Why the engine turned the start date down: before today, or outside the plan
+function startMessage(plan: Plan, start: IsoDate, today: IsoDate): string {
+  const first = plan.weeks[0]?.startDate;
+  if (start < today) return 'Pick a start date from today on.';
+  if (first !== undefined && start < first)
+    return `Your plan starts on ${formatDate(first, 'short')}.`;
+  return 'Your plan ends before that date.';
+}
+
 export const AltitudeSheet: FC<{
   plan: Plan;
   today: IsoDate;
@@ -58,19 +67,12 @@ export const AltitudeSheet: FC<{
       propose(proposal, `At ${grouped(elevation)} ${symbol} ${formatDateRange(start, end)}`);
       onClose();
     } catch (e) {
-      const first = plan.weeks[0]?.startDate;
-      const startMessage =
-        start < today
-          ? 'Pick a start date from today on.'
-          : first !== undefined && start < first
-            ? `Your plan starts on ${formatDate(first, 'short')}.`
-            : 'Your plan ends before that date.';
       setError(
         // The engine's message names metres; the runner typed their own unit
         engineErrorMessage(e, {
           'stay.window.days': `A stay can be up to ${ALTITUDE_MAX_DAYS} days.`,
           'stay.metres': range,
-          'stay.window.start': startMessage,
+          'stay.window.start': startMessage(plan, start, today),
         }),
       );
     }

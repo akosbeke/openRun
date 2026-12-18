@@ -136,14 +136,13 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
     repetition !== undefined &&
     Math.abs((pace.fast + pace.slow) / 2 - repetition) < 0.5;
   const reps = stepsOf(base).some(isRep);
-  const reasons: Reason[] = [
-    ...(heat && hot
-      ? [{ code: 'HOT_DAY' as const, params: { celsius: heat.celsius, ...hot } }]
-      : []),
-    ...(altitude && high
-      ? [{ code: 'ALTITUDE' as const, params: { metres: altitude.metres, ...high, reps } }]
-      : []),
-  ];
+  const reasons: Reason[] = [];
+  if (heat && hot) reasons.push({ code: 'HOT_DAY', params: { celsius: heat.celsius, ...hot } });
+  if (altitude && high) {
+    // Without pace targets no rep keeps its speed
+    const params = { metres: altitude.metres, ...high, reps: high.paces && reps };
+    reasons.push({ code: 'ALTITUDE', params });
+  }
   const heatFactor = 1 + (hot?.pct ?? 0) / 100;
   const altitudeFactor = 1 + (high?.pct ?? 0) / 100;
 
