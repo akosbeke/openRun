@@ -126,9 +126,9 @@ const isIn = (field: string, key: string) =>
   field === key || field.startsWith(`${key}[`) || field.startsWith(`${key}.`);
 
 // The record with as much of the watch's data as the engine accepts: a record rejected for its
-// track is kept without it, one rejected for its steps or snapshot without both. undefined, with
-// a warning, when the core (id, times, distance) fails. The source keeps the app's label, never
-// the Apple source name, which is the device's name.
+// track is kept without it, one rejected for its steps or snapshot without both, one rejected
+// for its climbing without that. undefined, with a warning, when the core (id, times, distance)
+// fails. The source keeps the app's label, never the Apple source name, which is the device's name.
 export function recordOf(
   run: NativeFoundRun | NativeHistoryRun,
   date: IsoDate,
@@ -154,11 +154,15 @@ export function recordOf(
     ...('steps' in run && run.steps.length > 0 && { steps: run.steps }),
     ...(planned !== undefined && { planned }),
   };
+  let climb = {
+    ...(run.ascentM !== undefined && { ascentM: run.ascentM }),
+    ...(run.descentM !== undefined && { descentM: run.descentM }),
+  };
   let track = run.track;
-  // At most one retry each for the track and for the steps
-  for (let tries = 0; tries < 3; tries++) {
+  // At most one retry each for the track, the steps and the climbing
+  for (let tries = 0; tries < 4; tries++) {
     try {
-      return checkRunRecord({ ...core, ...extras, track });
+      return checkRunRecord({ ...core, ...extras, ...climb, track });
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       if (isIn(e.field, 'run.track')) {
@@ -167,6 +171,9 @@ export function recordOf(
       } else if (isIn(e.field, 'run.steps') || isIn(e.field, 'run.planned')) {
         console.warn(`Keeping the run ${run.workoutId} without its steps: ${e.message}`);
         extras = {};
+      } else if (isIn(e.field, 'run.ascentM') || isIn(e.field, 'run.descentM')) {
+        console.warn(`Keeping the run ${run.workoutId} without its climbing: ${e.message}`);
+        climb = {};
       } else {
         console.warn(`Keeping no record of the run ${run.workoutId}: ${e.message}`);
         return undefined;

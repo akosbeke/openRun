@@ -1,3 +1,4 @@
+import HealthKit
 import XCTest
 @testable import OpenrunCapacitorWatch
 
@@ -12,6 +13,29 @@ private func pause(from start: Double, for seconds: Double) -> Pause {
 }
 
 final class RunMappingTests: XCTestCase {
+    func testReadsAscentAndDescentInMetres() {
+        let meta: [String: Any] = [
+            HKMetadataKeyElevationAscended: HKQuantity(unit: .meter(), doubleValue: 120),
+            HKMetadataKeyElevationDescended: HKQuantity(unit: .foot(), doubleValue: 100),
+        ]
+        let read = climb(meta)
+        XCTAssertEqual(read.ascentM, 120)
+        XCTAssertEqual(read.descentM!, 30.48, accuracy: 0.0001)
+    }
+
+    func testReadsNoClimbWhenHealthHasNone() {
+        XCTAssertEqual(climb(nil), Climb(ascentM: nil, descentM: nil))
+        XCTAssertEqual(climb([:]), Climb(ascentM: nil, descentM: nil))
+    }
+
+    func testIgnoresAClimbThatIsNotALength() {
+        let meta: [String: Any] = [
+            HKMetadataKeyElevationAscended: HKQuantity(unit: .second(), doubleValue: 5),
+            HKMetadataKeyElevationDescended: 40.0,
+        ]
+        XCTAssertEqual(climb(meta), Climb(ascentM: nil, descentM: nil))
+    }
+
     func testOrdersStepsByNumericKeyPath() throws {
         let steps = [
             step("2.0.0", from: 400, for: 60, distance: 5),

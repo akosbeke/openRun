@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 
 struct StepSample {
     let keyPath: String
@@ -15,6 +16,21 @@ struct Pause {
 struct RecordedStep: Equatable {
     let durationS: Double
     let distanceM: Double
+}
+
+struct Climb: Equatable {
+    let ascentM: Double?
+    let descentM: Double?
+}
+
+// Total climbing from the workout's metadata, in metres; a value that is not a length is ignored.
+// Range checks are the engine's.
+func climb(_ metadata: [String: Any]?) -> Climb {
+    func metres(_ key: String) -> Double? {
+        guard let quantity = metadata?[key] as? HKQuantity, quantity.is(compatibleWith: .meter()) else { return nil }
+        return quantity.doubleValue(for: .meter())
+    }
+    return Climb(ascentM: metres(HKMetadataKeyElevationAscended), descentM: metres(HKMetadataKeyElevationDescended))
 }
 
 enum RunMappingError: Error {

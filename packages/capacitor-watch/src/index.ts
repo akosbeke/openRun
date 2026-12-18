@@ -46,6 +46,9 @@ export interface NativeFoundRun {
   effort?: number;
   track: NativeTrackPoint[];
   source: NativeRunSource;
+  // metres, when Health has them
+  ascentM?: number;
+  descentM?: number;
 }
 export type NativeHistoryRun = Omit<NativeFoundRun, 'planId' | 'steps'>;
 export interface RunImportStatus {
