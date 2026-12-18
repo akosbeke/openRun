@@ -12,7 +12,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, strengthChecklist } from '@openrun/engine';
+import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
@@ -20,6 +20,8 @@ import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
+import { SessionSheet } from '../components/SessionSheet';
+import { ShortenSheet } from '../components/ShortenSheet';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
@@ -106,6 +108,10 @@ const canMove = (session: RunSession | StrengthSession, { plan, today, until }: 
   logFor(plan, session.id) === undefined &&
   moveDays(plan, session, today, until).length > 0;
 
+const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>
+  canMove(session, move) ||
+  (session.kind === 'run' && shortenLimits(move.plan, session.id, move.today) !== undefined);
+
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({
   session,
@@ -116,7 +122,8 @@ function Page({
   ...move
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
   const { plan, date, today, until, propose, go } = move;
-  const [moving, setMoving] = useState(false);
+  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten'>();
+  const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
   return (
     <div className="workout-page">
@@ -135,8 +142,8 @@ function Page({
           action={
             !readOnly &&
             movable &&
-            canMove(movable, move) && (
-              <IconButton icon="more" label="More" onClick={() => setMoving(true)} />
+            canChange(movable, move) && (
+              <IconButton icon="more" label="More" onClick={() => setSheet('session')} />
             )
           }
         />
@@ -147,7 +154,18 @@ function Page({
         {notices}
         {children}
       </div>
-      {moving && movable && (
+      {sheet === 'session' && movable && (
+        <SessionSheet
+          plan={plan}
+          session={movable}
+          today={today}
+          {...(until !== undefined && { until })}
+          onMove={() => setSheet('move')}
+          onShorten={() => setSheet('shorten')}
+          onClose={close}
+        />
+      )}
+      {sheet === 'move' && movable && (
         <MoveSheet
           plan={plan}
           session={movable}
@@ -155,7 +173,16 @@ function Page({
           {...(until !== undefined && { until })}
           propose={propose}
           onMoved={(id) => go({ name: 'workout', id }, date, { replace: true })}
-          onClose={() => setMoving(false)}
+          onClose={close}
+        />
+      )}
+      {sheet === 'shorten' && session.kind === 'run' && (
+        <ShortenSheet
+          plan={plan}
+          session={session}
+          today={today}
+          propose={propose}
+          onClose={close}
         />
       )}
     </div>

@@ -1,7 +1,22 @@
+import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries, weekDays } from './helpers';
 import { expect, test } from './test';
 
 const MAX_ROWS = 14;
+
+// More, then Move to another day; false when the workout has no More or its week no free day
+async function openMove(page: Page): Promise<boolean> {
+  const more = page.getByRole('button', { name: 'More' });
+  if (!(await more.isVisible())) return false;
+  await more.click();
+  const move = page.getByRole('button', { name: /^Move to another day/ });
+  if (await move.isDisabled()) {
+    await page.keyboard.press('Escape');
+    return false;
+  }
+  await move.click();
+  return true;
+}
 
 test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
@@ -23,15 +38,11 @@ test.describe('adjusting a plan', () => {
     let originalDay = '';
     for (const { href, weekday } of found.slice(0, MAX_ROWS)) {
       await page.goto(`/${href}`);
-      const move = page.getByRole('button', { name: 'More' });
-      if (!(await move.isVisible())) continue;
-      await move.click();
-      if ((await options.count()) > 0) {
+      if (await openMove(page)) {
         original = href;
         originalDay = weekday;
         break;
       }
-      await page.keyboard.press('Escape');
     }
     if (original === '') throw new Error('No session in the first rows has a day to move to');
     const originalId = original.split('?')[0];

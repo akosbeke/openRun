@@ -35,6 +35,7 @@ async function openWeek6Run(page: Page) {
 // From a workout, to the first day its session can move to
 async function proposeMove(page: Page) {
   await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^Move to another day/ }).click();
   await page
     .getByRole('dialog', { name: 'Move to another day' })
     .getByRole('listitem')

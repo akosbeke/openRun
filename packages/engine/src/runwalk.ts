@@ -40,6 +40,17 @@ function step(kind: 'run' | 'walk', seconds: number, profile: Profile): Step {
   };
 }
 
+const goalSeconds = (s: Step): number => (s.goal.type === 'time' ? s.goal.seconds : 0);
+
+export const runWalkDurationS = (
+  session: Pick<RunSession, 'warmup' | 'blocks' | 'cooldown'>,
+): number =>
+  [session.warmup, session.cooldown].reduce((sum, s) => sum + (s ? goalSeconds(s) : 0), 0) +
+  session.blocks.reduce(
+    (sum, b) => sum + b.repeat * b.steps.reduce((t, s) => t + goalSeconds(s), 0),
+    0,
+  );
+
 export function runWalkSession(input: {
   weekIndex: number;
   date: IsoDate;
@@ -76,12 +87,6 @@ export function runWalkSession(input: {
 
   const warmup = step('walk', RUN_WALK_BOOKEND_S, profile);
   const cooldown = step('walk', RUN_WALK_BOOKEND_S, profile);
-  const seconds = (s: Step): number => (s.goal.type === 'time' ? s.goal.seconds : 0);
-  const estimatedDurationS =
-    seconds(warmup) +
-    seconds(cooldown) +
-    blocks.reduce((sum, b) => sum + b.repeat * b.steps.reduce((t, s) => t + seconds(s), 0), 0);
-
   const template = getTemplate('run-walk');
   return {
     kind: 'run',
@@ -93,7 +98,7 @@ export function runWalkSession(input: {
     quality: false,
     effort: RUN_EFFORT,
     why: [{ code: 'RUN_WALK_WEEK', params: { row: weekIndex + 1 } }],
-    estimatedDurationS,
+    estimatedDurationS: runWalkDurationS({ warmup, blocks, cooldown }),
     warmup,
     blocks,
     cooldown,

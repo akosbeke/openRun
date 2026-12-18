@@ -24,6 +24,7 @@ import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
 
 const ADJUSTMENT_NOTES = {
+  shortened: 'Shortened',
   away: 'Away',
   easing: 'Easing off',
   tuneUp: 'Tune-up race',

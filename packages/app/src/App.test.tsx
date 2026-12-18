@@ -104,6 +104,12 @@ type StoredChain = {
   history: unknown[];
   next?: { id: string; plan: Plan };
 };
+// More, then the Move row of the session sheet
+const openMove = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Move to another day/ }));
+};
+
 const storedChain = () => JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain;
 
 // The benchmark race is on Sunday 24 January 2027
@@ -1049,7 +1055,7 @@ describe('App', () => {
       'another workout',
       '#/workout/2026-12-26-run-1?date=2026-12-11',
       '#/workout/2026-12-12-run-1?date=2026-12-11',
-      ['More', /^Friday/],
+      ['More', /^Move to another day/, /^Friday/],
     ],
   ])('a notification that opens %s closes the change preview', async (_, from, to, presses) => {
     storeFixture('benchmark');
@@ -2126,7 +2132,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await openMove();
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(within(preview).getByText('Move Split tempo to Friday')).toBeTruthy();
@@ -2151,6 +2157,7 @@ describe('App', () => {
 
     more.blur();
     fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: /^Move to another day/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -2166,7 +2173,7 @@ describe('App', () => {
     );
     if (!row) throw new Error('expected the session on Plan');
     fireEvent.click(row);
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await openMove();
     const { length } = window.history;
     fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
@@ -2186,7 +2193,7 @@ describe('App', () => {
     saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await openMove();
     const sheet = screen.getByRole('dialog', { name: 'Move to another day' });
     const offered = within(sheet)
       .getAllByRole('listitem')
@@ -2218,7 +2225,7 @@ describe('App', () => {
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
     const moveTo = async (day: RegExp) => {
-      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+      await openMove();
       fireEvent.click(screen.getByRole('button', { name: day }));
       const preview = screen.getByRole('dialog', { name: 'Proposed change' });
       fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -2239,7 +2246,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await openMove();
     act(() => writeErrorListeners.forEach((listener) => listener()));
     expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
 
@@ -2277,7 +2284,7 @@ describe('App', () => {
     window.location.hash = `#/workout/${id}?date=2026-12-11`;
     render(<App />);
     const heading = (await screen.findByRole('heading', { level: 1 })).textContent;
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    await openMove();
     fireEvent.click(screen.getByRole('button', { name: day }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -2334,7 +2341,7 @@ describe('App when a notification opens another page of the same kind', () => {
     storeFixture('benchmark');
     window.location.hash = '#/workout/2026-12-12-run-1?date=2026-12-11';
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await openMove();
     act(() => goToHash('#/workout/2026-12-26-run-1?date=2026-12-11'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

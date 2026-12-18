@@ -31,7 +31,7 @@ product and its own look. No points, no shop, no marketing.
 | Plan engine | Daniels VDOT pace zones, phases (base/build/peak/taper), 3:1 build/cutback, quality sessions alternating 2/1 per week, a time trial in a cutback week to recalibrate, easy pace as a ceiling only, ±10 s windows on hard steps, a session library with purposes | Pure, unit-tested, shared by phone and server. Benchmark: `docs/BENCHMARK_PLAN.md` |
 | Workout types | Easy, recovery, long, long with fast finish, tempo, threshold, intervals, hills, strides, fartlek, race, time trial | |
 | Workout detail | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h or mph)** toggle; "why this session"; private notes | The treadmill toggle is a nice touch |
-| Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses) | Runna's "add route", music button and phone "Start workout" are left out for now |
+| Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses), **Shorten** (a shorter version of the same session when time is short, as a proposal) | Runna's "add route", music button and phone "Start workout" are left out for now |
 | Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
 | Adapt | B-race, holiday, "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
 | Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |

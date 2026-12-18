@@ -1,0 +1,279 @@
+import {
+  adjustmentReasons,
+  easyTemplateFor,
+  isRunWalk,
+  rebuiltWeek,
+  slotOf,
+  withoutPaceTargets,
+} from './adjust.js';
+import { InvalidRequestError } from './errors.js';
+import { getTemplate, sessionPurpose } from './library.js';
+import type { Template } from './library.js';
+import { logFor } from './log.js';
+import { checkedInput, checkedProposal, isoDate } from './operations.js';
+import { unitOn } from './records.js';
+import { runWalkDurationS } from './runwalk.js';
+import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
+import type { SessionInput } from './steps.js';
+import { GOAL_ROUNDING, MIN_EASY_RUN_S } from './tables.js';
+import type {
+  IsoDate,
+  Plan,
+  Proposal,
+  Reason,
+  RunSession,
+  ShortenLimits,
+  ShortenTarget,
+  Week,
+} from './types.js';
+import { object } from './validate.js';
+
+const PROGRESS_STEP = 0.05;
+
+// The run and its week, or why the session can't be shortened
+function shortenable(
+  plan: Plan,
+  sessionId: string,
+  today: IsoDate,
+): { readonly week: Week; readonly run: RunSession } | string {
+  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
+  const session = week?.sessions.find((s) => s.id === sessionId);
+  if (!week || !session) return 'is not a session of the plan';
+  if (session.kind !== 'run') return 'only a run can be shortened';
+  if (session.templateId === 'time-trial-5k') return 'a time trial cannot be shortened';
+  if (session.date < today) return 'is in the past';
+  if (logFor(plan, sessionId)) return 'a logged session cannot be shortened';
+  return { week, run: session };
+}
+
+const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+// The shortest run a shortening may give: the level's minimum, and on a plan by distance the
+// shortest easy run of whole goal steps that is at least that long
+function minimum(plan: Plan, week: Week): { readonly s: number; readonly m?: number } {
+  const minS = MIN_EASY_RUN_S[plan.request.runner.level];
+  const { profile } = plan;
+  if (!profile.paces) return { s: minS };
+  const pace = easyPaceS(profile);
+  const metres = (minS / pace) * 1000;
+  if (profile.planBy === 'time') return { s: minS, m: Math.round(metres) };
+  const step = GOAL_ROUNDING.distanceM[unitOn(plan, week.startDate)];
+  const m = Math.ceil(metres / step) * step;
+  return { s: Math.round((m / 1000) * pace), m };
+}
+
+// The target in its own measure, and as seconds of easy running to size a run by
+interface Goal {
+  readonly limit: number;
+  readonly current: number;
+  readonly min: number;
+  readonly minText: string;
+  readonly sizeS: number;
+  readonly measure: (run: RunSession) => number;
+}
+
+const distanceOf = (run: RunSession): number => {
+  if (run.estimatedDistanceM === undefined) throw new Error(`run ${run.id} has no distance`);
+  return run.estimatedDistanceM;
+};
+
+function goalOf(plan: Plan, week: Week, run: RunSession, target: ShortenTarget): Goal {
+  const t = object(target, 'target');
+  const least = minimum(plan, week);
+  if ('seconds' in t && !('metres' in t)) {
+    if (!positive(t.seconds)) throw new InvalidRequestError('target', 'must be a positive number');
+    const min = least.s;
+    return {
+      limit: t.seconds,
+      current: run.estimatedDurationS,
+      min,
+      minText: `${Math.ceil(min / 60)} minutes`,
+      sizeS: t.seconds,
+      measure: (r) => r.estimatedDurationS,
+    };
+  }
+  if ('metres' in t && !('seconds' in t)) {
+    if (!positive(t.metres)) throw new InvalidRequestError('target', 'must be a positive number');
+    if (run.estimatedDistanceM === undefined) {
+      throw new InvalidRequestError('target', 'this session has no distance');
+    }
+    const min = least.m;
+    if (min === undefined) throw new Error(`run ${run.id} has a distance but the plan no paces`);
+    return {
+      // Estimates are whole metres, while a distance in miles is not
+      limit: Math.round(t.metres),
+      current: run.estimatedDistanceM,
+      min,
+      minText: `${Math.ceil(min)} metres`,
+      sizeS: (t.metres / 1000) * easyPaceS(plan.profile),
+      measure: distanceOf,
+    };
+  }
+  throw new InvalidRequestError('target', 'must give either seconds or metres');
+}
+
+// The run/walk session with the main block cut to `repeat` repeats
+const withRepeats = (run: RunSession, repeat: number): RunSession => {
+  const [main, ...rest] = run.blocks;
+  if (!main) throw new Error(`run/walk session ${run.id} has no blocks`);
+  const cut = { ...run, blocks: [{ ...main, repeat }, ...rest] };
+  return { ...cut, estimatedDurationS: runWalkDurationS(cut) };
+};
+
+const runWalkMinS = (run: RunSession): number => withRepeats(run, 1).estimatedDurationS;
+
+// The most repeats that fit the target, or undefined when even one doesn't
+function runWalkShortened(
+  run: RunSession,
+  targetS: number,
+  reason: Reason,
+): RunSession | undefined {
+  for (let repeat = (run.blocks[0]?.repeat ?? 1) - 1; repeat >= 1; repeat--) {
+    const candidate = withRepeats(run, repeat);
+    if (candidate.estimatedDurationS <= targetS) {
+      return { ...candidate, why: [...run.why, reason] };
+    }
+  }
+  return undefined;
+}
+
+const hasPace = (run: RunSession): boolean =>
+  [run.warmup, ...run.blocks.flatMap((b) => b.steps), run.cooldown].some(
+    (step) => step?.target.pace !== undefined || step?.target.paceCeiling !== undefined,
+  );
+
+// The run with more and more cut from its warm-up and cool-down, while that shortens it
+function* edgesCut(input: SessionInput): Generator<RunSession> {
+  let lastS = Infinity;
+  for (let cut = 0; ; cut++) {
+    const candidate = buildRunSession({ ...input, edgeCutSteps: cut });
+    if (candidate.estimatedDurationS >= lastS) return;
+    lastS = candidate.estimatedDurationS;
+    yield candidate;
+  }
+}
+
+// The first version of the template that fits the goal, or undefined when none does: the main set
+// at the highest progress and size, with the warm-up and then the cool-down cut only as needed
+function fitted(
+  plan: Plan,
+  week: Week,
+  run: RunSession,
+  template: Template,
+  goal: Goal,
+  reason: Reason,
+  keeps: (candidate: RunSession) => boolean = () => true,
+): RunSession | undefined {
+  const unit = unitOn(plan, week.startDate);
+  const halfStepS = easyStepS(plan.profile, unit) / 2;
+  const sizes = sizedByTarget(template) ? Math.ceil(goal.sizeS / halfStepS) : 1;
+  for (let step = Math.round(1 / PROGRESS_STEP); step >= 0; step--) {
+    for (let size = 0; size < sizes; size++) {
+      const input: SessionInput = {
+        template,
+        date: run.date,
+        slot: slotOf(run.id),
+        targetS: goal.sizeS - size * halfStepS,
+        progress: step * PROGRESS_STEP,
+        isCutback: week.isCutback,
+        profile: plan.profile,
+        why: [sessionPurpose(template, unit), ...adjustmentReasons(run.why, reason)],
+        unit,
+      };
+      try {
+        for (const candidate of edgesCut(input)) {
+          if (!keeps(candidate)) break;
+          if (goal.measure(candidate) <= goal.limit) return candidate;
+        }
+      } catch (e) {
+        // The template can't take this length at this progress, e.g. strides that no longer fit
+        if (e instanceof InvalidRequestError) break;
+        throw e;
+      }
+    }
+  }
+  return undefined;
+}
+
+export function shortenSession(
+  plan: Plan,
+  sessionId: string,
+  target: ShortenTarget,
+  today: IsoDate,
+): Proposal {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today);
+  if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
+  const { week, run } = found;
+  const goal = goalOf(plan, week, run, target);
+  if (goal.limit >= goal.current) {
+    throw new InvalidRequestError('target', 'must be shorter than the session');
+  }
+  const runWalk = isRunWalk(run);
+  if (!runWalk && goal.limit < goal.min) {
+    throw new InvalidRequestError('target', `must be at least ${goal.minText}`);
+  }
+
+  // One SHORTENED reason per run; a run that lost its main set keeps saying so
+  const earlier = run.why.find((r) => r.code === 'SHORTENED');
+  const unshortened = { ...run, why: run.why.filter((r) => r.code !== 'SHORTENED') };
+  const shortened = (easy: boolean): Reason => ({
+    code: 'SHORTENED',
+    params: { week: week.index, easy: easy || earlier?.params.easy === true },
+  });
+  let short: RunSession;
+  if (runWalk) {
+    const cut = runWalkShortened(unshortened, goal.limit, shortened(false));
+    if (!cut) {
+      throw new InvalidRequestError(
+        'target',
+        'is shorter than the shortest version of this run/walk',
+      );
+    }
+    short = cut;
+  } else {
+    // The main set never grows, within the rounding of the estimates
+    const mainS = mainSetS(run, plan.profile) + 1;
+    const built =
+      fitted(
+        plan,
+        week,
+        unshortened,
+        getTemplate(run.templateId),
+        goal,
+        shortened(false),
+        (c) => mainSetS(c, plan.profile) <= mainS,
+      ) ?? fitted(plan, week, unshortened, easyTemplateFor(plan, run), goal, shortened(true));
+    if (!built) throw new Error(`no easy run fits the target of ${run.id}`);
+    const moved = run.movedFrom === undefined ? built : { ...built, movedFrom: run.movedFrom };
+    short = hasPace(run) ? moved : withoutPaceTargets(moved);
+  }
+
+  const sessions = week.sessions.map((s) => (s.id === sessionId ? short : s));
+  const proposed: Plan = {
+    ...plan,
+    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
+  };
+  return checkedProposal(plan, proposed);
+}
+
+export function shortenLimits(
+  plan: Plan,
+  sessionId: string,
+  today: IsoDate,
+): ShortenLimits | undefined {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today);
+  if (typeof found === 'string') return undefined;
+  const { week, run } = found;
+  const currentS = run.estimatedDurationS;
+  const least = minimum(plan, week);
+  const minS = isRunWalk(run) ? runWalkMinS(run) : least.s;
+  if (minS >= currentS) return undefined;
+  const currentM = run.estimatedDistanceM;
+  return currentM === undefined || least.m === undefined
+    ? { minS, currentS }
+    : { minS, currentS, minM: least.m, currentM };
+}

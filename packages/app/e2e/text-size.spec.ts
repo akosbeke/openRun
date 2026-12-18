@@ -263,6 +263,15 @@ for (const unit of ['km', 'mi'] as const)
       await page.getByRole('button', { name: 'More' }).click();
       await expect(sheet).toBeVisible();
       await expectFits(page);
+      await sheet.getByRole('button', { name: /^Shorten/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Shorten' })).toBeVisible();
+      await expectFits(page);
+
+      await open(page, workout(hard));
+      await page.getByRole('button', { name: 'More' }).click();
+      await sheet.getByRole('button', { name: /^Move to another day/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Move to another day' })).toBeVisible();
+      await expectFits(page);
       await sheet.getByRole('listitem').locator('button:enabled').first().click();
       await expect(page.getByRole('button', { name: 'Apply' })).toBeVisible();
       await expectFits(page);

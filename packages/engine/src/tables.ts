@@ -425,6 +425,14 @@ export const WARMUP = {
   } satisfies Record<DistanceUnit, object>,
   time: { baseS: 600, perChunkS: 300, chunkS: 1200, maxS: 1200, roundS: 60, cooldownS: 600 },
 } as const;
+// The shortest warm-up and cool-down a shortened quality session keeps
+export const EDGE_FLOOR = {
+  distance: {
+    km: { warmupM: 1500, cooldownM: 500 },
+    mi: { warmupM: MILE_M, cooldownM: MILE_M / 2 },
+  } satisfies Record<DistanceUnit, object>,
+  time: { warmupS: 600, cooldownS: 300 },
+} as const;
 
 // ≈ Beginner run/walk progression, one row per week. tailRunS is one more run after the repeats.
 export const RUN_WALK_TABLE: readonly {

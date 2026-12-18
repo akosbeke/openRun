@@ -65,7 +65,7 @@ export const RULES = [
 ] as const;
 export type Rule = (typeof RULES)[number];
 
-const ADJUSTMENTS: readonly Adjustment[] = ['away', 'easing', 'tuneUp', 'return'];
+const ADJUSTMENTS: readonly Adjustment[] = ['shortened', 'away', 'easing', 'tuneUp', 'return'];
 const SHARE_EXEMPT_PHASES: readonly PhaseName[] = ['runWalk', 'leadIn', 'recovery'];
 export const PLAN_WIDE = -1;
 
