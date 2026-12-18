@@ -20,6 +20,7 @@ import type {
   FitnessEntry,
   HrSetting,
   IsoDate,
+  LoadHr,
   Plan,
   Proposal,
   RaceResult,
@@ -293,8 +294,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const today = useToday();
   const splashOver = useSplashOver();
   const healthBirthDate = useHealthBirthDate(
-    route.name === 'run' || route.name === 'zones' || route.name === 'settings',
+    route.name === 'today' ||
+      route.name === 'run' ||
+      route.name === 'zones' ||
+      route.name === 'settings',
   );
+  const maxHr = resolveZones(hrSetting, healthBirthDate, today)?.maxHr;
+  const loadHr: LoadHr = {
+    ...(maxHr !== undefined && { maxHr }),
+    ...(hrSetting.restHr !== undefined && { restHr: hrSetting.restHr }),
+  };
   const [unit, setUnit] = useState<DistanceUnit>(initial.unit ?? 'km');
   // True until the runner picks a unit or makes the first plan; the region may still set it
   const unitUndecided = useRef(initial.unit === undefined);
@@ -823,6 +832,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             go={go}
             runs={runs}
             activities={activities}
+            hr={loadHr}
             pendingIds={pendingIds}
             pendingTreadmill={pendingTreadmill}
             indoor={indoor}

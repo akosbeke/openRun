@@ -150,6 +150,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-11T12:00:00'));
   localStorage.clear();
   window.location.hash = '';
+  runImport.birthDate.mockResolvedValue({});
   runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   runImport.confirmDeleted.mockResolvedValue(undefined);
   runImport.historyCount.mockResolvedValue({ total: 0, before: '2026-11-11T12:00:00.000Z' });

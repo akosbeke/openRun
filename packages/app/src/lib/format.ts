@@ -145,6 +145,15 @@ const ACTIVITY_NAMES: Record<ActivityType, string> = {
 
 export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
 
+// A time in whole hours and minutes: "3 h", "2 h 30 min", "50 min"
+export function formatHoursMinutes(seconds: number): string {
+  const totalMinutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes} min`;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+}
+
 // How much of it there was: its distance, or its time without one
 export const activitySize = (
   { distanceM, durationS }: Pick<ActivityRecord, 'distanceM' | 'durationS'>,

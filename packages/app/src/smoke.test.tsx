@@ -56,6 +56,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
           today={date}
           runs={[]}
           activities={[]}
+          hr={{}}
           pendingIds={[]}
           pendingTreadmill={[]}
           indoor={[]}
