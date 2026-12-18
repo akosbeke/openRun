@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
-import type { Plan, RunRecord } from '@openrun/engine';
+import type { NativeActivity } from '@openrun/capacitor-watch';
+import type { ActivityRecord, Plan, RunRecord } from '@openrun/engine';
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
+import { ACTIVITIES_KEY } from '../activityStore';
 import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
+import { activityRecordsOf } from './activityImport';
 import { applyDeletions } from './deletions';
 import {
   clearImportFailure,
@@ -38,6 +41,12 @@ type Options = {
   saveRuns: (records: readonly RunRecord[]) => Promise<boolean>;
   // Saves the plan and deletes the records; reports whether both were kept.
   removeRuns: (ids: readonly string[], plan: Plan) => Promise<boolean>;
+  // The ids of the stored activity records
+  activityIds: ReadonlySet<string>;
+  // Reports whether all the records were kept
+  saveActivities: (records: ActivityRecord[]) => boolean;
+  // Reports whether the records were removed
+  removeActivities: (ids: string[]) => boolean;
   // Runs once the passes of a trigger have ended, before the background time is released; not
   // after a pass the locked phone stopped
   onPassEnd?: () => void;
@@ -67,6 +76,9 @@ export function useRunImport({
   runIds,
   saveRuns,
   removeRuns,
+  activityIds,
+  saveActivities,
+  removeActivities,
   onPassEnd,
 }: Options): {
   treadmill: ImportState['treadmill'];
@@ -94,6 +106,12 @@ export function useRunImport({
   saveRunsRef.current = saveRuns;
   const removeRunsRef = useRef(removeRuns);
   removeRunsRef.current = removeRuns;
+  const activityIdsRef = useRef(activityIds);
+  activityIdsRef.current = activityIds;
+  const saveActivitiesRef = useRef(saveActivities);
+  saveActivitiesRef.current = saveActivities;
+  const removeActivitiesRef = useRef(removeActivities);
+  removeActivitiesRef.current = removeActivities;
   const onPassEndRef = useRef(onPassEnd);
   onPassEndRef.current = onPassEnd;
   const recordOnlyRef = useRef(recordOnly);
@@ -120,6 +138,13 @@ export function useRunImport({
     const { workoutIds, anchor } = await RunImport.deletedRuns();
     const latest = current.current.plan;
     if (latest === undefined) return;
+    const goneActivities = workoutIds.filter((id) => activityIdsRef.current.has(id));
+    if (goneActivities.length > 0) {
+      if (!removeActivitiesRef.current(goneActivities)) {
+        throw new Error('The activities deleted from Health were not removed');
+      }
+      await flushStorage([ACTIVITIES_KEY]);
+    }
     const { plan: unlinked, removed } = applyDeletions(
       latest,
       [...runIdsRef.current, ...recorded.current],
@@ -134,6 +159,32 @@ export function useRunImport({
       await flushStorage([RUN_SUMMARIES_KEY, PLAN_KEY]);
     }
     await RunImport.confirmDeleted({ anchor });
+  }, []);
+
+  // Saves the activities Health found; returns the ids to acknowledge. A failure is logged and
+  // reported, and does not hold back the runs: the activities are read again on a later pass.
+  const saveActivityPass = useCallback(async (): Promise<{
+    handled: string[];
+    failed: boolean;
+  }> => {
+    let activities: NativeActivity[];
+    try {
+      ({ activities } = await RunImport.foundActivities());
+    } catch (e) {
+      if (isLockedError(e)) throw e;
+      console.error('Could not read the activities', e);
+      return { handled: [], failed: true };
+    }
+    const fresh = activityRecordsOf(activities).filter((a) => !activityIdsRef.current.has(a.id));
+    // Acknowledged with the rest: one that cannot be recorded would only come back
+    const handled = activities.map((a) => a.workoutId);
+    if (fresh.length === 0) return { handled, failed: false };
+    if (!saveActivitiesRef.current(fresh)) {
+      console.error('The activities were not saved');
+      return { handled: [], failed: true };
+    }
+    await flushStorage([ACTIVITIES_KEY]);
+    return { handled, failed: false };
   }, []);
 
   // Saves before it acknowledges, so a run is only marked handled once its log is kept.
@@ -204,14 +255,17 @@ export function useRunImport({
         console.error('Could not post a run notification', e),
       );
     }
-    await RunImport.markHandled({ workoutIds: result.handledWorkoutIds });
+    const activities = await saveActivityPass();
+    await RunImport.markHandled({
+      workoutIds: [...result.handledWorkoutIds, ...activities.handled],
+    });
     for (const id of result.handledWorkoutIds) unacked.current.delete(id);
     // Only after the ack: a run that comes back must still find its sent workout, or the next
     // pass would report a logged run as one it could not log
     forgetSent(readWriteStorage, result.handledPlanIds);
     await followDeletions();
-    return result.waiting || result.failed > 0;
-  }, [followDeletions]);
+    return result.waiting || result.failed > 0 || activities.failed;
+  }, [followDeletions, saveActivityPass]);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
   // the background time HealthKit gave the app, also after a failure.

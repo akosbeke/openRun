@@ -1,10 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { Plan, RunRecord, RunSession } from '@openrun/engine';
+import type { ActivityRecord, Plan, RunRecord, RunSession } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { fixturePlans, raceChain } from '../../test/plans';
 import { readWriteStorage } from '../storage';
 import { SENT_KEY } from '../watch/sync';
 import { PLAN_KEY } from '../planStore';
+import { ACTIVITIES_KEY } from '../activityStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
@@ -16,6 +17,7 @@ import { useRunImport } from './useRunImport';
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),
   foundRuns: vi.fn(),
+  foundActivities: vi.fn(),
   efforts: vi.fn(),
   notify: vi.fn(),
   markHandled: vi.fn(),
@@ -60,6 +62,15 @@ const record: RunRecord = {
   track: [],
 };
 
+const nativeActivity = {
+  workoutId: 'a1',
+  start: '2026-11-14T08:00:00.000Z',
+  end: '2026-11-14T10:00:00.000Z',
+  type: 'hike',
+  durationS: 7000,
+  source: { bundleId: 'com.apple.health.test', name: 'Workout' },
+};
+
 const result = (over: Partial<PassResult> = {}): PassResult => ({
   plan: imported,
   moved: [{ sessionId: run.id }],
@@ -78,6 +89,9 @@ const listeners = new Map<string, (data: unknown) => void>();
 let runs: {
   recordOnly: boolean;
   runIds: string[];
+  activityIds: ReadonlySet<string>;
+  saveActivities: ReturnType<typeof vi.fn<(records: ActivityRecord[]) => boolean>>;
+  removeActivities: ReturnType<typeof vi.fn<(ids: string[]) => boolean>>;
   saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => Promise<boolean>>>;
   removeRuns: ReturnType<typeof vi.fn<(ids: readonly string[], plan: Plan) => Promise<boolean>>>;
 };
@@ -90,11 +104,15 @@ beforeEach(() => {
   flushStorage.mockResolvedValue(undefined);
   plugin.notify.mockResolvedValue(undefined);
   plugin.markHandled.mockResolvedValue(undefined);
+  plugin.foundActivities.mockResolvedValue({ activities: [] });
   plugin.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   plugin.confirmDeleted.mockResolvedValue(undefined);
   runs = {
     recordOnly: false,
     runIds: [],
+    activityIds: new Set(),
+    saveActivities: vi.fn(() => true),
+    removeActivities: vi.fn(() => true),
     saveRuns: vi.fn(async () => true),
     removeRuns: vi.fn(async () => true),
   };
@@ -794,4 +812,84 @@ describe('useRunImport', () => {
       expect(error).toHaveBeenCalledOnce();
     },
   );
+
+  describe('activities', () => {
+    it('saves found activities and acknowledges them after the runs', async () => {
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(runs.saveActivities).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'a1', type: 'hike' }),
+      ]);
+      expect(plugin.markHandled).toHaveBeenCalledOnce();
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1', 'a1'] });
+      expect(flushStorage).toHaveBeenCalledWith([ACTIVITIES_KEY]);
+      expect(runs.saveActivities.mock.invocationCallOrder[0]).toBeLessThan(
+        plugin.markHandled.mock.invocationCallOrder[0] ?? 0,
+      );
+    });
+
+    it('does not acknowledge activities when saving them failed', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      runs.saveActivities.mockReturnValue(false);
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+      expect(error).toHaveBeenCalledWith('The activities were not saved');
+      expect(localStorage.getItem(IMPORT_FAILED_KEY)).not.toBeNull();
+    });
+
+    it('an activity already stored is acknowledged without saving again', async () => {
+      plugin.foundActivities.mockResolvedValue({ activities: [nativeActivity] });
+      runs.activityIds = new Set(['a1']);
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(runs.saveActivities).not.toHaveBeenCalled();
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1', 'a1'] });
+    });
+
+    it('acknowledges an activity that cannot be recorded, so it does not come back', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      plugin.foundActivities.mockResolvedValue({
+        activities: [{ ...nativeActivity, type: 'bogus' }],
+      });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(runs.saveActivities).not.toHaveBeenCalled();
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1', 'a1'] });
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it('still acknowledges the runs when reading activities failed', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugin.foundActivities.mockRejectedValue(new Error('boom'));
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+      expect(error).toHaveBeenCalledWith('Could not read the activities', expect.any(Error));
+    });
+
+    it('a deletion removes a held activity and unlinks a held run in one pass', async () => {
+      runs.runIds = ['r1'];
+      runs.activityIds = new Set(['a1']);
+      plugin.deletedRuns.mockResolvedValue({ workoutIds: ['a1', 'r1', 'x9'], anchor: 'a1' });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(runs.removeActivities).toHaveBeenCalledWith(['a1']);
+      expect(runs.removeRuns).toHaveBeenCalledWith(['r1'], imported);
+      expect(plugin.confirmDeleted).toHaveBeenCalledOnce();
+      expect(plugin.confirmDeleted).toHaveBeenCalledWith({ anchor: 'a1' });
+    });
+
+    it('does not confirm a deletion when removing the activity failed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      runs.activityIds = new Set(['a1']);
+      runs.removeActivities.mockReturnValue(false);
+      plugin.deletedRuns.mockResolvedValue({ workoutIds: ['a1'], anchor: 'a1' });
+      mount();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.confirmDeleted).not.toHaveBeenCalled();
+    });
+  });
 });
