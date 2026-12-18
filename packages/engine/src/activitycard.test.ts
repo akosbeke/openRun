@@ -99,6 +99,12 @@ describe('activitySuggestion', () => {
     expect(activitySuggestion(plan, [hike(race.date)], HR, race.date)).toBeUndefined();
   });
 
+  it('gives no card for a time trial after the hike', () => {
+    const trial = '2026-12-17';
+    expect(runOn(plan, trial, 'quality').templateId).toBe('time-trial-5k');
+    expect(activitySuggestion(plan, [hike(trial)], HR, trial)).toBeUndefined();
+  });
+
   it('gives no card for a hike two days before the long run', () => {
     expect(activitySuggestion(plan, [hike('2026-12-05')], HR, MON)).toBeUndefined();
   });

@@ -283,6 +283,10 @@ export function shortenLimits(
     : { minS, currentS, minM: least.m, currentM };
 }
 
+// Whether easeSession would take the run: a run that is not logged, not past, not a time trial
+export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
+  typeof shortenable(plan, sessionId, today, 'eased') !== 'string';
+
 // The run keeps its length and becomes an easy run
 export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
   checkedInput(plan);

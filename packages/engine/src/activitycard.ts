@@ -2,9 +2,8 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, runLoad } from './load.js';
 import type { LoadHr } from './load.js';
-import { logFor } from './log.js';
 import { checkedInput, isoDate } from './operations.js';
-import { shortenLimits, shortenSession } from './shorten.js';
+import { isEasable, shortenLimits, shortenSession } from './shorten.js';
 import {
   ACTIVITY_CARD_MIN_S,
   ACTIVITY_CARD_RATIO,
@@ -45,7 +44,7 @@ export function activitySuggestion(
   const runs = plan.weeks
     .flatMap((w) => w.sessions)
     .filter((s): s is RunSession => s.kind === 'run')
-    .filter((s) => s.date >= today && isLongOrQuality(s) && !logFor(plan, s.id))
+    .filter((s) => isLongOrQuality(s) && isEasable(plan, s.id, today))
     .map((run) => ({ run, load: runLoad(run, plan.profile) }));
   let best: ActivitySuggestion | undefined;
   for (const a of activities) {
