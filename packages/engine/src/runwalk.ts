@@ -42,7 +42,9 @@ function step(kind: 'run' | 'walk', seconds: number, profile: Profile): Step {
 
 const goalSeconds = (s: Step): number => (s.goal.type === 'time' ? s.goal.seconds : 0);
 
-export const runWalkDurationS = (session: RunSession): number =>
+export const runWalkDurationS = (
+  session: Pick<RunSession, 'warmup' | 'blocks' | 'cooldown'>,
+): number =>
   [session.warmup, session.cooldown].reduce((sum, s) => sum + (s ? goalSeconds(s) : 0), 0) +
   session.blocks.reduce(
     (sum, b) => sum + b.repeat * b.steps.reduce((t, s) => t + goalSeconds(s), 0),
@@ -86,7 +88,7 @@ export function runWalkSession(input: {
   const warmup = step('walk', RUN_WALK_BOOKEND_S, profile);
   const cooldown = step('walk', RUN_WALK_BOOKEND_S, profile);
   const template = getTemplate('run-walk');
-  const session: RunSession = {
+  return {
     kind: 'run',
     id: sessionId(date, 'run', slot),
     date,
@@ -96,12 +98,11 @@ export function runWalkSession(input: {
     quality: false,
     effort: RUN_EFFORT,
     why: [{ code: 'RUN_WALK_WEEK', params: { row: weekIndex + 1 } }],
-    estimatedDurationS: 0,
+    estimatedDurationS: runWalkDurationS({ warmup, blocks, cooldown }),
     warmup,
     blocks,
     cooldown,
   };
-  return { ...session, estimatedDurationS: runWalkDurationS(session) };
 }
 
 // The optional extra session of a run/walk week: a walk, no running
