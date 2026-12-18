@@ -6,7 +6,7 @@ import {
   easeForActivity,
   shortenForActivity,
 } from './activitycard.js';
-import { easeOff, goAway, withoutPaceTargets } from './adjust.js';
+import { easeOff, goAway } from './adjust.js';
 import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
