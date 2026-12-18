@@ -6,6 +6,7 @@ import {
   slotOf,
   withoutPaceTargets,
 } from './adjust.js';
+import { seaLevel } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate, sessionPurpose } from './library.js';
 import type { Template } from './library.js';
@@ -205,7 +206,9 @@ export function shortenSession(
   isoDate(today, 'today');
   const found = shortenable(plan, sessionId, today);
   if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
-  const { week, run } = found;
+  const { week } = found;
+  // Shortened from its sea-level steps; heat or altitude eases it again
+  const run = seaLevel(found.run);
   const goal = goalOf(plan, week, run, target);
   if (goal.limit >= goal.current) {
     throw new InvalidRequestError('target', 'must be shorter than the session');

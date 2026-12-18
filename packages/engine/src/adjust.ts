@@ -1,4 +1,4 @@
-import { addDays, daysBetween, mondayOf } from './dates.js';
+import { addDays, daysBetween, mondayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate, sessionPurpose } from './library.js';
@@ -114,10 +114,12 @@ const withoutPace = ({ target, ...step }: Step): Step => ({
   target: { effort: target.effort, ...(target.hrZone && { hrZone: target.hrZone }) },
 });
 
+// The run's own steps become its sea-level steps: a condition never brings the paces back
 export function withoutPaceTargets(s: RunSession): RunSession {
-  const { warmup, cooldown } = s;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { warmup, cooldown, baseSteps, ...rest } = s;
   return {
-    ...s,
+    ...rest,
     ...(warmup && { warmup: withoutPace(warmup) }),
     ...(cooldown && { cooldown: withoutPace(cooldown) }),
     blocks: s.blocks.map((b) => ({ ...b, steps: b.steps.map(withoutPace) })),
@@ -273,8 +275,6 @@ export function tripReach(plan: Plan, trip: Trip): IsoDate {
   return addDays(end, rampDays);
 }
 
-export const easingEnd = (window: EaseWindow): IsoDate => addDays(window.start, window.days - 1);
-
 const appended = (plan: Plan, record: PlanRecord): readonly PlanRecord[] => [
   ...(plan.adjustments ?? []),
   record,
@@ -406,7 +406,7 @@ export function applyEasing(
   within: (date: IsoDate) => boolean = () => true,
 ): Plan {
   const { start } = window;
-  const end = easingEnd(window);
+  const end = windowEnd(window);
   const inWindow = (date: IsoDate): boolean => date >= start && date <= end;
 
   const easedRun = (s: RunSession, reason: Reason): RunSession => {

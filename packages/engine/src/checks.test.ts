@@ -266,6 +266,10 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
   tuneUp: (p) => addSession(p, 3, tuneUp('2026-12-20', { targetTimeS: 0 })),
   adjustment: (p) =>
     mapWeek(p, 2, (w) => ({ ...w, adjustment: 'x' as NonNullable<Week['adjustment']> })),
+  conditions: (p) => {
+    const tempo = run('2026-12-10', 'intervals-1000', 1500);
+    return swapSession(p, 2, tempo.id, { ...tempo, baseSteps: { blocks: tempo.blocks } });
+  },
   hardStepTargets: (p) => {
     const tempo = run('2026-12-10', 'intervals-1000', 1500);
     return swapSession(p, 2, tempo.id, {

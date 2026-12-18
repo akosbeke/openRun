@@ -1,8 +1,9 @@
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
-import { checkLog } from './log.js';
-import { plannedId } from './operations.js';
+import { conditionReasons } from './conditions.js';
+import { checkLog, logFor } from './log.js';
+import { deepEqual, plannedId } from './operations.js';
 import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays, unitOn } from './records.js';
 import { easyStepS, sessionId } from './steps.js';
@@ -15,6 +16,7 @@ import {
   LOADED_WEEKS_BEFORE_CUTBACK,
   MIN_EASY_RUN_S,
   RECOVERY_LAST_WEEK_STRIDES,
+  MAX_REPEAT,
   RECOVERY_MAX_EFFORT,
   STRENGTH_INTENSITY_ORDER,
   STRENGTH_MINUTES,
@@ -51,6 +53,7 @@ export const RULES = [
   'runsPerWeek',
   'taper',
   'hardStepTargets',
+  'conditions',
   'dates',
   'raceDay',
   'tuneUp',
@@ -597,11 +600,15 @@ const checkHardStepTargets: Check = (plan) => {
     if (!isRun(session)) continue;
     const template = getTemplate(session.templateId);
     const effortOnly = template.zone === 'effort' || GRADIENT_TEMPLATES.includes(template.id);
+    // Too hot or too high for pace targets: the run goes by effort and heart rate
+    const unpaced = session.why.some(
+      (r) => (r.code === 'HOT_DAY' || r.code === 'ALTITUDE') && !r.params.paces,
+    );
     for (const { target } of stepsOf(session)) {
       if (target.pace && !(target.pace.fast < target.pace.slow)) {
         fail('hardStepTargets', week.index, `step in ${session.id} has an empty pace window`);
       }
-      if (target.effort < HARD_STEP_EFFORT) continue;
+      if (target.effort < HARD_STEP_EFFORT || unpaced) continue;
       const hasTarget = target.pace !== undefined || target.hrZone !== undefined;
       const targetRequired = (paces ?? hrZones) !== undefined && !(effortOnly && !hrZones);
       if (!hasTarget && targetRequired) {
@@ -614,6 +621,90 @@ const checkHardStepTargets: Check = (plan) => {
       if (paces && !effortOnly && target.pace === undefined) {
         fail('hardStepTargets', week.index, `hard step in ${session.id} has no pace window`);
       }
+    }
+  }
+};
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isCount = (v: unknown, min: number, max = Infinity): boolean =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+
+const isNumber = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+
+const isStep = (v: unknown): boolean =>
+  isObject(v) &&
+  ['run', 'walk', 'recover'].includes(v.kind as string) &&
+  isObject(v.goal) &&
+  isObject(v.target) &&
+  isCount(v.target.effort, 1, 5);
+
+const hasNumericPaces = (step: unknown): boolean => {
+  const { pace, paceCeiling } = (step as { target: Record<string, unknown> }).target;
+  return (
+    (pace === undefined || (isObject(pace) && isNumber(pace.fast) && isNumber(pace.slow))) &&
+    (paceCeiling === undefined || isNumber(paceCeiling))
+  );
+};
+
+// Sea-level steps restored from a file have the shape the screens and the Watch walk
+const isRunSteps = (v: unknown): boolean =>
+  isObject(v) &&
+  (v.warmup === undefined || (isStep(v.warmup) && hasNumericPaces(v.warmup))) &&
+  (v.cooldown === undefined || (isStep(v.cooldown) && hasNumericPaces(v.cooldown))) &&
+  Array.isArray(v.blocks) &&
+  v.blocks.length > 0 &&
+  v.blocks.every(
+    (b) =>
+      isObject(b) &&
+      isCount(b.repeat, 1, MAX_REPEAT) &&
+      Array.isArray(b.steps) &&
+      b.steps.length > 0 &&
+      b.steps.every((st) => isStep(st) && hasNumericPaces(st)),
+  );
+
+const isBoolean = (v: unknown): boolean => typeof v === 'boolean';
+const CONDITION_PARAMS = {
+  HOT_DAY: { celsius: isNumber, pct: isNumber, paces: isBoolean },
+  ALTITUDE: { metres: isNumber, pct: isNumber, paces: isBoolean, reps: isBoolean },
+} as const;
+
+type ConditionReason = Extract<Reason, { code: keyof typeof CONDITION_PARAMS }>;
+
+const isConditionReason = (r: Reason): r is ConditionReason =>
+  r.code === 'HOT_DAY' || r.code === 'ALTITUDE';
+
+const hasConditionParams = (r: ConditionReason): boolean => {
+  const params: unknown = r.params;
+  const expected = CONDITION_PARAMS[r.code];
+  return (
+    isObject(params) &&
+    Object.entries(expected).every(([key, valid]) => valid(params[key])) &&
+    Object.keys(params).length === Object.keys(expected).length
+  );
+};
+
+// A run keeps its sea-level steps exactly when heat or altitude eased it; an unlogged run is eased
+// for the records of its day, a logged one keeps the paces it was run at
+const checkConditions: Check = (plan) => {
+  for (const { week, session } of allSessions(plan)) {
+    if (!isRun(session)) continue;
+    const fault = (detail: string) => fail('conditions', week.index, `${session.id} ${detail}`);
+    const reasons = session.why.filter(isConditionReason);
+    if (reasons.length > 0 !== (session.baseSteps !== undefined)) {
+      fault(
+        reasons.length > 0
+          ? 'is eased for heat or altitude without its sea-level steps'
+          : 'keeps sea-level steps without heat or altitude',
+      );
+    }
+    if (session.baseSteps !== undefined && !isRunSteps(session.baseSteps)) {
+      fault('has sea-level steps of the wrong shape');
+    }
+    if (!reasons.every(hasConditionParams))
+      fault('has a heat or altitude reason of the wrong shape');
+    if (!logFor(plan, session.id) && !deepEqual(reasons, conditionReasons(plan, session))) {
+      fault('is eased for other heat or altitude than the records of its day');
     }
   }
 };
@@ -641,6 +732,7 @@ const CHECKS: Record<Rule, Check> = {
   runsPerWeek: checkRunsPerWeek,
   taper: checkTaper,
   hardStepTargets: checkHardStepTargets,
+  conditions: checkConditions,
 };
 
 // `unitAt` gives a week's unit for a plan that does not hold its unit records yet

@@ -1,5 +1,5 @@
-import { easeOff, easingEnd, goAway, realignReach, tripReach } from './adjust.js';
-import { addDays } from './dates.js';
+import { easeOff, goAway, realignReach, tripReach } from './adjust.js';
+import { addDays, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { checkedInput, isoDate } from './operations.js';
 import { SKIP_AWAY_DAYS, SKIP_EASE_DAYS, SKIP_WINDOW_DAYS } from './tables.js';
@@ -19,12 +19,14 @@ export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
         case 'away':
           return r.trip.start <= d && d <= tripReach(plan, r.trip);
         case 'easing':
-          return r.window.start <= d && d <= easingEnd(r.window);
+          return r.window.start <= d && d <= windowEnd(r.window);
         case 'realign':
           return r.from <= d && d <= realignReach(plan, r);
         case 'days':
         case 'style':
         case 'unit':
+        case 'heat':
+        case 'altitude':
           return false;
         default: {
           const unknown: never = r;

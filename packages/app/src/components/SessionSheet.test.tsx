@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { logSession } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
@@ -15,6 +16,7 @@ const show = (id: string, today: IsoDate = TODAY, until?: IsoDate, plan: Plan = 
   }
   const onMove = vi.fn();
   const onShorten = vi.fn();
+  const onHeat = vi.fn();
   render(
     <SessionSheet
       plan={plan}
@@ -23,10 +25,11 @@ const show = (id: string, today: IsoDate = TODAY, until?: IsoDate, plan: Plan = 
       {...(until !== undefined && { until })}
       onMove={onMove}
       onShorten={onShorten}
+      onHeat={onHeat}
       onClose={vi.fn()}
     />,
   );
-  return { onMove, onShorten };
+  return { onMove, onShorten, onHeat };
 };
 
 const options = () =>
@@ -42,6 +45,7 @@ describe('SessionSheet', () => {
     expect(rows()).toEqual([
       ['Move to another day Within this week ', false],
       ['Shorten Same session, less time ', false],
+      ['Hot day Eases the paces for the heat ', false],
     ]);
     const [move, shorten] = options();
     if (!move || !shorten) throw new Error('expected two rows');
@@ -56,6 +60,7 @@ describe('SessionSheet', () => {
     expect(rows()).toEqual([
       ['Move to another day Within this week ', false],
       ["Shorten A time trial can't be shortened ", true],
+      ['Hot day Eases the paces for the heat ', false],
     ]);
   });
 
@@ -69,11 +74,50 @@ describe('SessionSheet', () => {
     expect(rows()).toEqual([['Move to another day Within this week ', false]]);
   });
 
+  it('offers Hot day for an upcoming run and not for strength', () => {
+    const { onHeat } = show('2026-12-15-run-1');
+    expect(rows()).toContainEqual(['Hot day Eases the paces for the heat ', false]);
+    fireEvent.click(options()[2] as HTMLButtonElement);
+    expect(onHeat).toHaveBeenCalledOnce();
+    cleanup();
+    show('2026-12-16-strength-1');
+    expect(screen.queryByRole('button', { name: /^Hot day/ })).toBeNull();
+  });
+
+  it('turns Hot day off for a logged run and for a run in the past', () => {
+    const run = '2026-12-15-run-1';
+    const logged = logSession(
+      benchmark,
+      { sessionId: run, date: '2026-12-15', status: 'done' },
+      '2026-12-15',
+    );
+    show(run, '2026-12-15', undefined, logged);
+    expect(rows()).toContainEqual(['Hot day Already logged ', true]);
+    cleanup();
+    show(run, '2026-12-16');
+    expect(rows()).toContainEqual(['Hot day In the past ', true]);
+  });
+
+  it('turns Hot day off for a run without pace targets, unless the day is already hot', () => {
+    const run = '2026-12-22-run-1';
+    const plan = fixturePlans.beginner5k;
+    show(run, TODAY, undefined, plan);
+    expect(rows()).toContainEqual(['Hot day No pace targets to ease ', true]);
+    cleanup();
+    const hot = {
+      ...plan,
+      adjustments: [{ kind: 'heat' as const, date: '2026-12-22', celsius: 27 }],
+    };
+    show(run, TODAY, undefined, hot);
+    expect(rows()).toContainEqual(['Hot day Eases the paces for the heat ', false]);
+  });
+
   it('says when the week has no free day to move to', () => {
     show('2026-12-12-run-1', '2026-12-12', '2026-12-12');
     expect(rows()).toEqual([
       ['Move to another day No free day this week ', true],
       ['Shorten Same session, less time ', false],
+      ['Hot day Eases the paces for the heat ', false],
     ]);
   });
 });

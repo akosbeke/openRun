@@ -12,12 +12,24 @@ export const AdjustSheet: FC<{
   onClose: () => void;
   onRaceTime: () => void;
   onAway: () => void;
+  onAltitude: () => void;
   onEase: () => void;
   onTuneUp: () => void;
   onDays: () => void;
   onStyle: () => void;
   onGoal: () => void;
-}> = ({ plan, onClose, onRaceTime, onAway, onEase, onTuneUp, onDays, onStyle, onGoal }) => {
+}> = ({
+  plan,
+  onClose,
+  onRaceTime,
+  onAway,
+  onAltitude,
+  onEase,
+  onTuneUp,
+  onDays,
+  onStyle,
+  onGoal,
+}) => {
   // A run/walk plan has no paces to recalibrate
   const raceTime: Option[] =
     plan.request.kind === 'runWalk'
@@ -43,6 +55,7 @@ export const AdjustSheet: FC<{
       : [];
   const options: Option[] = [
     { icon: 'away', title: 'Going away', sub: 'Eases the days around it', onSelect: onAway },
+    { icon: 'away', title: 'At altitude', sub: 'Eases the paces up high', onSelect: onAltitude },
     {
       icon: 'heart',
       title: 'Not feeling 100%',

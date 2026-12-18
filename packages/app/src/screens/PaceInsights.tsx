@@ -25,9 +25,19 @@ const KINDS: readonly { value: Kind; label: string }[] = [
   { value: 'long', label: 'Long' },
 ];
 
+const NOT_COUNTED: Record<NonNullable<PaceSession['conditions']>, string> = {
+  heat: 'Hot day: not counted',
+  altitude: 'At altitude: not counted',
+  both: 'Heat and altitude: not counted',
+};
+
 function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   const paced = sessions.filter(hasPaceData);
   const unpaced = sessions.filter((s) => !hasPaceData(s));
+  const conditioned = sessions.filter(
+    (s): s is PaceSession & { conditions: NonNullable<PaceSession['conditions']> } =>
+      s.conditions !== undefined,
+  );
   return (
     <Panel>
       {sessions.length === 0 && <p className="plan-text">None logged yet.</p>}
@@ -37,6 +47,11 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
           <PaceChart sessions={paced} />
         </>
       )}
+      {conditioned.map(({ sessionId, date, conditions }) => (
+        <p key={sessionId} className="pace-note">
+          {formatDate(date, 'short')} · {NOT_COUNTED[conditions]}
+        </p>
+      ))}
       {unpaced.length > 0 && (
         <ul className="rows">
           {unpaced.map((s) => (

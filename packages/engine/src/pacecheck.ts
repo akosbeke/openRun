@@ -1,3 +1,4 @@
+import { conditionsOn } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { byDate, countsForPaceCheck, pacedBands, runById } from './log.js';
@@ -21,6 +22,7 @@ import type {
   Plan,
   RaceResult,
   RepVerdict,
+  RunSession,
   SessionVerdict,
 } from './types.js';
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
@@ -61,6 +63,17 @@ interface Judged {
   readonly hasReps: boolean;
 }
 
+// The records of the day, or the reasons the run was eased by when it was logged: a record
+// cleared or undone since then does not make the run count
+function conditionsOf(plan: Plan, run: RunSession, date: IsoDate): PaceSession['conditions'] {
+  const records = conditionsOn(plan, date);
+  const heat = records.heat !== undefined || run.why.some((r) => r.code === 'HOT_DAY');
+  const altitude = records.altitude !== undefined || run.why.some((r) => r.code === 'ALTITUDE');
+  if (heat && altitude) return 'both';
+  if (heat) return 'heat';
+  return altitude ? 'altitude' : undefined;
+}
+
 function judged(plan: Plan, since: IsoDate): Judged[] {
   return [...(plan.log ?? [])].sort(byDate).flatMap((entry): Judged[] => {
     const run = runById(plan, entry.sessionId);
@@ -68,12 +81,14 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
       return [];
     }
     const role = getTemplate(run.templateId).role === 'long' ? 'long' : 'quality';
+    const conditions = conditionsOf(plan, run, entry.date);
     const base = {
       sessionId: entry.sessionId,
       date: entry.date,
       name: run.name,
       kind: role === 'long' ? 'long' : 'speed',
       ...(entry.effort !== undefined && { effort: entry.effort }),
+      ...(conditions && { conditions }),
     } as const;
     if (!entry.repKph || !entry.where) {
       return [{ session: base, hasReps: false }];
@@ -118,8 +133,9 @@ export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
   const sinceDate = fitnessBasis(plan.request)?.date ?? plan.request.startDate;
   const all = judged(plan, sinceDate);
   const sessions = all.map((j) => j.session);
+  // Heat and altitude slow a run for reasons other than fitness
   const window = all
-    .filter((j) => j.hasReps)
+    .filter((j) => j.hasReps && j.session.conditions === undefined)
     .slice(-PACE_WINDOW)
     .map((j) => j.session);
   const withVerdict = (v: SessionVerdict) => window.filter((s) => s.verdict === v);
@@ -158,7 +174,9 @@ export function dismissPaceSuggestion(plan: Plan, today: IsoDate): Plan {
   if (!check?.suggestion) {
     throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss');
   }
-  const newest = check.sessions.filter((s) => s.verdict !== undefined).at(-1) as PaceSession;
+  const newest = check.sessions
+    .filter((s) => s.verdict !== undefined && s.conditions === undefined)
+    .at(-1) as PaceSession;
   return {
     ...plan,
     paceDismissed: { sessionId: newest.sessionId, direction: check.suggestion.direction },

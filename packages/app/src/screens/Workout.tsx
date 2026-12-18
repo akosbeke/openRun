@@ -14,13 +14,14 @@ import type {
 } from '@openrun/engine';
 import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
+import { HeatSheet } from '../components/HeatSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
-import { SessionSheet } from '../components/SessionSheet';
+import { SessionSheet, heatOff } from '../components/SessionSheet';
 import { ShortenSheet } from '../components/ShortenSheet';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
@@ -110,7 +111,9 @@ const canMove = (session: RunSession | StrengthSession, { plan, today, until }: 
 
 const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>
   canMove(session, move) ||
-  (session.kind === 'run' && shortenLimits(move.plan, session.id, move.today) !== undefined);
+  (session.kind === 'run' &&
+    (shortenLimits(move.plan, session.id, move.today) !== undefined ||
+      heatOff(move.plan, session, move.today) === undefined));
 
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({
@@ -122,7 +125,7 @@ function Page({
   ...move
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
   const { plan, date, today, until, propose, go } = move;
-  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten'>();
+  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
   return (
@@ -162,6 +165,7 @@ function Page({
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
+          onHeat={() => setSheet('heat')}
           onClose={close}
         />
       )}
@@ -184,6 +188,9 @@ function Page({
           propose={propose}
           onClose={close}
         />
+      )}
+      {sheet === 'heat' && session.kind === 'run' && (
+        <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={close} />
       )}
     </div>
   );

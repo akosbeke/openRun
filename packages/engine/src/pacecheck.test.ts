@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { atAltitude, clearHotDay, hotDay } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
@@ -7,6 +8,7 @@ import { countsForPaceCheck, logSession, pacedReps } from './log.js';
 import { recalibrate } from './operations.js';
 import { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 import type { IsoDate, Plan, PlanRequest, RunSession, SessionLog } from './types.js';
+import { undoPlan } from './undo.js';
 import { predictRaceTimeS, vdotFromResult } from './vdot.js';
 
 const band = { minKph: 12.6, maxKph: 13.2 };
@@ -369,5 +371,88 @@ describe('paceCheck', () => {
     expect(s.toVdot).toBeLessThan(s.fromVdot);
     expect(s.toVdot).toBe(vdotFromResult(10000, s.result.timeS));
     expect(() => recalibrate(p, s.result, today)).not.toThrow();
+  });
+});
+
+describe('paceCheck in heat and at altitude', () => {
+  const [cruise, fartlek, reps200] = counted(plan) as [RunSession, RunSession, RunSession];
+  const start = plan.request.startDate;
+  const hot = [cruise, fartlek].reduce(
+    (p, s) => hotDay(p, { date: s.date, celsius: 27 }, start).proposed,
+    plan,
+  );
+  const runOn = (p: Plan, s: RunSession): RunSession =>
+    runsOf(p).find((r) => r.id === s.id) as RunSession;
+
+  it('leaves runs in scope out of the evidence', () => {
+    const p = [
+      treadmill(runOn(hot, cruise), 9),
+      treadmill(runOn(hot, fartlek), 9),
+      treadmill(reps200, 6),
+    ].reduce((acc, e) => logSession(acc, e, reps200.date), hot);
+    const check = paceCheck(p, reps200.date);
+    expect(check?.status).toBe('onTarget');
+    expect(check?.suggestion).toBeUndefined();
+    const [first, second, third] = check?.sessions ?? [];
+    expect([first?.conditions, second?.conditions, third?.conditions]).toEqual([
+      'heat',
+      'heat',
+      undefined,
+    ]);
+    expect([first?.verdict, second?.verdict]).toEqual(['struggling', 'struggling']);
+    expect(first?.reps?.bands).toEqual(pacedReps(runOn(hot, cruise), 'km').map((r) => r.band));
+    expect(first?.reps?.bands).not.toEqual(pacedReps(cruise, 'km').map((r) => r.band));
+  });
+
+  it('judges a run in scope against its eased bands', () => {
+    const p = logSession(hot, treadmill(runOn(hot, cruise), 6), cruise.date);
+    const [session] = paceCheck(p, cruise.date)?.sessions ?? [];
+    expect(session?.verdict).toBe('onTarget');
+    expect(paceCheck(p, cruise.date)?.status).toBe('noData');
+  });
+
+  it('a run logged before the hot day was set is still left out of the evidence', () => {
+    const p = logSession(plan, treadmill(cruise, 9), cruise.date);
+    const later = hotDay(p, { date: cruise.date, celsius: 27 }, cruise.date).proposed;
+    const check = paceCheck(later, cruise.date);
+    expect(check?.status).toBe('noData');
+    expect(check?.sessions[0]).toMatchObject({ conditions: 'heat', verdict: 'struggling' });
+  });
+
+  it('marks a run with heat and altitude as both', () => {
+    const high = atAltitude(
+      hot,
+      { window: { start: cruise.date, days: 3 }, metres: 2000 },
+      start,
+    ).proposed;
+    const p = logSession(high, treadmill(runOn(high, cruise), 6), cruise.date);
+    expect(paceCheck(p, cruise.date)?.sessions[0]?.conditions).toBe('both');
+  });
+
+  it('a dismissal holds when a run in scope is logged after it', () => {
+    const tempo = counted(plan)[3] as RunSession;
+    const hotTempo = hotDay(plan, { date: tempo.date, celsius: 27 }, start).proposed;
+    const p = [cruise, fartlek].reduce(
+      (acc, s) => logSession(acc, treadmill(s, 9), fartlek.date),
+      hotTempo,
+    );
+    const dismissed = dismissPaceSuggestion(p, fartlek.date);
+    const later = logSession(dismissed, treadmill(runOn(hotTempo, tempo), 6), tempo.date);
+    const check = paceCheck(later, tempo.date);
+    expect(check?.status).toBe('struggling');
+    expect(check?.suggestion).toBeUndefined();
+  });
+  it('a run logged in heat stays out of the evidence when the hot day is cleared or undone', () => {
+    const p = logSession(hot, treadmill(runOn(hot, cruise), 9), cruise.date);
+    const cleared = clearHotDay(p, cruise.date, cruise.date).proposed;
+    const undone = undoPlan(plan, p);
+    for (const q of [cleared, undone]) {
+      expect(q.adjustments?.some((r) => r.kind === 'heat' && r.date === cruise.date)).not.toBe(
+        true,
+      );
+      const check = paceCheck(q, cruise.date);
+      expect(check?.status).toBe('noData');
+      expect(check?.sessions[0]).toMatchObject({ conditions: 'heat', verdict: 'struggling' });
+    }
   });
 });

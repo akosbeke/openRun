@@ -1,11 +1,13 @@
 import {
   changeDays,
+  clearHotDay,
   followOn,
   generatePlan,
   countsForPaceCheck,
   diffPlans,
   easeOff,
   goAway,
+  hotDay,
   logFor,
   logSession,
   moveSession,
@@ -892,6 +894,24 @@ describe('efforts of a plan from outside', () => {
   ];
   it.each(everyPlan)('reads the plan the engine makes: %s', (_, plan) => {
     expect(readChecked(plan)).toEqual({ ok: true, plan, dropped: 0 });
+  });
+
+  it('puts a run back at sea level when its log entry, eased under a cleared hot day, is dropped', () => {
+    const run = easyRun(benchmark);
+    const today = easyRun(benchmark).date;
+    const hot = hotDay(benchmark, { date: run.date, celsius: 33 }, today).proposed;
+    const logged = logSession(hot, done(run.id, run.date), run.date);
+    const cleared = clearHotDay(logged, run.date, today).proposed;
+    const corrupt = {
+      ...cleared,
+      log: [{ ...done(run.id, run.date), status: 'bogus' }],
+    } as unknown as Plan;
+    const read = readChecked(corrupt);
+    expect(read).toMatchObject({ ok: true, dropped: 1 });
+    const back = read.ok ? findSession(read.plan, run.id) : undefined;
+    expect(back).toMatchObject({ id: run.id });
+    expect(back).not.toHaveProperty('baseSteps');
+    expect(back?.why.some((r) => r.code === 'HOT_DAY')).toBe(false);
   });
 
   it.each(places)('refuses a plan with a crafted effort on %s', (_, where) => {

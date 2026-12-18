@@ -45,6 +45,8 @@ export const MAX_HR_RANGE = { min: 100, max: 230 } as const;
 // Plausible bpm for edited zone limits; each must also stay below the max heart rate.
 export const ZONE_LIMIT_RANGE = { min: 60, max: 230 } as const;
 export const LTHR_RANGE = { min: 80, max: 220 } as const;
+// The engine makes at most a few dozen; the walks over a plan are linear in the repeats
+export const MAX_REPEAT = 200;
 export const MAX_RESULTS = 2;
 export const MAX_FITNESS_ENTRIES = 1000;
 export const MAX_FITNESS_LABEL_LENGTH = 200;
@@ -282,6 +284,31 @@ export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;
 export const EASE_HARD_FACTOR = 0.8;
 export const EASE_LONG_FACTOR = 0.75;
+// Heat: J. Daniels, Daniels' Running Formula, Human Kinetics, 1998, Table 10.1 "The Estimated
+// Effect of Heat on Race Duration", p. 191, the 4:00 column as a share of race time; slower
+// runners slow more (Ely MR et al., "Impact of weather on marathon-running performance", Med Sci
+// Sports Exerc 2007;39(3):487-493, doi:10.1249/mss.0b013e31802d3aba). Every pace slows by the
+// interpolated percentage; from the cut-off the run keeps only effort and HR. Input in whole °C.
+// The values come from a text extraction of the 1998 edition, still to check on the printed page.
+export const HEAT_SLOWDOWN: readonly (readonly [celsius: number, pct: number])[] = [
+  [15, 0],
+  [21, 1.7],
+  [27, 3.1],
+  [32, 4.8],
+];
+export const HEAT_PACE_CUTOFF_C = 32;
+export const HEAT_MIN_C = 16;
+export const HEAT_MAX_C = 50;
+// Altitude: J. Daniels, Daniels' Running Formula, 1998, ch. 10, pp. 193-197 (2nd ed. 2005, ch. 3
+// pp. 57-59): the effect starts at about 1000 m, performance (as VDOT) is about 6% worse at
+// 2000 m, and reps keep their sea-level speed. Paces slow by 6% per 1000 m above 1000 m, reps
+// excepted; above moderate altitude (2500 m) the run keeps only effort and HR.
+export const ALTITUDE_START_M = 1000;
+export const ALTITUDE_PCT_PER_1000_M = 6;
+export const ALTITUDE_PACE_CUTOFF_M = 2500;
+export const ALTITUDE_MIN_M = 1001;
+export const ALTITUDE_MAX_M = 5000;
+export const ALTITUDE_MAX_DAYS = 28;
 // ≈ Body-related skip suggestion: days the suggestion shows, counting the skip day, and the prefilled trip and easing
 // lengths in days.
 export const SKIP_WINDOW_DAYS = 3;

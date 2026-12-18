@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { shortenLimits } from '@openrun/engine';
+import { conditionsOn, logFor, paceTargetsAtSeaLevel, shortenLimits } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { moveDays } from './MoveSheet';
 import { SheetForm } from './SheetForm';
@@ -9,6 +9,16 @@ import { Row } from './ui/Row';
 // Without onSelect the sub line says why the option is off
 type Option = { icon: IconName; title: string; sub: string; onSelect?: () => void };
 
+// Why Hot day is off for a run; a run that is already hot keeps it on, so the runner can clear it
+export function heatOff(plan: Plan, run: RunSession, today: IsoDate): string | undefined {
+  if (logFor(plan, run.id) !== undefined) return 'Already logged';
+  if (run.date < today) return 'In the past';
+  if (!paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined) {
+    return 'No pace targets to ease';
+  }
+  return undefined;
+}
+
 export const SessionSheet: FC<{
   plan: Plan;
   session: RunSession | StrengthSession;
@@ -17,8 +27,9 @@ export const SessionSheet: FC<{
   until?: IsoDate;
   onMove: () => void;
   onShorten: () => void;
+  onHeat: () => void;
   onClose: () => void;
-}> = ({ plan, session, today, until, onMove, onShorten, onClose }) => {
+}> = ({ plan, session, today, until, onMove, onShorten, onHeat, onClose }) => {
   const move: Option = {
     icon: 'swap',
     title: 'Move to another day',
@@ -38,7 +49,17 @@ export const SessionSheet: FC<{
               : 'Already as short as it goes',
         }),
   });
-  const options = [move, ...(session.kind === 'run' ? [shorten(session)] : [])];
+  const heat = (run: RunSession): Option => {
+    const off = heatOff(plan, run, today);
+    return {
+      icon: 'sliders',
+      title: 'Hot day',
+      ...(off === undefined
+        ? { sub: 'Eases the paces for the heat', onSelect: onHeat }
+        : { sub: off }),
+    };
+  };
+  const options = [move, ...(session.kind === 'run' ? [shorten(session), heat(session)] : [])];
 
   return (
     <SheetForm title="Change this session" onClose={onClose} actions={null}>

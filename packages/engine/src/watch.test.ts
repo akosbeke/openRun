@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chainEnd, followOn } from './chain.js';
+import { hotDay } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
@@ -338,5 +339,36 @@ describe('watchSchedule', () => {
     expect(watchSchedule([race, recovery], from, [], 'km').map((w) => w.sessionId)).toContain(
       first.id,
     );
+  });
+});
+
+describe('watchSchedule in heat', () => {
+  const TEMPO_DAY = '2026-12-10';
+  const tempo = runs.find((s) => s.date === TEMPO_DAY) as RunSession;
+  const sent = (celsius: number) => {
+    const hot = hotDay(plan, { date: TEMPO_DAY, celsius }, plan.request.startDate).proposed;
+    const eased = hot.weeks.flatMap((w) => w.sessions).find((s) => s.id === tempo.id);
+    const workout = watchSchedule([hot], TEMPO_DAY, [], 'km').find((w) => w.sessionId === tempo.id);
+    return { eased: eased as RunSession, workout };
+  };
+
+  it('sends the eased paces', () => {
+    const { eased, workout } = sent(27);
+    const pace = stepPace(bandedStep(eased));
+    expect(pace).not.toEqual(stepPace(bandedStep(tempo)));
+    expect(workout?.blocks[0]?.steps[0]?.speedAlert).toEqual({
+      minKph: 3600 / (pace?.slow ?? 0),
+      maxKph: 3600 / (pace?.fast ?? 0),
+    });
+  });
+
+  it('sends no speed alerts past the cut-off', () => {
+    const { workout } = sent(33);
+    const steps = [
+      workout?.warmup,
+      ...(workout?.blocks.flatMap((b) => b.steps) ?? []),
+      workout?.cooldown,
+    ];
+    expect(steps.every((s) => s?.speedAlert === undefined)).toBe(true);
   });
 });

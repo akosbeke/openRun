@@ -10,6 +10,7 @@ import type { Chain } from '../components/PlanEnd';
 import { PlanOverview } from '../components/PlanOverview';
 import { PlanWeeks } from '../components/PlanWeeks';
 import type { WeeksHandle } from '../components/PlanWeeks';
+import { AltitudeSheet } from '../components/AltitudeSheet';
 import { AwaySheet } from '../components/AwaySheet';
 import { DaysSheet } from '../components/DaysSheet';
 import { EaseSheet } from '../components/EaseSheet';
@@ -80,7 +81,7 @@ export const PlanScreen: FC<
   const { plan, date, today, readOnly } = props;
   const unit = useUnit();
   const [sheet, setSheet] = useState<
-    'adjust' | 'raceTime' | 'away' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
+    'adjust' | 'raceTime' | 'away' | 'altitude' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
   >();
   const close = () => setSheet(undefined);
   const weeks = useRef<WeeksHandle>(null);
@@ -187,6 +188,7 @@ export const PlanScreen: FC<
           onClose={close}
           onRaceTime={() => setSheet('raceTime')}
           onAway={() => setSheet('away')}
+          onAltitude={() => setSheet('altitude')}
           onEase={() => setSheet('ease')}
           onTuneUp={() => setSheet('tuneUp')}
           onDays={() => setSheet('days')}
@@ -195,6 +197,9 @@ export const PlanScreen: FC<
         />
       )}
       {sheet === 'away' && <AwaySheet {...changeProps} />}
+      {sheet === 'altitude' && (
+        <AltitudeSheet plan={plan} today={today} propose={propose} onClose={close} />
+      )}
       {sheet === 'ease' && <EaseSheet {...changeProps} />}
       {sheet === 'tuneUp' && <TuneUpSheet {...changeProps} />}
       {sheet === 'days' && <DaysSheet {...changeProps} />}

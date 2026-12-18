@@ -32,9 +32,20 @@ export {
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
 export { shortenLimits, shortenSession } from './shorten.js';
+export {
+  altitudeSlowdown,
+  atAltitude,
+  clearHotDay,
+  conditionsOn,
+  heatSlowdown,
+  hotDay,
+  paceTargetsAtSeaLevel,
+  withConditions,
+} from './conditions.js';
+export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-export { MILE_M, metresPer, stepSpeed } from './units.js';
+export { FEET_PER_METRE, MILE_M, metresPer, stepSpeed } from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
@@ -93,11 +104,19 @@ export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { validateRequest } from './validate.js';
 export {
+  ALTITUDE_MAX_DAYS,
+  ALTITUDE_MAX_M,
+  ALTITUDE_MIN_M,
+  ALTITUDE_PACE_CUTOFF_M,
   EFFORT_RANGE,
+  HEAT_MAX_C,
+  HEAT_MIN_C,
+  HEAT_PACE_CUTOFF_C,
   HR_SAMPLE_RANGE,
   MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
+  MAX_REPEAT,
   MAX_SOURCE_LENGTH,
   RECORD_DISTANCES_M,
   STRENGTH_MINUTES,

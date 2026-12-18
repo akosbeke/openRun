@@ -319,6 +319,38 @@ describe('Workout', () => {
     expect(screen.queryByRole('dialog', { name: 'Change this session' })).toBeNull();
   });
 
+  it('opens the hot day sheet from More', () => {
+    show('2026-12-12-run-1');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = screen.getByRole('dialog', { name: 'Change this session' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Hot day/ }));
+    expect(screen.getByRole('dialog', { name: 'Hot on 12 Dec' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Change this session' })).toBeNull();
+  });
+
+  it('shows More with Hot day for an upcoming run that cannot be moved or shortened', () => {
+    const today = '2026-12-17';
+    render(
+      <Workout
+        plan={benchmark}
+        date={today}
+        id="2026-12-17-run-1"
+        {...props}
+        today={today}
+        until={today}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const hot = screen.getByRole('button', { name: /^Hot day/ }) as HTMLButtonElement;
+    expect(hot.disabled).toBe(false);
+    expect(
+      (screen.getByRole('button', { name: /^Move to another day/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect((screen.getByRole('button', { name: /^Shorten/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
   it('shows More for a run that can be shortened but has no free day to move to', () => {
     const today = '2026-12-12';
     render(
@@ -1118,14 +1150,14 @@ describe('Workout hero', () => {
     expect(hero().contains(list)).toBe(false);
   });
 
-  it('has no More for a time trial when no day of its week is left to move to', () => {
+  it('keeps More for a time trial with no day left to move to, for Hot day', () => {
     const trial = '2026-12-17';
     const at = { date: trial, id: `${trial}-run-1`, today: trial };
     open(at);
     expect(moveButton()).toBeTruthy();
     cleanup();
     open({ ...at, until: trial });
-    expect(moveButton()).toBeNull();
+    expect(moveButton()).toBeTruthy();
   });
 
   it('puts the app-wide warnings under the hero', () => {

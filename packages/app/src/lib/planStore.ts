@@ -1,5 +1,6 @@
 import {
   InvalidRequestError,
+  MAX_REPEAT,
   PlanInvariantError,
   carryLog,
   undoPlan,
@@ -8,6 +9,7 @@ import {
   isInstant,
   isOpenEndedBase,
   readableLog,
+  withConditions,
   validateRequest,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
@@ -67,9 +69,6 @@ export type LoadedPlan =
 
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-
-// The engine makes at most a few dozen; the walks over a plan are linear in the repeats
-const MAX_REPEAT = 200;
 
 const isBlock = (v: unknown) =>
   isRecord(v) &&
@@ -192,8 +191,10 @@ export function readChecked(
 ): { ok: true; plan: Plan; dropped: number } | Extract<Checked, { ok: false }> {
   try {
     const read = readableLog(plan);
-    const result = checked(read.plan);
-    return result.ok ? { ok: true, plan: read.plan, dropped: read.dropped } : result;
+    // A dropped entry unlogs its run, which goes back to the paces of the records of its day
+    const readPlan = withConditions(read.plan);
+    const result = checked(readPlan);
+    return result.ok ? { ok: true, plan: readPlan, dropped: read.dropped } : result;
   } catch (e) {
     if (!isWalkError(e)) throw e;
     return { ok: false, message: 'malformed plan', where: 'malformed plan' };

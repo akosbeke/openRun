@@ -1,6 +1,7 @@
 import type { DistanceUnit } from './types.js';
 
 export const MILE_M = 1609.344;
+export const FEET_PER_METRE = 3.28084;
 // Speeds (km/h) a rep can be logged at. Here and not in tables.ts, which imports this file.
 export const REP_KPH_RANGE = { min: 3, max: 25 } as const;
 

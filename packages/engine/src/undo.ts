@@ -1,5 +1,6 @@
 import { rebuiltWeek } from './adjust.js';
 import { checkPlan } from './checks.js';
+import { withConditions } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
 import { EngineError, PlanInvariantError } from './errors.js';
 import { carryLogByPlan, runById, runByPlannedId } from './log.js';
@@ -133,7 +134,10 @@ export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = 
   }
   for (const { day, monday } of tries) {
     const plan = joined(before, current, day, monday);
-    if (holdsShared(plan, before, current) && isValid(plan)) return carryLogByPlan(plan, current);
+    if (!holdsShared(plan, before, current)) continue;
+    // With its logs, so a logged run keeps the paces it was run at
+    const undone = withConditions(carryLogByPlan(plan, current));
+    if (isValid(undone)) return undone;
   }
   throw new EngineError('The change cannot be undone without losing a done run');
 }

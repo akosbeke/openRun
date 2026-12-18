@@ -1,8 +1,13 @@
-import { mondayOf, weekdayOf } from './dates.js';
+import { mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import {
+  ALTITUDE_MAX_DAYS,
+  ALTITUDE_MAX_M,
+  ALTITUDE_MIN_M,
   EASE_MAX_DAYS,
   EASE_MIN_DAYS,
+  HEAT_MAX_C,
+  HEAT_MIN_C,
   MIN_RACE_RUNS_PER_WEEK,
   MISSED_MIN_DAYS_OFF,
   REALIGN_MAX_DAYS_OFF,
@@ -22,6 +27,8 @@ const RECORD_FIELDS = {
   style: ['kind', 'from', 'style'],
   unit: ['kind', 'from', 'unit'],
   realign: ['kind', 'from', 'daysOff'],
+  heat: ['kind', 'date', 'celsius'],
+  altitude: ['kind', 'window', 'metres'],
 } as const satisfies Record<PlanRecord['kind'], readonly string[]>;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
@@ -90,6 +97,8 @@ export function checkRecords(plan: Plan): void {
   const planStart = plan.weeks[0]?.startDate;
   const lastStart = plan.weeks.at(-1)?.startDate;
   const previousFrom: Partial<Record<DatedRecord['kind'], IsoDate>> = {};
+  const hotDays = new Set<IsoDate>();
+  const stays: { start: IsoDate; end: IsoDate }[] = [];
   (adjustments as unknown[]).forEach((entry, i) => {
     const path = `adjustments[${i}]`;
     const kind = oneOf(
@@ -138,6 +147,23 @@ export function checkRecords(plan: Plan): void {
     } else if (kind === 'realign') {
       date(record.from, `${path}.from`);
       int(record.daysOff, `${path}.daysOff`, MISSED_MIN_DAYS_OFF, REALIGN_MAX_DAYS_OFF);
+    } else if (kind === 'heat') {
+      date(record.date, `${path}.date`);
+      int(record.celsius, `${path}.celsius`, HEAT_MIN_C, HEAT_MAX_C);
+      const day = record.date as IsoDate;
+      if (hotDays.has(day)) throw new InvalidRequestError(path, `is a second hot day on ${day}`);
+      hotDays.add(day);
+    } else if (kind === 'altitude') {
+      const window = object(record.window, `${path}.window`, ['start', 'days']);
+      date(window.start, `${path}.window.start`);
+      int(window.days, `${path}.window.days`, 1, ALTITUDE_MAX_DAYS);
+      int(record.metres, `${path}.metres`, ALTITUDE_MIN_M, ALTITUDE_MAX_M);
+      const start = window.start as IsoDate;
+      const end = windowEnd({ start, days: window.days as number });
+      if (stays.some((s) => s.start <= end && start <= s.end)) {
+        throw new InvalidRequestError(path, 'overlaps another altitude stay');
+      }
+      stays.push({ start, end });
     } else {
       const unknown: never = kind;
       throw new EngineError(`Unchecked record kind ${String(unknown)}`);

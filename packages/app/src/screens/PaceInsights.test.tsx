@@ -1,5 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { countsForPaceCheck, logSession, paceCheck, pacedReps } from '@openrun/engine';
+import {
+  atAltitude,
+  countsForPaceCheck,
+  hotDay,
+  logSession,
+  paceCheck,
+  pacedReps,
+} from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { formatDate } from '../lib/format';
@@ -94,6 +101,29 @@ describe('PaceInsights', () => {
     const since = screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`);
     expect(status.nextElementSibling).toBe(since);
     expect(panelOf(status)).not.toBeNull();
+  });
+
+  it.each([
+    ['heat', 'Hot day: not counted'],
+    ['altitude', 'At altitude: not counted'],
+    ['both', 'Heat and altitude: not counted'],
+  ] as const)('a run in %s conditions says it is not counted', (conditions, note) => {
+    const run = firstRun(benchmark, 'speed');
+    const hot = () => hotDay(benchmark, { date: run.date, celsius: 27 }, run.date).proposed;
+    const high = (plan: Plan) =>
+      atAltitude(plan, { window: { start: run.date, days: 3 }, metres: 2000 }, run.date).proposed;
+    const plan =
+      conditions === 'heat' ? hot() : conditions === 'altitude' ? high(benchmark) : high(hot());
+    const logged = logTreadmill(plan, run, atPlanned(run));
+    expect(paceCheck(logged, run.date)?.sessions[0]?.conditions).toBe(conditions);
+    show(logged, run.date);
+    expect(screen.getByText(new RegExp(`${note}$`))).toBeTruthy();
+  });
+
+  it('a session in normal conditions has no note', () => {
+    const { plan, today } = withTreadmillLogs(benchmark, [6, 6, 6]);
+    show(plan, today);
+    expect(screen.queryByText(/not counted/)).toBeNull();
   });
 
   it('a tap on the other kind of session gives a haptic, one on the same kind none', () => {
