@@ -7,6 +7,7 @@ import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
 import { moveSession } from './operations.js';
 import { unitOn } from './records.js';
+import { runWalkDurationS } from './runwalk.js';
 import { addTuneUp } from './tuneup.js';
 import { shortenLimits, shortenSession } from './shorten.js';
 import { easyStepS } from './steps.js';
@@ -15,7 +16,10 @@ import type { IsoDate, Plan, PlanRequest, RunSession, ShortenTarget, Week } from
 
 const distancePlan = generatePlan(benchmarkRequest());
 const timePlan = generatePlan(RUNNERS.firstMarathonInjury as PlanRequest);
+const marathonPlan = generatePlan(RUNNERS.marathon315 as PlanRequest);
 const today = '2026-11-23';
+const runWalkPlan = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
+const runWalkDay = runWalkPlan.request.startDate;
 
 const runsOf = (plan: Plan): RunSession[] =>
   plan.weeks.flatMap((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'));
@@ -216,6 +220,127 @@ describe('shortenSession', () => {
       today,
     );
     expect(runOf(proposed, run.id).movedFrom).toBe(easy.date);
+  });
+
+  it('shortens intervals by dropping reps', () => {
+    const hard = first(distancePlan, 'intervals-800');
+    const { proposed } = shortenSession(
+      distancePlan,
+      hard.id,
+      { seconds: Math.round(hard.estimatedDurationS * 0.9) },
+      today,
+    );
+    const short = runOf(proposed, hard.id);
+    expect(short.templateId).toBe('intervals-800');
+    expect(short.blocks[0]?.repeat).toBeLessThan(hard.blocks[0]?.repeat ?? 0);
+    expect(short.warmup).toBeDefined();
+    expect(short.cooldown).toBeDefined();
+    expect(short.why).toContainEqual({
+      code: 'SHORTENED',
+      params: { week: weekOf(distancePlan, hard.id).index, easy: false },
+    });
+  });
+
+  it('shortens a continuous tempo', () => {
+    const hard = first(distancePlan, 'tempo-continuous');
+    const mainSeconds = (run: RunSession): number => {
+      const goal = run.blocks[0]?.steps[0]?.goal;
+      return goal?.type === 'time' ? goal.seconds : 0;
+    };
+    const { proposed } = shortenSession(
+      distancePlan,
+      hard.id,
+      { seconds: hard.estimatedDurationS - 300 },
+      today,
+    );
+    const short = runOf(proposed, hard.id);
+    expect(short.templateId).toBe('tempo-continuous');
+    expect(mainSeconds(short)).toBeLessThan(mainSeconds(hard));
+  });
+
+  it('turns a quality session easy below its smallest form', () => {
+    const hard = first(distancePlan, 'intervals-800');
+    const { proposed } = shortenSession(distancePlan, hard.id, { seconds: 1800 }, today);
+    const short = runOf(proposed, hard.id);
+    expect(short.templateId).toBe('easy');
+    expect(short.quality).toBe(false);
+    expect(short.why).toContainEqual({
+      code: 'SHORTENED',
+      params: { week: weekOf(distancePlan, hard.id).index, easy: true },
+    });
+  });
+
+  it('turns a pyramid easy', () => {
+    const pyramid = first(marathonPlan, 'pyramid');
+    const { proposed } = shortenSession(
+      marathonPlan,
+      pyramid.id,
+      { seconds: pyramid.estimatedDurationS - 300 },
+      marathonPlan.request.startDate,
+    );
+    expect(runOf(proposed, pyramid.id).templateId).toBe('easy');
+  });
+
+  describe('a run/walk session', () => {
+    const twoRepeats = runsOf(runWalkPlan).filter(
+      (s) => s.templateId === 'run-walk' && (s.blocks[0]?.repeat ?? 0) >= 2,
+    );
+    const session = twoRepeats.find((s) => s.blocks.length > 1) ?? twoRepeats[0];
+    if (!session) throw new Error('no run/walk session with two repeats');
+    const oneRepeatOf = (run: RunSession): RunSession => {
+      const cut = {
+        ...run,
+        blocks: [
+          { ...(run.blocks[0] as RunSession['blocks'][number]), repeat: 1 },
+          ...run.blocks.slice(1),
+        ],
+      };
+      return { ...cut, estimatedDurationS: runWalkDurationS(cut) };
+    };
+    const oneRepeatS = oneRepeatOf(session).estimatedDurationS;
+
+    it('shortens by repeats and keeps the tail', () => {
+      const target = session.estimatedDurationS - 100;
+      const { proposed } = shortenSession(runWalkPlan, session.id, { seconds: target }, runWalkDay);
+      const short = runOf(proposed, session.id);
+      expect(short.templateId).toBe('run-walk');
+      expect(short.blocks[0]?.repeat).toBeLessThan(session.blocks[0]?.repeat ?? 0);
+      expect(short.blocks.slice(1)).toEqual(session.blocks.slice(1));
+      expect(short.warmup).toEqual(session.warmup);
+      expect(short.cooldown).toEqual(session.cooldown);
+      expect(short.estimatedDurationS).toBe(runWalkDurationS(short));
+      expect(short.estimatedDurationS).toBeLessThanOrEqual(target);
+      expect(short.why).toContainEqual({
+        code: 'SHORTENED',
+        params: { week: weekOf(runWalkPlan, session.id).index, easy: false },
+      });
+      expect(() => checkPlan(proposed)).not.toThrow();
+    });
+
+    it('rejects a target below one repeat', () => {
+      rejects('target', () =>
+        shortenSession(runWalkPlan, session.id, { seconds: oneRepeatS - 1 }, runWalkDay),
+      );
+    });
+
+    it('gives the length of one repeat as the shortest', () => {
+      expect(shortenLimits(runWalkPlan, session.id, runWalkDay)).toEqual({
+        minS: oneRepeatS,
+        currentS: session.estimatedDurationS,
+      });
+    });
+
+    it('has no limits at one repeat', () => {
+      const week = weekOf(runWalkPlan, session.id);
+      const sessions = week.sessions.map((s) =>
+        s.id === session.id && s.kind === 'run' ? oneRepeatOf(s) : s,
+      );
+      const oneRepeat: Plan = {
+        ...runWalkPlan,
+        weeks: runWalkPlan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, undefined) : w)),
+      };
+      expect(shortenLimits(oneRepeat, session.id, runWalkDay)).toBeUndefined();
+    });
   });
 
   describe('rejects', () => {
