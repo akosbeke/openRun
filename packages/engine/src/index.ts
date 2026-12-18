@@ -97,6 +97,7 @@ export {
   unitSplits,
   withRepKph,
 } from './activity.js';
+export { ACTIVITY_TYPES, checkActivityRecord } from './activityrecord.js';
 export { bestEfforts } from './bests.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
@@ -119,6 +120,8 @@ export {
   MAX_HR_RANGE,
   MAX_REPEAT,
   MAX_SOURCE_LENGTH,
+  MAX_ACTIVITY_M,
+  MAX_ACTIVITY_S,
   RECORD_DISTANCES_M,
   STRENGTH_MINUTES,
   WATCH_DAYS,

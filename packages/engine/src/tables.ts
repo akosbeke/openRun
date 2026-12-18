@@ -551,6 +551,9 @@ export const MAX_RUN_ID_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 100;
 // Sanity cap on one run's total ascent or descent (m)
 export const MAX_CLIMB_M = 30_000;
+// Sanity caps on one logged non-run activity: duration (s) and distance (m)
+export const MAX_ACTIVITY_S = 86_400;
+export const MAX_ACTIVITY_M = 1_000_000;
 // Distances (m) a run's best effort is kept for: 1 km, 1 mile, 5 km, 10 km, half, marathon
 export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 10000, 21097.5, 42195];
 // Men's world-record times (s), same order: a best faster than this is a glitch, not a record

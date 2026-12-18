@@ -534,6 +534,41 @@ export interface RunRecord {
   readonly planned?: RunPlanned;
   readonly track: readonly TrackPoint[];
 }
+export type ActivityType =
+  | 'walk'
+  | 'hike'
+  | 'cycle'
+  | 'swim'
+  | 'row'
+  | 'elliptical'
+  | 'stairs'
+  | 'crossCountrySki'
+  | 'downhillSki'
+  | 'snowboard'
+  | 'strength'
+  | 'hiit'
+  | 'yoga'
+  | 'pilates'
+  | 'dance'
+  | 'climbing'
+  | 'paddle'
+  | 'teamSport'
+  | 'racketSport'
+  | 'other';
+// A workout from Health that is not a run
+export interface ActivityRecord {
+  readonly id: string;
+  readonly source: RunSource;
+  readonly start: string; // ISO instant
+  readonly end: string; // ISO instant
+  readonly date: IsoDate; // local date the activity ended
+  readonly type: ActivityType;
+  readonly durationS: number; // active time, pauses removed
+  readonly distanceM?: number;
+  readonly avgHr?: number;
+  readonly maxHr?: number;
+  readonly ascentM?: number;
+}
 export interface BestEffort {
   readonly distanceM: number;
   readonly timeS: number;

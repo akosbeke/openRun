@@ -39,13 +39,13 @@ function fail(field: string, message: string): never {
   throw new InvalidRequestError(field, message);
 }
 
-function text(v: unknown, path: string, maxLength: number): string {
+export function text(v: unknown, path: string, maxLength: number): string {
   if (typeof v !== 'string' || v.length === 0) fail(path, 'must be a non-empty string');
   if (v.length > maxLength) fail(path, `must be at most ${maxLength} characters`);
   return v;
 }
 
-function instant(v: unknown, path: string): number {
+export function instant(v: unknown, path: string): number {
   if (typeof v !== 'string' || !isInstant(v)) fail(path, 'must be an ISO instant');
   return Date.parse(v);
 }
@@ -136,7 +136,7 @@ export function sourceApp(bundleId: string, name: string): string {
   return printable === '' ? bundleId : printable;
 }
 
-function checkedSource(v: unknown, path: string): RunSource {
+export function checkedSource(v: unknown, path: string): RunSource {
   const s = object(v, path, ['bundleId', 'app']);
   return {
     bundleId: text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH),
