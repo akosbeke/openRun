@@ -66,10 +66,12 @@ export function cutPlanAt(plan: Plan, end: IsoDate): Plan | undefined {
   const kept = log?.filter((l) => l.date <= end);
   const logged = new Set(kept?.map((l) => l.sessionId));
   // Dated records must fall within the weeks left
-  const records = adjustments?.filter(
-    (r) =>
-      (r.kind !== 'days' && r.kind !== 'style' && r.kind !== 'unit') || r.from <= last.startDate,
-  );
+  const records = adjustments?.filter((r) => {
+    if (r.kind === 'activity') return r.date <= end;
+    return (
+      (r.kind !== 'days' && r.kind !== 'style' && r.kind !== 'unit') || r.from <= last.startDate
+    );
+  });
   return {
     ...rest,
     weeks,

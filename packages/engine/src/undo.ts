@@ -78,8 +78,13 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
     return deepEqual(sessions, w.sessions) ? w : rebuiltWeek(w, sessions, now.adjustment);
   };
   const { adjustments, ...rest } = before;
+  // An activity record goes with its session, so those up to `day` are those of `current`
+  const activities = (plan: Plan, keep: (date: IsoDate) => boolean): PlanRecord[] =>
+    (plan.adjustments ?? []).filter((r) => r.kind === 'activity' && keep(r.date));
   const records = [
-    ...(adjustments ?? []).filter((r) => !isLasting(r)),
+    ...(adjustments ?? []).filter((r) => !isLasting(r) && r.kind !== 'activity'),
+    ...activities(current, (date) => date <= day),
+    ...activities(before, (date) => date > day),
     ...lastingRecords(before, current, monday),
   ];
   return {

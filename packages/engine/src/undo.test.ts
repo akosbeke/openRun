@@ -7,6 +7,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { countsForPaceCheck, logSession, pacedReps } from './log.js';
+import { addActivity } from './plannedactivity.js';
 import { extendPlan, lastDay, moveSession, plannedId } from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
@@ -269,5 +270,48 @@ describe('undoing', () => {
     expect(content(after(undone, addDays(monday, 13)))).toEqual(
       content(after(bench, addDays(monday, 13))),
     );
+  });
+});
+
+describe('undoing a planned activity', () => {
+  const hike = { date: '2026-12-20', type: 'hike', minutes: 240 } as const;
+  const records = (p: Plan) => (p.adjustments ?? []).filter((r) => r.kind === 'activity');
+  const activities = (p: Plan) =>
+    p.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'activity');
+
+  it('undoPlan after addActivity restores the run and drops the activity', () => {
+    const added = addActivity(bench, hike, '2026-12-11').proposed;
+    const undone = undoPlan(bench, added);
+    expect(content(undone.weeks.flatMap((w) => w.sessions))).toEqual(
+      content(bench.weeks.flatMap((w) => w.sessions)),
+    );
+    expect(records(undone)).toEqual([]);
+  });
+
+  it('keeps an activity with its record when a later change is undone around a done run', () => {
+    const added = addActivity(bench, hike, '2026-12-11').proposed;
+    const first = runsOf(added).find((r) => r.date >= '2026-12-14') as RunSession;
+    const done = run(added, first);
+    const changed = changeUnit(done, { from: '2026-12-28', unit: 'mi' }, '2026-12-17').proposed;
+    const undone = undoPlan(done, changed, []);
+    expect(activities(undone).map((s) => s.id)).toEqual(['2026-12-20-activity-0']);
+    expect(records(undone)).toHaveLength(1);
+    expect(() => checkPlan(undone)).not.toThrow();
+  });
+
+  it('keeps the activity and its record when the run shortened for it is done', () => {
+    const marathon = generatePlan(RUNNERS.marathon315 as PlanRequest);
+    const added = addActivity(
+      marathon,
+      { date: '2026-12-26', type: 'hike', minutes: 240 },
+      '2026-12-25',
+    ).proposed;
+    const shortened = runsOf(added).find((r) => r.date === '2026-12-27') as RunSession;
+    const done = run(added, shortened);
+    const undone = undoPlan(marathon, done, []);
+    expect(activities(undone).map((s) => s.id)).toEqual(['2026-12-26-activity-0']);
+    expect(records(undone)).toHaveLength(1);
+    expect(runsOf(undone).find((r) => r.id === shortened.id)).toEqual(shortened);
+    expect(() => checkPlan(undone)).not.toThrow();
   });
 });
