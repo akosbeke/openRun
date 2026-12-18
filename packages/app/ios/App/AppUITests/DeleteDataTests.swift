@@ -36,7 +36,7 @@ final class DeleteDataTests: XCTestCase {
             "Health was not asked again after the delete")
         // Not now turns the import off as well, so give a wrong one time to run first
         Thread.sleep(forTimeInterval: 5)
-        app.webViews.buttons["Not now"].tap()
+        closeWatchSheet(app)
 
         // Imports start on open: reopen and let one run its course
         app.terminate()

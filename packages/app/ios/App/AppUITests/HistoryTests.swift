@@ -64,7 +64,7 @@ final class HistoryTests: XCTestCase {
         Seeder.clear()
         for name in names { Seeder.run(name) }
         let app = launchWithPlan()
-        app.webViews.buttons["Not now"].tap()
+        closeWatchSheet(app)
 
         let activity = app.webViews.links["Activity"]
         XCTAssertTrue(activity.waitForExistence(timeout: 20), "The Activity tab did not appear")

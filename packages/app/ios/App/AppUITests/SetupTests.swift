@@ -15,7 +15,7 @@ final class SetupTests: XCTestCase {
         screenshot("setup-today")
 
         // The sheet hides the page from accessibility, so dismiss it to check Today underneath
-        app.webViews.buttons["Not now"].tap()
+        closeWatchSheet(app)
         let easyRun = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Easy")).firstMatch
         XCTAssertTrue(easyRun.waitForExistence(timeout: 10), "Today did not show an easy run after creating the plan")
     }
@@ -35,18 +35,6 @@ final class SetupTests: XCTestCase {
     }
 
     // The sheet slides in, so its place counts only once it stays the same
-    private func restingY(of element: XCUIElement) -> CGFloat {
-        var last = element.frame.minY
-        for _ in 0..<20 {
-            Thread.sleep(forTimeInterval: 0.3)
-            let now = element.frame.minY
-            if now == last { return now }
-            last = now
-        }
-        XCTFail("The sheet did not come to rest")
-        return last
-    }
-
     // Rests before it lifts, so it is never a flick
     private func pull(_ element: XCUIElement, by dy: CGFloat) {
         let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

@@ -137,10 +137,31 @@ extension XCTestCase {
         return app
     }
 
+    // A tap while the sheet still slides in can miss "Not now", so wait for it to rest and check it closed.
+    func closeWatchSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let title = app.webViews.staticTexts["Runs on your Apple Watch"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "The Apple Watch sheet did not appear", file: file, line: line)
+        _ = restingY(of: title)
+        app.webViews.buttons["Not now"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The Apple Watch sheet did not close", file: file, line: line)
+    }
+
+    func restingY(of element: XCUIElement) -> CGFloat {
+        var last = element.frame.minY
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame.minY
+            if now == last { return now }
+            last = now
+        }
+        XCTFail("The sheet did not come to rest")
+        return last
+    }
+
     // Opens the app with a plan, then Settings from Today
     func openSettings() -> XCUIApplication {
         let app = launchWithPlan()
-        app.webViews.buttons["Not now"].tap()
+        closeWatchSheet(app)
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
         settings.tap()

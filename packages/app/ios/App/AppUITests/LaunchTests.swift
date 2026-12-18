@@ -14,7 +14,7 @@ final class LaunchTests: XCTestCase {
         // Through the native cover's 10 s fallback it would take more than 11 s
         XCTAssertTrue(notNow.waitForExistence(timeout: 9), "The Apple Watch sheet did not appear in time")
         XCTAssertFalse(app.images["LaunchLogo"].exists, "The launch screen still covers the page")
-        notNow.tap()
+        closeWatchSheet(app)
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
         settings.tap()
