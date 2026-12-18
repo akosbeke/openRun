@@ -583,6 +583,11 @@ export const FALLBACK_PACE = 420;
 export const OPEN_STEP_S = 300;
 
 // Load (Banister TRIMP, Morton et al. 1990). Resting HR used when none is set, and the range allowed (bpm)
+// The suggestion after a big activity: its least length, its least load against the planned run's,
+// and how far a shortened run is cut
+export const ACTIVITY_CARD_MIN_S = 45 * 60;
+export const ACTIVITY_CARD_RATIO = 0.6;
+export const ACTIVITY_SHORTEN_TO = 2 / 3;
 export const DEFAULT_REST_HR = 60;
 export const REST_HR_RANGE = { min: 30, max: 100 } as const;
 // VO2max (ml/kg/min) assumed on the MET path when the plan has no VDOT (run/walk plans)

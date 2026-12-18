@@ -28,10 +28,16 @@ export {
   resolveZones,
   setBirthDate,
   setMaxHr,
+  setRestHr,
   setZoneLimits,
 } from './hr.js';
 export { easeOff, goAway } from './adjust.js';
-export { shortenLimits, shortenSession } from './shorten.js';
+export { easeSession, shortenLimits, shortenSession } from './shorten.js';
+export {
+  activitySuggestion,
+  dismissActivitySuggestion,
+  shortenForActivity,
+} from './activitycard.js';
 export {
   altitudeSlowdown,
   atAltitude,

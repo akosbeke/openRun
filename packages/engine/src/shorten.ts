@@ -4,6 +4,7 @@ import {
   isRunWalk,
   rebuiltWeek,
   slotOf,
+  toEasy,
   withoutPaceTargets,
 } from './adjust.js';
 import { seaLevel } from './conditions.js';
@@ -36,14 +37,15 @@ function shortenable(
   plan: Plan,
   sessionId: string,
   today: IsoDate,
+  verb = 'shortened',
 ): { readonly week: Week; readonly run: RunSession } | string {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
   if (!week || !session) return 'is not a session of the plan';
-  if (session.kind !== 'run') return 'only a run can be shortened';
-  if (session.templateId === 'time-trial-5k') return 'a time trial cannot be shortened';
+  if (session.kind !== 'run') return `only a run can be ${verb}`;
+  if (session.templateId === 'time-trial-5k') return `a time trial cannot be ${verb}`;
   if (session.date < today) return 'is in the past';
-  if (logFor(plan, sessionId)) return 'a logged session cannot be shortened';
+  if (logFor(plan, sessionId)) return `a logged session cannot be ${verb}`;
   return { week, run: session };
 }
 
@@ -279,4 +281,22 @@ export function shortenLimits(
   return currentM === undefined || least.m === undefined
     ? { minS, currentS }
     : { minS, currentS, minM: least.m, currentM };
+}
+
+// The run keeps its length and becomes an easy run
+export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
+  checkedInput(plan);
+  isoDate(today, 'today');
+  const found = shortenable(plan, sessionId, today, 'eased');
+  if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
+  const { week } = found;
+  const run = seaLevel(found.run);
+  const reason: Reason = { code: 'EASED_FOR_ACTIVITY', params: { week: week.index } };
+  const eased = toEasy(plan, run, run.estimatedDurationS, reason);
+  const sessions = week.sessions.map((s) => (s.id === sessionId ? eased : s));
+  const proposed: Plan = {
+    ...plan,
+    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
+  };
+  return checkedProposal(plan, proposed);
 }

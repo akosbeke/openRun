@@ -6,6 +6,7 @@ import {
   resolveZones,
   setBirthDate,
   setMaxHr,
+  setRestHr,
   setZoneLimits,
 } from './hr.js';
 import { InvalidRequestError } from './errors.js';
@@ -147,6 +148,22 @@ describe('setting edits', () => {
     });
   });
 
+  it('setMaxHr keeps the resting HR', () => {
+    expect(setMaxHr({ maxHr: 190, restHr: 52 }, 195)).toEqual({ maxHr: 195, restHr: 52 });
+  });
+
+  it('setRestHr stores a resting HR and keeps the rest', () => {
+    expect(setRestHr({ maxHr: 190, limits: [120, 150, 170, 180] }, 52)).toEqual({
+      maxHr: 190,
+      limits: [120, 150, 170, 180],
+      restHr: 52,
+    });
+  });
+
+  it('setRestHr clears it with undefined', () => {
+    expect(setRestHr({ maxHr: 190, restHr: 52 }, undefined)).toEqual({ maxHr: 190 });
+  });
+
   it('setZoneLimits stores and clears limits', () => {
     const set = setZoneLimits({ maxHr: 190 }, [120, 150, 170, 180]);
     expect(set.limits).toEqual([120, 150, 170, 180]);
@@ -184,6 +201,14 @@ describe('checkHrSetting', () => {
     }
     return undefined;
   };
+
+  it('reads a resting HR', () => {
+    expect(checkHrSetting({ restHr: 48 }, today)).toEqual({ restHr: 48 });
+  });
+
+  it.each([20, 110, 52.5, '52'])('rejects a resting HR of %s', (restHr) => {
+    expect(fieldOf({ restHr })).toBe('hr.restHr');
+  });
 
   it('accepts a full setting', () => {
     const s = { birthDate: '1990-06-15', maxHr: 190, limits: [120, 150, 170, 180] };

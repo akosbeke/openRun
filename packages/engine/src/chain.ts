@@ -61,7 +61,8 @@ export function cutPlanAt(plan: Plan, end: IsoDate): Plan | undefined {
   const phases = plan.phases
     .filter((p) => p.startWeek <= last.index)
     .map((p) => ({ ...p, endWeek: Math.min(p.endWeek, last.index) }));
-  const { log, paceDismissed, skipDismissed, adjustments, ...rest } = plan;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { log, paceDismissed, skipDismissed, activityDismissed, adjustments, ...rest } = plan;
   const kept = log?.filter((l) => l.date <= end);
   const logged = new Set(kept?.map((l) => l.sessionId));
   // Dated records must fall within the weeks left

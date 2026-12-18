@@ -789,3 +789,26 @@ describe('unlinkRun', () => {
     expect(unlinkRun(linked, 'W2')).toBe(linked);
   });
 });
+
+describe('activityDismissed', () => {
+  const dismissed = (activityDismissed: unknown): Plan =>
+    ({ ...generatePlan(benchmarkRequest()), activityDismissed }) as Plan;
+
+  it('checkLog accepts an activity id that is not a logged session', () => {
+    expect(() => checkLog(dismissed({ activityId: 'a-1' }))).not.toThrow();
+  });
+
+  it.each([{ activityId: '' }, { activityId: 5 }, { activityId: 'a'.repeat(101) }, {}])(
+    'checkLog rejects %j',
+    (d) => {
+      expect(() => checkLog(dismissed(d))).toThrow(InvalidRequestError);
+    },
+  );
+
+  it('readableLog drops an unreadable dismissal and keeps a valid one', () => {
+    expect(readableLog(dismissed({ activityId: 'a-1' })).plan.activityDismissed).toEqual({
+      activityId: 'a-1',
+    });
+    expect(readableLog(dismissed({ activityId: '' })).plan.activityDismissed).toBeUndefined();
+  });
+});
