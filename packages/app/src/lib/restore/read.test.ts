@@ -91,7 +91,10 @@ describe('readRestoreFile', () => {
     }
     const result = readFile(file);
     expect(result.snapshot.runs.map((r) => r.id)).toEqual(['run-outdoor', 'run-treadmill']);
-    if (version === 1) expect(result.snapshot.runs.every((r) => r.ascentM === undefined)).toBe(true);
+    const [outdoor] = result.snapshot.runs;
+    if (version === 1)
+      expect(result.snapshot.runs.every((r) => r.ascentM === undefined)).toBe(true);
+    else expect(outdoor).toMatchObject({ ascentM: 86, descentM: 84 });
   });
 
   it('reads the example export whole', () => {

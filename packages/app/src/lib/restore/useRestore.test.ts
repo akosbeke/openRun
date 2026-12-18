@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from '../export/example-export.json';
+import { EXPORT_VERSION } from '../export/json';
 import { readStorage } from '../storage';
 import { readRestoreFile } from './read';
 import type { RestoreFile } from './read';
@@ -116,7 +117,7 @@ describe('useRestore', () => {
 
   it.each([
     ['notExport', '{"format":"other"}'],
-    ['newer', JSON.stringify({ ...exampleJson, version: 3 })],
+    ['newer', JSON.stringify({ ...exampleJson, version: EXPORT_VERSION + 1 })],
   ])('stays idle and says why for %s', async (problem, text) => {
     const { result } = render();
     await act(() => result.current.pick(fileOf(text)));

@@ -24,6 +24,8 @@ The JSON has `"format": "openrun-export"` and a `"version"`, now `2`.
 - `1`: the first format.
 - `2`: adds `ascentM` and `descentM` to runs.
 
+The rules for versions:
+
 - Every change to the format gets a new version, also an added optional field. A reader can then
   trust a version number to mean one exact layout.
 - Check `format` and `version` before you read anything else. If `version` is higher than the
