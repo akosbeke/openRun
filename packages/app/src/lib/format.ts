@@ -166,7 +166,7 @@ const ACTIVITY_NOUNS: Record<ActivityType, string> = {
   paddle: 'paddle',
   teamSport: 'team sport game',
   racketSport: 'racket sport game',
-  other: 'workout',
+  other: 'activity',
 };
 
 export const activityNoun = (type: ActivityType): string => ACTIVITY_NOUNS[type];

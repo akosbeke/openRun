@@ -125,6 +125,14 @@ describe('ActivitySuggestion', () => {
     expect(container.textContent).toBe('');
   });
 
+  it('calls an other activity an activity, not a workout', () => {
+    const wed = '2026-12-09';
+    show([{ ...hike(wed), type: 'other' }], wed);
+    expect(
+      screen.getByText(/^Your 3 h activity today was .* your workout tomorrow\.$/),
+    ).toBeTruthy();
+  });
+
   it('keeps HIIT in capitals', () => {
     show([{ ...hike(SUN), type: 'hiit' }]);
     expect(screen.getByText(/^Your 3 h HIIT session yesterday was /)).toBeTruthy();

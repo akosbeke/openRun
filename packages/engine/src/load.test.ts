@@ -59,6 +59,13 @@ describe('activityLoad', () => {
     expect(load).toBe(activityLoad(hike(3600, 100), {}, 50));
   });
 
+  it('stays finite when max heart rate is just above rest', () => {
+    expect(activityLoad(hike(3600, 140), { maxHr: 61, restHr: 60 }, 50)).toBeCloseTo(
+      trimp(60, 1),
+      6,
+    );
+  });
+
   it('clamps an average at or below rest to 0 and above max to 1', () => {
     expect(activityLoad(hike(3600, 55), { maxHr: 190, restHr: 60 }, 50)).toBe(0);
     expect(activityLoad(hike(3600, 60), { maxHr: 190, restHr: 60 }, 50)).toBe(0);
