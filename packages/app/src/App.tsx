@@ -293,11 +293,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const { route, date: routeDate, go } = useHashRoute();
   const today = useToday();
   const splashOver = useSplashOver();
+  const {
+    access: historyAccess,
+    readBackAsked,
+    ask: askHistory,
+    askReadBack,
+    refresh: refreshHistory,
+  } = useHealthHistory();
+  const importOn = !isWatchOff() || historyAccess === 'asked';
   const healthBirthDate = useHealthBirthDate(
     route.name === 'today' ||
       route.name === 'run' ||
       route.name === 'zones' ||
       route.name === 'settings',
+    importOn,
   );
   const maxHr = resolveZones(hrSetting, healthBirthDate, today)?.maxHr;
   const loadHr: LoadHr = {
@@ -445,13 +454,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setActivities(loadActivities(readWriteStorage));
     return true;
   };
-  const {
-    access: historyAccess,
-    readBackAsked,
-    ask: askHistory,
-    askReadBack,
-    refresh: refreshHistory,
-  } = useHealthHistory();
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
   // are still recorded for Progress, without logging them in the plan
   const {
@@ -468,7 +470,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       current: loadedPlan.currentId,
       ...(loadedPlan.next && { next: loadedPlan.next.id }),
     },
-    enabled: !isWatchOff() || historyAccess === 'asked',
+    enabled: importOn,
     recordOnly: isWatchOff(),
     save: saveImport,
     runIds,
