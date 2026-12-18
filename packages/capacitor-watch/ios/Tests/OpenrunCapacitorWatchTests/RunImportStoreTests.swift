@@ -40,6 +40,16 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertFalse(try store.birthDateReadable())
     }
 
+    func testBirthDateIsReadableAgainOnceReadingBackIsAllowed() throws {
+        let store = RunImportStore(directory: directory)
+        try store.reset()
+        try store.historyAllowed()
+        XCTAssertEqual(try store.askAgain(), .readBack)
+        XCTAssertFalse(try store.birthDateReadable())
+        try store.readBackAllowed()
+        XCTAssertTrue(try store.birthDateReadable())
+    }
+
     func testKeepsHandledIdsWhenTheFlagChanges() throws {
         let store = RunImportStore(directory: directory)
         try store.markHandled(["a": t0], now: t0)
