@@ -99,6 +99,40 @@ describe('readRestoreFile', () => {
     expect(outdoor).toMatchObject({ ascentM: 86, descentM: 84 });
   });
 
+  it('reads a version 2 file, which has no activities', () => {
+    const file = clone();
+    file.version = 2;
+    delete file.activities;
+    const result = readFile(file);
+    expect(result.snapshot.activities).toEqual([]);
+    expect(result.unreadable).toEqual([]);
+    expect(result.lost.size).toBe(0);
+  });
+
+  it('reads the activities of a version 3 file', () => {
+    const result = readFile(clone());
+    expect(result.snapshot.activities.map((a) => a.id)).toEqual(['activity-yoga', 'activity-hike']);
+    expect(result.snapshot.activities[1]).toEqual(example.activities[1]);
+  });
+
+  it('skips an invalid activity in the file and restores the rest', () => {
+    const file = clone();
+    file.activities[0].type = 'fishing';
+    file.activities.push('x', { ...file.activities[1] });
+    const result = readFile(file);
+    expect(result.snapshot.activities.map((a) => a.id)).toEqual(['activity-hike']);
+    expect(counts(result)).toEqual(['activityx3']);
+    expect(result.lost.has('activity')).toBe(true);
+  });
+
+  it('names activities that are not a list', () => {
+    const file = clone();
+    file.activities = 'x';
+    const result = readFile(file);
+    expect(result.snapshot.activities).toEqual([]);
+    expect(counts(result)).toEqual(['activities']);
+  });
+
   it('reads the example export whole', () => {
     const file = readFile(clone());
     expect(file.planState).toBe('ok');

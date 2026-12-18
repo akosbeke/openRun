@@ -1,11 +1,13 @@
 import {
   InvalidRequestError,
+  checkActivityRecord,
   checkRunRecord,
   checkRunSummary,
   isInstant,
   summarize,
 } from '@openrun/engine';
-import type { IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
+import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect';
@@ -50,6 +52,8 @@ const MISSING_KINDS: Record<Missing['kind'], true> = {
   heartRate: true,
   runs: true,
   run: true,
+  activities: true,
+  activity: true,
   track: true,
 };
 
@@ -179,6 +183,29 @@ function writeRuns(raw: unknown, tracks: Map<string, readonly TrackPoint[]>, par
   parts.data.set(RUN_SUMMARIES_KEY, JSON.stringify([...summaries.values()]));
 }
 
+// A version before 3 has no activities; from 3 on the list is required
+function writeActivities(raw: unknown, version: number, { data, gaps }: Parts): void {
+  if (raw === undefined && version < 3) return;
+  if (!Array.isArray(raw)) {
+    gaps.push({ kind: 'activities' });
+    return;
+  }
+  const activities = new Map<string, ActivityRecord>();
+  let dropped = 0;
+  for (const item of raw) {
+    try {
+      const activity = checkActivityRecord(item);
+      if (activities.has(activity.id)) dropped++;
+      else activities.set(activity.id, activity);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      dropped++;
+    }
+  }
+  if (dropped > 0) gaps.push({ kind: 'activity', count: dropped });
+  data.set(ACTIVITIES_KEY, JSON.stringify([...activities.values()]));
+}
+
 // The changes of a plan in the file that are more than the app keeps
 function beyondCap(raw: unknown, id?: string): Missing[] {
   if (!isRecord(raw) || !Array.isArray(raw.history)) return [];
@@ -212,6 +239,7 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   parts.data.set(FITNESS_KEY, JSON.stringify(file.fitness ?? null));
   writeSettings(file.settings, parts);
   writeRuns(file.runs, tracks, parts);
+  writeActivities(file.activities, file.version, parts);
 
   const { data } = parts;
   const snapshot = collectExport(

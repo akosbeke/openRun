@@ -162,7 +162,13 @@ describe('runWipe on iOS', () => {
 describe('runWipe in the browser', () => {
   it('removes every openRun key, leaves other apps alone and leaves a note', async () => {
     const { runWipe, writeStorage } = await launch();
-    for (const key of ['openrun.plan', 'openrun.track.a', 'openrun.plan.rejected', 'other.app']) {
+    for (const key of [
+      'openrun.plan',
+      'openrun.track.a',
+      'openrun.plan.rejected',
+      'openrun.activities',
+      'other.app',
+    ]) {
       localStorage.setItem(key, 'x');
     }
     expect(await runWipe()).toBe('deleted');

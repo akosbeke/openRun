@@ -13,6 +13,7 @@ const TITLE = 'Restore from a file';
 // What a kind of unreadable data is called, singular and plural; kinds with no plural are named as a whole
 const UNREADABLE: readonly [Missing['kind'], string, string?][] = [
   ['run', 'run', 'runs'],
+  ['activity', 'activity', 'activities'],
   ['track', 'track', 'tracks'],
   ['pastPlan', 'past plan', 'past plans'],
   ['history', 'change', 'changes'],
@@ -26,6 +27,7 @@ const UNREADABLE: readonly [Missing['kind'], string, string?][] = [
   ['theme', 'the theme'],
   ['heartRate', 'the heart-rate settings'],
   ['runs', 'the runs'],
+  ['activities', 'the activities'],
   ['pastPlans', 'the past plans'],
 ];
 
@@ -115,6 +117,9 @@ export const RestoreSheet: FC<{
           <Line label="Past plans" lines={[`${summary.pastPlansAdded} added`]} />
         )}
         <Line label="Runs" lines={runLines} />
+        {summary.activitiesAdded > 0 && (
+          <Line label="Activities" lines={[`${summary.activitiesAdded} added`]} />
+        )}
         {summary.unlogged > 0 && <Line label="After this file was saved" lines={[unlogged]} />}
         {cannotRead !== '' && <Line label="Can't be read" lines={[cannotRead]} />}
       </dl>

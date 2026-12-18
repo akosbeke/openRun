@@ -1,8 +1,9 @@
 import { checkRunRecord, followOn, generatePlan, summarize } from '@openrun/engine';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import type { ActivityRecord, FitnessEntry, IsoDate } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, raceChain, withRunLoggedFrom } from '../../test/plans';
+import { ACTIVITIES_KEY, saveActivities } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey, archivePlan } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
@@ -40,6 +41,15 @@ const entry = (id: string): ArchivedPlan => ({
   outcome: 'completed',
   archivedAt: '2026-12-10T07:00:00.000Z',
 });
+const hike: ActivityRecord = {
+  id: 'act-1',
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  start: '2026-12-13T08:00:00.000Z',
+  end: '2026-12-13T10:00:00.000Z',
+  date: '2026-12-13' as IsoDate,
+  type: 'hike',
+  durationS: 7200,
+};
 const fitness: FitnessEntry[] = [
   { date: '2026-12-01' as IsoDate, vdot: 50, cause: { kind: 'plan', planKind: 'race' } },
 ];
@@ -85,6 +95,7 @@ describe('collectExport', () => {
     saveChain(storage, chain);
     archivePlan(storage, entry('a'));
     saveSummaries(storage, [run]);
+    saveActivities(storage, [hike]);
     saveFitnessLog(storage, fitness);
     storage.data.set(UNIT_KEY, 'mi');
     storage.data.set(THEME_KEY, 'dark');
@@ -102,6 +113,7 @@ describe('collectExport', () => {
       pastPlans: [entry('a')],
       fitness,
       runs: [run],
+      activities: [hike],
       missing: [],
     });
   });
@@ -292,12 +304,37 @@ describe('collectExport', () => {
   });
 });
 
+describe('collectExport: activities', () => {
+  it('lists an unreadable activities key as missing activities', () => {
+    const storage = memoryStorage();
+    storage.data.set(ACTIVITIES_KEY, '{ nope');
+    const snapshot = collectExport(storage, today);
+    expect(snapshot.activities).toEqual([]);
+    expect(snapshot.missing).toEqual([{ kind: 'activities' }]);
+  });
+
+  it('counts activities that cannot be read as missing activity', () => {
+    const storage = memoryStorage();
+    storage.data.set(ACTIVITIES_KEY, JSON.stringify([hike, { id: 'bad' }, 7]));
+    const snapshot = collectExport(storage, today);
+    expect(snapshot.activities).toEqual([hike]);
+    expect(snapshot.missing).toEqual([{ kind: 'activity', count: 2 }]);
+  });
+});
+
 describe('hasOtherData', () => {
   it('is false for a plan alone and true with a run', () => {
     const storage = memoryStorage();
     saveChain(storage, newChainState(plan));
     expect(hasOtherData(collectExport(storage, today))).toBe(false);
     saveSummaries(storage, [run]);
+    expect(hasOtherData(collectExport(storage, today))).toBe(true);
+  });
+
+  it('counts a file with only activities as data', () => {
+    const storage = memoryStorage();
+    saveChain(storage, newChainState(plan));
+    saveActivities(storage, [hike]);
     expect(hasOtherData(collectExport(storage, today))).toBe(true);
   });
 });

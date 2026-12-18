@@ -19,6 +19,7 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   plan: { kind: 'restored', request: half, end: '2027-05-02' },
   pastPlansAdded: 0,
   runsAdded: 0,
+  activitiesAdded: 0,
   runsHere: 0,
   unlogged: 0,
   unreadable: [],
@@ -128,6 +129,19 @@ describe('RestoreSheet', () => {
     cleanup();
     show(summary());
     expect(line('Runs')).toBe('0 added');
+  });
+
+  it('counts the activities that are added, and leaves the line out for none', () => {
+    show(summary({ activitiesAdded: 3 }));
+    expect(line('Activities')).toBe('3 added');
+    cleanup();
+    show(summary());
+    expect(screen.queryByText('Activities')).toBeNull();
+  });
+
+  it('names activities that cannot be read', () => {
+    show(summary({ unreadable: [{ kind: 'activity', count: 2 }, { kind: 'activities' }] }));
+    expect(line("Can't be read")).toBe('2 activities, the activities');
   });
 
   it('counts the runs that stay in Activity without a log', () => {

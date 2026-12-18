@@ -1,5 +1,6 @@
 import { checkRunRecord, shortenLimits, shortenSession, summarize } from '@openrun/engine';
 import type {
+  ActivityRecord,
   FitnessEntry,
   HrSetting,
   IsoDate,
@@ -9,6 +10,7 @@ import type {
 } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
+import { saveActivities } from '../activityStore';
 import { archivePlan } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { HR_KEY } from '../hrSetting';
@@ -44,19 +46,39 @@ const record = checkRunRecord(runJson);
 const indoor = summarize({ ...record, id: 'run-indoor', location: 'indoor', track: [] });
 const outdoor = (id: string): RunSummary => ({ ...summarize(record), id });
 const baseSnapshot = collectExport(memoryStorage(), today);
-const snapshotOf = (runs: readonly RunSummary[], missing: readonly Missing[] = []) => ({
+const snapshotOf = (
+  runs: readonly RunSummary[],
+  missing: readonly Missing[] = [],
+  activities: readonly ActivityRecord[] = [],
+) => ({
   ...baseSnapshot,
   runs,
+  activities,
   missing,
+});
+
+const walk = (id: string): ActivityRecord => ({
+  id,
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  start: '2026-12-13T08:00:00.000Z',
+  end: '2026-12-13T09:00:00.000Z',
+  date: '2026-12-13' as IsoDate,
+  type: 'walk',
+  durationS: 3600,
 });
 
 const stored = JSON.stringify(record.track);
 type Read = (id: string) => Promise<string | undefined>;
 
-function setup(runs: readonly RunSummary[], read: Read, missing: readonly Missing[] = []) {
+function setup(
+  runs: readonly RunSummary[],
+  read: Read,
+  missing: readonly Missing[] = [],
+  activities: readonly ActivityRecord[] = [],
+) {
   const found: Missing[] = [];
   const context: ExportContext & { now: Date; appVersion: string } = {
-    snapshot: snapshotOf(runs, missing),
+    snapshot: snapshotOf(runs, missing, activities),
     tracks: { read },
     onMissing: (m) => found.push(m),
     now,
@@ -92,6 +114,7 @@ describe('jsonChunks', () => {
       'pastPlans',
       'fitness',
       'runs',
+      'activities',
       'missing',
     ]);
   });
@@ -110,8 +133,23 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 2', () => {
-    expect(EXPORT_VERSION).toBe(2);
+  it('is version 3', () => {
+    expect(EXPORT_VERSION).toBe(3);
+  });
+
+  it('writes activities after the runs, one per line', async () => {
+    const { context } = setup([outdoor('a')], async () => stored, [], [walk('w1'), walk('w2')]);
+    const text = (await write(context)).join('');
+    const doc = JSON.parse(text) as { activities: ActivityRecord[] };
+    expect(doc.activities).toEqual([walk('w1'), walk('w2')]);
+    expect(text.indexOf('"activities"')).toBeGreaterThan(text.indexOf('"runs"'));
+    expect(text.split('\n').filter((l) => l.includes('"type":"walk"'))).toHaveLength(2);
+  });
+
+  it('writes an empty activities list as valid JSON', async () => {
+    const { context } = setup([], async () => stored);
+    const doc = JSON.parse((await write(context)).join('')) as { activities: unknown[] };
+    expect(doc.activities).toEqual([]);
   });
 
   it.each([[[]], [[outdoor('a'), outdoor('b'), outdoor('c')]]])(
@@ -199,11 +237,12 @@ describe('jsonChunks', () => {
 
   // A failure here means the format changed: bump EXPORT_VERSION and update docs/DATA_FORMAT.md
   it('the example export comes out unchanged', async () => {
-    const example = exampleJson as unknown as Omit<ExportSnapshot, 'training' | 'runs'> & {
+    const example = exampleJson as unknown as Omit<ExportSnapshot, 'training' | 'runs' | 'activities'> & {
       exportedAt: string;
       appVersion: string;
       training: NonNullable<ExportSnapshot['training']>;
       runs: (RunSummary & { track: TrackPoint[] })[];
+      activities: ActivityRecord[];
     };
     const storage = memoryStorage();
     const { training } = example;
@@ -215,6 +254,7 @@ describe('jsonChunks', () => {
       storage,
       example.runs.map(({ track, ...run }) => ({ ...run, hasTrack: track.length > 0 })),
     );
+    saveActivities(storage, example.activities);
     const { unit, theme, heartRate } = example.settings;
     if (unit !== null) storage.setItem(UNIT_KEY, unit);
     storage.setItem(THEME_KEY, theme);

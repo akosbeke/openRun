@@ -1,8 +1,9 @@
 import { checkRunRecord, logSession, summarize } from '@openrun/engine';
-import type { IsoDate, Plan, RaceResult, RunSummary, TrackPoint } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, Plan, RaceResult, RunSummary, TrackPoint } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, withRunLoggedFrom } from '../../test/plans';
+import { ACTIVITIES_KEY, loadActivities, saveActivities } from '../activityStore';
 import {
   ARCHIVE_KEY,
   ARCHIVE_REJECTED_KEY,
@@ -176,6 +177,7 @@ describe('mergeRestore: the plan', () => {
       pastPlansAdded: 3,
       runsAdded: 2,
       runsHere: 0,
+      activitiesAdded: 2,
       unlogged: 0,
       unreadable: [],
       incomplete: false,
@@ -629,6 +631,63 @@ describe('mergeRestore: runs', () => {
       storage,
     );
     expect(storage.data.has(RUNS_REJECTED_KEY)).toBe(false);
+  });
+});
+
+const fileActivity = (id: string): ActivityRecord => {
+  const found = example.snapshot.activities.find((a) => a.id === id);
+  if (found === undefined) throw new Error(`no activity ${id}`);
+  return found;
+};
+
+describe('mergeRestore: activities', () => {
+  it('restores the activities of a version 3 file into empty storage', () => {
+    const storage = memoryStorage();
+    expect(restore(example, storage)).toMatchObject({ activitiesAdded: 2 });
+    expect(loadActivities(storage).activities).toEqual(example.snapshot.activities);
+  });
+
+  it('restores a version 2 file with no activities and leaves the activities here', () => {
+    const storage = memoryStorage();
+    const here = fileActivity('activity-hike');
+    saveActivities(storage, [{ ...here, id: 'here' }]);
+    const old = fileOf((file) => {
+      file.version = 2;
+      delete file.activities;
+    });
+    expect(restore(old, storage)).toMatchObject({ activitiesAdded: 0 });
+    expect(loadActivities(storage).activities.map((a) => a.id)).toEqual(['here']);
+  });
+
+  it('keeps the copy here of an activity on both sides', () => {
+    const storage = memoryStorage();
+    const hike = fileActivity('activity-hike');
+    saveActivities(storage, [{ ...hike, durationS: 1, avgHr: 99 }]);
+    const summary = restore(example, storage);
+    expect(summary).toMatchObject({ activitiesAdded: 1 });
+    const stored = loadActivities(storage).activities;
+    expect(stored.find((a) => a.id === 'activity-hike')).toMatchObject({ durationS: 1, avgHr: 99 });
+    expect(stored.map((a) => a.id)).toEqual(['activity-yoga', 'activity-hike']);
+  });
+
+  it('lists the activities of both sides, newest end first', () => {
+    const storage = memoryStorage();
+    saveActivities(storage, [
+      { ...fileActivity('activity-hike'), id: 'newest', end: '2026-12-15T10:00:00.000Z' },
+    ]);
+    restore(example, storage);
+    expect(loadActivities(storage).activities.map((a) => a.id)).toEqual([
+      'newest',
+      'activity-yoga',
+      'activity-hike',
+    ]);
+  });
+
+  it('leaves an unreadable activity list here as it is and restores no activities into it', () => {
+    const storage = memoryStorage();
+    storage.data.set(ACTIVITIES_KEY, '{ nope');
+    expect(restore(example, storage)).toMatchObject({ activitiesAdded: 0 });
+    expect(storage.data.get(ACTIVITIES_KEY)).toBe('{ nope');
   });
 });
 

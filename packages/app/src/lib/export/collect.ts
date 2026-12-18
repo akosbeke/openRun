@@ -1,5 +1,6 @@
 import { InvalidRequestError, checkHrSetting, readableLog } from '@openrun/engine';
 import type {
+  ActivityRecord,
   DistanceUnit,
   FitnessEntry,
   HrSetting,
@@ -10,6 +11,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
+import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { loadFitnessLog } from '../fitnessLog';
@@ -38,11 +40,13 @@ export type Missing = {
     | 'heartRate'
     | 'runs'
     | 'run'
+    | 'activities'
+    | 'activity'
     | 'track';
   // pastPlan, track; history, log and raceResult: the past plan they belong to, none for the
   // current or next plan
   readonly id?: string;
-  readonly count?: number; // history, log, run: how many entries
+  readonly count?: number; // history, log, run, activity: how many entries
 };
 
 export type ExportTraining = {
@@ -67,6 +71,7 @@ export type ExportSnapshot = {
   readonly pastPlans: readonly ArchivedPlan[];
   readonly fitness: readonly FitnessEntry[];
   readonly runs: readonly RunSummary[];
+  readonly activities: readonly ActivityRecord[];
   readonly missing: readonly Missing[];
 };
 
@@ -214,17 +219,27 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   if (!indexReadable) missing.push({ kind: 'runs' });
   else if (dropped > 0) missing.push({ kind: 'run', count: dropped });
 
+  const stored = loadActivities(safe);
+  if (!stored.readable) missing.push({ kind: 'activities' });
+  else if (stored.dropped > 0) missing.push({ kind: 'activity', count: stored.dropped });
+
   return {
     settings: { unit, theme, heartRate: heartRate ?? {} },
     training,
     pastPlans: archive.entries,
     fitness: fitnessLog.kind === 'ok' ? fitnessLog.log : [],
     runs,
+    activities: stored.activities,
     missing,
   };
 }
 
 // Something other than the current plan is stored
 export function hasOtherData(snapshot: ExportSnapshot): boolean {
-  return snapshot.runs.length > 0 || snapshot.pastPlans.length > 0 || snapshot.fitness.length > 0;
+  return (
+    snapshot.runs.length > 0 ||
+    snapshot.activities.length > 0 ||
+    snapshot.pastPlans.length > 0 ||
+    snapshot.fitness.length > 0
+  );
 }
