@@ -17,7 +17,7 @@ import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { generatePlan } from './generate.js';
 import { pacedReps } from './log.js';
-import { RECORD_DISTANCES_M } from './tables.js';
+import { MAX_CLIMB_M, RECORD_DISTANCES_M } from './tables.js';
 import type { RunPlanned, RunRecord, RunSession, SessionLog, TrackPoint } from './types.js';
 
 const record: RunRecord = {
@@ -56,6 +56,21 @@ const field = (fn: () => unknown): string | undefined => {
 const check = (patch: Record<string, unknown>) => () => checkRunRecord({ ...record, ...patch });
 
 describe('checkRunRecord', () => {
+  it('accepts ascent and descent in metres, 0 included', () => {
+    const climbed = { ...record, ascentM: 120.4, descentM: 0 };
+    expect(checkRunRecord(climbed)).toEqual(climbed);
+  });
+
+  it('leaves out climbing the run has none of', () => {
+    expect(checkRunRecord(record)).not.toHaveProperty('ascentM');
+    expect(checkRunRecord(record)).not.toHaveProperty('descentM');
+  });
+
+  it.each([-1, Number.NaN, Infinity, MAX_CLIMB_M + 1, '120'])('rejects an ascent of %s', (v) => {
+    expect(field(check({ ascentM: v }))).toBe('run.ascentM');
+    expect(field(check({ descentM: v }))).toBe('run.descentM');
+  });
+
   it('accepts a complete record and returns an equal object', () => {
     expect(checkRunRecord(record)).toEqual(record);
   });
@@ -582,6 +597,15 @@ describe('run summaries', () => {
     expect(summary.planned).toEqual(record.planned);
     expect(summary.effort).toBe(record.effort);
     expect(summarize({ ...record, track: [] }).hasTrack).toBe(false);
+  });
+
+  it('keeps ascent and descent on a summary', () => {
+    const climbed = summarize({ ...record, ascentM: 50, descentM: 40 });
+    expect(climbed.ascentM).toBe(50);
+    expect(climbed.descentM).toBe(40);
+    expect(checkRunSummary(JSON.parse(JSON.stringify(climbed)))).toEqual(climbed);
+    expect(field(() => checkRunSummary({ ...climbed, ascentM: -1 }))).toBe('summary.ascentM');
+    expect(field(() => checkRunSummary({ ...climbed, descentM: -1 }))).toBe('summary.descentM');
   });
 
   it('round-trips a summary through checkRunSummary', () => {

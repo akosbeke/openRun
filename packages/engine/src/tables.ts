@@ -549,6 +549,8 @@ export const MAX_TRACK_POINTS = 20_000;
 export const HR_SAMPLE_RANGE = { min: 25, max: 250 } as const;
 export const MAX_RUN_ID_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 100;
+// Sanity cap on one run's total ascent or descent (m)
+export const MAX_CLIMB_M = 30_000;
 // Distances (m) a run's best effort is kept for: 1 km, 1 mile, 5 km, 10 km, half, marathon
 export const RECORD_DISTANCES_M: readonly number[] = [1000, 1609.344, 5000, 10000, 21097.5, 42195];
 // Men's world-record times (s), same order: a best faster than this is a glitch, not a record

@@ -8,6 +8,7 @@ import { checkedSteps } from './recording.js';
 import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
+  MAX_CLIMB_M,
   MAX_RECORDED_STEPS,
   MAX_RESULT_TIME_S,
   MAX_RUN_ID_LENGTH,
@@ -117,6 +118,8 @@ const RUN_FIELDS = [
   'distanceM',
   'movingS',
   'elapsedS',
+  'ascentM',
+  'descentM',
   'effort',
   'steps',
   'planned',
@@ -152,6 +155,10 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
   const distanceM = num(r.distanceM, `${path}.distanceM`, 0, Infinity);
   const elapsedS = num(r.elapsedS, `${path}.elapsedS`, 0, Infinity);
   const movingS = num(r.movingS, `${path}.movingS`, 0, elapsedS);
+  const ascentM =
+    r.ascentM === undefined ? undefined : num(r.ascentM, `${path}.ascentM`, 0, MAX_CLIMB_M);
+  const descentM =
+    r.descentM === undefined ? undefined : num(r.descentM, `${path}.descentM`, 0, MAX_CLIMB_M);
   const effort =
     r.effort === undefined
       ? undefined
@@ -169,6 +176,8 @@ function checkedRunFields(r: Record<string, unknown>, path: string): Omit<RunRec
     distanceM,
     movingS,
     elapsedS,
+    ...(ascentM !== undefined && { ascentM }),
+    ...(descentM !== undefined && { descentM }),
     ...(effort !== undefined && { effort }),
     ...(steps !== undefined && { steps }),
     ...(planned !== undefined && { planned }),

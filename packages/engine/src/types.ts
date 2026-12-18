@@ -527,6 +527,8 @@ export interface RunRecord {
   readonly distanceM: number;
   readonly movingS: number;
   readonly elapsedS: number;
+  readonly ascentM?: number; // metres, from Health; absent when it has none
+  readonly descentM?: number;
   readonly effort?: number;
   readonly steps?: readonly RecordedStep[];
   readonly planned?: RunPlanned;
