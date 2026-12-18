@@ -3,7 +3,7 @@ import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
 import { addDays, mondayOf, parseIsoDate, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
-import { generateWithHorizon } from './generate.js';
+import { generateWithHorizon, sortSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
@@ -470,6 +470,12 @@ function movedWeek(w: Week): Week {
   };
 }
 
+// A planned activity belongs to its date: the copy of the repeated week does not repeat it
+const withoutActivities = (w: Week): Week => ({
+  ...w,
+  sessions: w.sessions.filter((s) => s.kind !== 'activity'),
+});
+
 // Warnings of later weeks move on one week; the repeated week's warnings apply to its copy too
 function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reason[] {
   return warnings.flatMap((r) => {
@@ -482,7 +488,8 @@ function repeatedWarnings(warnings: readonly Reason[], weekIndex: number): Reaso
 // A record dated after the repeated week moves on a week with that week's sessions
 function movedRecord(r: PlanRecord, weekEnd: IsoDate): PlanRecord {
   if ('from' in r) return r.from > weekEnd ? { ...r, from: addDays(r.from, 7) } : r;
-  if (r.kind === 'heat') return r.date > weekEnd ? { ...r, date: addDays(r.date, 7) } : r;
+  if (r.kind === 'heat' || r.kind === 'activity')
+    return r.date > weekEnd ? { ...r, date: addDays(r.date, 7) } : r;
   if (r.kind === 'away') {
     const { start, end } = r.trip;
     return start > weekEnd
@@ -536,7 +543,10 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       startWeek: p.startWeek > weekIndex ? p.startWeek + 1 : p.startWeek,
       endWeek: p.endWeek >= weekIndex ? p.endWeek + 1 : p.endWeek,
     })),
-    weeks: [...plan.weeks.slice(0, at + 1), ...plan.weeks.slice(at).map(movedWeek)],
+    weeks: [
+      ...plan.weeks.slice(0, at + 1),
+      ...plan.weeks.slice(at).map((w, i) => movedWeek(i === 0 ? withoutActivities(w) : w)),
+    ],
     warnings: repeatedWarnings(plan.warnings, weekIndex),
     ...(plan.adjustments && {
       adjustments: plan.adjustments.map((r) => movedRecord(r, weekEnd)),
@@ -604,6 +614,12 @@ export function moveSession(
   if (session.kind === 'tuneUp') {
     throw new InvalidRequestError('sessionId', 'a tune-up race cannot move');
   }
+  if (session.kind === 'activity') {
+    throw new InvalidRequestError(
+      'sessionId',
+      'a planned activity cannot move; remove it and add it again',
+    );
+  }
   if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
   if (logFor(plan, sessionId)) {
     throw new InvalidRequestError('sessionId', 'a logged session cannot move');
@@ -635,13 +651,7 @@ export function moveSession(
     if (swapsBack(s)) return movedTo(s, from);
     return s;
   };
-  const sessions = week.sessions
-    .map(placed)
-    .sort(
-      (a, b) =>
-        a.date.localeCompare(b.date) ||
-        Number(a.kind === 'strength') - Number(b.kind === 'strength'),
-    );
+  const sessions = sortSessions(week.sessions.map(placed));
   const proposed: Plan = {
     ...plan,
     weeks: plan.weeks.map((w) => (w === week ? { ...w, sessions } : w)),

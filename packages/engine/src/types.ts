@@ -176,6 +176,12 @@ export interface ReasonParams {
   readonly TUNE_UP_AFTER: { readonly week: number };
   readonly SHORTENED: { readonly week: number; readonly easy: boolean }; // easy: too short for its main set
   readonly EASED_FOR_ACTIVITY: { readonly week: number };
+  // type and date name the planned activity the run made way for
+  readonly MOVED_FOR_ACTIVITY: { readonly type: ActivityType; readonly date: IsoDate };
+  readonly SHORTENED_FOR_ACTIVITY: { readonly type: ActivityType; readonly date: IsoDate };
+  readonly ACTIVITY_CLASH_KEPT: { readonly type: ActivityType; readonly date: IsoDate };
+  readonly ACTIVITY_NEAR_RACE: { readonly type: ActivityType; readonly date: IsoDate };
+  readonly PLANNED_ACTIVITY: { readonly type: ActivityType };
   readonly MOVED_HARD_ADJACENT: {
     readonly week: number;
     readonly first: IsoDate;
@@ -310,7 +316,16 @@ export type StrengthItem = {
   readonly sets: number;
   readonly perSide?: true;
 } & ({ readonly reps: number } | { readonly seconds: number });
-export type Session = RunSession | RaceSession | TuneUpSession | StrengthSession;
+export interface ActivitySession {
+  readonly kind: 'activity';
+  readonly id: string;
+  readonly date: IsoDate;
+  readonly type: ActivityType;
+  readonly minutes: number;
+  readonly effort?: Effort;
+  readonly why: readonly Reason[];
+}
+export type Session = RunSession | RaceSession | TuneUpSession | StrengthSession | ActivitySession;
 export interface Week {
   readonly index: number;
   readonly startDate: IsoDate;
@@ -351,7 +366,14 @@ export type PlanRecord =
   | { readonly kind: 'unit'; readonly from: IsoDate; readonly unit: DistanceUnit }
   | { readonly kind: 'realign'; readonly from: IsoDate; readonly daysOff: number }
   | ({ readonly kind: 'heat' } & HotDay)
-  | ({ readonly kind: 'altitude' } & AltitudeStay);
+  | ({ readonly kind: 'altitude' } & AltitudeStay)
+  | {
+      readonly kind: 'activity';
+      readonly date: IsoDate;
+      readonly type: ActivityType;
+      readonly minutes: number;
+      readonly effort?: Effort;
+    };
 export interface Plan {
   readonly engineVersion: string;
   readonly request: PlanRequest;

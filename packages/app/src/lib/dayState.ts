@@ -71,6 +71,7 @@ export function sessionSeconds(s: Session): number {
     case 'run':
       return s.estimatedDurationS;
     case 'strength':
+    case 'activity':
       return s.minutes * 60;
     default:
       return s.targetTimeS;

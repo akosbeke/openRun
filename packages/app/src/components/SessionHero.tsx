@@ -169,6 +169,13 @@ export function useSessionHero(
         sub: `${session.minutes} min, ${session.intensity}`,
         figures: [],
       };
+    case 'activity':
+      return {
+        kicker: 'Activity',
+        title: capitalized(session.type),
+        sub: `${session.minutes} min`,
+        figures: [],
+      };
     default: {
       const unknown: never = session;
       throw new Error(`Unknown session kind: ${(unknown as Session).kind}`);

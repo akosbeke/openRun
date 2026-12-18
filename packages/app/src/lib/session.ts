@@ -1,5 +1,6 @@
 import { chainEnd, distanceMetres, explain, stepDurationS } from '@openrun/engine';
 import type {
+  ActivitySession,
   Block,
   DistanceUnit,
   Effort,
@@ -103,6 +104,7 @@ export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
 // plan's unit, so it is named as the plan header names it
 export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   if (s.kind === 'strength') return 'Strength';
+  if (s.kind === 'activity') return 'Activity';
   if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
     const standard = typeof request.race.distance === 'string';
     return (standard && s.name) || planName(request, unit);
@@ -133,6 +135,8 @@ export function sessionRowText(
         size: `${s.minutes} min`,
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
+    case 'activity':
+      return { name, size: `${s.minutes} min` };
   }
 }
 
@@ -168,7 +172,10 @@ export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
 // it spends the most time at, so a few strides don't make an easy run hard. Walks and jogs between
 // easy running don't make it a recovery run, however long they are
-export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
+export function dayEffort(
+  s: Exclude<Session, StrengthSession | ActivitySession>,
+  profile: Profile,
+): Effort {
   if (s.kind !== 'run' || s.quality) return s.effort;
   const bars = shapeBars(s, profile);
   const share = (effort: Effort) =>
@@ -205,6 +212,7 @@ export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] |
     case 'tuneUp':
       return RACE_BARS;
     case 'strength':
+    case 'activity':
       return 'strength';
   }
 }

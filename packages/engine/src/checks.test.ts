@@ -1,11 +1,13 @@
 import { PlanInvariantError } from './errors.js';
 import { RULES, checkPlan, planWarnings } from './checks.js';
 import type { Rule } from './checks.js';
-import { generatePlan } from './generate.js';
+import { generatePlan, sortSessions } from './generate.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { getTemplate } from './library.js';
+import { addDays } from './dates.js';
 import { sessionId } from './steps.js';
 import type {
+  ActivitySession,
   IsoDate,
   Plan,
   PlanRequest,
@@ -73,6 +75,35 @@ function strength(
   };
 }
 
+function activity(date: IsoDate, over: Partial<ActivitySession> = {}): ActivitySession {
+  return {
+    kind: 'activity',
+    id: sessionId(date, 'activity', 0),
+    date,
+    type: 'hike',
+    minutes: 180,
+    why: [],
+    ...over,
+  };
+}
+
+const activityRecord = (a: ActivitySession): PlanRecord => ({
+  kind: 'activity',
+  date: a.date,
+  type: a.type,
+  minutes: a.minutes,
+  ...(a.effort !== undefined && { effort: a.effort }),
+});
+
+// The plan with the activity sessions and their records
+function withActivities(plan: Plan, ...added: ActivitySession[]): Plan {
+  const planned = added.reduce((p, a) => {
+    const index = p.weeks.find((w) => a.date >= w.startDate && a.date <= addDays(w.startDate, 6));
+    return addSession(p, index?.index as number, a);
+  }, plan);
+  return { ...planned, adjustments: [...(plan.adjustments ?? []), ...added.map(activityRecord)] };
+}
+
 function tuneUp(date: IsoDate, over: Partial<TuneUpSession> = {}): TuneUpSession {
   return {
     kind: 'tuneUp',
@@ -111,10 +142,7 @@ function week(
       sum + (s.kind === 'run' ? s.estimatedDurationS : s.kind === 'tuneUp' ? s.targetTimeS : 0),
     0,
   );
-  const sorted = [...sessions].sort(
-    (a, b) =>
-      a.date.localeCompare(b.date) || Number(a.kind === 'strength') - Number(b.kind === 'strength'),
-  );
+  const sorted = sortSessions(sessions);
   return { index, startDate, phase, isCutback, plannedDurationS, sessions: sorted };
 }
 
@@ -254,6 +282,7 @@ const mutations: Record<Rule, (p: Plan) => Plan> = {
   strengthGap: (p) =>
     swapSession(p, 1, '2026-12-03-strength-0', strength('2026-12-02', 'lower', 'moderate')),
   records: (p) => withAdjustments(p, 'x'),
+  activity: (p) => addSession(p, 2, activity('2026-12-12')),
   log: (p) => ({ ...p, paceDismissed: { sessionId: '2026-12-12-run-0', direction: 'up' } }),
   strengthSession: (p) => badStrength(p, { minutes: 40 }),
   availableDays: (p) => swapSession(p, 2, '2026-12-12-run-0', run('2026-12-11', 'easy', 1000)),
@@ -1124,5 +1153,85 @@ describe('run days per week', () => {
       },
     ]);
     expect(failure(reordered)).toMatchObject({ rule: 'taper', weekIndex: 3 });
+  });
+});
+
+describe('activity sessions', () => {
+  const hike = activity('2026-12-12');
+  const brokenRule = (plan: Plan) => failure(plan);
+  // The weeks of a plan holding `bad` in place of the hike's session; the record stays the hike's
+  const withSession = (bad: ActivitySession): Pick<Plan, 'weeks'> => ({
+    weeks: addSession(buildPlan(), 2, bad).weeks,
+  });
+
+  it('accepts a plan with an activity session and its record', () => {
+    expect(() => checkPlan(withActivities(buildPlan(), hike))).not.toThrow();
+    const effortful = activity('2026-12-12', { id: '2026-12-12-activity-1', effort: 4 });
+    expect(() => checkPlan(withActivities(buildPlan(), hike, effortful))).not.toThrow();
+  });
+
+  it('rejects an activity without a record', () => {
+    const error = brokenRule(addSession(buildPlan(), 2, hike));
+    expect([error.rule, error.message]).toEqual(['activity', expect.stringContaining('no record')]);
+  });
+
+  it('rejects a record without a session', () => {
+    const error = brokenRule({ ...buildPlan(), adjustments: [activityRecord(hike)] });
+    expect([error.rule, error.message]).toEqual([
+      'activity',
+      expect.stringContaining('no session'),
+    ]);
+  });
+
+  it('rejects a record that differs from its session', () => {
+    const plan = withActivities(buildPlan(), hike);
+    const other = { ...activityRecord(hike), minutes: 120 } as PlanRecord;
+    expect(brokenRule({ ...plan, adjustments: [other] }).rule).toBe('activity');
+  });
+
+  it.each([
+    ['9 minutes', { minutes: 9 }],
+    ['fractional minutes', { minutes: 20.5 }],
+    ['more than a day', { minutes: 1441 }],
+    ['an unknown type', { type: 'skydive' as ActivitySession['type'] }],
+    ['an effort of 6', { effort: 6 as ActivitySession['effort'] }],
+  ] as [string, Partial<ActivitySession>][])('rejects %s', (_name, over) => {
+    const bad = activity('2026-12-12', over);
+    const error = brokenRule({ ...withActivities(buildPlan(), hike), ...withSession(bad) });
+    expect(error.rule).toBe('activity');
+    expect(error.message).toContain('invalid');
+  });
+
+  it('rejects an invalid record under the records rule', () => {
+    const plan = withActivities(buildPlan(), activity('2026-12-12', { minutes: 9 }));
+    expect(brokenRule(plan).rule).toBe('records');
+  });
+
+  it('rejects a third activity on one day', () => {
+    const second = activity('2026-12-12', { id: '2026-12-12-activity-1', type: 'swim' });
+    const third = activity('2026-12-12', { id: '2026-12-12-activity-2', type: 'yoga' });
+    expect(() => checkPlan(withActivities(buildPlan(), hike, second))).not.toThrow();
+    expect(brokenRule(withActivities(buildPlan(), hike, second, third)).rule).toBe('activity');
+  });
+
+  it('keeps the order of a day: runs, strength, activities', () => {
+    const plan = withActivities(
+      buildPlan(),
+      activity('2026-12-03', { id: '2026-12-03-activity-0' }),
+    );
+    const sessions = plan.weeks[1]?.sessions.filter((s) => s.date === '2026-12-03');
+    expect(sessions?.map((s) => s.kind)).toEqual(['run', 'strength', 'activity']);
+    expect(() => checkPlan(plan)).not.toThrow();
+    const reversed = mapWeek(plan, 1, (w) => ({ ...w, sessions: [...w.sessions].reverse() }));
+    expect(brokenRule(reversed).rule).toBe('dates');
+  });
+
+  it('leaves the week volume as it was', () => {
+    const before = buildPlan();
+    const after = withActivities(before, hike);
+    expect(after.weeks.map((w) => w.plannedDurationS)).toEqual(
+      before.weeks.map((w) => w.plannedDurationS),
+    );
+    expect(() => checkPlan(after)).not.toThrow();
   });
 });

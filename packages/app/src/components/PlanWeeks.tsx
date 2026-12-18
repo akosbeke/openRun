@@ -58,7 +58,7 @@ function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
   }
   const total = formatDistance(plannedDistanceM, unit);
   const doneM = covered.reduce((sum, s) => {
-    if (s.kind === 'strength') return sum;
+    if (s.kind === 'strength' || s.kind === 'activity') return sum;
     return sum + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : s.distanceM);
   }, 0);
   return doneM > 0 ? `${distanceNumber(doneM, unit)} of ${total}` : total;
@@ -102,9 +102,9 @@ function SessionDay({
   const done = state === 'done';
   const word = STATE_WORDS[state];
   const said = SAID.includes(state) ? word : note;
-  // As on Today, strength and a skipped run have no colour
-  const effort =
-    session.kind === 'strength' || state === 'skipped' ? undefined : dayEffort(session, profile);
+  // As on Today, strength, an activity and a skipped run have no colour
+  const colourless = session.kind === 'strength' || session.kind === 'activity';
+  const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
   const logged = useActivityLines(activities);
   return (

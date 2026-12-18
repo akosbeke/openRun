@@ -449,6 +449,7 @@ export const Workout: FC<
       );
     case 'strength':
       return <StrengthPage {...page} session={session} />;
+    case 'activity':
     case undefined:
       return (
         <div className="workout">

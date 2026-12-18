@@ -32,7 +32,7 @@ type BarStyle = CSSProperties & { '--bar-colour': string };
 
 function Bar({ session, longest, ctx }: { session: Session; longest: number; ctx: DayContext }) {
   const state = sessionState(session, ctx);
-  const isStrength = session.kind === 'strength';
+  const isStrength = session.kind === 'strength' || session.kind === 'activity';
   const style: BarStyle = isStrength
     ? { '--bar-colour': 'var(--ink)' }
     : {

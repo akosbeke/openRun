@@ -6,7 +6,8 @@ import { checkLog, logFor } from './log.js';
 import { deepEqual, plannedId } from './operations.js';
 import { isEarlyWeekRace, leadInPhase, restsBeforeRace } from './phases.js';
 import { checkRecords, runDaysOn, sameRunDays, unitOn } from './records.js';
-import { easyStepS, sessionId } from './steps.js';
+import { SESSION_ORDER, easyStepS, sessionId } from './steps.js';
+import { ACTIVITY_TYPES } from './activityrecord.js';
 import {
   CHECK_TOLERANCE,
   GRADIENT_TEMPLATES,
@@ -14,7 +15,10 @@ import {
   LEVEL_LIMITS,
   LOADED_PHASES,
   LOADED_WEEKS_BEFORE_CUTBACK,
+  MAX_ACTIVITIES_PER_DAY,
+  MAX_ACTIVITY_S,
   MIN_EASY_RUN_S,
+  MIN_PLANNED_ACTIVITY_MIN,
   RECOVERY_LAST_WEEK_STRIDES,
   MAX_REPEAT,
   RECOVERY_MAX_EFFORT,
@@ -31,6 +35,7 @@ import type {
   IsoDate,
   PhaseName,
   Plan,
+  PlanRecord,
   RaceSession,
   Reason,
   RunSession,
@@ -48,6 +53,7 @@ export const RULES = [
   'longRunCap',
   'qualityAdjacent',
   'strengthSession',
+  'activity',
   'strengthGap',
   'availableDays',
   'runsPerWeek',
@@ -131,7 +137,7 @@ const checkDates: Check = (plan) => {
       if (
         previous &&
         (s.date < previous.date ||
-          (s.date === previous.date && previous.kind === 'strength' && s.kind !== 'strength'))
+          (s.date === previous.date && SESSION_ORDER[previous.kind] > SESSION_ORDER[s.kind]))
       ) {
         fail('dates', i, `session ${s.id} is out of order`);
       }
@@ -507,6 +513,51 @@ const checkStrengthSession: Check = (plan) => {
   }
 };
 
+// Each planned activity has a record of the same date, type, minutes and effort, and the reverse
+const checkActivity: Check = (plan) => {
+  const records = (plan.adjustments ?? []).filter(
+    (r): r is Extract<PlanRecord, { kind: 'activity' }> => r.kind === 'activity',
+  );
+  const perDay = new Map<IsoDate, number>();
+  const unmatched = [...records];
+  for (const { week, session } of allSessions(plan)) {
+    if (session.kind !== 'activity') continue;
+    const bad = !ACTIVITY_TYPES.includes(session.type)
+      ? 'type'
+      : !Number.isInteger(session.minutes) ||
+          session.minutes < MIN_PLANNED_ACTIVITY_MIN ||
+          session.minutes > MAX_ACTIVITY_S / 60
+        ? 'minutes'
+        : session.effort !== undefined && ![1, 2, 3, 4, 5].includes(session.effort)
+          ? 'effort'
+          : !Array.isArray(session.why)
+            ? 'why'
+            : undefined;
+    if (bad) fail('activity', week.index, `activity ${session.id} has an invalid ${bad}`);
+    const count = (perDay.get(session.date) ?? 0) + 1;
+    if (count > MAX_ACTIVITIES_PER_DAY) {
+      fail(
+        'activity',
+        week.index,
+        `${session.date} has more than ${MAX_ACTIVITIES_PER_DAY} activities`,
+      );
+    }
+    perDay.set(session.date, count);
+    const at = unmatched.findIndex(
+      (r) =>
+        r.date === session.date &&
+        r.type === session.type &&
+        r.minutes === session.minutes &&
+        r.effort === session.effort,
+    );
+    if (at < 0) fail('activity', week.index, `activity ${session.id} has no record`);
+    unmatched.splice(at, 1);
+  }
+  if (unmatched.length > 0) {
+    fail('activity', PLAN_WIDE, `activity record on ${unmatched[0]?.date} has no session`);
+  }
+};
+
 const checkQualityAdjacent = strictCheck('qualityAdjacent', findQualityAdjacent);
 const checkStrengthGap = strictCheck('strengthGap', findStrengthGap);
 const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
@@ -727,6 +778,7 @@ const CHECKS: Record<Rule, Check> = {
   longRunCap: checkLongRunCap,
   qualityAdjacent: checkQualityAdjacent,
   strengthSession: checkStrengthSession,
+  activity: checkActivity,
   strengthGap: checkStrengthGap,
   availableDays: checkAvailableDays,
   runsPerWeek: checkRunsPerWeek,
