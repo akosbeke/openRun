@@ -43,3 +43,35 @@ test.describe('hot day', () => {
     await expect(historyEntries(page)).toHaveText(/^Hot /);
   });
 });
+
+test.describe('at altitude', () => {
+  test('an interval run in a stay at 2000 m is eased through the preview', async ({ page }) => {
+    await createRacePlan(page);
+    const today = isoDaysFromToday(0);
+    const run = (await pacedQualityRuns(page)).find((r) => r.date >= today);
+    if (!run) throw new Error('The plan has no upcoming paced quality run');
+
+    await page.goto('/#/plan');
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
+    await page
+      .getByRole('dialog', { name: 'Adjust your plan' })
+      .getByRole('button', { name: /^At altitude/ })
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'At altitude' });
+    // The stay starts on the run's day, which can be weeks out
+    const last = new Date(`${run.date}T00:00:00Z`);
+    last.setUTCDate(last.getUTCDate() + 6);
+    await sheet.getByLabel('From').fill(run.date);
+    await sheet.getByLabel('To').fill(last.toISOString().slice(0, 10));
+    await sheet.getByLabel('Elevation in m').fill('2000');
+    await sheet.getByRole('button', { name: 'Preview' }).click();
+
+    const preview = page.getByRole('dialog', { name: 'Proposed change' });
+    await expect(preview).toContainText(/At 2,000 m /);
+    await preview.getByRole('button', { name: 'Apply' }).click();
+
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.goto(`/#/workout/${encodeURIComponent(run.id)}`);
+    await expect(page.getByText(/Paces eased by 6% for 2,000 m altitude\./)).toBeVisible();
+  });
+});

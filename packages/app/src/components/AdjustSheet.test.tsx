@@ -5,6 +5,7 @@ import { AdjustSheet } from './AdjustSheet';
 
 const OPTIONS = [
   ['Going away', 'Eases the days around it'],
+  ['At altitude', 'Eases the paces up high'],
   ['Not feeling 100%', 'Easier sessions for 3–14 days'],
   ['Add a tune-up race', 'Taper and recover around it'],
   ['Update race time', 'Your paces follow'],
@@ -25,6 +26,7 @@ const sheet = (
   onDays = vi.fn(),
   onStyle = vi.fn(),
   onGoal = vi.fn(),
+  onAltitude = vi.fn(),
 ) =>
   render(
     <AdjustSheet
@@ -32,6 +34,7 @@ const sheet = (
       onClose={vi.fn()}
       onRaceTime={onRaceTime}
       onAway={vi.fn()}
+      onAltitude={onAltitude}
       onEase={vi.fn()}
       onTuneUp={vi.fn()}
       onDays={onDays}
@@ -56,10 +59,17 @@ describe('AdjustSheet', () => {
     expect(onRaceTime).toHaveBeenCalledOnce();
   });
 
+  it('opens At altitude from its row', () => {
+    const onAltitude = vi.fn();
+    sheet(fixturePlans.benchmark, vi.fn(), vi.fn(), vi.fn(), vi.fn(), onAltitude);
+    fireEvent.click(option('At altitude'));
+    expect(onAltitude).toHaveBeenCalledOnce();
+  });
+
   it('leaves out Update race time for a run/walk plan', () => {
     sheet(fixturePlans.runWalkFirstTimer);
     expect(screen.queryByRole('button', { name: /^Update race time/ })).toBeNull();
-    expect(options()).toHaveLength(6);
+    expect(options()).toHaveLength(7);
   });
 
   it('opens the matching sheet for Going away, Not feeling 100% and Add a tune-up race', () => {
@@ -72,6 +82,7 @@ describe('AdjustSheet', () => {
         onClose={vi.fn()}
         onRaceTime={vi.fn()}
         onAway={onAway}
+        onAltitude={vi.fn()}
         onEase={onEase}
         onTuneUp={onTuneUp}
         onDays={vi.fn()}

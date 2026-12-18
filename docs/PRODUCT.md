@@ -33,7 +33,7 @@ product and its own look. No points, no shop, no marketing.
 | Workout detail | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h or mph)** toggle; "why this session"; private notes | The treadmill toggle is a nice touch |
 | Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses), **Shorten** (a shorter version of the same session when time is short, as a proposal), **Hot day** (the runner sets the temperature for a day; paces ease by Daniels' heat table, and from 32 °C the run goes by effort and heart rate) | Runna's "add route", music button and phone "Start workout" are left out for now |
 | Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
-| Adapt | B-race, holiday, "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
+| Adapt | B-race, holiday, **At altitude** (the runner sets dates and elevation; paces ease by Daniels' altitude rule, rep speed stays, and above 2,500 m the run goes by effort and heart rate), "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
 | Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |
 | Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit |
 | Progress | Volume over W/M/Y/All, PRs, estimated race times, all-time totals | |
