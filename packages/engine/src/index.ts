@@ -39,6 +39,7 @@ export {
   conditionsOn,
   heatSlowdown,
   hotDay,
+  paceTargetsAtSeaLevel,
   withConditions,
 } from './conditions.js';
 export type { Slowdown } from './conditions.js';

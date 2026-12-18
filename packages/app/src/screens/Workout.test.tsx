@@ -319,6 +319,15 @@ describe('Workout', () => {
     expect(screen.queryByRole('dialog', { name: 'Change this session' })).toBeNull();
   });
 
+  it('opens the hot day sheet from More', () => {
+    show('2026-12-12-run-1');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = screen.getByRole('dialog', { name: 'Change this session' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Hot day/ }));
+    expect(screen.getByRole('dialog', { name: 'Hot on 12 Dec' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Change this session' })).toBeNull();
+  });
+
   it('shows More for a run that can be shortened but has no free day to move to', () => {
     const today = '2026-12-12';
     render(

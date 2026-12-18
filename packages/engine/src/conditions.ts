@@ -86,6 +86,10 @@ const hasPaceTarget = (s: RunSteps): boolean =>
     (step) => step.target.pace !== undefined || step.target.paceCeiling !== undefined,
   );
 
+// Whether the run has pace targets at sea level, the ones heat or altitude could ease
+export const paceTargetsAtSeaLevel = (run: RunSession): boolean =>
+  hasPaceTarget(run.baseSteps ?? run);
+
 const slower = (v: number, factor: number): number => (factor === 1 ? v : Math.round(v * factor));
 
 // The run with `steps`, without `baseSteps`

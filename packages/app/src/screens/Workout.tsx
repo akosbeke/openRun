@@ -18,6 +18,7 @@ import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
+import { HeatSheet } from '../components/HeatSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
 import { SessionSheet } from '../components/SessionSheet';
@@ -122,7 +123,7 @@ function Page({
   ...move
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
   const { plan, date, today, until, propose, go } = move;
-  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten'>();
+  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
   return (
@@ -162,6 +163,7 @@ function Page({
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
+          onHeat={() => setSheet('heat')}
           onClose={close}
         />
       )}
@@ -184,6 +186,9 @@ function Page({
           propose={propose}
           onClose={close}
         />
+      )}
+      {sheet === 'heat' && session.kind === 'run' && (
+        <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={close} />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { easeOff, goAway } from './adjust.js';
+import { easeOff, goAway, withoutPaceTargets } from './adjust.js';
 import { checkPlan } from './checks.js';
 import {
   altitudeSlowdown,
@@ -6,6 +6,7 @@ import {
   clearHotDay,
   heatSlowdown,
   hotDay,
+  paceTargetsAtSeaLevel,
   withConditions,
 } from './conditions.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -612,5 +613,25 @@ describe('atAltitude above 2500 m', () => {
       code: 'ALTITUDE',
       params: { metres: 2800, pct: 10.8, paces: false },
     });
+  });
+});
+
+describe('paceTargetsAtSeaLevel', () => {
+  it('is true for a paced run, on a hot day too', () => {
+    const run = runOn(plan, TEMPO_DAY);
+    expect(paceTargetsAtSeaLevel(run)).toBe(true);
+    const hot = runOn(hotDay(plan, { date: TEMPO_DAY, celsius: 27 }, today).proposed, TEMPO_DAY);
+    expect(paceTargetsAtSeaLevel(hot)).toBe(true);
+  });
+
+  it('is false for a run without pace targets, and stays false above the cut-off', () => {
+    const effort = runOn(plan, TEMPO_DAY);
+    const bare = withoutPaceTargets(effort);
+    expect(paceTargetsAtSeaLevel(bare)).toBe(false);
+    const dropped = runOn(
+      hotDay(plan, { date: TEMPO_DAY, celsius: 35 }, today).proposed,
+      TEMPO_DAY,
+    );
+    expect(paceTargetsAtSeaLevel(dropped)).toBe(true);
   });
 });
