@@ -645,3 +645,185 @@ describe('paceTargetsAtSeaLevel', () => {
     expect(paceTargetsAtSeaLevel(dropped)).toBe(true);
   });
 });
+
+describe('rep steps', () => {
+  it('keeps the reps of a week kept from before a recalibration at their speed', () => {
+    const stay = { window: { start: '2026-12-21', days: 7 }, metres: 2000 };
+    const result = { distanceM: 5000, timeS: 1380, date: '2026-12-17' };
+    const high = atAltitude(plan, stay, today).proposed;
+    const recalibrated = recalibrate(high, result, '2026-12-22').proposed;
+    expect(recalibrated.profile.paces?.repetition).not.toBe(plan.profile.paces?.repetition);
+    const before = runOn(plan, REPS_DAY);
+    const after = runOn(recalibrated, REPS_DAY);
+    expect(stepsOf(after)).toEqual(
+      stepsOf(before).map((s) => (isRep(plan, s) ? s : scaled(s, 1.06))),
+    );
+    expect(after.why).toContainEqual({
+      code: 'ALTITUDE',
+      params: { metres: 2000, pct: 6, paces: true, reps: true },
+    });
+  });
+
+  it('keeps the rep speed at altitude and slows it for heat', () => {
+    const high = atAltitude(
+      plan,
+      { window: { start: REPS_DAY, days: 7 }, metres: 2000 },
+      today,
+    ).proposed;
+    const after = runOn(hotDay(high, { date: REPS_DAY, celsius: 27 }, today).proposed, REPS_DAY);
+    expect(stepsOf(after)).toEqual(
+      stepsOf(runOn(plan, REPS_DAY)).map((s) =>
+        isRep(plan, s) ? scaled(s, 1.031) : scaled(s, 1.031 * 1.06),
+      ),
+    );
+    expect(after.why).toContainEqual({
+      code: 'ALTITUDE',
+      params: { metres: 2000, pct: 6, paces: true, reps: true },
+    });
+    expect(after.why).toContainEqual({
+      code: 'HOT_DAY',
+      params: { celsius: 27, pct: 3.1, paces: true },
+    });
+  });
+});
+
+describe('heat and altitude past a cut-off together', () => {
+  const unpacedLike = (after: RunSession, before: RunSession) => {
+    for (const [i, step] of stepsOf(after).entries()) {
+      const old = stepsOf(before)[i] as Step;
+      expect(step.target.pace).toBeUndefined();
+      expect(step.target.paceCeiling).toBeUndefined();
+      expect(step.target.effort).toBe(old.target.effort);
+      expect(step.target.hrZone).toBe(old.target.hrZone);
+    }
+  };
+  const texts = (run: RunSession) => run.why.map((r) => explain(r, 'km')).join(' ');
+  const conditionReasons = (run: RunSession) =>
+    run.why.filter((r) => r.code === 'HOT_DAY' || r.code === 'ALTITUDE');
+
+  it('keeps only the heat reason at 33 °C inside a 2000 m stay', () => {
+    const stay = { window: { start: REPS_DAY, days: 7 }, metres: 2000 };
+    const high = atAltitude(plan, stay, today).proposed;
+    const { proposed } = hotDay(high, { date: REPS_DAY, celsius: 33 }, today);
+    const after = runOn(proposed, REPS_DAY);
+    unpacedLike(after, runOn(plan, REPS_DAY));
+    expect(conditionReasons(after)).toEqual([
+      { code: 'HOT_DAY', params: { celsius: 33, pct: 4.8, paces: false } },
+    ]);
+    expect(() => checkPlan(proposed)).not.toThrow();
+    expect(texts(after)).not.toMatch(/Paces eased|reps keep their speed/);
+
+    const cleared = runOn(clearHotDay(proposed, REPS_DAY, today).proposed, REPS_DAY);
+    expect(cleared).toEqual(runOn(high, REPS_DAY));
+    const repSteps = stepsOf(cleared).filter((s) => isRep(plan, s));
+    expect(repSteps.length).toBeGreaterThan(0);
+  });
+
+  it('keeps only the altitude reason at 27 °C inside a 2800 m stay', () => {
+    const stay = { window: { start: TEMPO_DAY, days: 3 }, metres: 2800 };
+    const high = atAltitude(plan, stay, today).proposed;
+    const { proposed } = hotDay(high, { date: TEMPO_DAY, celsius: 27 }, today);
+    const after = runOn(proposed, TEMPO_DAY);
+    unpacedLike(after, runOn(plan, TEMPO_DAY));
+    expect(conditionReasons(after)).toEqual([
+      { code: 'ALTITUDE', params: { metres: 2800, pct: 10.8, paces: false, reps: false } },
+    ]);
+    expect(() => checkPlan(proposed)).not.toThrow();
+    expect(texts(after)).not.toMatch(/Paces eased|reps keep their speed/);
+  });
+});
+
+describe('a condition that rounds to no slowdown', () => {
+  it('leaves the run at sea level at 1001 m', () => {
+    const { proposed } = atAltitude(
+      plan,
+      { window: { start: TEMPO_DAY, days: 3 }, metres: 1001 },
+      today,
+    );
+    const after = runOn(proposed, TEMPO_DAY);
+    expect(after).toEqual(runOn(plan, TEMPO_DAY));
+    expect(after.baseSteps).toBeUndefined();
+    expect(proposed.adjustments).toHaveLength(1);
+  });
+});
+
+describe('the conditions rule', () => {
+  const hot = hotDay(plan, { date: TEMPO_DAY, celsius: 27 }, today).proposed;
+  const tempoId = runOn(plan, TEMPO_DAY).id;
+  const withRun = (p: Plan, change: (run: RunSession) => unknown): Plan => ({
+    ...p,
+    weeks: p.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) =>
+        s.id === tempoId ? (change(s as RunSession) as RunSession) : s,
+      ),
+    })),
+  });
+  const failsConditions = (p: Plan) => {
+    expect(() => checkPlan(p)).toThrow(PlanInvariantError);
+    try {
+      checkPlan(p);
+    } catch (e) {
+      expect((e as PlanInvariantError).rule).toBe('conditions');
+    }
+  };
+
+  it('rejects sea-level steps of the wrong shape', () => {
+    failsConditions(withRun(hot, (run) => ({ ...run, baseSteps: {} })));
+    failsConditions(withRun(hot, (run) => ({ ...run, baseSteps: { blocks: [] } })));
+    failsConditions(
+      withRun(hot, (run) => ({
+        ...run,
+        baseSteps: { ...run.baseSteps, blocks: [{ repeat: 0, steps: run.blocks[0]?.steps }] },
+      })),
+    );
+    failsConditions(
+      withRun(hot, (run) => ({ ...run, baseSteps: { ...run.baseSteps, warmup: { kind: 'run' } } })),
+    );
+  });
+
+  it('rejects condition params of the wrong type', () => {
+    failsConditions(
+      withRun(hot, (run) => ({
+        ...run,
+        why: run.why.map((r) =>
+          r.code === 'HOT_DAY' ? { ...r, params: { ...r.params, paces: 'yes' } } : r,
+        ),
+      })),
+    );
+  });
+
+  it('rejects an unlogged run eased for heat without a heat record', () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { adjustments, ...bare } = hot;
+    failsConditions(bare);
+    const tooHot = hotDay(plan, { date: TEMPO_DAY, celsius: 33 }, today).proposed;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { adjustments: _, ...crafted } = tooHot;
+    failsConditions(crafted);
+  });
+
+  it('accepts a logged eased run whose record was cleared', () => {
+    const logged = logSession(
+      hot,
+      { sessionId: tempoId, date: TEMPO_DAY, status: 'done', where: 'outdoors' },
+      TEMPO_DAY,
+    );
+    const { proposed } = clearHotDay(logged, TEMPO_DAY, TEMPO_DAY);
+    expect(runOn(proposed, TEMPO_DAY).baseSteps).toBeDefined();
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+});
+
+describe('clearHotDay dates', () => {
+  const hot = hotDay(plan, { date: TEMPO_DAY, celsius: 27 }, today).proposed;
+
+  it('rejects a day before today', () => {
+    rejects('date', () => clearHotDay(hot, TEMPO_DAY, addDays(TEMPO_DAY, 1)));
+    expect(() => clearHotDay(hot, TEMPO_DAY, addDays(TEMPO_DAY, 1))).toThrow(/today or later/);
+  });
+
+  it('rejects a day outside the plan', () => {
+    expect(() => clearHotDay(hot, '2027-01-25', today)).toThrow(/within the plan/);
+  });
+});

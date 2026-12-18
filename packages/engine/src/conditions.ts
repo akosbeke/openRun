@@ -1,6 +1,7 @@
 import { unchanged, withoutPaceTargets } from './adjust.js';
 import { windowEnd } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import { getTemplate } from './library.js';
 import { logFor } from './log.js';
 import { checkedInput, checkedProposal, deepEqual, isoDate, lastDay } from './operations.js';
 import {
@@ -10,6 +11,7 @@ import {
   ALTITUDE_PACE_CUTOFF_M,
   ALTITUDE_PCT_PER_1000_M,
   ALTITUDE_START_M,
+  EFFORT_BY_ZONE,
   HEAT_MAX_C,
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,
@@ -27,6 +29,7 @@ import type {
   RunSteps,
   Session,
   Step,
+  TemplateId,
 } from './types.js';
 import { int, object } from './validate.js';
 
@@ -115,6 +118,80 @@ export const seaLevel = (s: RunSession): RunSession =>
       )
     : s;
 
+// The zones a template's steps are built at
+function zonesOf(templateId: TemplateId): ReadonlySet<string> {
+  const { zone, params } = getTemplate(templateId);
+  return new Set([
+    zone,
+    ...(params.kind === 'easyWithReps' ? [params.zone] : []),
+    ...(params.kind === 'mixed' ? params.segments.map((seg) => seg.zone) : []),
+  ]);
+}
+
+const centre = ({ target: { pace } }: Step): number | undefined =>
+  pace && (pace.fast + pace.slow) / 2;
+
+// Whether a step of the run is a rep at repetition pace, read from the run and not today's
+// profile, so a run kept from before a recalibration still finds its reps
+function repTest(templateId: TemplateId, base: RunSteps): (step: Step) => boolean {
+  const zones = zonesOf(templateId);
+  if (!zones.has('R')) return () => false;
+  const hardest = (step: Step) =>
+    step.target.pace !== undefined && step.target.effort === EFFORT_BY_ZONE.R;
+  if (!zones.has('I')) return hardest;
+  // Interval steps share the effort: the reps are the fastest
+  const fastest = Math.min(
+    ...stepsOf(base)
+      .filter(hardest)
+      .map((step) => centre(step) as number),
+  );
+  return (step) => hardest(step) && centre(step) === fastest;
+}
+
+interface Easing {
+  readonly reasons: readonly Reason[];
+  readonly paces: boolean;
+  readonly heatFactor: number;
+  readonly altitudeFactor: number;
+  readonly isRep: (step: Step) => boolean;
+}
+
+// A slowdown that rounds to nothing leaves the paces as they are
+const counts = (slowdown: Slowdown | undefined): slowdown is Slowdown =>
+  slowdown !== undefined && (slowdown.pct > 0 || !slowdown.paces);
+
+// How heat and altitude ease a run with these sea-level steps on its day
+function easing(plan: Plan, s: RunSession, base: RunSteps): Easing | undefined {
+  // A run without pace targets has nothing to ease and gets no note about paces
+  if (!hasPaceTarget(base)) return undefined;
+  const { heat, altitude } = conditionsOn(plan, s.date);
+  const hot = heat && heatSlowdown(heat.celsius);
+  const high = altitude && altitudeSlowdown(altitude.metres);
+  if (!counts(hot) && !counts(high)) return undefined;
+  const paces = hot?.paces !== false && high?.paces !== false;
+  const isRep = repTest(s.templateId, base);
+  // Without pace targets only a condition past its own cut-off has something to say
+  const reasons: Reason[] = [];
+  if (heat && counts(hot) && (paces || !hot.paces)) {
+    reasons.push({ code: 'HOT_DAY', params: { celsius: heat.celsius, ...hot } });
+  }
+  if (altitude && counts(high) && (paces || !high.paces)) {
+    const reps = paces && stepsOf(base).some(isRep);
+    reasons.push({ code: 'ALTITUDE', params: { metres: altitude.metres, ...high, reps } });
+  }
+  return {
+    reasons,
+    paces,
+    heatFactor: counts(hot) ? 1 + hot.pct / 100 : 1,
+    altitudeFactor: counts(high) ? 1 + high.pct / 100 : 1,
+    isRep,
+  };
+}
+
+// The heat and altitude reasons an unlogged run gets from the records of its day
+export const conditionReasons = (plan: Plan, s: RunSession): readonly Reason[] =>
+  easing(plan, s, s.baseSteps ?? s)?.reasons ?? [];
+
 function conditioned(plan: Plan, s: RunSession): RunSession {
   const base: RunSteps = s.baseSteps ?? {
     ...(s.warmup && { warmup: s.warmup }),
@@ -122,34 +199,15 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
     ...(s.cooldown && { cooldown: s.cooldown }),
   };
   const why = s.why.filter((r) => !isCondition(r));
-  const { heat, altitude } = conditionsOn(plan, s.date);
-  // A run without pace targets has nothing to ease and gets no note about paces
-  if ((!heat && !altitude) || !hasPaceTarget(base)) {
+  const ease = easing(plan, s, base);
+  if (!ease) {
     return s.baseSteps === undefined && why.length === s.why.length ? s : withSteps(s, base, why);
   }
-
-  const hot = heat && heatSlowdown(heat.celsius);
-  const high = altitude && altitudeSlowdown(altitude.metres);
-  const repetition = plan.profile.paces?.repetition;
-  const isRep = ({ target: { pace } }: Step): boolean =>
-    pace !== undefined &&
-    repetition !== undefined &&
-    Math.abs((pace.fast + pace.slow) / 2 - repetition) < 0.5;
-  const reps = stepsOf(base).some(isRep);
-  const reasons: Reason[] = [];
-  if (heat && hot) reasons.push({ code: 'HOT_DAY', params: { celsius: heat.celsius, ...hot } });
-  if (altitude && high) {
-    // Without pace targets no rep keeps its speed
-    const params = { metres: altitude.metres, ...high, reps: high.paces && reps };
-    reasons.push({ code: 'ALTITUDE', params });
-  }
-  const heatFactor = 1 + (hot?.pct ?? 0) / 100;
-  const altitudeFactor = 1 + (high?.pct ?? 0) / 100;
 
   // Reps keep their sea-level speed at altitude; heat slows them like every other step
   const eased = (step: Step): Step => {
     const { pace, paceCeiling } = step.target;
-    const factor = heatFactor * (isRep(step) ? 1 : altitudeFactor);
+    const factor = ease.heatFactor * (ease.isRep(step) ? 1 : ease.altitudeFactor);
     return {
       ...step,
       target: {
@@ -160,16 +218,15 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
     };
   };
 
-  const steps = withSteps(s, base, [...why, ...reasons]);
-  const run: RunSession =
-    hot?.paces === false || high?.paces === false
-      ? withoutPaceTargets(steps)
-      : {
-          ...steps,
-          ...(base.warmup && { warmup: eased(base.warmup) }),
-          blocks: base.blocks.map((b) => ({ ...b, steps: b.steps.map(eased) })),
-          ...(base.cooldown && { cooldown: eased(base.cooldown) }),
-        };
+  const steps = withSteps(s, base, [...why, ...ease.reasons]);
+  const run: RunSession = ease.paces
+    ? {
+        ...steps,
+        ...(base.warmup && { warmup: eased(base.warmup) }),
+        blocks: base.blocks.map((b) => ({ ...b, steps: b.steps.map(eased) })),
+        ...(base.cooldown && { cooldown: eased(base.cooldown) }),
+      }
+    : withoutPaceTargets(steps);
   const next = { ...run, baseSteps: base };
   return deepEqual(next, s) ? s : next;
 }
@@ -217,9 +274,9 @@ export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
 export function clearHotDay(plan: Plan, date: IsoDate, today: IsoDate): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
-  isoDate(date, 'date');
+  const day = inPlan(plan, date, 'date', today);
   const records = plan.adjustments ?? [];
-  const kept = records.filter((r) => !(r.kind === 'heat' && r.date === date));
+  const kept = records.filter((r) => !(r.kind === 'heat' && r.date === day));
   if (kept.length === records.length) throw new InvalidRequestError('date', 'has no hot day');
   return checkedProposal(plan, withRecords(plan, kept));
 }
