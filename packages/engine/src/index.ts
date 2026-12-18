@@ -103,6 +103,7 @@ export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
+export { stepDurationS } from './steps.js';
 export { validateRequest } from './validate.js';
 export {
   ALTITUDE_MAX_DAYS,

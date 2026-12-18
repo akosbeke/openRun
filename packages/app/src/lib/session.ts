@@ -1,4 +1,4 @@
-import { chainEnd, distanceMetres, explain } from '@openrun/engine';
+import { chainEnd, distanceMetres, explain, stepDurationS } from '@openrun/engine';
 import type {
   Block,
   DistanceUnit,
@@ -75,8 +75,6 @@ export const STRENGTH_WORDS = {
 } as const;
 
 const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
-const FALLBACK_PACE = 420;
-const OPEN_STEP_S = 300;
 
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {
   return s.estimatedDistanceM !== undefined
@@ -153,16 +151,6 @@ export function purposeText(s: Session, unit: DistanceUnit): string | undefined 
 export function whyTexts(s: Session, unit: DistanceUnit): string[] {
   const purpose = s.why.find(isPurpose);
   return s.why.filter((r) => r !== purpose).map((r) => explain(r, unit));
-}
-
-export function stepDurationS(step: Step, profile: Profile): number {
-  const { goal, target } = step;
-  if (goal.type === 'time') return goal.seconds;
-  if (goal.type === 'open') return OPEN_STEP_S;
-  const pace = target.pace
-    ? (target.pace.fast + target.pace.slow) / 2
-    : (target.paceCeiling ?? profile.conversionPace ?? profile.paces?.easyCeiling ?? FALLBACK_PACE);
-  return (goal.metres / 1000) * pace;
 }
 
 export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] {
