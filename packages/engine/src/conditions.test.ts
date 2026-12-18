@@ -27,7 +27,7 @@ import {
 import { checkRecords } from './records.js';
 import { shortenSession } from './shorten.js';
 import { skipSuggestion } from './skip.js';
-import type { IsoDate, Plan, PlanRequest, Reason, RunSession, Step } from './types.js';
+import type { IsoDate, Plan, PlanRequest, Reason, RunSession, Step, Week } from './types.js';
 import { undoPlan } from './undo.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -429,16 +429,14 @@ describe('operations', () => {
     expect(unpaced(cleared)).toBe(false);
   });
 
-  it('shortenSession of a run/walk on a hot day keeps it short', () => {
+  it('shortenSession of a run/walk on a hot day shortens it as on a cool day', () => {
     const runWalk = generatePlan(runWalkRequest);
     const run = runsOf(runWalk).find((s) => s.date >= today) as RunSession;
     const hotRunWalk = hotDay(runWalk, { date: run.date, celsius: 27 }, today).proposed;
     const target = { seconds: run.estimatedDurationS - 300 };
     const after = runOn(shortenSession(hotRunWalk, run.id, target, today).proposed, run.date);
     const seaLevel = runOn(shortenSession(runWalk, run.id, target, today).proposed, run.date);
-    expect(after.blocks).toEqual(seaLevel.blocks);
-    expect(after.estimatedDurationS).toBe(seaLevel.estimatedDurationS);
-    expect(after.baseSteps?.blocks).toEqual(seaLevel.blocks);
+    expect(after).toEqual(seaLevel);
   });
 
   it("goAway with easy running over a hot day eases the easy runs' ceiling", () => {
@@ -455,17 +453,16 @@ describe('operations', () => {
     const hotEasy = hotDay(plan, { date: EASY_DAY, celsius: 27 }, today).proposed;
     for (const p of [hot, hotEasy]) {
       const { proposed } = easeOff(p, { start: EASY_DAY, days: 3 }, today);
-      for (const date of [EASY_DAY, TEMPO_DAY]) {
-        const run = runOn(proposed, date);
-        expect(unpaced(run)).toBe(true);
-        if (run.baseSteps) expect(unpaced({ ...run, ...run.baseSteps })).toBe(true);
-      }
       const date = p === hot ? TEMPO_DAY : EASY_DAY;
-      expect(runOn(proposed, date).why).toContainEqual({
-        code: 'HOT_DAY',
-        params: { celsius: 27, pct: 3.1, paces: true },
-      });
-      expect(runOn(proposed, date).baseSteps).toBeDefined();
+      for (const q of [proposed, clearHotDay(proposed, date, today).proposed]) {
+        for (const day of [EASY_DAY, TEMPO_DAY]) {
+          const run = runOn(q, day);
+          expect(unpaced(run)).toBe(true);
+          expect(run.baseSteps).toBeUndefined();
+          expect(run.why.map((r) => r.code)).toContain('EASING');
+          expect(run.why.map((r) => r.code)).not.toContain('HOT_DAY');
+        }
+      }
     }
   });
 
@@ -511,51 +508,47 @@ describe('operations', () => {
     for (const run of added) expect(run.baseSteps).toBeDefined();
   });
 
+  // A run/walk plan has no pace targets: the records move, the runs stay as they are
   describe('repeatWeek', () => {
     const runWalk = generatePlan(runWalkRequest);
-    const weekOf = (index: number) => runWalk.weeks.find((w) => w.index === index);
-    const firstRun = (index: number): RunSession =>
-      weekOf(index)?.sessions.find((s): s is RunSession => s.kind === 'run') as RunSession;
-    const conditioned = (s: RunSession): boolean => s.baseSteps !== undefined;
+    const weekOf = (index: number) => runWalk.weeks.find((w) => w.index === index) as Week;
+    const repeated = repeatWeek(runWalk, 2).proposed;
 
-    it('before a hot day moves the record a week on', () => {
-      const date = firstRun(3).date;
-      const p = hotDay(runWalk, { date, celsius: 27 }, today).proposed;
-      const { proposed } = repeatWeek(p, 2);
-      expect(proposed.adjustments).toEqual([{ kind: 'heat', date: addDays(date, 7), celsius: 27 }]);
-      expect(conditioned(runOn(proposed, addDays(date, 7)))).toBe(true);
-      expect(conditioned(runOn(proposed, date))).toBe(false);
+    it('moves a hot day or a stay after the repeated week a week on', () => {
+      const start = weekOf(3).startDate;
+      const hotDayAfter = hotDay(runWalk, { date: start, celsius: 27 }, today).proposed;
+      const stayAfter = atAltitude(
+        runWalk,
+        { window: { start, days: 7 }, metres: 2000 },
+        today,
+      ).proposed;
+      const later = addDays(start, 7);
+      expect(repeatWeek(hotDayAfter, 2).proposed).toEqual({
+        ...repeated,
+        adjustments: [{ kind: 'heat', date: later, celsius: 27 }],
+      });
+      expect(repeatWeek(stayAfter, 2).proposed).toEqual({
+        ...repeated,
+        adjustments: [{ kind: 'altitude', window: { start: later, days: 7 }, metres: 2000 }],
+      });
     });
 
-    it('of the hot week leaves the copy at sea level', () => {
-      const date = firstRun(2).date;
-      const p = hotDay(runWalk, { date, celsius: 27 }, today).proposed;
-      const { proposed } = repeatWeek(p, 2);
-      expect(proposed.adjustments).toEqual([{ kind: 'heat', date, celsius: 27 }]);
-      expect(conditioned(runOn(proposed, date))).toBe(true);
-      expect(conditioned(runOn(proposed, addDays(date, 7)))).toBe(false);
-    });
-
-    it('before an altitude stay moves the stay a week on', () => {
-      const start = weekOf(3)?.startDate as IsoDate;
-      const stay = { window: { start, days: 7 }, metres: 2000 };
-      const p = atAltitude(runWalk, stay, today).proposed;
-      const { proposed } = repeatWeek(p, 2);
-      expect(proposed.adjustments).toEqual([
-        { kind: 'altitude', window: { start: addDays(start, 7), days: 7 }, metres: 2000 },
-      ]);
-      const date = firstRun(3).date;
-      expect(conditioned(runOn(proposed, addDays(date, 7)))).toBe(true);
-      expect(conditioned(runOn(proposed, date))).toBe(false);
-    });
-
-    it('of a week at altitude leaves the copy at sea level', () => {
-      const start = weekOf(2)?.startDate as IsoDate;
-      const p = atAltitude(runWalk, { window: { start, days: 7 }, metres: 2000 }, today).proposed;
-      const { proposed } = repeatWeek(p, 2);
-      const date = firstRun(2).date;
-      expect(conditioned(runOn(proposed, date))).toBe(true);
-      expect(conditioned(runOn(proposed, addDays(date, 7)))).toBe(false);
+    it('keeps a hot day or a stay in the repeated week where it is', () => {
+      const start = weekOf(2).startDate;
+      const hotDayIn = hotDay(runWalk, { date: start, celsius: 27 }, today).proposed;
+      const stayIn = atAltitude(
+        runWalk,
+        { window: { start, days: 7 }, metres: 2000 },
+        today,
+      ).proposed;
+      expect(repeatWeek(hotDayIn, 2).proposed).toEqual({
+        ...repeated,
+        adjustments: hotDayIn.adjustments,
+      });
+      expect(repeatWeek(stayIn, 2).proposed).toEqual({
+        ...repeated,
+        adjustments: stayIn.adjustments,
+      });
     });
   });
 

@@ -103,7 +103,13 @@ function withSteps(s: RunSession, steps: RunSteps, why: readonly Reason[]): RunS
 
 // The run with its sea-level steps, as an operation that rebuilds it starts from
 export const seaLevel = (s: RunSession): RunSession =>
-  s.baseSteps ? withSteps(s, s.baseSteps, s.why) : s;
+  s.baseSteps
+    ? withSteps(
+        s,
+        s.baseSteps,
+        s.why.filter((r) => !isCondition(r)),
+      )
+    : s;
 
 function conditioned(plan: Plan, s: RunSession): RunSession {
   const base: RunSteps = s.baseSteps ?? {
@@ -113,7 +119,8 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
   };
   const why = s.why.filter((r) => !isCondition(r));
   const { heat, altitude } = conditionsOn(plan, s.date);
-  if (!heat && !altitude) {
+  // A run without pace targets has nothing to ease and gets no note about paces
+  if ((!heat && !altitude) || !hasPaceTarget(base)) {
     return s.baseSteps === undefined && why.length === s.why.length ? s : withSteps(s, base, why);
   }
 
@@ -150,9 +157,8 @@ function conditioned(plan: Plan, s: RunSession): RunSession {
   };
 
   const steps = withSteps(s, base, [...why, ...reasons]);
-  const run: RunSession = !hasPaceTarget(base)
-    ? steps
-    : hot?.paces === false || high?.paces === false
+  const run: RunSession =
+    hot?.paces === false || high?.paces === false
       ? withoutPaceTargets(steps)
       : {
           ...steps,
