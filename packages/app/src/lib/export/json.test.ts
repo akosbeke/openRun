@@ -1,5 +1,12 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { FitnessEntry, HrSetting, IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
+import { checkRunRecord, shortenLimits, shortenSession, summarize } from '@openrun/engine';
+import type {
+  FitnessEntry,
+  HrSetting,
+  IsoDate,
+  Plan,
+  RunSummary,
+  TrackPoint,
+} from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { archivePlan } from '../archiveStore';
@@ -10,8 +17,9 @@ import { saveChain } from '../planStore';
 import { saveSummaries } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
+import { readRestoreFile } from '../restore/read';
 import { chainOf, collectExport } from './collect';
-import type { ExportSnapshot, Missing } from './collect';
+import type { ExportSnapshot, ExportTraining, Missing } from './collect';
 import exampleJson from './example-export.json';
 import { EXPORT_FORMAT, EXPORT_VERSION, jsonChunks, trackOf } from './json';
 import type { ExportContext } from './json';
@@ -217,5 +225,38 @@ describe('trackOf', () => {
   it('returns the stored track', async () => {
     const { context } = setup([], async () => stored);
     expect(await trackOf(outdoor('a'), context)).toEqual(record.track);
+  });
+});
+
+describe('export and restore', () => {
+  it('a plan with a shortened session comes back the same from a restore', async () => {
+    const training = (exampleJson as unknown as { training: ExportTraining }).training;
+    const day = training.plan.request.startDate;
+    const run = training.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => shortenLimits(training.plan, s.id, day) !== undefined);
+    if (!run || run.kind !== 'run') throw new Error('the example plan has no run to shorten');
+    const plan: Plan = shortenSession(
+      training.plan,
+      run.id,
+      { seconds: run.estimatedDurationS - 600 },
+      day,
+    ).proposed;
+    const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === run.id));
+    expect(week?.adjustment).toBe('shortened');
+    const storage = memoryStorage();
+    saveChain(storage, chainOf({ ...training, plan }));
+
+    const { context } = setup([], async () => undefined);
+    const text = (await write({ ...context, snapshot: collectExport(storage, today) })).join('');
+    const restored = readRestoreFile(text, today);
+    if (typeof restored === 'string') throw new Error(`refused: ${restored}`);
+    expect(restored.planState).toBe('ok');
+    expect(restored.unreadable).toEqual([]);
+    expect(restored.snapshot.training?.plan).toEqual(plan);
+    const short = restored.snapshot.training?.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.id === run.id);
+    expect(short?.why.some((r) => r.code === 'SHORTENED')).toBe(true);
   });
 });
