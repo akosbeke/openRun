@@ -91,7 +91,7 @@ describe('ActivitySuggestion', () => {
       'Shorten after your hike',
     );
     expect(propose.mock.calls[0]?.[0].proposed.activityDismissed).toEqual({
-      sessionId: s.sessionId,
+      plannedId: s.sessionId,
     });
   });
 
@@ -106,7 +106,7 @@ describe('ActivitySuggestion', () => {
       'Ease after your hike',
     );
     expect(propose.mock.calls[0]?.[0].proposed.activityDismissed).toEqual({
-      sessionId: s.sessionId,
+      plannedId: s.sessionId,
     });
   });
 

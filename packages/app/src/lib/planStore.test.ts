@@ -1,5 +1,8 @@
 import {
+  activitySuggestion,
   changeDays,
+  easeForActivity,
+  shortenForActivity,
   clearHotDay,
   followOn,
   generatePlan,
@@ -673,6 +676,46 @@ describe('applyProposal and the log', () => {
     const { logged, id } = withRunLogged(benchmark);
     const state = applyProposal(newPlanState(logged), proposalTo(logged, benchmark), 'x', NOW);
     expect(logFor(state.plan, id)).toBeDefined();
+  });
+});
+
+describe('applyProposal and the activity card', () => {
+  const hike = {
+    id: 'a-hike',
+    source: { bundleId: 'com.apple.health', app: 'Health' },
+    start: '2026-12-06T08:00:00Z',
+    end: '2026-12-06T11:00:00Z',
+    date: '2026-12-06',
+    type: 'hike',
+    durationS: 3 * 3600,
+  } as const;
+  const hr = { maxHr: 190 };
+  const card = (plan: Plan, today: IsoDate) => activitySuggestion(plan, [hike], hr, today);
+
+  it('Shorten dismisses the card, so it cannot be applied again', () => {
+    const today = '2026-12-07';
+    const suggestion = card(benchmark, today);
+    if (!suggestion) throw new Error('expected a card');
+    const state = applyProposal(
+      newPlanState(benchmark),
+      shortenForActivity(benchmark, suggestion, today),
+      'Shorten',
+      NOW,
+    );
+    expect(card(state.plan, today)).toBeUndefined();
+  });
+
+  it('Make it easy dismisses the card', () => {
+    const wed = '2026-12-09';
+    const suggestion = activitySuggestion(benchmark, [{ ...hike, date: wed }], hr, wed);
+    if (!suggestion) throw new Error('expected a card');
+    const state = applyProposal(
+      newPlanState(benchmark),
+      easeForActivity(benchmark, suggestion, wed),
+      'Ease',
+      NOW,
+    );
+    expect(activitySuggestion(state.plan, [{ ...hike, date: wed }], hr, wed)).toBeUndefined();
   });
 });
 
