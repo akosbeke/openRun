@@ -98,6 +98,8 @@ export {
   withRepKph,
 } from './activity.js';
 export { ACTIVITY_TYPES, checkActivityRecord } from './activityrecord.js';
+export { activityLoad, effortLoad, runLoad, trimp } from './load.js';
+export type { LoadHr } from './load.js';
 export { bestEfforts } from './bests.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
@@ -106,11 +108,13 @@ export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
 export { validateRequest } from './validate.js';
 export {
+  ACTIVITY_METS,
   ALTITUDE_MAX_DAYS,
   ALTITUDE_MAX_M,
   ALTITUDE_MIN_M,
   ALTITUDE_PACE_CUTOFF_M,
   EFFORT_RANGE,
+  DEFAULT_REST_HR,
   HEAT_MAX_C,
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,
@@ -124,6 +128,7 @@ export {
   MAX_ACTIVITY_M,
   MAX_ACTIVITY_S,
   RECORD_DISTANCES_M,
+  REST_HR_RANGE,
   STRENGTH_MINUTES,
   WATCH_DAYS,
   ZONE_LIMIT_RANGE,
