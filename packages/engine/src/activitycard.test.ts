@@ -178,6 +178,13 @@ describe('activitySuggestion', () => {
     expect(() => dismissActivitySuggestion(plan, '')).toThrow(InvalidRequestError);
   });
 
+  it('rejects dismissing a strength day or an id that is not in the plan', () => {
+    const strength = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'strength');
+    if (!strength) throw new Error('expected a strength day');
+    expect(() => dismissActivitySuggestion(plan, strength.id)).toThrow(InvalidRequestError);
+    expect(() => dismissActivitySuggestion(plan, 'nope')).toThrow(InvalidRequestError);
+  });
+
   it('gives no card for a 60 min hike, lighter than the long run', () => {
     const light = activity({ date: SUN, durationS: 3600 });
     expect(activitySuggestion(plan, [light], HR, MON)).toBeUndefined();

@@ -703,6 +703,7 @@ describe('applyProposal and the activity card', () => {
       NOW,
     );
     expect(card(state.plan, today)).toBeUndefined();
+    expect(state.plan.activityDismissed).toEqual({ plannedId: suggestion.sessionId });
   });
 
   it('Make it easy dismisses the card', () => {
@@ -716,6 +717,7 @@ describe('applyProposal and the activity card', () => {
       NOW,
     );
     expect(activitySuggestion(state.plan, [{ ...hike, date: wed }], hr, wed)).toBeUndefined();
+    expect(state.plan.activityDismissed).toEqual({ plannedId: suggestion.sessionId });
   });
 });
 
