@@ -237,7 +237,10 @@ describe('jsonChunks', () => {
 
   // A failure here means the format changed: bump EXPORT_VERSION and update docs/DATA_FORMAT.md
   it('the example export comes out unchanged', async () => {
-    const example = exampleJson as unknown as Omit<ExportSnapshot, 'training' | 'runs' | 'activities'> & {
+    const example = exampleJson as unknown as Omit<
+      ExportSnapshot,
+      'training' | 'runs' | 'activities'
+    > & {
       exportedAt: string;
       appVersion: string;
       training: NonNullable<ExportSnapshot['training']>;

@@ -150,19 +150,19 @@ Pace between two points is `(t2 - t1) / (d2 - d1) * 1000` seconds per kilometre.
 Each element of `activities` is a workout from Apple Health that is not a run, such as a walk, a
 hike or a ride, and sits on one line. Activities have no track and no GPS.
 
-| Field       | Meaning                                                                                                                                                                                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | Unique id, as for runs (see [Ids](#ids)).                                                                                                                                                                                                                                             |
-| `source`    | `{ bundleId, app }`: the app that recorded the activity (`app` is the name shown to the runner).                                                                                                                                                                                      |
-| `start`     | Instant.                                                                                                                                                                                                                                                                              |
-| `end`       | Instant, not before `start`.                                                                                                                                                                                                                                                          |
-| `date`      | The local day the activity ended.                                                                                                                                                                                                                                                     |
-| `type`      | One of `walk`, `hike`, `cycle`, `swim`, `row`, `elliptical`, `stairs`, `crossCountrySki`, `downhillSki`, `snowboard`, `strength`, `hiit`, `yoga`, `pilates`, `dance`, `climbing`, `paddle`, `teamSport`, `racketSport`, `other`. A workout of a kind openRun doesn't list is `other`. |
-| `durationS` | Active time in seconds, pauses removed. At most 24 hours.                                                                                                                                                                                                                             |
-| `distanceM` | Optional. Distance in metres, at most 1,000,000. Absent when Health has none, such as for yoga.                                                                                                                                                                                       |
-| `avgHr`     | Optional. Average heart rate in beats per minute.                                                                                                                                                                                                                                     |
-| `maxHr`     | Optional. Maximum heart rate in beats per minute, not below `avgHr`.                                                                                                                                                                                                                  |
-| `ascentM`   | Optional. Total ascent in metres, from Apple Health.                                                                                                                                                                                                                                  |
+| Field       | Meaning                                                                                                                                                                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Unique id, as for runs (see [Ids](#ids)).                                                                                                                                                                                                                                                                                                   |
+| `source`    | `{ bundleId, app }`: the app that recorded the activity (`app` is the name shown to the runner).                                                                                                                                                                                                                                            |
+| `start`     | Instant.                                                                                                                                                                                                                                                                                                                                    |
+| `end`       | Instant, not before `start`.                                                                                                                                                                                                                                                                                                                |
+| `date`      | The local day the activity ended.                                                                                                                                                                                                                                                                                                           |
+| `type`      | One of `walk`, `hike`, `cycle`, `swim`, `row`, `elliptical`, `stairs`, `crossCountrySki`, `downhillSki`, `snowboard`, `strength`, `hiit`, `yoga`, `pilates`, `dance`, `climbing`, `paddle`, `teamSport`, `racketSport`, `other`. In a file, another value fails the checks. openRun writes `other` for a workout of a kind it doesn't list. |
+| `durationS` | Active time in seconds, pauses removed. At most 24 hours.                                                                                                                                                                                                                                                                                   |
+| `distanceM` | Optional. Distance in metres, at most 1,000,000. Absent when Health has none, such as for yoga.                                                                                                                                                                                                                                             |
+| `avgHr`     | Optional. Average heart rate in beats per minute.                                                                                                                                                                                                                                                                                           |
+| `maxHr`     | Optional. Maximum heart rate in beats per minute, not below `avgHr`.                                                                                                                                                                                                                                                                        |
+| `ascentM`   | Optional. Total ascent in metres, at most 30,000, from Apple Health.                                                                                                                                                                                                                                                                        |
 
 ## Plans
 
@@ -189,7 +189,9 @@ for the log in the current plan, then `training.next.plan`, then in each `pastPl
 
 ## Ids
 
-Compare ids, never parse them. A run `id` is unique across the file, and so is an activity `id`. An activity `id` is not used as a file name, so it has no character rules beyond being 1 to 100 characters long.
+Compare ids, never parse them. A run `id` is unique across the file, and so is an activity `id`. An
+activity `id` is not used as a file name, so it has no character rules beyond being 1 to 100
+characters long.
 
 Restoring uses the ids of runs and plans as file names, so they may hold only the letters `A` to `Z`
 and `a` to `z`, digits and `-`, and 1 to 100 characters. This goes for the `id` of a run, of
@@ -240,8 +242,8 @@ Also left out:
 - The raw text of data openRun couldn't read. It stays on the device. A run list or a list of past
   plans that can't be read, or a run list with a run that can't be read, is copied aside before a
   restore replaces it. Only the latest copy of each list is kept.
-  The list of activities is not copied aside: an unreadable one is left alone, and one with an
-  activity that can't be read loses that activity when it is next saved.
+  The list of activities is not copied aside: a restore that has activities replaces an unreadable
+  one, and a list with an activity that can't be read loses that activity when it is next saved.
 - A dismissed suggestion whose `log` entry is gone. It no longer has an effect.
 
 ## Restoring
@@ -254,12 +256,12 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 
 - A file that isn't JSON, has another `format`, or has a `version` that isn't a whole number from 1
   up is refused.
-- A newer openRun reads files of older versions (versions 1 and 2 restore with no activities). An older openRun refuses a file with a newer
-  `version` and asks for an update.
+- A newer openRun reads files of older versions (versions 1 and 2 restore with no activities). An
+  older openRun refuses a file with a newer `version` and asks for an update.
 - A part that fails its checks is left out and counted in the preview; the rest is restored. An
-  activity that fails its checks or repeats an earlier `id` is left out this way. A run or
-  a past plan whose `id` breaks the rules in [Ids](#ids), or repeats an earlier one, is left out this
-  way. So is a run with a field this page doesn't list.
+  activity that fails its checks, repeats an earlier `id` or has a field this page doesn't list is
+  left out this way. A run or a past plan whose `id` breaks the rules in [Ids](#ids), or repeats an
+  earlier one, is left out this way. So is a run with a field this page doesn't list.
 - A run whose `track` fails its checks is kept without it, and the track is counted.
 - `bests` is worked out again from the track, whatever the file says. A run without a track keeps the
   `bests` in the file, and is left out when they fail their checks.
@@ -280,8 +282,9 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the
-  device's copy is kept. When the list of activities on the device can't be read, it is left as it
-  is and the file's activities are not restored.
+  device's copy is kept. When the list of activities on the device can't be read, the file's
+  activities replace it, and the preview says so. When the file has no activities, that list is left
+  as it is.
 - **Past plans:** merged by `id`; none that can be read is deleted. When two plans share an `id` but
   differ in `plan`, `raceResult` or `end`, both are kept and one gets a new `id`. This is usually the
   one on the device; it is the file's past plan when the `id` belongs to a current or next plan, to a

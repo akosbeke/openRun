@@ -1,5 +1,12 @@
 import { checkRunRecord, logSession, summarize } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, Plan, RaceResult, RunSummary, TrackPoint } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  RaceResult,
+  RunSummary,
+  TrackPoint,
+} from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, withRunLoggedFrom } from '../../test/plans';
@@ -178,6 +185,7 @@ describe('mergeRestore: the plan', () => {
       runsAdded: 2,
       runsHere: 0,
       activitiesAdded: 2,
+      activitiesUnreadableHere: false,
       unlogged: 0,
       unreadable: [],
       incomplete: false,
@@ -683,11 +691,35 @@ describe('mergeRestore: activities', () => {
     ]);
   });
 
-  it('leaves an unreadable activity list here as it is and restores no activities into it', () => {
+  it('replaces an unreadable activity list here with the activities in the file', () => {
     const storage = memoryStorage();
     storage.data.set(ACTIVITIES_KEY, '{ nope');
-    expect(restore(example, storage)).toMatchObject({ activitiesAdded: 0 });
+    expect(restore(example, storage)).toMatchObject({
+      activitiesAdded: 2,
+      activitiesUnreadableHere: true,
+    });
+    expect(loadActivities(storage).activities.map((a) => a.id)).toEqual([
+      'activity-yoga',
+      'activity-hike',
+    ]);
+  });
+
+  it('leaves an unreadable activity list here as it is when the file has no activities', () => {
+    const storage = memoryStorage();
+    storage.data.set(ACTIVITIES_KEY, '{ nope');
+    const old = fileOf((file) => {
+      file.version = 2;
+      delete file.activities;
+    });
+    expect(restore(old, storage)).toMatchObject({
+      activitiesAdded: 0,
+      activitiesUnreadableHere: true,
+    });
     expect(storage.data.get(ACTIVITIES_KEY)).toBe('{ nope');
+  });
+
+  it('does not flag a readable activity list', () => {
+    expect(restore(example, memoryStorage())).toMatchObject({ activitiesUnreadableHere: false });
   });
 });
 

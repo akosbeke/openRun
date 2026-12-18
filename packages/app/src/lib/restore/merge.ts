@@ -44,6 +44,7 @@ export type RestoreSummary = {
   readonly runsAdded: number;
   readonly runsHere: number; // in both
   readonly activitiesAdded: number;
+  readonly activitiesUnreadableHere: boolean; // replaced when the file has activities
   readonly unlogged: number;
   readonly unreadable: readonly Missing[];
   readonly incomplete: boolean;
@@ -297,23 +298,25 @@ function mergeRuns(
   };
 }
 
-// The copy here wins. An unreadable list here is left alone, as saving would replace it, and the
-// file's activities are not restored
+// The copy here wins. An unreadable list here is replaced by the file's activities, and left alone
+// when the file has none
 function mergeActivities(
   file: RestoreFile,
   here: ExportSnapshot,
   changes: Changes,
-): Pick<RestoreSummary, 'activitiesAdded'> {
+): Pick<RestoreSummary, 'activitiesAdded' | 'activitiesUnreadableHere'> {
   const incoming = file.snapshot.activities;
-  if (here.missing.some((m) => m.kind === 'activities') || incoming.length === 0) {
-    return { activitiesAdded: 0 };
-  }
+  const activitiesUnreadableHere = here.missing.some((m) => m.kind === 'activities');
+  if (incoming.length === 0) return { activitiesAdded: 0, activitiesUnreadableHere };
   const merged = new Map<string, ActivityRecord>(incoming.map((a) => [a.id, a]));
   for (const activity of here.activities) merged.set(activity.id, activity);
   const activities = [...merged.values()].sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
   changes.setItem(ACTIVITIES_KEY, JSON.stringify(activities));
   const ids = new Set(here.activities.map((a) => a.id));
-  return { activitiesAdded: incoming.filter((a) => !ids.has(a.id)).length };
+  return {
+    activitiesAdded: incoming.filter((a) => !ids.has(a.id)).length,
+    activitiesUnreadableHere,
+  };
 }
 
 // The settings and fitness log the file does not really hold. When stored files could not be read
@@ -406,7 +409,7 @@ export function mergeRestore(
   const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
   const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
   const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, changes);
-  const { activitiesAdded } = mergeActivities(file, device, changes);
+  const activities = mergeActivities(file, device, changes);
   if (restored) replaceTraining(file, chain, changes);
 
   return {
@@ -422,7 +425,7 @@ export function mergeRestore(
           },
       ...archive,
       ...runs,
-      activitiesAdded,
+      ...activities,
       unlogged: restored && chainHere ? countUnlogged(chainHere, chain, filePlans, ids) : 0,
       unreadable: file.unreadable,
       incomplete: file.incomplete,

@@ -87,6 +87,15 @@ export const RestoreSheet: FC<{
 
   const added = `${summary.runsAdded} added`;
   const runLines = [summary.runsHere > 0 ? `${added} · ${summary.runsHere} already here` : added];
+  const { activitiesAdded, activitiesUnreadableHere } = summary;
+  const activityLines: string[] = [];
+  if (activitiesUnreadableHere) {
+    activityLines.push(
+      activitiesAdded > 0
+        ? `the list here can't be read and is replaced · ${activitiesAdded} added`
+        : "the list here can't be read",
+    );
+  } else if (activitiesAdded > 0) activityLines.push(`${activitiesAdded} added`);
   const unlogged =
     summary.unlogged === 1
       ? "1 run stays in Activity, but isn't logged in the plan"
@@ -117,9 +126,7 @@ export const RestoreSheet: FC<{
           <Line label="Past plans" lines={[`${summary.pastPlansAdded} added`]} />
         )}
         <Line label="Runs" lines={runLines} />
-        {summary.activitiesAdded > 0 && (
-          <Line label="Activities" lines={[`${summary.activitiesAdded} added`]} />
-        )}
+        {activityLines.length > 0 && <Line label="Activities" lines={activityLines} />}
         {summary.unlogged > 0 && <Line label="After this file was saved" lines={[unlogged]} />}
         {cannotRead !== '' && <Line label="Can't be read" lines={[cannotRead]} />}
       </dl>

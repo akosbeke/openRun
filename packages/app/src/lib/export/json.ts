@@ -30,8 +30,8 @@ export async function trackOf(
   return [];
 }
 
-// The head, then one run per chunk and per line, then the activities, then the end. Tracks are read while writing, so
-// the gaps found there reach `missing` last.
+// The head, then one run per chunk and per line, then the activities, then the end. Tracks are
+// read while writing, so the gaps found there reach `missing` last.
 export async function* jsonChunks(
   context: ExportContext & { readonly now: Date; readonly appVersion: string },
 ): AsyncGenerator<string> {
