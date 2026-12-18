@@ -33,7 +33,7 @@ test.describe('the top of a workout', () => {
     await expectStill(page);
 
     await tapTopEdge(page.getByRole('button', { name: 'More' }));
-    const sheet = page.getByRole('dialog', { name: 'Move to another day' });
+    const sheet = page.getByRole('dialog', { name: 'Change this session' });
     await expect(sheet).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();

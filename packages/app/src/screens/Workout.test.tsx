@@ -74,6 +74,11 @@ const show = (id: string, date: IsoDate = '2026-12-01') =>
 
 const moveButton = () => screen.queryByRole('button', { name: 'More' });
 
+const openMove = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Move to another day/ }));
+};
+
 // The coloured header and its parts as a runner reads them
 const hero = () => {
   const el = screen.getByRole('heading', { level: 1 }).closest<HTMLElement>('.effort-hero');
@@ -301,8 +306,34 @@ describe('Workout', () => {
 
   it('opens the move sheet from More', () => {
     show('2026-12-12-run-1');
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    openMove();
     expect(screen.getByRole('dialog', { name: 'Move to another day' })).toBeTruthy();
+  });
+
+  it('opens the shorten sheet from More', () => {
+    show('2026-12-12-run-1');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = screen.getByRole('dialog', { name: 'Change this session' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Shorten/ }));
+    expect(screen.getByRole('dialog', { name: 'Shorten' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Change this session' })).toBeNull();
+  });
+
+  it('shows More for a run that can be shortened but has no free day to move to', () => {
+    const today = '2026-12-12';
+    render(
+      <Workout
+        plan={benchmark}
+        date={today}
+        id="2026-12-12-run-1"
+        {...props}
+        today={today}
+        until={today}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const move = screen.getByRole('button', { name: /^Move to another day/ }) as HTMLButtonElement;
+    expect(move.disabled).toBe(true);
   });
 });
 
@@ -1084,13 +1115,13 @@ describe('Workout hero', () => {
     expect(hero().contains(list)).toBe(false);
   });
 
-  it('has no More when no day of its week is left to move to', () => {
-    const saturday = '2026-12-12';
-    const at = { date: saturday, id: `${saturday}-run-1`, today: saturday };
+  it('has no More for a time trial when no day of its week is left to move to', () => {
+    const trial = '2026-12-17';
+    const at = { date: trial, id: `${trial}-run-1`, today: trial };
     open(at);
     expect(moveButton()).toBeTruthy();
     cleanup();
-    open({ ...at, until: saturday });
+    open({ ...at, until: trial });
     expect(moveButton()).toBeNull();
   });
 
