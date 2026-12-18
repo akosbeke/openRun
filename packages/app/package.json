@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
+    "icons": "node scripts/makeIcons.ts",
     "ios:sync": "npm run build && cap sync ios"
   },
   "devDependencies": {

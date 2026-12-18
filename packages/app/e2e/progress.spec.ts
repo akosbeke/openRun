@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   createRacePlan,
@@ -7,6 +6,7 @@ import {
   isoDaysFromToday,
 } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 // Today, a week ago (the previous Monday week) and the 15th of last month
 function runDates(): { today: string; weekAgo: string; lastMonth: string } {

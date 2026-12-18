@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, historyEntries, weekDays } from './helpers';
+import { expect, test } from './test';
 
 const MAX_ROWS = 14;
 

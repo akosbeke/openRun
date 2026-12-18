@@ -80,6 +80,7 @@ import { parseHash, setupHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
 import { planName } from './lib/session';
+import { useSplashOver } from './lib/splash';
 import { requestToDraft } from './lib/setup/draft';
 import { loadDraft, saveDraft } from './lib/setup/storage';
 import {
@@ -286,6 +287,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
   const { route, date: routeDate, go } = useHashRoute();
   const today = useToday();
+  const splashOver = useSplashOver();
   const healthBirthDate = useHealthBirthDate(
     route.name === 'run' || route.name === 'zones' || route.name === 'settings',
   );
@@ -993,7 +995,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         )}
       </main>
       {tabbed && <TabBar active={route.name} date={date} />}
-      {watch.kind === 'needsPermission' && (
+      {watch.kind === 'needsPermission' && splashOver && (
         <WatchPermissionSheet
           watchDenied={watch.watchDenied === true}
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask

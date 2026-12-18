@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan, logSession } from '@openrun/engine';
 import type { DistanceUnit, Plan } from '@openrun/engine';
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectNoSidewaysScroll, expectStill, weekDays } from './helpers';
+import { expect, test } from './test';
 
 const LONG_NAME = 'Frankfurt Mainova City Marathon and Relay Festival Race 2027';
 // The Tuesday of week 20, with a run and strength

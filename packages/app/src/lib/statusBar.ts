@@ -7,8 +7,9 @@ function barHeight(): number {
 }
 
 // The effort colours are too light for the white text of the dark theme, and behind a sheet too
-// dark for black text
+// dark for black text. The loading screen has the colours of the theme, whatever lies under it
 function styleNow(): StatusBarStyle {
+  if (document.querySelector('#splash:not([data-state="hidden"])')) return 'default';
   const hero = document.querySelector('.effort-hero.on-fill');
   if (!hero || hero.getBoundingClientRect().bottom < barHeight() / 2) return 'default';
   return document.querySelector('.sheet-backdrop') ? 'light' : 'dark';
@@ -34,7 +35,7 @@ export function watchStatusBar(): () => void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['class'],
+    attributeFilter: ['class', 'data-state'],
   });
   window.addEventListener('scroll', update, { passive: true });
   return () => {

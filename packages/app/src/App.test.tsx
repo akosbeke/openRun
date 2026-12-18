@@ -76,6 +76,8 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
 });
+const splash = vi.hoisted(() => ({ over: true }));
+vi.mock('./lib/splash', () => ({ useSplashOver: () => splash.over }));
 const importPass = vi.hoisted(() => vi.fn());
 vi.mock('./lib/import/runImport', () => ({ importPass }));
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
@@ -148,6 +150,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   native.on = false;
+  splash.over = true;
   vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -445,6 +448,25 @@ describe('App', () => {
     render(<App />);
     const sheet = await screen.findByRole('dialog', { name: 'Runs on your Apple Watch' });
     expect(within(sheet).getByText(text)).toBeTruthy();
+  });
+
+  it('asks about the Apple Watch only once the loading screen is over', async () => {
+    native.on = true;
+    splash.over = false;
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    const { rerender } = render(<App />);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalled());
+    // What the watch answered is in the page
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const title = { name: 'Runs on your Apple Watch' };
+    expect(screen.queryByRole('dialog', title)).toBeNull();
+    splash.over = true;
+    rerender(<App />);
+    expect(screen.getByRole('dialog', title)).toBeTruthy();
   });
 
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { chooseUnit, createRacePlan, expectNoSidewaysScroll } from './helpers';
+import { expect, test } from './test';
 
 // The title, value and control of a row stand beside each other, inside the panel's padding
 async function expectRowsFit(page: Page) {

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, runPanel } from './helpers';
+import { expect, test } from './test';
 
 test('the treadmill choice of a session survives a reload', async ({ page }) => {
   await createRacePlan(page);

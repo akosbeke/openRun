@@ -11,7 +11,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests RunScreenTests DeletionTests HistoryTests ThemeTests ExportTests RestoreTests DeleteDataTests)
+classes=(SetupTests RunScreenTests DeletionTests HistoryTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -124,7 +124,7 @@ check_files() {
       check_file "$data/Library/openrun/openrun.plan.json"
       [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
       ;;
-    SetupTests/* | HistoryTests/* | ThemeTests/* | ExportTests/* | RestoreTests/*) ;;
+    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }

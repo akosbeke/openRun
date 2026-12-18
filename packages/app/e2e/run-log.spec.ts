@@ -1,9 +1,9 @@
 import { countsForPaceCheck, pacedReps } from '@openrun/engine';
 import type { Plan, RunSession } from '@openrun/engine';
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
 import type { Quality } from './helpers';
+import { expect, test } from './test';
 
 async function logTreadmillRun(page: Page, run: Quality, raiseRep: boolean) {
   await page.goto(`/#/workout/${encodeURIComponent(run.id)}?date=${run.date}`);

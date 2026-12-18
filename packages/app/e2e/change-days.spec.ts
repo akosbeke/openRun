@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan, historyEntries, weekDays } from './helpers';
+import { expect, test } from './test';
 
 test.describe('change running days', () => {
   test('new days are previewed, applied and undone', async ({ page }) => {

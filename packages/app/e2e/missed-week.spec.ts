@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries } from './helpers';
+import { expect, test } from './test';
 
 // Logs the first run as done, then sets the clock to the given number of days after it
 async function daysAfterLastRun(page: Page, days: number) {

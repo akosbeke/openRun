@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import {
   createRacePlan,
   expectFiguresFit,
@@ -9,6 +8,7 @@ import {
   tab,
 } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
 
 test.describe('Activity', () => {
   test('lists a run, sets zones from the run screen and deletes the run', async ({ page }) => {

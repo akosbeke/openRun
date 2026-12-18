@@ -11,11 +11,12 @@ let waiting = false;
 
 export const isChangingPage = (): boolean => waiting;
 
-// A sheet has its own motion, which a moving page would carry along
+// A sheet has its own motion, which a moving page would carry along. The loading screen covers the
+// page, but the parts that move on their own would show above it
 const canAnimate = () =>
   typeof document.startViewTransition === 'function' &&
   !document.hidden &&
-  !document.querySelector('.sheet-backdrop');
+  !document.querySelector('.sheet-backdrop, #splash');
 
 const sessionPanel = () => document.querySelector<HTMLElement>('[data-session]');
 

@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 import {
   chooseKind,
@@ -20,6 +19,7 @@ import {
   week,
   you,
 } from './helpers';
+import { expect, test } from './test';
 
 test.describe('plan setup from empty storage', () => {
   test('race plan reaches Today', async ({ page }) => {

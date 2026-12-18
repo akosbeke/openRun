@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createRacePlan } from './helpers';
+import { expect, test } from './test';
 
 test.describe('fitness', () => {
   test('an updated race time shows on Activity and the Fitness page', async ({ page }) => {

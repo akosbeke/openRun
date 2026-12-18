@@ -8,7 +8,8 @@ the core components, and each screen.
 1. **Colour means effort, nothing else.** Today's session fills its panel with its effort colour;
    everything around it is neutral. One look at the screen tells you how hard the day is, one look
    at the week tells you where the hard days are. The exceptions are the check mark and
-   a switch that is on: both in the easy green.
+   a switch that is on, both in the easy green, and the app icon, whose straight is always orange, as
+   an icon can't know the day.
 2. **Read it, don't decode it.** The session is the biggest thing on the screen, in words
    ("Tempo, 8 km"), with one sentence on what it is for. Numbers are big and tabular. Everything
    you can tap looks tappable: a panel, a row with a chevron, or a button.
@@ -55,7 +56,8 @@ Light and dark are both designed. The app follows the phone, or the Theme settin
   and Plan's row of today. They are the same in both themes, always with `on-fill` (`#150703`) for
   text and icons.
 - **Never** use an effort colour for text, a button or a notice. The check mark in a row and
-  a switch that is on are `effort-2`.
+  a switch that is on are `effort-2`, and the straight of the app icon and the browser icon is always
+  the orange of `fill-4`.
 - **A day has one effort:** a quality run, a race and a tune-up count as their hardest part; every
   other run as the effort it spends the most time at. An easy run with strides is Easy and green, and
   its strides show in the shape and the steps. A run with any easy running is never Recovery, however
@@ -127,12 +129,15 @@ iPhone or in the browser, also while the app is open. Android's own setting is n
 | Sheet | slides up, 250 ms, and follows the finger down |
 | Switch | the thumb slides, 150 ms |
 | Rows of a change preview | fade in, 150 ms |
+| A slow start | a light runs laps through the logo, 1 s each |
+| The app is ready | a final lap fills the logo, and the day's colour grows into its panel, 1.3 s |
 
 - Another day or week on Today changes at once, and so do Plan's earlier weeks when they open.
 - Leaving setup changes the page at once.
 - A week tapped in Plan's chart scrolls into view. With Reduced Motion it jumps there.
-- **Reduced Motion:** pages and sheets only fade, and a switch changes at once. Without view
-  transitions a page changes at once.
+- A page that opens under the loading screen, such as a workout from a notification, changes at once.
+- **Reduced Motion:** pages and sheets only fade, and a switch changes at once. The logo stands still
+  and then fades, 150 ms. Without view transitions a page changes at once.
 - A tap on another tab lands while a fade still runs.
 - **Haptics:** a light tap on another tab, another segment and Apply in a change preview. Only in the
   iOS app.
@@ -143,6 +148,55 @@ iPhone or in the browser, also while the app is open. Android's own setting is n
   dark in both themes, and light while a sheet is open over it.
 - A strip in the same colour stays under the clock, so the hero's text scrolls behind it.
 - Everywhere else, and once the hero has scrolled away, the status bar follows the theme.
+
+### Logo and loading
+
+**The logo** is an open running track, with the straight that leaves it in colour. The slanted gap
+between the two is empty, so the background shows through.
+
+| Where | Track | Straight | Background |
+| --- | --- | --- | --- |
+| App icon, browser icon | `#FFFFFF` | `#EC8350` | `#141416` |
+| App icon, dark | `#FFFFFF` | `#EC8350` | none: iOS puts its own behind it |
+| App icon, tinted | `#FFFFFF` | `#B0B0B0` | black; iOS adds the tint |
+| Loading screen | `ink` | `ink`, and the day's `fill` in the final lap | `bg` |
+
+- The app icon has square corners, as iOS rounds them. The browser icon has round ones, and a wider gap
+  that stays open at 16 px.
+- The logo is not used inside the app.
+
+**The loading screen** is the logo, 200 wide in the middle of the screen.
+
+- **Launch, on iPhone:** iOS shows a still launch screen, and the page then draws the same logo in the
+  same place, so the change can't be seen. The launch screen follows the phone. With another Theme, it
+  fades to the colours of the Theme in 200 ms.
+- **Waiting:** the logo stands still for 500 ms. Then it dims to 28%, and a light in `ink` runs laps,
+  from the open end of the track, around the bend and out along the straight.
+- **Ready** is when the first page is drawn. It doesn't wait for the Health import, the watch or the
+  network. A lap that runs ends first. Then comes the final lap:
+
+| From | To | What happens |
+| --- | --- | --- |
+| 0 | 600 ms | the track fills with `ink` from its open end to the gap; a logo that is not dim yet dims |
+| 600 | 820 ms | the straight fills with the colour of the day |
+| 860 | 1220 ms | the colour grows from the straight into the day's panel, and the rest of Today fades in |
+| 860 | 1130 ms | the logo fades |
+| 1030 | 1310 ms | the words in the panel fade in |
+
+- **Colour and place** come from the day's panel on Today, as it is at that moment.
+- **Without a colour,** the straight fills with `ink`, and from 860 ms on the logo fades into the page,
+  360 ms. This is so for a neutral panel, for every page other than Today, and when less than half of
+  the panel is on the screen.
+- **When it plays:** in the iOS app at every fresh start, also after a restore or a delete. In a browser
+  only when the page is not ready within 500 ms, so a quick refresh shows no logo. Never when the app
+  comes back and still runs. When the app goes to the background, it ends at once.
+- **Skip:** once the app is ready, a tap or a key shows the page at once, and does nothing else.
+- **A sheet that opens by itself,** such as the question about the Apple Watch, waits until it is over.
+- **VoiceOver** doesn't read the logo, and can read the page as soon as it is drawn.
+- **A slow start:** after 10 s, "This is taking longer than usual." stands under the logo, with "Try
+  again". The laps go on, and the app still opens when it is ready.
+- **A failed start:** "openRun could not start." takes the place of the logo, with "Try again". It offers
+  no reset, as the data may be fine. An error after the first page is drawn has the error page.
 
 ### Parts
 
@@ -653,6 +707,17 @@ filling the screen per step, and tabular numbers.
   text of 24 and more, `--u-title` for panel titles. `data-text="large"` on the root marks the layout
   for large text.
 - Shapes and charts are our own HTML and SVG, without a chart package, to stay light.
+- **The logo's drawing** is `packages/app/brand/logo.svg`. `npm run icons -w @openrun/app` (Node 24)
+  makes that file, the app icons, the browser icons and the logo of the launch screen. Change the
+  drawing in its script, `packages/app/scripts/makeIcons.ts`, as a change in the file itself is
+  overwritten.
+- **The loading screen** stands in `packages/app/index.html`, so it shows before the scripts load. It has
+  its own copies, to change by hand:
+  - The drawing. A test compares the track and the straight with the logo, but not the paths of the
+    light and the gap.
+  - `bg` and `ink`. A test compares them with the tokens.
+- The launch screen has a copy of `bg` in `LaunchBackground.colorset`, and the icon script one of `ink`
+  and `fill-4`. No test compares these with the tokens.
 
 ## 9. Mockups
 
