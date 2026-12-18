@@ -23,12 +23,13 @@ struct Climb: Equatable {
     let descentM: Double?
 }
 
-// Total climbing from the workout's metadata, in metres; a value that is not a length is ignored.
+// Total climbing from the workout's metadata, in metres; a value that is not a finite length is ignored.
 // Range checks are the engine's.
 func climb(_ metadata: [String: Any]?) -> Climb {
     func metres(_ key: String) -> Double? {
         guard let quantity = metadata?[key] as? HKQuantity, quantity.is(compatibleWith: .meter()) else { return nil }
-        return quantity.doubleValue(for: .meter())
+        let value = quantity.doubleValue(for: .meter())
+        return value.isFinite ? value : nil
     }
     return Climb(ascentM: metres(HKMetadataKeyElevationAscended), descentM: metres(HKMetadataKeyElevationDescended))
 }

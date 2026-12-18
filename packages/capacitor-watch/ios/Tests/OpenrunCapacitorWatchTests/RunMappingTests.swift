@@ -36,6 +36,14 @@ final class RunMappingTests: XCTestCase {
         XCTAssertEqual(climb(meta), Climb(ascentM: nil, descentM: nil))
     }
 
+    func testIgnoresAClimbThatIsNotFinite() {
+        let meta: [String: Any] = [
+            HKMetadataKeyElevationAscended: HKQuantity(unit: .meter(), doubleValue: .nan),
+            HKMetadataKeyElevationDescended: HKQuantity(unit: .meter(), doubleValue: .infinity),
+        ]
+        XCTAssertEqual(climb(meta), Climb(ascentM: nil, descentM: nil))
+    }
+
     func testOrdersStepsByNumericKeyPath() throws {
         let steps = [
             step("2.0.0", from: 400, for: 60, distance: 5),
