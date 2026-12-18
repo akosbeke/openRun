@@ -105,11 +105,14 @@ describe('Zones', () => {
   });
 
   it('stops the resting heart rate at the ends of its range', () => {
-    show({ restHr: 30 });
-    expect(
-      (screen.getByRole('button', { name: 'Lower resting heart rate' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    const { view } = show({ restHr: 30 });
+    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+    expect(button('Lower resting heart rate').disabled).toBe(true);
+    expect(button('Raise resting heart rate').disabled).toBe(false);
+    view.unmount();
+    show({ restHr: 100 });
+    expect(button('Raise resting heart rate').disabled).toBe(true);
+    expect(button('Lower resting heart rate').disabled).toBe(false);
   });
 
   it('keeps a resting heart rate when the max heart rate is cleared', () => {

@@ -145,6 +145,32 @@ const ACTIVITY_NAMES: Record<ActivityType, string> = {
 
 export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
 
+// The activity in a sentence: "Your 2 h ___ yesterday", "Ease after your ___"
+const ACTIVITY_NOUNS: Record<ActivityType, string> = {
+  walk: 'walk',
+  hike: 'hike',
+  cycle: 'ride',
+  swim: 'swim',
+  row: 'row',
+  elliptical: 'elliptical session',
+  stairs: 'stair climb',
+  crossCountrySki: 'cross-country ski',
+  downhillSki: 'ski day',
+  snowboard: 'snowboard day',
+  strength: 'strength session',
+  hiit: 'HIIT session',
+  yoga: 'yoga session',
+  pilates: 'pilates session',
+  dance: 'dance session',
+  climbing: 'climbing session',
+  paddle: 'paddle',
+  teamSport: 'team sport game',
+  racketSport: 'racket sport game',
+  other: 'workout',
+};
+
+export const activityNoun = (type: ActivityType): string => ACTIVITY_NOUNS[type];
+
 // A time in whole hours and minutes: "3 h", "2 h 30 min", "50 min"
 export function formatHoursMinutes(seconds: number): string {
   const totalMinutes = Math.max(1, Math.round(seconds / 60));

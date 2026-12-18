@@ -531,9 +531,36 @@ describe('Today activity card', () => {
     rerender(view('2026-12-07', { activities: [hike] }));
     expect(
       within(screen.getByRole('region', { name: 'Big activity' })).getByText(
-        'Your 3 h hike yesterday was harder than today’s long run.',
+        'Your 3 h hike yesterday was harder than your long run today.',
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('Today activity card heart rate', () => {
+  // A gentle 3 h walk: big by its type, small by its heart rate
+  const gentle: ActivityRecord = {
+    id: 'gentle',
+    source: { bundleId: 'com.apple.health', app: 'Health' },
+    start: '2026-12-06T08:00:00Z',
+    end: '2026-12-06T11:00:00Z',
+    date: '2026-12-06',
+    type: 'hike',
+    durationS: 3 * 3600,
+    avgHr: 70,
+  };
+
+  it('measures the activity with the heart rate it is given', () => {
+    const { rerender } = render(view('2026-12-07', { activities: [gentle], hr: {} }));
+    expect(screen.getByRole('region', { name: 'Big activity' })).toBeTruthy();
+    rerender(view('2026-12-07', { activities: [gentle], hr: { maxHr: 190 } }));
+    expect(screen.queryByRole('region', { name: 'Big activity' })).toBeNull();
+  });
+
+  it('gives no card for a run waiting for treadmill speeds', () => {
+    const long = runOn('2026-12-07');
+    render(view('2026-12-07', { activities: [gentle], hr: {}, pendingIds: [long.id] }));
+    expect(screen.queryByRole('region', { name: 'Big activity' })).toBeNull();
   });
 });
 

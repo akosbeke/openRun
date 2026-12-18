@@ -4,6 +4,8 @@ import {
   dismissActivitySuggestion,
   easeSession,
   shortenForActivity,
+  shortenLimits,
+  shortenSession,
 } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -26,7 +28,12 @@ const hike = (date: IsoDate, durationS = 3 * 3600): ActivityRecord => ({
   durationS,
 });
 
-const show = (activities: ActivityRecord[], today: IsoDate = MON, plan: Plan = benchmark) => {
+const show = (
+  activities: ActivityRecord[],
+  today: IsoDate = MON,
+  plan: Plan = benchmark,
+  pendingIds: readonly string[] = [],
+) => {
   const propose = vi.fn();
   const update = vi.fn();
   const view = render(
@@ -35,6 +42,7 @@ const show = (activities: ActivityRecord[], today: IsoDate = MON, plan: Plan = b
       activities={activities}
       hr={HR}
       today={today}
+      pendingIds={pendingIds}
       propose={propose}
       update={update}
     />,
@@ -55,7 +63,7 @@ describe('ActivitySuggestion', () => {
   ])('shows the comparison in words for a %s h hike', (hours, shown, words) => {
     show([hike(SUN, hours * 3600)]);
     expect(
-      screen.getByText(`Your ${shown} hike yesterday was ${words} today’s long run.`),
+      screen.getByText(`Your ${shown} hike yesterday was ${words} your long run today.`),
     ).toBeTruthy();
     expect(screen.getByText('Go easier on it?')).toBeTruthy();
   });
@@ -63,15 +71,15 @@ describe('ActivitySuggestion', () => {
   it('says tomorrow for a run the day after the activity', () => {
     show([hike(SUN)], SUN);
     expect(
-      screen.getByText('Your 3 h hike today was harder than tomorrow’s long run.'),
+      screen.getByText('Your 3 h hike today was harder than your long run tomorrow.'),
     ).toBeTruthy();
   });
 
-  it('names a quality run by its session', () => {
+  it('calls a quality run a workout', () => {
     const wed = '2026-12-09';
     show([hike(wed)], wed);
     expect(
-      screen.getByText('Your 3 h hike today was harder than tomorrow’s continuous tempo.'),
+      screen.getByText('Your 3 h hike today was harder than your workout tomorrow.'),
     ).toBeTruthy();
   });
 
@@ -98,16 +106,28 @@ describe('ActivitySuggestion', () => {
   });
 
   it('hides Shorten it when canShorten is false', () => {
-    // An already shortened run cannot go much shorter: shorten until the card stops offering it
-    let plan = benchmark;
-    for (let i = 0; i < 8; i++) {
-      const s = activitySuggestion(plan, [hike(SUN)], HR, MON);
-      if (!s) throw new Error('the card went away before the run was at its minimum');
-      if (!s.canShorten) break;
-      plan = shortenForActivity(plan, s, MON).proposed;
-    }
+    const long = activitySuggestion(benchmark, [hike(SUN)], HR, MON)?.sessionId;
+    if (!long) throw new Error('expected a suggestion');
+    const limits = shortenLimits(benchmark, long, MON);
+    if (!limits) throw new Error('expected the long run to be shortenable');
+    const plan = shortenSession(benchmark, long, { seconds: limits.minS }, MON).proposed;
+    const s = activitySuggestion(plan, [hike(SUN)], HR, MON);
+    expect(s).toMatchObject({ sessionId: long, run: 'long', canShorten: false });
     show([hike(SUN)], MON, plan);
     expect(screen.queryByRole('button', { name: 'Shorten it' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Make it easy' })).toBeTruthy();
+  });
+
+  it('gives no card for a run waiting for treadmill speeds', () => {
+    const long = activitySuggestion(benchmark, [hike(SUN)], HR, MON)?.sessionId;
+    if (!long) throw new Error('expected a suggestion');
+    const { container } = show([hike(SUN)], MON, benchmark, [long]);
+    expect(container.textContent).toBe('');
+  });
+
+  it('keeps HIIT in capitals', () => {
+    show([{ ...hike(SUN), type: 'hiit' }]);
+    expect(screen.getByText(/^Your 3 h HIIT session yesterday was /)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Make it easy' })).toBeTruthy();
   });
 

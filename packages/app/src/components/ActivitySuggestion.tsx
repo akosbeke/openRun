@@ -6,11 +6,8 @@ import {
   shortenForActivity,
 } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
-import { findSession } from '../lib/dates';
-import { activityName, formatHoursMinutes } from '../lib/format';
+import { activityNoun, formatHoursMinutes } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { sessionName } from '../lib/session';
-import { useUnit } from '../lib/unit';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -20,30 +17,28 @@ const COMPARISON_WORDS = {
   nearly: 'nearly as hard as',
 };
 
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const RUN_WORDS = { long: 'long run', quality: 'workout' };
 
 export const ActivitySuggestion: FC<{
   plan: Plan;
   activities: readonly ActivityRecord[];
   hr: LoadHr;
   today: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   update: (plan: Plan) => void;
-}> = ({ plan, activities, hr, today, propose, update }) => {
-  const unit = useUnit();
-  const suggestion = activitySuggestion(plan, activities, hr, today);
+}> = ({ plan, activities, hr, today, pendingIds, propose, update }) => {
+  const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
-  const run = suggestion && findSession(plan, suggestion.sessionId);
-  if (!suggestion || !activity || !run) return null;
-  const name = lowerFirst(activityName(activity.type));
-  const runWords = `${suggestion.runDay === 'today' ? 'today’s' : 'tomorrow’s'} ${lowerFirst(sessionName(run, plan.request, unit))}`;
+  if (!suggestion || !activity) return null;
+  const name = activityNoun(activity.type);
   return (
     <Notice
       label="Big activity"
       text={
         <>
           <p>
-            {`Your ${formatHoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} ${runWords}.`}
+            {`Your ${formatHoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
           </p>
           <p>Go easier on it?</p>
         </>

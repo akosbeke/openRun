@@ -3449,7 +3449,6 @@ describe('App units', () => {
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-    runImport.birthDate.mockResolvedValue({});
     storeFixture('benchmark');
     openSettings();
     const sent = () => JSON.stringify(watchPlugin.replaceAll.mock.lastCall);

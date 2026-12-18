@@ -184,6 +184,7 @@ export const Today: FC<{
             activities={activities}
             hr={hr}
             today={today}
+            pendingIds={pendingIds}
             propose={propose}
             update={update}
           />
