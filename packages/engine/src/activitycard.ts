@@ -1,3 +1,4 @@
+import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, runLoad } from './load.js';
@@ -18,7 +19,6 @@ import type {
   Proposal,
   RunSession,
 } from './types.js';
-import { addDays } from './dates.js';
 
 const HARDER = 1.2;
 const ABOUT_AS = 0.8;

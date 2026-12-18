@@ -198,6 +198,16 @@ function fitted(
   return undefined;
 }
 
+// The plan with the session replaced by the changed run
+function withRun(plan: Plan, week: Week, sessionId: string, run: RunSession): Proposal {
+  const sessions = week.sessions.map((s) => (s.id === sessionId ? run : s));
+  const proposed: Plan = {
+    ...plan,
+    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
+  };
+  return checkedProposal(plan, proposed);
+}
+
 export function shortenSession(
   plan: Plan,
   sessionId: string,
@@ -255,12 +265,7 @@ export function shortenSession(
     short = hasPace(run) ? moved : withoutPaceTargets(moved);
   }
 
-  const sessions = week.sessions.map((s) => (s.id === sessionId ? short : s));
-  const proposed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
-  };
-  return checkedProposal(plan, proposed);
+  return withRun(plan, week, sessionId, short);
 }
 
 export function shortenLimits(
@@ -285,7 +290,7 @@ export function shortenLimits(
 
 // Whether easeSession would take the run: a run that is not logged, not past, not a time trial
 export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
-  typeof shortenable(plan, sessionId, today, 'eased') !== 'string';
+  typeof shortenable(plan, sessionId, today) !== 'string';
 
 // The run keeps its length and becomes an easy run
 export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
@@ -296,11 +301,5 @@ export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Prop
   const { week } = found;
   const run = seaLevel(found.run);
   const reason: Reason = { code: 'EASED_FOR_ACTIVITY', params: { week: week.index } };
-  const eased = toEasy(plan, run, run.estimatedDurationS, reason);
-  const sessions = week.sessions.map((s) => (s.id === sessionId ? eased : s));
-  const proposed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
-  };
-  return checkedProposal(plan, proposed);
+  return withRun(plan, week, sessionId, toEasy(plan, run, run.estimatedDurationS, reason));
 }

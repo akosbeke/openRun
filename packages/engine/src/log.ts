@@ -3,6 +3,7 @@ import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
 import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED } from './tables.js';
 import type {
+  ActivityDismissal,
   DistanceUnit,
   IsoDate,
   MissedDismissal,
@@ -12,7 +13,6 @@ import type {
   RunSession,
   SessionLog,
   SkipDismissal,
-  ActivityDismissal,
   SkipReason,
   Step,
 } from './types.js';
