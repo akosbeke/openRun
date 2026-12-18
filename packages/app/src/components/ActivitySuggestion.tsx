@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import {
   activitySuggestion,
   dismissActivitySuggestion,
-  easeSession,
+  easeForActivity,
   shortenForActivity,
 } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
@@ -53,14 +53,19 @@ export const ActivitySuggestion: FC<{
           Shorten it
         </Button>
       )}
+      {suggestion.canEase && (
+        <Button
+          onClick={() =>
+            propose(easeForActivity(plan, suggestion, today), `Ease after your ${name}`)
+          }
+        >
+          Make it easy
+        </Button>
+      )}
       <Button
-        onClick={() =>
-          propose(easeSession(plan, suggestion.sessionId, today), `Ease after your ${name}`)
-        }
+        kind="quiet"
+        onClick={() => update(dismissActivitySuggestion(plan, suggestion.sessionId))}
       >
-        Make it easy
-      </Button>
-      <Button kind="quiet" onClick={() => update(dismissActivitySuggestion(plan, activity.id))}>
         Not now
       </Button>
     </Notice>

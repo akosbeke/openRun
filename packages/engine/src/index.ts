@@ -36,6 +36,7 @@ export { easeSession, shortenLimits, shortenSession } from './shorten.js';
 export {
   activitySuggestion,
   dismissActivitySuggestion,
+  easeForActivity,
   shortenForActivity,
 } from './activitycard.js';
 export {

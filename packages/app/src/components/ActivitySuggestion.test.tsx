@@ -2,10 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import {
   activitySuggestion,
   dismissActivitySuggestion,
-  easeSession,
+  easeForActivity,
   shortenForActivity,
-  shortenLimits,
-  shortenSession,
 } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -83,7 +81,7 @@ describe('ActivitySuggestion', () => {
     ).toBeTruthy();
   });
 
-  it('Shorten it proposes the shortened run', () => {
+  it('Shorten it proposes the shortened run, and the proposal dismisses the card', () => {
     const s = activitySuggestion(benchmark, [hike(SUN)], HR, MON);
     if (!s) throw new Error('expected a suggestion');
     const { propose } = show([hike(SUN)]);
@@ -92,28 +90,38 @@ describe('ActivitySuggestion', () => {
       shortenForActivity(benchmark, s, MON),
       'Shorten after your hike',
     );
+    expect(propose.mock.calls[0]?.[0].proposed.activityDismissed).toEqual({
+      sessionId: s.sessionId,
+    });
   });
 
-  it('Make it easy proposes the eased run', () => {
-    const s = activitySuggestion(benchmark, [hike(SUN)], HR, MON);
+  it('Make it easy proposes the eased run, and the proposal dismisses the card', () => {
+    const wed = '2026-12-09';
+    const s = activitySuggestion(benchmark, [hike(wed)], HR, wed);
     if (!s) throw new Error('expected a suggestion');
-    const { propose } = show([hike(SUN)]);
+    const { propose } = show([hike(wed)], wed);
     fireEvent.click(screen.getByRole('button', { name: 'Make it easy' }));
     expect(propose).toHaveBeenCalledWith(
-      easeSession(benchmark, s.sessionId, MON),
+      easeForActivity(benchmark, s, wed),
       'Ease after your hike',
     );
+    expect(propose.mock.calls[0]?.[0].proposed.activityDismissed).toEqual({
+      sessionId: s.sessionId,
+    });
+  });
+
+  it('hides Make it easy for a long run that is already easy', () => {
+    show([hike(SUN)]);
+    expect(screen.getByRole('button', { name: 'Shorten it' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make it easy' })).toBeNull();
   });
 
   it('hides Shorten it when canShorten is false', () => {
-    const long = activitySuggestion(benchmark, [hike(SUN)], HR, MON)?.sessionId;
-    if (!long) throw new Error('expected a suggestion');
-    const limits = shortenLimits(benchmark, long, MON);
-    if (!limits) throw new Error('expected the long run to be shortenable');
-    const plan = shortenSession(benchmark, long, { seconds: limits.minS }, MON).proposed;
-    const s = activitySuggestion(plan, [hike(SUN)], HR, MON);
-    expect(s).toMatchObject({ sessionId: long, run: 'long', canShorten: false });
-    show([hike(SUN)], MON, plan);
+    // The sharpener of 2027-01-19 is too short to shorten by a third
+    const day = '2027-01-18';
+    const s = activitySuggestion(benchmark, [hike(day)], HR, day);
+    expect(s).toMatchObject({ run: 'quality', canShorten: false, canEase: true });
+    show([hike(day)], day);
     expect(screen.queryByRole('button', { name: 'Shorten it' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Make it easy' })).toBeTruthy();
   });
@@ -136,12 +144,13 @@ describe('ActivitySuggestion', () => {
   it('keeps HIIT in capitals', () => {
     show([{ ...hike(SUN), type: 'hiit' }]);
     expect(screen.getByText(/^Your 3 h HIIT session yesterday was /)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Make it easy' })).toBeTruthy();
   });
 
-  it('Not now dismisses and saves the plan', () => {
+  it('Not now dismisses the run and saves the plan', () => {
+    const long = activitySuggestion(benchmark, [hike(SUN)], HR, MON)?.sessionId;
+    if (!long) throw new Error('expected a suggestion');
     const { update } = show([hike(SUN)]);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(update).toHaveBeenCalledWith(dismissActivitySuggestion(benchmark, `a-${SUN}`));
+    expect(update).toHaveBeenCalledWith(dismissActivitySuggestion(benchmark, long));
   });
 });
