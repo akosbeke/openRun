@@ -114,7 +114,9 @@ describe('csvChunks', () => {
     expect(rows(text)[1]).toMatch(/,120\.4,118$/);
     expect(cell(text, 'ascent_m')).toBe('120.4');
     expect(cell(text, 'descent_m')).toBe('118');
-    const { ascentM, descentM, ...flat } = climbed;
+    const flat = { ...climbed };
+    delete flat.ascentM;
+    delete flat.descentM;
     expect(rows((await write({ runs: [flat] })).text)[1]).toMatch(/,Tempo 2-1-1,,$/);
   });
 

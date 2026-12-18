@@ -66,10 +66,13 @@ describe('checkRunRecord', () => {
     expect(checkRunRecord(record)).not.toHaveProperty('descentM');
   });
 
-  it.each([-1, Number.NaN, Infinity, MAX_CLIMB_M + 1, '120'])('rejects an ascent of %s', (v) => {
-    expect(field(check({ ascentM: v }))).toBe('run.ascentM');
-    expect(field(check({ descentM: v }))).toBe('run.descentM');
-  });
+  it.each([-1, Number.NaN, Infinity, MAX_CLIMB_M + 1, '120'])(
+    'rejects an ascent or descent of %s',
+    (v) => {
+      expect(field(check({ ascentM: v }))).toBe('run.ascentM');
+      expect(field(check({ descentM: v }))).toBe('run.descentM');
+    },
+  );
 
   it('accepts a complete record and returns an equal object', () => {
     expect(checkRunRecord(record)).toEqual(record);

@@ -80,21 +80,23 @@ describe('readRestoreFile', () => {
     expect(read({ ...clone(), version: EXPORT_VERSION + 1 })).toBe('newer');
   });
 
-  it.each([1, 2])('reads a file of version %i', (version) => {
+  it('reads a version 1 file', () => {
     const file = clone();
-    file.version = version;
-    if (version === 1) {
-      for (const run of file.runs) {
-        delete run.ascentM;
-        delete run.descentM;
-      }
+    file.version = 1;
+    for (const run of file.runs) {
+      delete run.ascentM;
+      delete run.descentM;
     }
     const result = readFile(file);
     expect(result.snapshot.runs.map((r) => r.id)).toEqual(['run-outdoor', 'run-treadmill']);
-    const [outdoor] = result.snapshot.runs;
-    if (version === 1)
-      expect(result.snapshot.runs.every((r) => r.ascentM === undefined)).toBe(true);
-    else expect(outdoor).toMatchObject({ ascentM: 86, descentM: 84 });
+    expect(result.snapshot.runs.every((r) => r.ascentM === undefined)).toBe(true);
+  });
+
+  it('reads the climbing of a version 2 file', () => {
+    const file = clone();
+    file.version = 2;
+    const [outdoor] = readFile(file).snapshot.runs;
+    expect(outdoor).toMatchObject({ ascentM: 86, descentM: 84 });
   });
 
   it('reads the example export whole', () => {

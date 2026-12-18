@@ -546,7 +546,9 @@ describe('mergeRestore: runs', () => {
     const fileClimb = { ascentM: 86, descentM: 84 };
     expect(fileRun('run-outdoor')).toMatchObject(fileClimb);
     const storage = memoryStorage();
-    const { ascentM, descentM, ...bare } = fileRun('run-outdoor');
+    const bare = { ...fileRun('run-outdoor') };
+    delete bare.ascentM;
+    delete bare.descentM;
     saveSummaries(storage, [{ ...bare, hasTrack: false, bests: [] }]);
     apply(storage, merge(example, storage));
     expect(loadRuns(storage).runs.find((r) => r.id === 'run-outdoor')).toMatchObject(fileClimb);

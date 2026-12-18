@@ -87,6 +87,7 @@ describe('RunRow', () => {
   it.each([
     ['a flat run', { ascentM: 0.4 }],
     ['a run without climb', {}],
+    ['a run with no climb', { ascentM: 0 }],
     ['a run with only descent', { descentM: 40 }],
   ])('shows no climb for %s', (_name, climbing) => {
     show({ ...unplanned, ...climbing });
