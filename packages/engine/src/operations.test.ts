@@ -1385,7 +1385,8 @@ describe('planned activities', () => {
     const held = proposed.weeks.filter((w) => w.sessions.some((s) => s.kind === 'activity'));
     expect(held).toHaveLength(1);
     expect(held[0]?.sessions.find((s) => s.kind === 'activity')).toEqual(planned);
-    expect(held[0]?.startDate <= date && date <= addDays(held[0]?.startDate ?? '', 6)).toBe(true);
+    const start = held[0]?.startDate ?? '';
+    expect(start <= date && date <= addDays(start, 6)).toBe(true);
     expect(proposed.adjustments).toEqual([record]);
   });
 });
