@@ -3,7 +3,8 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, runLoad } from './load.js';
 import type { LoadHr } from './load.js';
-import { checkedInput, checkedProposal, isoDate } from './operations.js';
+import { runById } from './log.js';
+import { checkedInput, checkedProposal, isoDate, plannedId } from './operations.js';
 import { canEase, easeSession, isEasable, shortenLimits, shortenSession } from './shorten.js';
 import {
   ACTIVITY_CARD_MIN_S,
@@ -51,7 +52,7 @@ export function activitySuggestion(
     .filter(
       (s) =>
         !waiting.includes(s.id) &&
-        s.id !== plan.activityDismissed?.sessionId &&
+        plannedId(s) !== plan.activityDismissed?.plannedId &&
         isLongOrQuality(s) &&
         isEasable(plan, s.id, today),
     )
@@ -93,13 +94,20 @@ export function dismissActivitySuggestion(plan: Plan, sessionId: string): Plan {
       `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`,
     );
   }
-  return { ...plan, activityDismissed: { sessionId } };
+  const run = runById(plan, sessionId);
+  if (!run) throw new InvalidRequestError('sessionId', 'is not a run of the plan');
+  return { ...plan, activityDismissed: { plannedId: plannedId(run) } };
 }
 
 // Acting on the card is an answer to it: the run is not offered again
-const answered = (plan: Plan, proposal: Proposal, sessionId: string): Proposal =>
-  checkedProposal(plan, { ...proposal.proposed, activityDismissed: { sessionId } });
-
+const answered = (plan: Plan, proposal: Proposal, sessionId: string): Proposal => {
+  const run = runById(proposal.proposed, sessionId);
+  if (!run) throw new Error(`run ${sessionId} is gone from its own proposal`);
+  return checkedProposal(plan, {
+    ...proposal.proposed,
+    activityDismissed: { plannedId: plannedId(run) },
+  });
+};
 export function shortenForActivity(plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal {
   const limits = shortenLimits(plan, s.sessionId, today);
   if (!limits) throw new InvalidRequestError('sessionId', 'cannot be shortened');

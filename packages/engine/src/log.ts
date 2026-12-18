@@ -296,7 +296,13 @@ export function pruneLog(plan: Plan): Plan {
 }
 
 export function carryLog(target: Plan, from: Plan): Plan {
-  return pruneLog(withLog(target, from.log ?? [], from));
+  // A change made from the activity card dismisses it, over what the old plan had
+  return pruneLog(
+    withLog(target, from.log ?? [], {
+      ...from,
+      activityDismissed: target.activityDismissed ?? from.activityDismissed,
+    }),
+  );
 }
 
 // Carries each log of `from` to the session of `target` with the same planned id, on its date,
@@ -401,12 +407,12 @@ function validMissedDismissal(raw: unknown): MissedDismissal | undefined {
 // Names a run that may no longer exist or be unlogged, so only the shape is checked
 function validActivityDismissal(raw: unknown): ActivityDismissal | undefined {
   if (raw === undefined) return undefined;
-  const d = object(raw, 'activityDismissed', ['sessionId']);
-  const id = d.sessionId;
+  const d = object(raw, 'activityDismissed', ['plannedId']);
+  const id = d.plannedId;
   if (typeof id !== 'string' || id === '' || id.length > MAX_RUN_ID_LENGTH) {
-    fail('activityDismissed.sessionId', `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`);
+    fail('activityDismissed.plannedId', `must be a text of 1-${MAX_RUN_ID_LENGTH} characters`);
   }
-  return { sessionId: id };
+  return { plannedId: id };
 }
 
 export function checkLog(plan: Plan): void {

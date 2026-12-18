@@ -381,7 +381,7 @@ export interface SkipDismissal {
   readonly reason: SkipReason;
 }
 export interface ActivityDismissal {
-  readonly sessionId: string; // the run the card was about
+  readonly plannedId: string; // the run the card was about, by its id on its planned day
 }
 export interface ActivitySuggestion {
   readonly activityId: string;

@@ -795,13 +795,13 @@ describe('activityDismissed', () => {
     ({ ...generatePlan(benchmarkRequest()), activityDismissed }) as Plan;
 
   it('checkLog accepts a run id that is not a logged session', () => {
-    expect(() => checkLog(dismissed({ sessionId: 'W1-R1' }))).not.toThrow();
+    expect(() => checkLog(dismissed({ plannedId: 'W1-R1' }))).not.toThrow();
   });
 
   it.each([
-    { sessionId: '' },
-    { sessionId: 5 },
-    { sessionId: 'a'.repeat(101) },
+    { plannedId: '' },
+    { plannedId: 5 },
+    { plannedId: 'a'.repeat(101) },
     { activityId: 'a-1' },
     {},
   ])('checkLog rejects %j', (d) => {
@@ -809,9 +809,19 @@ describe('activityDismissed', () => {
   });
 
   it('readableLog drops an unreadable dismissal and keeps a valid one', () => {
-    expect(readableLog(dismissed({ sessionId: 'W1-R1' })).plan.activityDismissed).toEqual({
-      sessionId: 'W1-R1',
+    expect(readableLog(dismissed({ plannedId: 'W1-R1' })).plan.activityDismissed).toEqual({
+      plannedId: 'W1-R1',
     });
-    expect(readableLog(dismissed({ sessionId: '' })).plan.activityDismissed).toBeUndefined();
+    expect(readableLog(dismissed({ plannedId: '' })).plan.activityDismissed).toBeUndefined();
+  });
+});
+
+describe('carryLog and the activity dismissal', () => {
+  it('keeps the dismissal the changed plan made over the old plan’s', () => {
+    const base = generatePlan(benchmarkRequest());
+    const from = { ...base, activityDismissed: { plannedId: 'old' } };
+    const target = { ...base, activityDismissed: { plannedId: 'new' } };
+    expect(carryLog(target, from).activityDismissed).toEqual({ plannedId: 'new' });
+    expect(carryLog(base, from).activityDismissed).toEqual({ plannedId: 'old' });
   });
 });

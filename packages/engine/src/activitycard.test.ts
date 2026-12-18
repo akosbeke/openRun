@@ -214,7 +214,7 @@ describe('activitySuggestion', () => {
   it('keeps no card after the run is dismissed, through plan changes', () => {
     const run = runOn(plan, '2026-12-10', 'quality');
     const dismissed = dismissActivitySuggestion(plan, run.id);
-    const kept = { sessionId: run.id };
+    const kept = { plannedId: run.id };
     expect(pruneLog(dismissed).activityDismissed).toEqual(kept);
     const easyRun = runs(dismissed).find((r) => r.date === '2026-12-08');
     if (!easyRun) throw new Error('fixture plan has no run on 2026-12-08');
@@ -225,6 +225,33 @@ describe('activitySuggestion', () => {
     expect(carryLogByPlan(plan, dismissed).activityDismissed).toEqual(kept);
     const wed = '2026-12-09';
     expect(activitySuggestion(moved.proposed, [hike(wed)], HR, wed)).toBeUndefined();
+  });
+});
+
+describe('a dismissal when runs move', () => {
+  const wed = '2026-12-09';
+  const thu = '2026-12-10';
+  const dismissedTempo = () => dismissActivitySuggestion(plan, runOn(plan, thu, 'quality').id);
+
+  it('does not hide the run swapped into the dismissed run’s place', () => {
+    const d = dismissedTempo();
+    const hills = runOn(d, '2026-12-12', 'quality');
+    const { proposed } = moveSession(d, hills.id, thu);
+    const onThursday = runs(proposed).find((r) => r.date === thu);
+    expect(onThursday?.templateId).toBe(hills.templateId);
+    expect(activitySuggestion(proposed, [hike(wed)], HR, wed)).toMatchObject({
+      sessionId: onThursday?.id,
+    });
+  });
+
+  it('keeps the dismissed run hidden after it moves to today', () => {
+    const d = dismissedTempo();
+    const tempo = runOn(d, thu, 'quality');
+    const { proposed } = moveSession(d, tempo.id, wed);
+    const moved = runs(proposed).find((r) => r.templateId === tempo.templateId && r.date === wed);
+    expect(moved).toBeDefined();
+    expect(moved?.id).not.toBe(tempo.id);
+    expect(activitySuggestion(proposed, [hike(wed)], HR, wed)).toBeUndefined();
   });
 });
 
@@ -241,7 +268,7 @@ describe('shortenForActivity', () => {
     const got = shortenForActivity(plan, s, MON);
     expect(got.proposed).toEqual({
       ...expected.proposed,
-      activityDismissed: { sessionId: before.id },
+      activityDismissed: { plannedId: before.id },
     });
     const after = runs(got.proposed).find((r) => r.id === before.id);
     expect(after?.estimatedDurationS).toBeLessThanOrEqual(
@@ -258,7 +285,7 @@ describe('easeForActivity', () => {
     if (!s) throw new Error('expected a suggestion');
     const { proposed } = easeForActivity(plan, s, wed);
     const expected = easeSession(plan, s.sessionId, wed).proposed;
-    expect(proposed).toEqual({ ...expected, activityDismissed: { sessionId: s.sessionId } });
+    expect(proposed).toEqual({ ...expected, activityDismissed: { plannedId: s.sessionId } });
     expect(activitySuggestion(proposed, [hike(wed)], HR, wed)).toBeUndefined();
   });
 });
