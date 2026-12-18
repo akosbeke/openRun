@@ -1,18 +1,20 @@
 import {
   adjustmentReasons,
+  easyTemplateFor,
   isRunWalk,
   rebuiltWeek,
   slotOf,
-  toEasy,
   withoutPaceTargets,
 } from './adjust.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate, sessionPurpose } from './library.js';
+import type { Template } from './library.js';
 import { logFor } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
 import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
-import { buildRunSession, easyStepS } from './steps.js';
+import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
+import type { SessionInput } from './steps.js';
 import { MIN_EASY_RUN_S } from './tables.js';
 import type {
   IsoDate,
@@ -46,18 +48,53 @@ function shortenable(
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
-function targetSeconds(run: RunSession, target: ShortenTarget): number {
+const minSeconds = (plan: Plan): number => MIN_EASY_RUN_S[plan.request.runner.level];
+const minMetres = (plan: Plan): number =>
+  Math.round((minSeconds(plan) / easyPaceS(plan.profile)) * 1000);
+
+// The target in its own measure, and as seconds of easy running to size a run by
+interface Goal {
+  readonly limit: number;
+  readonly current: number;
+  readonly min: number;
+  readonly minText: string;
+  readonly sizeS: number;
+  readonly measure: (run: RunSession) => number;
+}
+
+const distanceOf = (run: RunSession): number => {
+  if (run.estimatedDistanceM === undefined) throw new Error(`run ${run.id} has no distance`);
+  return run.estimatedDistanceM;
+};
+
+function goalOf(plan: Plan, run: RunSession, target: ShortenTarget): Goal {
   const t = object(target, 'target');
   if ('seconds' in t && !('metres' in t)) {
     if (!positive(t.seconds)) throw new InvalidRequestError('target', 'must be a positive number');
-    return t.seconds;
+    const min = minSeconds(plan);
+    return {
+      limit: t.seconds,
+      current: run.estimatedDurationS,
+      min,
+      minText: `${min / 60} minutes`,
+      sizeS: t.seconds,
+      measure: (r) => r.estimatedDurationS,
+    };
   }
   if ('metres' in t && !('seconds' in t)) {
     if (!positive(t.metres)) throw new InvalidRequestError('target', 'must be a positive number');
     if (run.estimatedDistanceM === undefined) {
       throw new InvalidRequestError('target', 'this session has no distance');
     }
-    return Math.round((t.metres * run.estimatedDurationS) / run.estimatedDistanceM);
+    const min = minMetres(plan);
+    return {
+      limit: t.metres,
+      current: run.estimatedDistanceM,
+      min,
+      minText: `${min} metres`,
+      sizeS: (t.metres / 1000) * easyPaceS(plan.profile),
+      measure: distanceOf,
+    };
   }
   throw new InvalidRequestError('target', 'must give either seconds or metres');
 }
@@ -87,49 +124,59 @@ function runWalkShortened(
   return undefined;
 }
 
-const minSeconds = (plan: Plan): number => MIN_EASY_RUN_S[plan.request.runner.level];
-
 const hasPace = (run: RunSession): boolean =>
   [run.warmup, ...run.blocks.flatMap((b) => b.steps), run.cooldown].some(
     (step) => step?.target.pace !== undefined || step?.target.paceCeiling !== undefined,
   );
 
-// The same template at the highest progress that fits the target, or undefined when none fits
-function sameKind(
+// The run with more and more cut from its warm-up and cool-down, while that shortens it
+function* edgesCut(input: SessionInput): Generator<RunSession> {
+  let lastS = Infinity;
+  for (let cut = 0; ; cut++) {
+    const candidate = buildRunSession({ ...input, edgeCutSteps: cut });
+    if (candidate.estimatedDurationS >= lastS) return;
+    lastS = candidate.estimatedDurationS;
+    yield candidate;
+  }
+}
+
+// The first version of the template that fits the goal, or undefined when none does: the main set
+// at the highest progress and size, with the warm-up and then the cool-down cut only as needed
+function fitted(
   plan: Plan,
   week: Week,
   run: RunSession,
-  targetS: number,
+  template: Template,
+  goal: Goal,
   reason: Reason,
+  keeps: (candidate: RunSession) => boolean = () => true,
 ): RunSession | undefined {
-  const template = getTemplate(run.templateId);
   const unit = unitOn(plan, week.startDate);
-  const why = [sessionPurpose(template, unit), ...adjustmentReasons(run.why, reason)];
-  const limitS = targetS + easyStepS(plan.profile, unit) / 2;
+  const halfStepS = easyStepS(plan.profile, unit) / 2;
+  const sizes = sizedByTarget(template) ? Math.ceil(goal.sizeS / halfStepS) : 1;
   for (let step = Math.round(1 / PROGRESS_STEP); step >= 0; step--) {
-    let candidate: RunSession;
-    try {
-      candidate = buildRunSession({
+    for (let size = 0; size < sizes; size++) {
+      const input: SessionInput = {
         template,
         date: run.date,
         slot: slotOf(run.id),
-        targetS,
+        targetS: goal.sizeS - size * halfStepS,
         progress: step * PROGRESS_STEP,
         isCutback: week.isCutback,
         profile: plan.profile,
-        why,
+        why: [sessionPurpose(template, unit), ...adjustmentReasons(run.why, reason)],
         unit,
-      });
-    } catch (e) {
-      // The template can't take this length at this progress, e.g. strides that no longer fit
-      if (e instanceof InvalidRequestError) continue;
-      throw e;
-    }
-    if (
-      candidate.estimatedDurationS <= limitS &&
-      candidate.estimatedDurationS < run.estimatedDurationS
-    ) {
-      return candidate;
+      };
+      try {
+        for (const candidate of edgesCut(input)) {
+          if (!keeps(candidate)) break;
+          if (goal.measure(candidate) <= goal.limit) return candidate;
+        }
+      } catch (e) {
+        // The template can't take this length at this progress, e.g. strides that no longer fit
+        if (e instanceof InvalidRequestError) break;
+        throw e;
+      }
     }
   }
   return undefined;
@@ -146,14 +193,13 @@ export function shortenSession(
   const found = shortenable(plan, sessionId, today);
   if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
   const { week, run } = found;
-  const targetS = targetSeconds(run, target);
-  if (targetS >= run.estimatedDurationS) {
+  const goal = goalOf(plan, run, target);
+  if (goal.limit >= goal.current) {
     throw new InvalidRequestError('target', 'must be shorter than the session');
   }
   const runWalk = isRunWalk(run);
-  const minS = minSeconds(plan);
-  if (!runWalk && targetS < minS) {
-    throw new InvalidRequestError('target', `must be at least ${minS / 60} minutes`);
+  if (!runWalk && goal.limit < goal.min) {
+    throw new InvalidRequestError('target', `must be at least ${goal.minText}`);
   }
 
   // One SHORTENED reason per run; a run that lost its main set keeps saying so
@@ -165,7 +211,7 @@ export function shortenSession(
   });
   let short: RunSession;
   if (runWalk) {
-    const cut = runWalkShortened(unshortened, targetS, shortened(false));
+    const cut = runWalkShortened(unshortened, goal.limit, shortened(false));
     if (!cut) {
       throw new InvalidRequestError(
         'target',
@@ -174,9 +220,19 @@ export function shortenSession(
     }
     short = cut;
   } else {
+    // The main set never grows, within the rounding of the estimates
+    const mainS = mainSetS(run, plan.profile) + 1;
     const built =
-      sameKind(plan, week, unshortened, targetS, shortened(false)) ??
-      toEasy(plan, unshortened, targetS, shortened(true));
+      fitted(
+        plan,
+        week,
+        unshortened,
+        getTemplate(run.templateId),
+        goal,
+        shortened(false),
+        (c) => mainSetS(c, plan.profile) <= mainS,
+      ) ?? fitted(plan, week, unshortened, easyTemplateFor(plan, run), goal, shortened(true));
+    if (!built) throw new Error(`no easy run fits the target of ${run.id}`);
     const moved = run.movedFrom === undefined ? built : { ...built, movedFrom: run.movedFrom };
     short = hasPace(run) ? moved : withoutPaceTargets(moved);
   }
@@ -205,5 +261,5 @@ export function shortenLimits(
   const currentM = run.estimatedDistanceM;
   return currentM === undefined
     ? { minS, currentS }
-    : { minS, currentS, minM: Math.round((minS * currentM) / currentS), currentM };
+    : { minS, currentS, minM: minMetres(plan), currentM };
 }

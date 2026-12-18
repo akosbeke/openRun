@@ -3,6 +3,7 @@ import { HR_ZONE_FOR_EFFORT } from './hr.js';
 import { inUnit } from './library.js';
 import type { Template } from './library.js';
 import {
+  EDGE_FLOOR,
   EFFORT_BY_ZONE,
   GOAL_ROUNDING,
   GRADIENT_TEMPLATES,
@@ -38,6 +39,8 @@ export interface SessionInput {
   profile: Profile;
   why: Reason[];
   unit: DistanceUnit;
+  // Rounding steps cut from the warm-up, then from the cool-down, down to EDGE_FLOOR
+  edgeCutSteps?: number;
 }
 
 // A step plus the pace used only to estimate its length
@@ -144,10 +147,12 @@ function exactGoal(input: SessionInput, seconds: number): StepGoal {
   );
 }
 
+export const easyPaceS = (profile: Profile): number => requirePace(profile, 'E');
+
 export function easyStepS(profile: Profile, unit: DistanceUnit): number {
   return profile.planBy === 'time'
     ? GOAL_ROUNDING.timeS
-    : (GOAL_ROUNDING.distanceM[unit] / 1000) * requirePace(profile, 'E');
+    : (GOAL_ROUNDING.distanceM[unit] / 1000) * easyPaceS(profile);
 }
 
 function rest(input: SessionInput, seconds: number, walk: boolean): Piece {
@@ -288,23 +293,62 @@ function pieceMetres(p: Piece): number {
 const sumOver = (drafts: Draft[], measure: (p: Piece) => number): number =>
   drafts.reduce((sum, d) => sum + d.repeat * d.pieces.reduce((s, p) => s + measure(p), 0), 0);
 
+// The warm-up and cool-down less `steps` rounding steps, warm-up first, never below the floors
+function cutEdges(
+  edges: readonly [number, number],
+  floors: readonly [number, number],
+  step: number,
+  steps = 0,
+): [number, number] {
+  const [warm, cool] = edges;
+  const room = (value: number, floor: number) => Math.max(0, Math.round((value - floor) / step));
+  const warmCut = Math.min(steps, room(warm, floors[0]));
+  const coolCut = Math.min(steps - warmCut, room(cool, floors[1]));
+  return [warm - warmCut * step, cool - coolCut * step];
+}
+
 function warmupAndCooldown(input: SessionInput, mainS: number): { warmup: Piece; cooldown: Piece } {
   const chunks = (chunkS: number) => mainS / chunkS;
   if (input.profile.planBy === 'time') {
     const w = WARMUP.time;
+    const f = EDGE_FLOOR.time;
     const warmS = Math.min(w.maxS, w.baseS + w.perChunkS * chunks(w.chunkS));
+    const [warm, cool] = cutEdges(
+      [roundTo(warmS, w.roundS), w.cooldownS],
+      [f.warmupS, f.cooldownS],
+      w.roundS,
+      input.edgeCutSteps,
+    );
     return {
-      warmup: piece(input, 'run', 'E', timeGoal(roundTo(warmS, w.roundS))),
-      cooldown: piece(input, 'run', 'E', timeGoal(w.cooldownS)),
+      warmup: piece(input, 'run', 'E', timeGoal(warm)),
+      cooldown: piece(input, 'run', 'E', timeGoal(cool)),
     };
   }
   const w = WARMUP.distance[input.unit];
+  const f = EDGE_FLOOR.distance[input.unit];
   const warmM = Math.min(w.maxM, w.baseM + w.perChunkM * chunks(w.chunkS));
-  const coolM = mainS >= w.longMainS ? w.longCooldownM : w.cooldownM;
+  const [warm, cool] = cutEdges(
+    [roundTo(warmM, w.roundM), mainS >= w.longMainS ? w.longCooldownM : w.cooldownM],
+    [f.warmupM, f.cooldownM],
+    w.roundM,
+    input.edgeCutSteps,
+  );
   return {
-    warmup: piece(input, 'run', 'E', distanceGoal(roundTo(warmM, w.roundM))),
-    cooldown: piece(input, 'run', 'E', distanceGoal(coolM)),
+    warmup: piece(input, 'run', 'E', distanceGoal(warm)),
+    cooldown: piece(input, 'run', 'E', distanceGoal(cool)),
   };
+}
+
+// Templates whose length follows targetS; the others follow progress alone
+export const sizedByTarget = (template: Template): boolean =>
+  ['none', 'mixed', 'easyWithReps'].includes(template.params.kind);
+
+// Seconds of a run without its warm-up and cool-down
+export function mainSetS(run: RunSession, profile: Profile): number {
+  const estPace = zonePace(profile, 'E');
+  const edgeS = (step: Step | undefined) =>
+    step ? pieceSeconds({ step, ...(estPace === undefined ? {} : { estPace }) }) : 0;
+  return run.estimatedDurationS - edgeS(run.warmup) - edgeS(run.cooldown);
 }
 
 export function buildRunSession(rawInput: SessionInput): RunSession {
@@ -316,11 +360,7 @@ export function buildRunSession(rawInput: SessionInput): RunSession {
       `progress must be within 0..1, got ${input.progress}`,
     );
   }
-  const p = template.params;
-  if (
-    (p.kind === 'none' || p.kind === 'mixed' || p.kind === 'easyWithReps') &&
-    !(Number.isFinite(input.targetS) && input.targetS > 0)
-  ) {
+  if (sizedByTarget(template) && !(Number.isFinite(input.targetS) && input.targetS > 0)) {
     throw new InvalidRequestError('targetS', `targetS must be positive, got ${input.targetS}`);
   }
   const main = template.zone === 'test' ? timeTrialBlocks(input) : mainBlocks(input);

@@ -2,6 +2,7 @@ import { addDays, daysBetween, mondayOf } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate, sessionPurpose } from './library.js';
+import type { Template } from './library.js';
 import { doneDays } from './log.js';
 import { checkedInput, checkedProposal, isoDate, lastDay } from './operations.js';
 import { weekOfReason } from './reasons.js';
@@ -69,7 +70,20 @@ export const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reaso
   return earlier.some((r) => sameReason(r, reason)) ? earlier : [...earlier, reason];
 };
 
-// `plain` makes even a long run a plain easy run
+// The easy template a run turns into; `plain` makes even a long run a plain easy run
+export const easyTemplateFor = (
+  plan: Plan,
+  s: RunSession,
+  opts: { readonly plain?: boolean } = {},
+): Template =>
+  getTemplate(
+    isLongRun(s) && opts.plain !== true
+      ? 'long-easy'
+      : plan.request.kind === 'recovery'
+        ? 'recovery-run'
+        : 'easy',
+  );
+
 export function toEasy(
   plan: Plan,
   s: RunSession,
@@ -79,13 +93,7 @@ export function toEasy(
 ): RunSession {
   const week = plan.weeks.find((w) => w.sessions.some((x) => x.id === s.id));
   if (!week) throw new InvalidRequestError('id', `No session ${s.id} in the plan`);
-  const template = getTemplate(
-    isLongRun(s) && opts.plain !== true
-      ? 'long-easy'
-      : plan.request.kind === 'recovery'
-        ? 'recovery-run'
-        : 'easy',
-  );
+  const template = easyTemplateFor(plan, s, opts);
   const unit = unitOn(plan, week.startDate);
   const eased = buildRunSession({
     template,

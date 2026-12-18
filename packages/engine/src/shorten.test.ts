@@ -10,9 +10,10 @@ import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { addTuneUp } from './tuneup.js';
 import { shortenLimits, shortenSession } from './shorten.js';
-import { easyStepS } from './steps.js';
+import { easyPaceS, easyStepS } from './steps.js';
 import { GOAL_ROUNDING, MIN_EASY_RUN_S } from './tables.js';
-import type { IsoDate, Plan, PlanRequest, RunSession, ShortenTarget, Week } from './types.js';
+import type { IsoDate, Plan, PlanRequest, RunSession, ShortenTarget, Step, Week } from './types.js';
+import { MILE_M } from './units.js';
 
 const distancePlan = generatePlan(benchmarkRequest());
 const timePlan = generatePlan(RUNNERS.firstMarathonInjury as PlanRequest);
@@ -20,6 +21,10 @@ const marathonPlan = generatePlan(RUNNERS.marathon315 as PlanRequest);
 const today = '2026-11-23';
 const runWalkPlan = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
 const runWalkDay = runWalkPlan.request.startDate;
+const milePlan = generatePlan({ ...benchmarkRequest(), unit: 'mi' });
+const benchmark = benchmarkRequest();
+// Level 2 plans by time and still has quality sessions
+const timeQualityPlan = generatePlan({ ...benchmark, runner: { ...benchmark.runner, level: 2 } });
 
 const runsOf = (plan: Plan): RunSession[] =>
   plan.weeks.flatMap((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'));
@@ -53,6 +58,24 @@ const withoutDistance = (plan: Plan, id: string): Plan => {
   };
 };
 
+const shortened = (plan: Plan, id: string, target: ShortenTarget, day: IsoDate): RunSession =>
+  runOf(shortenSession(plan, id, target, day).proposed, id);
+const metres = (step: Step | undefined): number =>
+  step?.goal.type === 'distance' ? step.goal.metres : Number.NaN;
+const seconds = (step: Step | undefined): number =>
+  step?.goal.type === 'time' ? step.goal.seconds : Number.NaN;
+// The length of a km-planned quality run with its warm-up and cool-down cut to 1500 m and 500 m
+const atFloorsS = (plan: Plan, run: RunSession): number => {
+  const cutM = metres(run.warmup) + metres(run.cooldown) - (1500 + 500);
+  return Math.floor(run.estimatedDurationS - (cutM / 1000) * easyPaceS(plan.profile));
+};
+// Targets from the shortest allowed up to just below the session, a few seconds apart
+const targetsBelow = (plan: Plan, run: RunSession): number[] => {
+  const minS = shortenLimits(plan, run.id, run.date)?.minS ?? Number.NaN;
+  const span = run.estimatedDurationS - minS;
+  return Array.from({ length: 12 }, (_, i) => Math.round(minS + (span * i) / 12) + (i % 7));
+};
+
 const rejects = (field: string, call: () => unknown) => {
   expect(call).toThrow(InvalidRequestError);
   try {
@@ -81,15 +104,15 @@ describe('shortenSession', () => {
     const step = easyStepS(plan.profile, unitOn(plan, before.startDate));
 
     expect(short.templateId).toBe(easy.templateId);
-    expect(Math.abs(short.estimatedDurationS - target)).toBeLessThanOrEqual(step / 2);
+    expect(short.estimatedDurationS).toBeLessThanOrEqual(target);
+    expect(target - short.estimatedDurationS).toBeLessThanOrEqual(step);
     expect(short.why).toContainEqual({
       code: 'SHORTENED',
       params: { week: before.index, easy: false },
     });
     expect(after.adjustment).toBe('shortened');
-    expect(Math.abs(before.plannedDurationS - after.plannedDurationS - 600)).toBeLessThanOrEqual(
-      step / 2,
-    );
+    expect(before.plannedDurationS - after.plannedDurationS).toBeGreaterThanOrEqual(600);
+    expect(before.plannedDurationS - after.plannedDurationS - 600).toBeLessThanOrEqual(step);
     expect(() => checkPlan(proposed)).not.toThrow();
     proposed.weeks.forEach((w, i) => {
       if (w.index !== before.index) expect(w).toEqual(plan.weeks[i]);
@@ -112,9 +135,8 @@ describe('shortenSession', () => {
     const targetM = (easy.estimatedDistanceM ?? 0) - 2000;
     const { proposed } = shortenSession(distancePlan, easy.id, { metres: targetM }, today);
     const short = runOf(proposed, easy.id);
-    expect(Math.abs((short.estimatedDistanceM ?? 0) - targetM)).toBeLessThanOrEqual(
-      GOAL_ROUNDING.distanceM.km,
-    );
+    expect(short.estimatedDistanceM).toBeLessThanOrEqual(targetM);
+    expect(targetM - (short.estimatedDistanceM ?? 0)).toBeLessThan(GOAL_ROUNDING.distanceM.km);
   });
 
   it("relaxes next week's growth check", () => {
@@ -172,7 +194,12 @@ describe('shortenSession', () => {
   it('still explains an easy run that was too short for its main set when shortened again', () => {
     const hard = first(distancePlan, 'tempo-continuous');
     const week = weekOf(distancePlan, hard.id).index;
-    const once = shortenSession(distancePlan, hard.id, { seconds: 1800 }, today).proposed;
+    const once = shortenSession(
+      distancePlan,
+      hard.id,
+      { seconds: MIN_EASY_RUN_S[4] + 600 },
+      today,
+    ).proposed;
     const eased = runOf(once, hard.id);
     expect(eased.templateId).toBe('easy');
     const twice = shortenSession(
@@ -222,16 +249,12 @@ describe('shortenSession', () => {
     expect(runOf(proposed, run.id).movedFrom).toBe(easy.date);
   });
 
-  it('shortens intervals by dropping reps', () => {
+  it('shortens intervals by dropping reps once the warm-up and cool-down are at their floors', () => {
     const hard = first(distancePlan, 'intervals-800');
-    const { proposed } = shortenSession(
-      distancePlan,
-      hard.id,
-      { seconds: Math.round(hard.estimatedDurationS * 0.9) },
-      today,
-    );
-    const short = runOf(proposed, hard.id);
+    const target = atFloorsS(distancePlan, hard) - 1;
+    const short = shortened(distancePlan, hard.id, { seconds: target }, today);
     expect(short.templateId).toBe('intervals-800');
+    expect(short.estimatedDurationS).toBeLessThanOrEqual(target);
     expect(short.blocks[0]?.repeat).toBeLessThan(hard.blocks[0]?.repeat ?? 0);
     expect(short.warmup).toBeDefined();
     expect(short.cooldown).toBeDefined();
@@ -255,12 +278,18 @@ describe('shortenSession', () => {
     );
     const short = runOf(proposed, hard.id);
     expect(short.templateId).toBe('tempo-continuous');
-    expect(mainSeconds(short)).toBeLessThan(mainSeconds(hard));
+    expect(short.estimatedDurationS).toBeLessThanOrEqual(hard.estimatedDurationS - 300);
+    expect(mainSeconds(short)).toBeLessThanOrEqual(mainSeconds(hard));
   });
 
   it('turns a quality session easy below its smallest form', () => {
     const hard = first(distancePlan, 'intervals-800');
-    const { proposed } = shortenSession(distancePlan, hard.id, { seconds: 1800 }, today);
+    const { proposed } = shortenSession(
+      distancePlan,
+      hard.id,
+      { seconds: MIN_EASY_RUN_S[distancePlan.request.runner.level] },
+      today,
+    );
     const short = runOf(proposed, hard.id);
     expect(short.templateId).toBe('easy');
     expect(short.quality).toBe(false);
@@ -270,42 +299,161 @@ describe('shortenSession', () => {
     });
   });
 
-  it('turns a pyramid easy', () => {
+  it('turns a pyramid easy below its warm-up and cool-down floors', () => {
     const pyramid = first(marathonPlan, 'pyramid');
-    const { proposed } = shortenSession(
+    const smallestS = atFloorsS(marathonPlan, pyramid);
+    const short = shortened(
       marathonPlan,
       pyramid.id,
-      { seconds: pyramid.estimatedDurationS - 300 },
+      { seconds: smallestS - 1 },
       marathonPlan.request.startDate,
     );
-    expect(runOf(proposed, pyramid.id).templateId).toBe('easy');
+    expect(short.templateId).toBe('easy');
+    expect(short.why).toContainEqual({
+      code: 'SHORTENED',
+      params: { week: weekOf(marathonPlan, pyramid.id).index, easy: true },
+    });
+  });
+
+  describe('a quality session', () => {
+    // The benchmark tempo: warm-up 2200 m, 26 min at threshold, cool-down 1000 m
+    const tempo = first(distancePlan, 'tempo-continuous');
+    const easyPace = easyPaceS(distancePlan.profile);
+    // 20 minutes at threshold, the smallest tempo, with a 1500 m warm-up and a 500 m cool-down
+    const smallestS = Math.round(1200 + ((1500 + 500) / 1000) * easyPace);
+
+    it('is the benchmark tempo', () => {
+      expect(metres(tempo.warmup)).toBe(2200);
+      expect(seconds(tempo.blocks[0]?.steps[0])).toBe(1560);
+      expect(metres(tempo.cooldown)).toBe(1000);
+    });
+
+    it('cuts the warm-up before the main set', () => {
+      const target = tempo.estimatedDurationS - 100;
+      const short = shortened(distancePlan, tempo.id, { seconds: target }, today);
+      expect(short.templateId).toBe('tempo-continuous');
+      expect(seconds(short.blocks[0]?.steps[0])).toBe(1560);
+      expect(metres(short.warmup)).toBeLessThan(2200);
+      expect(metres(short.cooldown)).toBe(1000);
+      expect(short.estimatedDurationS).toBeLessThanOrEqual(target);
+    });
+
+    it('keeps a tempo with a cut warm-up well below its length', () => {
+      const short = shortened(distancePlan, tempo.id, { seconds: 2237 }, today);
+      expect(short.templateId).toBe('tempo-continuous');
+      expect(metres(short.warmup)).toBeLessThan(2200);
+      expect(short.estimatedDurationS).toBeLessThanOrEqual(2237);
+    });
+
+    it('turns easy only below the floors and the smallest main set', () => {
+      const smallest = shortened(distancePlan, tempo.id, { seconds: smallestS }, today);
+      expect(smallest.templateId).toBe('tempo-continuous');
+      expect(metres(smallest.warmup)).toBe(1500);
+      expect(seconds(smallest.blocks[0]?.steps[0])).toBe(1200);
+      expect(metres(smallest.cooldown)).toBe(500);
+      expect(smallest.estimatedDurationS).toBeLessThanOrEqual(smallestS);
+      const eased = shortened(distancePlan, tempo.id, { seconds: smallestS - 1 }, today);
+      expect(eased.templateId).toBe('easy');
+    });
+
+    it.each([
+      ['km', distancePlan, today, 'tempo-continuous', 1500, 500],
+      ['km', distancePlan, today, 'intervals-800', 1500, 500],
+      ['mi', milePlan, today, 'tempo-continuous', MILE_M, MILE_M / 2],
+      ['time', timeQualityPlan, today, 'tempo-continuous', 600, 300],
+    ] as const)(
+      'never cuts the warm-up or cool-down below its floor (%s, %s)',
+      (_, plan, day, templateId, warmFloor, coolFloor) => {
+        const run = first(plan, templateId, day);
+        const amount = plan.profile.planBy === 'time' ? seconds : metres;
+        for (const target of targetsBelow(plan, run)) {
+          const short = shortened(plan, run.id, { seconds: target }, day);
+          if (short.templateId !== templateId) continue;
+          expect(amount(short.warmup)).toBeGreaterThanOrEqual(warmFloor - 1e-6);
+          expect(amount(short.cooldown)).toBeGreaterThanOrEqual(coolFloor - 1e-6);
+          expect(amount(short.warmup)).toBeLessThanOrEqual(amount(run.warmup) + 1e-6);
+        }
+      },
+    );
+
+    it('takes a metre target and keeps its template', () => {
+      const hard = first(distancePlan, 'intervals-800');
+      const targetM = (hard.estimatedDistanceM ?? 0) - 500;
+      const short = shortened(distancePlan, hard.id, { metres: targetM }, today);
+      expect(short.templateId).toBe('intervals-800');
+      expect(short.estimatedDistanceM).toBeLessThanOrEqual(targetM);
+      expect(short.estimatedDistanceM).toBeGreaterThan(targetM - GOAL_ROUNDING.distanceM.km);
+    });
+
+    it('takes a metre target and turns easy near the typed distance', () => {
+      const hard = first(distancePlan, 'intervals-800');
+      const short = shortened(distancePlan, hard.id, { metres: 5267 }, today);
+      expect(short.templateId).toBe('easy');
+      expect(short.estimatedDistanceM).toBeLessThanOrEqual(5267);
+      expect(short.estimatedDistanceM).toBeGreaterThan(5267 - GOAL_ROUNDING.distanceM.km);
+    });
+  });
+
+  it.each([
+    ['easy', distancePlan, today],
+    ['easy', timePlan, timePlan.request.startDate],
+    ['easy-strides', marathonPlan, marathonPlan.request.startDate],
+    ['long-easy', distancePlan, today],
+    ['long-fast-finish', distancePlan, today],
+    ['tempo-continuous', distancePlan, today],
+    ['tempo-continuous', timeQualityPlan, today],
+    ['hill-repeats', timeQualityPlan, today],
+    ['intervals-800', distancePlan, today],
+    ['pyramid', marathonPlan, marathonPlan.request.startDate],
+    ['run-walk', runWalkPlan, runWalkDay],
+  ] as const)('is never longer than the target (%s)', (templateId, plan, day) => {
+    const run = first(plan, templateId, day);
+    for (const target of targetsBelow(plan, run)) {
+      const short = shortened(plan, run.id, { seconds: target }, day);
+      expect(short.estimatedDurationS).toBeLessThanOrEqual(target);
+    }
+    if (run.estimatedDistanceM === undefined) return;
+    const minM = shortenLimits(plan, run.id, day)?.minM ?? Number.NaN;
+    for (const target of [minM, Math.round((minM + run.estimatedDistanceM) / 2)]) {
+      const short = shortened(plan, run.id, { metres: target }, day);
+      expect(short.estimatedDistanceM).toBeLessThanOrEqual(target);
+    }
   });
 
   describe('a run/walk session', () => {
     const twoRepeats = runsOf(runWalkPlan).filter(
       (s) => s.templateId === 'run-walk' && (s.blocks[0]?.repeat ?? 0) >= 2,
     );
-    const session = twoRepeats.find((s) => s.blocks.length > 1) ?? twoRepeats[0];
+    const session = twoRepeats[0];
     if (!session) throw new Error('no run/walk session with two repeats');
-    const oneRepeatOf = (run: RunSession): RunSession => {
+    const withRepeats = (run: RunSession, repeat: number): RunSession => {
       const cut = {
         ...run,
         blocks: [
-          { ...(run.blocks[0] as RunSession['blocks'][number]), repeat: 1 },
+          { ...(run.blocks[0] as RunSession['blocks'][number]), repeat },
           ...run.blocks.slice(1),
         ],
       };
       return { ...cut, estimatedDurationS: runWalkDurationS(cut) };
     };
+    const oneRepeatOf = (run: RunSession): RunSession => withRepeats(run, 1);
+    // The run/walk plan with one session replaced
+    const planWith = (run: RunSession): Plan => {
+      const week = weekOf(runWalkPlan, run.id);
+      const sessions = week.sessions.map((s) => (s.id === run.id ? run : s));
+      return {
+        ...runWalkPlan,
+        weeks: runWalkPlan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, undefined) : w)),
+      };
+    };
     const oneRepeatS = oneRepeatOf(session).estimatedDurationS;
 
-    it('shortens by repeats and keeps the tail', () => {
+    it('shortens by repeats', () => {
       const target = session.estimatedDurationS - 100;
       const { proposed } = shortenSession(runWalkPlan, session.id, { seconds: target }, runWalkDay);
       const short = runOf(proposed, session.id);
       expect(short.templateId).toBe('run-walk');
       expect(short.blocks[0]?.repeat).toBeLessThan(session.blocks[0]?.repeat ?? 0);
-      expect(short.blocks.slice(1)).toEqual(session.blocks.slice(1));
       expect(short.warmup).toEqual(session.warmup);
       expect(short.cooldown).toEqual(session.cooldown);
       expect(short.estimatedDurationS).toBe(runWalkDurationS(short));
@@ -315,6 +463,24 @@ describe('shortenSession', () => {
         params: { week: weekOf(runWalkPlan, session.id).index, easy: false },
       });
       expect(() => checkPlan(proposed)).not.toThrow();
+    });
+
+    it('keeps the final run of a row with one', () => {
+      // A row with a final run has one repeat; with two it can be cut back to one
+      const tail = runsOf(runWalkPlan).find(
+        (s) => s.templateId === 'run-walk' && s.blocks.length > 1,
+      );
+      if (!tail) throw new Error('no run/walk session with a final run');
+      const twice = withRepeats(tail, 2);
+      const short = shortened(
+        planWith(twice),
+        tail.id,
+        { seconds: twice.estimatedDurationS - 1 },
+        runWalkDay,
+      );
+      expect(short.blocks[0]?.repeat).toBe(1);
+      expect(short.blocks.slice(1)).toEqual(tail.blocks.slice(1));
+      expect(short.estimatedDurationS).toBe(tail.estimatedDurationS);
     });
 
     it('rejects a target below one repeat', () => {
@@ -331,15 +497,7 @@ describe('shortenSession', () => {
     });
 
     it('has no limits at one repeat', () => {
-      const week = weekOf(runWalkPlan, session.id);
-      const sessions = week.sessions.map((s) =>
-        s.id === session.id && s.kind === 'run' ? oneRepeatOf(s) : s,
-      );
-      const oneRepeat: Plan = {
-        ...runWalkPlan,
-        weeks: runWalkPlan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, undefined) : w)),
-      };
-      expect(shortenLimits(oneRepeat, session.id, runWalkDay)).toBeUndefined();
+      expect(shortenLimits(planWith(oneRepeatOf(session)), session.id, runWalkDay)).toBeUndefined();
     });
   });
 
@@ -437,13 +595,21 @@ describe('shortenLimits', () => {
   it('gives the shortest easy run and the current length of an easy run', () => {
     const easy = first(distancePlan, 'easy');
     const minS = MIN_EASY_RUN_S[4];
-    const ratio = (easy.estimatedDistanceM ?? 0) / easy.estimatedDurationS;
     expect(shortenLimits(distancePlan, easy.id, today)).toEqual({
       minS,
       currentS: easy.estimatedDurationS,
-      minM: Math.round(minS * ratio),
+      minM: Math.round((minS / easyPaceS(distancePlan.profile)) * 1000),
       currentM: easy.estimatedDistanceM,
     });
+  });
+
+  it('gives the shortest distance of a quality session at easy pace', () => {
+    const hard = first(distancePlan, 'intervals-800');
+    const limits = shortenLimits(distancePlan, hard.id, today);
+    const minM = Math.round((MIN_EASY_RUN_S[4] / easyPaceS(distancePlan.profile)) * 1000);
+    expect(limits?.minM).toBe(minM);
+    expect(shortened(distancePlan, hard.id, { metres: minM }, today).templateId).toBe('easy');
+    rejects('target', () => shortenSession(distancePlan, hard.id, { metres: minM - 1 }, today));
   });
 
   it('gives no metres for a session without a distance', () => {
