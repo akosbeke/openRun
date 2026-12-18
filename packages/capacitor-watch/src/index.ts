@@ -50,6 +50,19 @@ export interface NativeFoundRun {
   ascentM?: number;
   descentM?: number;
 }
+// A Health workout that is not a run; type is one of the engine's activity types
+export interface NativeActivity {
+  workoutId: string;
+  start: string;
+  end: string;
+  type: string;
+  durationS: number;
+  distanceM?: number;
+  avgHr?: number;
+  maxHr?: number;
+  ascentM?: number;
+  source: NativeRunSource;
+}
 export type NativeHistoryRun = Omit<NativeFoundRun, 'planId' | 'steps'>;
 export interface RunImportStatus {
   available: boolean;
@@ -80,6 +93,8 @@ export interface RunImportPlugin {
     failed: number;
     unreadable: NativeHistoryRun[];
   }>;
+  // Workouts that are not runs, from the import window; acknowledged with markHandled
+  foundActivities(): Promise<{ activities: NativeActivity[] }>;
   // Running workouts that ended before the import window; before is the window's start (ISO, whole
   // seconds), and a run ending in its second counts
   historyCount(): Promise<{ total: number; before: string }>;
