@@ -23,7 +23,7 @@ function readList(storage: Read): unknown[] | undefined {
 }
 
 // Newest end first
-const sortNewest = (records: ActivityRecord[]): ActivityRecord[] =>
+export const sortNewest = (records: ActivityRecord[]): ActivityRecord[] =>
   records.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
 
 // Newest end first; readable false when the list cannot be read and nothing can be saved

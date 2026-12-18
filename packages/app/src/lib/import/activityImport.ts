@@ -27,7 +27,7 @@ export function activityOf(a: NativeActivity, date: IsoDate): ActivityRecord | u
     type: a.type,
     durationS: a.durationS,
   };
-  let extras: Partial<Record<Optional, number>> = {};
+  const extras: Partial<Record<Optional, number>> = {};
   for (const name of OPTIONAL) if (a[name] !== undefined) extras[name] = a[name];
   // Each retry drops one field, so the loop ends
   for (;;) {
@@ -43,7 +43,7 @@ export function activityOf(a: NativeActivity, date: IsoDate): ActivityRecord | u
       console.warn(
         `Keeping the activity ${a.workoutId} without its ${dropped}: ${e.field} ${e.message}`,
       );
-      extras = Object.fromEntries(Object.entries(extras).filter(([name]) => name !== dropped));
+      delete extras[dropped];
     }
   }
 }

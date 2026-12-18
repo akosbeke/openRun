@@ -8,7 +8,7 @@ import type {
   RunSummary,
   TrackPoint,
 } from '@openrun/engine';
-import { ACTIVITIES_KEY } from '../activityStore';
+import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { advance, archived, rebuildNext } from '../chain';
@@ -310,8 +310,7 @@ function mergeActivities(
   if (incoming.length === 0) return { activitiesAdded: 0, activitiesUnreadableHere };
   const merged = new Map<string, ActivityRecord>(incoming.map((a) => [a.id, a]));
   for (const activity of here.activities) merged.set(activity.id, activity);
-  const activities = [...merged.values()].sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
-  changes.setItem(ACTIVITIES_KEY, JSON.stringify(activities));
+  changes.setItem(ACTIVITIES_KEY, JSON.stringify(sortNewest([...merged.values()])));
   const ids = new Set(here.activities.map((a) => a.id));
   return {
     activitiesAdded: incoming.filter((a) => !ids.has(a.id)).length,
