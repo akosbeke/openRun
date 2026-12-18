@@ -7,6 +7,7 @@ import { generateWithHorizon, sortSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
+import { placeActivity } from './plannedactivity.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
@@ -363,6 +364,14 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
         ),
       regenerated,
     );
+  // Before the trips: an activity clears the runs around it, then a trip moves what it must
+  const placed = (plan.adjustments ?? []).reduce(
+    (p, record) =>
+      record.kind === 'activity' && fromMonday(record.date)
+        ? placeActivity(p, record, fromMonday)
+        : p,
+    spliced,
+  );
   const replayed = (plan.adjustments ?? []).reduce((p, record) => {
     if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
       return applyTrip(p, record.trip, fromMonday);
@@ -374,7 +383,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       return applyRealign(p, record, fromMonday);
     }
     return p;
-  }, spliced);
+  }, placed);
   // After the logs are carried: a logged run keeps the paces it was run at
   const result = withConditions(
     carryLog(
