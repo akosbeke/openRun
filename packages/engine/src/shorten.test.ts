@@ -22,6 +22,8 @@ const today = '2026-11-23';
 const runWalkPlan = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
 const runWalkDay = runWalkPlan.request.startDate;
 const milePlan = generatePlan({ ...benchmarkRequest(), unit: 'mi' });
+// 3500 m at easy pace: the shortest km easy run of at least 20 minutes, level 4's minimum
+const distanceMinS = Math.round(3.5 * easyPaceS(distancePlan.profile));
 const benchmark = benchmarkRequest();
 // Level 2 plans by time and still has quality sessions
 const timeQualityPlan = generatePlan({ ...benchmark, runner: { ...benchmark.runner, level: 2 } });
@@ -159,12 +161,7 @@ describe('shortenSession', () => {
 
   it('turns a hard run too short for its main set into an easy run', () => {
     const hard = first(distancePlan, 'tempo-continuous');
-    const { proposed } = shortenSession(
-      distancePlan,
-      hard.id,
-      { seconds: MIN_EASY_RUN_S[4] },
-      today,
-    );
+    const { proposed } = shortenSession(distancePlan, hard.id, { seconds: distanceMinS }, today);
     const short = runOf(proposed, hard.id);
     expect(short.templateId).toBe('easy');
     expect(short.why).toContainEqual({
@@ -183,7 +180,7 @@ describe('shortenSession', () => {
       today,
     ).proposed;
     expect(runOf(once, hard.id).templateId).toBe('tempo-continuous');
-    const twice = shortenSession(once, hard.id, { seconds: MIN_EASY_RUN_S[4] }, today).proposed;
+    const twice = shortenSession(once, hard.id, { seconds: distanceMinS }, today).proposed;
     const short = runOf(twice, hard.id);
     expect(short.templateId).toBe('easy');
     expect(short.why.filter((r) => r.code === 'SHORTENED')).toEqual([
@@ -284,12 +281,7 @@ describe('shortenSession', () => {
 
   it('turns a quality session easy below its smallest form', () => {
     const hard = first(distancePlan, 'intervals-800');
-    const { proposed } = shortenSession(
-      distancePlan,
-      hard.id,
-      { seconds: MIN_EASY_RUN_S[distancePlan.request.runner.level] },
-      today,
-    );
+    const { proposed } = shortenSession(distancePlan, hard.id, { seconds: distanceMinS }, today);
     const short = runOf(proposed, hard.id);
     expect(short.templateId).toBe('easy');
     expect(short.quality).toBe(false);
@@ -575,6 +567,24 @@ describe('shortenSession', () => {
 });
 
 describe('shortenLimits', () => {
+  it.each([
+    ['km', distancePlan, 3500],
+    ['mi', milePlan, 2 * MILE_M],
+  ] as const)(
+    'gives a shortest length that keeps a run at or above the minimum (%s)',
+    (_, plan, minM) => {
+      for (const templateId of ['easy', 'tempo-continuous', 'intervals-800']) {
+        const run = first(plan, templateId, today);
+        const limits = shortenLimits(plan, run.id, today);
+        expect(limits?.minM).toBeCloseTo(minM, 6);
+        for (const target of [{ seconds: limits?.minS ?? 0 }, { metres: limits?.minM ?? 0 }]) {
+          const short = shortened(plan, run.id, target, today);
+          expect(short.estimatedDurationS).toBeGreaterThanOrEqual(MIN_EASY_RUN_S[4]);
+        }
+      }
+    },
+  );
+
   it('is undefined for a session that cannot be shortened', () => {
     const sessions = distancePlan.weeks.flatMap((w) => w.sessions);
     const race = sessions.find((s) => s.kind === 'race');
@@ -594,19 +604,18 @@ describe('shortenLimits', () => {
 
   it('gives the shortest easy run and the current length of an easy run', () => {
     const easy = first(distancePlan, 'easy');
-    const minS = MIN_EASY_RUN_S[4];
     expect(shortenLimits(distancePlan, easy.id, today)).toEqual({
-      minS,
+      minS: distanceMinS,
       currentS: easy.estimatedDurationS,
-      minM: Math.round((minS / easyPaceS(distancePlan.profile)) * 1000),
+      minM: 3500,
       currentM: easy.estimatedDistanceM,
     });
   });
 
-  it('gives the shortest distance of a quality session at easy pace', () => {
+  it('gives the shortest distance of a quality session as an easy run', () => {
     const hard = first(distancePlan, 'intervals-800');
     const limits = shortenLimits(distancePlan, hard.id, today);
-    const minM = Math.round((MIN_EASY_RUN_S[4] / easyPaceS(distancePlan.profile)) * 1000);
+    const minM = 3500;
     expect(limits?.minM).toBe(minM);
     expect(shortened(distancePlan, hard.id, { metres: minM }, today).templateId).toBe('easy');
     rejects('target', () => shortenSession(distancePlan, hard.id, { metres: minM - 1 }, today));

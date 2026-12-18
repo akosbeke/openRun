@@ -15,7 +15,7 @@ import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
 import type { SessionInput } from './steps.js';
-import { MIN_EASY_RUN_S } from './tables.js';
+import { GOAL_ROUNDING, MIN_EASY_RUN_S } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -48,9 +48,19 @@ function shortenable(
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
-const minSeconds = (plan: Plan): number => MIN_EASY_RUN_S[plan.request.runner.level];
-const minMetres = (plan: Plan): number =>
-  Math.round((minSeconds(plan) / easyPaceS(plan.profile)) * 1000);
+// The shortest run a shortening may give: the level's minimum, and on a plan by distance the
+// shortest easy run of whole goal steps that is at least that long
+function minimum(plan: Plan, week: Week): { readonly s: number; readonly m?: number } {
+  const minS = MIN_EASY_RUN_S[plan.request.runner.level];
+  const { profile } = plan;
+  if (!profile.paces) return { s: minS };
+  const pace = easyPaceS(profile);
+  const metres = (minS / pace) * 1000;
+  if (profile.planBy === 'time') return { s: minS, m: Math.round(metres) };
+  const step = GOAL_ROUNDING.distanceM[unitOn(plan, week.startDate)];
+  const m = Math.ceil(metres / step) * step;
+  return { s: Math.round((m / 1000) * pace), m };
+}
 
 // The target in its own measure, and as seconds of easy running to size a run by
 interface Goal {
@@ -67,16 +77,17 @@ const distanceOf = (run: RunSession): number => {
   return run.estimatedDistanceM;
 };
 
-function goalOf(plan: Plan, run: RunSession, target: ShortenTarget): Goal {
+function goalOf(plan: Plan, week: Week, run: RunSession, target: ShortenTarget): Goal {
   const t = object(target, 'target');
+  const least = minimum(plan, week);
   if ('seconds' in t && !('metres' in t)) {
     if (!positive(t.seconds)) throw new InvalidRequestError('target', 'must be a positive number');
-    const min = minSeconds(plan);
+    const min = least.s;
     return {
       limit: t.seconds,
       current: run.estimatedDurationS,
       min,
-      minText: `${min / 60} minutes`,
+      minText: `${Math.ceil(min / 60)} minutes`,
       sizeS: t.seconds,
       measure: (r) => r.estimatedDurationS,
     };
@@ -86,12 +97,14 @@ function goalOf(plan: Plan, run: RunSession, target: ShortenTarget): Goal {
     if (run.estimatedDistanceM === undefined) {
       throw new InvalidRequestError('target', 'this session has no distance');
     }
-    const min = minMetres(plan);
+    const min = least.m;
+    if (min === undefined) throw new Error(`run ${run.id} has a distance but the plan no paces`);
     return {
-      limit: t.metres,
+      // Estimates are whole metres, while a distance in miles is not
+      limit: Math.round(t.metres),
       current: run.estimatedDistanceM,
       min,
-      minText: `${min} metres`,
+      minText: `${Math.ceil(min)} metres`,
       sizeS: (t.metres / 1000) * easyPaceS(plan.profile),
       measure: distanceOf,
     };
@@ -193,7 +206,7 @@ export function shortenSession(
   const found = shortenable(plan, sessionId, today);
   if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
   const { week, run } = found;
-  const goal = goalOf(plan, run, target);
+  const goal = goalOf(plan, week, run, target);
   if (goal.limit >= goal.current) {
     throw new InvalidRequestError('target', 'must be shorter than the session');
   }
@@ -254,12 +267,13 @@ export function shortenLimits(
   isoDate(today, 'today');
   const found = shortenable(plan, sessionId, today);
   if (typeof found === 'string') return undefined;
-  const { run } = found;
+  const { week, run } = found;
   const currentS = run.estimatedDurationS;
-  const minS = isRunWalk(run) ? runWalkMinS(run) : minSeconds(plan);
+  const least = minimum(plan, week);
+  const minS = isRunWalk(run) ? runWalkMinS(run) : least.s;
   if (minS >= currentS) return undefined;
   const currentM = run.estimatedDistanceM;
-  return currentM === undefined
+  return currentM === undefined || least.m === undefined
     ? { minS, currentS }
-    : { minS, currentS, minM: minMetres(plan), currentM };
+    : { minS, currentS, minM: least.m, currentM };
 }

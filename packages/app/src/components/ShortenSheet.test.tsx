@@ -18,7 +18,7 @@ const TODAY = '2026-12-11';
 // Planned by time: a long run of 55 minutes, at least 15
 const TIMED = fixturePlans.firstMarathonInjury;
 const TIMED_RUN = '2026-12-20-run-1';
-// Planned by distance: an easy run of 3.5 mi, at least 1.96 mi
+// Planned by distance: an easy run of 3.5 mi, at least 2 mi
 const MILES_RUN = '2026-12-15-run-1';
 // Planned by distance: an easy run of 5.5 km
 const KM_RUN = '2026-12-15-run-1';
@@ -87,8 +87,8 @@ describe('ShortenSheet', () => {
     expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${session.name} to 3.5 km`);
   });
 
-  it('rounds the least distance up, so the hint’s own minimum is taken', () => {
-    // At least 2.929 km, which rounds down to 2.9
+  it('takes the least distance the hint gives', () => {
+    // At least 3 km: 20 minutes at easy pace (2.929 km) up to whole 500 m steps
     const { propose } = show(fixturePlans.half205Hilly, '2026-12-17-run-1');
     expect(screen.getByText('Between 3 km and 8 km')).toBeTruthy();
     type('Length in km', '3');
