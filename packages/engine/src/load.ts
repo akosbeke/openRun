@@ -26,8 +26,8 @@ export function activityLoad(
   vdot: number | undefined,
 ): number {
   const minutes = a.durationS / 60;
-  if (a.avgHr !== undefined && hr.maxHr !== undefined) {
-    const rest = hr.restHr ?? DEFAULT_REST_HR;
+  const rest = hr.restHr ?? DEFAULT_REST_HR;
+  if (a.avgHr !== undefined && hr.maxHr !== undefined && hr.maxHr > rest) {
     return trimp(minutes, (a.avgHr - rest) / (hr.maxHr - rest));
   }
   return trimp(minutes, reserveFromVo2(ACTIVITY_METS[a.type] * 3.5, vdot ?? DEFAULT_VO2MAX));

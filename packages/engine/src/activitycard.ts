@@ -31,12 +31,16 @@ const isLongOrQuality = (s: RunSession): boolean => {
   return role === 'long' || role === 'quality';
 };
 
+const runKind = (s: RunSession): 'long' | 'quality' =>
+  getTemplate(s.templateId).role === 'long' ? 'long' : 'quality';
+
 // A big activity today or yesterday, as hard as a coming long or quality run, offers to ease it
 export function activitySuggestion(
   plan: Plan,
   activities: readonly ActivityRecord[],
   hr: LoadHr,
   today: IsoDate,
+  waiting: readonly string[] = [],
 ): ActivitySuggestion | undefined {
   checkedInput(plan);
   isoDate(today, 'today');
@@ -44,7 +48,7 @@ export function activitySuggestion(
   const runs = plan.weeks
     .flatMap((w) => w.sessions)
     .filter((s): s is RunSession => s.kind === 'run')
-    .filter((s) => isLongOrQuality(s) && isEasable(plan, s.id, today))
+    .filter((s) => !waiting.includes(s.id) && isLongOrQuality(s) && isEasable(plan, s.id, today))
     .map((run) => ({ run, load: runLoad(run, plan.profile) }));
   let best: ActivitySuggestion | undefined;
   for (const a of activities) {
@@ -59,6 +63,7 @@ export function activitySuggestion(
       best = {
         activityId: a.id,
         sessionId: run.id,
+        run: runKind(run),
         ratio,
         comparison: activityComparison(ratio),
         when: a.date === today ? 'today' : 'yesterday',

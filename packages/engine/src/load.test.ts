@@ -53,6 +53,12 @@ describe('activityLoad', () => {
     );
   });
 
+  it('falls back to the activity type when max heart rate is not above rest', () => {
+    const load = activityLoad(hike(3600, 100), { maxHr: 100, restHr: 100 }, 50);
+    expect(Number.isFinite(load)).toBe(true);
+    expect(load).toBe(activityLoad(hike(3600, 100), {}, 50));
+  });
+
   it('clamps an average at or below rest to 0 and above max to 1', () => {
     expect(activityLoad(hike(3600, 55), { maxHr: 190, restHr: 60 }, 50)).toBe(0);
     expect(activityLoad(hike(3600, 60), { maxHr: 190, restHr: 60 }, 50)).toBe(0);

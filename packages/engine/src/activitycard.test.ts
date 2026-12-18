@@ -53,6 +53,7 @@ describe('activitySuggestion', () => {
       sessionId: runOn(plan, MON, 'long').id,
       when: 'yesterday',
       runDay: 'today',
+      run: 'long',
     });
     expect(s?.ratio).toBeGreaterThan(0.6);
     expect(s?.canShorten).toBe(true);
@@ -70,6 +71,7 @@ describe('activitySuggestion', () => {
     const wed = '2026-12-09';
     expect(activitySuggestion(plan, [hike(wed)], HR, wed)).toMatchObject({
       sessionId: runOn(plan, '2026-12-10', 'quality').id,
+      run: 'quality',
     });
   });
 
@@ -91,6 +93,11 @@ describe('activitySuggestion', () => {
   it('gives no card when the long run is already logged', () => {
     const logged = logRun(plan, runOn(plan, MON, 'long'));
     expect(activitySuggestion(logged, [hike(SUN)], HR, MON)).toBeUndefined();
+  });
+
+  it('gives no card when the long run waits for treadmill speeds', () => {
+    const long = runOn(plan, MON, 'long');
+    expect(activitySuggestion(plan, [hike(SUN)], HR, MON, [long.id])).toBeUndefined();
   });
 
   it('gives no card for a race after the hike', () => {

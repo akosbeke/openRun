@@ -386,6 +386,7 @@ export interface ActivityDismissal {
 export interface ActivitySuggestion {
   readonly activityId: string;
   readonly sessionId: string; // the long or quality run to ease
+  readonly run: 'long' | 'quality';
   readonly ratio: number; // the activity's load over the run's planned load
   readonly comparison: 'harder' | 'aboutAs' | 'nearly';
   readonly when: 'today' | 'yesterday';
