@@ -97,14 +97,16 @@ describe('legacy era (initialize)', () => {
     expect(typeof res.result.structuredContent).toBe('object');
   });
 
-  it('returns a tool failure as an isError result, not a protocol error', () => {
+  it('answers an unknown tool with -32602', () => {
     const res = ask(createServer(ctx()), 'tools/call', { name: 'nope', arguments: {} });
-    expect(res.result.isError).toBe(true);
-    expect(res.result.content[0].text).toBe('Unknown tool nope.');
+    expect(res.error).toEqual({ code: -32602, message: 'Unknown tool: nope' });
   });
 
-  it('leaves out structuredContent when the tool has no data', () => {
-    const res = ask(createServer(ctx()), 'tools/call', { name: 'nope' });
+  it('returns a tool that is not granted as an isError result, without structuredContent', () => {
+    const server = createServer(ctx({ ...DEFAULT_GRANTS, plan: 'see', strength: 'see' }));
+    const res = ask(server, 'tools/call', { name: 'apply_change', arguments: {} });
+    expect(res.result.isError).toBe(true);
+    expect(res.result.content[0].text).toBe('Not allowed: plan is not shared with the assistant.');
     expect(res.result).not.toHaveProperty('structuredContent');
   });
 
@@ -134,6 +136,28 @@ describe('errors', () => {
   it('answers a line that is not a request with -32600', () => {
     expect(raw(createServer(ctx()), '[1]').error.code).toBe(-32600);
     expect(raw(createServer(ctx()), '{"jsonrpc":"2.0","id":3}').error.code).toBe(-32600);
+  });
+});
+
+describe('internal failures', () => {
+  it('reports an unexpected throw to onError and answers -32603 for that request', () => {
+    const seen: unknown[] = [];
+    const broken = {
+      ...ctx(),
+      get grants(): Grants {
+        throw new Error('boom');
+      },
+      onError: (e: unknown) => seen.push(e),
+    };
+    const server = createServer(broken);
+    const res = ask(server, 'tools/list', undefined, 7);
+    expect(res).toEqual({
+      jsonrpc: '2.0',
+      id: 7,
+      error: { code: -32603, message: 'Internal error' },
+    });
+    expect(seen).toHaveLength(1);
+    expect(ask(server, 'ping').result).toEqual({});
   });
 });
 

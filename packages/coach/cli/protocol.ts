@@ -12,6 +12,7 @@ const PARSE_ERROR = -32700;
 const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
+const INTERNAL_ERROR = -32603;
 const UNSUPPORTED_VERSION = -32022;
 
 type Id = string | number | null;
@@ -55,6 +56,9 @@ function toolList(ctx: CoachContext) {
 
 function toolCall(ctx: CoachContext, params: Params) {
   if (typeof params.name !== 'string') throw new RpcError(INVALID_PARAMS, 'name must be a string');
+  if (!COACH_TOOLS.some((t) => t.name === params.name)) {
+    throw new RpcError(INVALID_PARAMS, `Unknown tool: ${params.name}`);
+  }
   const result = callTool(COACH_TOOLS, ctx, params.name, params.arguments ?? {});
   return {
     content: [{ type: 'text', text: result.text }],
@@ -143,7 +147,8 @@ export function createServer(ctx: CoachContext): (line: string) => string | unde
       return reply(id, { result: result(ctx, message.method, message.params ?? {}) });
     } catch (e) {
       if (e instanceof RpcError) return fail(id, e.code, e.message, e.data);
-      throw e;
+      ctx.onError?.(e);
+      return fail(id, INTERNAL_ERROR, 'Internal error');
     }
   };
 }

@@ -97,6 +97,7 @@ function main(): void {
       `Not saved: this is openRun's test connector. In the app this change would be "${p.label}". Nothing changed; later answers still see the old plan.`,
     onError: (e) => console.error(e instanceof Error ? (e.stack ?? e.message) : String(e)),
   };
+  process.stdout.on('error', () => process.exit(0));
   const serve = createServer(ctx);
   createInterface({ input: process.stdin }).on('line', (line) => {
     if (line.trim() === '') return;

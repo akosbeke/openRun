@@ -12,6 +12,8 @@ From the repo root, with Node 24:
 npm run build -w @openrun/engine && npm run build -w @openrun/coach
 ```
 
+`npm run connector -w @openrun/coach -- <export.json>` is for trying it by hand: npm prints banners to stdout, which breaks the protocol. MCP clients should run `node <abs path>/packages/coach/dist/cli/connector.js` directly, as below.
+
 ## Claude Code
 
 ```
