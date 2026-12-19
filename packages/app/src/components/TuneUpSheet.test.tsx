@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Plan, Proposal } from '@openrun/engine';
-import { PlanInvariantError, addTuneUp } from '@openrun/engine';
+import { PlanInvariantError, addActivity, addTuneUp } from '@openrun/engine';
 import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -119,6 +119,22 @@ describe('TuneUpSheet', () => {
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
       'You already ran that day. Pick another date.',
+    );
+    expect(propose).not.toHaveBeenCalled();
+  });
+
+  it('says why a day with a planned activity cannot hold a tune-up', () => {
+    const hiking = addActivity(
+      fixturePlans.benchmark,
+      { date: '2026-12-19', type: 'hike', minutes: 120 },
+      TODAY,
+    ).proposed;
+    const { propose } = show(hiking);
+    type('Date', '2026-12-19');
+    pick('5K');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      'You planned an activity that day. Pick another date.',
     );
     expect(propose).not.toHaveBeenCalled();
   });
