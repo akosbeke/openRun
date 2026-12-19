@@ -36,6 +36,7 @@ import {
   sessionLine,
   speedText,
   timeText,
+  todayText,
 } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
@@ -130,11 +131,11 @@ const sessionData = (plan: Plan, s: Session, unit: DistanceUnit) => ({
 
 function overview(data: CoachData): ToolResult {
   const { plan, unit, today } = data;
-  if (!plan) return noPlan();
+  if (!plan) return { text: `${todayText(today)}\n${NO_PLAN}`, data: { today } };
   const goal = goalText(plan, unit);
   const week = currentWeek(plan, today);
   const weekNumber = week?.index;
-  const lines = [`Goal: ${goal.text}`];
+  const lines = [todayText(today), `Goal: ${goal.text}`];
   if (week) {
     lines.push(
       `Now: ${PHASE_NAMES[week.phase]} phase, week ${week.index} of ${plan.weeks.length}${week.isCutback ? ' (cutback week)' : ''}`,
@@ -169,6 +170,7 @@ function overview(data: CoachData): ToolResult {
   return {
     text: lines.join('\n'),
     data: {
+      today,
       goal: goal.data,
       phase: week?.phase ?? null,
       weekNumber: weekNumber ?? null,
@@ -468,7 +470,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
     name: 'plan_overview',
     title: 'Plan overview',
     description:
-      "Start here. Gives the runner's goal, the current phase and week number, VDOT and the five training paces, the run days, this week's sessions and any next plan lined up. Use it before advising on training.",
+      "Start here: call it first, it also gives today's date, which is the date to use instead of your own clock. Gives the runner's goal, the current phase and week number, VDOT and the five training paces, the run days, this week's sessions and any next plan lined up. Use it before advising on training.",
     category: 'plan',
     access: 'see',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },

@@ -20,6 +20,9 @@ export function dateText(iso: IsoDate, style: 'short' | 'day'): string {
   return style === 'day' ? `${WEEKDAYS[d.getUTCDay()]} ${short}` : short;
 }
 
+export const todayText = (iso: IsoDate): string =>
+  `Today is ${dateText(iso, 'day')} ${iso.slice(0, 4)}.`;
+
 export const dayNameText = (iso: IsoDate): string =>
   DAY_NAMES[new Date(`${iso}T00:00:00Z`).getUTCDay()] as string;
 

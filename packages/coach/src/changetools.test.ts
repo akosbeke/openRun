@@ -463,5 +463,8 @@ describe('COACH_TOOLS', () => {
     expect(COACH_INSTRUCTIONS.length).toBeLessThan(1500);
     expect(COACH_INSTRUCTIONS).toContain('apply_change');
     expect(COACH_INSTRUCTIONS).toContain("Runner's text:");
+    expect(COACH_INSTRUCTIONS).toContain(
+      'Use the date plan_overview gives as today, not your own clock.',
+    );
   });
 });

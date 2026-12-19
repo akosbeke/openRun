@@ -6,6 +6,7 @@ import {
   activityNoun,
   dateRangeText,
   dateText,
+  todayText,
   dayNameText,
   distanceLabel,
   distanceText,
@@ -23,6 +24,10 @@ describe('display text', () => {
   it('writes dates, with a weekday on request', () => {
     expect(dateText('2026-12-19', 'short')).toBe('19 Dec');
     expect(dateText('2026-12-19', 'day')).toBe('Sat 19 Dec');
+  });
+
+  it('writes today with weekday and year', () => {
+    expect(todayText('2026-12-10')).toBe('Today is Thu 10 Dec 2026.');
   });
 
   it('writes a date range once for a shared month', () => {
