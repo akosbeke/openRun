@@ -140,6 +140,8 @@ function hasEfforts(plan: Plan): boolean {
     .flatMap((w) => w.sessions)
     .every((s) => {
       if (s.kind === 'strength') return true;
+      // A planned activity's effort is optional
+      if (s.kind === 'activity' && s.effort === undefined) return true;
       if (!isEffort(s.effort)) return false;
       if (s.kind !== 'run') return true;
       const steps = [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown];

@@ -1,4 +1,11 @@
-import { checkRunRecord, shortenLimits, shortenSession, summarize } from '@openrun/engine';
+import {
+  addActivity,
+  checkPlan,
+  checkRunRecord,
+  shortenLimits,
+  shortenSession,
+  summarize,
+} from '@openrun/engine';
 import type {
   ActivityRecord,
   FitnessEntry,
@@ -11,6 +18,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { saveActivities } from '../activityStore';
+import { addDays } from '../dates';
 import { archivePlan } from '../archiveStore';
 import type { ArchivedPlan } from '../archiveStore';
 import { HR_KEY } from '../hrSetting';
@@ -283,6 +291,29 @@ describe('trackOf', () => {
 });
 
 describe('export and restore', () => {
+  it('a plan with a planned activity comes back the same from a restore', async () => {
+    const training = (exampleJson as unknown as { training: ExportTraining }).training;
+    const day = training.plan.request.startDate;
+    const plan = addActivity(
+      training.plan,
+      { date: addDays(day, 2), type: 'hike', minutes: 180 },
+      day,
+    ).proposed;
+    expect(plan.weeks.flatMap((w) => w.sessions).some((s) => s.kind === 'activity')).toBe(true);
+    expect(plan.adjustments?.some((r) => r.kind === 'activity')).toBe(true);
+    const storage = memoryStorage();
+    saveChain(storage, chainOf({ ...training, plan }));
+
+    const { context } = setup([], async () => undefined);
+    const text = (await write({ ...context, snapshot: collectExport(storage, today) })).join('');
+    const restored = readRestoreFile(text, today);
+    if (typeof restored === 'string') throw new Error(`refused: ${restored}`);
+    expect(restored.planState).toBe('ok');
+    expect(restored.unreadable).toEqual([]);
+    expect(restored.snapshot.training?.plan).toEqual(plan);
+    expect(() => checkPlan(restored.snapshot.training?.plan as Plan)).not.toThrow();
+  });
+
   it('a plan with a shortened session comes back the same from a restore', async () => {
     const training = (exampleJson as unknown as { training: ExportTraining }).training;
     const day = training.plan.request.startDate;

@@ -17,7 +17,7 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import { fixturePlans, milesPlan, repeatedWeekPlan, withTuneUp } from '../test/plans';
+import { fixturePlans, milesPlan, repeatedWeekPlan, withActivity, withTuneUp } from '../test/plans';
 import type { ArchivedPlan } from './archiveStore';
 import { advance, rebuildNext, setRaceResult } from './chain';
 import {
@@ -346,6 +346,29 @@ describe('loadPlan', () => {
     expect(loaded.status).toBe('ok');
     expect(loaded.status === 'ok' && loaded.current.plan).toEqual(tuned);
     expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('a stored plan with an activity without an effort loads, as plan and as a History before', () => {
+    const hiking = withActivity(benchmark, { date: '2026-12-19', type: 'hike', minutes: 180 });
+    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: hiking };
+    const loaded = loadPlan(stored({ version: 1, plan: hiking, history: [entry] }));
+    expect(loaded.status).toBe('ok');
+    expect(loaded.status === 'ok' && loaded.current.plan).toEqual(hiking);
+    expect(loaded.status === 'ok' && loaded.current.history.map((e) => e.id)).toEqual(['a']);
+    expect(readChecked(JSON.parse(JSON.stringify(hiking)))).toMatchObject({ ok: true });
+  });
+
+  it('a stored plan with an activity whose effort is not 1 to 5 is invalid', () => {
+    const hiking = withActivity(benchmark, {
+      date: '2026-12-19',
+      type: 'hike',
+      minutes: 180,
+      effort: 5,
+    });
+    const broken = JSON.parse(
+      JSON.stringify(hiking).replace('"effort":5,"why"', '"effort":7,"why"'),
+    );
+    expect(loadPlan(stored({ version: 1, plan: broken, history: [] })).status).toBe('invalid');
   });
 
   it('keeps at most 20 history entries on load, newest first', () => {
