@@ -37,9 +37,18 @@ export function watchStatusBar(): () => void {
     attributes: true,
     attributeFilter: ['class', 'data-state'],
   });
-  window.addEventListener('scroll', update, { passive: true });
+  // A scroll sends an event for every frame, sometimes more: measure once a frame
+  let frame: number | undefined;
+  const onScroll = () => {
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      update();
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
   return () => {
     observer.disconnect();
-    window.removeEventListener('scroll', update);
+    window.removeEventListener('scroll', onScroll);
+    if (frame !== undefined) cancelAnimationFrame(frame);
   };
 }

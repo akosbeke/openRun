@@ -21,6 +21,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
 const shown = () => setStatusBar.mock.calls.at(-1)?.[0]?.style;
 
 function addHero({ filled = true } = {}) {
@@ -30,11 +32,12 @@ function addHero({ filled = true } = {}) {
     .spyOn(hero, 'getBoundingClientRect')
     .mockReturnValue(new DOMRect(0, 0, 393, 400));
   document.body.append(hero);
-  const scrollTo = (bottom: number) => {
+  const scrollTo = async (bottom: number) => {
     place.mockReturnValue(new DOMRect(0, bottom - 400, 393, 400));
     window.dispatchEvent(new Event('scroll'));
+    await nextFrame();
   };
-  return { hero, scrollTo };
+  return { hero, place, scrollTo };
 }
 
 it('is dark while a coloured hero is under it, and follows the theme again after', async () => {
@@ -55,14 +58,14 @@ it('follows the theme over a neutral hero', async () => {
   await vi.waitFor(() => expect(shown()).toBe('dark'));
 });
 
-it('changes when the hero passes the middle of the bar', () => {
+it('changes when the hero passes the middle of the bar', async () => {
   const { scrollTo } = addHero();
   stop = watchStatusBar();
-  scrollTo(BAR / 2 + 1);
+  await scrollTo(BAR / 2 + 1);
   expect(shown()).toBe('dark');
-  scrollTo(BAR / 2 - 1);
+  await scrollTo(BAR / 2 - 1);
   expect(shown()).toBe('default');
-  scrollTo(200);
+  await scrollTo(200);
   expect(shown()).toBe('dark');
 });
 
@@ -101,11 +104,11 @@ it('does not mind a loading screen that is hidden, until it shows', async () => 
   await vi.waitFor(() => expect(shown()).toBe('default'));
 });
 
-it('tells the phone only what changes', () => {
+it('tells the phone only what changes', async () => {
   const { scrollTo } = addHero();
   stop = watchStatusBar();
-  scrollTo(390);
-  scrollTo(380);
+  await scrollTo(390);
+  await scrollTo(380);
   expect(setStatusBar).toHaveBeenCalledTimes(1);
 });
 
@@ -123,9 +126,9 @@ it('tries again at the next change after the phone refused', async () => {
   setStatusBar.mockRejectedValueOnce(new Error('nope'));
   stop = watchStatusBar();
   await vi.waitFor(() => expect(error).toHaveBeenCalled());
-  scrollTo(390);
+  await scrollTo(390);
   expect(setStatusBar.mock.calls).toEqual([[{ style: 'dark' }], [{ style: 'dark' }]]);
-  scrollTo(380);
+  await scrollTo(380);
   expect(setStatusBar).toHaveBeenCalledTimes(2);
   error.mockRestore();
 });
@@ -136,12 +139,32 @@ it('keeps a newer style when an older one is refused late', async () => {
   setStatusBar.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
   const { scrollTo } = addHero();
   stop = watchStatusBar();
-  scrollTo(0);
+  await scrollTo(0);
   refuse(new Error('nope'));
   await vi.waitFor(() => expect(error).toHaveBeenCalled());
-  scrollTo(-1);
+  await scrollTo(-1);
   expect(setStatusBar).toHaveBeenCalledTimes(2);
   error.mockRestore();
+});
+
+it('measures once per frame however many scroll events come', async () => {
+  const { place } = addHero();
+  stop = watchStatusBar();
+  const before = place.mock.calls.length;
+  for (let i = 0; i < 5; i++) window.dispatchEvent(new Event('scroll'));
+  await nextFrame();
+  expect(place.mock.calls.length - before).toBe(1);
+});
+
+it('does nothing for a scroll left pending when it stops', async () => {
+  const { scrollTo, place } = addHero();
+  stop = watchStatusBar();
+  await scrollTo(0);
+  place.mockReturnValue(new DOMRect(0, -200, 393, 400));
+  window.dispatchEvent(new Event('scroll'));
+  stop();
+  await nextFrame();
+  expect(shown()).toBe('default');
 });
 
 it('does nothing on the web', () => {
