@@ -40,6 +40,9 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Capacitor turns the bounce off; native lists bounce, also when shorter than the screen
+        webView?.scrollView.bounces = true
+        webView?.scrollView.alwaysBounceVertical = true
         // Shows until the page draws
         let background = UIColor(named: "LaunchBackground")
         webView?.backgroundColor = background
