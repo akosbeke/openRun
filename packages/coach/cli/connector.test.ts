@@ -25,7 +25,6 @@ type Reply = {
     serverInfo: { name: string };
     tools: { name: string }[];
     content: { text: string }[];
-    structuredContent: { previewId: string };
     isError: boolean;
     resultType: string;
     supportedVersions: string[];
@@ -121,7 +120,7 @@ describe('connector process', () => {
     const preview = await send(
       call(1, 'move_session', { sessionId: '2026-12-11-run-1', toDate: '2026-12-12' }),
     );
-    const id = preview.result.structuredContent.previewId;
+    const id = /Preview id: (\S+)/.exec(preview.result.content[0]?.text ?? '')?.[1];
     const applied = await send(call(2, 'apply_change', { preview_id: id }));
     const week = await send(call(3, 'plan_week', { week: 3 }));
     child.stdin.end();

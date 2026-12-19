@@ -89,12 +89,12 @@ describe('legacy era (initialize)', () => {
     ]);
   });
 
-  it('calls a tool and returns text content with structured data', () => {
+  it('calls a tool and returns text content only', () => {
     const res = ask(createServer(ctx()), 'tools/call', { name: 'plan_overview', arguments: {} });
     expect(res.result.isError).toBe(false);
     expect(res.result.content[0].type).toBe('text');
     expect(res.result.content[0].text.length).toBeGreaterThan(0);
-    expect(typeof res.result.structuredContent).toBe('object');
+    expect(res.result).not.toHaveProperty('structuredContent');
   });
 
   it('answers an unknown tool with -32602', () => {
@@ -102,12 +102,11 @@ describe('legacy era (initialize)', () => {
     expect(res.error).toEqual({ code: -32602, message: 'Unknown tool: nope' });
   });
 
-  it('returns a tool that is not granted as an isError result, without structuredContent', () => {
+  it('returns a tool that is not granted as an isError result', () => {
     const server = createServer(ctx({ ...DEFAULT_GRANTS, plan: 'see', strength: 'see' }));
     const res = ask(server, 'tools/call', { name: 'apply_change', arguments: {} });
     expect(res.result.isError).toBe(true);
     expect(res.result.content[0].text).toBe('Not allowed: plan is not shared with the assistant.');
-    expect(res.result).not.toHaveProperty('structuredContent');
   });
 
   it('rejects tools/call without a tool name as invalid params', () => {

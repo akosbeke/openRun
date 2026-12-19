@@ -60,9 +60,9 @@ function toolCall(ctx: CoachContext, params: Params) {
     throw new RpcError(INVALID_PARAMS, `Unknown tool: ${params.name}`);
   }
   const result = callTool(COACH_TOOLS, ctx, params.name, params.arguments ?? {});
+  // Some clients show the model structuredContent instead of the text, so send the text only
   return {
     content: [{ type: 'text', text: result.text }],
-    ...(isRecord(result.data) && { structuredContent: result.data }),
     isError: result.isError === true,
   };
 }
