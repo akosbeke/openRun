@@ -103,4 +103,30 @@ describe('callTool', () => {
       isError: true,
     });
   });
+
+  it('reports an unexpected error to onError but not to the caller', () => {
+    const cause = new TypeError('x is undefined');
+    const broken: Tool = {
+      ...seeTool,
+      run: () => {
+        throw cause;
+      },
+    };
+    const seen: unknown[] = [];
+    const result = callTool([broken], { ...ctx(), onError: (e) => seen.push(e) }, 'see_runs', {});
+    expect(seen).toEqual([cause]);
+    expect(result.text).not.toContain('undefined');
+  });
+
+  it('does not report a readable InvalidRequestError to onError', () => {
+    const bad: Tool = {
+      ...seeTool,
+      run: () => {
+        throw new InvalidRequestError('day', 'is bad');
+      },
+    };
+    const seen: unknown[] = [];
+    callTool([bad], { ...ctx(), onError: (e) => seen.push(e) }, 'see_runs', {});
+    expect(seen).toEqual([]);
+  });
 });

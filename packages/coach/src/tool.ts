@@ -12,6 +12,7 @@ export type CoachContext = {
   now: Date;
   previews: PreviewBook;
   apply: (p: Preview) => string;
+  onError?: (e: unknown) => void;
 };
 
 export type Tool = {
@@ -53,6 +54,7 @@ export function callTool(
     return tool.run(ctx, checkArgs(tool.inputSchema, args));
   } catch (e) {
     if (e instanceof InvalidRequestError) return error(`${e.field}: ${e.message}`);
+    ctx.onError?.(e);
     return error("Something went wrong in openRun's coach tools.");
   }
 }
