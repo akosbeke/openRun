@@ -172,6 +172,8 @@ export function changedCategories(proposal: Proposal): Category[] {
 type LabelLookup = {
   history?: readonly HistoryItem[];
   activities?: readonly Pick<ActivityRecord, 'id' | 'type'>[];
+  // A hot day's temperature or a stay's elevation in the runner's unit, as they typed it
+  typed?: number;
 };
 
 const FAHRENHEIT_OFFSET = 32;
@@ -182,7 +184,7 @@ export function operationLabel(
   op: Operation,
   plan: Plan,
   unit: DistanceUnit,
-  { history = [], activities = [] }: LabelLookup = {},
+  { history = [], activities = [], typed }: LabelLookup = {},
 ): string {
   const short = (date: IsoDate) => dateText(date, 'short');
   const day = (date: IsoDate) => (date === op.today ? 'today' : `on ${short(date)}`);
@@ -228,7 +230,7 @@ export function operationLabel(
     }
     case 'hotDay': {
       const { date, celsius } = op.args.day;
-      const shown = feet ? Math.round((celsius * 9) / 5 + FAHRENHEIT_OFFSET) : celsius;
+      const shown = typed ?? (feet ? Math.round((celsius * 9) / 5 + FAHRENHEIT_OFFSET) : celsius);
       return `Hot ${day(date)}: ${shown} ${feet ? '°F' : '°C'}`;
     }
     case 'clearHotDay':
@@ -237,7 +239,7 @@ export function operationLabel(
       const { window, metres } = op.args.stay;
       const end = new Date(`${window.start}T00:00:00Z`);
       end.setUTCDate(end.getUTCDate() + window.days - 1);
-      const elevation = feet ? Math.round(metres * FEET_PER_METRE) : metres;
+      const elevation = typed ?? (feet ? Math.round(metres * FEET_PER_METRE) : metres);
       const range = dateRangeText(window.start, end.toISOString().slice(0, 10));
       return `At ${groupedText(elevation)} ${feet ? 'ft' : 'm'} ${range}`;
     }

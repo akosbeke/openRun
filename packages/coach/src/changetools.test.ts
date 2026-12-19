@@ -290,6 +290,107 @@ describe('change tools', () => {
   });
 });
 
+describe('preview text', () => {
+  // A day line "Thu 10 Dec: A → B" or a detail line "  Name: A → B" whose sides differ
+  const showsChange = (text: string) =>
+    text.split('\n').some((line) => {
+      const m = /^.*?: (.+) → (.+)$/.exec(line);
+      return m !== null && m[1] !== m[2];
+    });
+
+  it('names the change on its first line and shows a visible before → after for every change tool', () => {
+    const data = raceData({ activities: [bigHike] });
+    const plan = data.plan as Plan;
+    const mi = raceData({ unit: 'mi' });
+    const hot = hotDay(plan, { date: '2026-12-10', celsius: 35 }, TODAY).proposed;
+    const withHike = addActivity(
+      plan,
+      { date: '2026-12-11', type: 'hike', minutes: 120 },
+      TODAY,
+      [],
+    ).proposed;
+    const hike = withHike.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'activity') as {
+      id: string;
+    };
+    const undoData = raceData({
+      plan: hot,
+      history: [
+        { id: 'h1', label: 'Hot on 10 Dec: 35 °C', appliedAt: NOW.toISOString(), before: plan },
+      ],
+    });
+    const cases: [CoachData, string, Record<string, unknown>][] = [
+      [data, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' }],
+      [data, 'shorten_session', { sessionId: TEMPO, distance: 5 }],
+      [data, 'ease_off', { start: '2026-12-10', days: 5 }],
+      [data, 'go_away', { start: '2026-12-14', end: '2026-12-18', running: 'easy' }],
+      [
+        data,
+        'change_days',
+        {
+          from: '2026-12-14',
+          days: { availableDays: ['tue', 'thu', 'sat', 'sun'], longRunDay: 'sun', runsPerWeek: 4 },
+        },
+      ],
+      [
+        data,
+        'change_style',
+        { from: '2026-12-14', style: { volume: 'steady', difficulty: 'comfortable' } },
+      ],
+      [data, 'add_tune_up', { date: '2026-12-20', distance: 5 }],
+      [data, 'set_goal_time', { goalTime: '39:00' }],
+      [data, 'plan_activity', { date: '2026-12-11', type: 'cycle', minutes: 90, effort: 'hard' }],
+      [raceData({ plan: withHike }), 'remove_activity', { sessionId: hike.id }],
+      [data, 'hot_day', { date: '2026-12-10', temperature: 30 }],
+      [raceData({ plan: hot }), 'clear_hot_day', { date: '2026-12-10' }],
+      [data, 'altitude_stay', { start: '2026-12-14', days: 7, elevation: 2500 }],
+      [mi, 'altitude_stay', { start: '2026-12-14', days: 7, elevation: 8000 }],
+      [data, 'recalibrate', { distance: '10K', time: '44:30', date: '2026-12-06' }],
+      [undoData, 'undo_change', { changeId: 'h1' }],
+      [data, 'accept_suggestion', { id: 'activity', choice: 'shorten' }],
+      [data, 'accept_suggestion', { id: 'missed' }],
+    ];
+    const covered = new Set(cases.map(([, name]) => name));
+    for (const tool of CHANGE_TOOLS) {
+      if (tool.access === 'change' && tool.name !== 'apply_change') {
+        expect(covered.has(tool.name), tool.name).toBe(true);
+      }
+    }
+    for (const [d, name, args] of cases) {
+      const result = call(context(d), name, args);
+      expect(result.isError, `${name}: ${result.text}`).toBeUndefined();
+      const { label } = result.data as { label: string };
+      expect(result.text.split('\n')[0], name).toBe(label);
+      expect(showsChange(result.text), `${name}:\n${result.text}`).toBe(true);
+    }
+  });
+
+  it('shows the pace before and after on a day whose session keeps its name and length', () => {
+    const result = call(context(raceData()), 'hot_day', { date: '2026-12-10', temperature: 30 });
+    expect(result.text.split('\n').slice(0, 3)).toEqual([
+      'Hot on 10 Dec: 30 °C',
+      expect.stringMatching(/^Thu 10 Dec: Continuous tempo · [\d.]+ km \+ Strength · .+$/),
+      expect.stringMatching(/^ {2}Continuous tempo: \d:\d\d–\d:\d\d \/km → \d:\d\d–\d:\d\d \/km$/),
+    ]);
+  });
+
+  it('shows the race goal time before and after', () => {
+    const result = call(context(raceData()), 'set_goal_time', { goalTime: '39:00' });
+    expect(result.text).toMatch(/\n {2}Goal time: none → 39:00\n/);
+  });
+
+  it('labels heat and altitude with the value the runner typed', () => {
+    const mi = raceData({ unit: 'mi' });
+    const hot = call(context(mi), 'hot_day', { date: '2026-12-10', temperature: 85 });
+    expect(hot.text.split('\n')[0]).toBe('Hot on 10 Dec: 85 °F');
+    const high = call(context(mi), 'altitude_stay', {
+      start: '2026-12-14',
+      days: 7,
+      elevation: 6000,
+    });
+    expect(high.text.split('\n')[0]).toBe('At 6,000 ft 14–20 Dec');
+  });
+});
+
 describe('suggestions and accept_suggestion', () => {
   it('list the missed-runs card and the big-activity card', () => {
     const data = raceData({ activities: [bigHike, ...ACTIVITIES] });

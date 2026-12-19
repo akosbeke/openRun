@@ -1,8 +1,9 @@
 import { InvalidRequestError, deepEqual, explain } from '@openrun/engine';
-import type { Plan, Proposal, Session } from '@openrun/engine';
+import type { DistanceUnit, Plan, Proposal, Session } from '@openrun/engine';
 import type { CoachData } from './data.js';
 import type { Operation } from './operation.js';
-import { dateText, sessionLine, vdotText } from './text.js';
+import { targetText } from './plantools.js';
+import { dateText, sessionLine, timeText, vdotText } from './text.js';
 
 export type Preview = {
   id: string;
@@ -16,7 +17,41 @@ export type Preview = {
 
 const EXPIRES_AFTER_MS = 30 * 60 * 1000;
 
-export function previewSummary(proposal: Proposal, data: CoachData): string {
+// What a session is run to: the main step's target, or a race's goal or target time
+function keyTarget(s: Session, unit: DistanceUnit): { name: string; text: string } | undefined {
+  switch (s.kind) {
+    case 'run': {
+      const steps = s.blocks.flatMap((b) => b.steps);
+      const main = steps.find((step) => step.kind === 'run') ?? s.warmup;
+      return main && { name: s.name, text: targetText(main.target, unit) };
+    }
+    case 'race':
+      return {
+        name: 'Goal time',
+        text: s.goalTimeS === undefined ? 'none' : timeText(s.goalTimeS),
+      };
+    case 'tuneUp':
+      return { name: 'Target time', text: timeText(s.targetTimeS) };
+    default:
+      return undefined;
+  }
+}
+
+// A session that keeps its line can still change its target (heat, altitude, a goal time)
+function targetLines(
+  before: readonly Session[],
+  after: readonly Session[],
+  unit: DistanceUnit,
+): string[] {
+  return after.flatMap((s) => {
+    const was = before.find((b) => b.id === s.id);
+    const [from, to] = [was && keyTarget(was, unit), keyTarget(s, unit)];
+    return from && to && from.text !== to.text ? [`  ${to.name}: ${from.text} → ${to.text}`] : [];
+  });
+}
+
+// The label names the change; each changed day follows, then what else it changes
+export function previewSummary(proposal: Proposal, data: CoachData, label: string): string {
   const { plan, unit } = data;
   if (!plan) throw new Error('A preview needs a plan');
   // sessionLine starts with the date; the day line names the date once
@@ -29,9 +64,14 @@ export function previewSummary(proposal: Proposal, data: CoachData): string {
             return line.slice(line.indexOf(': ') + 2);
           })
           .join(' + ');
-  const lines = proposal.diff.days.map(
-    (d) => `${dateText(d.date, 'day')}: ${side(d.before)} → ${side(d.after)}`,
-  );
+  const lines = [label];
+  for (const d of proposal.diff.days) {
+    const [before, after] = [side(d.before), side(d.after)];
+    lines.push(
+      `${dateText(d.date, 'day')}: ${before === after ? before : `${before} → ${after}`}`,
+      ...targetLines(d.before, d.after, unit),
+    );
+  }
   lines.push(...proposal.warnings.map((reason) => explain(reason, unit)));
   if (data.next) lines.push('Your lined-up plan is rebuilt to follow.');
   const { vdot } = proposal.proposed.profile;

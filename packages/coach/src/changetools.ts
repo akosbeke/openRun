@@ -62,11 +62,13 @@ const notAllowed = (category: Category): ToolResult => ({
 const deniedCategory = (proposal: Proposal, grants: Grants): Category | undefined =>
   changedCategories(proposal).find((c) => grants[c] !== 'change');
 
+// label: the label to show instead of the operation's own; typed: the temperature or
+// elevation as the runner gave it, so a miles runner's label shows that value, not a round trip
 function previewChange(
   ctx: CoachContext,
   plan: Plan,
   body: OperationBody,
-  label?: string,
+  { label, typed }: { label?: string; typed?: number } = {},
 ): ToolResult {
   const { data, grants } = ctx;
   const operation = makeOperation(body, data.today);
@@ -76,13 +78,14 @@ function previewChange(
   );
   const denied = deniedCategory(proposal, grants);
   if (denied) return notAllowed(denied);
-  const summary = previewSummary(proposal, data);
   const name =
     label ??
     operationLabel(operation, plan, data.unit, {
       history: data.history,
       activities: data.activities,
+      ...(typed !== undefined && { typed }),
     });
+  const summary = previewSummary(proposal, data, name);
   const preview = ctx.previews.add({
     summary,
     operation,
@@ -296,7 +299,12 @@ function acceptSuggestion(
         ctx.grants.runs === 'none'
           ? `${choice === 'shorten' ? 'Shorten' : 'Ease'} after your activity`
           : undefined;
-      return previewChange(ctx, plan, { op, args: { suggestion } }, label);
+      return previewChange(
+        ctx,
+        plan,
+        { op, args: { suggestion } },
+        label === undefined ? {} : { label },
+      );
     }
     case 'missed':
       if (!missedSuggestion(plan, data.today, data.waiting)) throw none();
@@ -308,7 +316,7 @@ function acceptSuggestion(
         ctx,
         plan,
         { op: 'recalibrate', args: { result: pace.result } },
-        PACE_LABEL,
+        { label: PACE_LABEL },
       );
     }
   }
@@ -359,6 +367,7 @@ const change = (
   description: string,
   inputSchema: JsonSchema,
   body: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => OperationBody,
+  typed?: (args: Record<string, unknown>) => number,
 ): Tool => ({
   name,
   title,
@@ -366,7 +375,9 @@ const change = (
   category: 'plan',
   access: 'change',
   inputSchema,
-  run: withPlan((ctx, args, plan) => previewChange(ctx, plan, body(ctx, args, plan))),
+  run: withPlan((ctx, args, plan) =>
+    previewChange(ctx, plan, body(ctx, args, plan), typed ? { typed: typed(args) } : {}),
+  ),
 });
 
 export const CHANGE_TOOLS: readonly Tool[] = [
@@ -601,6 +612,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       const celsius = data.unit === 'mi' ? Math.round(((t - 32) * 5) / 9) : t;
       return { op: 'hotDay', args: { day: { date: date(args.date, 'date'), celsius } } };
     },
+    (args) => args.temperature as number,
   ),
   change(
     'clear_hot_day',
@@ -631,6 +643,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
         },
       };
     },
+    (args) => args.elevation as number,
   ),
   change(
     'recalibrate',

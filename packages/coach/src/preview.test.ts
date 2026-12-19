@@ -24,8 +24,9 @@ const move = moveSession(plan, run.id, toDate, chainEnd(plan));
 
 describe('previewSummary', () => {
   it('lists exactly the changed days of a move, in order, with →', () => {
-    const lines = previewSummary(move, data).split('\n');
-    const dayLines = lines.slice(0, move.diff.days.length);
+    const lines = previewSummary(move, data, 'Move').split('\n');
+    expect(lines[0]).toBe('Move');
+    const dayLines = lines.slice(1, move.diff.days.length + 1);
     expect(move.diff.days.length).toBe(2);
     expect(dayLines).toEqual([
       expect.stringMatching(/^[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}: .+ → Rest$/),
@@ -39,24 +40,24 @@ describe('previewSummary', () => {
   });
 
   it('adds the engine warnings after the day lines', () => {
-    const lines = previewSummary(move, data).split('\n');
-    expect(lines.slice(move.diff.days.length)).toEqual(
+    const lines = previewSummary(move, data, 'Move').split('\n');
+    expect(lines.slice(move.diff.days.length + 1)).toEqual(
       move.warnings.map((reason) => explain(reason, data.unit)),
     );
   });
 
   it('adds the side-effect lines only when a next plan exists / the VDOT changes', () => {
-    const plain = previewSummary(move, data);
+    const plain = previewSummary(move, data, 'Move');
     expect(plain).not.toContain('lined-up');
     expect(plain).not.toContain('VDOT');
-    const withNext = previewSummary(move, raceData({ next: plan }));
+    const withNext = previewSummary(move, raceData({ next: plan }), 'Move');
     expect(withNext.split('\n').at(-1)).toBe('Your lined-up plan is rebuilt to follow.');
     const vdot = (plan.profile.vdot ?? 50) + 1.25;
     const changed: Proposal = {
       ...move,
       proposed: { ...plan, profile: { ...plan.profile, vdot } },
     };
-    expect(previewSummary(changed, data).split('\n').at(-1)).toBe(
+    expect(previewSummary(changed, data, 'Move').split('\n').at(-1)).toBe(
       `Your fitness value becomes VDOT ${vdot.toFixed(1)}.`,
     );
   });

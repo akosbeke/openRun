@@ -316,18 +316,23 @@ function stepGoalText(step: Step, unit: DistanceUnit): string {
 
 const STEP_NAMES: Record<Step['kind'], string> = { run: 'Run', walk: 'Walk', recover: 'Recover' };
 
+// A step's target without the treadmill speed: pace range, pace ceiling, HR zone or effort
+export function targetText(
+  { pace, paceCeiling, hrZone, effort }: Step['target'],
+  unit: DistanceUnit,
+  zones?: ResolvedZones,
+): string {
+  if (pace) return paceRangeText(pace, unit);
+  if (paceCeiling !== undefined) return `up to ${paceText(paceCeiling, unit)}`;
+  if (hrZone !== undefined) return zoneText(hrZone, zones);
+  return EFFORT_NAMES[effort];
+}
+
 function stepData(step: Step, unit: DistanceUnit, zones: ResolvedZones | undefined) {
   const { pace, paceCeiling, hrZone, effort } = step.target;
-  let target: string;
-  if (pace) {
-    target = `${paceRangeText(pace, unit)}, treadmill ${speedText(plannedKph(pace, unit), unit)}`;
-  } else if (paceCeiling !== undefined) {
-    target = `up to ${paceText(paceCeiling, unit)}`;
-  } else if (hrZone !== undefined) {
-    target = zoneText(hrZone, zones);
-  } else {
-    target = EFFORT_NAMES[effort];
-  }
+  const target = pace
+    ? `${targetText(step.target, unit)}, treadmill ${speedText(plannedKph(pace, unit), unit)}`
+    : targetText(step.target, unit, zones);
   const goal = stepGoalText(step, unit);
   return {
     text: `${STEP_NAMES[step.kind]} ${goal}, ${target}`,
