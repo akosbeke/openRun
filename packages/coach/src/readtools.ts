@@ -1,21 +1,23 @@
 import {
   InvalidRequestError,
   activityLoad,
+  countedRuns,
   averagePaceS,
-  bestEfforts,
   hrSummary,
   paceCheck,
+  personalRecords,
   raceEstimates,
   repResults,
   resolveZones,
+  runBestEfforts,
   runByPlannedId,
   strengthChecklist,
+  summarize,
   timeInZones,
   unitSplits,
 } from '@openrun/engine';
 import type {
   ActivityRecord,
-  BestEffort,
   FitnessCause,
   Plan,
   RunRecord,
@@ -129,10 +131,6 @@ function linkedLog(data: CoachData, runId: string): { plan: Plan; log: SessionLo
   return undefined;
 }
 
-function bestsOf(run: RunRecord): BestEffort[] {
-  return run.location === 'outdoor' ? bestEfforts(run.track) : [];
-}
-
 function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   const { unit, today } = data;
   const run = data.runs.find((r) => r.id === args.runId);
@@ -151,7 +149,12 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
           ?.verdict
       : undefined;
   const loggedEffort = linked?.log.effort;
-  const bests = bestsOf(run);
+  const summary = summarize(run);
+  const bests = runBestEfforts(
+    summary,
+    run.track,
+    personalRecords(countedRuns(data.runs.map(summarize))),
+  );
 
   const lines = [
     runLine(run, data),
@@ -270,14 +273,10 @@ function fitness(data: CoachData): ToolResult {
   const vdot = data.fitness.at(-1)?.vdot ?? data.plan?.profile.vdot;
   if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
   const estimates = raceEstimates(vdot);
-  const best = new Map<number, { timeS: number; date: string }>();
-  for (const run of data.runs) {
-    for (const b of bestsOf(run)) {
-      const have = best.get(b.distanceM);
-      if (!have || b.timeS < have.timeS) best.set(b.distanceM, { timeS: b.timeS, date: run.date });
-    }
-  }
-  const bests = [...best].map(([distanceM, b]) => ({ distanceM, ...b }));
+  const records = personalRecords(countedRuns(data.runs.map(summarize)));
+  const bests = records.distances.flatMap(({ distanceM, best }) =>
+    best ? [{ distanceM, timeS: best.timeS, date: best.run.date }] : [],
+  );
   const lines = [
     `Current VDOT: ${vdot}`,
     'Estimated race times at this fitness:',
