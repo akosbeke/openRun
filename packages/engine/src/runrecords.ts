@@ -69,3 +69,23 @@ export function personalRecords<T extends RecordRun>(runs: readonly T[]): Person
   );
   return longest ? { distances, longest } : { distances };
 }
+
+export interface RunBestEffort {
+  readonly distanceM: number;
+  readonly timeS: number;
+  readonly record: boolean; // this run holds the all-time best for the distance
+}
+
+// The best efforts Records would accept from this run, shortest first. Without records, none is marked
+export function runBestEfforts<T extends RecordRun>(
+  run: T,
+  records?: PersonalRecords<T>,
+): RunBestEffort[] {
+  if (!run.hasTrack || !plausible(run)) return [];
+  return RECORD_DISTANCES_M.flatMap((distanceM, i) => {
+    const timeS = candidateTime(run, distanceM, RECORD_FLOOR_S[i] as number);
+    if (timeS === undefined) return [];
+    const record = records?.distances[i]?.best?.run.id === run.id;
+    return [{ distanceM, timeS, record }];
+  });
+}

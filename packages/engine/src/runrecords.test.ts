@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RECORD_DISTANCES_M, RECORD_FLOOR_S } from './tables.js';
-import { personalRecords } from './runrecords.js';
+import { personalRecords, runBestEfforts } from './runrecords.js';
 import type { RecordRun } from './runrecords.js';
 
 const run = (id: string, over: Partial<RecordRun> = {}): RecordRun => ({
@@ -107,5 +107,66 @@ describe('personalRecords', () => {
     expect(result.distances).toHaveLength(6);
     expect(result.distances.every((d) => d.best === undefined)).toBe(true);
     expect(result.longest).toBeUndefined();
+  });
+});
+
+describe('runBestEfforts', () => {
+  const efforts = (r: RecordRun, others: RecordRun[] = []) =>
+    runBestEfforts(r, personalRecords([r, ...others]));
+
+  it('lists the run’s best efforts shortest first, unmarked without records', () => {
+    const r = run('a', {
+      distanceM: 5200,
+      movingS: 1800,
+      bests: [
+        { distanceM: 5000, timeS: 1700 },
+        { distanceM: 1000, timeS: 300 },
+        { distanceM: 1609.344, timeS: 500 },
+      ],
+    });
+    expect(runBestEfforts(r)).toEqual([
+      { distanceM: 1000, timeS: 300, record: false },
+      { distanceM: 1609.344, timeS: 500, record: false },
+      { distanceM: 5000, timeS: 1700, record: false },
+    ]);
+  });
+
+  it('marks the distances this run holds the record for', () => {
+    const r = run('a', {
+      bests: [
+        { distanceM: 1000, timeS: 300 },
+        { distanceM: 5000, timeS: 1700 },
+      ],
+    });
+    const other = run('b', { date: '2026-11-01', bests: [{ distanceM: 1000, timeS: 290 }] });
+    expect(efforts(r, [other])).toEqual([
+      { distanceM: 1000, timeS: 300, record: false },
+      { distanceM: 5000, timeS: 1700, record: true },
+    ]);
+  });
+
+  it('does not mark a tie that an earlier run holds', () => {
+    const r = run('a', { bests: at5k(1700) });
+    const earlier = run('b', { date: '2026-11-01', bests: at5k(1700) });
+    expect(efforts(r, [earlier])).toEqual([{ distanceM: 5000, timeS: 1700, record: false }]);
+  });
+
+  it('leaves out a best faster than the world record and keeps the others', () => {
+    const r = run('a', {
+      bests: [
+        { distanceM: 1000, timeS: 120 },
+        { distanceM: 5000, timeS: 1500 },
+      ],
+    });
+    expect(efforts(r)).toEqual([{ distanceM: 5000, timeS: 1500, record: true }]);
+  });
+
+  it('has none for an indoor run, a run without a track or a run faster than a runner can go', () => {
+    const indoor = run('i', { location: 'indoor', bests: at5k(1700) });
+    const noTrack = run('n', { hasTrack: false, distanceM: 5050, movingS: 1700 });
+    const fast = run('f', { distanceM: 21000, movingS: 2400, bests: at5k(1000) });
+    expect(efforts(indoor)).toEqual([]);
+    expect(efforts(noTrack)).toEqual([]);
+    expect(efforts(fast)).toEqual([]);
   });
 });
