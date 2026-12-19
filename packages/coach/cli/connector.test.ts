@@ -152,6 +152,7 @@ describe('connector process', () => {
     const { code, stderr } = await converse(['/nonexistent/export.json'], []);
     expect(code).toBe(1);
     expect(stderr).toContain('Cannot read');
+    expect(stderr).toContain('ENOENT');
   }, 30_000);
 
   it('exits 1 with usage for a bad --grant, --today or no file', async () => {

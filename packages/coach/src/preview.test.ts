@@ -74,6 +74,7 @@ describe('PreviewBook', () => {
       operation: op,
       label: 'Move',
       proposal: move,
+      categories: ['plan'],
       basePlan: plan,
       createdAt,
     });

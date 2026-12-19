@@ -552,6 +552,20 @@ describe('apply_change', () => {
     });
   });
 
+  it('needs plan change at apply for a plan change that moves no session', () => {
+    const ctx = context(data);
+    // A stay on a day without a run records the stay and changes no session
+    const preview = call(ctx, 'altitude_stay', { start: '2026-12-16', days: 1, elevation: 2500 });
+    expect(preview.isError, preview.text).toBeUndefined();
+    const stay = { window: { start: '2026-12-16', days: 1 }, metres: 2500 };
+    expect(atAltitude(data.plan as Plan, stay, TODAY).diff.days).toEqual([]);
+    ctx.grants = { ...DEFAULT_GRANTS, plan: 'see', strength: 'change' };
+    expect(call(ctx, 'apply_change', { preview_id: 'id-1' })).toEqual({
+      text: 'Not allowed: plan is not shared with the assistant.',
+      isError: true,
+    });
+  });
+
   it('re-checks the grants of every session the change moves', () => {
     const ctx = context(data);
     call(ctx, 'move_session', { sessionId: STRENGTH, toDate: '2026-12-11' });

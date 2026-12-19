@@ -1,4 +1,5 @@
 import {
+  FEET_PER_METRE,
   InvalidRequestError,
   activityLoad,
   countedRuns,
@@ -18,6 +19,7 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityRecord,
+  DistanceUnit,
   FitnessCause,
   Plan,
   RunRecord,
@@ -32,7 +34,6 @@ import type { Tool, ToolResult } from './tool.js';
 import {
   activityText,
   dateText,
-  distanceLabel,
   distanceText,
   paceText,
   raceDistanceLabel,
@@ -135,6 +136,9 @@ function linkedLog(data: CoachData, runId: string): { plan: Plan; log: SessionLo
   return undefined;
 }
 
+const heightText = (metres: number, unit: DistanceUnit): string =>
+  unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${Math.round(metres)} m`;
+
 function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   const { unit, today } = data;
   const run = data.runs.find((r) => r.id === args.runId);
@@ -164,8 +168,8 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
     runLine(run, data),
     `${run.location === 'outdoor' ? 'Outdoor' : 'Indoor'} run`,
     ...(hr ? [`Heart rate: average ${hr.avg} bpm, max ${hr.max} bpm`] : []),
-    ...(run.ascentM !== undefined ? [`Ascent ${Math.round(run.ascentM)} m`] : []),
-    ...(run.descentM !== undefined ? [`Descent ${Math.round(run.descentM)} m`] : []),
+    ...(run.ascentM !== undefined ? [`Ascent ${heightText(run.ascentM, unit)}`] : []),
+    ...(run.descentM !== undefined ? [`Descent ${heightText(run.descentM, unit)}`] : []),
     ...effortText(loggedEffort ?? run.effort),
   ];
   if (planned) lines.push(`Planned session: ${runnerText(planned.name)}`);
@@ -193,7 +197,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   if (bests.length > 0) {
     lines.push(
       'Best efforts:',
-      ...bests.map((b) => `${distanceLabel(b.distanceM, 'km')}: ${timeText(b.timeS)}`),
+      ...bests.map((b) => `${raceDistanceLabel(b.distanceM, unit)}: ${timeText(b.timeS)}`),
     );
   }
   return {

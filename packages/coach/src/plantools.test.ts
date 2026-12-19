@@ -151,7 +151,7 @@ describe('plan read tools', () => {
       const last = shifted.weeks.at(-1) as Plan['weeks'][number];
       const result = call(shiftedData, 'plan_week', { week: first.index });
       expect((result.data as { week: number }).week).toBe(first.index);
-      expect(result.text).toContain(`Week ${first.index} of ${shifted.weeks.length}`);
+      expect(result.text).toContain(`Week ${first.index} of ${last.index}`);
       expect(call(shiftedData, 'plan_week', { week: 1 }).text).toBe(
         `week: the plan has weeks ${first.index} to ${last.index}`,
       );
@@ -160,6 +160,7 @@ describe('plan read tools', () => {
       ).toBe(
         (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number]).index + 5,
       );
+      expect(call(shiftedData, 'plan_overview').text).toContain(` of ${last.index}`);
       expect((call(shiftedData, 'plan_overview').data as { weekNumber: number }).weekNumber).toBe(
         (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number]).index + 5,
       );
@@ -195,6 +196,13 @@ describe('plan read tools', () => {
       expect(w5).toContain('Away 22–24 Dec, no running');
       expect(w5).toContain('Week is away');
       expect(w5).not.toContain('At altitude');
+      const miNotes = (
+        call(raceData({ plan, unit: 'mi' }), 'plan_week', { date: '2026-12-07' }).data as {
+          notes: string[];
+        }
+      ).notes.join('\n');
+      expect(miNotes).toContain('Hot day Thu 10 Dec: 86 °F');
+      expect(miNotes).toContain('At altitude 6562 ft');
       const w6 = noteText('2026-12-28');
       expect(w6).toContain('Eased 28–30 Dec');
       expect(w6).toContain('Week is eased');

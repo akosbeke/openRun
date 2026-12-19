@@ -1,4 +1,5 @@
 import {
+  FEET_PER_METRE,
   InvalidRequestError,
   distanceMetres,
   explain,
@@ -87,6 +88,9 @@ const overlapsWeek = (week: Week, start: string, end: string): boolean =>
 
 const noPlan = (): ToolResult => ({ text: NO_PLAN });
 
+// Weeks are numbered by the engine index, which can start at 0 with a lead-in
+const lastWeek = (plan: Plan): number | undefined => plan.weeks.at(-1)?.index;
+
 function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
   const { request } = plan;
   if (request.kind !== 'race') {
@@ -140,7 +144,7 @@ function overview(data: CoachData): ToolResult {
   const lines = [todayText(today), `Goal: ${goal.text}`];
   if (week) {
     lines.push(
-      `Now: ${PHASE_NAMES[week.phase]} phase, week ${week.index} of ${plan.weeks.length}${week.isCutback ? ' (cutback week)' : ''}`,
+      `Now: ${PHASE_NAMES[week.phase]} phase, week ${week.index} of ${lastWeek(plan)}${week.isCutback ? ' (cutback week)' : ''}`,
     );
   } else {
     const first = plan.weeks[0];
@@ -197,19 +201,29 @@ function overview(data: CoachData): ToolResult {
   };
 }
 
-function adjustmentNotes(plan: Plan, week: Week): string[] {
+// As the app's sheets: °F and ft for a runner in miles
+const temperatureText = (celsius: number, unit: DistanceUnit): string =>
+  unit === 'mi' ? `${Math.round((celsius * 9) / 5 + 32)} °F` : `${celsius} °C`;
+const elevationText = (metres: number, unit: DistanceUnit): string =>
+  unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${metres} m`;
+
+function adjustmentNotes(plan: Plan, week: Week, unit: DistanceUnit): string[] {
   const notes = week.adjustment ? [`Week is ${ADJUSTMENT_NAMES[week.adjustment]}`] : [];
   for (const record of plan.adjustments ?? []) {
     switch (record.kind) {
       case 'heat':
         if (inWeek(week, record.date)) {
-          notes.push(`Hot day ${dateText(record.date, 'day')}: ${record.celsius} °C`);
+          notes.push(
+            `Hot day ${dateText(record.date, 'day')}: ${temperatureText(record.celsius, unit)}`,
+          );
         }
         break;
       case 'altitude': {
         const end = addDays(record.window.start, record.window.days - 1);
         if (overlapsWeek(week, record.window.start, end)) {
-          notes.push(`At altitude ${record.metres} m, ${dateRangeText(record.window.start, end)}`);
+          notes.push(
+            `At altitude ${elevationText(record.metres, unit)}, ${dateRangeText(record.window.start, end)}`,
+          );
         }
         break;
       }
@@ -263,13 +277,13 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
     }
   }
   const { index } = week;
-  const notes = adjustmentNotes(plan, week);
+  const notes = adjustmentNotes(plan, week, unit);
   const size = [
     ...(week.plannedDistanceM !== undefined ? [distanceText(week.plannedDistanceM, unit)] : []),
     durationText(week.plannedDurationS),
   ].join(', ');
   const lines = [
-    `Week ${index} of ${plan.weeks.length}: ${dateRangeText(week.startDate, weekEnd(week))}, ${PHASE_NAMES[week.phase]} phase${week.isCutback ? ', cutback week' : ''}`,
+    `Week ${index} of ${lastWeek(plan)}: ${dateRangeText(week.startDate, weekEnd(week))}, ${PHASE_NAMES[week.phase]} phase${week.isCutback ? ', cutback week' : ''}`,
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
     ...week.sessions.map(

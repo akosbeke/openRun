@@ -153,11 +153,10 @@ function readList<T>(items: unknown, kind: string, check: (v: unknown) => T, ski
 export function readExport(json: unknown, today: IsoDate): { data: CoachData; skipped: string[] } {
   if (!isRecord(json) || json.format !== FORMAT) throw new Error('Not an openRun export file.');
   const { version } = json;
-  if (
-    !Number.isInteger(version) ||
-    (version as number) < 1 ||
-    (version as number) > LATEST_VERSION
-  ) {
+  if (!Number.isInteger(version) || (version as number) < 1) {
+    throw new Error('Not a valid export version.');
+  }
+  if ((version as number) > LATEST_VERSION) {
     throw new Error(
       `Export version ${String(version)} is newer than this connector reads (${LATEST_VERSION}).`,
     );

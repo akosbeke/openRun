@@ -1,6 +1,6 @@
 import { checkActivityRecord, checkRunRecord, resolveZones } from '@openrun/engine';
 import type { Plan, Session } from '@openrun/engine';
-import { loadHr, until } from './data.js';
+import { loadHr } from './data.js';
 import { TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import {
   activityNoun,
@@ -141,11 +141,6 @@ describe('test fixtures', () => {
 });
 
 describe('snapshot helpers', () => {
-  it('ends the chain at the race day', () => {
-    expect(until(raceData())).toBe('2027-01-24');
-    expect(until(noPlanData())).toBeUndefined();
-  });
-
   it('takes the maximum heart rate from age when none is set', () => {
     const data = raceData({ hr: { restHr: 50 }, healthBirthDate: '1990-01-01' });
     const maxHr = resolveZones(data.hr, data.healthBirthDate, data.today)?.maxHr;

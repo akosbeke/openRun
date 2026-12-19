@@ -18,7 +18,6 @@ import type {
   IsoDate,
   PaceSuggestion,
   Plan,
-  Proposal,
   ShortenTarget,
   StandardDistance,
   Style,
@@ -59,16 +58,24 @@ const notAllowed = (category: Category): ToolResult => ({
   isError: true,
 });
 
-const deniedCategory = (proposal: Proposal, grants: Grants): Category | undefined =>
-  changedCategories(proposal).find((c) => grants[c] !== 'change');
+const deniedCategory = (categories: readonly Category[], grants: Grants): Category | undefined =>
+  categories.find((c) => grants[c] !== 'change');
 
-// label: the label to show instead of the operation's own; typed: the temperature or
-// elevation as the runner gave it, so a miles runner's label shows that value, not a round trip
+type PreviewOptions = {
+  // Shown instead of the operation's own label
+  label?: string;
+  // The temperature or elevation as the runner gave it, so a miles runner's label shows that
+  // value, not a round trip
+  typed?: number;
+  // The grants the change needs whatever it touches; a move needs only what it moves
+  own?: readonly Category[];
+};
+
 function previewChange(
   ctx: CoachContext,
   plan: Plan,
   body: OperationBody,
-  { label, typed }: { label?: string; typed?: number } = {},
+  { label, typed, own = ['plan'] }: PreviewOptions = {},
 ): ToolResult {
   const { data, grants } = ctx;
   const operation = makeOperation(body, data.today);
@@ -76,7 +83,8 @@ function previewChange(
     { plan, ...(data.next && { next: data.next }), history: data.history, waiting: data.waiting },
     operation,
   );
-  const denied = deniedCategory(proposal, grants);
+  const categories = [...new Set([...own, ...changedCategories(proposal)])];
+  const denied = deniedCategory(categories, grants);
   if (denied) return notAllowed(denied);
   const name =
     label ??
@@ -91,6 +99,7 @@ function previewChange(
     operation,
     label: name,
     proposal,
+    categories,
     basePlan: plan,
     createdAt: ctx.now,
   });
@@ -324,7 +333,7 @@ function acceptSuggestion(
 
 function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
   const preview = ctx.previews.take(args.preview_id as string, ctx.data.plan, ctx.now);
-  const denied = deniedCategory(preview.proposal, ctx.grants);
+  const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
   const { label, operation } = preview;
   // An activity suggestion holds how hard the activity was, which is runs data
@@ -367,34 +376,40 @@ const change = (
   description: string,
   inputSchema: JsonSchema,
   body: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => OperationBody,
-  typed?: (args: Record<string, unknown>) => number,
+  {
+    alsoFor,
+    typed,
+  }: { alsoFor?: Category; typed?: (args: Record<string, unknown>) => number } = {},
 ): Tool => ({
   name,
   title,
   description: `${description} Returns a preview; nothing changes until apply_change.`,
   category: 'plan',
   access: 'change',
+  ...(alsoFor && { alsoFor }),
   inputSchema,
+  // A tool open to two grants needs only the grants of what its change touches
   run: withPlan((ctx, args, plan) =>
-    previewChange(ctx, plan, body(ctx, args, plan), typed ? { typed: typed(args) } : {}),
+    previewChange(ctx, plan, body(ctx, args, plan), {
+      ...(alsoFor && { own: [] }),
+      ...(typed && { typed: typed(args) }),
+    }),
   ),
 });
 
 export const CHANGE_TOOLS: readonly Tool[] = [
-  {
-    ...change(
-      'move_session',
-      'Move a session',
-      "Moves a run or strength session to another day of the same week, today or later. A session already on that day swaps into the moved session's day.",
-      schema({ sessionId: SESSION_ID, toDate: DATE('Day to move it to') }, ['sessionId', 'toDate']),
-      ({ data }, args) => {
-        const toDate = date(args.toDate, 'toDate');
-        if (toDate < data.today) throw new InvalidRequestError('toDate', 'is in the past');
-        return { op: 'moveSession', args: { sessionId: args.sessionId as string, toDate } };
-      },
-    ),
-    alsoFor: 'strength',
-  },
+  change(
+    'move_session',
+    'Move a session',
+    "Moves a run or strength session to another day of the same week, today or later. A session already on that day swaps into the moved session's day.",
+    schema({ sessionId: SESSION_ID, toDate: DATE('Day to move it to') }, ['sessionId', 'toDate']),
+    ({ data }, args) => {
+      const toDate = date(args.toDate, 'toDate');
+      if (toDate < data.today) throw new InvalidRequestError('toDate', 'is in the past');
+      return { op: 'moveSession', args: { sessionId: args.sessionId as string, toDate } };
+    },
+    { alsoFor: 'strength' },
+  ),
   change(
     'shorten_session',
     'Shorten a run',
@@ -612,7 +627,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       const celsius = data.unit === 'mi' ? Math.round(((t - 32) * 5) / 9) : t;
       return { op: 'hotDay', args: { day: { date: date(args.date, 'date'), celsius } } };
     },
-    (args) => args.temperature as number,
+    { typed: (args) => args.temperature as number },
   ),
   change(
     'clear_hot_day',
@@ -643,7 +658,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
         },
       };
     },
-    (args) => args.elevation as number,
+    { typed: (args) => args.elevation as number },
   ),
   change(
     'recalibrate',

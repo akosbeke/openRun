@@ -73,8 +73,9 @@ function main(): void {
   let text: string;
   try {
     text = readFileSync(args.file, 'utf8');
-  } catch {
-    console.error(`Cannot read ${args.file}.`);
+  } catch (e) {
+    const cause = e instanceof Error ? ((e as NodeJS.ErrnoException).code ?? e.message) : String(e);
+    console.error(`Cannot read ${args.file}: ${cause}`);
     process.exit(1);
   }
   let loaded: ReturnType<typeof readExport>;
@@ -97,7 +98,11 @@ function main(): void {
       `Not saved: this is openRun's test connector. In the app this change would be "${p.label}". Nothing changed; later answers still see the old plan.`,
     onError: (e) => console.error(e instanceof Error ? (e.stack ?? e.message) : String(e)),
   };
-  process.stdout.on('error', () => process.exit(0));
+  // The client closed its end: nothing left to answer
+  process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EPIPE') throw e;
+    process.exit(0);
+  });
   const serve = createServer(ctx);
   createInterface({ input: process.stdin }).on('line', (line) => {
     if (line.trim() === '') return;

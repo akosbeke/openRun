@@ -1,6 +1,6 @@
 import { InvalidRequestError, deepEqual, explain } from '@openrun/engine';
 import type { DistanceUnit, Plan, Proposal, Session } from '@openrun/engine';
-import type { CoachData } from './data.js';
+import type { Category, CoachData } from './data.js';
 import type { Operation } from './operation.js';
 import { targetText } from './plantools.js';
 import { dateText, sessionLine, timeText, vdotText } from './text.js';
@@ -11,6 +11,8 @@ export type Preview = {
   operation: Operation;
   label: string;
   proposal: Proposal;
+  // The grants apply_change needs: the tool's own and what the proposal changes
+  categories: readonly Category[];
   basePlan: Plan;
   createdAt: Date;
 };

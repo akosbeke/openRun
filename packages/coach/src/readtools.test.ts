@@ -218,6 +218,20 @@ describe('runs read tools', () => {
     );
   });
 
+  it('gives ascent, descent and best efforts in miles units for a miles runner', () => {
+    const hilly = {
+      ...withTrack('hill', '2026-12-05', 'outdoor', 5000, 1500),
+      ascentM: 100,
+      descentM: 50,
+    };
+    const text = call(raceData({ runs: [hilly], unit: 'mi' }), 'run_detail', {
+      runId: 'hill',
+    }).text;
+    expect(text).toContain('Ascent 328 ft');
+    expect(text).toContain('Descent 164 ft');
+    expect(text).toMatch(/\n5K: 25:00/);
+  });
+
   it('shows no best efforts for an implausible run and keeps it out of the records', () => {
     const glitch = withTrack('gps', '2026-12-05', 'outdoor', 10000, 600);
     const data = raceData({ runs: [glitch, ...RUNS] });

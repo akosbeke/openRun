@@ -31,6 +31,14 @@ describe('readExport', () => {
     expect(() => readExport(null, TODAY)).toThrow('Not an openRun export file.');
   });
 
+  it('refuses a version that is not a whole number from 1', () => {
+    for (const version of [0, -1, 1.5, '2', undefined]) {
+      expect(() => readExport({ ...example(), version }, TODAY), String(version)).toThrow(
+        'Not a valid export version.',
+      );
+    }
+  });
+
   it('refuses a version newer than 4', () => {
     expect(() => readExport({ ...example(), version: 5 }, TODAY)).toThrow(
       'Export version 5 is newer than this connector reads (4).',

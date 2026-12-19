@@ -1,4 +1,4 @@
-import { chainEnd, resolveZones } from '@openrun/engine';
+import { resolveZones } from '@openrun/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -54,9 +54,6 @@ export type CoachData = {
   hr: HrSetting;
   healthBirthDate?: IsoDate;
 };
-
-export const until = (data: CoachData): IsoDate | undefined =>
-  data.plan && chainEnd(data.plan, data.next);
 
 export function loadHr({ hr, healthBirthDate, today }: CoachData): LoadHr {
   const maxHr = resolveZones(hr, healthBirthDate, today)?.maxHr;
