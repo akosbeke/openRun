@@ -73,6 +73,20 @@ test.describe('navigation', () => {
     expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
   });
 
+  test('a tap on the current tab scrolls back to the top', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(300);
+    const there = hash(page);
+
+    await tab(page, 'Plan').click();
+
+    await expect.poll(() => scrollY(page)).toBe(0);
+    expect(hash(page)).toBe(there);
+  });
+
   test('the focus follows the page', async ({ page }) => {
     await createRacePlan(page);
     await expectStill(page);
