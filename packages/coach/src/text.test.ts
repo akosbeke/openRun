@@ -1,0 +1,115 @@
+import { checkActivityRecord, checkRunRecord } from '@openrun/engine';
+import type { Plan, Session } from '@openrun/engine';
+import { loadHr, until } from './data.js';
+import { TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
+import {
+  dateRangeText,
+  dateText,
+  distanceText,
+  paceRangeText,
+  paceText,
+  sessionLine,
+  speedText,
+  timeText,
+} from './text.js';
+
+describe('display text', () => {
+  it('writes dates, with a weekday on request', () => {
+    expect(dateText('2026-12-19', 'short')).toBe('19 Dec');
+    expect(dateText('2026-12-19', 'day')).toBe('Sat 19 Dec');
+  });
+
+  it('writes a date range once for a shared month', () => {
+    expect(dateRangeText('2026-12-19', '2026-12-23')).toBe('19–23 Dec');
+    expect(dateRangeText('2026-12-29', '2027-01-02')).toBe('29 Dec–2 Jan');
+    expect(dateRangeText('2026-12-19', '2026-12-19')).toBe('19 Dec');
+  });
+
+  it('writes paces, distances, speeds and times in the unit', () => {
+    expect(paceRangeText({ fast: 300, slow: 315 }, 'km')).toBe('5:00–5:15 /km');
+    expect(paceText(300, 'mi')).toBe('8:03 /mi');
+    expect(distanceText(8000, 'km')).toBe('8.0 km');
+    expect(distanceText(8000, 'mi')).toBe('5.0 mi');
+    expect(speedText(12, 'km')).toBe('12.0 km/h');
+    expect(speedText(12, 'mi')).toBe('7.5 mph');
+    expect(timeText(3725)).toBe('1:02:05');
+    expect(timeText(1500)).toBe('25:00');
+  });
+});
+
+describe('sessionLine', () => {
+  const data = raceData();
+  const plan = data.plan as Plan;
+  const sessions = plan.weeks.flatMap((w) => w.sessions);
+  const line = (kind: Session['kind']) =>
+    sessionLine(sessions.find((s) => s.kind === kind) as Session, plan, 'km');
+
+  it('names the day, the session and its size for a run', () => {
+    expect(line('run')).toMatch(/^\w{3} \d+ \w{3}: .+ · \d+\.\d km$/);
+  });
+
+  it('writes strength with its minutes, type and intensity', () => {
+    expect(line('strength')).toMatch(/: Strength · \d+ min · \w+ body, \w+$/);
+  });
+
+  it('writes the race with its distance', () => {
+    expect(line('race')).toMatch(/^Sun 24 Jan: .+ · 10\.0 km$/);
+  });
+
+  it('writes a tune-up with its target and an activity with its time', () => {
+    const tuneUp: Session = {
+      kind: 'tuneUp',
+      id: 't',
+      date: '2026-12-19',
+      name: 'Tune-up',
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    const activity: Session = {
+      kind: 'activity',
+      id: 'a',
+      date: '2026-12-20',
+      type: 'hike',
+      minutes: 150,
+      why: [],
+    };
+    expect(sessionLine(tuneUp, plan, 'km')).toBe('Sat 19 Dec: Tune-up · 5.0 km · predicted 25:00');
+    expect(sessionLine(activity, plan, 'km')).toBe('Sun 20 Dec: Hike · 2 h 30 min');
+  });
+});
+
+describe('test fixtures', () => {
+  it('builds records the engine accepts', () => {
+    const data = raceData();
+    data.runs.forEach((r) => expect(checkRunRecord(r)).toEqual(r));
+    data.activities.forEach((a) => expect(checkActivityRecord(a)).toEqual(a));
+  });
+
+  it('puts today inside week 3 of the plan', () => {
+    const week = raceData().plan?.weeks[2];
+    expect(week?.startDate).toBe('2026-12-07');
+    expect(TODAY >= '2026-12-07' && TODAY <= '2026-12-13').toBe(true);
+  });
+
+  it('has no plan without one', () => {
+    expect(noPlanData().plan).toBeUndefined();
+  });
+});
+
+describe('snapshot helpers', () => {
+  it('ends the chain at the race day', () => {
+    expect(until(raceData())).toBe('2027-01-24');
+    expect(until(noPlanData())).toBeUndefined();
+  });
+
+  it('takes the maximum heart rate from age when none is set', () => {
+    expect(loadHr(raceData({ hr: { restHr: 50 }, healthBirthDate: '1990-01-01' }))).toEqual({
+      maxHr: expect.any(Number),
+      restHr: 50,
+    });
+    expect(loadHr(noPlanData())).toEqual({});
+  });
+});
