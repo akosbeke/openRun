@@ -1,5 +1,6 @@
 import { chainEnd, distanceMetres, explain, stepDurationS } from '@openrun/engine';
 import type {
+  ActivitySession,
   Block,
   DistanceUnit,
   Effort,
@@ -19,10 +20,15 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
+import type { SessionState } from './dayState';
 import {
+  activityName,
+  activityNoun,
+  capitalized,
   formatDateRange,
   formatDistance,
   formatDuration,
+  formatHoursMinutes,
   formatPaceCeiling,
   formatPaceRange,
   formatRaceDistance,
@@ -76,6 +82,46 @@ export const STRENGTH_WORDS = {
 
 const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 
+// How hard a planned activity is, in the three words the runner picks from
+export const ACTIVITY_EFFORT_WORDS: Record<Effort, string> = {
+  1: 'easy',
+  2: 'easy',
+  3: 'moderate',
+  4: 'hard',
+  5: 'hard',
+};
+
+// Such as "Planned · hard", or "Done" without an effort. A past one not done says only its effort,
+// as a past session says no state
+export function activityNote(s: ActivitySession, state: SessionState): string | undefined {
+  const effort = s.effort === undefined ? undefined : ACTIVITY_EFFORT_WORDS[s.effort];
+  if (state === 'past') return effort === undefined ? undefined : capitalized(effort);
+  return [state === 'done' ? 'Done' : 'Planned', ...(effort === undefined ? [] : [effort])].join(
+    ' · ',
+  );
+}
+
+type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR_ACTIVITY' }>;
+
+// A run moved or shortened out of a planned activity's way says so, after its latest such change,
+// while that activity is still in the plan
+export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
+  const reason = s.why
+    .filter(
+      (r): r is ForActivity =>
+        r.code === 'MOVED_FOR_ACTIVITY' || r.code === 'SHORTENED_FOR_ACTIVITY',
+    )
+    .at(-1);
+  if (!reason) return undefined;
+  const { type, date } = reason.params;
+  const planned = plan.weeks.some((w) =>
+    w.sessions.some((a) => a.kind === 'activity' && a.type === type && a.date === date),
+  );
+  if (!planned) return undefined;
+  const how = reason.code === 'MOVED_FOR_ACTIVITY' ? 'Moved' : 'Shortened';
+  return `${how} for your ${activityNoun(type)}`;
+}
+
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {
   return s.estimatedDistanceM !== undefined
     ? formatDistance(s.estimatedDistanceM, unit)
@@ -103,6 +149,7 @@ export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
 // plan's unit, so it is named as the plan header names it
 export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   if (s.kind === 'strength') return 'Strength';
+  if (s.kind === 'activity') return activityName(s.type);
   if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
     const standard = typeof request.race.distance === 'string';
     return (standard && s.name) || planName(request, unit);
@@ -133,6 +180,8 @@ export function sessionRowText(
         size: `${s.minutes} min`,
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
+    case 'activity':
+      return { name, size: formatHoursMinutes(s.minutes * 60) };
   }
 }
 
@@ -168,7 +217,10 @@ export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort
 // it spends the most time at, so a few strides don't make an easy run hard. Walks and jogs between
 // easy running don't make it a recovery run, however long they are
-export function dayEffort(s: Exclude<Session, StrengthSession>, profile: Profile): Effort {
+export function dayEffort(
+  s: Exclude<Session, StrengthSession | ActivitySession>,
+  profile: Profile,
+): Effort {
   if (s.kind !== 'run' || s.quality) return s.effort;
   const bars = shapeBars(s, profile);
   const share = (effort: Effort) =>
@@ -205,6 +257,7 @@ export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] |
     case 'tuneUp':
       return RACE_BARS;
     case 'strength':
+    case 'activity':
       return 'strength';
   }
 }

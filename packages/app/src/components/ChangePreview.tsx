@@ -7,6 +7,7 @@ import { formatDate } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars, sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
+import { ActivityGlyph } from './ActivityRow';
 import { Sheet } from './Sheet';
 import { WorkoutShape } from './WorkoutShape';
 import { Button } from './ui/Button';
@@ -51,9 +52,13 @@ function Side({
   const texts = sessions.map((s) => sessionRowText(s, plan.request, unit));
   return (
     <span className={`preview-side preview-${side}`}>
-      {sessions.map((s) => (
-        <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
-      ))}
+      {sessions.map((s) =>
+        s.kind === 'activity' ? (
+          <ActivityGlyph key={s.id} type={s.type} size={16} />
+        ) : (
+          <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
+        ),
+      )}
       <span className="preview-name">{texts.map((t) => t.name).join(' + ')}</span>
       <span className="preview-size">{texts.map((t) => t.size).join(' · ')}</span>
     </span>

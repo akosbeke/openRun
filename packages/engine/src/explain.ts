@@ -3,6 +3,7 @@ import { InvalidRequestError } from './errors.js';
 import { getTemplate, inUnit } from './library.js';
 import { LOADED_WEEKS_BEFORE_CUTBACK, REALIGN_MAX_DAYS_OFF } from './tables.js';
 import type {
+  ActivityType,
   DistanceUnit,
   IsoDate,
   PhaseName,
@@ -70,6 +71,29 @@ const WEEKDAY_NAME = {
   sat: 'Saturday',
   sun: 'Sunday',
 } as const;
+
+const ACTIVITY_LABEL: Record<ActivityType, string> = {
+  walk: 'walk',
+  hike: 'hike',
+  cycle: 'ride',
+  swim: 'swim',
+  row: 'row',
+  elliptical: 'elliptical session',
+  stairs: 'stair session',
+  crossCountrySki: 'cross-country ski',
+  downhillSki: 'ski day',
+  snowboard: 'snowboard day',
+  strength: 'strength session',
+  hiit: 'HIIT session',
+  yoga: 'yoga session',
+  pilates: 'pilates session',
+  dance: 'dance session',
+  climbing: 'climbing session',
+  paddle: 'paddle',
+  teamSport: 'team sport session',
+  racketSport: 'racket sport session',
+  other: 'activity',
+};
 
 const dayName = (date: IsoDate): string => WEEKDAY_NAME[weekdayOf(date)];
 
@@ -149,6 +173,24 @@ export function explain(reason: Reason, unit: DistanceUnit): string {
         : 'Shorter than planned, at your request.';
     case 'EASED_FOR_ACTIVITY':
       return 'Made easy after a big activity, at your request.';
+    case 'MOVED_FOR_ACTIVITY': {
+      const { type, date } = reason.params;
+      return `Moved so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+    }
+    case 'SHORTENED_FOR_ACTIVITY': {
+      const { type, date } = reason.params;
+      return `Shorter than planned, so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+    }
+    case 'ACTIVITY_CLASH_KEPT': {
+      const { type, date } = reason.params;
+      return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to this hard run, and no move or shortening fits. Take one of them easy.`;
+    }
+    case 'ACTIVITY_NEAR_RACE': {
+      const { type, date } = reason.params;
+      return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to a race. Keep it easy.`;
+    }
+    case 'PLANNED_ACTIVITY':
+      return `A planned ${ACTIVITY_LABEL[reason.params.type]}. It does not count toward your running volume.`;
     case 'START_VOLUME_RAISED': {
       const { fromKm, toKm, stated } = reason.params;
       const given = distanceText(fromKm, unit);

@@ -61,6 +61,9 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
       `must be at least ${TUNE_UP_MIN_DAYS_BEFORE_RACE} days before the race`,
     );
   }
+  if (sessions.some((s) => s.kind === 'activity' && s.date === date)) {
+    throw new InvalidRequestError('race.date', 'must not be a day with a planned activity');
+  }
   const week = plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
   if (week?.phase === 'taper')
     throw new InvalidRequestError('race.date', 'must not be in the taper');

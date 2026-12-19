@@ -21,7 +21,9 @@ export type IconName =
   | 'bars'
   | 'target'
   | 'share'
-  | 'close';
+  | 'close'
+  | 'plus'
+  | 'trash';
 
 const SHAPES: Record<IconName, ReactNode> = {
   today: (
@@ -90,6 +92,8 @@ const SHAPES: Record<IconName, ReactNode> = {
   ),
   share: <path d="M12 14V4M8 8l4-4 4 4M5 19h14" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  trash: <path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 13h9l1-13M9.5 7V4h5v3" />,
 };
 
 // The line style every icon is drawn in

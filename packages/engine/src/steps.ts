@@ -22,6 +22,7 @@ import type {
   Profile,
   Reason,
   RunSession,
+  Session,
   Step,
   StepGoal,
   StepTarget,
@@ -55,9 +56,18 @@ interface Draft {
   pieces: Piece[];
 }
 
+// Within a day: runs and races first, then strength, then activities
+export const SESSION_ORDER: Record<Session['kind'], number> = {
+  run: 0,
+  race: 0,
+  tuneUp: 0,
+  strength: 1,
+  activity: 2,
+};
+
 export function sessionId(
   date: IsoDate,
-  kind: 'run' | 'race' | 'tuneUp' | 'strength',
+  kind: 'run' | 'race' | 'tuneUp' | 'strength' | 'activity',
   slot: number,
 ): string {
   return `${date}-${kind}-${slot}`;

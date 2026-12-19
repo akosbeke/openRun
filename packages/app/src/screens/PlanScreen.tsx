@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import { chainEnd, chainPart } from '@openrun/engine';
 import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
+import { ActivitySheet } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
@@ -83,7 +84,16 @@ export const PlanScreen: FC<
   const { plan, date, today, activities, readOnly } = props;
   const unit = useUnit();
   const [sheet, setSheet] = useState<
-    'adjust' | 'raceTime' | 'away' | 'altitude' | 'ease' | 'tuneUp' | 'days' | 'style' | 'goal'
+    | 'adjust'
+    | 'raceTime'
+    | 'away'
+    | 'altitude'
+    | 'ease'
+    | 'tuneUp'
+    | 'activity'
+    | 'days'
+    | 'style'
+    | 'goal'
   >();
   const close = () => setSheet(undefined);
   const weeks = useRef<WeeksHandle>(null);
@@ -195,6 +205,7 @@ export const PlanScreen: FC<
           onAltitude={() => setSheet('altitude')}
           onEase={() => setSheet('ease')}
           onTuneUp={() => setSheet('tuneUp')}
+          onActivity={() => setSheet('activity')}
           onDays={() => setSheet('days')}
           onStyle={() => setSheet('style')}
           onGoal={() => setSheet('goal')}
@@ -206,6 +217,7 @@ export const PlanScreen: FC<
       )}
       {sheet === 'ease' && <EaseSheet {...changeProps} />}
       {sheet === 'tuneUp' && <TuneUpSheet {...changeProps} />}
+      {sheet === 'activity' && <ActivitySheet {...changeProps} until={end} />}
       {sheet === 'days' && <DaysSheet {...changeProps} />}
       {sheet === 'style' && <StyleSheet {...changeProps} />}
       {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}

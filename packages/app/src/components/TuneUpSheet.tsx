@@ -38,6 +38,7 @@ const DATE_MESSAGES: [string, string][] = [
   ['the day of a logged run', 'You already ran that day. Pick another date.'],
   ['a logged hard day', 'Your log has a hard day right before it. Pick another date.'],
   ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
+  ['a planned activity', 'You planned an activity that day. Pick another date.'],
 ];
 
 const toMetres = (text: string, unit: DistanceUnit): number | undefined => {

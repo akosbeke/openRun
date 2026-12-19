@@ -1,5 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
+import { explain, generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -16,7 +16,8 @@ import { toHash } from '../lib/route';
 import { mainPaceText, purposeText, sessionSize } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
-import { customRacePlan, fixturePlans, withTuneUp } from '../test/plans';
+import { customRacePlan, fixturePlans, withActivity, withTuneUp } from '../test/plans';
+import { ActivityGlyph } from './ActivityRow';
 import { DayPanel } from './DayPanel';
 import { Icon } from './ui/Icon';
 import type { IconName } from './ui/Icon';
@@ -369,7 +370,7 @@ describe('DayPanel with activities', () => {
   const activities = () => screen.getByRole('region', { name: 'Activities' });
 
   it('shows the day’s activities below the session', () => {
-    render(<DayPanel ctx={ctx(RUN_DAY)} date={RUN_DAY} activities={[hike(RUN_DAY)]} />);
+    render(<DayPanel ctx={ctx(RUN_DAY, { activities: [hike(RUN_DAY)] })} date={RUN_DAY} />);
     expect(follows(panel() as Node, activities())).toBe(true);
     const row = within(activities()).getByRole('listitem');
     expect(within(row).getByText('Hike')).toBeTruthy();
@@ -378,7 +379,7 @@ describe('DayPanel with activities', () => {
   });
 
   it('a rest day with a hike shows the hike between Rest and the next run', () => {
-    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[hike(REST_DAY)]} />);
+    render(<DayPanel ctx={ctx(REST_DAY, { activities: [hike(REST_DAY)] })} date={REST_DAY} />);
     expect(title()).toBe('Rest');
     expect(screen.getByText('Nothing planned today.')).toBeTruthy();
     const next = screen.getByRole('link', { name: /^Tomorrow / });
@@ -388,7 +389,115 @@ describe('DayPanel with activities', () => {
   });
 
   it('shows no activities panel on a day without one', () => {
-    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[]} />);
+    render(<DayPanel ctx={ctx(REST_DAY, { activities: [] })} date={REST_DAY} />);
     expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
+  });
+});
+
+describe('DayPanel with a planned activity', () => {
+  const TODAY = '2026-11-23';
+  const hiked = withActivity(
+    benchmark,
+    { date: REST_DAY, type: 'hike', minutes: 180, effort: 5 },
+    TODAY,
+  );
+  const planned = sessionsOn(hiked, REST_DAY).find((s) => s.kind === 'activity');
+  if (planned?.kind !== 'activity') throw new Error('expected a planned hike');
+  const logged = (date: IsoDate, type: ActivityRecord['type']): ActivityRecord => ({
+    id: `${type}-${date}`,
+    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    start: `${date}T08:00:00.000Z`,
+    end: `${date}T11:02:00.000Z`,
+    date,
+    type,
+    durationS: 10920,
+  });
+  const activities = () => screen.getByRole('region', { name: 'Activities' });
+
+  it('a planned activity shows Planned, then Done when a matching activity is logged', () => {
+    const { unmount } = render(<DayPanel ctx={ctx(TODAY, { plan: hiked })} date={REST_DAY} />);
+    expect(kicker()).toBe('Planned activity');
+    expect(icon()).toBe(
+      render(<ActivityGlyph type="hike" size={18} />).container.querySelector('svg')?.innerHTML,
+    );
+    expect(title()).toBe('Hike');
+    expect(
+      within(panel() as HTMLElement).getByText(
+        explain({ code: 'PLANNED_ACTIVITY', params: { type: 'hike' } }, 'km'),
+      ),
+    ).toBeTruthy();
+    expect(figures()).toEqual(['Time 3 h', 'Effort Hard']);
+    expect((panel() as HTMLElement).style.background).toBe('');
+    expectLinkTo(planned.id, REST_DAY);
+    expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
+    // The hike moved the runs around it, so the next one is not tomorrow's
+    expect(document.querySelector('a.next-run')?.textContent).toMatch(/^(Sunday|Monday) /);
+    unmount();
+
+    const hike = logged(REST_DAY, 'hike');
+    render(<DayPanel ctx={ctx(REST_DAY, { plan: hiked, activities: [hike] })} date={REST_DAY} />);
+    expect(kicker()).toBe('Planned activity · done');
+    expect(panel()?.querySelector('.hero-kicker > svg')?.innerHTML).toBe(iconOf('check'));
+    expect(within(activities()).getByText('Hike')).toBeTruthy();
+  });
+
+  it('is not done for an activity of another type or day', () => {
+    render(
+      <DayPanel
+        ctx={ctx(REST_DAY, {
+          plan: hiked,
+          activities: [logged(REST_DAY, 'walk'), logged('2026-11-26', 'hike')],
+        })}
+        date={REST_DAY}
+      />,
+    );
+    expect(kicker()).toBe('Planned activity');
+  });
+
+  it('shows only the time when the effort is not set', () => {
+    const plan = withActivity(benchmark, { date: REST_DAY, type: 'cycle', minutes: 95 }, TODAY);
+    render(<DayPanel ctx={ctx(TODAY, { plan })} date={REST_DAY} />);
+    expect(title()).toBe('Ride');
+    expect(figures()).toEqual(['Time 1 h 35 min']);
+  });
+
+  it('shows a planned activity on a run day as a row in Activities, under the run', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: RUN_DAY, type: 'yoga', minutes: 30, effort: 2 },
+      TODAY,
+    );
+    const yoga = sessionsOn(plan, RUN_DAY).find((s) => s.kind === 'activity');
+    if (!yoga) throw new Error('expected a planned yoga session');
+    const { unmount } = render(<DayPanel ctx={ctx(TODAY, { plan })} date={RUN_DAY} />);
+    expect(kicker()).toBe('Threshold');
+    const link = within(activities()).getByRole('link', { name: /^Yoga/ });
+    expect(link.getAttribute('href')).toBe(target(yoga.id, RUN_DAY));
+    expect(link.textContent).toContain('Planned · easy');
+    expect(link.textContent).toContain('30 min');
+    unmount();
+
+    render(
+      <DayPanel
+        ctx={ctx(RUN_DAY, { plan, activities: [logged(RUN_DAY, 'yoga')] })}
+        date={RUN_DAY}
+      />,
+    );
+    const done = within(activities()).getByRole('link', { name: /^Yoga/ });
+    expect(done.textContent).toContain('Done · easy');
+    expect(done.querySelector('.plan-day-done svg')?.innerHTML).toBe(iconOf('check'));
+    expect(within(activities()).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('a past planned activity that was not done says only its effort', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: RUN_DAY, type: 'yoga', minutes: 30, effort: 2 },
+      TODAY,
+    );
+    render(<DayPanel ctx={ctx(REST_DAY, { plan })} date={RUN_DAY} />);
+    const row = within(activities()).getByRole('link', { name: /^Yoga/ });
+    expect(row.textContent).toContain('Easy');
+    expect(row.textContent).not.toContain('Planned');
   });
 });

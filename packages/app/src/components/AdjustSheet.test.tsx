@@ -8,6 +8,7 @@ const OPTIONS = [
   ['At altitude', 'Eases the paces up high'],
   ['Not feeling 100%', 'Easier sessions for 3–14 days'],
   ['Add a tune-up race', 'Taper and recover around it'],
+  ['Add an activity', 'A hike, a ride, a ski day'],
   ['Update race time', 'Your paces follow'],
   ['Goal time', "For race day. Paces don't change"],
   ['Change running days', 'Days, long run, runs per week'],
@@ -27,6 +28,7 @@ const sheet = (
   onStyle = vi.fn(),
   onGoal = vi.fn(),
   onAltitude = vi.fn(),
+  onActivity = vi.fn(),
 ) =>
   render(
     <AdjustSheet
@@ -37,6 +39,7 @@ const sheet = (
       onAltitude={onAltitude}
       onEase={vi.fn()}
       onTuneUp={vi.fn()}
+      onActivity={onActivity}
       onDays={onDays}
       onStyle={onStyle}
       onGoal={onGoal}
@@ -69,7 +72,7 @@ describe('AdjustSheet', () => {
   it('leaves out Update race time for a run/walk plan', () => {
     sheet(fixturePlans.runWalkFirstTimer);
     expect(screen.queryByRole('button', { name: /^Update race time/ })).toBeNull();
-    expect(options()).toHaveLength(7);
+    expect(options()).toHaveLength(8);
   });
 
   it('opens the matching sheet for Going away, Not feeling 100% and Add a tune-up race', () => {
@@ -85,6 +88,7 @@ describe('AdjustSheet', () => {
         onAltitude={vi.fn()}
         onEase={onEase}
         onTuneUp={onTuneUp}
+        onActivity={vi.fn()}
         onDays={vi.fn()}
         onStyle={vi.fn()}
         onGoal={vi.fn()}
@@ -105,6 +109,16 @@ describe('AdjustSheet', () => {
       sheet(fixturePlans[id], vi.fn(), onDays);
       fireEvent.click(option('Change running days'));
       expect(onDays).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['benchmark', 'baseOpenEnded', 'runWalkFirstTimer', 'recoveryAfterMarathon'] as const)(
+    'opens Add an activity for the %s plan',
+    (id) => {
+      const onActivity = vi.fn();
+      sheet(fixturePlans[id], vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), onActivity);
+      fireEvent.click(option('Add an activity'));
+      expect(onActivity).toHaveBeenCalledOnce();
     },
   );
 

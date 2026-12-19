@@ -171,6 +171,10 @@ const ACTIVITY_NOUNS: Record<ActivityType, string> = {
 
 export const activityNoun = (type: ActivityType): string => ACTIVITY_NOUNS[type];
 
+// "Add hike", "Remove ski day"
+export const activityLabel = (verb: 'Add' | 'Remove', type: ActivityType): string =>
+  `${verb} ${activityNoun(type)}`;
+
 // A time in whole hours and minutes: "3 h", "2 h 30 min", "50 min"
 export function formatHoursMinutes(seconds: number): string {
   const totalMinutes = Math.max(1, Math.round(seconds / 60));

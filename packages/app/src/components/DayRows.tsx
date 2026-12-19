@@ -89,8 +89,9 @@ export function DayRows({
     <>
       <Panel>
         {log && <Row {...log} onClick={() => setLogging(true)} />}
+        {/* A planned activity is listed with the day's activities */}
         {sessions
-          .filter((s) => s !== main)
+          .filter((s) => s !== main && s.kind !== 'activity')
           .map((s) => (
             <SessionRow key={s.id} session={s} ctx={ctx} date={date} unit={unit} />
           ))}
