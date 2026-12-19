@@ -10,14 +10,9 @@ const connector = fileURLToPath(new URL('../dist/cli/connector.js', import.meta.
 // The example plan's week 3 runs 7 to 13 Dec 2026
 const TODAY = '2026-12-09';
 
+// The built connector imports the engine's build, so this builds both
 beforeAll(() => {
-  execFileSync(
-    process.execPath,
-    [fileURLToPath(import.meta.resolve('typescript/bin/tsc')), '-p', 'tsconfig.build.json'],
-    {
-      cwd: root,
-    },
-  );
+  execFileSync('npm', ['run', 'build'], { cwd: root });
 }, 120_000);
 
 type Reply = {
