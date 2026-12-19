@@ -4,7 +4,7 @@ import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { activityLoad, effortLoad, runLoad } from './load.js';
-import { logFor } from './log.js';
+import { doneDays, logFor } from './log.js';
 import {
   checkedInput,
   checkedProposal,
@@ -81,16 +81,23 @@ function checkedActivity(plan: Plan, activity: PlannedActivity, today: IsoDate):
   return { date, type, minutes, ...(effort !== undefined && { effort }) };
 }
 
-export function addActivity(plan: Plan, activity: PlannedActivity, today: IsoDate): Proposal {
+// `waiting`: ids of runs that are done but not logged yet; they stay as they are
+export function addActivity(
+  plan: Plan,
+  activity: PlannedActivity,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
   const checked = checkedActivity(plan, activity, today);
+  const done = doneDays(plan, waiting);
   const record: ActivityPlanRecord = { kind: 'activity', ...checked };
   const recorded: Plan = { ...plan, adjustments: [...(plan.adjustments ?? []), record] };
   const { plan: placed, warnings } = resolved(
     withSession(recorded, checked),
     checked,
-    (date) => date >= today,
+    (date) => date >= today && !done.has(date),
   );
   const proposal = checkedProposal(plan, placed);
   return { ...proposal, warnings: [...warnings, ...proposal.warnings] };

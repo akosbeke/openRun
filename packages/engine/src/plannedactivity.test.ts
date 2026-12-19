@@ -143,6 +143,14 @@ describe('addActivity', () => {
     expect(p.warnings).toEqual([]);
   });
 
+  it('leaves a clashing run alone when it is done and waiting for import', () => {
+    const quality = runOn(bench, '2026-12-24', 'quality');
+    const p = addActivity(bench, hike('2026-12-25'), '2026-12-24', [quality.id]);
+    expect(runOn(p.proposed, '2026-12-24', 'quality')).toEqual(quality);
+    const moved = addActivity(bench, hike('2026-12-25'), '2026-12-24');
+    expect(runs(moved.proposed).find((s) => s.movedFrom === '2026-12-24')).toBeDefined();
+  });
+
   it('prefers an available day away from other hard runs', () => {
     const p = addActivity(bench, hike('2026-12-29'), '2026-12-28');
     const long = runs(p.proposed).find((s) => s.movedFrom === '2026-12-28');
