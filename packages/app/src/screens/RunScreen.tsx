@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
-import { averagePaceS, hrSummary, repResults, timeInZones, unitSplits } from '@openrun/engine';
+import {
+  averagePaceS,
+  hrSummary,
+  repResults,
+  runBestEfforts,
+  timeInZones,
+  unitSplits,
+} from '@openrun/engine';
 import type {
   DistanceUnit,
   IsoDate,
+  PersonalRecords,
   Plan,
   RepResult,
   ResolvedZones,
@@ -31,6 +39,7 @@ import {
   formatRaceTime,
   formatRunDistance,
 } from '../lib/format';
+import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -115,6 +124,32 @@ function ZonesSection({
   );
 }
 
+function BestEfforts({
+  run,
+  records,
+}: {
+  run: RunSummary;
+  records: PersonalRecords<RunSummary> | undefined;
+}) {
+  const efforts = runBestEfforts(run, records);
+  if (efforts.length === 0) return null;
+  return (
+    <Panel title="Best efforts" label="Best efforts">
+      <ul className="rows">
+        {efforts.map(({ distanceM, timeS, record }) => (
+          <li key={distanceM}>
+            <Row
+              title={recordName(distanceM)}
+              {...(record && { sub: 'Your record' })}
+              value={formatRaceTime(timeS)}
+            />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
@@ -164,6 +199,7 @@ export function RunScreen({
   zones,
   date,
   plan,
+  records,
   onDelete,
 }: {
   run: RunSummary;
@@ -171,6 +207,8 @@ export function RunScreen({
   zones: ResolvedZones | undefined;
   date: IsoDate;
   plan?: Plan;
+  // Left out while Records is still pending, so no run is called a record too soon
+  records?: PersonalRecords<RunSummary>;
   // Reports whether the run was deleted
   onDelete: () => Promise<boolean>;
 }) {
@@ -230,6 +268,7 @@ export function RunScreen({
           <SplitsTable splits={splits} />
         </Panel>
       )}
+      <BestEfforts run={run} records={records} />
       {hr && (
         <Panel title="Heart rate" label="Heart rate">
           <HrChart

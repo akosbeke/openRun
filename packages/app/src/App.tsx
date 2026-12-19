@@ -942,6 +942,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
             plan={plan}
+            {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
           />
         )}

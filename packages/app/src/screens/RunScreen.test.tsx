@@ -1,7 +1,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { hrSummary, logSession, summarize, timeInZones, unitSplits } from '@openrun/engine';
-import type { Plan, ResolvedZones, RunRecord, RunSession } from '@openrun/engine';
+import {
+  hrSummary,
+  logSession,
+  personalRecords,
+  summarize,
+  timeInZones,
+  unitSplits,
+} from '@openrun/engine';
+import type {
+  PersonalRecords,
+  Plan,
+  ResolvedZones,
+  RunRecord,
+  RunSession,
+  RunSummary,
+} from '@openrun/engine';
 import { vi } from 'vitest';
+import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -26,11 +41,13 @@ const show = (
   {
     zones = ZONES,
     plan,
+    records,
     onDelete = vi.fn(async () => true),
     track = { kind: 'ready', track: run.track },
   }: {
     zones?: ResolvedZones | null;
     plan?: Plan;
+    records?: PersonalRecords<RunSummary>;
     onDelete?: () => Promise<boolean>;
     track?: TrackState;
   } = {},
@@ -43,6 +60,7 @@ const show = (
       date={DATE}
       onDelete={onDelete}
       {...(plan !== undefined && { plan })}
+      {...(records !== undefined && { records })}
     />,
   );
 
@@ -224,6 +242,50 @@ describe('RunScreen', () => {
   it('hides splits for an indoor run', () => {
     show({ ...tempo, location: 'indoor' });
     expect(screen.queryByRole('region', { name: 'Splits' })).toBeNull();
+  });
+
+  it('lists the best efforts after the splits, shortest first', () => {
+    show();
+    const bests = summarize(tempo).bests;
+    expect(bests.map((b) => b.distanceM)).toEqual([1000, 1609.344, 5000]);
+    const rows = within(region('Best efforts')).getAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('.row-title')?.textContent)).toEqual([
+      '1K',
+      '1 mile',
+      '5K',
+    ]);
+    expect(rows.map((r) => r.querySelector('.row-value')?.textContent)).toEqual(
+      bests.map((b) => formatRaceTime(b.timeS)),
+    );
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf('Best efforts')).toBe(headings.indexOf('Splits') + 1);
+  });
+
+  it('says which best efforts are your records', () => {
+    const summary = summarize(tempo);
+    const faster1k: RunSummary = {
+      ...summary,
+      id: 'other',
+      date: '2026-11-01',
+      bests: [{ distanceM: 1000, timeS: 200 }],
+    };
+    show(tempo, { records: personalRecords([summary, faster1k]) });
+    const subs = within(region('Best efforts'))
+      .getAllByRole('listitem')
+      .map((r) => r.querySelector('.row-sub')?.textContent ?? null);
+    expect(subs).toEqual([null, 'Your record', 'Your record']);
+  });
+
+  it('marks no record without records', () => {
+    show();
+    expect(within(region('Best efforts')).queryByText('Your record')).toBeNull();
+  });
+
+  it('has no best efforts for an indoor run or a run too short for any', () => {
+    show({ ...tempo, location: 'indoor' });
+    expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();
+    show({ ...tempo, track: tempo.track.filter((p) => p.d < 900) });
+    expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();
   });
 
   it('draws the heart rate chart with average and max', () => {
