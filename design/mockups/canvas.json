@@ -1,191 +1,243 @@
 {
- "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-12-16T16:00:00Z"
- },
- "title": "openRun: Colour of the day",
- "launch": {
-  "view": "canvas"
- },
- "pages": [],
- "boards": {
-  "B-Today.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 402,
-   "h": 874,
-   "title": "B \u00b7 Today",
-   "radius": 44
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-16T16:00:00Z"
   },
-  "B-Plan.dc.html": {
-   "x": 482,
-   "y": 0,
-   "w": 402,
-   "h": 874,
-   "title": "B \u00b7 Plan",
-   "radius": 44
+  "title": "openRun: Colour of the day",
+  "launch": {
+    "view": "canvas"
   },
-  "B-Today-Light.dc.html": {
-   "x": 964,
-   "y": 0,
-   "w": 402,
-   "h": 874,
-   "title": "B \u00b7 Today (light)",
-   "radius": 44
+  "pages": [],
+  "boards": {
+    "B-Today.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 402,
+      "h": 874,
+      "title": "B \u00b7 Today",
+      "radius": 44
+    },
+    "B-Plan.dc.html": {
+      "x": 482,
+      "y": 0,
+      "w": 402,
+      "h": 874,
+      "title": "B \u00b7 Plan",
+      "radius": 44
+    },
+    "B-Today-Light.dc.html": {
+      "x": 964,
+      "y": 0,
+      "w": 402,
+      "h": 874,
+      "title": "B \u00b7 Today (light)",
+      "radius": 44
+    },
+    "B2-Easy.dc.html": {
+      "x": 0,
+      "y": 2788,
+      "w": 402,
+      "h": 874,
+      "title": "Today: easy day",
+      "radius": 44
+    },
+    "B2-Rest.dc.html": {
+      "x": 482,
+      "y": 2788,
+      "w": 402,
+      "h": 874,
+      "title": "Today: rest day",
+      "radius": 44
+    },
+    "B2-Done.dc.html": {
+      "x": 964,
+      "y": 2788,
+      "w": 402,
+      "h": 874,
+      "title": "Today: run done",
+      "radius": 44
+    },
+    "B2-Race.dc.html": {
+      "x": 1446,
+      "y": 2788,
+      "w": 402,
+      "h": 874,
+      "title": "Today: race day",
+      "radius": 44
+    },
+    "B2-Workout.dc.html": {
+      "x": 0,
+      "y": 3782,
+      "w": 402,
+      "h": 1010,
+      "title": "Workout",
+      "radius": 44
+    },
+    "B2-Activity.dc.html": {
+      "x": 482,
+      "y": 3782,
+      "w": 402,
+      "h": 1060,
+      "title": "Activity",
+      "radius": 44
+    },
+    "B2-Settings.dc.html": {
+      "x": 964,
+      "y": 3782,
+      "w": 402,
+      "h": 950,
+      "title": "Settings",
+      "radius": 44
+    },
+    "B2-Adjust.dc.html": {
+      "x": 1446,
+      "y": 3782,
+      "w": 402,
+      "h": 874,
+      "title": "Adjust sheet",
+      "radius": 44
+    },
+    "H0-Refined.dc.html": {
+      "x": 0,
+      "y": 5322,
+      "w": 1480,
+      "h": 800,
+      "title": "Logo",
+      "radius": 44
+    },
+    "N3-Pulse-runs-a-lap.dc.html": {
+      "x": 1560,
+      "y": 5322,
+      "w": 402,
+      "h": 950,
+      "title": "Loading",
+      "radius": 44
+    },
+    "B3-Activity-Recent.dc.html": {
+      "x": 0,
+      "y": 6892,
+      "w": 402,
+      "h": 1290,
+      "title": "Activity: recent, runs and activities",
+      "radius": 44
+    },
+    "B3-Today-Hike.dc.html": {
+      "x": 482,
+      "y": 6892,
+      "w": 402,
+      "h": 990,
+      "title": "Today: run day with a hike",
+      "radius": 44
+    },
+    "B3-Rest-Hike.dc.html": {
+      "x": 964,
+      "y": 6892,
+      "w": 402,
+      "h": 874,
+      "title": "Today: rest day with a hike",
+      "radius": 44
+    },
+    "B4-Today-Planned.dc.html": {
+      "x": 0,
+      "y": 8562,
+      "w": 402,
+      "h": 874,
+      "title": "Today: hike planned",
+      "radius": 44
+    },
+    "B4-Today-Planned-Done.dc.html": {
+      "x": 482,
+      "y": 8562,
+      "w": 402,
+      "h": 960,
+      "title": "Today: planned hike done",
+      "radius": 44
+    },
+    "B4-Plan-Planned.dc.html": {
+      "x": 964,
+      "y": 8562,
+      "w": 402,
+      "h": 874,
+      "title": "Plan: week with a planned hike",
+      "radius": 44
+    },
+    "B4-Add-Activity.dc.html": {
+      "x": 1446,
+      "y": 8562,
+      "w": 402,
+      "h": 874,
+      "title": "Add an activity",
+      "radius": 44
+    },
+    "B4-Activity-Sheet.dc.html": {
+      "x": 1928,
+      "y": 8562,
+      "w": 402,
+      "h": 874,
+      "title": "Planned activity: remove",
+      "radius": 44
+    }
   },
-  "B2-Easy.dc.html": {
-   "x": 0,
-   "y": 2788,
-   "w": 402,
-   "h": 874,
-   "title": "Today: easy day",
-   "radius": 44
+  "order": [
+    "B-Today.dc.html",
+    "B-Plan.dc.html",
+    "B-Today-Light.dc.html",
+    "B2-Easy.dc.html",
+    "B2-Rest.dc.html",
+    "B2-Done.dc.html",
+    "B2-Race.dc.html",
+    "B2-Workout.dc.html",
+    "B2-Activity.dc.html",
+    "B2-Settings.dc.html",
+    "B2-Adjust.dc.html",
+    "H0-Refined.dc.html",
+    "N3-Pulse-runs-a-lap.dc.html",
+    "B3-Activity-Recent.dc.html",
+    "B3-Today-Hike.dc.html",
+    "B3-Rest-Hike.dc.html",
+    "B4-Today-Planned.dc.html",
+    "B4-Today-Planned-Done.dc.html",
+    "B4-Plan-Planned.dc.html",
+    "B4-Add-Activity.dc.html",
+    "B4-Activity-Sheet.dc.html"
+  ],
+  "notes": {
+    "tB": {
+      "x": 0,
+      "y": -240,
+      "text": "Colour of the day",
+      "kind": "title1",
+      "maxW": 1366
+    },
+    "tB2": {
+      "x": 0,
+      "y": 2548,
+      "text": "Every kind of screen",
+      "kind": "title1",
+      "maxW": 1848
+    },
+    "tC": {
+      "x": 0,
+      "y": 5082,
+      "text": "Logo and loading",
+      "kind": "title1",
+      "maxW": 1962
+    },
+    "tAct": {
+      "x": 0,
+      "y": 6652,
+      "text": "Activities from Health",
+      "kind": "title1",
+      "maxW": 1366
+    },
+    "tPlanned": {
+      "x": 0,
+      "y": 8302,
+      "text": "Planned activities",
+      "kind": "title1",
+      "maxW": 2330
+    }
   },
-  "B2-Rest.dc.html": {
-   "x": 482,
-   "y": 2788,
-   "w": 402,
-   "h": 874,
-   "title": "Today: rest day",
-   "radius": 44
-  },
-  "B2-Done.dc.html": {
-   "x": 964,
-   "y": 2788,
-   "w": 402,
-   "h": 874,
-   "title": "Today: run done",
-   "radius": 44
-  },
-  "B2-Race.dc.html": {
-   "x": 1446,
-   "y": 2788,
-   "w": 402,
-   "h": 874,
-   "title": "Today: race day",
-   "radius": 44
-  },
-  "B2-Workout.dc.html": {
-   "x": 0,
-   "y": 3782,
-   "w": 402,
-   "h": 1010,
-   "title": "Workout",
-   "radius": 44
-  },
-  "B2-Activity.dc.html": {
-   "x": 482,
-   "y": 3782,
-   "w": 402,
-   "h": 1060,
-   "title": "Activity",
-   "radius": 44
-  },
-  "B2-Settings.dc.html": {
-   "x": 964,
-   "y": 3782,
-   "w": 402,
-   "h": 950,
-   "title": "Settings",
-   "radius": 44
-  },
-  "B2-Adjust.dc.html": {
-   "x": 1446,
-   "y": 3782,
-   "w": 402,
-   "h": 874,
-   "title": "Adjust sheet",
-   "radius": 44
-  },
-  "H0-Refined.dc.html": {
-   "x": 0,
-   "y": 5322,
-   "w": 1480,
-   "h": 800,
-   "title": "Logo",
-   "radius": 44
-  },
-  "N3-Pulse-runs-a-lap.dc.html": {
-   "x": 1560,
-   "y": 5322,
-   "w": 402,
-   "h": 950,
-   "title": "Loading",
-   "radius": 44
-  },
-  "B3-Activity-Recent.dc.html": {
-   "x": 0,
-   "y": 6892,
-   "w": 402,
-   "h": 1290,
-   "title": "Activity: recent, runs and activities",
-   "radius": 44
-  },
-  "B3-Today-Hike.dc.html": {
-   "x": 482,
-   "y": 6892,
-   "w": 402,
-   "h": 990,
-   "title": "Today: run day with a hike",
-   "radius": 44
-  },
-  "B3-Rest-Hike.dc.html": {
-   "x": 964,
-   "y": 6892,
-   "w": 402,
-   "h": 874,
-   "title": "Today: rest day with a hike",
-   "radius": 44
-  }
- },
- "order": [
-  "B-Today.dc.html",
-  "B-Plan.dc.html",
-  "B-Today-Light.dc.html",
-  "B2-Easy.dc.html",
-  "B2-Rest.dc.html",
-  "B2-Done.dc.html",
-  "B2-Race.dc.html",
-  "B2-Workout.dc.html",
-  "B2-Activity.dc.html",
-  "B2-Settings.dc.html",
-  "B2-Adjust.dc.html",
-  "H0-Refined.dc.html",
-  "N3-Pulse-runs-a-lap.dc.html",
-  "B3-Activity-Recent.dc.html",
-  "B3-Today-Hike.dc.html",
-  "B3-Rest-Hike.dc.html"
- ],
- "notes": {
-  "tB": {
-   "x": 0,
-   "y": -240,
-   "text": "Colour of the day",
-   "kind": "title1",
-   "maxW": 1366
-  },
-  "tB2": {
-   "x": 0,
-   "y": 2548,
-   "text": "Every kind of screen",
-   "kind": "title1",
-   "maxW": 1848
-  },
-  "tC": {
-   "x": 0,
-   "y": 5082,
-   "text": "Logo and loading",
-   "kind": "title1",
-   "maxW": 1962
-  },
-  "tAct": {
-   "x": 0,
-   "y": 6652,
-   "text": "Activities from Health",
-   "kind": "title1",
-   "maxW": 1366
-  }
- },
- "designSystems": []
+  "designSystems": []
 }
