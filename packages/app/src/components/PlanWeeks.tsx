@@ -2,7 +2,16 @@ import { useImperativeHandle, useState } from 'react';
 import type { Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { chainEnd } from '@openrun/engine';
-import type { ActivityRecord, DistanceUnit, IsoDate, Plan, Session, Week } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  ActivitySession,
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  Session,
+  StrengthSession,
+  Week,
+} from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { STATE_WORDS, dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
 import type { DayContext, SessionState } from '../lib/dayState';
@@ -18,8 +27,16 @@ import {
 } from '../lib/format';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
-import { PHASE_NAMES, dayEffort, sessionBars, sessionRowText } from '../lib/session';
+import {
+  PHASE_NAMES,
+  activityNote,
+  dayEffort,
+  forActivityNote,
+  sessionBars,
+  sessionRowText,
+} from '../lib/session';
 import { useUnit } from '../lib/unit';
+import { ActivityGlyph } from './ActivityRow';
 import { WorkoutShape } from './WorkoutShape';
 import { fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
@@ -38,14 +55,20 @@ const SAID: readonly SessionState[] = ['skipped', 'missed', 'waiting'];
 
 const OPEN = 'earlierWeeks';
 
+type Counted = Exclude<Session, StrengthSession | ActivitySession>;
+
 // A race that is over can't be logged, so it counts as covered, but only beside something done: a
-// week with nothing done reads as its total, like its empty bar in the chart
-function coveredSessions(week: Week, ctx: DayContext): Session[] {
+// week with nothing done reads as its total, like its empty bar in the chart. Strength and
+// activities are not in the total
+function coveredSessions(week: Week, ctx: DayContext): Counted[] {
   const inState = (wanted: SessionState) =>
-    week.sessions.filter((s) => sessionState(s, ctx) === wanted);
+    week.sessions.filter(
+      (s): s is Counted =>
+        s.kind !== 'strength' && s.kind !== 'activity' && sessionState(s, ctx) === wanted,
+    );
   const done = inState('done');
   if (done.length === 0) return [];
-  return [...done, ...inState('past').filter((s) => s.kind !== 'strength')];
+  return [...done, ...inState('past')];
 }
 
 function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
@@ -57,10 +80,10 @@ function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
     return doneS > 0 ? `${formatDuration(doneS)} of ${total}` : total;
   }
   const total = formatDistance(plannedDistanceM, unit);
-  const doneM = covered.reduce((sum, s) => {
-    if (s.kind === 'strength') return sum;
-    return sum + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : s.distanceM);
-  }, 0);
+  const doneM = covered.reduce(
+    (sum, s) => sum + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : s.distanceM),
+    0,
+  );
   return doneM > 0 ? `${distanceNumber(doneM, unit)} of ${total}` : total;
 }
 
@@ -97,31 +120,46 @@ function SessionDay({
 }) {
   const unit = useUnit();
   const { request, profile } = ctx.plan;
-  const { name, size, note } = sessionRowText(session, request, unit);
+  const row = sessionRowText(session, request, unit);
+  const { name, size } = row;
   const state = sessionState(session, ctx);
   const done = state === 'done';
   const word = STATE_WORDS[state];
+  const note =
+    session.kind === 'activity'
+      ? activityNote(session, state)
+      : (row.note ?? (session.kind === 'run' ? forActivityNote(session, ctx.plan) : undefined));
   const said = SAID.includes(state) ? word : note;
-  // As on Today, strength and a skipped run have no colour
-  const effort =
-    session.kind === 'strength' || state === 'skipped' ? undefined : dayEffort(session, profile);
+  // As on Today, strength, an activity and a skipped run have no colour
+  const colourless = session.kind === 'strength' || session.kind === 'activity';
+  const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
   const logged = useActivityLines(activities);
+  // An activity's note says its state already
+  const label = [
+    formatDate(session.date, 'full'),
+    name,
+    note,
+    size,
+    session.kind === 'activity' ? undefined : word,
+    ...logged.label,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <a
-      {...look}
-      href={href}
-      aria-label={[formatDate(session.date, 'full'), name, note, size, word, ...logged.label]
-        .filter(Boolean)
-        .join(', ')}
-      aria-current={now ? 'date' : undefined}
-    >
+    <a {...look} href={href} aria-label={label} aria-current={now ? 'date' : undefined}>
       <span className="plan-day-weekday">{weekday}</span>
-      <WorkoutShape
-        bars={sessionBars(session, profile)}
-        size="row"
-        tone={now && effort !== undefined ? 'onFill' : 'effort'}
-      />
+      {session.kind === 'activity' ? (
+        <span className="plan-day-glyph">
+          <ActivityGlyph type={session.type} size={20} />
+        </span>
+      ) : (
+        <WorkoutShape
+          bars={sessionBars(session, profile)}
+          size="row"
+          tone={now && effort !== undefined ? 'onFill' : 'effort'}
+        />
+      )}
       <span className="plan-day-text">
         <span className="plan-day-name">{name}</span>
         {said !== undefined && <span className="plan-day-note">{capitalized(said)}</span>}
@@ -286,6 +324,7 @@ export function PlanWeeks({
   };
   // A plan that is over has no today
   const today = readOnly || ctx.today > (until ?? chainEnd(plan)) ? undefined : ctx.today;
+  const dayCtx = { ...ctx, activities };
   const isOver = (week: Week) => today !== undefined && lastDay(week) < today;
   const earlier = plan.weeks.filter(isOver);
   useImperativeHandle(ref, () => ({
@@ -300,7 +339,7 @@ export function PlanWeeks({
       week={week}
       last={lastDay(week)}
       today={today}
-      ctx={ctx}
+      ctx={dayCtx}
       href={href}
       readOnly={readOnly}
       activities={activities}

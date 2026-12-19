@@ -41,6 +41,30 @@
   stroke-width: 2.4;
 }
 
+/* Add an activity: a small button under the day */
+
+.add-activity {
+  display: flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-left: var(--space-1);
+  padding: 0 18px 0 14px;
+  font: inherit;
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel);
+  border: 0;
+  border-radius: 22px;
+}
+
+.add-activity .icon {
+  stroke-width: 2.2;
+}
+
 /* The week: three pages side by side, the shown one in the middle */
 
 .week {

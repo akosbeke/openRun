@@ -9,6 +9,7 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
+import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
@@ -19,6 +20,7 @@ import { SkipSuggestion } from '../components/SkipSuggestion';
 import { WeekStrip } from '../components/WeekStrip';
 import type { WeekHandle } from '../components/WeekStrip';
 import { Button, IconButton } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 import { Notice } from '../components/ui/Notice';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { sessionsOn } from '../lib/dates';
@@ -130,9 +132,11 @@ export const Today: FC<{
     today,
     pendingIds,
     goalResult,
+    activities,
   };
   const { start, end } = shownRange(ctx);
   const week = useRef<WeekHandle>(null);
+  const [adding, setAdding] = useState(false);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
   const main = mainSession(sessionsOn(shown, date));
   const runId = main && logFor(shown, main.id)?.runId;
@@ -212,7 +216,14 @@ export const Today: FC<{
             ctx={ctx}
             date={date}
             run={runs.find((r) => r.id === runId)}
-            activities={activities}
+            add={
+              date >= today && (
+                <button type="button" className="add-activity" onClick={() => setAdding(true)}>
+                  <Icon name="plus" size={20} />
+                  Add an activity
+                </button>
+              )
+            }
           />
           <DayRows
             key={date}
@@ -227,6 +238,17 @@ export const Today: FC<{
             onTurnOn={onTurnOn}
           />
         </>
+      )}
+      {adding && (
+        <ActivitySheet
+          plan={plan}
+          today={today}
+          date={date}
+          until={chainEnd(plan, next)}
+          pendingIds={pendingIds}
+          propose={propose}
+          onClose={() => setAdding(false)}
+        />
       )}
     </div>
   );

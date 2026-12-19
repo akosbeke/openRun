@@ -15,6 +15,7 @@ export const AdjustSheet: FC<{
   onAltitude: () => void;
   onEase: () => void;
   onTuneUp: () => void;
+  onActivity: () => void;
   onDays: () => void;
   onStyle: () => void;
   onGoal: () => void;
@@ -26,6 +27,7 @@ export const AdjustSheet: FC<{
   onAltitude,
   onEase,
   onTuneUp,
+  onActivity,
   onDays,
   onStyle,
   onGoal,
@@ -68,6 +70,12 @@ export const AdjustSheet: FC<{
       ...(plan.request.kind === 'race'
         ? { sub: 'Taper and recover around it', onSelect: onTuneUp }
         : { sub: 'Only for plans with a goal race.' }),
+    },
+    {
+      icon: 'plus',
+      title: 'Add an activity',
+      sub: 'A hike, a ride, a ski day',
+      onSelect: onActivity,
     },
     ...raceTime,
     ...goal,

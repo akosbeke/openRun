@@ -15,6 +15,8 @@ import { PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
+import { addActivity } from './plannedactivity.js';
+import { checkPlan } from './checks.js';
 import { extendPlan, lastDay } from './operations.js';
 import {
   BASE_EXTEND_WEEKS,
@@ -326,6 +328,20 @@ describe('cutPlanAt', () => {
     );
     const cut = cutPlanAt(logged, kept.date);
     expect(cut?.log?.map((l) => l.sessionId)).toEqual([kept.id]);
+  });
+
+  it('drops an activity record dated after the cut with its session', () => {
+    const base = generatePlan(RUNNERS.baseOpenEnded);
+    const first = base.weeks[0]?.startDate ?? '';
+    const [early, late] = [addDays(first, 2), addDays(first, 24)];
+    const planned = [early, late].reduce(
+      (p, date) => addActivity(p, { date, type: 'walk', minutes: 30 }, first).proposed,
+      base,
+    );
+    const cut = cutPlanAt(planned, addDays(first, 10));
+    const records = cut?.adjustments?.filter((r) => r.kind === 'activity');
+    expect(records?.map((r) => r.date)).toEqual([early]);
+    expect(() => checkPlan(cut as Plan)).not.toThrow();
   });
 
   it('drops a unit record dated after the cut', () => {

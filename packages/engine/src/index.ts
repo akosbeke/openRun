@@ -132,8 +132,10 @@ export {
   MAX_HR_RANGE,
   MAX_REPEAT,
   MAX_SOURCE_LENGTH,
+  MAX_ACTIVITIES_PER_DAY,
   MAX_ACTIVITY_M,
   MAX_ACTIVITY_S,
+  MIN_PLANNED_ACTIVITY_MIN,
   RECORD_DISTANCES_M,
   REST_HR_RANGE,
   STRENGTH_MINUTES,
@@ -154,3 +156,5 @@ export { personalRecords } from './runrecords.js';
 export type { DistanceRecord, PersonalRecords, RecordRun } from './runrecords.js';
 export { periodVolume, shiftPeriod } from './runvolume.js';
 export type { PeriodVolume, VolumeBucket, VolumePeriod, VolumeRun } from './runvolume.js';
+export { activityDone, addActivity, placeActivity, removeActivity } from './plannedactivity.js';
+export type { PlannedActivity } from './plannedactivity.js';

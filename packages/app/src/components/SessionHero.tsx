@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { averagePaceS, hrSummary, logFor } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -14,14 +15,17 @@ import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import {
   SKIP_WORDS,
+  activityName,
   capitalized,
   formatAbout,
+  formatHoursMinutes,
   formatPaceWithUnit,
   formatRaceRange,
   formatRaceTime,
   formatRunDistance,
 } from '../lib/format';
 import {
+  ACTIVITY_EFFORT_WORDS,
   EFFORT_NAMES,
   STRENGTH_WORDS,
   dayEffort,
@@ -30,20 +34,23 @@ import {
   sessionRowText,
   shapeBars,
   tuneUpTarget,
+  whyTexts,
 } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
+import { ActivityGlyph } from './ActivityRow';
 import { WorkoutShape } from './WorkoutShape';
 import { Figures } from './ui/Figures';
 import type { Figure } from './ui/Figures';
 
 // What a session's panel on Today and the top of its page both show. effort left out: no colour;
-// mark: an icon for its kind or state; figures: in rows
+// glyph: drawn before the kicker; mark: an icon for its kind or state; figures: in rows
 export interface SessionHero {
   effort?: Effort;
   kicker: string;
+  glyph?: ReactNode;
   mark?: 'check' | 'flag';
   title: string;
   sub?: string;
@@ -169,6 +176,25 @@ export function useSessionHero(
         sub: `${session.minutes} min, ${session.intensity}`,
         figures: [],
       };
+    case 'activity': {
+      const done = state === 'done';
+      const [why] = whyTexts(session, unit);
+      return {
+        kicker: done ? 'Planned activity · done' : 'Planned activity',
+        glyph: <ActivityGlyph type={session.type} size={18} />,
+        ...(done && { mark: 'check' }),
+        title: activityName(session.type),
+        ...(why !== undefined && { sub: why }),
+        figures: [
+          [
+            { label: 'Time', value: formatHoursMinutes(session.minutes * 60) },
+            ...(session.effort === undefined
+              ? []
+              : [{ label: 'Effort', value: capitalized(ACTIVITY_EFFORT_WORDS[session.effort]) }]),
+          ],
+        ],
+      };
+    }
     default: {
       const unknown: never = session;
       throw new Error(`Unknown session kind: ${(unknown as Session).kind}`);
