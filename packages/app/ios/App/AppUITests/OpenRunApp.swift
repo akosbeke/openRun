@@ -94,7 +94,7 @@ extension XCTestCase {
         tap(app, "Create plan")
     }
 
-    // Answers the permission prompts after the web sheet's Continue: Health, then notifications.
+    // Answers the permission prompts after the web sheet's Continue: Watch, Health, then notifications.
     // Each step only if present, so a prompt answered earlier on this simulator does not break the test.
     func allowHealthAndNotifications(_ app: XCUIApplication) {
         let continueButton = app.webViews.buttons["Continue"]
@@ -103,6 +103,13 @@ extension XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         var selectedAll = false
         var healthAnsweredAt: Date?
+        // Since macOS 27.3 the simulator asks for the Watch before Health; deny it, as the simulator did before.
+        // Answer it before the loop: its Allow button would pass for Health's or the notifications' one.
+        let watchAlert = springboard.alerts["Connect “openRun”?"]
+        if watchAlert.waitForExistence(timeout: 10) {
+            watchAlert.buttons["Don’t Allow"].tap()
+            XCTAssertTrue(watchAlert.waitForNonExistence(timeout: 5), "The Watch alert did not close")
+        }
         let started = Date()
         while true {
             let notificationAllow = springboard.alerts.buttons["Allow"]
