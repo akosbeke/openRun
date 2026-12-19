@@ -281,11 +281,35 @@ describe('RunScreen', () => {
     expect(within(region('Best efforts')).queryByText('Your record')).toBeNull();
   });
 
-  it('has no best efforts for an indoor run or a run too short for any', () => {
-    show({ ...tempo, location: 'indoor' });
-    expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();
+  it('has no best efforts for a run too short for any', () => {
     show({ ...tempo, track: tempo.track.filter((p) => p.d < 900) });
     expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();
+  });
+
+  it('shows an indoor run’s best efforts from the watch’s distance, never as records', () => {
+    const indoor: RunRecord = { ...tempo, location: 'indoor' };
+    const summary = summarize(indoor);
+    show(indoor, { records: personalRecords([summary]) });
+    const bests = region('Best efforts');
+    expect(
+      within(bests)
+        .getAllByRole('listitem')
+        .map((r) => r.querySelector('.row-title')?.textContent),
+    ).toEqual(['1K', '1 mile', '5K']);
+    expect(within(bests).queryByText('Your record')).toBeNull();
+    expect(
+      within(bests).getByText("From your watch's distance, so these don't count as records."),
+    ).toBeTruthy();
+  });
+
+  it('shows no indoor best efforts while the track loads', () => {
+    show({ ...tempo, location: 'indoor' }, { track: { kind: 'loading' } });
+    expect(screen.queryByRole('region', { name: 'Best efforts' })).toBeNull();
+  });
+
+  it('has no note about the watch on an outdoor run', () => {
+    show();
+    expect(within(region('Best efforts')).queryByText(/watch's distance/)).toBeNull();
   });
 
   it('draws the heart rate chart with average and max', () => {

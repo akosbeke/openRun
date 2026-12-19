@@ -1,5 +1,6 @@
+import { bestEfforts } from './bests.js';
 import { RECORD_DISTANCES_M, RECORD_FLOOR_S } from './tables.js';
-import type { RunSummary } from './types.js';
+import type { RunSummary, TrackPoint } from './types.js';
 
 export type RecordRun = Pick<
   RunSummary,
@@ -76,16 +77,20 @@ export interface RunBestEffort {
   readonly record: boolean; // this run holds the all-time best for the distance
 }
 
-// The best efforts Records would accept from this run, shortest first. Without records, none is marked
+// The best efforts to show on a run's page, shortest first, with Records' checks. An indoor run's are
+// found in its track (distance from the wrist) and are never records; without records, none is marked
 export function runBestEfforts<T extends RecordRun>(
   run: T,
+  track: readonly TrackPoint[],
   records?: PersonalRecords<T>,
 ): RunBestEffort[] {
   if (!run.hasTrack || !plausible(run)) return [];
+  const indoor = run.location === 'indoor';
+  const bests = indoor ? bestEfforts(track) : run.bests;
   return RECORD_DISTANCES_M.flatMap((distanceM, i) => {
-    const timeS = candidateTime(run, distanceM, RECORD_FLOOR_S[i] as number);
-    if (timeS === undefined) return [];
-    const record = records?.distances[i]?.best?.run.id === run.id;
+    const timeS = bests.find((b) => b.distanceM === distanceM)?.timeS;
+    if (timeS === undefined || timeS < (RECORD_FLOOR_S[i] as number)) return [];
+    const record = !indoor && records?.distances[i]?.best?.run.id === run.id;
     return [{ distanceM, timeS, record }];
   });
 }

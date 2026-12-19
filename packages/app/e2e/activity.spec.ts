@@ -117,6 +117,20 @@ test.describe('Activity', () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test('an indoor run shows its best efforts but no records', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page, { ...run, location: 'indoor' });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+
+    const panel = page.getByRole('region', { name: 'Best efforts' });
+    await expect(panel.getByRole('listitem')).toHaveCount(3);
+    await expect(panel.getByText('Your record')).toHaveCount(0);
+    await expect(
+      panel.getByText("From your watch's distance, so these don't count as records."),
+    ).toBeVisible();
+  });
+
   test('Back from the zones keeps the place on a run', async ({ page }) => {
     await createRacePlan(page);
     await seedRun(page);

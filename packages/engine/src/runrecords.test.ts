@@ -112,7 +112,7 @@ describe('personalRecords', () => {
 
 describe('runBestEfforts', () => {
   const efforts = (r: RecordRun, others: RecordRun[] = []) =>
-    runBestEfforts(r, personalRecords([r, ...others]));
+    runBestEfforts(r, [], personalRecords([r, ...others]));
 
   it('lists the run’s best efforts shortest first, unmarked without records', () => {
     const r = run('a', {
@@ -124,7 +124,7 @@ describe('runBestEfforts', () => {
         { distanceM: 1609.344, timeS: 500 },
       ],
     });
-    expect(runBestEfforts(r)).toEqual([
+    expect(runBestEfforts(r, [])).toEqual([
       { distanceM: 1000, timeS: 300, record: false },
       { distanceM: 1609.344, timeS: 500, record: false },
       { distanceM: 5000, timeS: 1700, record: false },
@@ -161,12 +161,33 @@ describe('runBestEfforts', () => {
     expect(efforts(r)).toEqual([{ distanceM: 5000, timeS: 1500, record: true }]);
   });
 
-  it('has none for an indoor run, a run without a track or a run faster than a runner can go', () => {
-    const indoor = run('i', { location: 'indoor', bests: at5k(1700) });
+  it('has none for a run without a track or a run faster than a runner can go', () => {
     const noTrack = run('n', { hasTrack: false, distanceM: 5050, movingS: 1700 });
     const fast = run('f', { distanceM: 21000, movingS: 2400, bests: at5k(1000) });
-    expect(efforts(indoor)).toEqual([]);
     expect(efforts(noTrack)).toEqual([]);
     expect(efforts(fast)).toEqual([]);
+  });
+
+  // 1.2 km at 5:00 /km, then 300 m in 60 s
+  const indoorTrack = [
+    { t: 360, d: 1200 },
+    { t: 420, d: 1500 },
+  ];
+  const indoor = run('i', { location: 'indoor', distanceM: 1500, movingS: 420, bests: [] });
+
+  it('finds an indoor run’s best efforts in its track, never as records', () => {
+    const records = personalRecords([indoor]);
+    expect(runBestEfforts(indoor, indoorTrack, records)).toEqual([
+      { distanceM: 1000, timeS: 270, record: false },
+    ]);
+  });
+
+  it('has none for an indoor run until its track is read', () => {
+    expect(runBestEfforts(indoor, [])).toEqual([]);
+  });
+
+  it('leaves out an indoor best faster than the world record', () => {
+    const track = [{ t: 100, d: 1000 }];
+    expect(runBestEfforts({ ...indoor, distanceM: 1000, movingS: 400 }, track)).toEqual([]);
   });
 });

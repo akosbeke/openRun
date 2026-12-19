@@ -126,12 +126,14 @@ function ZonesSection({
 
 function BestEfforts({
   run,
+  track,
   records,
 }: {
   run: RunSummary;
+  track: readonly TrackPoint[];
   records: PersonalRecords<RunSummary> | undefined;
 }) {
-  const efforts = runBestEfforts(run, records);
+  const efforts = runBestEfforts(run, track, records);
   if (efforts.length === 0) return null;
   return (
     <Panel title="Best efforts" label="Best efforts">
@@ -146,6 +148,11 @@ function BestEfforts({
           </li>
         ))}
       </ul>
+      {run.location === 'indoor' && (
+        <p className="activity-note">
+          From your watch&apos;s distance, so these don&apos;t count as records.
+        </p>
+      )}
     </Panel>
   );
 }
@@ -268,7 +275,7 @@ export function RunScreen({
           <SplitsTable splits={splits} />
         </Panel>
       )}
-      <BestEfforts run={run} records={records} />
+      <BestEfforts run={run} track={points} records={records} />
       {hr && (
         <Panel title="Heart rate" label="Heart rate">
           <HrChart
