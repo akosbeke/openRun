@@ -78,15 +78,17 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
     return deepEqual(sessions, w.sessions) ? w : rebuiltWeek(w, sessions, now.adjustment);
   };
   const { adjustments, ...rest } = before;
-  // An activity record goes with its session, so those up to `day` are those of `current`
-  const activities = (plan: Plan, keep: (date: IsoDate) => boolean): PlanRecord[] =>
-    (plan.adjustments ?? []).filter((r) => r.kind === 'activity' && keep(r.date));
-  const records = [
-    ...(adjustments ?? []).filter((r) => !isLasting(r) && r.kind !== 'activity'),
-    ...activities(current, (date) => date <= day),
-    ...activities(before, (date) => date > day),
-    ...lastingRecords(before, current, monday),
-  ];
+  // An activity record goes with its session, so those up to `day` are those of `current`; the
+  // records keep the order they were made in, since replay follows it
+  const kept = (current.adjustments ?? []).filter((r) => r.kind === 'activity' && r.date <= day);
+  const ordered = (adjustments ?? []).filter((r) => {
+    if (isLasting(r)) return false;
+    if (r.kind !== 'activity' || r.date > day) return true;
+    const at = kept.findIndex((k) => deepEqual(k, r));
+    if (at >= 0) kept.splice(at, 1);
+    return at >= 0;
+  });
+  const records = [...ordered, ...kept, ...lastingRecords(before, current, monday)];
   return {
     ...rest,
     weeks: before.weeks.map(week),

@@ -299,6 +299,20 @@ describe('undoing a planned activity', () => {
     expect(() => checkPlan(undone)).not.toThrow();
   });
 
+  it('keeps the records in the order they were made', () => {
+    const added = addActivity(bench, hike, '2026-12-11').proposed;
+    const away = goAway(
+      added,
+      { start: '2027-01-05', end: '2027-01-07', running: 'none' },
+      '2026-12-11',
+    ).proposed;
+    const changed = changeUnit(away, { from: '2026-12-14', unit: 'mi' }, '2026-12-14').proposed;
+    const first = runsOf(changed).find((r) => r.date >= '2026-12-14') as RunSession;
+    const undone = undoPlan(away, run(changed, first), []);
+    expect((undone.adjustments ?? []).map((r) => r.kind)).toEqual(['activity', 'away']);
+    expect(() => checkPlan(undone)).not.toThrow();
+  });
+
   it('keeps the activity and its record when the run shortened for it is done', () => {
     const marathon = generatePlan(RUNNERS.marathon315 as PlanRequest);
     const added = addActivity(
