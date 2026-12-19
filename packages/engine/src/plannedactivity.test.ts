@@ -10,6 +10,7 @@ import { logSession } from './log.js';
 import { activityDone, addActivity, removeActivity } from './plannedactivity.js';
 import type { PlannedActivity } from './plannedactivity.js';
 import { shortenLimits, shortenSession } from './shorten.js';
+import { addTuneUp } from './tuneup.js';
 import type {
   ActivitySession,
   IsoDate,
@@ -116,6 +117,18 @@ describe('addActivity', () => {
     expect(p.warnings).toEqual([
       { code: 'ACTIVITY_NEAR_RACE', params: { type: 'hike', date: '2027-01-23' } },
     ]);
+  });
+
+  it('does not warn about a race the day before the activity', () => {
+    const tuned = addTuneUp(
+      bench,
+      { date: '2026-12-27', distanceM: 5000, name: 'Tune-up 5K' },
+      TODAY,
+    ).proposed;
+    const after = addActivity(tuned, hike('2026-12-28'), TODAY);
+    expect(codes(after.warnings)).not.toContain('ACTIVITY_NEAR_RACE');
+    const before = addActivity(tuned, hike('2026-12-26'), TODAY);
+    expect(codes(before.warnings)).toContain('ACTIVITY_NEAR_RACE');
   });
 
   it('leaves a clashing run alone when it is already logged', () => {

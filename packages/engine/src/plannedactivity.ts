@@ -183,6 +183,8 @@ function resolved(
   const racing = allSessions(work).some(
     (s) =>
       (s.kind === 'race' || s.kind === 'tuneUp') &&
+      // A race the day before is over by the time the activity starts
+      s.date >= activity.date &&
       near(s.date) &&
       clashes(effortLoad(5, s.targetTimeS, vdot)),
   );
