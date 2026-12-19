@@ -160,6 +160,7 @@ export const ActivitySheet: FC<{
             options={EFFORTS}
             value={effort}
             onChange={changed(setEffort)}
+            optional
           />
           <span className="setup-hint">Optional. Hard means you’ll feel it the next day.</span>
         </div>

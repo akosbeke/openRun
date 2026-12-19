@@ -259,6 +259,21 @@ describe('Segmented', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('treadmill');
     expect(tapHaptic).toHaveBeenCalledTimes(1);
   });
+
+  it('clears an optional choice on a second tap', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Segmented label="Where" options={options} value="outdoor" onChange={onChange} optional />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Outdoor' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(tapHaptic).toHaveBeenCalledTimes(1);
+    rerender(
+      <Segmented label="Where" options={options} value={undefined} onChange={onChange} optional />,
+    );
+    const pressed = screen.getAllByRole('button').map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed).toEqual(['false', 'false']);
+  });
 });
 
 describe('IconButton', () => {

@@ -75,6 +75,21 @@ describe('ActivitySheet', () => {
     ]);
   });
 
+  it('clears the effort when the chosen one is tapped again', () => {
+    const { propose } = show();
+    fill(DAY, '90');
+    const hard = screen.getByRole('button', { name: 'Hard' });
+    fireEvent.click(hard);
+    expect(hard.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(hard);
+    expect(hard.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(submit());
+    expect(propose).toHaveBeenCalledWith(
+      addActivity(benchmark, { date: DAY, type: 'hike', minutes: 90 }, TODAY),
+      'Add hike',
+    );
+  });
+
   it('lists every activity by name, in order, with Hike chosen', () => {
     show();
     const names = [...select().options].map((o) => o.textContent ?? '');
