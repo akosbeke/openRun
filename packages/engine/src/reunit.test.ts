@@ -7,6 +7,8 @@ import { RUNNERS } from './fixtures/runners.js';
 import { inHalfMiles, isWhole, runsOf, sizedMetres } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
+import { getTemplate } from './library.js';
+import { addActivity } from './plannedactivity.js';
 import { easeBackIn } from './missed.js';
 import { extendPlan, recalibrate, regenerateFrom, repeatWeek } from './operations.js';
 import { unitOn } from './records.js';
@@ -309,5 +311,37 @@ describe('withUnit', () => {
     expect(miles).toEqual({ ...request, unit: 'mi' });
     expect('unit' in withUnit(miles, 'km')).toBe(false);
     expect(withUnit(miles, 'km')).toEqual(request);
+  });
+});
+
+describe('changeUnit after an activity was planned over an adjustment', () => {
+  const hike = { date: '2027-01-01', type: 'hike', minutes: 240 } as const;
+  const allRuns = (plan: Plan) => plan.weeks.flatMap(runsOf);
+  const runOn = (plan: Plan, date: IsoDate) =>
+    allRuns(plan).find((r) => r.date === date && getTemplate(r.templateId).role !== 'long');
+  const adjusted: [string, (p: Plan) => Plan][] = [
+    ['an easing', (p) => easeOff(p, { start: '2026-12-28', days: 7 }, today).proposed],
+    [
+      'an easy trip',
+      (p) => goAway(p, { start: '2026-12-29', end: '2026-12-31', running: 'easy' }, today).proposed,
+    ],
+  ];
+
+  it.each(adjusted)('a planned activity added after %s is placed the same', (_, adjust) => {
+    const planned = addActivity(adjust(bench), hike, today).proposed;
+    const changed = changeUnit(planned, { from: '2026-12-21', unit: 'mi' }, today).proposed;
+    const strip = (plan: Plan) =>
+      allRuns(plan).map(({ id, date, movedFrom, templateId }) => ({
+        id,
+        date,
+        movedFrom,
+        templateId,
+      }));
+    expect(strip(changed)).toEqual(strip(planned));
+    expect(runOn(changed, '2026-12-31')).toEqual(
+      expect.objectContaining({ id: runOn(planned, '2026-12-31')?.id }),
+    );
+    const why = allRuns(changed).flatMap((r) => r.why.map((x) => x.code));
+    expect(why).not.toContain('MOVED_FOR_ACTIVITY');
   });
 });

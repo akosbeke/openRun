@@ -6,7 +6,9 @@ import { RUNNERS } from './fixtures/runners.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { easeOff, goAway } from './adjust.js';
 import { generatePlan } from './generate.js';
-import { repeatWeek } from './operations.js';
+import { getTemplate } from './library.js';
+import { addActivity } from './plannedactivity.js';
+import { recalibrate, repeatWeek } from './operations.js';
 import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, RunDays, RunSession, Weekday } from './types.js';
@@ -336,4 +338,68 @@ describe('changeDays sweep', () => {
       expect(proposals).toBeGreaterThan(0);
     },
   );
+});
+
+describe('changeDays with a planned activity', () => {
+  const hike = (date: IsoDate) => ({ date, type: 'hike', minutes: 240 }) as const;
+  const activitiesOf = (plan: Plan) =>
+    plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'activity');
+  const hard = (plan: Plan, from: IsoDate, to: IsoDate) =>
+    runs(plan, from, to).filter((r) => {
+      const { role } = getTemplate(r.templateId);
+      return role === 'long' || role === 'quality';
+    });
+  const mon = mondayOfWeek(bench, 5);
+
+  it('changing run days keeps a planned hike and re-runs the clash check', () => {
+    const planned = addActivity(bench, hike('2026-12-25'), today).proposed;
+    const { proposed } = changeDays(planned, { from: mon, days: four }, today);
+    expect(activitiesOf(proposed).map((s) => s.id)).toEqual(['2026-12-25-activity-0']);
+    expect(proposed.adjustments?.filter((r) => r.kind === 'activity')).toEqual([
+      { kind: 'activity', date: '2026-12-25', type: 'hike', minutes: 240 },
+    ]);
+    for (const r of hard(proposed, '2026-12-24', '2026-12-26')) {
+      expect.soft(r.date, `${r.id} sits next to the hike`).toBe('never');
+    }
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('an activity on the Sunday before the regeneration Monday still clears the runs after it', () => {
+    const planned = addActivity(bench, hike('2026-12-20'), '2026-12-18').proposed;
+    expect(runs(planned, '2026-12-21').find((r) => r.movedFrom === '2026-12-21')?.date).toBe(
+      '2026-12-22',
+    );
+    const { proposed } = changeDays(
+      planned,
+      { from: '2026-12-21', days: days(['mon', 'tue', 'thu', 'sat', 'sun'], 'mon', 4) },
+      '2026-12-18',
+    );
+    for (const r of hard(proposed, '2026-12-19', '2026-12-21')) {
+      expect(r.why.map((w) => w.code)).toContain('SHORTENED_FOR_ACTIVITY');
+    }
+    expect(activitiesOf(proposed)).toEqual(activitiesOf(planned));
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('recalibrating keeps the runs clear of an activity on the Sunday before', () => {
+    const planned = addActivity(bench, hike('2026-12-20'), '2026-12-18').proposed;
+    const { proposed } = recalibrate(
+      planned,
+      { distanceM: 5000, timeS: 1380, date: '2026-12-14' },
+      '2026-12-18',
+    );
+    for (const r of hard(proposed, '2026-12-19', '2026-12-21')) {
+      expect(r.why.map((w) => w.code)).toContain('SHORTENED_FOR_ACTIVITY');
+    }
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('an activity before the regeneration Monday is left as it was', () => {
+    const planned = addActivity(bench, hike('2026-12-19'), today).proposed;
+    const { proposed } = changeDays(planned, { from: mon, days: four }, today);
+    const week = (p: Plan) => p.weeks.find((w) => w.startDate === mondayOfWeek(bench, 4));
+    expect(week(proposed)).toEqual(week(planned));
+    expect(activitiesOf(proposed)).toEqual(activitiesOf(planned));
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
 });

@@ -238,6 +238,11 @@ describe('watchSchedule', () => {
     expect(ids(planOf([strength, race, tuneUp, on(1, 'run')]))).toEqual(['run']);
   });
 
+  it('never sends an activity, even on a day with a run', () => {
+    const hike = { kind: 'activity', id: 'h', date: today } as Session;
+    expect(ids(planOf([on(0, 'run'), hike]))).toEqual(['run']);
+  });
+
   it('leaves out sessions that are logged as done or skipped', () => {
     const log: SessionLog[] = [
       { sessionId: 'a', date: today, status: 'done' },

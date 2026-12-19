@@ -901,6 +901,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={refuse}
             pendingTreadmill={[]}
             runs={runs}
+            activities={activities}
             notices={warnings}
             watch={watch}
             onTurnOn={refuse}
@@ -1010,6 +1011,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
             runs={runs}
+            activities={activities}
             notices={warnings}
             watch={watch}
             onTurnOn={turnOn}

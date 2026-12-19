@@ -1,4 +1,5 @@
 import {
+  addActivity,
   addTuneUp,
   countsForPaceCheck,
   followOn,
@@ -7,7 +8,7 @@ import {
   pacedReps,
   repeatWeek,
 } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import type { IsoDate, Plan, PlannedActivity, RunSession } from '@openrun/engine';
 import { FIXTURES } from '../lib/planSource';
 import type { FixtureId } from '../lib/planSource';
 
@@ -40,6 +41,12 @@ export const withTuneUp = (
   race: Parameters<typeof addTuneUp>[1],
   today = '2026-12-11',
 ): Plan => addTuneUp(plan, race, today).proposed;
+
+export const withActivity = (
+  plan: Plan,
+  activity: PlannedActivity,
+  today: IsoDate = activity.date,
+): Plan => addActivity(plan, activity, today).proposed;
 
 // Logs the first counted sessions on a treadmill at the planned speeds, one per effort
 export function withTreadmillLogs(

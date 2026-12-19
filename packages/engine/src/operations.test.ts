@@ -3,7 +3,7 @@ import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { applyRealign, easeOff, goAway, rebuiltWeek } from './adjust.js';
-import { generatePlan } from './generate.js';
+import { generatePlan, sortSessions } from './generate.js';
 import { getTemplate } from './library.js';
 import { weekOfReason } from './reasons.js';
 import {
@@ -1304,5 +1304,89 @@ describe('regenerating weeks with the days in effect', () => {
       records[4],
       { kind: 'easing', window: { start: week(runWalk, 7).startDate, days: 3 } },
     ]);
+  });
+});
+
+describe('planned activities', () => {
+  const hike: Session = {
+    kind: 'activity',
+    id: '2026-12-05-activity-0',
+    date: '2026-12-05',
+    type: 'hike',
+    minutes: 180,
+    why: [],
+  };
+  const withHike: Plan = {
+    ...benchPlan,
+    weeks: benchPlan.weeks.map((w) =>
+      w.sessions.some((s) => s.date === hike.date)
+        ? { ...w, sessions: sortSessions([...w.sessions, hike]) }
+        : w,
+    ),
+    adjustments: [{ kind: 'activity', date: hike.date, type: 'hike', minutes: 180 }],
+  };
+  const onSaturday = (plan: Plan) =>
+    plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === hike.date);
+
+  it('moveSession rejects an activity', () => {
+    const e = errorOf(() => moveSession(withHike, hike.id, '2026-12-04')) as InvalidRequestError;
+    expect([e.field, e.message]).toEqual([
+      'sessionId',
+      'a planned activity cannot move; remove it and add it again',
+    ]);
+  });
+
+  it('a run can move onto a day with an activity and the activity stays', () => {
+    const thursdayRun = withHike.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.date === '2026-12-03' && s.kind === 'run') as Session;
+    const { proposed } = moveSession(withHike, thursdayRun.id, hike.date);
+    expect(onSaturday(proposed).map((s) => s.kind)).toEqual(['run', 'strength', 'activity']);
+    expect(onSaturday(proposed).at(-1)).toEqual(hike);
+  });
+
+  it('plannedId of an activity is its own id', () => {
+    expect(plannedId(hike)).toBe(hike.id);
+  });
+
+  it('a repeated run/walk week does not repeat its activity', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const first = week(runWalk, 2);
+    const date = addDays(first.startDate, 5);
+    const planned: Session = { ...hike, id: `${date}-activity-0`, date };
+    const record = { kind: 'activity', date, type: 'hike', minutes: 180 } as const;
+    const withIt: Plan = {
+      ...runWalk,
+      weeks: runWalk.weeks.map((w) =>
+        w.index === 2 ? { ...w, sessions: sortSessions([...w.sessions, planned]) } : w,
+      ),
+      adjustments: [record],
+    };
+    const { proposed } = repeatWeek(withIt, 2);
+    const activities = proposed.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'activity');
+    expect(activities.map((s) => s.date)).toEqual([date]);
+  });
+
+  it('a repeated run/walk week leaves later planned activities on their dates', () => {
+    const runWalk = generatePlan(runWalkRequest());
+    const date = addDays(week(runWalk, 4).startDate, 5);
+    const planned: Session = { ...hike, id: `${date}-activity-0`, date };
+    const record = { kind: 'activity', date, type: 'hike', minutes: 180 } as const;
+    const withIt: Plan = {
+      ...runWalk,
+      weeks: runWalk.weeks.map((w) =>
+        w.index === 4 ? { ...w, sessions: sortSessions([...w.sessions, planned]) } : w,
+      ),
+      adjustments: [record],
+    };
+    const { proposed } = repeatWeek(withIt, 2);
+    const held = proposed.weeks.filter((w) => w.sessions.some((s) => s.kind === 'activity'));
+    expect(held).toHaveLength(1);
+    expect(held[0]?.sessions.find((s) => s.kind === 'activity')).toEqual(planned);
+    const start = held[0]?.startDate ?? '';
+    expect(start <= date && date <= addDays(start, 6)).toBe(true);
+    expect(proposed.adjustments).toEqual([record]);
   });
 });

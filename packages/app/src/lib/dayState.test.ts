@@ -1,7 +1,7 @@
 import { logSession } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';
 import { formatDate } from './format';
 import { sessionSize } from './session';
@@ -10,6 +10,7 @@ import {
   barLook,
   dayLabel,
   dayTitle,
+  mainSession,
   restLine,
   sessionSeconds,
   sessionState,
@@ -46,6 +47,12 @@ const tuned = withTuneUp(plan, { date: '2026-12-19', distanceM: 5000, name: 'Par
 const tuneUp = tuned.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'tuneUp');
 if (tuneUp?.kind !== 'tuneUp') throw new Error('no tune-up');
 const result: RaceResult = { distanceM: 10_000, timeS: 3000, date: race.date };
+
+// A hard hike on the Sunday rest day of week 4
+const HIKE_DAY = '2026-12-20';
+const hiked = withActivity(plan, { date: HIKE_DAY, type: 'hike', minutes: 180, effort: 5 });
+const hike = hiked.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'activity');
+if (hike?.kind !== 'activity') throw new Error('no planned hike');
 
 const runOf = (p: Plan, templateId: RunSession['templateId']): RunSession => {
   const found = p.weeks
@@ -95,6 +102,33 @@ describe('sessionState', () => {
 
   it('is past for strength before today', () => {
     expect(sessionState(strength, ctx(addDays(strength.date, 1)))).toBe('past');
+  });
+});
+
+describe('sessionState of a planned activity', () => {
+  it('is done once an activity of its type is logged that day, else planned or past', () => {
+    const on = (today: IsoDate, logged: { date: IsoDate; type: 'hike' | 'walk' }[] = []) =>
+      sessionState(
+        hike,
+        ctx(today, {
+          plan: hiked,
+          activities: logged.map(({ date, type }) => ({
+            id: `${type}-${date}`,
+            source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+            start: `${date}T08:00:00.000Z`,
+            end: `${date}T11:00:00.000Z`,
+            date,
+            type,
+            durationS: 10800,
+          })),
+        }),
+      );
+    expect(on(HIKE_DAY)).toBe('today');
+    expect(on('2026-12-19')).toBe('upcoming');
+    expect(on('2026-12-21')).toBe('past');
+    expect(on(HIKE_DAY, [{ date: HIKE_DAY, type: 'walk' }])).toBe('today');
+    expect(on(HIKE_DAY, [{ date: '2026-12-19', type: 'hike' }])).toBe('today');
+    expect(on(HIKE_DAY, [{ date: HIKE_DAY, type: 'hike' }])).toBe('done');
   });
 });
 
@@ -225,6 +259,22 @@ describe('dayLabel', () => {
     expect(label).toBe(
       `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
     );
+  });
+
+  it('a day with only a hike is not shown as rest', () => {
+    const c = ctx('2026-12-11', { plan: hiked });
+    const day = [hike];
+    expect(mainSession(day)).toBe(hike);
+    expect(dayLabel(HIKE_DAY, day, c, 'km')).toBe(
+      `${formatDate(HIKE_DAY, 'full')}, Hike 3 h, planned`,
+    );
+  });
+
+  it('keeps the run main on a day that also has a planned activity', () => {
+    const p = withActivity(plan, { date: '2026-12-19', type: 'yoga', minutes: 30 }, '2026-12-11');
+    const day = p.weeks.flatMap((w) => w.sessions).filter((s) => s.date === '2026-12-19');
+    expect(day.map((s) => s.kind)).toEqual(['run', 'activity']);
+    expect(mainSession(day)?.kind).toBe('run');
   });
 
   it('says rest for a day with no session', () => {

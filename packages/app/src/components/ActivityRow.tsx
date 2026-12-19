@@ -108,6 +108,10 @@ const GLYPHS: Record<ActivityType, ReactNode> = {
   ),
 };
 
+export const ActivityGlyph = ({ type, size = 22 }: { type: ActivityType; size?: number }) => (
+  <IconSvg size={size}>{GLYPHS[type]}</IconSvg>
+);
+
 // A workout from Health that is not a run. dated: shows its date, which a day's own list leaves out
 export function ActivityRow({
   activity,
@@ -129,7 +133,7 @@ export function ActivityRow({
     <li>
       <div className="past-run-row activity-row">
         <span className="activity-glyph">
-          <IconSvg>{GLYPHS[type]}</IconSvg>
+          <ActivityGlyph type={type} />
         </span>
         <span className="past-run-main">
           <span className="past-run-name">{activityName(type)}</span>

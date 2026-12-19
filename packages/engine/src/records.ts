@@ -1,3 +1,4 @@
+import { ACTIVITY_TYPES } from './activityrecord.js';
 import { mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError } from './errors.js';
 import {
@@ -8,6 +9,8 @@ import {
   EASE_MIN_DAYS,
   HEAT_MAX_C,
   HEAT_MIN_C,
+  MAX_ACTIVITY_S,
+  MIN_PLANNED_ACTIVITY_MIN,
   MIN_RACE_RUNS_PER_WEEK,
   MISSED_MIN_DAYS_OFF,
   REALIGN_MAX_DAYS_OFF,
@@ -29,6 +32,7 @@ const RECORD_FIELDS = {
   realign: ['kind', 'from', 'daysOff'],
   heat: ['kind', 'date', 'celsius'],
   altitude: ['kind', 'window', 'metres'],
+  activity: ['kind', 'date', 'type', 'minutes', 'effort'],
 } as const satisfies Record<PlanRecord['kind'], readonly string[]>;
 
 // The days in effect for the week of `date`: the last days record from that Monday or earlier
@@ -164,6 +168,11 @@ export function checkRecords(plan: Plan): void {
         throw new InvalidRequestError(path, 'overlaps another altitude stay');
       }
       stays.push({ start, end });
+    } else if (kind === 'activity') {
+      date(record.date, `${path}.date`);
+      oneOf(record.type, `${path}.type`, ACTIVITY_TYPES);
+      int(record.minutes, `${path}.minutes`, MIN_PLANNED_ACTIVITY_MIN, MAX_ACTIVITY_S / 60);
+      if (record.effort !== undefined) int(record.effort, `${path}.effort`, 1, 5);
     } else {
       const unknown: never = kind;
       throw new EngineError(`Unchecked record kind ${String(unknown)}`);

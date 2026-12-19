@@ -531,9 +531,19 @@ label.row-title {
   font-weight: 600;
 }
 
-.hero-kicker .icon {
+.hero-kicker > .icon {
   margin-left: auto;
   stroke-width: 2.4;
+}
+
+.hero-kicker-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hero-kicker-text .icon {
+  flex: none;
 }
 
 .hero-text {
@@ -570,6 +580,11 @@ label.row-title {
 
 :is(.effort-panel, .effort-hero):not(.on-fill) :is(.hero-kicker, .hero-sub) {
   color: var(--ink-2);
+}
+
+/* Done without a fill of its own, as a planned activity: the check is green */
+:is(.effort-panel, .effort-hero):not(.on-fill) .hero-kicker[data-mark='check'] > .icon {
+  color: var(--effort-2);
 }
 
 .shape {

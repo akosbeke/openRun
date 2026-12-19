@@ -5,6 +5,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
+import { addActivity } from './plannedactivity.js';
 import { addTuneUp } from './tuneup.js';
 import type { TuneUp } from './tuneup.js';
 import { predictRaceTimeS } from './vdot.js';
@@ -257,6 +258,15 @@ describe('addTuneUp', () => {
       } as const;
       const logged = logSession(bench, entry, tempo.date);
       expect(field(logged, race('2026-12-11', 5000), '2026-12-11')).toBe('race.date');
+    });
+
+    it('a day with a planned activity', () => {
+      const hiking = addActivity(
+        bench,
+        { date: '2026-12-19', type: 'hike', minutes: 120 },
+        startOf(bench),
+      ).proposed;
+      expect(field(hiking, race('2026-12-19', 5000))).toBe('race.date');
     });
 
     it('a date in the taper', () => {

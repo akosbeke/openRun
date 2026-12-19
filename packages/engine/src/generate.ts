@@ -21,7 +21,7 @@ import {
 } from './runwalk.js';
 import { isHardRole, layoutWeek, qualityCount } from './skeleton.js';
 import type { Role } from './skeleton.js';
-import { buildRunSession, easyStepS, sessionId } from './steps.js';
+import { SESSION_ORDER, buildRunSession, easyStepS, sessionId } from './steps.js';
 import type { SessionInput } from './steps.js';
 import { placeStrength } from './strength.js';
 import {
@@ -722,8 +722,7 @@ function leadInSessions(
 
 export const sortSessions = (sessions: readonly Session[]): Session[] =>
   [...sessions].sort(
-    (a, b) =>
-      a.date.localeCompare(b.date) || Number(a.kind === 'strength') - Number(b.kind === 'strength'),
+    (a, b) => a.date.localeCompare(b.date) || SESSION_ORDER[a.kind] - SESSION_ORDER[b.kind],
   );
 
 export function weekTotals(sessions: readonly Session[]): {

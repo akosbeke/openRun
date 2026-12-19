@@ -1,12 +1,19 @@
-import type { ActivityRecord, IsoDate, RunSummary, Session } from '@openrun/engine';
+import type { ReactNode } from 'react';
+import type {
+  ActivityRecord,
+  ActivitySession,
+  IsoDate,
+  RunSummary,
+  Session,
+} from '@openrun/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
-import { dayTitle, mainSession, restLine } from '../lib/dayState';
+import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
-import { dayEffort } from '../lib/session';
+import { activityNote, dayEffort, sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
-import { ActivityRow } from './ActivityRow';
+import { ActivityGlyph, ActivityRow } from './ActivityRow';
 import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
 import { EffortPanel, fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
@@ -51,12 +58,54 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   );
 }
 
-function Activities({ activities }: { activities: readonly ActivityRecord[] }) {
-  if (activities.length === 0) return null;
+// A planned activity under the day's run, linking to its page
+function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySession }) {
+  const unit = useUnit();
+  const { name, size } = sessionRowText(session, ctx.plan.request, unit);
+  const state = sessionState(session, ctx);
+  const done = state === 'done';
+  const note = activityNote(session, state);
+  return (
+    <li>
+      <a
+        className="past-run-row activity-row planned-row"
+        href={workoutHref(session, session.date)}
+      >
+        <span className="activity-glyph">
+          <ActivityGlyph type={session.type} />
+        </span>
+        <span className="past-run-main">
+          <span className="past-run-name">{name}</span>{' '}
+          {note !== undefined && <span className="past-run-date">{note}</span>}
+        </span>{' '}
+        <span className="past-run-stats">
+          <span className="past-run-distance">{size}</span>
+        </span>
+        <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
+          <Icon name={done ? 'check' : 'chevron'} size={18} />
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function Activities({
+  ctx,
+  planned,
+  logged,
+}: {
+  ctx: DayContext;
+  planned: readonly ActivitySession[];
+  logged: readonly ActivityRecord[];
+}) {
+  if (planned.length === 0 && logged.length === 0) return null;
   return (
     <Panel label="Activities">
       <ul className="past-run-list">
-        {activities.map((a) => (
+        {planned.map((s) => (
+          <PlannedRow key={s.id} ctx={ctx} session={s} />
+        ))}
+        {logged.map((a) => (
           <ActivityRow key={a.id} activity={a} dated={false} />
         ))}
       </ul>
@@ -64,30 +113,40 @@ function Activities({ activities }: { activities: readonly ActivityRecord[] }) {
   );
 }
 
-// run: the record behind the day's run, when its log has one; activities: those of every day
+// run: the record behind the day's run, when its log has one; add: what lets the runner plan an
+// activity on the day
 export function DayPanel({
   ctx,
   date,
   run,
-  activities = [],
+  add,
 }: {
   ctx: DayContext;
   date: IsoDate;
   run?: RunSummary | undefined;
-  activities?: readonly ActivityRecord[];
+  add?: ReactNode;
 }) {
-  const main = mainSession(sessionsOn(ctx.plan, date));
-  const own = <Activities activities={activities.filter((a) => a.date === date)} />;
-  return main ? (
+  const sessions = sessionsOn(ctx.plan, date);
+  const main = mainSession(sessions);
+  const own = (
+    <Activities
+      ctx={ctx}
+      planned={sessions.filter((s): s is ActivitySession => s !== main && s.kind === 'activity')}
+      logged={(ctx.activities ?? []).filter((a) => a.date === date)}
+    />
+  );
+  // A day of a planned activity alone is no running day either, so the next run shows under it
+  const next = (!main || main.kind === 'activity') && <NextRun ctx={ctx} date={date} />;
+  return (
     <>
-      <SessionPanel ctx={ctx} date={date} session={main} run={run} />
+      {main ? (
+        <SessionPanel ctx={ctx} date={date} session={main} run={run} />
+      ) : (
+        <EffortPanel icon="rest" title="Rest" sub={restLine(date, ctx)} />
+      )}
       {own}
-    </>
-  ) : (
-    <>
-      <EffortPanel icon="rest" title="Rest" sub={restLine(date, ctx)} />
-      {own}
-      <NextRun ctx={ctx} date={date} />
+      {add}
+      {next}
     </>
   );
 }

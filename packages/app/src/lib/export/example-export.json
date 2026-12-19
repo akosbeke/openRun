@@ -1,6 +1,6 @@
 {
   "format": "openrun-export",
-  "version": 3,
+  "version": 4,
   "exportedAt": "2026-12-16T09:30:00.000Z",
   "appVersion": "0.1.0",
   "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },

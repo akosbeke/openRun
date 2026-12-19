@@ -15,6 +15,7 @@ const minutes = (s: number): string => `${Math.round(s / 60)} min`;
 function volume(s: Session, unit: DistanceUnit): string {
   if (s.kind === 'race' || s.kind === 'tuneUp') return distance(s.distanceM, unit);
   if (s.kind === 'strength') return '';
+  if (s.kind === 'activity') return minutes(s.minutes * 60);
   return s.estimatedDistanceM === undefined
     ? minutes(s.estimatedDurationS)
     : distance(s.estimatedDistanceM, unit);
@@ -30,8 +31,8 @@ function weekHeader(w: Week, unit: DistanceUnit): string {
 }
 
 function row(s: Session, unit: DistanceUnit): string[] {
-  const name = s.kind === 'strength' ? 'Strength' : s.name;
-  const effort = s.kind === 'strength' ? '' : `E${s.effort}`;
+  const name = s.kind === 'strength' ? 'Strength' : s.kind === 'activity' ? s.type : s.name;
+  const effort = s.kind === 'strength' || s.effort === undefined ? '' : `E${s.effort}`;
   const strength = s.kind === 'strength' ? `${s.type}, ${s.intensity}` : '';
   return [s.date, weekdayOf(s.date), name, volume(s, unit), effort, strength];
 }
