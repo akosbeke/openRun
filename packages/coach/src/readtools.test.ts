@@ -254,6 +254,17 @@ describe('fitness, profile and strength tools', () => {
     expect(d.bests.find((b) => b.distanceM === 5000)?.timeS).toBe(fastest5k);
   });
 
+  it('shows VDOT with one decimal in the text and keeps the data unrounded', () => {
+    const data = raceData({
+      fitness: [{ date: '2026-12-01', vdot: 47.04, cause: { kind: 'raceResult' } }],
+    });
+    const r = call(data, 'fitness');
+    expect(r.text).toContain('Current VDOT: 47.0');
+    expect(r.text).toContain('VDOT 47.0 ·');
+    expect(r.text).not.toContain('47.04');
+    expect((r.data as { vdot: number }).vdot).toBe(47.04);
+  });
+
   it('falls back to the plan VDOT when the log is empty', () => {
     const data = raceData();
     expect((call(data, 'fitness').data as { vdot: number }).vdot).toBe(data.plan?.profile.vdot);

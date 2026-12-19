@@ -37,6 +37,7 @@ import {
   speedText,
   timeText,
   todayText,
+  vdotText,
 } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
@@ -151,7 +152,7 @@ function overview(data: CoachData): ToolResult {
   const { vdot, paces } = plan.profile;
   if (vdot !== undefined && paces) {
     lines.push(
-      `VDOT ${vdot}${plan.profile.vdotEstimated ? ' (estimated)' : ''}. Paces: easy up to ${paceText(paces.easyCeiling, unit)}, marathon ${paceText(paces.marathon, unit)}, threshold ${paceText(paces.threshold, unit)}, interval ${paceText(paces.interval, unit)}, repetition ${paceText(paces.repetition, unit)}`,
+      `VDOT ${vdotText(vdot)}${plan.profile.vdotEstimated ? ' (estimated)' : ''}. Paces: easy up to ${paceText(paces.easyCeiling, unit)}, marathon ${paceText(paces.marathon, unit)}, threshold ${paceText(paces.threshold, unit)}, interval ${paceText(paces.interval, unit)}, repetition ${paceText(paces.repetition, unit)}`,
     );
   }
   const days = runDaysOn(plan, week?.startDate ?? today);

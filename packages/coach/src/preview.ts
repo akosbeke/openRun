@@ -2,7 +2,7 @@ import { InvalidRequestError, deepEqual, explain } from '@openrun/engine';
 import type { Plan, Proposal, Session } from '@openrun/engine';
 import type { CoachData } from './data.js';
 import type { Operation } from './operation.js';
-import { dateText, sessionLine } from './text.js';
+import { dateText, sessionLine, vdotText } from './text.js';
 
 export type Preview = {
   id: string;
@@ -36,7 +36,7 @@ export function previewSummary(proposal: Proposal, data: CoachData): string {
   if (data.next) lines.push('Your lined-up plan is rebuilt to follow.');
   const { vdot } = proposal.proposed.profile;
   if (vdot !== undefined && vdot !== plan.profile.vdot) {
-    lines.push(`Your fitness value becomes VDOT ${vdot.toFixed(1)}.`);
+    lines.push(`Your fitness value becomes VDOT ${vdotText(vdot)}.`);
   }
   return lines.join('\n');
 }

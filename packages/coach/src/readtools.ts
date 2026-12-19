@@ -38,6 +38,7 @@ import {
   raceDistanceLabel,
   speedText,
   timeText,
+  vdotText,
 } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
@@ -278,7 +279,7 @@ function fitness(data: CoachData): ToolResult {
     best ? [{ distanceM, timeS: best.timeS, date: best.run.date }] : [],
   );
   const lines = [
-    `Current VDOT: ${vdot}`,
+    `Current VDOT: ${vdotText(vdot)}`,
     'Estimated race times at this fitness:',
     ...estimates.map((e) => `${raceDistanceLabel(e.distanceM, data.unit)}: ${timeText(e.timeS)}`),
   ];
@@ -286,7 +287,7 @@ function fitness(data: CoachData): ToolResult {
     lines.push(
       'Fitness log:',
       ...data.fitness.map(
-        (e) => `${dateText(e.date, 'short')}: VDOT ${e.vdot} · ${causeText(e.cause)}`,
+        (e) => `${dateText(e.date, 'short')}: VDOT ${vdotText(e.vdot)} · ${causeText(e.cause)}`,
       ),
     );
   }

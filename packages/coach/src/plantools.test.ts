@@ -98,6 +98,18 @@ describe('plan read tools', () => {
       expect(d.paces.thresholdSPerKm).toBe(plan.profile.paces?.threshold);
     });
 
+    it('shows VDOT with one decimal', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const unrounded = {
+        ...data,
+        plan: { ...plan, profile: { ...plan.profile, vdot: 36.01899061441389 } },
+      };
+      const result = call(unrounded, 'plan_overview');
+      expect(result.text).toContain('VDOT 36.0');
+      expect(result.text).not.toContain('36.01899061441389');
+    });
+
     it('shows the next plan lined up', () => {
       const data = raceData();
       const plan = data.plan as Plan;

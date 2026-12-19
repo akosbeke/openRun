@@ -51,6 +51,8 @@ export const paceText = (sPerKm: number, unit: DistanceUnit): string =>
 export const paceRangeText = (p: { fast: number; slow: number }, unit: DistanceUnit): string =>
   `${paceNumber(p.fast, unit)}–${paceText(p.slow, unit)}`;
 
+export const vdotText = (vdot: number): string => vdot.toFixed(1);
+
 export const speedText = (kph: number, unit: DistanceUnit): string =>
   `${(kph / kmPer(unit)).toFixed(1)} ${unit === 'mi' ? 'mph' : 'km/h'}`;
 
