@@ -62,6 +62,7 @@ npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health da
                                         # a full run takes about 12 minutes; always use the script (it does the fresh installs, the plan and the seeder install)
                                         # while working, run only the affected class; do one full run before a PR that changes native code, storage, import or setup
 xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
+npm run connector -w @openrun/coach -- <export.json>  # local MCP test connector (preview only)
 ```
 
 Swift tests of the watch plugin: `xcodebuild test -scheme OpenrunCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).

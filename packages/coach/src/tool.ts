@@ -1,0 +1,60 @@
+import { InvalidRequestError } from '@openrun/engine';
+import type { Access, Category, CoachData, Grants } from './data.js';
+import type { Preview, PreviewBook } from './preview.js';
+import { checkArgs } from './schema.js';
+import type { JsonSchema } from './schema.js';
+
+export type ToolResult = { text: string; data?: unknown; isError?: true };
+
+export type CoachContext = {
+  data: CoachData;
+  grants: Grants;
+  now: Date;
+  previews: PreviewBook;
+  apply: (p: Preview) => string;
+  onError?: (e: unknown) => void;
+};
+
+export type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  category: Category;
+  access: 'see' | 'change';
+  // A second category whose grant also unlocks the tool
+  alsoFor?: Category;
+  inputSchema: JsonSchema;
+  run(ctx: CoachContext, args: Record<string, unknown>): ToolResult;
+};
+
+const covers = (granted: Access, needed: 'see' | 'change'): boolean =>
+  granted === 'change' || (granted === 'see' && needed === 'see');
+
+const allowed = (tool: Tool, grants: Grants): boolean =>
+  covers(grants[tool.category], tool.access) ||
+  (tool.alsoFor !== undefined && covers(grants[tool.alsoFor], tool.access));
+
+const error = (text: string): ToolResult => ({ text, isError: true });
+
+export const listTools = (tools: readonly Tool[], grants: Grants): Tool[] =>
+  tools.filter((tool) => allowed(tool, grants));
+
+export function callTool(
+  tools: readonly Tool[],
+  ctx: CoachContext,
+  name: string,
+  args: unknown,
+): ToolResult {
+  const tool = tools.find((t) => t.name === name);
+  if (!tool) return error(`Unknown tool ${name}.`);
+  if (!allowed(tool, ctx.grants)) {
+    return error(`Not allowed: ${tool.category} is not shared with the assistant.`);
+  }
+  try {
+    return tool.run(ctx, checkArgs(tool.inputSchema, args));
+  } catch (e) {
+    if (e instanceof InvalidRequestError) return error(`${e.field}: ${e.message}`);
+    ctx.onError?.(e);
+    return error("Something went wrong in openRun's coach tools.");
+  }
+}
