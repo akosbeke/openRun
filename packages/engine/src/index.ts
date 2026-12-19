@@ -152,8 +152,8 @@ export {
 } from './errors.js';
 export type * from './types.js';
 export { countedRuns } from './overlap.js';
-export { personalRecords } from './runrecords.js';
-export type { DistanceRecord, PersonalRecords, RecordRun } from './runrecords.js';
+export { personalRecords, runBestEfforts } from './runrecords.js';
+export type { DistanceRecord, PersonalRecords, RecordRun, RunBestEffort } from './runrecords.js';
 export { periodVolume, shiftPeriod } from './runvolume.js';
 export type { PeriodVolume, VolumeBucket, VolumePeriod, VolumeRun } from './runvolume.js';
 export { activityDone, addActivity, placeActivity, removeActivity } from './plannedactivity.js';

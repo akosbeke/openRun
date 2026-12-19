@@ -3188,6 +3188,31 @@ describe('App Health history', () => {
     expect(await screen.findByText(FAILED)).toBeTruthy();
   });
 
+  const openRun = () => {
+    const run = summarize(runFixture as RunRecord);
+    localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ ...run, id: 'w1' }]));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+  };
+
+  it('marks no record on a run while past runs are still read', async () => {
+    onPhone(true);
+    runImport.historyCount.mockReturnValue(new Promise(() => undefined));
+    openRun();
+    render(<App />);
+    const bests = await screen.findByRole('region', { name: 'Best efforts' });
+    expect(within(bests).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(bests).queryByText('Your record')).toBeNull();
+  });
+
+  it('marks the records on a run once every past run is read', async () => {
+    onPhone(true);
+    storeBackfill({ total: 5, read: 5, done: true });
+    openRun();
+    render(<App />);
+    const bests = await screen.findByRole('region', { name: 'Best efforts' });
+    expect(within(bests).getAllByText('Your record')).toHaveLength(3);
+  });
+
   it('shows no card once every past run is read', async () => {
     onPhone(true);
     storeBackfill({ total: 5, read: 5, done: true });

@@ -101,6 +101,36 @@ test.describe('Activity', () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test('a run shows its best efforts and which are your records', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page);
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+
+    const bests = page.getByRole('region', { name: 'Best efforts' }).getByRole('listitem');
+    await expect(bests).toHaveCount(3);
+    await expect(bests.nth(0)).toContainText('1K');
+    await expect(bests.nth(1)).toContainText('1 mile');
+    await expect(bests.nth(2)).toContainText('5K');
+    // The only run holds every record
+    await expect(bests.filter({ hasText: 'Your record' })).toHaveCount(3);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('an indoor run shows its best efforts but no records', async ({ page }) => {
+    await createRacePlan(page);
+    await seedRun(page, { ...run, location: 'indoor' });
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+
+    const panel = page.getByRole('region', { name: 'Best efforts' });
+    await expect(panel.getByRole('listitem')).toHaveCount(3);
+    await expect(panel.getByText('Your record')).toHaveCount(0);
+    await expect(
+      panel.getByText("From your watch's distance, so these don't count as records."),
+    ).toBeVisible();
+  });
+
   test('Back from the zones keeps the place on a run', async ({ page }) => {
     await createRacePlan(page);
     await seedRun(page);
