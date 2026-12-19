@@ -203,6 +203,11 @@ test.describe('navigation', () => {
     await expect(row).toBeInViewport();
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
 
+    // Plan's own tab only scrolls
+    await tab(page, 'Plan').click();
+    await expect.poll(() => scrollY(page)).toBe(0);
+    await expect(earlier).toHaveAttribute('aria-expanded', 'true');
+
     await tab(page, 'Today').click();
     await tab(page, 'Plan').click();
     await expect(earlier).toHaveAttribute('aria-expanded', 'false');
