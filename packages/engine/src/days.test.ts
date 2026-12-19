@@ -8,7 +8,7 @@ import { easeOff, goAway } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { addActivity } from './plannedactivity.js';
-import { repeatWeek } from './operations.js';
+import { recalibrate, repeatWeek } from './operations.js';
 import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, RunDays, RunSession, Weekday } from './types.js';
@@ -360,6 +360,36 @@ describe('changeDays with a planned activity', () => {
     ]);
     for (const r of hard(proposed, '2026-12-24', '2026-12-26')) {
       expect.soft(r.date, `${r.id} sits next to the hike`).toBe('never');
+    }
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('an activity on the Sunday before the regeneration Monday still clears the runs after it', () => {
+    const planned = addActivity(bench, hike('2026-12-20'), '2026-12-18').proposed;
+    expect(runs(planned, '2026-12-21').find((r) => r.movedFrom === '2026-12-21')?.date).toBe(
+      '2026-12-22',
+    );
+    const { proposed } = changeDays(
+      planned,
+      { from: '2026-12-21', days: days(['mon', 'tue', 'thu', 'sat', 'sun'], 'mon', 4) },
+      '2026-12-18',
+    );
+    for (const r of hard(proposed, '2026-12-19', '2026-12-21')) {
+      expect(r.why.map((w) => w.code)).toContain('SHORTENED_FOR_ACTIVITY');
+    }
+    expect(activitiesOf(proposed)).toEqual(activitiesOf(planned));
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('recalibrating keeps the runs clear of an activity on the Sunday before', () => {
+    const planned = addActivity(bench, hike('2026-12-20'), '2026-12-18').proposed;
+    const { proposed } = recalibrate(
+      planned,
+      { distanceM: 5000, timeS: 1380, date: '2026-12-14' },
+      '2026-12-18',
+    );
+    for (const r of hard(proposed, '2026-12-19', '2026-12-21')) {
+      expect(r.why.map((w) => w.code)).toContain('SHORTENED_FOR_ACTIVITY');
     }
     expect(() => checkPlan(proposed)).not.toThrow();
   });

@@ -87,7 +87,11 @@ export function addActivity(plan: Plan, activity: PlannedActivity, today: IsoDat
   const checked = checkedActivity(plan, activity, today);
   const record: ActivityPlanRecord = { kind: 'activity', ...checked };
   const recorded: Plan = { ...plan, adjustments: [...(plan.adjustments ?? []), record] };
-  const { plan: placed, warnings } = resolved(recorded, checked, (date) => date >= today);
+  const { plan: placed, warnings } = resolved(
+    withSession(recorded, checked),
+    checked,
+    (date) => date >= today,
+  );
   const proposal = checkedProposal(plan, placed);
   return { ...proposal, warnings: [...warnings, ...proposal.warnings] };
 }
@@ -99,14 +103,19 @@ export function placeActivity(
   activity: PlannedActivity,
   within: (date: IsoDate) => boolean = () => true,
 ): Plan {
-  return resolved(plan, activity, within).plan;
+  return resolved(withSession(plan, activity), activity, within).plan;
 }
 
-function resolved(
+// Clears the long and hard runs around an activity the plan already holds
+export function clearForActivity(
   plan: Plan,
   activity: PlannedActivity,
   within: (date: IsoDate) => boolean,
-): { readonly plan: Plan; readonly warnings: Reason[] } {
+): Plan {
+  return resolved(plan, activity, within).plan;
+}
+
+function withSession(plan: Plan, activity: PlannedActivity): Plan {
   const week = weekOf(plan, activity.date);
   if (!week) throw new InvalidRequestError('activity.date', 'must fall within the plan');
   const slot = Array.from({ length: MAX_ACTIVITIES_PER_DAY }, (_, n) => n).find(
@@ -127,13 +136,20 @@ function resolved(
     ...(activity.effort !== undefined && { effort: activity.effort }),
     why: [{ code: 'PLANNED_ACTIVITY', params: { type: activity.type } }],
   };
-  let work: Plan = {
+  return {
     ...plan,
     weeks: plan.weeks.map((w) =>
       w === week ? rebuiltWeek(w, [...w.sessions, session], undefined) : w,
     ),
   };
+}
 
+function resolved(
+  plan: Plan,
+  activity: PlannedActivity,
+  within: (date: IsoDate) => boolean,
+): { readonly plan: Plan; readonly warnings: Reason[] } {
+  let work = plan;
   const { vdot } = plan.profile;
   const load = plannedLoad(activity, vdot);
   const clashes = (planned: number): boolean => load / planned >= ACTIVITY_CARD_RATIO;

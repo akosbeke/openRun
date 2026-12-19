@@ -7,7 +7,7 @@ import { generateWithHorizon, sortSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
-import { placeActivity } from './plannedactivity.js';
+import { clearForActivity, placeActivity } from './plannedactivity.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
@@ -368,6 +368,10 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
   const replayed = (plan.adjustments ?? []).reduce((p, record) => {
     if (record.kind === 'activity' && fromMonday(record.date)) {
       return placeActivity(p, record, fromMonday);
+    }
+    // An activity the Sunday before sits in a kept week, next to the new Monday
+    if (record.kind === 'activity' && record.date === addDays(monday, -1)) {
+      return clearForActivity(p, record, fromMonday);
     }
     if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
       return applyTrip(p, record.trip, fromMonday);
