@@ -217,9 +217,7 @@ export const PlanScreen: FC<
       )}
       {sheet === 'ease' && <EaseSheet {...changeProps} />}
       {sheet === 'tuneUp' && <TuneUpSheet {...changeProps} />}
-      {sheet === 'activity' && (
-        <ActivitySheet plan={plan} today={today} propose={propose} onClose={close} />
-      )}
+      {sheet === 'activity' && <ActivitySheet {...changeProps} until={end} />}
       {sheet === 'days' && <DaysSheet {...changeProps} />}
       {sheet === 'style' && <StyleSheet {...changeProps} />}
       {sheet === 'goal' && <GoalTimeSheet plan={plan} propose={propose} onClose={close} />}

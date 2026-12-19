@@ -10,7 +10,11 @@ const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
 const DAY = '2026-12-18';
 
-const show = (plan: Plan = benchmark, date?: IsoDate) => {
+const show = (
+  plan: Plan = benchmark,
+  date?: IsoDate,
+  { pendingIds = [], until = '2027-01-24' }: { pendingIds?: string[]; until?: IsoDate } = {},
+) => {
   const propose = vi.fn();
   const onClose = vi.fn();
   render(
@@ -18,6 +22,8 @@ const show = (plan: Plan = benchmark, date?: IsoDate) => {
       plan={plan}
       today={TODAY}
       {...(date !== undefined && { date })}
+      until={until}
+      pendingIds={pendingIds}
       propose={propose}
       onClose={onClose}
     />,
@@ -120,6 +126,26 @@ describe('ActivitySheet', () => {
     fill(date, minutes);
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('leaves a run that is done and waiting for import where it is', () => {
+    const pendingIds = ['2026-12-12-run-1'];
+    const { propose } = show(benchmark, undefined, { pendingIds });
+    fill('2026-12-13', '240');
+    fireEvent.click(submit());
+    const activity = { date: '2026-12-13', type: 'hike', minutes: 240 } as const;
+    const kept = addActivity(benchmark, activity, TODAY, pendingIds);
+    expect(kept).not.toEqual(addActivity(benchmark, activity, TODAY));
+    expect(propose).toHaveBeenCalledWith(kept, 'Add hike');
+  });
+
+  it('ends the date at the plan’s last day and refuses a later one', () => {
+    const { propose } = show(benchmark, undefined, { until: '2026-12-31' });
+    expect((screen.getByLabelText('Date') as HTMLInputElement).max).toBe('2026-12-31');
+    fill('2027-01-05', '60');
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe('Pick a date inside your plan.');
+    expect(propose).not.toHaveBeenCalled();
   });
 
   it('refuses a third activity on one day', () => {

@@ -244,6 +244,8 @@ export const Today: FC<{
           plan={plan}
           today={today}
           date={date}
+          until={chainEnd(plan, next)}
+          pendingIds={pendingIds}
           propose={propose}
           onClose={() => setAdding(false)}
         />

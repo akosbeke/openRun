@@ -40,14 +40,17 @@ const DATE_MESSAGES: [string, string][] = [
   ['at most', `That day has ${MAX_ACTIVITIES_PER_DAY} activities already. Pick another date.`],
 ];
 
-// date: the day it opens on, else none is picked
+// date: the day it opens on, else none is picked; until: the plan's last day before its follower
+// takes over
 export const ActivitySheet: FC<{
   plan: Plan;
   today: IsoDate;
   date?: IsoDate;
+  until: IsoDate;
+  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, date: initial = '', propose, onClose }) => {
+}> = ({ plan, today, date: initial = '', until, pendingIds, propose, onClose }) => {
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
@@ -65,6 +68,11 @@ export const ActivitySheet: FC<{
     };
 
   const submit = () => {
+    // The plan's days after `until` are hidden behind its follower's
+    if (date > until) {
+      setError('Pick a date inside your plan.');
+      return;
+    }
     try {
       propose(
         addActivity(
@@ -76,6 +84,7 @@ export const ActivitySheet: FC<{
             ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
           },
           today,
+          pendingIds,
         ),
         activityLabel('Add', type),
       );
@@ -126,6 +135,7 @@ export const ActivitySheet: FC<{
             className="setup-input setup-input-num"
             type="date"
             min={today}
+            max={until}
             value={date}
             onChange={(e) => changed(setDate)(e.target.value)}
           />

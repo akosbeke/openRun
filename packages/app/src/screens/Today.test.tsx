@@ -615,6 +615,20 @@ describe('Today Add an activity', () => {
     expect((within(sheet).getByLabelText('Date') as HTMLInputElement).value).toBe('2026-11-28');
   });
 
+  it('ends the sheet’s dates where a lined-up plan takes over', () => {
+    const { request } = benchmark;
+    if (request.kind !== 'race') throw new Error('benchmark is a race request');
+    const next = generatePlan({
+      ...request,
+      startDate: '2027-01-06',
+      race: { ...request.race, date: '2027-05-02' },
+    });
+    show('2027-01-05', { plan: fixturePlans.baseOpenEnded, next });
+    fireEvent.click(add() as HTMLElement);
+    const sheet = screen.getByRole('dialog', { name: 'Add an activity' });
+    expect((within(sheet).getByLabelText('Date') as HTMLInputElement).max).toBe('2027-01-05');
+  });
+
   it('is offered today, and on a rest day above its next run link', () => {
     show('2026-11-27', { today: '2026-11-27' });
     const next = screen.getByRole('link', { name: /^Tomorrow / });

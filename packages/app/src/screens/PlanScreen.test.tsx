@@ -308,6 +308,14 @@ describe('PlanScreen chain', () => {
       ]);
     });
 
+    it('ends the activity sheet’s dates at the takeover', () => {
+      showOn('2026-12-15');
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Add an activity/ }));
+      const sheet = screen.getByRole('dialog', { name: 'Add an activity' });
+      expect((within(sheet).getByLabelText('Date') as HTMLInputElement).max).toBe('2027-01-05');
+    });
+
     it('marks and folds weeks until its last day', () => {
       showOn('2027-01-05');
       expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 4, /)]);
