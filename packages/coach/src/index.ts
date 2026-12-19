@@ -3,13 +3,21 @@ export type { Access, Category, CoachData, Grants, HistoryItem, PastPlan } from 
 export { checkArgs } from './schema.js';
 export type { JsonSchema } from './schema.js';
 export {
+  activityNoun,
   activityText,
   dateRangeText,
   dateText,
+  dayNameText,
+  distanceLabel,
   distanceText,
+  durationText,
+  groupedText,
   paceRangeText,
   paceText,
+  raceDistanceLabel,
   sessionLine,
   speedText,
   timeText,
 } from './text.js';
+export { makeOperation, operationCategories, operationLabel, runOperation } from './operation.js';
+export type { Operation, OperationBody, OperationContext } from './operation.js';

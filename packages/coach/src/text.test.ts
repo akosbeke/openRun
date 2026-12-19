@@ -3,11 +3,17 @@ import type { Plan, Session } from '@openrun/engine';
 import { loadHr, until } from './data.js';
 import { TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import {
+  activityNoun,
   dateRangeText,
   dateText,
+  dayNameText,
+  distanceLabel,
   distanceText,
+  durationText,
+  groupedText,
   paceRangeText,
   paceText,
+  raceDistanceLabel,
   sessionLine,
   speedText,
   timeText,
@@ -34,6 +40,33 @@ describe('display text', () => {
     expect(speedText(12, 'mi')).toBe('7.5 mph');
     expect(timeText(3725)).toBe('1:02:05');
     expect(timeText(1500)).toBe('25:00');
+  });
+});
+
+describe('label text', () => {
+  it('names the weekday in full', () => {
+    expect(dayNameText('2026-12-19')).toBe('Saturday');
+  });
+
+  it('writes a distance without a trailing zero, and a race by name in miles', () => {
+    expect(distanceLabel(8000, 'km')).toBe('8 km');
+    expect(distanceLabel(8050, 'km')).toBe('8.1 km');
+    expect(raceDistanceLabel(10000, 'mi')).toBe('10K');
+    expect(raceDistanceLabel(10000, 'km')).toBe('10 km');
+    expect(raceDistanceLabel(5000, 'km')).toBe('5 km');
+  });
+
+  it('writes a duration in minutes, or hours and minutes', () => {
+    expect(durationText(2400)).toBe('40 min');
+    expect(durationText(5400)).toBe('1 h 30 min');
+    expect(durationText(7200)).toBe('2 h 00 min');
+  });
+
+  it('names an activity in a sentence, and groups thousands', () => {
+    expect(activityNoun('cycle')).toBe('ride');
+    expect(activityNoun('downhillSki')).toBe('ski day');
+    expect(activityNoun('other')).toBe('activity');
+    expect(groupedText(4921)).toBe('4,921');
   });
 });
 
