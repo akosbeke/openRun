@@ -568,6 +568,11 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   says "fast" or "slow", as the target is the point and not the colour.
 - **Splits,** outdoors only: km or mile, pace, the change from the split before (a faster one is −) and
   heart rate. A last split that is not a full km or mile is labelled with its length.
+- **Best efforts,** outdoors only: the run's fastest time over each record distance it covers (1K,
+  1 mile, 5K, 10K, half marathon, marathon), shortest first, as rows like the Records page. A row says
+  "Your record" when this run holds the record for that distance; nothing is marked while Records is
+  still being read. The same checks as Records apply, so the page never shows a time Records would
+  reject. Hidden when the run has none.
 - **Heart rate:** the average and max, and a thin `ink` line over distance (outdoors) or time (indoors),
   with the average as a dashed line.
 - **Heart rate zones:** one bar in the effort colours with the time and share of each zone. Its row
