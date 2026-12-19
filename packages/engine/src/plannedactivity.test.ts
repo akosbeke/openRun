@@ -161,6 +161,40 @@ describe('addActivity', () => {
     for (const run of moved) expect(codes(run.why)).toContain('MOVED_FOR_ACTIVITY');
   });
 
+  it('never moves a run onto or next to another planned activity that clashes with it', () => {
+    const first = addActivity(bench, hike('2026-12-30'), TODAY).proposed;
+    const p = addActivity(first, hike('2026-12-27'), TODAY);
+    const long = runs(p.proposed).find((s) => s.movedFrom === '2026-12-28');
+    expect(long).toBeDefined();
+    for (const date of ['2026-12-27', '2026-12-30']) {
+      expect(Math.abs(daysBetween(date, long?.date as IsoDate))).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('a week of skiing leaves no hard run beside a ski day unless shortened or warned', () => {
+    const skiDays = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'];
+    let p = bench;
+    const warnings: Reason[] = [];
+    for (const date of skiDays) {
+      const proposal = addActivity(p, { date, type: 'downhillSki', minutes: 300 }, TODAY);
+      p = proposal.proposed;
+      warnings.push(...proposal.warnings);
+    }
+    const hard = runs(p).filter((s) =>
+      ['long', 'quality'].includes(getTemplate(s.templateId).role),
+    );
+    for (const run of hard) {
+      const beside = skiDays.filter((d) => Math.abs(daysBetween(d, run.date)) <= 1);
+      if (beside.length === 0) continue;
+      const shortened = codes(run.why).includes('SHORTENED_FOR_ACTIVITY');
+      const warned = warnings.some(
+        (w) => w.code === 'ACTIVITY_CLASH_KEPT' && beside.includes(w.params?.date as string),
+      );
+      expect({ run: run.id, ok: shortened || warned }).toEqual({ run: run.id, ok: true });
+    }
+    expect(() => checkPlan(p)).not.toThrow();
+  });
+
   it('a light activity does not touch the long run', () => {
     const p = addActivity(bench, { date: '2026-12-20', type: 'walk', minutes: 20 }, TODAY);
     expect(p.diff.days.map((d) => d.date)).toEqual(['2026-12-20']);

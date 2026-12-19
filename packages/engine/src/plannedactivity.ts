@@ -135,11 +135,7 @@ function resolved(
   };
 
   const { vdot } = plan.profile;
-  const seconds = activity.minutes * 60;
-  const load =
-    activity.effort !== undefined
-      ? effortLoad(activity.effort, seconds, vdot)
-      : activityLoad({ type: activity.type, durationS: seconds }, {}, vdot);
+  const load = plannedLoad(activity, vdot);
   const clashes = (planned: number): boolean => load / planned >= ACTIVITY_CARD_RATIO;
   const near = (date: IsoDate): boolean => Math.abs(daysBetween(activity.date, date)) <= 1;
   const reasonParams = { type: activity.type, date: activity.date };
@@ -170,7 +166,7 @@ function resolved(
   for (const key of keys) {
     const run = runFor(key);
     if (!isEasable(work, run.id, from)) continue;
-    const outcome = cleared(work, run, activity.date, from, within);
+    const outcome = cleared(work, run, from, within);
     if (!outcome) {
       warnings.push({ code: 'ACTIVITY_CLASH_KEPT', params: reasonParams });
       continue;
@@ -192,18 +188,34 @@ function resolved(
   return { plan: work, warnings };
 }
 
-// The plan with the run moved or shortened out of the activity's way, or undefined when neither fits
+const plannedLoad = (activity: PlannedActivity, vdot: number | undefined): number => {
+  const seconds = activity.minutes * 60;
+  return activity.effort !== undefined
+    ? effortLoad(activity.effort, seconds, vdot)
+    : activityLoad({ type: activity.type, durationS: seconds }, {}, vdot);
+};
+
+// The plan with the run moved or shortened out of the way of every planned activity that clashes
+// with it, or undefined when neither fits
 function cleared(
   plan: Plan,
   run: RunSession,
-  activityDate: IsoDate,
   from: IsoDate,
   within: (date: IsoDate) => boolean,
 ): { readonly plan: Plan; readonly how: 'moved' | 'shortened' } | undefined {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === run.id));
   if (!week) throw new Error(`run ${run.id} is in no week`);
+  const planned = runLoad(run, plan.profile);
+  const clashing = allSessions(plan)
+    .filter(
+      (s): s is ActivitySession =>
+        s.kind === 'activity' && plannedLoad(s, plan.profile.vdot) / planned >= ACTIVITY_CARD_RATIO,
+    )
+    .map((s) => s.date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(week.startDate), i))
-    .filter((d) => d !== run.date && within(d) && Math.abs(daysBetween(activityDate, d)) >= 2)
+    .filter(
+      (d) => d !== run.date && within(d) && clashing.every((a) => Math.abs(daysBetween(a, d)) >= 2),
+    )
     // The run's neighbours first, the earlier day before the later one
     .sort(
       (a, b) =>
