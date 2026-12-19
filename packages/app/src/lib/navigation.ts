@@ -80,6 +80,11 @@ export function scrollToPlace(y: number): () => void {
   return end;
 }
 
+export function scrollToTop() {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
+}
+
 const PLACE_NAMES: Partial<Record<Route['name'], string>> = {
   today: 'Today',
   plan: 'Plan',

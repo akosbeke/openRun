@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { TabBar } from './TabBar';
 
 const tapHaptic = vi.hoisted(() => vi.fn());
@@ -16,11 +16,42 @@ describe('TabBar', () => {
     expect(activity.getAttribute('aria-current')).toBe('page');
   });
 
-  it('gives a light tap on a tab change only', () => {
+  it('gives a light tap on every tab', () => {
     render(<TabBar active="activity" date="2026-12-13" />);
     fireEvent.click(screen.getByRole('link', { name: 'Activity' }));
-    expect(tapHaptic).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
-    expect(tapHaptic).toHaveBeenCalledTimes(1);
+    expect(tapHaptic).toHaveBeenCalledTimes(2);
+  });
+
+  describe('scroll', () => {
+    const scrollTo = vi.fn();
+    const reduced = (matches: boolean) =>
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
+    beforeEach(() => vi.spyOn(window, 'scrollTo').mockImplementation(scrollTo));
+    afterEach(() => {
+      vi.restoreAllMocks();
+      scrollTo.mockReset();
+    });
+
+    it('scrolls the page smoothly to the top on a tap of the current tab', () => {
+      reduced(false);
+      render(<TabBar active="plan" date="2026-12-13" />);
+      fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    });
+
+    it('jumps to the top with reduced motion', () => {
+      reduced(true);
+      render(<TabBar active="plan" date="2026-12-13" />);
+      fireEvent.click(screen.getByRole('link', { name: 'Plan' }));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    });
+
+    it('leaves the scroll alone on a tap of another tab', () => {
+      reduced(false);
+      render(<TabBar active="plan" date="2026-12-13" />);
+      fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
   });
 });
