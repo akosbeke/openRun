@@ -1,4 +1,4 @@
-import { checkActivityRecord, checkRunRecord } from '@openrun/engine';
+import { checkActivityRecord, checkRunRecord, resolveZones } from '@openrun/engine';
 import type { Plan, Session } from '@openrun/engine';
 import { loadHr, until } from './data.js';
 import { TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
@@ -106,10 +106,10 @@ describe('snapshot helpers', () => {
   });
 
   it('takes the maximum heart rate from age when none is set', () => {
-    expect(loadHr(raceData({ hr: { restHr: 50 }, healthBirthDate: '1990-01-01' }))).toEqual({
-      maxHr: expect.any(Number),
-      restHr: 50,
-    });
+    const data = raceData({ hr: { restHr: 50 }, healthBirthDate: '1990-01-01' });
+    const maxHr = resolveZones(data.hr, data.healthBirthDate, data.today)?.maxHr;
+    expect(maxHr).toBe(184);
+    expect(loadHr(data)).toEqual({ maxHr, restHr: 50 });
     expect(loadHr(noPlanData())).toEqual({});
   });
 });

@@ -23,7 +23,7 @@ function check(schema: JsonSchema, value: unknown, path: string): void {
     case 'object': {
       if (!isObject(value)) return fail('must be an object');
       for (const key of schema.required ?? []) {
-        if (value[key] === undefined) {
+        if (!Object.hasOwn(value, key) || value[key] === undefined) {
           throw new InvalidRequestError(
             path === 'arguments' ? key : `${path}.${key}`,
             'is required',
@@ -31,7 +31,9 @@ function check(schema: JsonSchema, value: unknown, path: string): void {
         }
       }
       for (const [key, v] of Object.entries(value)) {
-        const sub = schema.properties?.[key];
+        const sub = Object.hasOwn(schema.properties ?? {}, key)
+          ? schema.properties?.[key]
+          : undefined;
         const subPath = path === 'arguments' ? key : `${path}.${key}`;
         if (!sub) {
           if (schema.additionalProperties === false) {

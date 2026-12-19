@@ -37,6 +37,12 @@ describe('checkArgs', () => {
     expect(fails({ days: 3, extra: 1 }).field).toBe('extra');
   });
 
+  it('rejects argument names inherited from Object.prototype', () => {
+    expect(fails({ days: 3, constructor: 1 }).field).toBe('constructor');
+    expect(fails({ days: 3, toString: 1 }).field).toBe('toString');
+    expect(fails(JSON.parse('{"days": 3, "__proto__": {}}')).field).toBe('__proto__');
+  });
+
   it('rejects a missing required field and a number out of range', () => {
     expect(fails({}).field).toBe('days');
     expect(fails({ days: 15 }).field).toBe('days');
