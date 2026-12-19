@@ -22,7 +22,7 @@ export {
   speedText,
   timeText,
 } from './text.js';
-export { makeOperation, operationCategories, operationLabel, runOperation } from './operation.js';
+export { changedCategories, makeOperation, operationLabel, runOperation } from './operation.js';
 export type { Operation, OperationBody, OperationContext } from './operation.js';
 export { PreviewBook, previewSummary } from './preview.js';
 export type { Preview } from './preview.js';

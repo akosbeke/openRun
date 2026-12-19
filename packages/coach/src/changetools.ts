@@ -13,10 +13,12 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityType,
+  DistanceUnit,
   Effort,
   IsoDate,
   PaceSuggestion,
   Plan,
+  Proposal,
   ShortenTarget,
   StandardDistance,
   Style,
@@ -25,8 +27,8 @@ import type {
 } from '@openrun/engine';
 import { loadHr } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
-import { makeOperation, operationCategories, operationLabel, runOperation } from './operation.js';
-import type { Operation, OperationBody } from './operation.js';
+import { changedCategories, makeOperation, operationLabel, runOperation } from './operation.js';
+import type { OperationBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
 import {
@@ -57,8 +59,8 @@ const notAllowed = (category: Category): ToolResult => ({
   isError: true,
 });
 
-const deniedCategory = (op: Operation, plan: Plan, grants: Grants): Category | undefined =>
-  operationCategories(op, plan).find((c) => grants[c] !== 'change');
+const deniedCategory = (proposal: Proposal, grants: Grants): Category | undefined =>
+  changedCategories(proposal).find((c) => grants[c] !== 'change');
 
 function previewChange(
   ctx: CoachContext,
@@ -68,12 +70,12 @@ function previewChange(
 ): ToolResult {
   const { data, grants } = ctx;
   const operation = makeOperation(body, data.today);
-  const denied = deniedCategory(operation, plan, grants);
-  if (denied) return notAllowed(denied);
   const proposal = runOperation(
     { plan, ...(data.next && { next: data.next }), history: data.history, waiting: data.waiting },
     operation,
   );
+  const denied = deniedCategory(proposal, grants);
+  if (denied) return notAllowed(denied);
   const summary = previewSummary(proposal, data);
   const name =
     label ??
@@ -114,6 +116,16 @@ function timeArg(value: unknown, field: string): number | undefined {
   const total = h * 3600 + m * 60 + s;
   if (m > 59 || s > 59 || total === 0) throw fail();
   return total;
+}
+
+// A blank name gets the app sheet's default
+function tuneUpName(value: unknown, distanceM: number, unit: DistanceUnit): string {
+  const name = ((value as string | undefined) ?? '').trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(name)) {
+    throw new InvalidRequestError('name', 'must be one line of text');
+  }
+  return name === '' ? `Tune-up ${raceDistanceLabel(distanceM, unit)}` : name;
 }
 
 function shortenTarget(
@@ -279,7 +291,12 @@ function acceptSuggestion(
         throw new InvalidRequestError('choice', `${choice} is not offered for this activity`);
       }
       const op = choice === 'shorten' ? 'shortenForActivity' : 'easeForActivity';
-      return previewChange(ctx, plan, { op, args: { suggestion } });
+      // The activity's type is runs data
+      const label =
+        ctx.grants.runs === 'none'
+          ? `${choice === 'shorten' ? 'Shorten' : 'Ease'} after your activity`
+          : undefined;
+      return previewChange(ctx, plan, { op, args: { suggestion } }, label);
     }
     case 'missed':
       if (!missedSuggestion(plan, data.today, data.waiting)) throw none();
@@ -299,11 +316,16 @@ function acceptSuggestion(
 
 function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
   const preview = ctx.previews.take(args.preview_id as string, ctx.data.plan, ctx.now);
-  const denied = deniedCategory(preview.operation, preview.basePlan, ctx.grants);
+  const denied = deniedCategory(preview.proposal, ctx.grants);
   if (denied) return notAllowed(denied);
+  const { label, operation } = preview;
+  // An activity suggestion holds how hard the activity was, which is runs data
+  const hidden =
+    ctx.grants.runs === 'none' &&
+    (operation.op === 'shortenForActivity' || operation.op === 'easeForActivity');
   return {
     text: ctx.apply(preview),
-    data: { label: preview.label, operation: preview.operation },
+    data: hidden ? { label } : { label, operation },
   };
 }
 
@@ -497,6 +519,8 @@ export const CHANGE_TOOLS: readonly Tool[] = [
         },
         name: {
           type: 'string',
+          minLength: 1,
+          maxLength: 60,
           description: 'Race name, 1 to 60 characters (default: Tune-up <distance>)',
         },
         goalTime: TIME('Goal time'),
@@ -512,9 +536,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
           race: {
             date: date(args.date, 'date'),
             distanceM,
-            name:
-              (args.name as string | undefined)?.trim() ??
-              `Tune-up ${raceDistanceLabel(distanceM, data.unit)}`,
+            name: tuneUpName(args.name, distanceM, data.unit),
             ...(goalTimeS !== undefined && { goalTimeS }),
           },
         },

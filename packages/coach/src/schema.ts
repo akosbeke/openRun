@@ -10,6 +10,8 @@ export type JsonSchema = {
   enum?: readonly (string | number)[];
   minimum?: number;
   maximum?: number;
+  minLength?: number;
+  maxLength?: number;
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -52,6 +54,12 @@ function check(schema: JsonSchema, value: unknown, path: string): void {
       return;
     case 'string':
       if (typeof value !== 'string') return fail('must be text');
+      if (schema.minLength !== undefined && value.length < schema.minLength) {
+        return fail(`must be at least ${schema.minLength} characters`);
+      }
+      if (schema.maxLength !== undefined && value.length > schema.maxLength) {
+        return fail(`must be at most ${schema.maxLength} characters`);
+      }
       break;
     case 'boolean':
       if (typeof value !== 'boolean') return fail('must be true or false');

@@ -38,7 +38,7 @@ import type {
   StrengthSession,
 } from '@openrun/engine';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
-import { makeOperation, operationCategories, operationLabel, runOperation } from './operation.js';
+import { changedCategories, makeOperation, operationLabel, runOperation } from './operation.js';
 import type { Operation, OperationBody, OperationContext } from './operation.js';
 
 const { plan } = raceData() as { plan: Plan };
@@ -306,39 +306,57 @@ describe('runOperation', () => {
   });
 });
 
-describe('operationCategories', () => {
+describe('changedCategories', () => {
   const strength = sessions(plan).find(
     (s): s is StrengthSession => s.kind === 'strength' && s.date > '2026-12-14',
   ) as StrengthSession;
+  const changed = (body: OperationBody) => changedCategories(runOperation(ctx, make(body)));
 
-  it('is the plan for a run move and for every other operation', () => {
+  it('is the plan for a run move to a free day of a run without strength', () => {
+    const alone = futureRuns.find(
+      (r) => !sessions(plan).some((s) => s.kind === 'strength' && s.date === r.date),
+    ) as RunSession;
     expect(
-      operationCategories(make({ op: 'moveSession', args: { sessionId: run.id, toDate } }), plan),
+      changed({ op: 'moveSession', args: { sessionId: alone.id, toDate: freeDayFor(alone) } }),
     ).toEqual(['plan']);
-    expect(operationCategories(make({ op: 'easeBackIn', args: {} }), plan)).toEqual(['plan']);
+  });
+
+  it('adds strength when a run carries its same-day strength session along', () => {
+    const carrying = futureRuns.find((r) =>
+      sessions(plan).some((s) => s.kind === 'strength' && s.date === r.date),
+    ) as RunSession;
+    expect(
+      changed({
+        op: 'moveSession',
+        args: { sessionId: carrying.id, toDate: freeDayFor(carrying) },
+      }).sort(),
+    ).toEqual(['plan', 'strength']);
   });
 
   it('is strength alone for a strength move to an empty day', () => {
-    const day = freeDayFor(strength);
     expect(
-      operationCategories(
-        make({ op: 'moveSession', args: { sessionId: strength.id, toDate: day } }),
-        plan,
-      ),
+      changed({
+        op: 'moveSession',
+        args: { sessionId: strength.id, toDate: freeDayFor(strength) },
+      }),
     ).toEqual(['strength']);
   });
 
-  it('adds the plan when a strength move swaps with a run', () => {
+  it('is strength alone when a strength move lands on a run day that stays put', () => {
     const week = weekOf(strength);
     const target = week.sessions.find(
       (s) => s.kind === 'run' && s.date !== strength.date,
     ) as RunSession;
-    expect(
-      operationCategories(
-        make({ op: 'moveSession', args: { sessionId: strength.id, toDate: target.date } }),
-        plan,
-      ),
-    ).toEqual(['strength', 'plan']);
+    const proposal = runOperation(
+      ctx,
+      make({ op: 'moveSession', args: { sessionId: strength.id, toDate: target.date } }),
+    );
+    expect(sessions(proposal.proposed).some((s) => s.id === target.id)).toBe(true);
+    expect(changedCategories(proposal)).toEqual(['strength']);
+  });
+
+  it('is the plan for a change that touches only runs', () => {
+    expect(changed({ op: 'setGoalTime', args: { goalTimeS: 2700 } })).toEqual(['plan']);
   });
 });
 

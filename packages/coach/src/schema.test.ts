@@ -9,6 +9,7 @@ const schema: JsonSchema = {
     mode: { type: 'string', enum: ['easy', 'hard'] },
     flag: { type: 'boolean' },
     ids: { type: 'array', items: { type: 'string' } },
+    name: { type: 'string', minLength: 1, maxLength: 3 },
   },
   required: ['days'],
   additionalProperties: false,
@@ -54,6 +55,17 @@ describe('checkArgs', () => {
     expect(fails({ days: 2.5 }).field).toBe('days');
     expect(fails({ days: 3, mode: 'fast' }).field).toBe('mode');
     expect(fails({ days: 3, flag: 'yes' }).field).toBe('flag');
+  });
+
+  it('rejects text shorter or longer than allowed', () => {
+    expect(fails({ days: 1, name: '' })).toMatchObject({
+      field: 'name',
+      message: 'must be at least 1 characters',
+    });
+    expect(fails({ days: 1, name: 'abcd' })).toMatchObject({
+      field: 'name',
+      message: 'must be at most 3 characters',
+    });
   });
 
   it('names the element of a bad array', () => {

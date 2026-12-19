@@ -9,6 +9,7 @@ import {
   changeStyle,
   chainEnd,
   clearHotDay,
+  deepEqual,
   diffPlans,
   easeBackIn,
   easeForActivity,
@@ -158,16 +159,14 @@ function sessionOf(plan: Plan, id: string): Session {
   return found;
 }
 
-const categoryOf = (s: Session): Category => (s.kind === 'strength' ? 'strength' : 'plan');
-
-export function operationCategories(op: Operation, plan: Plan): Category[] {
-  if (op.op !== 'moveSession') return ['plan'];
-  const moved = sessionOf(plan, op.args.sessionId);
-  const swapped = plan.weeks
-    .flatMap((w) => w.sessions)
-    .filter((s) => s.date === op.args.toDate && (s.kind === 'run' || s.kind === 'strength'))
-    .map(categoryOf);
-  return [...new Set([categoryOf(moved), ...swapped])];
+// What the proposal changes decides the grants it needs: a run move can carry its day's
+// strength session along, and a strength swap can leave the run in place
+export function changedCategories(proposal: Proposal): Category[] {
+  const changed = proposal.diff.days.flatMap(({ before, after }) => [
+    ...before.filter((s) => !after.some((t) => t.id === s.id && deepEqual(s, t))),
+    ...after.filter((s) => !before.some((t) => t.id === s.id && deepEqual(s, t))),
+  ]);
+  return [...new Set(changed.map((s): Category => (s.kind === 'strength' ? 'strength' : 'plan')))];
 }
 
 export type LabelLookup = {

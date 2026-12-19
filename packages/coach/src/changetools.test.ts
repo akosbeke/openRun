@@ -92,6 +92,42 @@ describe('change tools', () => {
     });
   });
 
+  it('refuse a run move that carries its same-day strength session when strength is only shared to see', () => {
+    const ctx = context(data, { ...DEFAULT_GRANTS, strength: 'see' });
+    expect(call(ctx, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' })).toEqual({
+      text: 'Not allowed: strength is not shared with the assistant.',
+      isError: true,
+    });
+  });
+
+  it('allow a strength move onto a run day with only strength shared to change', () => {
+    const ctx = context(data, { ...DEFAULT_GRANTS, plan: 'see', strength: 'change' });
+    const result = call(ctx, 'move_session', { sessionId: STRENGTH, toDate: '2026-12-12' });
+    expect(result.isError, result.text).toBeUndefined();
+    expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe('applied');
+  });
+
+  it('allow a run move on a day without strength when strength is only shared to see', () => {
+    const ctx = context(data, { ...DEFAULT_GRANTS, strength: 'see' });
+    const result = call(ctx, 'move_session', {
+      sessionId: '2026-12-12-run-1',
+      toDate: '2026-12-13',
+    });
+    expect(result.isError, result.text).toBeUndefined();
+  });
+
+  it('name a tune-up by its distance when the name is blank, and refuse a name over lines', () => {
+    const ctx = context(data);
+    const result = call(ctx, 'add_tune_up', { date: '2026-12-20', distance: 5, name: '  ' });
+    expect(result.data).toMatchObject({ label: 'Tune-up race: Tune-up 5 km, 20 Dec' });
+    expect(
+      call(context(data), 'add_tune_up', { date: '2026-12-20', distance: 5, name: 'A\nB' }),
+    ).toEqual({ text: 'name: must be one line of text', isError: true });
+    expect(
+      call(context(data), 'add_tune_up', { date: '2026-12-20', distance: 5, name: 'x'.repeat(61) }),
+    ).toMatchObject({ isError: true, text: expect.stringMatching(/^name: /) });
+  });
+
   it('refuse to move a session into the past', () => {
     const result = call(context(data), 'move_session', {
       sessionId: '2026-12-12-run-1',
@@ -337,6 +373,16 @@ describe('suggestions and accept_suggestion', () => {
       label: 'Update paces from training',
     });
     expect(proposalOf(ctx, 'id-1')).toEqual(recalibrate(plan, suggestion.result, today, []));
+  });
+
+  it('keep the activity out of the label and the applied operation when runs are not shared', () => {
+    const data = raceData({ activities: [bigHike] });
+    const ctx = context(data, { ...DEFAULT_GRANTS, runs: 'none' });
+    const result = call(ctx, 'accept_suggestion', { id: 'activity', choice: 'shorten' });
+    expect(result.data).toMatchObject({ label: 'Shorten after your activity' });
+    expect(result.text).not.toContain('hike');
+    const applied = call(ctx, 'apply_change', { preview_id: 'id-1' });
+    expect(applied.data).toEqual({ label: 'Shorten after your activity' });
   });
 
   it('need a choice for the activity card', () => {
