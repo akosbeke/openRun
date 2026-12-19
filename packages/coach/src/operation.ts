@@ -53,6 +53,7 @@ import {
   durationText,
   groupedText,
   raceDistanceLabel,
+  runnerText,
   timeText,
 } from './text.js';
 
@@ -214,7 +215,7 @@ export function operationLabel(
     case 'changeStyle':
       return `Volume and difficulty: from ${short(op.args.change.from)}`;
     case 'addTuneUp':
-      return `Tune-up race: ${op.args.race.name}, ${short(op.args.race.date)}`;
+      return `Tune-up race: ${runnerText(op.args.race.name)}, ${short(op.args.race.date)}`;
     case 'setGoalTime':
       return op.args.goalTimeS === undefined
         ? 'Goal time cleared'
@@ -256,6 +257,6 @@ export function operationLabel(
       return `${verb} after your ${activityNoun(activity.type)}`;
     }
     case 'undo':
-      return `Undo: ${historyEntry(history, op.args.entryId).label}`;
+      return `Undo: ${runnerText(historyEntry(history, op.args.entryId).label)}`;
   }
 }

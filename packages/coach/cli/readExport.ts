@@ -14,6 +14,7 @@ import type { CoachData, HistoryItem, PastPlan } from '../src/data.js';
 
 const FORMAT = 'openrun-export';
 const LATEST_VERSION = 4;
+const LABEL_MAX = 200;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -88,6 +89,9 @@ function readHistory(items: unknown, skip: Skip): HistoryItem[] {
         !isInstant(item.appliedAt)
       ) {
         throw new TypeError('not a change');
+      }
+      if (item.label.length > LABEL_MAX) {
+        throw new InvalidRequestError('label', `is over ${LABEL_MAX} characters`);
       }
       return {
         id: item.id,

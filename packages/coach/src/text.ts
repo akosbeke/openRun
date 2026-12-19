@@ -14,6 +14,13 @@ function minSec(totalSeconds: number): string {
   return `${Math.floor(rounded / 60)}:${pad2(rounded % 60)}`;
 }
 
+// Text from the runner or another app, as data on one line: quoted, control characters as spaces
+export function runnerText(text: string, max = 100): string {
+  // eslint-disable-next-line no-control-regex
+  const flat = text.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim();
+  return JSON.stringify(flat.length > max ? `${flat.slice(0, max - 1)}…` : flat);
+}
+
 export function dateText(iso: IsoDate, style: 'short' | 'day'): string {
   const d = new Date(`${iso}T00:00:00Z`);
   const short = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
@@ -148,10 +155,13 @@ export function hoursMinutesText(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-// An unnamed race of another length is named by its distance, as the plan header names it
+// An unnamed race of another length is named by its distance, as the plan header names it;
+// a race the runner named carries their text
 function raceName(s: { name: string }, plan: Plan, unit: DistanceUnit): string {
   const { request } = plan;
-  if (request.kind === 'race' && !request.race.name && typeof request.race.distance !== 'string') {
+  if (request.kind !== 'race') return s.name;
+  if (request.race.name) return runnerText(s.name);
+  if (typeof request.race.distance !== 'string') {
     return `${raceDistanceText(distanceMetres(request.race.distance), unit)} race`;
   }
   return s.name;
@@ -171,7 +181,7 @@ export function sessionLine(s: Session, plan: Plan, unit: DistanceUnit): string 
     case 'race':
       return `${day}: ${raceName(s, plan, unit)} · ${raceDistanceText(s.distanceM, unit)}`;
     case 'tuneUp':
-      return `${day}: ${s.name} · ${raceDistanceText(s.distanceM, unit)} · ${s.goal ? 'goal' : 'predicted'} ${timeText(s.targetTimeS)}`;
+      return `${day}: ${runnerText(s.name)} · ${raceDistanceText(s.distanceM, unit)} · ${s.goal ? 'goal' : 'predicted'} ${timeText(s.targetTimeS)}`;
     case 'strength':
       return `${day}: Strength · ${s.minutes} min · ${s.type} body, ${s.intensity}`;
     case 'activity':

@@ -33,6 +33,7 @@ import {
   paceRangeText,
   paceText,
   raceDistanceLabel,
+  runnerText,
   sessionLine,
   speedText,
   timeText,
@@ -94,7 +95,7 @@ function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object 
   const { race } = request;
   const metres = distanceMetres(race.distance);
   const parts = [
-    ...(race.name ? [`Runner's text: ${race.name}`] : []),
+    ...(race.name ? [`Runner's text: ${runnerText(race.name)}`] : []),
     raceDistanceLabel(metres, unit),
     dateText(race.date, 'day'),
     ...(race.goalTimeS !== undefined ? [`goal time ${timeText(race.goalTimeS)}`] : []),
@@ -464,7 +465,9 @@ function recentChanges(data: CoachData): ToolResult {
   const dayOf = (iso: string) => iso.slice(0, 10);
   return {
     text: [
-      ...items.map((i) => `${i.id}: ${i.label} (applied ${dateText(dayOf(i.appliedAt), 'short')})`),
+      ...items.map(
+        (i) => `${i.id}: ${runnerText(i.label)} (applied ${dateText(dayOf(i.appliedAt), 'short')})`,
+      ),
       'These can be undone with undo_change.',
     ].join('\n'),
     data: { changes: items },

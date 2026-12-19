@@ -36,12 +36,15 @@ import {
   distanceText,
   paceText,
   raceDistanceLabel,
+  runnerText,
   speedText,
   timeText,
   vdotText,
 } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
+// As long as the engine lets injury notes be
+const INJURY_NOTES_MAX = 500;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 
@@ -96,8 +99,8 @@ function runLine(run: RunRecord, data: CoachData): string {
   return [
     `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, data.unit)} in ${timeText(run.movingS)}`,
     pace === undefined ? undefined : `at ${paceText(pace, data.unit)}`,
-    run.source.app,
-    run.planned?.sessionName,
+    runnerText(run.source.app),
+    run.planned && runnerText(run.planned.sessionName),
   ]
     .filter((x) => x !== undefined)
     .join(' · ');
@@ -165,7 +168,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
     ...(run.descentM !== undefined ? [`Descent ${Math.round(run.descentM)} m`] : []),
     ...effortText(loggedEffort ?? run.effort),
   ];
-  if (planned) lines.push(`Planned session: ${planned.name}`);
+  if (planned) lines.push(`Planned session: ${runnerText(planned.name)}`);
   if (verdict) lines.push(`Verdict: ${verdict}`);
   reps.forEach((r, i) => {
     const band = `${speedText(r.band.minKph, unit)}–${speedText(r.band.maxKph, unit)}`;
@@ -264,7 +267,7 @@ function causeText(cause: FitnessCause): string {
     case 'plan':
       return `plan started (${cause.planKind})`;
     case 'change':
-      return cause.label;
+      return runnerText(cause.label);
     case 'raceResult':
       return 'goal race result';
   }
@@ -339,7 +342,9 @@ function profile(data: CoachData): ToolResult {
     ...(hr.restHr !== undefined ? [`Resting heart rate ${hr.restHr} bpm`] : []),
     ...(zones ? [`Zone limits (upper bpm of zones 1-4): ${zones.limits.join(', ')}`] : []),
     `Injury history: ${runner.injuryHistory ? 'yes' : 'no'}`,
-    ...(runner.injuryNotes ? [`Runner's text: ${runner.injuryNotes}`] : []),
+    ...(runner.injuryNotes
+      ? [`Runner's text: ${runnerText(runner.injuryNotes, INJURY_NOTES_MAX)}`]
+      : []),
   ];
   return {
     text: lines.join('\n'),

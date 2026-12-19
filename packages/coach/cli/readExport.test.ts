@@ -62,6 +62,21 @@ describe('readExport', () => {
     expect(skipped.some((s) => s.startsWith('pastPlan p1: '))).toBe(true);
   });
 
+  it('skips a history item whose label is over 200 characters', () => {
+    const file = example();
+    file.training.history = [
+      {
+        id: 'h1',
+        label: 'x'.repeat(201),
+        appliedAt: '2026-12-01T10:00:00Z',
+        before: file.training.plan,
+      },
+    ];
+    const { data, skipped } = readExport(file, TODAY);
+    expect(data.history).toEqual([]);
+    expect(skipped).toEqual(['history h1: invalid label']);
+  });
+
   it('skips a bad race result but keeps the plan', () => {
     const file = example();
     file.training.raceResult = { distanceM: 10000, timeS: -1, date: '2026-12-01' };

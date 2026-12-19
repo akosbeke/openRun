@@ -409,7 +409,9 @@ describe('operationLabel', () => {
         },
       }),
     ).toBe('Volume and difficulty: from 14 Dec');
-    expect(label({ op: 'addTuneUp', args: { race: tuneUp } })).toBe('Tune-up race: Parkrun, 2 Jan');
+    expect(label({ op: 'addTuneUp', args: { race: tuneUp } })).toBe(
+      'Tune-up race: "Parkrun", 2 Jan',
+    );
     expect(label({ op: 'setGoalTime', args: { goalTimeS: 3725 } })).toBe('Goal time: 1:02:05');
     expect(label({ op: 'setGoalTime', args: {} })).toBe('Goal time cleared');
     expect(label({ op: 'easeBackIn', args: {} })).toBe('Ease back in');
@@ -467,6 +469,6 @@ describe('operationLabel', () => {
   it('names an undo by the change it undoes', () => {
     expect(
       label({ op: 'undo', args: { entryId: 'h1' } }, 'km', plan, { history: [undoEntry] }),
-    ).toBe('Undo: Ease back in');
+    ).toBe('Undo: "Ease back in"');
   });
 });
