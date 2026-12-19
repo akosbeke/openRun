@@ -21,3 +21,7 @@ export {
 } from './text.js';
 export { makeOperation, operationCategories, operationLabel, runOperation } from './operation.js';
 export type { Operation, OperationBody, OperationContext } from './operation.js';
+export { PreviewBook, previewSummary } from './preview.js';
+export type { Preview } from './preview.js';
+export { callTool, listTools } from './tool.js';
+export type { CoachContext, Tool, ToolResult } from './tool.js';
