@@ -133,7 +133,7 @@ export function durationText(seconds: number): string {
   return hours > 0 ? `${hours} h ${pad2(minutes)} min` : `${minutes} min`;
 }
 
-function hoursMinutesText(minutes: number): string {
+export function hoursMinutesText(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;

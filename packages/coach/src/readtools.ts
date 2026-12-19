@@ -61,7 +61,7 @@ const LIST_SCHEMA = {
 
 const NO_ARGS = { type: 'object', properties: {}, additionalProperties: false } as const;
 
-function dateArg(value: unknown, field: string): string | undefined {
+export function dateArg(value: unknown, field: string): string | undefined {
   if (value === undefined) return undefined;
   const text = value as string;
   const parsed = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : undefined;
