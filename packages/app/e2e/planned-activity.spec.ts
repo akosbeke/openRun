@@ -1,37 +1,43 @@
-import { createRacePlan, historyEntries, isoDaysFromToday, tab } from './helpers';
+import { readFileSync } from 'node:fs';
+import { generatePlan } from '@openrun/engine';
+import type { Session } from '@openrun/engine';
+import { historyEntries, tab } from './helpers';
 import { expect, test } from './test';
 
-type Stored = {
-  kind: string;
-  templateId?: string;
-  date: string;
-  type?: string;
-  why: { code: string }[];
-};
+// The benchmark plan on the Tuesday of its first week. A hard 3 h hike on the Sunday before the
+// long run of week 3 (Monday 7 December) moves that long run to Tuesday
+const TODAY = '2026-11-24';
+const HIKE_DAY = '2026-12-06';
+const MOVED_TO = '2026-12-08';
+
+const request = JSON.parse(
+  readFileSync(
+    new URL('../../../packages/engine/fixtures/benchmark.json', import.meta.url),
+    'utf8',
+  ),
+);
 
 test.describe('planned activity', () => {
   test('a hike before a long run moves the long run, then is removed', async ({ page }) => {
-    await createRacePlan(page);
-    // A week out, so every day of its week is still free to move it to
-    const weekOut = isoDaysFromToday(7);
+    const plan = generatePlan(request);
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
+    await page.addInitScript(
+      (stored) => localStorage.setItem('openrun.plan', stored),
+      JSON.stringify({ version: 1, plan, history: [] }),
+    );
     const sessions = () =>
       page.evaluate(() => {
         const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
-        return plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions) as Stored[];
+        return plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions) as Session[];
       });
-    const long = (await sessions()).find(
-      (s) => s.kind === 'run' && s.templateId?.startsWith('long') && s.date > weekOut,
-    );
-    if (!long) throw new Error('The plan has no long run more than a week out');
-    const eve = new Date(`${long.date}T12:00:00Z`);
-    eve.setUTCDate(eve.getUTCDate() - 1);
-    const hikeDay = eve.toISOString().slice(0, 10);
+    const longRun = (all: Session[]) =>
+      all.find((s) => s.kind === 'run' && s.templateId.startsWith('long') && s.date >= HIKE_DAY);
 
-    await page.goto(`/#/today?date=${hikeDay}`);
+    await page.goto(`/#/today?date=${HIKE_DAY}`);
     await page.getByRole('button', { name: 'Add an activity' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add an activity' });
     await expect(sheet.getByLabel('Activity')).toHaveValue('hike');
-    await expect(sheet.getByLabel('Date')).toHaveValue(hikeDay);
+    await expect(sheet.getByLabel('Date')).toHaveValue(HIKE_DAY);
     await sheet.getByLabel('Time in minutes').fill('180');
     await sheet.getByRole('button', { name: 'Hard' }).click();
     await sheet.getByRole('button', { name: 'Preview change' }).click();
@@ -44,28 +50,22 @@ test.describe('planned activity', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
 
     const after = await sessions();
-    const hike = after.find((s) => s.kind === 'activity' && s.date === hikeDay);
-    expect(hike?.type).toBe('hike');
-    // A move swaps the runs of two days, so the long run is found by its kind, not its id
-    const moved = after.find(
-      (s) => s.templateId === long.templateId && s.why.some((r) => r.code === 'MOVED_FOR_ACTIVITY'),
-    );
-    if (!moved) throw new Error('The long run did not move for the hike');
-    expect(moved.date).not.toBe(long.date);
-    // The day's panel, or a row under its run
-    await expect(page.getByRole('link', { name: /Hike/ }).first()).toBeVisible();
+    expect(after.find((s) => s.kind === 'activity')?.date).toBe(HIKE_DAY);
+    expect(longRun(after)?.date).toBe(MOVED_TO);
+    await expect(page.getByRole('heading', { level: 2, name: 'Hike' })).toBeVisible();
 
     await tab(page, 'Plan').click();
-    await expect(page.getByText('Moved for your hike').first()).toBeVisible();
+    await expect(page.getByText('Moved for your hike')).toBeVisible();
     await expect(historyEntries(page).first()).toHaveText(/^Add hike/);
 
-    await page.getByRole('link', { name: /, Hike, Planned · hard, 3 h, / }).click();
+    await page.getByRole('link', { name: /, Hike, Planned · hard, 3 h$/ }).click();
     await page.getByRole('button', { name: /^Remove hike/ }).click();
     const removal = page.getByRole('dialog', { name: 'Proposed change' });
     await expect(removal.getByRole('heading', { name: 'Remove hike' })).toBeVisible();
     await removal.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`#/today\\?date=${hikeDay}$`));
+    await expect(page).toHaveURL(new RegExp(`#/today\\?date=${HIKE_DAY}$`));
     expect((await sessions()).some((s) => s.kind === 'activity')).toBe(false);
+    expect(longRun(await sessions())?.date).toBe(MOVED_TO);
   });
 });

@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { cutPlanAt, generatePlan, logSession } from '@openrun/engine';
+import { cutPlanAt, generatePlan, logSession, removeActivity } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, Plan, Session, SessionLog } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DayContext } from '../lib/dayState';
@@ -272,7 +272,7 @@ describe('a day', () => {
     const mark = (el: HTMLElement) => el.querySelector('.plan-day-mark')?.innerHTML;
     const icon = (name: IconName) => render(<Icon name={name} size={18} />).container.innerHTML;
     const { unmount } = show(plan, FIRST_DAY);
-    const planned = row('Friday 27 November, Hike, Planned · hard, 3 h, planned');
+    const planned = row('Friday 27 November, Hike, Planned · hard, 3 h');
     expect(planned.getAttribute('href')).toBe(`#/workout/${hike.id}`);
     expect(planned.querySelector('.plan-day-glyph')?.innerHTML).toBe(
       render(<ActivityGlyph type="hike" size={20} />).container.innerHTML,
@@ -295,8 +295,34 @@ describe('a day', () => {
         },
       ],
     });
-    const done = row(/^Friday 27 November, Hike, Done · hard, 3 h, done/);
+    const done = row(/^Friday 27 November, Hike, Done · hard, 3 h, Hike /);
     expect(mark(done)).toBe(icon('check'));
+  });
+
+  it('says only the effort for a past activity that was not done', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'hike', minutes: 180, effort: 5 },
+      FIRST_DAY,
+    );
+    show(plan, '2026-11-28');
+    const past = row('Friday 27 November, Hike, Hard, 3 h');
+    expect(within(past).getByText('Hard')).toBeTruthy();
+    expect(past.textContent).not.toContain('Planned');
+  });
+
+  it('says a run moved for a hike only while the hike is still planned', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'hike', minutes: 180, effort: 5 },
+      FIRST_DAY,
+    );
+    const { unmount } = show(plan, FIRST_DAY);
+    expect(screen.getAllByText('Moved for your hike').length).toBeGreaterThan(0);
+    unmount();
+    const hike = sessionOn(plan, '2026-11-27', 'activity');
+    show(removeActivity(plan, hike.id, FIRST_DAY).proposed, FIRST_DAY);
+    expect(screen.queryByText('Moved for your hike')).toBeNull();
   });
 
   it('says only Planned for an activity without an effort', () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { addActivity } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
@@ -49,13 +49,13 @@ describe('ActivitySheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('maps Easy and Moderate to their efforts, and leaves the effort out when Unsure', () => {
+  it('offers Easy, Moderate and Hard with none chosen, and leaves the effort out then', () => {
     const { propose } = show();
     fireEvent.change(select(), { target: { value: 'cycle' } });
     fill(DAY, '90');
-    expect(screen.getByRole('button', { name: 'Unsure' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const efforts = within(screen.getByRole('group', { name: 'Effort' })).getAllByRole('button');
+    expect(efforts.map((b) => b.textContent)).toEqual(['Easy', 'Moderate', 'Hard']);
+    expect(efforts.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     fireEvent.click(submit());
     fireEvent.click(screen.getByRole('button', { name: 'Easy' }));
     fireEvent.click(submit());

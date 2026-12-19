@@ -370,7 +370,7 @@ describe('DayPanel with activities', () => {
   const activities = () => screen.getByRole('region', { name: 'Activities' });
 
   it('shows the day’s activities below the session', () => {
-    render(<DayPanel ctx={ctx(RUN_DAY)} date={RUN_DAY} activities={[hike(RUN_DAY)]} />);
+    render(<DayPanel ctx={ctx(RUN_DAY, { activities: [hike(RUN_DAY)] })} date={RUN_DAY} />);
     expect(follows(panel() as Node, activities())).toBe(true);
     const row = within(activities()).getByRole('listitem');
     expect(within(row).getByText('Hike')).toBeTruthy();
@@ -379,7 +379,7 @@ describe('DayPanel with activities', () => {
   });
 
   it('a rest day with a hike shows the hike between Rest and the next run', () => {
-    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[hike(REST_DAY)]} />);
+    render(<DayPanel ctx={ctx(REST_DAY, { activities: [hike(REST_DAY)] })} date={REST_DAY} />);
     expect(title()).toBe('Rest');
     expect(screen.getByText('Nothing planned today.')).toBeTruthy();
     const next = screen.getByRole('link', { name: /^Tomorrow / });
@@ -389,7 +389,7 @@ describe('DayPanel with activities', () => {
   });
 
   it('shows no activities panel on a day without one', () => {
-    render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} activities={[]} />);
+    render(<DayPanel ctx={ctx(REST_DAY, { activities: [] })} date={REST_DAY} />);
     expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
   });
 });
@@ -435,7 +435,7 @@ describe('DayPanel with a planned activity', () => {
     unmount();
 
     const hike = logged(REST_DAY, 'hike');
-    render(<DayPanel ctx={ctx(REST_DAY, { plan: hiked })} date={REST_DAY} activities={[hike]} />);
+    render(<DayPanel ctx={ctx(REST_DAY, { plan: hiked, activities: [hike] })} date={REST_DAY} />);
     expect(kicker()).toBe('Planned activity · done');
     expect(panel()?.querySelector('.hero-kicker > svg')?.innerHTML).toBe(iconOf('check'));
     expect(within(activities()).getByText('Hike')).toBeTruthy();
@@ -444,9 +444,11 @@ describe('DayPanel with a planned activity', () => {
   it('is not done for an activity of another type or day', () => {
     render(
       <DayPanel
-        ctx={ctx(REST_DAY, { plan: hiked })}
+        ctx={ctx(REST_DAY, {
+          plan: hiked,
+          activities: [logged(REST_DAY, 'walk'), logged('2026-11-26', 'hike')],
+        })}
         date={REST_DAY}
-        activities={[logged(REST_DAY, 'walk'), logged('2026-11-26', 'hike')]}
       />,
     );
     expect(kicker()).toBe('Planned activity');
@@ -477,14 +479,25 @@ describe('DayPanel with a planned activity', () => {
 
     render(
       <DayPanel
-        ctx={ctx(RUN_DAY, { plan })}
+        ctx={ctx(RUN_DAY, { plan, activities: [logged(RUN_DAY, 'yoga')] })}
         date={RUN_DAY}
-        activities={[logged(RUN_DAY, 'yoga')]}
       />,
     );
     const done = within(activities()).getByRole('link', { name: /^Yoga/ });
     expect(done.textContent).toContain('Done · easy');
     expect(done.querySelector('.plan-day-done svg')?.innerHTML).toBe(iconOf('check'));
     expect(within(activities()).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('a past planned activity that was not done says only its effort', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: RUN_DAY, type: 'yoga', minutes: 30, effort: 2 },
+      TODAY,
+    );
+    render(<DayPanel ctx={ctx(REST_DAY, { plan })} date={RUN_DAY} />);
+    const row = within(activities()).getByRole('link', { name: /^Yoga/ });
+    expect(row.textContent).toContain('Easy');
+    expect(row.textContent).not.toContain('Planned');
   });
 });

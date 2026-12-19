@@ -1,5 +1,6 @@
 import { tapHaptic } from '../../lib/haptics';
 
+// value: undefined while none is chosen
 export function Segmented<T extends string>({
   label,
   options,
@@ -8,7 +9,7 @@ export function Segmented<T extends string>({
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  value: T | undefined;
   onChange: (value: T) => void;
 }) {
   return (

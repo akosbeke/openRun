@@ -107,8 +107,22 @@ describe('sessionState', () => {
 
 describe('sessionState of a planned activity', () => {
   it('is done once an activity of its type is logged that day, else planned or past', () => {
-    const on = (today: IsoDate, activities: { date: IsoDate; type: 'hike' | 'walk' }[] = []) =>
-      sessionState(hike, ctx(today, { plan: hiked, activities }));
+    const on = (today: IsoDate, logged: { date: IsoDate; type: 'hike' | 'walk' }[] = []) =>
+      sessionState(
+        hike,
+        ctx(today, {
+          plan: hiked,
+          activities: logged.map(({ date, type }) => ({
+            id: `${type}-${date}`,
+            source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+            start: `${date}T08:00:00.000Z`,
+            end: `${date}T11:00:00.000Z`,
+            date,
+            type,
+            durationS: 10800,
+          })),
+        }),
+      );
     expect(on(HIKE_DAY)).toBe('today');
     expect(on('2026-12-19')).toBe('upcoming');
     expect(on('2026-12-21')).toBe('past');

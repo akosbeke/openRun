@@ -62,7 +62,9 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
 function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySession }) {
   const unit = useUnit();
   const { name, size } = sessionRowText(session, ctx.plan.request, unit);
-  const done = sessionState(session, ctx) === 'done';
+  const state = sessionState(session, ctx);
+  const done = state === 'done';
+  const note = activityNote(session, state);
   return (
     <li>
       <a
@@ -74,7 +76,7 @@ function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySessio
         </span>
         <span className="past-run-main">
           <span className="past-run-name">{name}</span>{' '}
-          <span className="past-run-date">{activityNote(session, done)}</span>
+          {note !== undefined && <span className="past-run-date">{note}</span>}
         </span>{' '}
         <span className="past-run-stats">
           <span className="past-run-distance">{size}</span>
@@ -111,29 +113,26 @@ function Activities({
   );
 }
 
-// run: the record behind the day's run, when its log has one; activities: those of every day;
-// add: what lets the runner plan an activity on the day
+// run: the record behind the day's run, when its log has one; add: what lets the runner plan an
+// activity on the day
 export function DayPanel({
-  ctx: shown,
+  ctx,
   date,
   run,
-  activities = [],
   add,
 }: {
   ctx: DayContext;
   date: IsoDate;
   run?: RunSummary | undefined;
-  activities?: readonly ActivityRecord[];
   add?: ReactNode;
 }) {
-  const ctx = { ...shown, activities };
   const sessions = sessionsOn(ctx.plan, date);
   const main = mainSession(sessions);
   const own = (
     <Activities
       ctx={ctx}
       planned={sessions.filter((s): s is ActivitySession => s !== main && s.kind === 'activity')}
-      logged={activities.filter((a) => a.date === date)}
+      logged={(ctx.activities ?? []).filter((a) => a.date === date)}
     />
   );
   // A day of a planned activity alone is no running day either, so the next run shows under it

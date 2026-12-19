@@ -43,8 +43,8 @@ export function fillProps(
     : { className: `${className} on-fill`, style: { background: `var(--fill-${effort})` } };
 }
 
-// The words of a filled panel. page: the panel is the top of its page, so the title is the page's
-// glyph: drawn before the kicker
+// The words of a filled panel. glyph: drawn before the kicker; page: the panel is the top of its
+// page, so the title is the page's
 export function HeroHead({
   kicker,
   glyph,

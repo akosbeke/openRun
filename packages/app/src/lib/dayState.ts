@@ -15,14 +15,14 @@ export type SessionState =
   'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
 
 // end: the plan's last day, when the plan that follows takes over within its last week;
-// activities: the logged ones, which make a planned activity done
+// activities: the stored ones, which make a planned activity done
 export interface DayContext {
   plan: Plan;
   end?: IsoDate | undefined;
   today: IsoDate;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
-  activities?: readonly Pick<ActivityRecord, 'date' | 'type'>[];
+  activities?: readonly ActivityRecord[] | undefined;
 }
 
 export const STATE_WORDS: Record<SessionState, string | undefined> = {

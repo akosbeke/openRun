@@ -15,7 +15,6 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import { logFor, removeActivity, shortenLimits, strengthChecklist } from '@openrun/engine';
-import { activityLabel } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
@@ -39,7 +38,14 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { capitalized, formatDate, formatDistance, formatLog, formatRaceTime } from '../lib/format';
+import {
+  activityLabel,
+  capitalized,
+  formatDate,
+  formatDistance,
+  formatLog,
+  formatRaceTime,
+} from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';

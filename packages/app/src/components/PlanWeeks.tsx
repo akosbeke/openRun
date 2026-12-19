@@ -27,7 +27,14 @@ import {
 } from '../lib/format';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
-import { PHASE_NAMES, activityNote, dayEffort, sessionBars, sessionRowText } from '../lib/session';
+import {
+  PHASE_NAMES,
+  activityNote,
+  dayEffort,
+  forActivityNote,
+  sessionBars,
+  sessionRowText,
+} from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
 import { WorkoutShape } from './WorkoutShape';
@@ -118,22 +125,29 @@ function SessionDay({
   const state = sessionState(session, ctx);
   const done = state === 'done';
   const word = STATE_WORDS[state];
-  const note = session.kind === 'activity' ? activityNote(session, done) : row.note;
+  const note =
+    session.kind === 'activity'
+      ? activityNote(session, state)
+      : (row.note ?? (session.kind === 'run' ? forActivityNote(session, ctx.plan) : undefined));
   const said = SAID.includes(state) ? word : note;
   // As on Today, strength, an activity and a skipped run have no colour
   const colourless = session.kind === 'strength' || session.kind === 'activity';
   const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
   const logged = useActivityLines(activities);
+  // An activity's note says its state already
+  const label = [
+    formatDate(session.date, 'full'),
+    name,
+    note,
+    size,
+    session.kind === 'activity' ? undefined : word,
+    ...logged.label,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <a
-      {...look}
-      href={href}
-      aria-label={[formatDate(session.date, 'full'), name, note, size, word, ...logged.label]
-        .filter(Boolean)
-        .join(', ')}
-      aria-current={now ? 'date' : undefined}
-    >
+    <a {...look} href={href} aria-label={label} aria-current={now ? 'date' : undefined}>
       <span className="plan-day-weekday">{weekday}</span>
       {session.kind === 'activity' ? (
         <span className="plan-day-glyph">

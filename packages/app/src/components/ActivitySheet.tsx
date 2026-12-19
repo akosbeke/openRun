@@ -9,7 +9,7 @@ import {
   addActivity,
 } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate, Plan } from '@openrun/engine';
-import { activityName, activityNoun } from '../lib/format';
+import { activityLabel, activityName } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
@@ -18,16 +18,15 @@ import { Segmented } from './ui/Segmented';
 
 const TYPES = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
 
-type Choice = 'unsure' | 'easy' | 'moderate' | 'hard';
+type Choice = 'easy' | 'moderate' | 'hard';
 
 const EFFORTS: { value: Choice; label: string }[] = [
-  { value: 'unsure', label: 'Unsure' },
   { value: 'easy', label: 'Easy' },
   { value: 'moderate', label: 'Moderate' },
   { value: 'hard', label: 'Hard' },
 ];
 
-const EFFORT_OF: Record<Exclude<Choice, 'unsure'>, Effort> = { easy: 2, moderate: 3, hard: 5 };
+const EFFORT_OF: Record<Choice, Effort> = { easy: 2, moderate: 3, hard: 5 };
 
 const FIELD_MESSAGES = {
   'activity.minutes': `Give a time of ${MIN_PLANNED_ACTIVITY_MIN} to ${MAX_ACTIVITY_S / 60} minutes.`,
@@ -41,10 +40,6 @@ const DATE_MESSAGES: [string, string][] = [
   ['at most', `That day has ${MAX_ACTIVITIES_PER_DAY} activities already. Pick another date.`],
 ];
 
-// "Add hike", "Remove ski day"
-export const activityLabel = (verb: 'Add' | 'Remove', type: ActivityType): string =>
-  `${verb} ${activityNoun(type)}`;
-
 // date: the day it opens on, else none is picked
 export const ActivitySheet: FC<{
   plan: Plan;
@@ -56,7 +51,7 @@ export const ActivitySheet: FC<{
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
-  const [effort, setEffort] = useState<Choice>('unsure');
+  const [effort, setEffort] = useState<Choice>();
   const [error, setError] = useState<string>();
 
   const whole = /^\d+$/.test(minutes.trim()) ? Number(minutes.trim()) : 0;
@@ -78,7 +73,7 @@ export const ActivitySheet: FC<{
             date,
             type,
             minutes: whole,
-            ...(effort !== 'unsure' && { effort: EFFORT_OF[effort] }),
+            ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
           },
           today,
         ),

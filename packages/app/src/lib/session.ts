@@ -20,9 +20,11 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
+import type { SessionState } from './dayState';
 import {
   activityName,
   activityNoun,
+  capitalized,
   formatDateRange,
   formatDistance,
   formatDuration,
@@ -89,17 +91,21 @@ export const ACTIVITY_EFFORT_WORDS: Record<Effort, string> = {
   5: 'hard',
 };
 
-// Such as "Planned · hard", or "Done" without an effort
-export const activityNote = (s: ActivitySession, done: boolean): string =>
-  [
-    done ? 'Done' : 'Planned',
-    ...(s.effort === undefined ? [] : [ACTIVITY_EFFORT_WORDS[s.effort]]),
-  ].join(' · ');
+// Such as "Planned · hard", or "Done" without an effort. A past one not done says only its effort,
+// as a past session says no state
+export function activityNote(s: ActivitySession, state: SessionState): string | undefined {
+  const effort = s.effort === undefined ? undefined : ACTIVITY_EFFORT_WORDS[s.effort];
+  if (state === 'past') return effort === undefined ? undefined : capitalized(effort);
+  return [state === 'done' ? 'Done' : 'Planned', ...(effort === undefined ? [] : [effort])].join(
+    ' · ',
+  );
+}
 
 type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR_ACTIVITY' }>;
 
-// A run moved or shortened out of a planned activity's way says so, after its latest such change
-function forActivityNote(s: RunSession): string | undefined {
+// A run moved or shortened out of a planned activity's way says so, after its latest such change,
+// while that activity is still in the plan
+export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
   const reason = s.why
     .filter(
       (r): r is ForActivity =>
@@ -107,8 +113,13 @@ function forActivityNote(s: RunSession): string | undefined {
     )
     .at(-1);
   if (!reason) return undefined;
+  const { type, date } = reason.params;
+  const planned = plan.weeks.some((w) =>
+    w.sessions.some((a) => a.kind === 'activity' && a.type === type && a.date === date),
+  );
+  if (!planned) return undefined;
   const how = reason.code === 'MOVED_FOR_ACTIVITY' ? 'Moved' : 'Shortened';
-  return `${how} for your ${activityNoun(reason.params.type)}`;
+  return `${how} for your ${activityNoun(type)}`;
 }
 
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {
@@ -153,10 +164,8 @@ export function sessionRowText(
 ): { name: string; size: string; note?: string } {
   const name = sessionName(s, request, unit);
   switch (s.kind) {
-    case 'run': {
-      const note = forActivityNote(s);
-      return { name, size: sessionSize(s, unit), ...(note !== undefined && { note }) };
-    }
+    case 'run':
+      return { name, size: sessionSize(s, unit) };
     case 'race':
       return { name, size: formatRaceDistance(s.distanceM, unit) };
     case 'tuneUp':
@@ -172,7 +181,7 @@ export function sessionRowText(
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
     case 'activity':
-      return { name, size: formatHoursMinutes(s.minutes * 60), note: activityNote(s, false) };
+      return { name, size: formatHoursMinutes(s.minutes * 60) };
   }
 }
 

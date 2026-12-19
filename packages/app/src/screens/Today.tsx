@@ -216,7 +216,6 @@ export const Today: FC<{
             ctx={ctx}
             date={date}
             run={runs.find((r) => r.id === runId)}
-            activities={activities}
             add={
               date >= today && (
                 <button type="button" className="add-activity" onClick={() => setAdding(true)}>
