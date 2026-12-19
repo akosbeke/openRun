@@ -1,0 +1,276 @@
+import { explain, logFor, plannedKph, resolveZones } from '@openrun/engine';
+import type { Plan, RunSession, Step } from '@openrun/engine';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_GRANTS } from './data.js';
+import type { CoachData } from './data.js';
+import { noPlanData, raceData } from './fixtures.test-helpers.js';
+import { PLAN_TOOLS } from './plantools.js';
+import { PreviewBook } from './preview.js';
+import { callTool } from './tool.js';
+import { paceRangeText, speedText } from './text.js';
+
+const call = (data: CoachData, name: string, args: unknown = {}) =>
+  callTool(
+    PLAN_TOOLS,
+    {
+      data,
+      grants: DEFAULT_GRANTS,
+      now: new Date('2026-12-09T10:00:00Z'),
+      previews: new PreviewBook(() => 'id'),
+      apply: () => '',
+    },
+    name,
+    args,
+  );
+
+const runs = (plan: Plan): RunSession[] =>
+  plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
+
+const stepsOf = (s: RunSession): Step[] => [
+  ...(s.warmup ? [s.warmup] : []),
+  ...s.blocks.flatMap((b) => b.steps),
+  ...(s.cooldown ? [s.cooldown] : []),
+];
+
+const pacedRun = (plan: Plan) =>
+  runs(plan).find((s) =>
+    s.blocks.some((b) => b.repeat > 1 && b.steps.some((x) => x.target.pace)),
+  ) as RunSession;
+
+describe('plan read tools', () => {
+  it('lists four plan tools that see the plan, each described for a model', () => {
+    expect(PLAN_TOOLS.map((t) => t.name)).toEqual([
+      'plan_overview',
+      'plan_week',
+      'session_detail',
+      'recent_changes',
+    ]);
+    for (const t of PLAN_TOOLS) {
+      expect([t.category, t.access]).toEqual(['plan', 'see']);
+      expect(t.description.length).toBeGreaterThanOrEqual(40);
+    }
+    expect(PLAN_TOOLS[2]?.description).toMatch(/never compute your own/);
+  });
+
+  it('says there is no plan for every tool, without an error', () => {
+    for (const t of PLAN_TOOLS) {
+      expect(call(noPlanData(), t.name)).toEqual({ text: 'No plan in openRun yet.' });
+    }
+  });
+
+  describe('plan_overview', () => {
+    it('names the goal, the current week and the paces', () => {
+      const data = raceData();
+      const result = call(data, 'plan_overview');
+      const plan = data.plan as Plan;
+      const week = plan.weeks.findIndex((w) => w.startDate === '2026-12-07') + 1;
+      expect(result.isError).toBeUndefined();
+      expect(result.text).toContain(`week ${week} of ${plan.weeks.length}`);
+      expect(result.text).toContain('Race');
+      expect(result.text).toContain('/km');
+      expect(result.text).toContain('This week:');
+      const d = result.data as { weekNumber: number; paces: { thresholdSPerKm: number } };
+      expect(d.weekNumber).toBe(week);
+      expect(d.paces.thresholdSPerKm).toBe(plan.profile.paces?.threshold);
+    });
+
+    it('shows the next plan lined up', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const next = {
+        ...plan,
+        request: {
+          ...plan.request,
+          kind: 'base' as const,
+          startDate: '2027-03-01',
+          base: { ceilingKm: 30 },
+        },
+      };
+      expect(call(raceData({ next: next as Plan }), 'plan_overview').text).toContain(
+        'Next plan lined up: Base plan, starting Mon 1 Mar',
+      );
+    });
+  });
+
+  describe('plan_week', () => {
+    it('lists the sessions of week 1', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const result = call(data, 'plan_week', { week: 1 });
+      const ids = (result.data as { sessions: { id: string }[] }).sessions.map((s) => s.id);
+      expect(ids).toEqual(plan.weeks[0]?.sessions.map((s) => s.id));
+      expect(result.text).toContain('Week 1 of');
+    });
+
+    it('defaults to the week containing today and shows log status', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const first = plan.weeks.find((w) => w.startDate === '2026-12-07')?.sessions[0];
+      const logged: Plan = {
+        ...plan,
+        log: [{ sessionId: first?.id as string, date: first?.date as string, status: 'done' }],
+      };
+      expect(logFor(logged, first?.id as string)).toBeDefined();
+      const result = call(raceData({ plan: logged }), 'plan_week');
+      expect(result.text).toContain('Mon 7 Dec');
+      expect(result.text).toContain('[done]');
+    });
+
+    it('finds the week by date and rejects dates and weeks outside the plan', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      expect((call(data, 'plan_week', { date: '2026-12-13' }).data as { week: number }).week).toBe(
+        plan.weeks.findIndex((w) => w.startDate === '2026-12-07') + 1,
+      );
+      expect(call(data, 'plan_week', { date: '2030-01-01' })).toEqual({
+        text: 'date: 2030-01-01 is outside the plan',
+        isError: true,
+      });
+      expect(call(data, 'plan_week', { week: 999 }).text).toMatch(/^week: the plan has weeks 1 to/);
+      expect(call(data, 'plan_week', { week: 1, date: '2026-12-13' }).text).toMatch(/^date: /);
+    });
+  });
+
+  describe('session_detail', () => {
+    it('gives the pace text of each step from the plan, in the unit', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const run = pacedRun(plan);
+      const pace = stepsOf(run).find((s) => s.target.pace)?.target.pace as {
+        fast: number;
+        slow: number;
+      };
+      const km = call(data, 'session_detail', { sessionId: run.id });
+      expect(km.text).toContain(paceRangeText(pace, 'km'));
+      expect(km.text).toContain(speedText(plannedKph(pace, 'km'), 'km'));
+      expect(km.text).toMatch(/\d+ ×:/);
+      const mi = call(raceData({ unit: 'mi' }), 'session_detail', { sessionId: run.id });
+      expect(mi.text).toContain(paceRangeText(pace, 'mi'));
+      expect(mi.text).toContain('/mi');
+      expect(mi.text).not.toContain('/km');
+    });
+
+    it('gives heart-rate limits in bpm for a step whose target is a zone', () => {
+      const data = raceData({ hr: { maxHr: 190 } });
+      const plan = data.plan as Plan;
+      const run = runs(plan)[0] as RunSession;
+      const { warmup, cooldown, ...rest } = run;
+      void warmup;
+      void cooldown;
+      const hrRun: RunSession = {
+        ...rest,
+        blocks: [
+          {
+            repeat: 1,
+            steps: [{ kind: 'run', goal: { type: 'open' }, target: { hrZone: 3, effort: 3 } }],
+          },
+        ],
+      };
+      const patched = {
+        ...plan,
+        weeks: plan.weeks.map((w) => ({
+          ...w,
+          sessions: w.sessions.map((s) => (s.id === run.id ? hrRun : s)),
+        })),
+      };
+      const zones = resolveZones(data.hr, undefined, data.today);
+      const limits = zones?.limits as readonly number[];
+      const result = call({ ...data, plan: patched }, 'session_detail', { sessionId: run.id });
+      expect(result.text).toContain(`HR zone 3: ${(limits[1] as number) + 1}–${limits[2]} bpm`);
+    });
+
+    it('lists the why lines as the engine explains them', () => {
+      const data = raceData();
+      const run = runs(data.plan as Plan)[0] as RunSession;
+      const result = call(data, 'session_detail', { sessionId: run.id });
+      for (const reason of run.why) expect(result.text).toContain(explain(reason, 'km'));
+    });
+
+    it('lists every session of a date', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const all = plan.weeks.flatMap((w) => w.sessions);
+      const date = all.find((a) => all.filter((b) => b.date === a.date).length > 1)?.date;
+      expect(date).toBeDefined();
+      const count = all.filter((s) => s.date === date).length;
+      const result = call(data, 'session_detail', { date });
+      expect((result.data as { sessions: unknown[] }).sessions).toHaveLength(count);
+    });
+
+    it('shows the strength checklist of a strength session', () => {
+      const data = raceData();
+      const strength = (data.plan as Plan).weeks
+        .flatMap((w) => w.sessions)
+        .find((s) => s.kind === 'strength');
+      expect(strength).toBeDefined();
+      const result = call(data, 'session_detail', { sessionId: strength?.id });
+      expect(result.text).toContain('Checklist:');
+    });
+
+    it('notes the sea-level steps of a run slowed for heat', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const run = pacedRun(plan);
+      const slowed = {
+        ...run,
+        baseSteps: run,
+      };
+      const patched = {
+        ...plan,
+        weeks: plan.weeks.map((w) => ({
+          ...w,
+          sessions: w.sessions.map((s) => (s.id === run.id ? slowed : s)),
+        })),
+      };
+      expect(
+        call({ ...data, plan: patched }, 'session_detail', { sessionId: run.id }).text,
+      ).toContain('Without the slowdown');
+    });
+
+    it('needs exactly one selector and a session that exists', () => {
+      const data = raceData();
+      expect(call(data, 'session_detail').isError).toBe(true);
+      expect(call(data, 'session_detail', { sessionId: 'a', date: '2026-12-09' }).isError).toBe(
+        true,
+      );
+      expect(call(data, 'session_detail', { sessionId: 'nope' }).text).toBe(
+        'sessionId: nope is not a session of the plan',
+      );
+      expect(call(data, 'session_detail', { date: '2020-01-01' }).text).toBe(
+        'date: no session on 2020-01-01',
+      );
+    });
+  });
+
+  describe('recent_changes', () => {
+    it('lists the history ids and how to undo', () => {
+      const data = raceData();
+      const history = [
+        {
+          id: 'h1',
+          label: 'Eased week 4',
+          appliedAt: '2026-12-08T09:00:00Z',
+          before: data.plan as Plan,
+        },
+        {
+          id: 'h2',
+          label: 'Moved a run',
+          appliedAt: '2026-12-09T09:00:00Z',
+          before: data.plan as Plan,
+        },
+      ];
+      const result = call(raceData({ history }), 'recent_changes');
+      expect(result.text).toContain('h1: Eased week 4 (applied 8 Dec)');
+      expect(result.text).toContain('h2: Moved a run');
+      expect(result.text).toContain('These can be undone with undo_change.');
+      expect((result.data as { changes: { id: string }[] }).changes.map((c) => c.id)).toEqual([
+        'h1',
+        'h2',
+      ]);
+    });
+
+    it('says when there is nothing to undo', () => {
+      expect(call(raceData(), 'recent_changes').text).toBe('No changes to undo.');
+    });
+  });
+});
