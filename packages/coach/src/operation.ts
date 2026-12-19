@@ -169,7 +169,7 @@ export function changedCategories(proposal: Proposal): Category[] {
   return [...new Set(changed.map((s): Category => (s.kind === 'strength' ? 'strength' : 'plan')))];
 }
 
-export type LabelLookup = {
+type LabelLookup = {
   history?: readonly HistoryItem[];
   activities?: readonly Pick<ActivityRecord, 'id' | 'type'>[];
 };

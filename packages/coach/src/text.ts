@@ -71,11 +71,14 @@ const RACE_NAMES: ReadonlyMap<number, string> = new Map([
 ]);
 
 // Miles runners know the standard races by name
+const standardRaceName = (metres: number, unit: DistanceUnit): string | undefined =>
+  unit === 'mi' ? RACE_NAMES.get(metres) : undefined;
+
 const raceDistanceText = (metres: number, unit: DistanceUnit): string =>
-  (unit === 'mi' ? RACE_NAMES.get(metres) : undefined) ?? distanceText(metres, unit);
+  standardRaceName(metres, unit) ?? distanceText(metres, unit);
 
 export const raceDistanceLabel = (metres: number, unit: DistanceUnit): string =>
-  (unit === 'mi' ? RACE_NAMES.get(metres) : undefined) ?? distanceLabel(metres, unit);
+  standardRaceName(metres, unit) ?? distanceLabel(metres, unit);
 
 const ACTIVITY_NAMES: Record<string, string> = {
   walk: 'Walk',
