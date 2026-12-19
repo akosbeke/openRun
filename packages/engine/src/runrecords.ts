@@ -77,6 +77,26 @@ export interface RunBestEffort {
   readonly record: boolean; // this run holds the all-time best for the distance
 }
 
+// An indoor track is the watch's estimate, while the run's distance may have been corrected to the
+// treadmill's in the app that saved it (Runna's are 8-16 % longer). The track is scaled to the run's
+// distance when it is within this fraction of it and still counting in the last part of the run
+const INDOOR_SCALE_LIMIT = 0.25;
+const INDOOR_COUNTING_UNTIL = 0.95;
+
+function indoorTrack(run: RecordRun, track: readonly TrackPoint[]): readonly TrackPoint[] {
+  const last = track[track.length - 1];
+  if (!last || last.d <= 0) return [];
+  if (Math.abs(last.d / run.distanceM - 1) > INDOOR_SCALE_LIMIT) return [];
+  let lastGrowthT = 0;
+  for (let i = 1; i < track.length; i++) {
+    const p = track[i] as TrackPoint;
+    if (p.d > (track[i - 1] as TrackPoint).d) lastGrowthT = p.t;
+  }
+  if (lastGrowthT < INDOOR_COUNTING_UNTIL * last.t) return [];
+  const scale = run.distanceM / last.d;
+  return track.map((p) => ({ ...p, d: p.d * scale }));
+}
+
 // The best efforts to show on a run's page, shortest first, with Records' checks. An indoor run's are
 // found in its track (distance from the wrist) and are never records; without records, none is marked
 export function runBestEfforts<T extends RecordRun>(
@@ -86,7 +106,7 @@ export function runBestEfforts<T extends RecordRun>(
 ): RunBestEffort[] {
   if (!run.hasTrack || !plausible(run)) return [];
   const indoor = run.location === 'indoor';
-  const bests = indoor ? bestEfforts(track) : run.bests;
+  const bests = indoor ? bestEfforts(indoorTrack(run, track)) : run.bests;
   return RECORD_DISTANCES_M.flatMap((distanceM, i) => {
     const timeS = bests.find((b) => b.distanceM === distanceM)?.timeS;
     if (timeS === undefined || timeS < (RECORD_FLOOR_S[i] as number)) return [];

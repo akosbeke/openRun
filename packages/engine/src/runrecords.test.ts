@@ -182,6 +182,34 @@ describe('runBestEfforts', () => {
     ]);
   });
 
+  // Even pace: the watch counted 1200 m of a 1500 m treadmill run, corrected in the app afterwards
+  const shortTrack = [
+    { t: 210, d: 600 },
+    { t: 420, d: 1200 },
+  ];
+
+  it('scales an indoor track that ends short to the run’s distance', () => {
+    expect(runBestEfforts(indoor, shortTrack)).toEqual([
+      { distanceM: 1000, timeS: 280, record: false },
+    ]);
+  });
+
+  it('has none for an indoor run whose track stops counting before the end', () => {
+    const stalled = [
+      { t: 210, d: 1200 },
+      { t: 420, d: 1200 },
+    ];
+    expect(runBestEfforts(indoor, stalled)).toEqual([]);
+  });
+
+  it('has none for an indoor run whose track is far from its distance', () => {
+    const tiny = [
+      { t: 210, d: 500 },
+      { t: 420, d: 1000 },
+    ];
+    expect(runBestEfforts(indoor, tiny)).toEqual([]);
+  });
+
   it('has none for an indoor run until its track is read', () => {
     expect(runBestEfforts(indoor, [])).toEqual([]);
   });
