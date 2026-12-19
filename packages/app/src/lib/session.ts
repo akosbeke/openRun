@@ -21,9 +21,12 @@ import type {
 } from '@openrun/engine';
 import type { ArchivedPlan } from './archiveStore';
 import {
+  activityName,
+  activityNoun,
   formatDateRange,
   formatDistance,
   formatDuration,
+  formatHoursMinutes,
   formatPaceCeiling,
   formatPaceRange,
   formatRaceDistance,
@@ -77,6 +80,37 @@ export const STRENGTH_WORDS = {
 
 const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 
+// How hard a planned activity is, in the three words the runner picks from
+export const ACTIVITY_EFFORT_WORDS: Record<Effort, string> = {
+  1: 'easy',
+  2: 'easy',
+  3: 'moderate',
+  4: 'hard',
+  5: 'hard',
+};
+
+// Such as "Planned · hard", or "Done" without an effort
+export const activityNote = (s: ActivitySession, done: boolean): string =>
+  [
+    done ? 'Done' : 'Planned',
+    ...(s.effort === undefined ? [] : [ACTIVITY_EFFORT_WORDS[s.effort]]),
+  ].join(' · ');
+
+type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR_ACTIVITY' }>;
+
+// A run moved or shortened out of a planned activity's way says so, after its latest such change
+function forActivityNote(s: RunSession): string | undefined {
+  const reason = s.why
+    .filter(
+      (r): r is ForActivity =>
+        r.code === 'MOVED_FOR_ACTIVITY' || r.code === 'SHORTENED_FOR_ACTIVITY',
+    )
+    .at(-1);
+  if (!reason) return undefined;
+  const how = reason.code === 'MOVED_FOR_ACTIVITY' ? 'Moved' : 'Shortened';
+  return `${how} for your ${activityNoun(reason.params.type)}`;
+}
+
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {
   return s.estimatedDistanceM !== undefined
     ? formatDistance(s.estimatedDistanceM, unit)
@@ -104,7 +138,7 @@ export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
 // plan's unit, so it is named as the plan header names it
 export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
   if (s.kind === 'strength') return 'Strength';
-  if (s.kind === 'activity') return 'Activity';
+  if (s.kind === 'activity') return activityName(s.type);
   if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
     const standard = typeof request.race.distance === 'string';
     return (standard && s.name) || planName(request, unit);
@@ -119,8 +153,10 @@ export function sessionRowText(
 ): { name: string; size: string; note?: string } {
   const name = sessionName(s, request, unit);
   switch (s.kind) {
-    case 'run':
-      return { name, size: sessionSize(s, unit) };
+    case 'run': {
+      const note = forActivityNote(s);
+      return { name, size: sessionSize(s, unit), ...(note !== undefined && { note }) };
+    }
     case 'race':
       return { name, size: formatRaceDistance(s.distanceM, unit) };
     case 'tuneUp':
@@ -136,7 +172,7 @@ export function sessionRowText(
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
     case 'activity':
-      return { name, size: `${s.minutes} min` };
+      return { name, size: formatHoursMinutes(s.minutes * 60), note: activityNote(s, false) };
   }
 }
 

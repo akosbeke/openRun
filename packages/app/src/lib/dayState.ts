@@ -1,5 +1,12 @@
-import { logFor } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RaceResult, Session } from '@openrun/engine';
+import { activityDone, logFor } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  RaceResult,
+  Session,
+} from '@openrun/engine';
 import { addDays, planRange, sessionsOn } from './dates';
 import { formatDate } from './format';
 import { dayEffort, sessionRowText } from './session';
@@ -7,13 +14,15 @@ import { dayEffort, sessionRowText } from './session';
 export type SessionState =
   'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
 
-// end: the plan's last day, when the plan that follows takes over within its last week
+// end: the plan's last day, when the plan that follows takes over within its last week;
+// activities: the logged ones, which make a planned activity done
 export interface DayContext {
   plan: Plan;
   end?: IsoDate | undefined;
   today: IsoDate;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
+  activities?: readonly Pick<ActivityRecord, 'date' | 'type'>[];
 }
 
 export const STATE_WORDS: Record<SessionState, string | undefined> = {
@@ -30,9 +39,10 @@ const MIN_SCALE_S = 3600;
 const MAX_BAR = 56;
 const MIN_BAR = 10;
 
-// Races, tune-ups and strength cannot be logged, so they are never missed
+// Races, tune-ups, strength and planned activities cannot be logged, so they are never missed
 export function sessionState(s: Session, ctx: DayContext): SessionState {
   if (s.kind === 'race' && ctx.goalResult !== undefined) return 'done';
+  if (s.kind === 'activity' && activityDone(s, ctx.activities ?? [])) return 'done';
   if (s.kind === 'run') {
     const log = logFor(ctx.plan, s.id);
     if (log) return log.status;
@@ -78,7 +88,8 @@ export function sessionSeconds(s: Session): number {
   }
 }
 
-// What the day is about: its race, else its run, else its strength. A week lists a day's run first
+// What the day is about: its race, else its run, else its strength, else a planned activity. A
+// week lists a day's run first and its activities last
 export const mainSession = (sessions: readonly Session[]): Session | undefined =>
   sessions.find((s) => s.kind === 'race' || s.kind === 'tuneUp') ?? sessions[0];
 

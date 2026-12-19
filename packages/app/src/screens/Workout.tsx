@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import type {
+  ActivityRecord,
+  ActivitySession,
   DistanceUnit,
   IsoDate,
   Plan,
@@ -12,7 +14,8 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
+import { logFor, removeActivity, shortenLimits, strengthChecklist } from '@openrun/engine';
+import { activityLabel } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
@@ -88,6 +91,9 @@ type Indoor = {
   pendingTreadmill: PendingTreadmill[];
   runs: readonly RunSummary[];
 };
+
+// The stored activities, which make a planned one done
+type Activities = { activities: readonly ActivityRecord[] };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
@@ -404,8 +410,38 @@ function StrengthPage({ session, ...page }: PageProps & { session: StrengthSessi
   );
 }
 
+// An activity is not sent to the Watch and can't be moved or shortened, only removed
+function ActivityPage({
+  session,
+  activities,
+  ...page
+}: PageProps & Activities & { session: ActivitySession }) {
+  const { plan, today, readOnly, propose, go } = page;
+  const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
+  const remove = activityLabel('Remove', session.type);
+  return (
+    <Page {...page} session={session} hero={hero}>
+      <Why session={session} hero={hero} />
+      {!readOnly && session.date >= today && (
+        <Panel>
+          <Row
+            icon="trash"
+            title={remove}
+            sub="Runs moved for it stay where they are"
+            onClick={() =>
+              propose(removeActivity(plan, session.id, today), remove, () =>
+                go({ name: 'today' }, session.date, { replace: true }),
+              )
+            }
+          />
+        </Panel>
+      )}
+    </Page>
+  );
+}
+
 export const Workout: FC<
-  PageProps & Indoor & Watch & OnRaceResult & { id: string; update: Update }
+  PageProps & Indoor & Activities & Watch & OnRaceResult & { id: string; update: Update }
 > = ({
   id,
   onRaceResult,
@@ -415,6 +451,7 @@ export const Workout: FC<
   setTreadmill,
   pendingTreadmill,
   runs,
+  activities,
   watch,
   onTurnOn,
   ...page
@@ -450,6 +487,7 @@ export const Workout: FC<
     case 'strength':
       return <StrengthPage {...page} session={session} />;
     case 'activity':
+      return <ActivityPage {...page} session={session} activities={activities} />;
     case undefined:
       return (
         <div className="workout">

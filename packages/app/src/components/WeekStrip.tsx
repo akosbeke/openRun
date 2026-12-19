@@ -32,11 +32,15 @@ type BarStyle = CSSProperties & { '--bar-colour': string };
 
 function Bar({ session, longest, ctx }: { session: Session; longest: number; ctx: DayContext }) {
   const state = sessionState(session, ctx);
-  const isStrength = session.kind === 'strength' || session.kind === 'activity';
+  const isStrength = session.kind === 'strength';
+  // A planned activity has no effort colour, but a length like a run
   const style: BarStyle = isStrength
     ? { '--bar-colour': 'var(--ink)' }
     : {
-        '--bar-colour': `var(--effort-${dayEffort(session, ctx.plan.profile)})`,
+        '--bar-colour':
+          session.kind === 'activity'
+            ? 'var(--ink-2)'
+            : `var(--effort-${dayEffort(session, ctx.plan.profile)})`,
         height: barHeight(sessionSeconds(session), longest),
       };
   return (

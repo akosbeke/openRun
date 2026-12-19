@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DayContext } from '../lib/dayState';
 import { openPlace } from '../lib/navigation';
 import { renderInMiles } from '../test/miles';
-import { fixturePlans, withTuneUp } from '../test/plans';
+import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
+import { ActivityGlyph } from './ActivityRow';
 import { PlanWeeks } from './PlanWeeks';
 import type { WeeksHandle } from './PlanWeeks';
 import { Icon } from './ui/Icon';
@@ -16,7 +17,7 @@ import type { IconName } from './ui/Icon';
 const { benchmark, baseOpenEnded, marathon315, runWalkFirstTimer } = fixturePlans;
 const FIRST_DAY = '2026-11-23';
 
-type Options = Partial<Omit<DayContext, 'plan'>> &
+type Options = Partial<Omit<DayContext, 'plan' | 'activities'>> &
   Pick<ComponentProps<typeof PlanWeeks>, 'until' | 'readOnly' | 'ref'> & {
     activities?: readonly ActivityRecord[];
   };
@@ -259,6 +260,53 @@ describe('a day', () => {
     const run = row(/^Monday 23 November, Long run, 10 km, planned, Yoga 30 min$/);
     expect(within(run).getByText('Yoga · 30 min')).toBeTruthy();
     expect(screen.getAllByText(/^(Hike|Yoga) · /)).toHaveLength(2);
+  });
+
+  it('shows a planned activity as its own row, then done once one like it is logged', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'hike', minutes: 180, effort: 5 },
+      FIRST_DAY,
+    );
+    const hike = sessionOn(plan, '2026-11-27', 'activity');
+    const mark = (el: HTMLElement) => el.querySelector('.plan-day-mark')?.innerHTML;
+    const icon = (name: IconName) => render(<Icon name={name} size={18} />).container.innerHTML;
+    const { unmount } = show(plan, FIRST_DAY);
+    const planned = row('Friday 27 November, Hike, Planned · hard, 3 h, planned');
+    expect(planned.getAttribute('href')).toBe(`#/workout/${hike.id}`);
+    expect(planned.querySelector('.plan-day-glyph')?.innerHTML).toBe(
+      render(<ActivityGlyph type="hike" size={20} />).container.innerHTML,
+    );
+    expect(planned.style.background).toBe('');
+    expect(mark(planned)).toBe(icon('chevron'));
+    expect(screen.getAllByText('Moved for your hike').length).toBeGreaterThan(0);
+    unmount();
+
+    show(plan, '2026-11-28', {
+      activities: [
+        {
+          id: 'h',
+          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          start: '2026-11-27T08:00:00.000Z',
+          end: '2026-11-27T11:00:00.000Z',
+          date: '2026-11-27',
+          type: 'hike',
+          durationS: 10800,
+        },
+      ],
+    });
+    const done = row(/^Friday 27 November, Hike, Done · hard, 3 h, done/);
+    expect(mark(done)).toBe(icon('check'));
+  });
+
+  it('says only Planned for an activity without an effort', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'yoga', minutes: 45 },
+      FIRST_DAY,
+    );
+    show(plan, FIRST_DAY);
+    expect(within(row(/^Friday 27 November, Yoga/)).getByText('Planned')).toBeTruthy();
   });
 
   it('a rest day of a read-only plan is not a link', () => {

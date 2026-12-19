@@ -133,8 +133,8 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 3', () => {
-    expect(EXPORT_VERSION).toBe(3);
+  it('is version 4', () => {
+    expect(EXPORT_VERSION).toBe(4);
   });
 
   it('writes activities after the runs, one per line', async () => {

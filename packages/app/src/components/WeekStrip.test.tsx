@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, planRange, sessionsOn } from '../lib/dates';
 import { barHeight, dayLabel, sessionSeconds } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withActivity } from '../test/plans';
 import { WeekStrip } from './WeekStrip';
 
 const plan = fixturePlans.benchmark;
@@ -141,6 +141,32 @@ describe('WeekStrip', () => {
     const [runBar, strengthBar] = bars(day(both.date, ctx)) as HTMLElement[];
     expect(runBar?.style.height).toBe(`${barHeight(sessionSeconds(both), longest)}px`);
     expect(strengthBar?.style.height).toBe('');
+  });
+
+  it('draws a planned hike in grey by its length, with a check once one is logged', () => {
+    const HIKE_DAY = '2026-11-27';
+    const hiked = withActivity(
+      plan,
+      { date: HIKE_DAY, type: 'hike', minutes: 180, effort: 5 },
+      MONDAY,
+    );
+    const logged = {
+      date: HIKE_DAY,
+      type: 'hike',
+    } as const;
+    const longest = Math.max(
+      ...Array.from({ length: 7 }, (_, i) => sessionsOn(hiked, addDays(MONDAY, i)))
+        .flat()
+        .filter((s) => s.kind !== 'strength')
+        .map(sessionSeconds),
+    );
+    const ctx = ctxOn(HIKE_DAY, { plan: hiked, activities: [logged] });
+    show(HIKE_DAY, ctx);
+    const [bar] = bars(day(HIKE_DAY, ctx)) as HTMLElement[];
+    expect(bar?.style.getPropertyValue('--bar-colour')).toBe('var(--ink-2)');
+    expect(bar?.style.height).toBe(`${barHeight(180 * 60, longest)}px`);
+    expect(bar?.classList.contains('week-bar-strength')).toBe(false);
+    expect(hasCheck(bar)).toBe(true);
   });
 
   it('draws nothing on the days of a week outside the plan', () => {

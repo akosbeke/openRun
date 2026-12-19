@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, logFor, logSession, summarize } from '@openrun/engine';
 import type {
   ActivityRecord,
@@ -16,7 +16,7 @@ import { raceSession, sessionsOn } from '../lib/dates';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import runFixture from '../test/fixtures/run.json';
-import { fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
+import { fixturePlans, withActivity, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
 
 const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn() }));
@@ -602,5 +602,52 @@ describe('Today on an open-ended base with a follower', () => {
     });
     show('2027-01-07', { plan: base, next, today: '2027-01-05' });
     expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
+  });
+});
+
+describe('Today Add an activity', () => {
+  const add = () => screen.queryByRole('button', { name: 'Add an activity' });
+
+  it('opens the activity sheet on the day shown, today or later', () => {
+    show('2026-11-28', { today: RUN_DAY });
+    fireEvent.click(add() as HTMLElement);
+    const sheet = screen.getByRole('dialog', { name: 'Add an activity' });
+    expect((within(sheet).getByLabelText('Date') as HTMLInputElement).value).toBe('2026-11-28');
+  });
+
+  it('is offered today, and on a rest day above its next run link', () => {
+    show('2026-11-27', { today: '2026-11-27' });
+    const next = screen.getByRole('link', { name: /^Tomorrow / });
+    expect(isAfter(next, add() as HTMLElement)).toBe(true);
+  });
+
+  it('is not offered on a past day or outside the plan', () => {
+    show('2026-11-24', { today: RUN_DAY });
+    expect(add()).toBeNull();
+    cleanup();
+    show('2027-02-01', { today: RUN_DAY });
+    expect(add()).toBeNull();
+  });
+
+  it('shows a planned hike as the day’s panel and its done state in the week', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'hike', minutes: 180, effort: 5 },
+      '2026-11-23',
+    );
+    const hike: ActivityRecord = {
+      id: 'h',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: '2026-11-27T08:00:00.000Z',
+      end: '2026-11-27T11:00:00.000Z',
+      date: '2026-11-27',
+      type: 'hike',
+      durationS: 10800,
+    };
+    show('2026-11-27', { plan, activities: [hike] });
+    expect(dayPanel().textContent).toBe('Hike');
+    expect(
+      screen.getByRole('button', { name: /^Friday 27 November, Hike 3 h, done$/ }),
+    ).toBeTruthy();
   });
 });

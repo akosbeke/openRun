@@ -216,6 +216,12 @@ button.chart-week {
   color: var(--ink-2);
 }
 
+.plan-day-glyph {
+  display: flex;
+  justify-content: center;
+  color: var(--ink-2);
+}
+
 .plan-day-size {
   font-size: calc(15 * var(--u));
   line-height: calc(20 * var(--u));
@@ -257,7 +263,7 @@ button.chart-week {
   row-gap: 0;
 }
 
-:root[data-text='large'] .plan-day > :is(.shape, .block-shape) {
+:root[data-text='large'] .plan-day > :is(.shape, .block-shape, .plan-day-glyph) {
   display: none;
 }
 

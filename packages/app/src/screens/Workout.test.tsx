@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import {
   easeOff,
   explain,
+  removeActivity,
   generatePlan,
   logFor,
   logSession,
@@ -28,7 +29,13 @@ import type { WatchState } from '../lib/watch/sync';
 import { purposeText, sessionSize, strengthItemText } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
-import { customRacePlan, fixturePlans, withTreadmillLogs, withTuneUp } from '../test/plans';
+import {
+  customRacePlan,
+  fixturePlans,
+  withActivity,
+  withTreadmillLogs,
+  withTuneUp,
+} from '../test/plans';
 import { Workout } from './Workout';
 
 const { benchmark } = fixturePlans;
@@ -51,6 +58,7 @@ const props = {
   setTreadmill: vi.fn(),
   pendingTreadmill: [],
   runs: [],
+  activities: [],
   watch: { kind: 'idle' } as WatchState,
   onTurnOn: vi.fn(),
 };
@@ -1179,5 +1187,81 @@ describe('Workout hero', () => {
     render(<Workout plan={plan} date={run.date} id={run.id} {...props} today={run.date} />);
     const row = screen.getByRole('heading', { level: 2, name: 'Warm-up' }).closest('.step');
     expect(row?.textContent).toContain('Walk 5 min');
+  });
+});
+
+describe('Workout for a planned activity', () => {
+  const DAY = '2026-12-18';
+  const plan = withActivity(benchmark, { date: DAY, type: 'hike', minutes: 180, effort: 5 }, TODAY);
+  const hike = sessionsOn(plan, DAY).find((s) => s.kind === 'activity');
+  if (!hike) throw new Error('expected a planned hike');
+  const page = (over: Partial<ComponentProps<typeof Workout>> = {}) => {
+    const propose = vi.fn();
+    const go = vi.fn();
+    render(
+      <Workout
+        {...props}
+        plan={plan}
+        date={DAY}
+        id={hike.id}
+        propose={propose}
+        go={go}
+        {...over}
+      />,
+    );
+    return { propose, go };
+  };
+  const remove = () => screen.queryByRole('button', { name: /^Remove hike/ });
+
+  it('shows the hike as on Today, with its reason once and no way to move or shorten it', () => {
+    page();
+    expect(title()).toBe('Hike');
+    expect(kicker()).toBe('Planned activity');
+    expect(figures()).toEqual(['Time 3 h', 'Effort Hard']);
+    expect(hero().style.background).toBe('');
+    expect(
+      within(hero()).getByText(
+        explain({ code: 'PLANNED_ACTIVITY', params: { type: 'hike' } }, 'km'),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Why this session' })).toBeNull();
+    expect(moveButton()).toBeNull();
+    expect(screen.queryByText(/Watch/)).toBeNull();
+  });
+
+  it('Remove proposes removing it, and goes to its day once applied', () => {
+    const { propose, go } = page();
+    expect(remove()?.textContent).toContain('Runs moved for it stay where they are');
+    fireEvent.click(remove() as HTMLElement);
+    expect(propose).toHaveBeenCalledWith(
+      removeActivity(plan, hike.id, TODAY),
+      'Remove hike',
+      expect.any(Function),
+    );
+    const afterApply = propose.mock.calls[0]?.[2] as (p: Plan) => void;
+    afterApply(plan);
+    expect(go).toHaveBeenCalledWith({ name: 'today' }, DAY, { replace: true });
+  });
+
+  it('offers no Remove for a past activity or in a read-only plan', () => {
+    page({ today: addDays(DAY, 1) });
+    expect(remove()).toBeNull();
+    cleanup();
+    page({ readOnly: { back: '#/past/x' } });
+    expect(remove()).toBeNull();
+  });
+
+  it('says done once a hike is logged that day', () => {
+    const logged = {
+      id: 'h',
+      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      start: `${DAY}T08:00:00.000Z`,
+      end: `${DAY}T11:00:00.000Z`,
+      date: DAY,
+      type: 'hike',
+      durationS: 10800,
+    } as const;
+    page({ today: DAY, activities: [logged] });
+    expect(kicker()).toBe('Planned activity · done');
   });
 });
