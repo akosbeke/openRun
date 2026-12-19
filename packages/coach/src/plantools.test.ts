@@ -1,4 +1,13 @@
-import { explain, logFor, plannedKph, resolveZones } from '@openrun/engine';
+import {
+  atAltitude,
+  easeOff,
+  explain,
+  goAway,
+  hotDay,
+  logFor,
+  plannedKph,
+  resolveZones,
+} from '@openrun/engine';
 import type { Plan, RunSession, Step } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS } from './data.js';
@@ -63,7 +72,8 @@ describe('plan read tools', () => {
       const data = raceData();
       const result = call(data, 'plan_overview');
       const plan = data.plan as Plan;
-      const week = plan.weeks.findIndex((w) => w.startDate === '2026-12-07') + 1;
+      const week = (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number])
+        .index;
       expect(result.isError).toBeUndefined();
       expect(result.text).toContain(`week ${week} of ${plan.weeks.length}`);
       expect(result.text).toContain('Race');
@@ -102,6 +112,69 @@ describe('plan read tools', () => {
       expect(result.text).toContain('Week 1 of');
     });
 
+    it('numbers weeks by the engine week index, wherever it starts', () => {
+      const data = raceData();
+      const plan = data.plan as Plan;
+      const shifted: Plan = {
+        ...plan,
+        weeks: plan.weeks.map((w) => ({ ...w, index: w.index + 5 })),
+      };
+      const shiftedData = raceData({ plan: shifted });
+      const first = shifted.weeks[0] as Plan['weeks'][number];
+      const last = shifted.weeks.at(-1) as Plan['weeks'][number];
+      const result = call(shiftedData, 'plan_week', { week: first.index });
+      expect((result.data as { week: number }).week).toBe(first.index);
+      expect(result.text).toContain(`Week ${first.index} of ${shifted.weeks.length}`);
+      expect(call(shiftedData, 'plan_week', { week: 1 }).text).toBe(
+        `week: the plan has weeks ${first.index} to ${last.index}`,
+      );
+      expect(
+        (call(shiftedData, 'plan_week', { date: '2026-12-09' }).data as { week: number }).week,
+      ).toBe(
+        (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number]).index + 5,
+      );
+      expect((call(shiftedData, 'plan_overview').data as { weekNumber: number }).weekNumber).toBe(
+        (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number]).index + 5,
+      );
+    });
+
+    it('notes each adjustment in the weeks it overlaps only', () => {
+      const today = '2026-12-09';
+      let plan = raceData().plan as Plan;
+      plan = hotDay(plan, { date: '2026-12-10', celsius: 30 }, today).proposed;
+      // ends Mon 14 Dec, the first day of the next week
+      plan = atAltitude(
+        plan,
+        { window: { start: '2026-12-11', days: 4 }, metres: 2000 },
+        today,
+      ).proposed;
+      plan = goAway(
+        plan,
+        { start: '2026-12-22', end: '2026-12-24', running: 'none' },
+        today,
+      ).proposed;
+      plan = easeOff(plan, { start: '2026-12-28', days: 3 }, today).proposed;
+      const noteText = (date: string) =>
+        (call(raceData({ plan }), 'plan_week', { date }).data as { notes: string[] }).notes.join(
+          '\n',
+        );
+      const w3 = noteText('2026-12-07');
+      expect(w3).toContain('Hot day Thu 10 Dec: 30 °C');
+      expect(w3).toContain('At altitude 2000 m');
+      const w4 = noteText('2026-12-14');
+      expect(w4).toContain('At altitude 2000 m');
+      expect(w4).not.toContain('Hot day');
+      const w5 = noteText('2026-12-21');
+      expect(w5).toContain('Away 22–24 Dec, no running');
+      expect(w5).toContain('Week is away');
+      expect(w5).not.toContain('At altitude');
+      const w6 = noteText('2026-12-28');
+      expect(w6).toContain('Eased 28–30 Dec');
+      expect(w6).toContain('Week is eased');
+      expect(w6).not.toContain('Away');
+      expect(noteText('2026-11-23')).toBe('');
+    });
+
     it('defaults to the week containing today and shows log status', () => {
       const data = raceData();
       const plan = data.plan as Plan;
@@ -120,7 +193,7 @@ describe('plan read tools', () => {
       const data = raceData();
       const plan = data.plan as Plan;
       expect((call(data, 'plan_week', { date: '2026-12-13' }).data as { week: number }).week).toBe(
-        plan.weeks.findIndex((w) => w.startDate === '2026-12-07') + 1,
+        (plan.weeks.find((w) => w.startDate === '2026-12-07') as Plan['weeks'][number]).index,
       );
       expect(call(data, 'plan_week', { date: '2030-01-01' })).toEqual({
         text: 'date: 2030-01-01 is outside the plan',
@@ -157,14 +230,14 @@ describe('plan read tools', () => {
       const { warmup, cooldown, ...rest } = run;
       void warmup;
       void cooldown;
+      const zoneSteps = ([1, 2, 3, 4, 5] as const).map((hrZone): Step => ({
+        kind: 'run',
+        goal: { type: 'open' },
+        target: { hrZone, effort: hrZone },
+      }));
       const hrRun: RunSession = {
         ...rest,
-        blocks: [
-          {
-            repeat: 1,
-            steps: [{ kind: 'run', goal: { type: 'open' }, target: { hrZone: 3, effort: 3 } }],
-          },
-        ],
+        blocks: [{ repeat: 1, steps: zoneSteps }],
       };
       const patched = {
         ...plan,
@@ -173,10 +246,14 @@ describe('plan read tools', () => {
           sessions: w.sessions.map((s) => (s.id === run.id ? hrRun : s)),
         })),
       };
-      const zones = resolveZones(data.hr, undefined, data.today);
-      const limits = zones?.limits as readonly number[];
+      const limits = resolveZones(data.hr, undefined, data.today)?.limits as readonly number[];
+      const [l1, l2, l3, l4] = limits as [number, number, number, number];
       const result = call({ ...data, plan: patched }, 'session_detail', { sessionId: run.id });
-      expect(result.text).toContain(`HR zone 3: ${(limits[1] as number) + 1}–${limits[2]} bpm`);
+      expect(result.text).toContain(`HR zone 1: up to ${l1} bpm`);
+      expect(result.text).toContain(`HR zone 2: ${l1 + 1}–${l2} bpm`);
+      expect(result.text).toContain(`HR zone 3: ${l2 + 1}–${l3} bpm`);
+      expect(result.text).toContain(`HR zone 4: ${l3 + 1}–${l4} bpm`);
+      expect(result.text).toContain(`HR zone 5: above ${l4} bpm`);
     });
 
     it('lists the why lines as the engine explains them', () => {

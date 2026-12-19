@@ -133,11 +133,11 @@ function overview(data: CoachData): ToolResult {
   if (!plan) return noPlan();
   const goal = goalText(plan, unit);
   const week = currentWeek(plan, today);
-  const weekNumber = week ? plan.weeks.indexOf(week) + 1 : undefined;
+  const weekNumber = week?.index;
   const lines = [`Goal: ${goal.text}`];
-  if (week && weekNumber) {
+  if (week) {
     lines.push(
-      `Now: ${PHASE_NAMES[week.phase]} phase, week ${weekNumber} of ${plan.weeks.length}${week.isCutback ? ' (cutback week)' : ''}`,
+      `Now: ${PHASE_NAMES[week.phase]} phase, week ${week.index} of ${plan.weeks.length}${week.isCutback ? ' (cutback week)' : ''}`,
     );
   } else {
     const first = plan.weeks[0];
@@ -239,9 +239,12 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
   }
   let week: Week | undefined;
   if (number !== undefined) {
-    week = plan.weeks[number - 1];
+    week = plan.weeks.find((w) => w.index === number);
     if (!week) {
-      throw new InvalidRequestError('week', `the plan has weeks 1 to ${plan.weeks.length}`);
+      throw new InvalidRequestError(
+        'week',
+        `the plan has weeks ${plan.weeks[0]?.index} to ${plan.weeks.at(-1)?.index}`,
+      );
     }
   } else {
     const day = date ?? today;
@@ -255,7 +258,7 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
       );
     }
   }
-  const index = plan.weeks.indexOf(week) + 1;
+  const { index } = week;
   const notes = adjustmentNotes(plan, week);
   const size = [
     ...(week.plannedDistanceM !== undefined ? [distanceText(week.plannedDistanceM, unit)] : []),
@@ -483,8 +486,8 @@ export const PLAN_TOOLS: readonly Tool[] = [
       properties: {
         week: {
           type: 'integer',
-          minimum: 1,
-          description: 'Week number in the plan, starting at 1',
+          minimum: 0,
+          description: 'Week number as the plan shows it',
         },
         date: { type: 'string', description: 'Any date (YYYY-MM-DD) in the week wanted' },
       },
