@@ -3969,11 +3969,12 @@ describe('App sync', () => {
       [],
     );
     const card = () => screen.queryByRole('region', { name: 'Check a change again' });
+    // The server's plan after the change, as its re-check answer carries it
     let server: ReturnType<typeof confirmedDoc>;
 
     beforeEach(() => {
       const doc = confirmedDoc();
-      server = applyOperation(
+      const before = applyOperation(
         doc,
         makeOperation(
           {
@@ -3985,9 +3986,11 @@ describe('App sync', () => {
           [],
         ),
       ).doc;
+      server = applyOperation(before, move).doc;
+      // Caught up to the server's version after its answer
       const state: SyncState = {
         connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
-        confirmed: { version: 3, doc },
+        confirmed: { version: 5, doc: before },
         queue: [{ id: 'q1', base: 3, operation: move, expect: 'seen' }],
         hold: { kind: 'recheck', id: 'q1', version: 5, document: server },
       };

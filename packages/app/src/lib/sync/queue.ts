@@ -135,13 +135,20 @@ export function onAnswer(
         effect: fingerprint(doc) === answer.fingerprint ? 'none' : 'download',
       };
     }
+    // The document is the server's plan after the change; catching up gives the plan before it
     case 'recheck':
-      return held(state, {
-        kind: 'recheck',
-        id: entry.id,
-        version: answer.version,
-        document: answer.document,
-      });
+      return {
+        state: {
+          ...state,
+          hold: {
+            kind: 'recheck',
+            id: entry.id,
+            version: answer.version,
+            document: answer.document,
+          },
+        },
+        effect: 'catchUp',
+      };
     case 'refused':
       return {
         state: { ...state, queue: without(state, entry) },

@@ -67,7 +67,9 @@ export type Sync = {
   changed(op: Operation, seen?: TrainingDocument): void;
   // Catches up, then sends until the queue is empty or held
   syncNow(): Promise<void>;
-  recheck(): { entry: QueueEntry; document: TrainingDocument } | undefined;
+  // before: the confirmed plan, the server's before the change once caught up; after: the
+  // server's plan with the change
+  recheck(): { entry: QueueEntry; before: TrainingDocument; after: TrainingDocument } | undefined;
   applyRecheck(): Promise<void>;
   dropRecheck(): Promise<void>;
   // Shown once, then cleared by dismissRefusals
@@ -178,10 +180,12 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   }
 
   // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
-  // so no run arrives without its track. false when sending has to stop
-  async function catchUp(): Promise<boolean> {
+  // so no run arrives without its track. false when sending has to stop; else the plan's fingerprint
+  // at version `at`, when the log passed it
+  async function catchUp(at?: number): Promise<false | { print?: string }> {
     if (state === undefined) return false;
     let next: SyncState = state;
+    let print: string | undefined;
     const logged = new Set<string>();
     const tracks = new Map<string, string>();
     // Changes queued while the pages came in stay queued
@@ -236,6 +240,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           return holdAfter(nameOf(e));
         }
         logged.add(entry.id);
+        if (entry.version === at) print = fingerprint(next.confirmed.doc);
         for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
           tracks.set(id, json);
         }
@@ -243,11 +248,11 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       if (!page.more) break;
     }
     await keep(true);
-    return true;
+    return print === undefined ? {} : { print };
   }
 
-  // false when sending has to stop
-  async function download(): Promise<boolean> {
+  // Sending stops: the download restarts the app, or it waits for an answer
+  async function download(): Promise<false> {
     if (state === undefined) return false;
     const got = await client.document();
     if (state === undefined) return false;
@@ -356,15 +361,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       case 'download':
         return download();
       case 'catchUp': {
-        if (!(await catchUp()) || state === undefined) return false;
-        // Either way: the plans differ after catching up
-        if (
+        const caught = await catchUp(answer.status === 'applied' ? answer.version : undefined);
+        if (caught === false || state === undefined) return false;
+        // Either way: the plans differ at the answer's version
+        const differ =
           answer.status === 'applied' &&
-          fingerprint(state.confirmed.doc) !== answer.fingerprint
-        ) {
-          return download();
-        }
-        return true;
+          caught.print !== undefined &&
+          caught.print !== answer.fingerprint;
+        return differ ? download() : true;
       }
     }
   }
@@ -468,7 +472,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       const hold = state?.hold;
       if (hold?.kind !== 'recheck') return undefined;
       const entry = state?.queue.find((e) => e.id === hold.id);
-      return entry && { entry, document: hold.document };
+      return entry && state && { entry, before: state.confirmed.doc, after: hold.document };
     },
     async applyRecheck() {
       if (state === undefined) return;

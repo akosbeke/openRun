@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { proposalOf } from '@openrun/training';
+import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
 import type { Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
@@ -29,19 +29,24 @@ export const RecheckCard: FC<{ label: string; behind: number; onOpen: () => void
   </Notice>
 );
 
-type Held =
+export type Held =
   { kind: 'proposal'; proposal: Proposal } | { kind: 'start'; plan: string } | { kind: 'unknown' };
 
-// What Apply would make of the change on the server's plan; unknown when the phone's engine can't
-// work it out there
-function heldOn(document: TrainingDocument, op: Operation): Held {
+// What Apply would make of the change on the server's plan: before it (the plan the phone caught up
+// to) and after it (the server's answer). Unknown when the phone's engine can't work it out there or
+// gets another plan than the server did
+export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Operation): Held {
   if (op.op === 'startPlan')
     return { kind: 'start', plan: planName(op.args.request, op.args.unit) };
   if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
+    if (fingerprint(applyOperation(before, op).doc) !== fingerprint(after)) {
+      console.warn('The change cannot be previewed on the server’s plan', 'another plan');
+      return { kind: 'unknown' };
+    }
     return {
       kind: 'proposal',
-      proposal: proposalOf(document, op, { today: op.today }, op.waiting),
+      proposal: proposalOf(before, op, { today: op.today }, op.waiting),
     };
   } catch (e) {
     console.warn(
@@ -67,7 +72,7 @@ export const RecheckPreview: FC<{
     const found = sync.recheck();
     if (found === undefined) throw new Error('No change waits for a recheck');
     const op = found.entry.operation;
-    return { label: operationLabel(op), held: heldOn(found.document, op) };
+    return { label: operationLabel(op), held: heldOn(found.before, found.after, op) };
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

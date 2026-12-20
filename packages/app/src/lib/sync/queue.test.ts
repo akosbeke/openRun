@@ -160,7 +160,7 @@ describe('queue rules', () => {
     expect(step.state.confirmed.version).toBe(4);
   });
 
-  it("recheck holds the queue at that change with the server's document", () => {
+  it("recheck holds the queue at that change with the server's document and catches up", () => {
     const state = withQueue(goalTime('e1', 3000));
     const step = onAnswer(
       state,
@@ -170,7 +170,8 @@ describe('queue rules', () => {
     );
     expect(step.state.hold).toEqual({ kind: 'recheck', id: 'id-0', version: 5, document: doc });
     expect(step.state.queue).toEqual(state.queue);
-    expect(step.effect).toBe('none');
+    // The held change was not applied: catching up gives the plan the server applied it to
+    expect(step.effect).toBe('catchUp');
   });
 
   it('refused removes the change and names it', () => {

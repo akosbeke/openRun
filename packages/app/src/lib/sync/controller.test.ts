@@ -236,7 +236,10 @@ describe('sync controller', () => {
   });
 
   describe('re-check', () => {
-    const server = after(doc, goalTime('o1', 2900), goalTime('o2', 2800));
+    const o1 = goalTime('o1', 2900);
+    const o2 = goalTime('o2', 2800);
+    // The server's plan before the held change; its re-check answer carries the plan after it
+    const server = after(doc, o1, o2);
     const g1 = goalTime('e1', 3000);
     const g2 = goalTime('e2', 3200);
     const g3 = goalTime('e3', 3300);
@@ -244,10 +247,20 @@ describe('sync controller', () => {
     async function held(client: Partial<Client> = {}) {
       const send = vi
         .fn<Client['send']>()
-        .mockResolvedValueOnce({ status: 'recheck', version: 5, document: server });
-      const ctx = setup(withQueue(g1, g2, g3), { send, ...client });
+        .mockResolvedValueOnce({ status: 'recheck', version: 5, document: after(server, g1) });
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([]))
+        .mockReturnValueOnce(
+          page([
+            { version: 4, id: 'other-1', operation: o1 },
+            { version: 5, id: 'other-2', operation: o2 },
+          ]),
+        )
+        .mockReturnValue(page([]));
+      const ctx = setup(withQueue(g1, g2, g3), { send, operations, ...client });
       await ctx.sync.syncNow();
-      return { ...ctx, send };
+      return { ...ctx, send, operations };
     }
 
     it('a recheck answer stops sending and reports the label and how many wait', async () => {
@@ -255,24 +268,23 @@ describe('sync controller', () => {
 
       expect(send).toHaveBeenCalledTimes(1);
       expect(sync.status()).toEqual({ kind: 'recheck', label: 'Goal 3000', behind: 2 });
-      expect(sync.recheck()).toEqual({
-        entry: expect.objectContaining({ id: 'id-0', operation: g1 }) as QueueEntry,
-        document: server,
-      });
+    });
+
+    it("a recheck answer catches up, so the preview has the server's plan before the change", async () => {
+      const { sync, operations } = await held();
+
+      expect(operations.mock.calls).toEqual([
+        ['gen-1', 3],
+        ['gen-1', 3],
+      ]);
+      const found = sync.recheck();
+      expect(found?.entry).toMatchObject({ id: 'id-0', operation: g1 });
+      expect(fingerprint(found?.before ?? doc)).toBe(fingerprint(server));
+      expect(found?.after).toEqual(after(server, g1));
     });
 
     it('apply recheck sends again and then the rest', async () => {
-      const operations = vi
-        .fn<Client['operations']>()
-        .mockReturnValueOnce(page([]))
-        .mockReturnValueOnce(
-          page([
-            { version: 4, id: 'other-1', operation: goalTime('o1', 2900) },
-            { version: 5, id: 'other-2', operation: goalTime('o2', 2800) },
-            { version: 6, id: 'new-0', operation: g1 },
-          ]),
-        );
-      const { sync, send } = await held({ operations });
+      const { sync, send } = await held();
       send
         .mockResolvedValueOnce(applied(6, after(server, g1)))
         .mockResolvedValueOnce(applied(7, after(server, g1, g2)))
@@ -281,20 +293,22 @@ describe('sync controller', () => {
       await sync.applyRecheck();
 
       expect(sentIds(send)).toEqual(['id-0', 'new-0', 'id-1', 'id-2']);
-      expect(send.mock.calls[1]?.[0]).toMatchObject({ base: 5, expect: fingerprint(server) });
-      expect(operations).toHaveBeenCalledWith('gen-1', 3);
+      expect(send.mock.calls[1]?.[0]).toMatchObject({
+        base: 5,
+        expect: fingerprint(after(server, g1)),
+      });
       expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
     });
 
     it('drop recheck rebuilds what is shown and sends the rest', async () => {
       const { sync, send, replaced } = await held();
       send
-        .mockResolvedValueOnce(applied(4, after(doc, g2)))
-        .mockResolvedValueOnce(applied(5, after(doc, g2, g3)));
+        .mockResolvedValueOnce(applied(6, after(server, g2)))
+        .mockResolvedValueOnce(applied(7, after(server, g2, g3)));
 
       await sync.dropRecheck();
 
-      expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2, g3)));
+      expect(fingerprint(replaced.at(-1)?.doc ?? doc)).toBe(fingerprint(after(server, g2, g3)));
       expect(sentIds(send)).toEqual(['id-0', 'id-1', 'id-2']);
       expect(sync.recheck()).toBeUndefined();
       expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
@@ -479,6 +493,33 @@ describe('sync controller', () => {
 
     expect(document).toHaveBeenCalledTimes(1);
     expect(replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('an applied answer that needed a catch-up is compared at its own version', async () => {
+    const g1 = goalTime('e1', 3000);
+    const other = goalTime('o1', 2900);
+    const later2 = goalTime('o2', 2700);
+    const document = vi.fn<Client['document']>();
+    const { sync } = setup(withQueue(g1), {
+      send: () => Promise.resolve(applied(5, after(doc, other, g1))),
+      operations: vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([]))
+        .mockReturnValueOnce(
+          page([
+            { version: 4, id: 'other-1', operation: other },
+            { version: 5, id: 'id-0', operation: g1 },
+            // Another device changed the plan after it
+            { version: 6, id: 'other-2', operation: later2 },
+          ]),
+        ),
+      document,
+    });
+
+    await sync.syncNow();
+
+    expect(document).not.toHaveBeenCalled();
+    expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
   });
 
   it('a new generation asks which training to keep', async () => {

@@ -9,9 +9,10 @@ import {
   startTestServer,
 } from '@openrun/server/test-helpers';
 import type { TestServer } from '@openrun/server/test-helpers';
-import { applyOperation, fingerprint, makeOperation } from '@openrun/training';
+import { applyOperation, fingerprint, makeOperation, proposalOf } from '@openrun/training';
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { heldOn } from '../../components/RecheckCard';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -431,6 +432,25 @@ describe('sync against the real server', () => {
     );
     await other.sync.syncNow();
     await expectSame(other);
+  });
+
+  it("the re-check preview shows the change on the server's plan before it", async () => {
+    const { phone, other } = await behind();
+
+    await change(phone, goalTime(1400));
+    await phone.sync.syncNow();
+    const found = phone.sync.recheck();
+    if (found === undefined) throw new Error('No change waits for a recheck');
+    const op = found.entry.operation;
+    if (!('entry' in op)) throw new Error('The held change is not a plan change');
+
+    const serverBefore = other.store.doc();
+    expect(fingerprint(found.before)).toBe(fingerprint(serverBefore));
+    expect(fingerprint(found.after)).toBe(fingerprint(applyOperation(serverBefore, op).doc));
+    expect(heldOn(found.before, found.after, op)).toEqual({
+      kind: 'proposal',
+      proposal: proposalOf(serverBefore, op, { today: op.today }, op.waiting),
+    });
   });
 
   it('a dropped re-check lets the rest through', async () => {
