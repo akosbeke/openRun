@@ -266,9 +266,11 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
     case 'advance': {
       const { state, archived } = advance(chain, op.today, op.at, unit);
       if (state === chain) return doc;
+      // A plan archived before, whose chain was not saved after it, is archived again
+      const ids = new Set(archived.map((e) => e.id));
       return {
         ...written(doc, state, op.today),
-        pastPlans: [...archived].reverse().concat(doc.pastPlans),
+        pastPlans: [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
       };
     }
     default: {

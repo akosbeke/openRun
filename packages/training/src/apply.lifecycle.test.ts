@@ -113,6 +113,16 @@ describe('applyOperation: lifecycle', () => {
     expect(chain.fallback).toBe(true);
   });
 
+  it('advance keeps one entry per past plan when one was archived before', () => {
+    // The archive was written, but the chain left behind it was not, so the advance runs again
+    const again = applied(
+      { ...benchmark, pastPlans: recovery.pastPlans },
+      { op: 'advance', args: {} },
+      '2027-01-25',
+    );
+    expect(again.pastPlans).toEqual(recovery.pastPlans);
+  });
+
   it('advance with nothing due returns the same document', () => {
     expect(applyOperation(benchmark, make({ op: 'advance', args: {} }, RACE_DATE)).doc).toBe(
       benchmark,
