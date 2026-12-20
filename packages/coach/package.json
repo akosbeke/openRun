@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/engine && tsc -p tsconfig.build.json",
+    "build": "npm run build -w @openrun/engine && npm run build -w @openrun/training && tsc -p tsconfig.build.json",
     "connector": "npm run build && node dist/cli/connector.js"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
 import { cutPlanAt, isInstant } from '@openrun/engine';
-import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
+import type { RaceResult } from '@openrun/engine';
+import type { ArchivedPlan } from '@openrun/training';
 import {
   describeError,
   isPlan,
@@ -8,25 +9,13 @@ import {
   readChecked,
   usableHistory,
 } from './planStore';
-import type { HistoryEntry, PlanStorage } from './planStore';
+import type { PlanStorage } from './planStore';
 import { isValidIsoDate } from './dates';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
 // A copy of an unreadable index, kept when a fresh one replaces it
 export const ARCHIVE_REJECTED_KEY = 'openrun.archive-rejected';
-
-export type ArchivedPlan = {
-  readonly id: string;
-  readonly plan: Plan;
-  readonly history: readonly HistoryEntry[];
-  readonly outcome: 'completed' | 'abandoned';
-  readonly archivedAt: string;
-  readonly raceResult?: RaceResult;
-  // The day an open-ended base stopped as its follower took over. The plan is stored whole, so it
-  // passes the plan checks, and is loaded cut at this day
-  readonly end?: IsoDate;
-};
 
 // undefined when the index exists but cannot be read
 function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {

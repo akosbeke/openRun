@@ -1,8 +1,9 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
-import type { ArchiveList, ArchivedPlan } from '../lib/archiveStore';
-import { followerStart } from '../lib/chain';
+import { followerStart } from '@openrun/training';
+import type { ArchivedPlan, ChainState } from '@openrun/training';
+import type { ArchiveList } from '../lib/archiveStore';
 import {
   formatDate,
   formatDistance,
@@ -11,7 +12,6 @@ import {
   formatRaceTime,
   unbroken,
 } from '../lib/format';
-import type { ChainState } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
 import { useUnit } from '../lib/unit';

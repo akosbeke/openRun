@@ -10,8 +10,8 @@ import type {
 } from '@openrun/engine';
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
-import type { ArchivedPlan } from '../archiveStore';
-import { advance, archived, rebuildNext } from '../chain';
+import { advance, archived, rebuildNext } from '@openrun/training';
+import type { ArchivedPlan, ChainState } from '@openrun/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, Missing } from '../export/collect';
@@ -19,7 +19,7 @@ import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { saveHrSetting } from '../hrSetting';
 import { IMPORT_KEY } from '../import/importState';
 import { newId, saveChain } from '../planStore';
-import type { ChainState, PlanStorage } from '../planStore';
+import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { THEME_KEY } from '../theme';
@@ -96,14 +96,14 @@ function bringUpToDate(
     return true;
   };
   const start = rebuildNext(chainOf(snapshot.training), unit);
-  return { chain: advance(start, today, archive, now, unit), past, displaced };
+  return { chain: advance(start, today, archive, now.toISOString(), unit), past, displaced };
 }
 
 // The plans of a chain by the id each has or gets in the archive
 const livePlans = (chain: ChainState | undefined, now: Date): Map<string, Content> =>
   new Map<string, Content>(
     chain && [
-      [chain.currentId, archived(chain, 'completed', now)],
+      [chain.currentId, archived(chain, 'completed', now.toISOString())],
       ...(chain.next ? [[chain.next.id, { plan: chain.next.plan }] as const] : []),
     ],
   );
@@ -138,7 +138,9 @@ function plansHere(
     unreadable: [...new Set([...list.droppedIds, ...found.droppedIds])],
     listed,
     ...(chain &&
-      restored && { moved: archived(chain, chain.fallback ? 'completed' : 'abandoned', now) }),
+      restored && {
+        moved: archived(chain, chain.fallback ? 'completed' : 'abandoned', now.toISOString()),
+      }),
     ...(chain?.raceId !== undefined && !restored && { raceId: chain.raceId }),
   };
 }

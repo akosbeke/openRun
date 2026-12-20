@@ -3,7 +3,7 @@ import { followOn, generatePlan, logSession } from '@openrun/engine';
 import type { Plan, Reason, RunSession } from '@openrun/engine';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
-import type { ArchivedPlan } from '../lib/archiveStore';
+import type { ArchivedPlan } from '@openrun/training';
 import { formatDistance, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';

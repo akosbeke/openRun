@@ -19,7 +19,7 @@ import {
   loadArchive,
   loadWholeArchive,
 } from '../archiveStore';
-import type { ArchivedPlan } from '../archiveStore';
+import type { ArchivedPlan, ChainState } from '@openrun/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
@@ -29,7 +29,6 @@ import { HR_KEY } from '../hrSetting';
 import { BACKFILL_KEY } from '../import/backfill';
 import { IMPORT_KEY } from '../import/importState';
 import { PLAN_KEY, saveChain } from '../planStore';
-import type { ChainState } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns, saveSummaries } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { THEME_KEY } from '../theme';

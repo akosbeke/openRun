@@ -20,7 +20,7 @@ import runJson from '../../test/fixtures/run.json';
 import { saveActivities } from '../activityStore';
 import { addDays } from '../dates';
 import { archivePlan } from '../archiveStore';
-import type { ArchivedPlan } from '../archiveStore';
+import type { ArchivedPlan } from '@openrun/training';
 import { HR_KEY } from '../hrSetting';
 import { saveFitnessLog } from '../fitnessLog';
 import { saveChain } from '../planStore';

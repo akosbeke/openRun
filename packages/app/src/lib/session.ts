@@ -19,7 +19,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import type { ArchivedPlan } from './archiveStore';
+import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 import {
   activityName,

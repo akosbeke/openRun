@@ -3,9 +3,10 @@ import type { FitnessEntry, IsoDate } from '@openrun/engine';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archivePlan } from '../lib/archiveStore';
-import type { ArchivedPlan } from '../lib/archiveStore';
+import { newChainState } from '@openrun/training';
+import type { ArchivedPlan } from '@openrun/training';
 import { saveFitnessLog } from '../lib/fitnessLog';
-import { newChainState, saveChain } from '../lib/planStore';
+import { newId, saveChain } from '../lib/planStore';
 import type { RestoreSummary } from '../lib/restore/merge';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { useRestore } from '../lib/restore/useRestore';
@@ -199,7 +200,10 @@ describe('the restore preview from Settings', () => {
   });
 
   it.each<[string, () => void]>([
-    ['a plan', () => saveChain(readWriteStorage, newChainState(fixturePlans.benchmark))],
+    [
+      'a plan',
+      () => saveChain(readWriteStorage, newChainState(fixturePlans.benchmark, newId(new Date()))),
+    ],
     ['a run', () => saveSummaries(readWriteStorage, [summarize(checkRunRecord(runJson))])],
     ['a past plan', () => archivePlan(readWriteStorage, archived)],
     ['a fitness entry', () => saveFitnessLog(readWriteStorage, fitness)],

@@ -16,9 +16,9 @@ import {
   withUnit,
 } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
-import type { ArchivedPlan } from './archiveStore';
-import { newId, newPlanState, updatePlan } from './planStore';
-import type { ChainState, PlanState } from './planStore';
+import type { ArchivedPlan } from './archive.js';
+import { newPlanState, updatePlan } from './plan.js';
+import type { ChainState, PlanState } from './plan.js';
 
 // A goal-race result was given while no race or recovery plan is current
 export class NoGoalRaceError extends Error {
@@ -86,7 +86,7 @@ export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
 export function archived(
   state: ChainState,
   outcome: ArchivedPlan['outcome'],
-  now: Date,
+  at: string,
   end?: IsoDate,
 ): ArchivedPlan {
   const { current, currentId, raceResult } = state;
@@ -95,7 +95,7 @@ export function archived(
     plan: current.plan,
     history: current.history,
     outcome,
-    archivedAt: now.toISOString(),
+    archivedAt: at,
     ...(end !== undefined && { end }),
   };
   return raceResult && current.plan.request.kind === 'race' ? { ...entry, raceResult } : entry;
@@ -107,14 +107,14 @@ function switchTo(
   state: ChainState,
   next: NonNullable<ChainState['next']>,
   archive: Archive,
-  now: Date,
+  at: string,
   unit: DistanceUnit,
 ): ChainState | undefined {
   const { plan, lined, id } = next;
   const current = state.current.plan;
   const part = chainPart(current, plan);
   const end = part !== current && part !== undefined ? chainEnd(current, plan) : undefined;
-  if (part !== undefined && !archive(archived(state, 'completed', now, end))) return undefined;
+  if (part !== undefined && !archive(archived(state, 'completed', at, end))) return undefined;
   // The result and the race plan's id stay until the recovery after the race has been archived too
   const fromRace = current.request.kind === 'race';
   return rebuildNext(
@@ -141,14 +141,14 @@ export function advance(
   state: ChainState,
   today: IsoDate,
   archive: Archive,
-  now: Date,
+  at: string,
   unit: DistanceUnit,
 ): ChainState {
   let s = state;
   for (;;) {
     const { current, next } = s;
     if (next && today > chainEnd(current.plan, next.plan)) {
-      const switched = switchTo(s, next, archive, now, unit);
+      const switched = switchTo(s, next, archive, at, unit);
       if (!switched) return s;
       s = switched;
       continue;
@@ -181,7 +181,7 @@ export function advance(
         return withNextError(s, e.message);
       }
       const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
-      const switched = switchTo(s, fresh, archive, now, unit);
+      const switched = switchTo(s, fresh, archive, at, unit);
       if (!switched) return s;
       s = switched;
       continue;
@@ -194,15 +194,16 @@ export function advance(
 export function replaceCurrent(
   state: ChainState,
   plan: Plan,
+  id: string,
   archive: Archive,
-  now: Date,
+  at: string,
   unit: DistanceUnit,
 ): ChainState {
-  if (!archive(archived(state, state.fallback ? 'completed' : 'abandoned', now))) return state;
+  if (!archive(archived(state, state.fallback ? 'completed' : 'abandoned', at))) return state;
   return rebuildNext(
     {
       current: newPlanState(plan),
-      currentId: newId(now),
+      currentId: id,
       fallback: false,
       goalDismissed: false,
     },

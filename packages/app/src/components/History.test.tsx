@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { HistoryEntry } from '../lib/planStore';
+import type { HistoryEntry } from '@openrun/training';
 import { fixturePlans } from '../test/plans';
 import { History } from './History';
 

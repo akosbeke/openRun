@@ -5,11 +5,11 @@ import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, raceChain, withRunLoggedFrom } from '../../test/plans';
 import { ACTIVITIES_KEY, saveActivities } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey, archivePlan } from '../archiveStore';
-import type { ArchivedPlan } from '../archiveStore';
+import { newChainState, newPlanState, recordChange } from '@openrun/training';
+import type { ArchivedPlan, ChainState } from '@openrun/training';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { PLAN_KEY, newChainState, newPlanState, recordChange, saveChain } from '../planStore';
-import type { ChainState } from '../planStore';
+import { PLAN_KEY, newId, saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY, saveSummaries } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
@@ -55,8 +55,13 @@ const fitness: FitnessEntry[] = [
 ];
 
 const withHistory = (): ChainState => {
-  const state = recordChange(newPlanState(plan), plan, 'a change', new Date('2026-12-10'));
-  return { ...newChainState(plan), current: state };
+  const state = recordChange(
+    newPlanState(plan),
+    plan,
+    { id: 'change-1', label: 'a change' },
+    '2026-12-10T00:00:00.000Z',
+  );
+  return { ...newChainState(plan, newId(new Date())), current: state };
 };
 
 type Doc = {
@@ -144,7 +149,7 @@ describe('collectExport', () => {
     const next = generatePlan(followOn(recovery));
     const raceResult = { distanceM: 10000, timeS: 3000, date: '2027-03-14' as IsoDate };
     saveChain(storage, {
-      ...newChainState(recovery),
+      ...newChainState(recovery, newId(new Date())),
       currentId: 'recovery-1',
       next: { id: 'next-1', plan: next, lined: true },
       lined: next.request,
@@ -195,14 +200,17 @@ describe('collectExport', () => {
       { kind: 'log', count: 1 },
       (s: Storage) => {
         const logged = withRunLoggedFrom(plan, plan.request.startDate);
-        saveChain(s, { ...newChainState(logged) });
+        saveChain(s, { ...newChainState(logged, newId(new Date())) });
         edit(s, (d) => (d.plan = badLog(logged)));
       },
     ],
     [
       { kind: 'nextPlan' },
       (s: Storage) => {
-        saveChain(s, { ...newChainState(plan), next: { plan, lined: false, id: 'n' } });
+        saveChain(s, {
+          ...newChainState(plan, newId(new Date())),
+          next: { plan, lined: false, id: 'n' },
+        });
         edit(s, (d) => (d.next.plan = 'x'));
       },
     ],
@@ -218,7 +226,10 @@ describe('collectExport', () => {
       (s: Storage) => {
         const { race, recovery } = raceChain();
         const next = withRunLoggedFrom(recovery, recovery.request.startDate);
-        saveChain(s, { ...newChainState(race), next: { plan: next, lined: false, id: 'n' } });
+        saveChain(s, {
+          ...newChainState(race, newId(new Date())),
+          next: { plan: next, lined: false, id: 'n' },
+        });
         edit(s, (d) => (d.next.plan = badLog(next)));
       },
     ],
@@ -226,8 +237,13 @@ describe('collectExport', () => {
       { kind: 'log', count: 1 },
       (s: Storage) => {
         const logged = withRunLoggedFrom(plan, plan.request.startDate);
-        const state = recordChange(newPlanState(logged), plan, 'a change', new Date('2026-12-10'));
-        saveChain(s, { ...newChainState(plan), current: state });
+        const state = recordChange(
+          newPlanState(logged),
+          plan,
+          { id: 'change-1', label: 'a change' },
+          '2026-12-10T00:00:00.000Z',
+        );
+        saveChain(s, { ...newChainState(plan, newId(new Date())), current: state });
         edit(s, (d) => badHistory(d, logged));
       },
     ],
@@ -266,7 +282,7 @@ describe('collectExport', () => {
     [
       { kind: 'racePlanId' },
       (s: Storage) => {
-        saveChain(s, newChainState(raceChain().recovery));
+        saveChain(s, newChainState(raceChain().recovery, newId(new Date())));
         edit(s, (d) => (d.raceId = 7));
       },
     ],
@@ -292,7 +308,7 @@ describe('collectExport', () => {
 
   it('names a lined-up request and a race result that could not be read', () => {
     const storage = memoryStorage();
-    saveChain(storage, newChainState(plan));
+    saveChain(storage, newChainState(plan, newId(new Date())));
     edit(storage, (d) => {
       d.lined = { kind: 'bogus' };
       d.raceResult = 'x';
@@ -325,7 +341,7 @@ describe('collectExport: activities', () => {
 describe('hasOtherData', () => {
   it('is false for a plan alone and true with a run', () => {
     const storage = memoryStorage();
-    saveChain(storage, newChainState(plan));
+    saveChain(storage, newChainState(plan, newId(new Date())));
     expect(hasOtherData(collectExport(storage, today))).toBe(false);
     saveSummaries(storage, [run]);
     expect(hasOtherData(collectExport(storage, today))).toBe(true);
@@ -333,7 +349,7 @@ describe('hasOtherData', () => {
 
   it('counts a file with only activities as data', () => {
     const storage = memoryStorage();
-    saveChain(storage, newChainState(plan));
+    saveChain(storage, newChainState(plan, newId(new Date())));
     saveActivities(storage, [hike]);
     expect(hasOtherData(collectExport(storage, today))).toBe(true);
   });

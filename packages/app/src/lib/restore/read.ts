@@ -14,7 +14,8 @@ import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect'
 import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { MAX_HISTORY, isRecord, saveChain } from '../planStore';
+import { isRecord, saveChain } from '../planStore';
+import { MAX_HISTORY } from '@openrun/training';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';

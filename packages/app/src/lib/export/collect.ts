@@ -13,11 +13,12 @@ import type {
 import type { Theme } from '@openrun/capacitor-watch';
 import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
-import type { ArchivedPlan } from '../archiveStore';
+import { MAX_HISTORY } from '@openrun/training';
+import type { ArchivedPlan, ChainState, HistoryEntry } from '@openrun/training';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { MAX_HISTORY, PLAN_KEY, isPlan, isRecord, loadPlan, readHistory } from '../planStore';
-import type { ChainState, HistoryEntry, PlanStorage } from '../planStore';
+import { PLAN_KEY, isPlan, isRecord, loadPlan, readHistory } from '../planStore';
+import type { PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';
 import { THEME_KEY, loadTheme } from '../theme';
 import { UNIT_KEY, loadUnit } from '../unit';

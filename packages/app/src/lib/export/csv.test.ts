@@ -3,7 +3,7 @@ import type { Plan, RunSummary, SessionLog } from '@openrun/engine';
 import { describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans } from '../../test/plans';
-import type { ArchivedPlan } from '../archiveStore';
+import type { ArchivedPlan } from '@openrun/training';
 import { collectExport } from './collect';
 import type { ExportSnapshot, Missing } from './collect';
 import { csvChunks } from './csv';

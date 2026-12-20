@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { findSession, raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
-import type { HistoryEntry } from '../lib/planStore';
+import type { HistoryEntry } from '@openrun/training';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, raceChain } from '../test/plans';
