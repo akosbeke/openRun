@@ -1,0 +1,32 @@
+import type { Operation, TrainingDocument } from '@openrun/training';
+
+export type Connection = {
+  readonly address: string; // origin, no trailing slash
+  readonly account: string;
+  readonly generation: string;
+};
+
+export type QueueEntry = {
+  readonly id: string; // client op id, crypto.randomUUID()
+  readonly base: number; // confirmed version when made
+  readonly operation: Operation;
+  readonly expect?: string; // fingerprint, only when needsExpect(operation)
+};
+
+export type Hold =
+  | {
+      readonly kind: 'recheck';
+      readonly id: string;
+      readonly version: number;
+      readonly document: TrainingDocument;
+    }
+  | { readonly kind: 'updateServer' | 'updateApp' | 'tooLarge' }
+  | { readonly kind: 'broken'; readonly reason: 'idReused' | 'invalid' };
+
+export type SyncState = {
+  readonly connection: Connection;
+  readonly confirmed: { readonly version: number; readonly doc: TrainingDocument };
+  readonly queue: readonly QueueEntry[];
+  readonly hold?: Hold;
+  readonly syncedAt?: string; // ISO instant of the last answer that left nothing to send
+};
