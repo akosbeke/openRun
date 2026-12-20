@@ -40,6 +40,7 @@ function connectPage(session: Session, request: AuthorizeRequest): Reply {
           The ${CLIENT_NAME} on “${request.deviceName}” asks to connect to ${session.account.name}’s
           account. It will be able to read and change your training on this server.
         </p>
+        <p>Only connect if you just started connecting from the openRun app.</p>
         <form method="post" action="/authorize">
           ${tokenField(session)} ${hidden('client_id', CLIENT_ID)}
           ${hidden('redirect_uri', REDIRECT_URI)} ${hidden('state', request.state)}

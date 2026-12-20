@@ -20,8 +20,8 @@ const SECRET = /^[A-Za-z0-9_-]{43}$/;
 const CHALLENGE = SECRET;
 // RFC 7636 section 4.1.
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
-// OAuth's VSCHAR: printable ASCII and space.
-const STATE = new RegExp(`^[\\x20-\\x7e]{1,${MAX_STATE_LENGTH}}$`);
+// Printable ASCII without space.
+const STATE = new RegExp(`^[\\x21-\\x7e]{1,${MAX_STATE_LENGTH}}$`);
 
 export interface AuthorizeRequest {
   state: string;
@@ -39,8 +39,8 @@ function cleanDeviceName(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
   const name = cleanName(raw);
   const length = [...name].length;
-  // eslint-disable-next-line no-control-regex
-  if (!length || length > MAX_DEVICE_NAME_LENGTH || /[\u0000-\u001f\u007f-\u009f]/.test(name)) {
+  // Controls, and format characters such as direction overrides that could disguise the name.
+  if (!length || length > MAX_DEVICE_NAME_LENGTH || /[\p{Cc}\p{Cf}]/u.test(name)) {
     return undefined;
   }
   return name;
@@ -69,6 +69,9 @@ export function issueCode(
   now: Date,
 ): string {
   const code = newSecret();
+  db.prepare('DELETE FROM auth_codes WHERE used_at IS NOT NULL OR expires_at < ?').run(
+    now.toISOString(),
+  );
   db.prepare(
     `INSERT INTO auth_codes (code_hash, account_id, client_id, redirect_uri, code_challenge,
        device_name, created_at, expires_at)

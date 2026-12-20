@@ -51,6 +51,7 @@ describe('the authorise page', () => {
     expect(text).toContain('&lt;b&gt;Ann’s &quot;iPhone&quot;&lt;/b&gt;');
     expect(text).not.toContain('<b>Ann');
     expect(text).toContain('Connect');
+    expect(text).toContain('Only connect if you just started connecting from the openRun app.');
   });
 
   it('lets the Connect form go to the app’s address', async () => {
@@ -89,6 +90,8 @@ describe('the authorise page', () => {
     ['a state with a line break', { state: 'a\r\nb' }],
     ['a long state', { state: 'x'.repeat(513) }],
     ['a state outside ASCII', { state: 'café' }],
+    ['a state with a space', { state: 'a b' }],
+    ['a device name with a direction override', { device_name: 'iPhone\u202Eevil' }],
     ['no device name', { device_name: null }],
     ['a blank device name', { device_name: '   ' }],
     ['a long device name', { device_name: 'x'.repeat(65) }],
@@ -118,7 +121,7 @@ describe('the authorise page', () => {
 
 describe('the Connect button', () => {
   it('redirects to the app with a code and the state echoed exactly', async () => {
-    const state = 'a b&c=d/?#%2B+~';
+    const state = 'a&b=c/?#%2B+~"<>';
     const back = await pressConnect(runner, authorizePath(pkcePair().challenge, { state }));
     expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('openrun://connected');
     expect(back.searchParams.get('code')).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -139,6 +142,28 @@ describe('the Connect button', () => {
       expires_at: secondsLater(60).toISOString(),
       used_at: null,
     });
+  });
+
+  it('clears used and expired codes when it issues a new one', async () => {
+    await codeFor(runner, pkcePair().challenge);
+    server.clock.set(secondsLater(30));
+    await codeFor(runner, pkcePair().challenge);
+    server.clock.set(secondsLater(61));
+    await codeFor(runner, pkcePair().challenge);
+    const rows = server.db.prepare('SELECT created_at FROM auth_codes ORDER BY created_at').all();
+    expect(rows).toEqual([
+      { created_at: secondsLater(30).toISOString() },
+      { created_at: secondsLater(61).toISOString() },
+    ]);
+  });
+
+  it('clears a used code when it issues a new one', async () => {
+    const { verifier, challenge } = pkcePair();
+    const code = await codeFor(runner, challenge);
+    expect((await postToken(server, tokenFields(code, verifier))).status).toBe(200);
+    await codeFor(runner, pkcePair().challenge);
+    expect(count(server.db, 'auth_codes', 'used_at IS NOT NULL')).toBe(0);
+    expect(count(server.db, 'auth_codes')).toBe(1);
   });
 
   it('refuses a post from another site or without the form token', async () => {
