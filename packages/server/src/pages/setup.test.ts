@@ -1,5 +1,12 @@
 import { issueSetupCode } from '../invites.js';
-import { ADMIN, Browser, count, startTestServer, type TestServer } from '../test-helpers.js';
+import {
+  ADMIN,
+  Browser,
+  count,
+  holdableHasher,
+  startTestServer,
+  type TestServer,
+} from '../test-helpers.js';
 
 let server: TestServer;
 
@@ -51,6 +58,26 @@ describe('the setup link', () => {
     });
     expect(res.status).toBe(404);
     expect(count(server.db, 'accounts')).toBe(1);
+  });
+
+  it('creates one account when it is posted twice at once', async () => {
+    const held = holdableHasher();
+    await server.close();
+    server = await startTestServer({ now: new Date('2026-12-20T08:00:00Z'), hasher: held.hasher });
+    held.hold();
+    const posts = ['First', 'Second'].map((name) =>
+      new Browser(server).post('/setup', {
+        code: server.setupCode,
+        name,
+        password: ADMIN.password,
+      }),
+    );
+    await vi.waitFor(() => expect(held.started()).toBe(2));
+    held.release();
+    const answers = await Promise.all(posts);
+    expect(answers.map((r) => r.status).sort()).toEqual([303, 404]);
+    expect(count(server.db, 'accounts')).toBe(1);
+    expect(count(server.db, 'invites', "kind = 'setup' AND used_at IS NOT NULL")).toBe(1);
   });
 
   it('stops working when a restart prints a new code', async () => {

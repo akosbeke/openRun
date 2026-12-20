@@ -8,7 +8,7 @@ import type { Config } from './config.js';
 import { openDatabase, type Database } from './db.js';
 import type { LogLine } from './http.js';
 import { issueSetupCode } from './invites.js';
-import type { PasswordHasher } from './passwords.js';
+import { PasswordHasher, type Derive } from './passwords.js';
 import { MIN_CLIENT_VERSION } from './sync.js';
 
 export interface TestServer {
@@ -180,6 +180,32 @@ export function gatedDerive() {
       for (const go of waiting.splice(0)) go();
     },
     derive: () => new Promise<Buffer>((resolve) => waiting.push(() => resolve(Buffer.alloc(32)))),
+  };
+}
+
+/** A fast stand-in for scrypt: a password check costs nothing in tests that are not about it. */
+export const fastDerive: Derive = (password, salt, keyBytes) =>
+  Promise.resolve(
+    createHash('sha256').update(password).update(salt).digest().subarray(0, keyBytes),
+  );
+
+/** A fast hasher whose hashes wait for `release` once `hold` was called. */
+export function holdableHasher() {
+  const gate = gatedDerive();
+  let holding = false;
+  const hasher = new PasswordHasher({
+    derive: async (password, salt, keyBytes, params) => {
+      if (holding) await gate.derive();
+      return fastDerive(password, salt, keyBytes, params);
+    },
+  });
+  return {
+    hasher,
+    hold: () => {
+      holding = true;
+    },
+    started: gate.started,
+    release: gate.release,
   };
 }
 

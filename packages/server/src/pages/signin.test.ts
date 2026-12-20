@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PasswordHasher, scryptDerive, type Derive } from '../passwords.js';
+import { PasswordHasher, type Derive, type ScryptParams } from '../passwords.js';
 import {
   ADMIN,
   Browser,
@@ -278,20 +278,44 @@ describe('password hashing during sign-in', () => {
   });
 
   it('keeps answering other requests while a hash runs', async () => {
-    let started = false;
-    const watched: Derive = (...args) => {
-      started = true;
-      return scryptDerive(...args);
+    const gate = gatedDerive();
+    server = await startTestServer({ now: START, hasher: new PasswordHasher(gate) });
+    const signIn = new Browser(server).post('/signin', {
+      name: 'nobody',
+      password: 'wrong password',
+    });
+    await vi.waitFor(() => expect(gate.started()).toBe(1));
+    expect((await fetch(`${server.url}/health`)).status).toBe(200);
+    expect(gate.started()).toBe(1);
+    gate.release();
+    expect((await signIn).status).toBe(401);
+  });
+
+  it('hashes once, at the same cost, for a wrong name and for a wrong password', async () => {
+    const calls: (ScryptParams & { keyBytes: number })[] = [];
+    const counting: Derive = (password, salt, keyBytes, params) => {
+      calls.push({ keyBytes, ...params });
+      return fast(password, salt, keyBytes, params);
     };
-    server = await startTestServer({ now: START, hasher: new PasswordHasher({ derive: watched }) });
-    const finished: string[] = [];
-    const signIn = new Browser(server)
-      .post('/signin', { name: 'nobody', password: 'wrong password' })
-      .then(() => finished.push('sign-in'));
-    await vi.waitFor(() => expect(started).toBe(true));
-    await fetch(`${server.url}/health`).then(() => finished.push('health'));
-    await signIn;
-    expect(finished).toEqual(['health', 'sign-in']);
+    server = await startTestServer({
+      now: START,
+      hasher: new PasswordHasher({ derive: counting }),
+    });
+    await setUpAdmin(server);
+    calls.length = 0;
+    const wrongName = await new Browser(server).post('/signin', {
+      name: 'Nobody',
+      password: 'wrong password',
+    });
+    expect(wrongName.status).toBe(401);
+    expect(calls).toEqual([{ keyBytes: 32, N: 2 ** 17, r: 8, p: 1 }]);
+    const wrongPassword = await new Browser(server).post('/signin', {
+      name: ADMIN.name,
+      password: 'wrong password',
+    });
+    expect(wrongPassword.status).toBe(401);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual(calls[0]);
   });
 });
 

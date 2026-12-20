@@ -1,3 +1,4 @@
+import { PasswordHasher } from '../passwords.js';
 import {
   Browser,
   apiGet,
@@ -5,6 +6,8 @@ import {
   connectDevice,
   count,
   createInvite,
+  fastDerive,
+  holdableHasher,
   pkcePair,
   postToken,
   pressConnect,
@@ -29,6 +32,27 @@ beforeEach(async () => {
 afterEach(async () => {
   await server.close();
 });
+
+/** The server again, with a hasher whose hashes can be held so two posts meet in the middle. */
+async function restartWithHeldHashes() {
+  const held = holdableHasher();
+  await server.close();
+  server = await startTestServer({ now: START, hasher: held.hasher });
+  admin = await setUpAdmin(server);
+  return held;
+}
+
+/** Posts each field set to /invite at once, with their hashes held until both have started. */
+async function postTogether(
+  held: ReturnType<typeof holdableHasher>,
+  posts: Record<string, string>[],
+): Promise<Response[]> {
+  held.hold();
+  const answers = posts.map((fields) => new Browser(server).post('/invite', fields));
+  await vi.waitFor(() => expect(held.started()).toBe(posts.length));
+  held.release();
+  return Promise.all(answers);
+}
 
 const accountId = (name: string) =>
   (server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(name) as { id: number }).id;
@@ -76,6 +100,32 @@ describe('invites', () => {
     const res = await second.post('/invite', { code, name: 'Other', password: 'other password' });
     expect(res.status).toBe(404);
     expect(count(server.db, 'accounts')).toBe(2);
+  });
+
+  it('creates one account when it is used twice at once', async () => {
+    const held = await restartWithHeldHashes();
+    const code = await createInvite(admin);
+    const answers = await postTogether(held, [
+      { code, name: 'First', password: RUNNER.password },
+      { code, name: 'Second', password: RUNNER.password },
+    ]);
+    expect(answers.map((r) => r.status).sort()).toEqual([303, 404]);
+    expect(count(server.db, 'accounts')).toBe(2);
+    expect(count(server.db, 'invites', "kind = 'invite' AND used_at IS NOT NULL")).toBe(1);
+  });
+
+  it('refuses a name taken by a parallel invite, and keeps that invite', async () => {
+    const held = await restartWithHeldHashes();
+    const codes = [await createInvite(admin), await createInvite(admin)];
+    const answers = await postTogether(
+      held,
+      codes.map((code) => ({ code, ...RUNNER })),
+    );
+    const refused = answers.find((r) => r.status === 400);
+    expect(answers.map((r) => r.status).sort()).toEqual([303, 400]);
+    expect(await refused?.text()).toContain('This name is taken.');
+    expect(count(server.db, 'accounts')).toBe(2);
+    expect(count(server.db, 'invites', "kind = 'invite' AND used_at IS NULL")).toBe(1);
   });
 
   it('expires after 48 hours', async () => {
@@ -181,6 +231,29 @@ describe('password-reset links', () => {
     for (const key of keys) expect((await apiGet(server, '/api/status', key)).status).toBe(401);
     expect((await apiGet(server, '/api/status', otherKey)).status).toBe(200);
     expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(2);
+  });
+
+  it('set one password when used twice at once', async () => {
+    const held = await restartWithHeldHashes();
+    await signUpRunner(server, admin, RUNNER);
+    await admin.get('/admin');
+    const answer = await admin.post(`/admin/accounts/${accountId(RUNNER.name)}/reset`);
+    const code = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
+    const passwords = ['first new password', 'second new password'];
+    const answers = await postTogether(
+      held,
+      passwords.map((password) => ({ code, password })),
+    );
+    expect(answers.map((r) => r.status).sort()).toEqual([303, 404]);
+    const winner = passwords[answers.findIndex((r) => r.status === 303)] ?? '';
+    const loser = passwords.find((p) => p !== winner) ?? '';
+    const { password_hash: stored } = server.db
+      .prepare('SELECT password_hash FROM accounts WHERE name = ?')
+      .get(RUNNER.name) as { password_hash: string };
+    const check = new PasswordHasher({ derive: fastDerive });
+    expect(await check.verify(winner, stored)).toBe(true);
+    expect(await check.verify(loser, stored)).toBe(false);
+    expect(count(server.db, 'invites', "kind = 'reset' AND used_at IS NOT NULL")).toBe(1);
   });
 
   it('make a connect code issued before the reset useless', async () => {
