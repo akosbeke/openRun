@@ -7,6 +7,7 @@ function show(over: Partial<Parameters<typeof DeleteSheet>[0]> = {}) {
   render(
     <DeleteSheet
       native={true}
+      host={undefined}
       canExport={true}
       exporting={false}
       exportNote={undefined}
@@ -33,6 +34,16 @@ const tryToClose = () => {
 afterEach(cleanup);
 
 describe('DeleteSheet', () => {
+  it('delete while connected says it disconnects', () => {
+    show({ host: 'run.example.com' });
+    screen.getByText('This also disconnects from run.example.com. The server keeps its copy.');
+  });
+
+  it('says nothing about a server when not connected', () => {
+    show();
+    expect(screen.queryByText(/disconnects from/)).toBeNull();
+  });
+
   it('says what goes from the iPhone and the Watch, and what stays', () => {
     show();
     screen.getByRole('dialog', { name: 'Delete my data' });

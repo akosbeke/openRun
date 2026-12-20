@@ -9,12 +9,15 @@ import { InvalidDocumentError, InvalidOperationError } from '@openrun/training';
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
+// A first upload of a long history, or a big import, carries tracks
+export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 // Page forms and the token exchange are tiny; signed-out visitors must not send megabytes
 export const MAX_FORM_BYTES = 64 * 1024;
 const LINGER_MS = 1000;
 // A fast client sends far more than 64 KiB before it reads the answer; a smaller cap loses the answer.
 const LINGER_BYTES = MAX_BODY_BYTES;
 
+const APP_ORIGIN = 'capacitor://localhost';
 const CSP = "default-src 'self'; form-action 'self'; frame-ancestors 'none'";
 
 export interface LogLine {
@@ -44,7 +47,7 @@ export interface Request {
   account?: number;
   /** Why a handled request failed, for the log line: an error's name and path, never its message. */
   error?: string;
-  json(): Promise<unknown>;
+  json(max?: number): Promise<unknown>;
   form(): Promise<URLSearchParams>;
 }
 
@@ -124,6 +127,7 @@ export class Router {
       const path = queryAt === -1 ? target : target.slice(0, queryAt);
       const req = makeRequest(raw, method, path, target.slice(path.length + 1));
       let error: string | undefined;
+      const cors = allowsApp(req) ? corsHeaders : undefined;
       this.#dispatch(req)
         .catch((e: unknown) => {
           if (e instanceof HttpError) return json(e.status, e.answer, e.headers);
@@ -131,6 +135,8 @@ export class Router {
           return json(500, { status: 'error' });
         })
         .then((reply) => {
+          if (cors && method !== 'OPTIONS')
+            reply = { ...reply, headers: { ...cors, ...reply.headers } };
           let status = reply.status;
           try {
             send(res, reply);
@@ -160,6 +166,19 @@ export class Router {
 
   async #dispatch(req: Request & { params: Record<string, string> }): Promise<Reply> {
     const segments = req.path.split('/').slice(1);
+    if (req.method === 'OPTIONS' && allowsApp(req)) {
+      return {
+        status: 204,
+        contentType: 'text/plain; charset=utf-8',
+        body: '',
+        headers: {
+          ...corsHeaders,
+          'Access-Control-Allow-Methods': 'GET, POST, DELETE',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, OpenRun-Client-Version',
+          'Access-Control-Max-Age': '600',
+        },
+      };
+    }
     // Node leaves the body out of an answer to HEAD.
     const method = req.method === 'HEAD' ? 'GET' : req.method;
     const allowed: string[] = [];
@@ -178,6 +197,13 @@ export class Router {
     return json(404, { status: 'notFound' });
   }
 }
+
+// Only the app's web view origin may call /api/* and GET /health (the connect probe)
+const allowsApp = (req: Request): boolean =>
+  (req.path.startsWith('/api/') || (req.path === '/health' && req.method === 'GET')) &&
+  req.headers.origin === APP_ORIGIN;
+
+const corsHeaders = { 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' };
 
 /** The error's name, and where in the data it failed for a document or operation check. */
 export function errorName(e: unknown): string {
@@ -223,8 +249,8 @@ function makeRequest(
     params: {},
     headers: raw.headers,
     raw,
-    async json() {
-      const text = await readOnce('application/json', MAX_BODY_BYTES);
+    async json(max = MAX_BODY_BYTES) {
+      const text = await readOnce('application/json', max);
       try {
         return JSON.parse(text) as unknown;
       } catch {

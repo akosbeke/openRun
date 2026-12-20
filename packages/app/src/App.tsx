@@ -24,6 +24,7 @@ import { ChangePreview } from './components/ChangePreview';
 import { SetupData } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
+import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
@@ -33,7 +34,14 @@ import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import { LinedStartError, followerStart, makeOperation, proposalOf } from '@openrun/training';
-import type { ArchivedPlan, ChainState, OperationBody, PlanChangeBody } from '@openrun/training';
+import type {
+  ArchivedPlan,
+  ChainState,
+  Operation,
+  OperationBody,
+  PlanChangeBody,
+  TrainingDocument,
+} from '@openrun/training';
 import { defaultDate, localToday } from './lib/dates';
 import { collectExport, hasOtherData } from './lib/export/collect';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -60,8 +68,10 @@ import {
   trackStore,
   writeStorage,
 } from './lib/storage';
+import { appConnectFlow } from './lib/sync/appSync';
+import { useSync } from './lib/sync/useSync';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
-import type { Saved } from './lib/trainingStore';
+import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { useToday } from './lib/useToday';
@@ -236,22 +246,50 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setArchiveFailed(blocked);
     setLogUnsaved(log);
   };
-  const dispatchOp: typeof store.dispatch = (op) => {
-    const result = store.dispatch(op);
-    report(result);
-    return result;
-  };
   // A save that throws, such as a flush that did not reach the disk, is reported unsaved
-  const dispatchRuns: typeof store.dispatchRuns = async (op) => {
+  const reported = async <S extends Saved>(saving: Promise<S>): Promise<S> => {
     let result;
     try {
-      result = await store.dispatchRuns(op);
+      result = await saving;
     } catch (e) {
       setUnsaved(true);
       throw e;
     }
     report(result);
     return result;
+  };
+  // What the server changed is saved and reported as a change made here
+  const server = useSync({
+    doc: store.doc,
+    replace: (next, tracks) => reported(store.replace(next, tracks)),
+  });
+  const { sync, status: syncStatus } = server;
+  // The changes left behind it, as the card said when the re-check preview opened
+  const [rechecking, setRechecking] = useState<number>();
+  const [refused, setRefused] = useState<readonly string[]>([]);
+  const { connecting } = server;
+  const connectFlow = useMemo(
+    () => (onGaps: () => void) => connecting(appConnectFlow(store, __APP_VERSION__)(onGaps)),
+    [connecting, store],
+  );
+  // An operation that left the training as it was, such as an advance with nothing to pass, is
+  // not sent
+  const send = (before: TrainingDocument, op: Operation) => {
+    if (store.doc() !== before) server.changed(op);
+  };
+  const dispatchOp: typeof store.dispatch = (op) => {
+    const before = store.doc();
+    const result = store.dispatch(op);
+    send(before, op);
+    report(result);
+    return result;
+  };
+  // Sent once applied, before its save ends, so changes go to the server in the order they apply
+  const dispatchRuns: TrainingStore['dispatchRuns'] = (op) => {
+    const before = store.doc();
+    const saving = store.dispatchRuns(op);
+    send(before, op);
+    return reported(saving);
   };
 
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
@@ -376,6 +414,35 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setGoalTimeOpen(false);
   }, [page]);
 
+  // Before the launch advance, so the server's changes come in before it is sent. An error is
+  // reported through the controller's onError
+  useEffect(() => {
+    if (sync === undefined) return;
+    const syncNow = () => void sync.syncNow().catch(() => undefined);
+    syncNow();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncNow();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [sync]);
+
+  // Each change the server refused shows once, until the app restarts
+  useEffect(() => {
+    if (sync === undefined) return;
+    const take = () => {
+      const taken = sync.refusals();
+      if (taken.length === 0) return;
+      sync.dismissRefusals();
+      const texts = taken.map(
+        ({ label, reason }) => `“${label}” couldn't be made on your server's plan: ${reason}`,
+      );
+      setRefused((shown) => [...new Set([...shown, ...texts])]);
+    };
+    take();
+    return sync.subscribe(take);
+  }, [sync]);
+
   // While runs are imported, the passes advance the chain as they end
   useEffect(() => {
     if (importing) return;
@@ -420,6 +487,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                   version={__APP_VERSION__}
                   exportable={offerExport}
                   deletable={offerDelete}
+                  serverAddress={sync?.connection()?.address}
                 />
               }
             />
@@ -481,7 +549,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const { raceId } = chain;
     const onArchive = store.doc().pastPlans.some((e) => e.id === raceId);
     const op = operation({ op: 'setRaceResult', args: { result } });
+    const before = store.doc();
     const written = store.dispatch(op);
+    send(before, op);
     const pending = store.pendingArchive();
     // A result mark its past plan could not take holds nothing back, so it is not the archive
     // notice: alone it has its own notice, beside other unwritten keys the unsaved one. Any other
@@ -625,6 +695,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
     // A race result that misses Past plans has its own notice
     ...(archiveFailed && resultUnarchived !== loadedPlan.currentId ? [ARCHIVE_FAILED_NOTICE] : []),
+    ...refused,
   ];
 
   const warnings = <AppNotices notices={notices} />;
@@ -660,6 +731,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
+            recheck={
+              syncStatus?.kind === 'recheck'
+                ? {
+                    label: syncStatus.label,
+                    behind: syncStatus.behind,
+                    onOpen: () => setRechecking(syncStatus.behind),
+                  }
+                : undefined
+            }
           />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
@@ -794,6 +874,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               setTheme(next);
             }}
             version={__APP_VERSION__}
+            server={{ ...server, flow: connectFlow }}
           />
         )}
         {route.name === 'plans' && (
@@ -875,6 +956,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setGoalTimeOpen(true);
           }}
         />
+      )}
+      {rechecking !== undefined && sync && (
+        <RecheckPreview sync={sync} behind={rechecking} onClose={() => setRechecking(undefined)} />
       )}
       {goalTimeOpen && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />

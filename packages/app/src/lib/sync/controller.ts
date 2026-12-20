@@ -1,0 +1,519 @@
+import type { RunRecord, TrackPoint } from '@openrun/engine';
+import { applyOperation, fingerprint } from '@openrun/training';
+import type { Operation, TrainingDocument } from '@openrun/training';
+import type { PlanStorage } from '../planStore';
+import { planName } from '../session';
+import { trackJson } from '../trainingStore';
+import type { TrainingStore } from '../trainingStore';
+import type { Client, SendAnswer } from './client';
+import {
+  applyLog,
+  enqueue,
+  isRefusal,
+  nextToSend,
+  onAnswer,
+  operationLabel,
+  rebuild,
+  resolveRecheck,
+} from './queue';
+import type { Step } from './queue';
+import { clearSyncState, saveSyncState } from './state';
+import type { Connection, QueueEntry, SyncState, Summary } from './types';
+
+export type SyncStatus =
+  | { kind: 'upToDate'; at?: string }
+  | { kind: 'waiting'; count: number; offline: boolean }
+  | { kind: 'recheck'; label: string; behind: number }
+  | { kind: 'updateServer'; count: number }
+  | { kind: 'updateApp' }
+  | { kind: 'tooLarge' }
+  | { kind: 'broken'; reason: 'idReused' | 'invalid' }
+  // An unexpected error on this phone, for this run of the app; Try again (syncNow) clears it
+  | { kind: 'stopped' }
+  | { kind: 'disconnected'; address: string }
+  | { kind: 'choose'; phone: Summary; server: Summary };
+
+export type SyncDeps = {
+  client: Client;
+  storage: PlanStorage;
+  store: Pick<TrainingStore, 'doc' | 'replace'>;
+  keychain: { deleteKey(): Promise<void> };
+  now: () => string;
+  newId: () => string;
+  // Replaces the phone's training and the sync state as a whole, then restarts the app; state is
+  // read when the commit is made, so a change made meanwhile is in it; undefined after a disconnect
+  replaceAll: (
+    doc: TrainingDocument,
+    tracks: ReadonlyMap<string, TrackPoint[]>,
+    state: () => SyncState | undefined,
+  ) => Promise<void>;
+  // An unexpected error in a run; the run has stopped syncing until syncNow
+  onError: (e: unknown) => void;
+};
+
+export type RefusedChange = { readonly label: string; readonly reason: string };
+
+// A change made while a sync was retired, with what was shown before and after it
+export type Retired = {
+  readonly op: Operation;
+  readonly before: TrainingDocument;
+  readonly after: TrainingDocument;
+};
+
+export type Sync = {
+  status(): SyncStatus;
+  connection(): Connection | undefined;
+  // The changes that have not reached the server
+  waiting(): number;
+  subscribe(listener: () => void): () => void;
+  // After the store applied the operation; seen: what was shown after it, when not now
+  changed(op: Operation, seen?: TrainingDocument): void;
+  // Catches up, then sends until the queue is empty, held, or stopped by an error
+  syncNow(): Promise<void>;
+  // before: the confirmed plan, the server's before the change once caught up; after: the
+  // server's plan with the change
+  recheck(): { entry: QueueEntry; before: TrainingDocument; after: TrainingDocument } | undefined;
+  applyRecheck(): Promise<void>;
+  dropRecheck(): Promise<void>;
+  // Shown once, then cleared by dismissRefusals
+  refusals(): readonly RefusedChange[];
+  dismissRefusals(): void;
+  disconnect(): Promise<void>;
+  // While a choice replaces this sync: it saves nothing and sends nothing, and keeps the changes
+  // it is told of for the sync that replaces it
+  retire(): void;
+  retired(): readonly Retired[] | undefined;
+};
+
+// Dropped while rebuilding on a newer plan, before it was sent
+const NO_LONGER_FITS = 'It no longer fits your plan as it is now.';
+
+export const hasTraining = (doc: TrainingDocument): boolean =>
+  doc.chain !== undefined ||
+  doc.pastPlans.length > 0 ||
+  doc.runs.length > 0 ||
+  doc.activities.length > 0;
+
+export function summaryOf(doc: TrainingDocument, updatedAt?: string): Summary {
+  const request = doc.chain?.current.plan.request;
+  return {
+    ...(request !== undefined && { plan: planName(request, doc.unit ?? 'km') }),
+    ...(request?.kind === 'race' && { race: request.race.date }),
+    runs: doc.runs.length,
+    training: hasTraining(doc),
+    ...(updatedAt !== undefined && { updatedAt }),
+  };
+}
+
+// The runs an operation adds, with their tracks; an import's come from its outcome
+function recordsOf(before: TrainingDocument, op: Operation): readonly RunRecord[] {
+  if (op.op === 'recordRuns') return op.args.records;
+  if (op.op !== 'importRuns') return [];
+  const { outcome } = applyOperation(before, op);
+  return outcome.kind === 'import' ? outcome.records : [];
+}
+
+// The fingerprint covers the plan only; the rest of what is shown is compared as JSON
+const sameShown = (a: TrainingDocument, b: TrainingDocument): boolean =>
+  fingerprint(a) === fingerprint(b) &&
+  JSON.stringify([a.runs, a.activities, a.pastPlans, a.unit, a.hr, a.fitness]) ===
+    JSON.stringify([b.runs, b.activities, b.pastPlans, b.unit, b.hr, b.fitness]);
+
+export function createSync(initial: SyncState, deps: SyncDeps): Sync {
+  const { client, storage, store } = deps;
+  let state: SyncState | undefined = initial;
+  const address = initial.connection.address;
+  let offline = false;
+  let choosing: { phone: Summary; server: Summary } | undefined;
+  let refused: RefusedChange[] = [];
+  const listeners = new Set<() => void>();
+  let running: Promise<void> | undefined;
+  let again = false;
+  let catchUpWanted = false;
+  let retired: { list: Retired[]; shown: TrainingDocument } | undefined;
+  let stopped = false;
+
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+
+  // A failed save keeps the state in memory; the next change saves it whole
+  function commit(next: SyncState): void {
+    if (next === state || retired !== undefined) return;
+    state = next;
+    if (!saveSyncState(storage, next)) console.warn('Could not save the sync state');
+    notify();
+  }
+
+  function setOffline(value: boolean): void {
+    if (offline === value) return;
+    offline = value;
+    notify();
+  }
+
+  // why: an error name or the server's answer, never a body
+  function holdUpdateApp(why: string): void {
+    if (state === undefined) return;
+    console.warn('This openRun cannot apply a change from the server', why);
+    commit({ ...state, hold: { kind: 'updateApp' } });
+  }
+
+  function report(entries: readonly QueueEntry[]): void {
+    if (entries.length === 0) return;
+    refused = [
+      ...refused,
+      ...entries.map((e) => ({ label: operationLabel(e.operation), reason: NO_LONGER_FITS })),
+    ];
+    notify();
+  }
+
+  // Rebuilds what is shown from the confirmed document and the queue; tracks: of runs catch-up added
+  async function show(tracks: ReadonlyMap<string, string> = new Map()): Promise<void> {
+    if (state === undefined) return;
+    const { doc, state: next, dropped } = rebuild(state);
+    if (dropped.length > 0) commit(next);
+    report(dropped);
+    const shown = store.doc();
+    if (sameShown(shown, doc)) return;
+    const had = new Set(shown.runs.map((r) => r.id));
+    const added = new Set(doc.runs.filter((r) => !had.has(r.id)).map((r) => r.id));
+    await store.replace(doc, new Map([...tracks].filter(([id]) => added.has(id))));
+  }
+
+  async function disconnected(): Promise<void> {
+    state = undefined;
+    choosing = undefined;
+    // The state first: a key left behind by a failed delete reconnects nothing without it
+    clearSyncState(storage);
+    try {
+      await deps.keychain.deleteKey();
+    } finally {
+      notify();
+    }
+  }
+
+  // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
+  // so no run arrives without its track. false when sending has to stop; else the plan's fingerprint
+  // at version `at`, when the log passed it
+  async function catchUp(at?: number): Promise<false | { print?: string }> {
+    if (state === undefined) return false;
+    let next: SyncState = state;
+    let print: string | undefined;
+    const logged = new Set<string>();
+    const tracks = new Map<string, string>();
+    // Changes queued while the pages came in stay queued
+    const keep = async (done: boolean): Promise<void> => {
+      if (state === undefined) return;
+      const queue = state.queue.filter((e) => !logged.has(e.id));
+      const synced = done && queue.length === 0;
+      if (logged.size > 0 || synced) {
+        commit({
+          ...state,
+          confirmed: next.confirmed,
+          queue,
+          ...(synced && { syncedAt: deps.now() }),
+        });
+      }
+      await show(tracks);
+    };
+    const holdAfter = async (why: string): Promise<false> => {
+      await keep(false);
+      holdUpdateApp(why);
+      return false;
+    };
+    for (;;) {
+      const page = await client.operations(next.connection.generation, next.confirmed.version);
+      if (state === undefined) return false;
+      if ('status' in page) {
+        switch (page.status) {
+          case 'offline':
+            setOffline(true);
+            return false;
+          case 'unauthorized':
+            await disconnected();
+            return false;
+          case 'download':
+            setOffline(false);
+            return download();
+          // An operation the phone can't parse comes from a newer engine
+          case 'invalid':
+          case 'updateApp':
+            setOffline(false);
+            return holdAfter(page.status);
+        }
+      }
+      setOffline(false);
+      for (const entry of page.operations) {
+        const before = next.confirmed.doc;
+        try {
+          next = applyLog(next, [entry]);
+        } catch (e) {
+          // What the phone's engine refuses comes from a newer one; anything else, a log out of
+          // order included, is a bug
+          if (!isRefusal(e)) throw e;
+          return holdAfter(e.name);
+        }
+        logged.add(entry.id);
+        if (entry.version === at) print = fingerprint(next.confirmed.doc);
+        for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
+          tracks.set(id, json);
+        }
+      }
+      if (!page.more) break;
+    }
+    await keep(true);
+    return print === undefined ? {} : { print };
+  }
+
+  // Sending stops: the download restarts the app, or it waits for an answer
+  async function download(): Promise<false> {
+    if (state === undefined) return false;
+    const got = await client.document();
+    if (state === undefined) return false;
+    if ('status' in got) {
+      switch (got.status) {
+        case 'offline':
+          setOffline(true);
+          return false;
+        case 'unauthorized':
+          await disconnected();
+          return false;
+        case 'invalid':
+          commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+          return false;
+        // The account was cleared elsewhere: the phone's side of the question has training
+        case 'empty':
+          choosing = { phone: summaryOf(store.doc()), server: { runs: 0, training: false } };
+          notify();
+          return false;
+      }
+    }
+    setOffline(false);
+    if (got.generation !== state.connection.generation) {
+      const status = await client.status();
+      if (state === undefined) return false;
+      const updatedAt = 'updatedAt' in status ? status.updatedAt : undefined;
+      choosing = { phone: summaryOf(store.doc()), server: summaryOf(got.doc, updatedAt) };
+      notify();
+      return false;
+    }
+    const tracks = new Map<string, TrackPoint[]>();
+    for (const run of got.doc.runs) {
+      if (!run.hasTrack) continue;
+      const answer = await client.track(run.id);
+      if (state === undefined) return false;
+      if (Array.isArray(answer)) tracks.set(run.id, answer);
+      else if (answer.status === 'offline') {
+        setOffline(true);
+        return false;
+      } else if (answer.status === 'unauthorized') {
+        await disconnected();
+        return false;
+      } else if (answer.status === 'invalid') {
+        commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+        return false;
+      }
+    }
+    const {
+      doc,
+      state: next,
+      dropped,
+    } = rebuild({
+      ...state,
+      confirmed: { version: got.version, doc: got.doc },
+    });
+    report(dropped);
+    // The queued changes' runs keep their tracks
+    let before = got.doc;
+    for (const entry of next.queue) {
+      for (const r of recordsOf(before, entry.operation)) tracks.set(r.id, [...r.track]);
+      before = applyOperation(before, entry.operation).doc;
+    }
+    const kept = new Set(doc.runs.map((r) => r.id));
+    const { confirmed } = state;
+    // Set first, so a change made while replaceAll runs is queued on the state it writes
+    state = next;
+    notify();
+    try {
+      await deps.replaceAll(doc, new Map([...tracks].filter(([id]) => kept.has(id))), () => state);
+    } catch (e) {
+      // The training store still holds the earlier document
+      if (state !== undefined) commit({ ...state, confirmed });
+      throw e;
+    }
+    // A change made after replaceAll's commit is lost on the restart, as with a restore. The
+    // restarted app syncs again
+    return false;
+  }
+
+  async function handle(entry: QueueEntry, answer: SendAnswer): Promise<boolean> {
+    if (state === undefined) return false;
+    if (answer.status === 'offline') {
+      setOffline(true);
+      return false;
+    }
+    setOffline(false);
+    let step: Step;
+    try {
+      step = onAnswer(state, entry, answer, deps.now());
+    } catch (e) {
+      // The server applied a change the phone's engine refuses: a newer engine
+      if (!isRefusal(e)) throw e;
+      holdUpdateApp(e.name);
+      return false;
+    }
+    commit(step.state);
+    if (step.refused !== undefined) {
+      refused = [...refused, step.refused];
+      notify();
+      await show();
+    }
+    switch (step.effect) {
+      case 'none':
+        return true;
+      case 'disconnect':
+        await disconnected();
+        return false;
+      case 'download':
+        return download();
+      case 'catchUp': {
+        const caught = await catchUp(answer.status === 'applied' ? answer.version : undefined);
+        if (caught === false || state === undefined) return false;
+        // Either way: the plans differ at the answer's version
+        const differ =
+          answer.status === 'applied' &&
+          caught.print !== undefined &&
+          caught.print !== answer.fingerprint;
+        return differ ? download() : true;
+      }
+    }
+  }
+
+  async function pass(): Promise<void> {
+    if (catchUpWanted) {
+      catchUpWanted = false;
+      if (state === undefined || choosing !== undefined || !(await catchUp())) return;
+    }
+    for (;;) {
+      if (state === undefined || choosing !== undefined) return;
+      const entry = nextToSend(state);
+      if (entry === undefined) return;
+      const answer = await client.send(entry, state.connection.generation);
+      if (!(await handle(entry, answer))) return;
+    }
+  }
+
+  function run(withCatchUp: boolean): Promise<void> {
+    if (retired !== undefined || stopped) return Promise.resolve();
+    if (withCatchUp) catchUpWanted = true;
+    if (running !== undefined) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      try {
+        do {
+          again = false;
+          await pass();
+        } while (again);
+      } catch (e) {
+        stopped = true;
+        notify();
+        deps.onError(e);
+        throw e;
+      } finally {
+        running = undefined;
+      }
+    })();
+    return running;
+  }
+
+  function status(): SyncStatus {
+    if (state === undefined) return { kind: 'disconnected', address };
+    if (choosing !== undefined) return { kind: 'choose', ...choosing };
+    if (stopped) return { kind: 'stopped' };
+    const { hold, queue } = state;
+    switch (hold?.kind) {
+      case 'recheck': {
+        const at = queue.findIndex((e) => e.id === hold.id);
+        const entry = queue[at];
+        if (entry === undefined) throw new Error('The change waiting for a recheck is not queued');
+        return {
+          kind: 'recheck',
+          label: operationLabel(entry.operation),
+          behind: queue.length - at - 1,
+        };
+      }
+      case 'updateServer':
+        return { kind: 'updateServer', count: queue.length };
+      case 'updateApp':
+        return { kind: 'updateApp' };
+      case 'tooLarge':
+        return { kind: 'tooLarge' };
+      case 'broken':
+        return { kind: 'broken', reason: hold.reason };
+      case undefined:
+        if (offline || queue.length > 0) return { kind: 'waiting', count: queue.length, offline };
+        return { kind: 'upToDate', ...(state.syncedAt !== undefined && { at: state.syncedAt }) };
+    }
+  }
+
+  return {
+    status,
+    connection: () => state?.connection,
+    waiting: () => state?.queue.length ?? 0,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    changed(op, seen = store.doc()) {
+      if (state === undefined) return;
+      if (retired !== undefined) {
+        retired.list.push({ op, before: retired.shown, after: seen });
+        retired.shown = seen;
+        return;
+      }
+      commit(enqueue(state, op, seen, deps.newId()));
+      // An error is reported through onError
+      run(false).catch(() => undefined);
+    },
+    syncNow() {
+      stopped = false;
+      // Opening the app or Try again retries what a newer server or app would accept
+      const kind = state?.hold?.kind;
+      if (state !== undefined && (kind === 'updateServer' || kind === 'updateApp')) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { hold, ...rest } = state;
+        commit(rest);
+      }
+      return run(true);
+    },
+    recheck() {
+      const hold = state?.hold;
+      if (hold?.kind !== 'recheck') return undefined;
+      const entry = state?.queue.find((e) => e.id === hold.id);
+      return entry && state && { entry, before: state.confirmed.doc, after: hold.document };
+    },
+    async applyRecheck() {
+      if (state === undefined) return;
+      commit(resolveRecheck(state, 'apply', deps.newId()));
+      await run(false);
+    },
+    async dropRecheck() {
+      if (state === undefined) return;
+      commit(resolveRecheck(state, 'drop', deps.newId()));
+      await show();
+      await run(false);
+    },
+    refusals: () => refused,
+    dismissRefusals() {
+      refused = [];
+      notify();
+    },
+    disconnect: disconnected,
+    retire() {
+      retired ??= { list: [], shown: store.doc() };
+    },
+    retired: () => retired?.list,
+  };
+}

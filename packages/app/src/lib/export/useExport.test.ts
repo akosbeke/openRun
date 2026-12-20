@@ -8,7 +8,7 @@ import { PLAN_KEY } from '../planStore';
 import { UNIT_KEY } from '../unit';
 import { saveFile } from './saveFile';
 import type { ExportFile } from './saveFile';
-import { resetExport, useExport } from './useExport';
+import { exportEverything, resetExport, useExport } from './useExport';
 
 vi.mock('./saveFile', () => ({ saveFile: vi.fn() }));
 
@@ -159,5 +159,27 @@ describe('useExport', () => {
     await act(() => result.current.run('json'));
     expect(write).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('exporting everything for a flow resolves with its note', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await act(() => exportEverything('1.0.0'))).toBeUndefined();
+    localStorage.setItem(PLAN_KEY, '{broken');
+    expect(await act(() => exportEverything('1.0.0'))).toBe('gaps');
+    save.mockRejectedValueOnce(new Error('disk full'));
+    expect(await act(() => exportEverything('1.0.0'))).toBe('failed');
+  });
+
+  it('exporting everything for a flow refuses while another export runs', async () => {
+    const { closed, open } = gate();
+    save.mockImplementationOnce(() => closed);
+    const { result } = renderHook(() => useExport('1.0.0'));
+    let first: Promise<void> | undefined;
+    act(() => {
+      first = result.current.run('json');
+    });
+    await expect(exportEverything('1.0.0')).rejects.toThrow();
+    open();
+    await act(() => first ?? Promise.resolve());
   });
 });

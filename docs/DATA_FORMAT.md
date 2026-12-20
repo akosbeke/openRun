@@ -238,7 +238,8 @@ past plan, and none when they concern the current or next plan.
 These belong to one device or are working state, so they are left out: the unfinished plan setup
 (draft), the schedule of workouts on the Apple Watch and the record of what was sent, whether the
 Watch connection is on, the progress of importing and backfilling runs from Health, and which planned
-runs are set to the treadmill.
+runs are set to the treadmill. The state of syncing with an openRun server (its connection, the last
+confirmed copy and the changes waiting to be sent) is also left out: the server holds the data.
 
 Also left out:
 

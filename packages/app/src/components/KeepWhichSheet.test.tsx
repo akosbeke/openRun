@@ -1,0 +1,113 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConnectResult } from '../lib/sync/connect';
+import { KeepWhichSheet } from './KeepWhichSheet';
+
+const phone = { plan: '10K plan', race: '2027-04-11' as const, runs: 12, training: true };
+const server = {
+  plan: 'Half marathon',
+  race: '2027-05-02' as const,
+  runs: 1,
+  training: true,
+  updatedAt: '2026-12-16T09:00:00Z',
+};
+
+function show(over: Partial<Parameters<typeof KeepWhichSheet>[0]> = {}) {
+  const fns = {
+    choose: vi.fn<(keep: 'phone' | 'server') => Promise<ConnectResult>>(() =>
+      Promise.resolve({ kind: 'cancelled' }),
+    ),
+    onConnected: vi.fn(),
+    onCancel: vi.fn(() => Promise.resolve()),
+  };
+  render(
+    <KeepWhichSheet
+      phone={phone}
+      server={server}
+      cancelFailed="Couldn't connect. Try again."
+      {...fns}
+      {...over}
+    />,
+  );
+  return fns;
+}
+
+const choice = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+const cancel = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  cleanup();
+});
+
+describe('KeepWhichSheet', () => {
+  it('names both sides with their plan, race date and runs', () => {
+    show();
+    screen.getByRole('heading', { name: 'Which training to keep?' });
+    screen.getByText('This phone and your server both have training. One replaces the other.');
+    expect(choice(/This phone's/).textContent?.trim()).toBe(
+      "This phone's 10K plan, Sun 11 Apr 2027 · 12 runsReplaces what's on the server.",
+    );
+    expect(choice(/The server's/).textContent?.trim()).toBe(
+      "The server's Half marathon, Sun 2 May 2027 · 1 run · changed 3 hours agoReplaces what's on this phone.",
+    );
+    screen.getByText(
+      "The one you don't keep is saved as an export file first, through the share sheet.",
+    );
+  });
+
+  it('which-to-keep calls finishChoice with the picked side', async () => {
+    const fns = show();
+    fireEvent.click(choice(/The server's/));
+    await waitFor(() => expect(fns.choose).toHaveBeenCalledWith('server'));
+    fireEvent.click(choice(/This phone's/));
+    await waitFor(() => expect(fns.choose).toHaveBeenLastCalledWith('phone'));
+  });
+
+  it('hands over the connected state', async () => {
+    const state = {} as never;
+    const fns = show({
+      choose: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'connected', state })),
+    });
+    fireEvent.click(choice(/This phone's/));
+    await waitFor(() => expect(fns.onConnected).toHaveBeenCalledWith(state));
+  });
+
+  it('shows why it failed', async () => {
+    show({
+      choose: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'failed', message: 'It broke.' })),
+    });
+    fireEvent.click(choice(/This phone's/));
+    await screen.findByText('It broke.');
+  });
+
+  it('Cancel is off while a choice runs', async () => {
+    let finish: (r: ConnectResult) => void = () => undefined;
+    const fns = show({ choose: vi.fn(() => new Promise<ConnectResult>((r) => (finish = r))) });
+    fireEvent.click(choice(/This phone's/));
+    expect(choice(/This phone's/).textContent).toContain('Working…');
+    expect(cancel().disabled).toBe(true);
+    expect(choice(/The server's/).disabled).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(fns.onCancel).not.toHaveBeenCalled();
+    finish({ kind: 'cancelled' });
+    await waitFor(() => expect(cancel().disabled).toBe(false));
+    fireEvent.click(cancel());
+    expect(fns.onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('a failed Cancel says why', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    show({
+      cancelFailed: "Couldn't disconnect. Try again.",
+      onCancel: vi.fn(() => Promise.reject(new Error('keychain'))),
+    });
+    fireEvent.click(cancel());
+    await screen.findByText("Couldn't disconnect. Try again.");
+  });
+});

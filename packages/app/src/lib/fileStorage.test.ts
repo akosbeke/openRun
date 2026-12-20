@@ -77,6 +77,14 @@ describe('file storage', () => {
     await vi.waitFor(() => expect(files.has('k.json')).toBe(false));
   });
 
+  it('lists the keys of the stored values, changes included', async () => {
+    const { backend } = fakeBackend({ 'a.json': '1', 'b.json': '2', 'openrun.restore.marker': '' });
+    const storage = await createFileStorage(backend);
+    storage.setItem('c', '3');
+    storage.removeItem('a');
+    expect(storage.keys().sort()).toEqual(['b', 'c']);
+  });
+
   it('reads and saves nothing when opened empty', async () => {
     const { files, backend } = fakeBackend({ 'openrun.plan.json': 'old' });
     const list = vi.spyOn(backend, 'list');

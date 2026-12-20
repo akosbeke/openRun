@@ -36,6 +36,9 @@ vi.mock('./device', () => ({
   }),
 }));
 
+const keychain = vi.hoisted(() => ({ deleteKey: vi.fn() }));
+vi.mock('../sync/serverConnect', () => ({ ServerConnect: keychain }));
+
 // Fresh modules: a delete that worked holds the storage until the restart
 async function launch() {
   vi.resetModules();
@@ -59,6 +62,7 @@ beforeEach(() => {
   device.mark.mockReset().mockResolvedValue(undefined);
   device.unmark.mockReset().mockResolvedValue(undefined);
   fs.writeFile.mockReset().mockResolvedValue(undefined);
+  keychain.deleteKey.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal('localStorage', new Storage());
   vi.stubGlobal('sessionStorage', new Storage());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -67,6 +71,18 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('runWipe in a browser', () => {
+  it('removes the sync state with the other openrun keys and leaves the key alone', async () => {
+    const { runWipe } = await launch();
+    localStorage.setItem('openrun.sync', '{}');
+    localStorage.setItem('other', 'x');
+    expect(await runWipe()).toBe('deleted');
+    expect(localStorage.getItem('openrun.sync')).toBeNull();
+    expect(localStorage.getItem('other')).toBe('x');
+    expect(keychain.deleteKey).not.toHaveBeenCalled();
+  });
 });
 
 describe('runWipe on iOS', () => {
@@ -88,6 +104,23 @@ describe('runWipe on iOS', () => {
     expect(device.mark).toHaveBeenCalledTimes(1);
     expect(writeStorage.setItem('openrun.unit', 'km')).toBe(false);
     await expect(trackStore().write('a', '[]')).rejects.toThrow('on hold');
+  });
+
+  it('delete removes the device key before it marks', async () => {
+    const { runWipe } = await launch();
+    device.mark.mockImplementation(async () => {
+      expect(keychain.deleteKey).toHaveBeenCalledTimes(1);
+    });
+    expect(await runWipe()).toBe('deleted');
+    expect(device.mark).toHaveBeenCalledTimes(1);
+  });
+
+  it('still deletes when the device key cannot be removed, and logs only the error name', async () => {
+    const { runWipe } = await launch();
+    keychain.deleteKey.mockRejectedValue(new TypeError('secret-key-value'));
+    expect(await runWipe()).toBe('deleted');
+    expect(device.mark).toHaveBeenCalledTimes(1);
+    expect(logged()).toEqual([['Could not delete the data (key): TypeError']]);
   });
 
   it('still marks when the files cannot be flushed', async () => {

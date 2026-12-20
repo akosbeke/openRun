@@ -40,7 +40,7 @@ product and its own look. No points, no shop, no marketing.
 | Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
 | HR zones | Age-based default, editable, or set from lactate-threshold HR | |
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
-| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export, restore and delete | Only what's needed |
+| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
 | Calendar feed | ICS subscription for your calendar | |
 

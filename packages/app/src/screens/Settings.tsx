@@ -3,6 +3,8 @@ import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine
 import type { Theme } from '@openrun/capacitor-watch';
 import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
+import { ServerGroup } from '../components/ServerGroup';
+import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
 import { UnitControl } from '../components/UnitControl';
 import { UnitSheet } from '../components/UnitSheet';
@@ -134,6 +136,7 @@ export type SettingsProps = {
   theme: Theme;
   onTheme(theme: Theme): void;
   version: string;
+  server: ServerSync;
 };
 
 export function Settings({
@@ -154,6 +157,7 @@ export function Settings({
   theme,
   onTheme,
   version,
+  server,
 }: SettingsProps) {
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
@@ -214,13 +218,14 @@ export function Settings({
           )}
         </Group>
       )}
+      {native && <ServerGroup server={server} />}
       <Group label="Appearance">
         <Row
           title="Theme"
           end={<Segmented label="Theme" options={THEMES} value={theme} onChange={onTheme} />}
         />
       </Group>
-      <ExportRows version={version} />
+      <ExportRows version={version} serverAddress={server.sync?.connection()?.address} />
       <Group label="About">
         <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />
       </Group>

@@ -316,6 +316,16 @@ or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
   is gone, and Close is left.
 - An applied change goes to **Plan → History**, with undo. Undo keeps the runs done since the
   change and gives back the days after them.
+- **Re-check,** for a change made on the phone that the server worked out differently: the title is
+  the change, a line says "Your plan changed on another device since you made this. This is what it
+  does now.", and the preview shows the change on the server's plan. Apply makes it; "Drop it" replaces
+  Cancel and discards it. A line says how many later changes wait until you choose (dropping keeps
+  them). A started plan gets a sheet with Apply and "Drop it" ("This starts {plan} in place of the plan on
+  your server."); a change the phone can't work out on the server's plan gets a sheet with only "Drop
+  it" ("This change can't be shown on your server's plan."). When the change no longer changes
+  anything, the preview says "It no longer changes anything, so dropping it loses nothing." Both are locked while the call runs. A change the
+  server refuses shows once as a notice at the top of every page: "“Change” couldn't be made on your
+  server's plan: …".
 - **Not built yet:** "Edit" for manual tweaks.
 
 MCP tools will return the same preview as structured data, so Claude can show it before you agree.
@@ -409,7 +419,11 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   one. Another day that was opened stays.
 - **Other days** are reached through the week strip. Further away, Plan's rows open them: a session
   opens its workout, a rest day opens Today on that date.
-- **Notices:** failed import, pace suggestion, skipped run, missed runs, next goal, race result.
+- **Notices:** failed import, re-check card, pace suggestion, skipped run, missed runs, next goal, race
+  result.
+- **Re-check card,** while connected to a server: "Check a change again", "“Change” works out
+  differently now." and how many changes wait behind it, with a button that opens the re-check preview
+  (see Change preview). It shows for the change held first.
 - **The day's panel** opens the workout:
   - **Run:** the effort name, "Tempo" and "8 km", the purpose in a sentence, the shape, then time and
     the pace of the part that gives the day its effort: an easy run with strides shows its easy pace.
@@ -648,17 +662,36 @@ A page that opens from Today and Activity. Each group is a label above a panel o
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+- **Your server,** on iPhone only, after "Watch and Health". Not connected: "Connect a server"
+  ("Optional. Without one, everything stays on this phone."), which opens a sheet for the server's
+  address and then the server's own sign-in page. Connected: the host with "Signed in as …", a status
+  row, and "Disconnect".
+  - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
+    (`--good`) when up to date, amber (`--warn`) for every waiting or blocked state, and grey when
+    disconnected. It repeats the words and is never the only signal, so it is hidden from VoiceOver.
+    States: Up to date ("Synced 5 min ago", Sync now), "N changes waiting" (Sync now; offline "Can't
+    reach the server", Try again), a change to check again on Today, "Update your openRun server",
+    "Update openRun", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
+    removed on the server, Connect) and "Which training to keep?" (Choose).
+  - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
+    what it replaces. The one you don't keep is saved as an export file first. It opens after a
+    sign-in when both sides have training, and while connected when the server's training was replaced
+    on another device. Cancel leaves the phone disconnected.
+  - **Disconnect from {host}?** Training stays on the phone, changes stay there from now on, the server
+    keeps its copy. It counts changes that haven't reached the server.
 - **Appearance:** the theme, as System, Light or Dark.
 - **Your data:** Export everything (JSON) and Export runs (CSV) through the share sheet, Restore from
   a file with a preview, and Delete my data. Its sheet lists what is deleted and what isn't, and
   offers the export first. While one runs, the others are off. A note says what the files hold, and a
   message how it ended.
+  - **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
+    as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
 - **About:** source code and licence, with the version under it.
 - **Not built yet:**
   - How far ahead to schedule workouts.
   - Workout defaults: pace targets on easy runs, open warm-up, track mode.
   - Reminders and their time, and a switch for haptics.
-  - Connections: your server, openGym, AI.
+  - Connections: openGym, AI.
 
 **When the Watch is asked for:** a sheet explains it before iOS asks. When the Watch permission is
 refused, it asks only to read back runs, and says where to allow workouts on the Watch.

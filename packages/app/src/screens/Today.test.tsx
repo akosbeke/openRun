@@ -151,6 +151,21 @@ describe('Today', () => {
     expect(day().getAttribute('aria-label')).toMatch(/, done$/);
   });
 
+  it('Today shows the card only while a change waits for re-check', () => {
+    const card = () => screen.queryByRole('region', { name: 'Check a change again' });
+    const { rerender } = render(view(RUN_DAY));
+    expect(card()).toBeNull();
+    const onOpen = vi.fn();
+    rerender(view(RUN_DAY, { recheck: { label: 'Move it', behind: 1, onOpen } }));
+    expect(card()).toBeTruthy();
+    // Above the day
+    expect(isAfter(dayPanel(), card() as Node)).toBe(true);
+    fireEvent.click(within(card() as HTMLElement).getByRole('button'));
+    expect(onOpen).toHaveBeenCalledOnce();
+    rerender(view(RUN_DAY));
+    expect(card()).toBeNull();
+  });
+
   it('says when the date is outside the plan and jumps to its start', () => {
     const { go } = show('2026-11-01');
     expect(screen.getByText('Outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).')).toBeTruthy();

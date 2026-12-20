@@ -12,7 +12,7 @@ import {
   type OperationBody,
   type TrainingDocument,
 } from '@openrun/training';
-import { MAX_BODY_BYTES } from './http.js';
+import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
 import { SERVER_VERSION } from './sync.js';
@@ -171,7 +171,7 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.1.0', engine: ENGINE_VERSION, minimumClient: '0.1.0' },
+      body: { server: '0.1.0', engine: ENGINE_VERSION, minimumClient: '0.1.0', account: 'Ada' },
     });
 
     const upload = uploadDoc();
@@ -437,6 +437,20 @@ describe('the server version', () => {
   });
 });
 
+describe('the status', () => {
+  it('names the account and when its training changed', async () => {
+    const empty = (await call('GET', '/api/status', ada)).body;
+    expect(empty.account).toBe('Ada');
+    expect(empty).not.toHaveProperty('updatedAt');
+
+    server.clock.set(new Date('2026-12-10T09:30:00Z'));
+    await call('POST', '/api/document', ada, uploadDoc());
+    const status = (await call('GET', '/api/status', ada)).body;
+    expect(status.account).toBe('Ada');
+    expect(status.updatedAt).toBe('2026-12-10T09:30:00.000Z');
+  });
+});
+
 describe('a retry', () => {
   it('gets the first answer for the same operation, and idReused for another', async () => {
     const first = await send(ada, { id: 'same', base: 0, operation: setHr(190) });
@@ -697,8 +711,8 @@ describe('every sync route', () => {
     ).toBe(200);
   });
 
-  it('answers a body over 8 MB with 413', async () => {
-    const res = await call('POST', '/api/operations', ada, 'x'.repeat(MAX_BODY_BYTES + 1));
+  it('answers a body to another route over 8 MB with 413', async () => {
+    const res = await call('DELETE', '/api/document', ada, 'x'.repeat(MAX_BODY_BYTES + 1));
     expect(res).toEqual({ status: 413, body: { status: 'tooLarge' } });
   });
 
@@ -813,6 +827,90 @@ describe('a large import', () => {
     expect(body.length).toBeLessThan(MAX_BODY_BYTES);
     const res = await call('POST', '/api/operations', ada, body);
     expect(res.status).toBe(200);
+  });
+});
+
+describe('an operation over 8 MB', () => {
+  // A track holds at most 20000 points, so the body grows with the number of runs
+  const padded = (runs: number) => {
+    const records = Array.from({ length: runs }, (_, i) => runRecord(`r${i}`, 20_000));
+    const op = make({ op: 'recordRuns', args: { records } });
+    return JSON.stringify({ id: `big-${runs}`, base: 0, operation: op });
+  };
+
+  it('is accepted under 64 MB', { timeout: 60_000 }, async () => {
+    const body = padded(16);
+    expect(body.length).toBeGreaterThan(MAX_BODY_BYTES);
+    expect(body.length).toBeLessThan(MAX_UPLOAD_BYTES);
+    expect((await call('POST', '/api/operations', ada, body)).status).toBe(200);
+  });
+
+  it('answers 413 tooLarge over 64 MB', { timeout: 60_000 }, async () => {
+    const res = await call('POST', '/api/operations', ada, 'x'.repeat(MAX_UPLOAD_BYTES + 1));
+    expect(res).toEqual({ status: 413, body: { status: 'tooLarge' } });
+  });
+});
+
+describe('CORS for the app', () => {
+  const APP = 'capacitor://localhost';
+
+  it('allows an api preflight from the app origin', async () => {
+    const res = await fetch(`${server.url}/api/operations`, {
+      method: 'OPTIONS',
+      headers: { Origin: APP, 'Access-Control-Request-Method': 'POST' },
+    });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe(APP);
+    expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, DELETE');
+    expect(res.headers.get('access-control-allow-headers')).toBe(
+      'Authorization, Content-Type, OpenRun-Client-Version',
+    );
+    expect(res.headers.get('access-control-max-age')).toBe('600');
+    expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+  });
+
+  it('carries the app origin on an api answer, an error too', async () => {
+    for (const key of [ada, undefined]) {
+      const res = await fetch(`${server.url}/api/status`, {
+        headers: {
+          Origin: APP,
+          'OpenRun-Client-Version': '0.1.0',
+          ...(key && { Authorization: `Bearer ${key}` }),
+        },
+      });
+      expect(res.status).toBe(key ? 200 : 401);
+      expect(res.headers.get('access-control-allow-origin')).toBe(APP);
+      expect(res.headers.get('vary')).toBe('Origin');
+      expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+    }
+  });
+
+  it('gives another origin no CORS headers', async () => {
+    for (const method of ['GET', 'OPTIONS']) {
+      const res = await fetch(`${server.url}/api/status`, {
+        method,
+        headers: { Origin: 'https://example.com' },
+      });
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      expect(res.headers.get('access-control-allow-methods')).toBeNull();
+    }
+  });
+
+  it('carries the app origin on the health check, for the connect probe', async () => {
+    const res = await fetch(`${server.url}/health`, { headers: { Origin: APP } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe(APP);
+    const other = await fetch(`${server.url}/health`, {
+      headers: { Origin: 'https://example.com' },
+    });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('gives the server pages no CORS headers', async () => {
+    for (const path of ['/style.css', '/signin']) {
+      const res = await fetch(server.url + path, { headers: { Origin: APP } });
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    }
   });
 });
 

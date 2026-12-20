@@ -12,7 +12,7 @@ import { registerInvite } from './pages/invite.js';
 import { registerSetup } from './pages/setup.js';
 import { registerSignIn } from './pages/signin.js';
 import { PasswordHasher } from './passwords.js';
-import { registerSync } from './sync.js';
+import { SERVER_VERSION, registerSync } from './sync.js';
 
 export type Clock = () => Date;
 
@@ -27,7 +27,7 @@ export interface AppDeps {
 
 export function createApp(deps: AppDeps): Server {
   const router = new Router();
-  router.get('/health', () => json(200, { status: 'ok' }));
+  router.get('/health', () => json(200, { status: 'ok', app: 'openrun', server: SERVER_VERSION }));
   router.get('/style.css', () => ({
     status: 200,
     contentType: 'text/css; charset=utf-8',

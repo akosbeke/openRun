@@ -5,6 +5,7 @@ import { FIXTURES } from './planSource';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import {
   addDays,
+  ago,
   changeMondays,
   defaultDate,
   findSession,
@@ -205,5 +206,21 @@ describe('changeMondays', () => {
     expect(changeMondays(benchmark, '2026-12-14', ['2026-12-15-run-1'])[0]).toBe('2026-12-21');
     expect(changeMondays(benchmark, '2026-12-14', ['2026-12-21-run-1'])[0]).toBe('2026-12-28');
     expect(changeMondays(benchmark, '2026-12-14', ['2026-12-12-run-1'])[0]).toBe('2026-12-14');
+  });
+});
+
+describe('ago', () => {
+  const now = new Date('2026-12-16T12:00:00Z');
+  it.each([
+    ['2026-12-16T11:59:30Z', 'just now'],
+    ['2026-12-16T11:59:00Z', '1 minute ago'],
+    ['2026-12-16T11:58:00Z', '2 minutes ago'],
+    ['2026-12-16T11:00:00Z', '1 hour ago'],
+    ['2026-12-16T07:00:00Z', '5 hours ago'],
+    ['2026-12-15T12:00:00Z', '1 day ago'],
+    ['2026-12-01T12:00:00Z', '15 days ago'],
+    ['2026-12-16T12:05:00Z', 'just now'],
+  ])('%s is %s', (at, text) => {
+    expect(ago(at, now)).toBe(text);
   });
 });

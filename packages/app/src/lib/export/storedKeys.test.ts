@@ -36,6 +36,7 @@ const LEFT_OUT = [
   'openrun.backfill',
   'openrun.import',
   'openrun.import.failed',
+  'openrun.sync',
   'openrun.restore.',
 ];
 

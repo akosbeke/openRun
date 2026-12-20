@@ -391,6 +391,23 @@ label.row-title {
   stroke-width: 2;
 }
 
+/* The state of the sync to a server; its row says it in words too */
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+
+.status-dot[data-tone='good'] {
+  background: var(--good);
+}
+
+.status-dot[data-tone='warn'] {
+  background: var(--warn);
+}
+
 .row-check {
   color: var(--effort-2);
 }

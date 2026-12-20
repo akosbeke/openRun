@@ -7,6 +7,7 @@ const TITLE = 'Delete my data';
 
 export const DeleteSheet: FC<{
   native: boolean;
+  host: string | undefined; // the server this phone is connected to
   canExport: boolean;
   exporting: boolean;
   exportNote: string | undefined;
@@ -17,6 +18,7 @@ export const DeleteSheet: FC<{
   onCancel: () => void;
 }> = ({
   native,
+  host,
   canExport,
   exporting,
   exportNote,
@@ -59,6 +61,9 @@ export const DeleteSheet: FC<{
           ]}
         />
       </dl>
+      {host !== undefined && (
+        <p className="setup-hint">This also disconnects from {host}. The server keeps its copy.</p>
+      )}
       <p className="setup-hint">This can&apos;t be undone.</p>
       <div role="status">
         {failed && (
