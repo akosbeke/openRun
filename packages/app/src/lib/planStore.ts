@@ -1,17 +1,16 @@
+import { isOpenEndedBase } from '@openrun/engine';
+import type { Plan, PlanRequest } from '@openrun/engine';
 import {
-  InvalidRequestError,
-  MAX_REPEAT,
-  PlanInvariantError,
-  checkChain,
-  checkPlan,
-  isInstant,
-  isOpenEndedBase,
-  readableLog,
-  withConditions,
-  validateRequest,
-} from '@openrun/engine';
-import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
-import { MAX_HISTORY, newChainState } from '@openrun/training';
+  isPlan,
+  isRaceResult,
+  isRecord,
+  newChainState,
+  readChecked,
+  readHistory,
+  readLined,
+  readNext,
+  describeError,
+} from '@openrun/training';
 import type {
   ChainState,
   HistoryEntry,
@@ -49,63 +48,6 @@ export type LoadedPlan =
   | { status: 'invalid'; message: string; request?: PlanRequest }
   | ({ status: 'ok'; linedDropped?: string } & ChainState);
 
-export const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-const isBlock = (v: unknown) =>
-  isRecord(v) &&
-  Number.isInteger(v.repeat) &&
-  (v.repeat as number) >= 1 &&
-  (v.repeat as number) <= MAX_REPEAT;
-
-const isSession = (v: unknown) =>
-  isRecord(v) &&
-  typeof v.id === 'string' &&
-  typeof v.date === 'string' &&
-  typeof v.kind === 'string' &&
-  (v.blocks === undefined || (Array.isArray(v.blocks) && v.blocks.every(isBlock)));
-
-// Deep enough that the engine checks can walk it; the checks judge the rest
-export const isPlan = (v: unknown): v is Plan =>
-  isRecord(v) &&
-  isRecord(v.request) &&
-  Array.isArray(v.weeks) &&
-  v.weeks.every((w) => isRecord(w) && Array.isArray(w.sessions) && w.sessions.every(isSession)) &&
-  isRecord(v.profile) &&
-  Array.isArray(v.phases) &&
-  v.phases.every(isRecord) &&
-  Array.isArray(v.warnings);
-
-export const isRaceResult = (v: unknown): v is RaceResult =>
-  isRecord(v) &&
-  typeof v.distanceM === 'number' &&
-  typeof v.timeS === 'number' &&
-  typeof v.date === 'string';
-
-const isEntry = (v: unknown): v is HistoryEntry =>
-  isRecord(v) &&
-  typeof v.id === 'string' &&
-  typeof v.label === 'string' &&
-  typeof v.appliedAt === 'string' &&
-  isInstant(v.appliedAt) &&
-  isPlan(v.before);
-
-// What an error names, without the values its message may quote from stored data or a file
-export function describeError(e: unknown): string {
-  // An unknown field is named by a key of the stored data
-  if (e instanceof InvalidRequestError) {
-    return /^(is not a known field|unknown field)/.test(e.message)
-      ? 'unknown field'
-      : `invalid ${e.field}`;
-  }
-  if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
-  if (e instanceof SyntaxError) return 'not valid JSON';
-  return 'malformed';
-}
-
-// The engine checks walk the plan, so a part of the wrong shape surfaces as one of these
-const isWalkError = (e: unknown) => e instanceof TypeError || e instanceof RangeError;
-
 // message is shown to the runner; where is logged
 function invalid(message: string, request?: PlanRequest, where = message): LoadedPlan {
   console.warn(`Ignoring the saved plan: ${where}`);
@@ -114,150 +56,36 @@ function invalid(message: string, request?: PlanRequest, where = message): Loade
     : { status: 'invalid', message, request };
 }
 
-const isEffort = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5;
-
-// The engine checks take efforts as they are, and the screens put them in their styles
-function hasEfforts(plan: Plan): boolean {
-  return plan.weeks
-    .flatMap((w) => w.sessions)
-    .every((s) => {
-      if (s.kind === 'strength') return true;
-      // A planned activity's effort is optional
-      if (s.kind === 'activity' && s.effort === undefined) return true;
-      if (!isEffort(s.effort)) return false;
-      if (s.kind !== 'run') return true;
-      const steps = [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown];
-      return steps.every((step) => step === undefined || isEffort(step.target.effort));
-    });
-}
-
-type Checked = { ok: true } | { ok: false; message: string; where: string; request?: PlanRequest };
-
-// The checks read the request, so it must be valid before they run
-function checked(plan: Plan): Checked {
-  let request: PlanRequest;
-  try {
-    request = validateRequest(plan.request);
-  } catch (e) {
-    if (e instanceof InvalidRequestError) {
-      return { ok: false, message: `request: ${e.message}`, where: describeError(e) };
-    }
-    throw e;
-  }
-  try {
-    checkPlan(plan);
-  } catch (e) {
-    if (e instanceof PlanInvariantError || e instanceof InvalidRequestError) {
-      return { ok: false, message: e.message, where: describeError(e), request };
-    }
-    throw e;
-  }
-  if (!hasEfforts(plan)) {
-    const message = 'an effort is not a whole number from 1 to 5';
-    return { ok: false, message, where: message, request };
-  }
-  // The request the follower is built from
-  if (plan.nextPlan !== undefined) {
-    try {
-      validateRequest(plan.nextPlan);
-    } catch (e) {
-      if (!(e instanceof InvalidRequestError)) throw e;
-      const where = `next request: ${describeError(e)}`;
-      return { ok: false, message: `next request: ${e.message}`, where, request };
-    }
-  }
-  return { ok: true };
-}
-
-// Plans from outside are walked by the checks; one of the wrong shape counts as invalid
-export function readChecked(
-  plan: Plan,
-): { ok: true; plan: Plan; dropped: number } | Extract<Checked, { ok: false }> {
-  try {
-    const read = readableLog(plan);
-    // A dropped entry unlogs its run, which goes back to the paces of the records of its day
-    const readPlan = withConditions(read.plan);
-    const result = checked(readPlan);
-    return result.ok ? { ok: true, plan: readPlan, dropped: read.dropped } : result;
-  } catch (e) {
-    if (!isWalkError(e)) throw e;
-    return { ok: false, message: 'malformed plan', where: 'malformed plan' };
-  }
-}
-
 // An unreadable log entry costs only itself, not the plan that holds it
 function warnLogDropped(dropped: number): void {
   if (dropped > 0) console.warn(`Dropped ${dropped} unreadable log entries`);
 }
 
-// Undo installs an entry's plan, so it must pass the same checks as the current plan. Newest
-// first, at most MAX_HISTORY; logDropped: the log entries lost from the entries kept
-export function readHistory(entries: readonly unknown[]): {
-  kept: HistoryEntry[];
-  logDropped: number;
-  unusable: number;
-} {
-  const usable = entries.flatMap((e): { entry: HistoryEntry; dropped: number }[] => {
-    if (!isEntry(e)) return [];
-    const read = readChecked(e.before);
-    if (!read.ok) return [];
-    const entry = { id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan };
-    return [{ entry, dropped: read.dropped }];
-  });
-  const kept = usable.slice(0, MAX_HISTORY);
-  return {
-    kept: kept.map((u) => u.entry),
-    logDropped: kept.reduce((sum, u) => sum + u.dropped, 0),
-    unusable: entries.length - usable.length,
-  };
+export function warnHistoryDropped(read: { logDropped: number; unusable: number }): void {
+  warnLogDropped(read.logDropped);
+  if (read.unusable > 0) console.warn(`Dropped ${read.unusable} unreadable history entries`);
 }
 
-export function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
-  const { kept, logDropped, unusable } = readHistory(entries);
-  warnLogDropped(logDropped);
-  if (unusable > 0) console.warn(`Dropped ${unusable} unreadable history entries`);
-  return kept;
+function usableHistory(entries: readonly unknown[]): HistoryEntry[] {
+  const read = readHistory(entries);
+  warnHistoryDropped(read);
+  return read.kept;
 }
 
 // A follower that cannot follow the current plan is dropped; it is rebuilt later
-function readNext(next: unknown, current: Plan): ChainState['next'] {
-  if (next === undefined) return undefined;
-  if (
-    !isRecord(next) ||
-    typeof next.lined !== 'boolean' ||
-    typeof next.id !== 'string' ||
-    !isPlan(next.plan)
-  ) {
-    console.warn('Dropping the saved next plan: not a plan');
-    return undefined;
-  }
-  const read = readChecked(next.plan);
-  if (!read.ok) {
-    console.warn(`Dropping the saved next plan: ${read.where}`);
-    return undefined;
-  }
-  const { plan } = read;
-  warnLogDropped(read.dropped);
-  try {
-    checkChain(current, plan);
-  } catch (e) {
-    if (!(e instanceof PlanInvariantError || isWalkError(e))) throw e;
-    console.warn(`Dropping the saved next plan: ${describeError(e)}`);
-    return undefined;
-  }
-  return { plan, lined: next.lined, id: next.id };
+function loadNext(next: unknown, current: Plan): ChainState['next'] {
+  const read = readNext(next, current);
+  warnLogDropped(read.logDropped);
+  if (read.dropped !== undefined) console.warn(`Dropping the saved next plan: ${read.dropped}`);
+  return read.next;
 }
 
 // A string says why the stored request was dropped
-function readLined(lined: unknown): PlanRequest | string | undefined {
-  if (lined === undefined) return undefined;
-  try {
-    return validateRequest(lined);
-  } catch (e) {
-    if (!(e instanceof InvalidRequestError)) throw e;
-    console.warn(`Dropping the saved lined-up request: ${describeError(e)}`);
-    return invalidMessage(e);
-  }
+function loadLined(lined: unknown): PlanRequest | string | undefined {
+  const read = readLined(lined);
+  if (read === undefined || !('dropped' in read)) return read;
+  console.warn(`Dropping the saved lined-up request: ${read.dropped}`);
+  return invalidMessage(read.error);
 }
 
 function parseState(json: string): LoadedPlan {
@@ -295,10 +123,10 @@ function parseState(json: string): LoadedPlan {
   }
   const currentId = parsed.currentId as string;
   const { kind } = plan.request;
-  const read = readNext(parsed.next, plan);
+  const read = loadNext(parsed.next, plan);
   const next = read?.id === currentId ? undefined : read;
   if (read !== next) console.warn('Dropping the saved next plan: it has the current plan id');
-  const lined = readLined(parsed.lined);
+  const lined = loadLined(parsed.lined);
   const raceResult = readKept(
     'race result',
     parsed.raceResult,

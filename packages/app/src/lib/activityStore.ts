@@ -1,6 +1,6 @@
 import { InvalidRequestError, checkActivityRecord } from '@openrun/engine';
 import type { ActivityRecord } from '@openrun/engine';
-import { describeError } from './planStore';
+import { describeError } from '@openrun/training';
 import type { PlanStorage } from './planStore';
 
 export const ACTIVITIES_KEY = 'openrun.activities'; // JSON array of activity records

@@ -20,19 +20,12 @@ import {
   applyProposal,
   newChainState,
   newPlanState,
+  readChecked,
   rebuildNext,
   setRaceResult,
 } from '@openrun/training';
 import type { ArchivedPlan, ChainState, PlanState } from '@openrun/training';
-import {
-  LEGACY_KEY,
-  PLAN_KEY,
-  REJECTED_KEY,
-  loadPlan,
-  newId,
-  readChecked,
-  saveChain,
-} from './planStore';
+import { LEGACY_KEY, PLAN_KEY, REJECTED_KEY, loadPlan, newId, saveChain } from './planStore';
 import { addDays, findSession } from './dates';
 import { FIXTURES } from './planSource';
 
