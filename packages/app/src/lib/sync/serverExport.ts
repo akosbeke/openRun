@@ -1,0 +1,36 @@
+import type { TrackPoint } from '@openrun/engine';
+import type { TrainingDocument } from '@openrun/training';
+import { localToday } from '../dates';
+import { collectExport } from '../export/collect';
+import { jsonChunks } from '../export/json';
+import { saveFile } from '../export/saveFile';
+import { documentKeys } from './documentKeys';
+
+// The server's training, downloaded and not stored, as an export file. Resolves when the share
+// sheet closes
+export async function exportServerTraining(
+  doc: TrainingDocument,
+  tracks: ReadonlyMap<string, TrackPoint[]>,
+  now = new Date(),
+): Promise<void> {
+  const keys = documentKeys(doc);
+  const storage = { getItem: (key: string) => keys.get(key) ?? null, loaded: () => true };
+  const today = localToday(now);
+  const snapshot = collectExport(storage, today);
+  const reader = {
+    read: (id: string) => {
+      const track = tracks.get(id);
+      return Promise.resolve(track && JSON.stringify(track));
+    },
+  };
+  await saveFile(
+    { name: `openrun-server-${today}.json`, type: 'application/json' },
+    jsonChunks({
+      snapshot,
+      tracks: reader,
+      onMissing: () => undefined,
+      now,
+      appVersion: __APP_VERSION__,
+    }),
+  );
+}

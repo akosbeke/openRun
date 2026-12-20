@@ -1,0 +1,380 @@
+import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
+import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
+import type { TrainingDocument } from '@openrun/training';
+import { describe, expect, it, vi } from 'vitest';
+import { chainOf } from '../export/collect';
+import type { ExportTraining } from '../export/collect';
+import exampleJson from '../export/example-export.json';
+import type { PlanStorage } from '../planStore';
+import type { Client } from './client';
+import {
+  authorizeUrl,
+  connect,
+  finishChoice,
+  firstConnectCase,
+  hasTraining,
+  pkce,
+  readCallback,
+} from './connect';
+import type { ConnectDeps } from './connect';
+import { summaryOf } from './controller';
+import type { ServerConnectPlugin } from './serverConnect';
+import { SYNC_KEY } from './state';
+import type { SyncState } from './types';
+
+const today = '2026-12-16' as IsoDate;
+const at = '2026-12-16T09:30:00.000Z';
+const later = '2026-12-16T10:00:00.000Z';
+const address = 'https://run.example.com';
+const KEY = 'device-key-secret';
+
+const track: TrackPoint[] = [
+  { t: 0, d: 0 },
+  { t: 60, d: 200 },
+];
+const recordOf = (id: string): RunRecord => ({
+  id,
+  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  start: '2026-12-15T09:00:00.000Z',
+  end: '2026-12-15T09:25:00.000Z',
+  date: '2026-12-15' as IsoDate,
+  location: 'outdoor',
+  distanceM: 5000,
+  movingS: 1500,
+  elapsedS: 1600,
+  track,
+});
+const withRun = (d: TrainingDocument, id: string): TrainingDocument =>
+  applyOperation(
+    d,
+    makeOperation({ op: 'recordRuns', args: { records: [recordOf(id)] } }, { today, at }, []),
+  ).doc;
+
+const chain = chainOf((exampleJson as unknown as { training: ExportTraining }).training);
+const phoneDoc = withRun({ ...emptyDocument, chain, unit: 'mi' }, 'phone-run');
+const serverDoc = withRun({ ...emptyDocument, chain }, 'server-run');
+const updatedAt = '2026-12-10T08:00:00.000Z';
+
+function memoryStorage(): PlanStorage {
+  const entries = new Map<string, string>();
+  return {
+    getItem: (k) => entries.get(k) ?? null,
+    setItem(k, v) {
+      entries.set(k, v);
+      return true;
+    },
+    removeItem: (k) => void entries.delete(k),
+  };
+}
+
+const stored = (storage: PlanStorage): SyncState | null => {
+  const text = storage.getItem(SYNC_KEY);
+  return text === null ? null : (JSON.parse(text) as SyncState);
+};
+
+type Server = { generation: string; version: number; doc: TrainingDocument };
+
+function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Promise<never> }) {
+  const calls: string[] = [];
+  const server = o.server;
+  const client = {
+    probe: vi.fn<Client['probe']>(() => Promise.resolve('openrun')),
+    token: vi.fn<Client['token']>(() => {
+      calls.push('token');
+      return Promise.resolve(KEY);
+    }),
+    status: vi.fn<Client['status']>(() =>
+      Promise.resolve({
+        account: 'Ana',
+        minimumClient: '0.1.0',
+        ...(server && { generation: server.generation, version: server.version, updatedAt }),
+      }),
+    ),
+    document: vi.fn<Client['document']>(() => {
+      calls.push('document');
+      return Promise.resolve(server ?? { status: 'empty' });
+    }),
+    track: vi.fn<Client['track']>((id) =>
+      Promise.resolve(id === 'server-run' ? [...track] : { status: 'notFound' }),
+    ),
+    upload: vi.fn<Client['upload']>(() => {
+      calls.push('upload');
+      return Promise.resolve({ generation: 'gen-new' });
+    }),
+    clear: vi.fn<Client['clear']>(() => {
+      calls.push('clear');
+      return Promise.resolve('cleared');
+    }),
+    send: vi.fn<Client['send']>(),
+    operations: vi.fn<Client['operations']>(),
+  } satisfies Client;
+  const plugin = {
+    signIn: vi.fn<ServerConnectPlugin['signIn']>(
+      o.signIn ??
+        (({ url }) => {
+          const state = new URL(url).searchParams.get('state') ?? '';
+          return Promise.resolve({ url: `openrun://connected?code=the-code&state=${state}` });
+        }),
+    ),
+    getKey: vi.fn<ServerConnectPlugin['getKey']>(() => Promise.resolve({ key: KEY })),
+    setKey: vi.fn<ServerConnectPlugin['setKey']>(() => {
+      calls.push('setKey');
+      return Promise.resolve();
+    }),
+    deleteKey: vi.fn<ServerConnectPlugin['deleteKey']>(() => Promise.resolve()),
+  };
+  const storage = memoryStorage();
+  const replaceAll = vi.fn<ConnectDeps['replaceAll']>(() => {
+    calls.push('replaceAll');
+    return Promise.resolve();
+  });
+  const deps = {
+    client: vi.fn(() => client as Client),
+    plugin,
+    store: { doc: () => o.phone ?? emptyDocument },
+    storage,
+    tracks: {
+      read: (id: string) => Promise.resolve(id === 'phone-run' ? JSON.stringify(track) : undefined),
+    },
+    now: () => later,
+    newId: () => 'state-1',
+    exportPhone: vi.fn(() => {
+      calls.push('exportPhone');
+      return Promise.resolve(true);
+    }),
+    exportServer: vi.fn<ConnectDeps['exportServer']>(() => {
+      calls.push('exportServer');
+      return Promise.resolve(true);
+    }),
+    replaceAll,
+  } satisfies ConnectDeps;
+  return { client, plugin, storage, replaceAll, deps, calls };
+}
+
+const server: Server = { generation: 'gen-1', version: 7, doc: serverDoc };
+
+describe('firstConnectCase', () => {
+  it.each([
+    [true, false, 'upload'],
+    [false, true, 'download'],
+    [true, true, 'choose'],
+    [false, false, 'nothing'],
+  ] as const)('phone %s, account %s: %s', (phone, account, expected) => {
+    expect(firstConnectCase(phone, account)).toBe(expected);
+  });
+});
+
+describe('hasTraining', () => {
+  it('counts a chain, a past plan, a run or an activity, not settings', () => {
+    expect(hasTraining({ ...emptyDocument, unit: 'mi' })).toBe(false);
+    expect(hasTraining({ ...emptyDocument, chain })).toBe(true);
+    expect(hasTraining(withRun(emptyDocument, 'r'))).toBe(true);
+  });
+});
+
+describe('signing in', () => {
+  it('the authorize address carries client, redirect, state, S256 challenge and device name', () => {
+    const url = new URL(
+      authorizeUrl(address, { state: 's-1', challenge: 'c-1', deviceName: 'iPhone' }),
+    );
+    expect(url.origin + url.pathname).toBe(`${address}/authorize`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      response_type: 'code',
+      client_id: 'openrun-app',
+      redirect_uri: 'openrun://connected',
+      state: 's-1',
+      code_challenge: 'c-1',
+      code_challenge_method: 'S256',
+      device_name: 'iPhone',
+    });
+  });
+
+  it('the challenge is the base64url SHA-256 of the verifier', async () => {
+    const { verifier, challenge } = await pkce();
+    expect(verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    const expected = btoa(String.fromCharCode(...new Uint8Array(hash)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    expect(challenge).toBe(expected);
+  });
+
+  it('a callback with another state is refused without calling the server', async () => {
+    expect(readCallback('openrun://connected?code=c&state=other', 'mine')).toBe('refused');
+    const { client, plugin, deps } = setup({
+      signIn: () =>
+        Promise.resolve({ url: 'openrun://connected?code=c&state=other' }) as Promise<never>,
+    });
+    const result = await connect(address, deps);
+    expect(result.kind).toBe('failed');
+    expect(client.token).not.toHaveBeenCalled();
+    expect(plugin.setKey).not.toHaveBeenCalled();
+  });
+
+  it('a callback without a code is refused', () => {
+    expect(readCallback('openrun://connected?state=mine', 'mine')).toBe('refused');
+    expect(readCallback('openrun://connected?code=&state=mine', 'mine')).toBe('refused');
+    expect(readCallback('openrun://connected?code=c&state=mine', 'mine')).toEqual({ code: 'c' });
+  });
+
+  it('a cancelled sign-in sheet changes nothing', async () => {
+    const { client, plugin, storage, replaceAll, deps } = setup({
+      phone: phoneDoc,
+      signIn: () => Promise.reject(Object.assign(new Error('closed'), { code: 'cancelled' })),
+    });
+    expect(await connect(address, deps)).toEqual({ kind: 'cancelled' });
+    expect(client.token).not.toHaveBeenCalled();
+    expect(plugin.setKey).not.toHaveBeenCalled();
+    expect(stored(storage)).toBeNull();
+    expect(replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('no openRun server at the address fails before the sign-in', async () => {
+    const { client, plugin, deps } = setup({});
+    client.probe.mockResolvedValue('other');
+    const result = await connect(address, deps);
+    expect(result).toEqual({
+      kind: 'failed',
+      message: 'No openRun server answered at this address. Check it and try again.',
+    });
+    expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
+  it('a refused code fails in plain words and saves no key', async () => {
+    const { client, plugin, deps } = setup({});
+    client.token.mockResolvedValue('refused');
+    const result = await connect(address, deps);
+    expect(result.kind).toBe('failed');
+    expect(JSON.stringify(result)).not.toMatch(/Error/);
+    expect(plugin.setKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('first connect', () => {
+  it('an empty account gets the phone’s training uploaded', async () => {
+    const { client, plugin, storage, replaceAll, deps, calls } = setup({ phone: phoneDoc });
+    const result = await connect(address, deps);
+    const state: SyncState = {
+      connection: { address, account: 'Ana', generation: 'gen-new' },
+      confirmed: { version: 0, doc: phoneDoc },
+      queue: [],
+      syncedAt: later,
+    };
+    expect(result).toEqual({ kind: 'connected', state });
+    expect(client.token).toHaveBeenCalledWith('the-code', expect.any(String));
+    expect(plugin.setKey).toHaveBeenCalledWith({ key: KEY });
+    expect(calls.indexOf('setKey')).toBeGreaterThan(calls.indexOf('token'));
+    expect(client.upload).toHaveBeenCalledWith(phoneDoc, new Map([['phone-run', track]]));
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(stored(storage)).toEqual(state);
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain(KEY);
+    expect(storage.getItem(SYNC_KEY)).not.toContain(KEY);
+  });
+
+  it('an account without training is cleared and gets the phone’s training', async () => {
+    const bare: Server = { generation: 'gen-1', version: 2, doc: { ...emptyDocument, unit: 'km' } };
+    const { deps, calls } = setup({ phone: phoneDoc, server: bare });
+    const result = await connect(address, deps);
+    expect(result.kind).toBe('connected');
+    expect(calls.filter((c) => c === 'clear' || c === 'upload')).toEqual(['clear', 'upload']);
+    expect(deps.exportServer).not.toHaveBeenCalled();
+  });
+
+  it('an empty phone downloads the server’s training with its tracks', async () => {
+    const { client, storage, replaceAll, deps } = setup({ server });
+    const result = await connect(address, deps);
+    const state: SyncState = {
+      connection: { address, account: 'Ana', generation: 'gen-1' },
+      confirmed: { version: 7, doc: serverDoc },
+      queue: [],
+      syncedAt: later,
+    };
+    expect(result).toEqual({ kind: 'connected', state });
+    expect(client.track).toHaveBeenCalledWith('server-run');
+    expect(replaceAll).toHaveBeenCalledTimes(1);
+    const [doc, tracks, current] = replaceAll.mock.calls[0] ?? [];
+    expect(doc).toEqual(serverDoc);
+    expect(tracks).toEqual(new Map([['server-run', track]]));
+    expect(current?.()).toEqual(state);
+    expect(client.upload).not.toHaveBeenCalled();
+    // replaceAll writes the sync state in its commit
+    expect(stored(storage)).toBeNull();
+  });
+
+  it('both have training asks which to keep with both summaries', async () => {
+    const { client, storage, replaceAll, plugin, deps } = setup({ phone: phoneDoc, server });
+    const result = await connect(address, deps);
+    expect(result).toEqual({
+      kind: 'choose',
+      phone: summaryOf(phoneDoc),
+      server: summaryOf(serverDoc, updatedAt),
+    });
+    expect(plugin.setKey).toHaveBeenCalledWith({ key: KEY });
+    expect(client.upload).not.toHaveBeenCalled();
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect(stored(storage)).toBeNull();
+  });
+
+  it('keeping the phone’s exports the server’s first, clears it, then uploads', async () => {
+    const { client, plugin, storage, deps, calls } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    const result = await finishChoice('phone', deps);
+    expect(result).toEqual({
+      kind: 'connected',
+      state: {
+        connection: { address, account: 'Ana', generation: 'gen-new' },
+        confirmed: { version: 0, doc: phoneDoc },
+        queue: [],
+        syncedAt: later,
+      },
+    });
+    expect(deps.exportServer).toHaveBeenCalledWith(serverDoc, new Map([['server-run', track]]));
+    expect(calls.slice(calls.indexOf('exportServer'))).toEqual(['exportServer', 'clear', 'upload']);
+    expect(client.upload).toHaveBeenCalledWith(phoneDoc, new Map([['phone-run', track]]));
+    expect(plugin.signIn).toHaveBeenCalledTimes(1);
+    expect(stored(storage)?.connection.generation).toBe('gen-new');
+  });
+
+  it('keeping the server’s exports the phone’s first, then downloads', async () => {
+    const { client, replaceAll, deps, calls } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    const result = await finishChoice('server', deps);
+    expect(result.kind).toBe('connected');
+    expect(calls.indexOf('exportPhone')).toBeLessThan(calls.indexOf('replaceAll'));
+    const [doc, tracks, current] = replaceAll.mock.calls[0] ?? [];
+    expect(doc).toEqual(serverDoc);
+    expect(tracks).toEqual(new Map([['server-run', track]]));
+    expect(current?.()?.confirmed).toEqual({ version: 7, doc: serverDoc });
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.upload).not.toHaveBeenCalled();
+  });
+
+  it('cancelling the export cancels the connect and keeps the key', async () => {
+    const { client, plugin, storage, replaceAll, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    deps.exportServer.mockResolvedValueOnce(false);
+    expect(await finishChoice('phone', deps)).toEqual({ kind: 'cancelled' });
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.upload).not.toHaveBeenCalled();
+    expect(plugin.deleteKey).not.toHaveBeenCalled();
+    expect(stored(storage)).toBeNull();
+    deps.exportPhone.mockResolvedValueOnce(false);
+    expect(await finishChoice('server', deps)).toEqual({ kind: 'cancelled' });
+    expect(replaceAll).not.toHaveBeenCalled();
+    // A retry needs no new sign-in
+    expect((await finishChoice('phone', deps)).kind).toBe('connected');
+    expect(plugin.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('neither having training connects to the server’s document', async () => {
+    const bare: Server = { generation: 'gen-1', version: 2, doc: { ...emptyDocument, unit: 'km' } };
+    const { client, replaceAll, deps } = setup({ server: bare });
+    const result = await connect(address, deps);
+    expect(result.kind).toBe('connected');
+    expect(replaceAll.mock.calls[0]?.[0]).toEqual(bare.doc);
+    expect(client.upload).not.toHaveBeenCalled();
+  });
+});
