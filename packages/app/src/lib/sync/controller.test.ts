@@ -112,7 +112,9 @@ function setup(initial: SyncState, client: Partial<Client> = {}) {
   const replaced: { doc: TrainingDocument; tracks: ReadonlyMap<string, string> }[] = [];
   const store = {
     doc: () => shown,
+    failing: false,
     replace(next: TrainingDocument, tracks: ReadonlyMap<string, string>) {
+      if (store.failing) return Promise.reject(new Error('disk full'));
       replaced.push({ doc: next, tracks });
       shown = next;
       return Promise.resolve(saved);
@@ -125,6 +127,7 @@ function setup(initial: SyncState, client: Partial<Client> = {}) {
   const storage = memoryStorage();
   const keychain = { deleteKey: vi.fn(() => Promise.resolve()) };
   const replaceAll = vi.fn<SyncDeps['replaceAll']>(() => Promise.resolve());
+  const onError = vi.fn<SyncDeps['onError']>();
   let ids = 0;
   const sync = createSync(initial, {
     client: fullClient,
@@ -134,12 +137,13 @@ function setup(initial: SyncState, client: Partial<Client> = {}) {
     now: () => later,
     newId: () => `new-${ids++}`,
     replaceAll,
+    onError,
   });
   const change = (op: Operation) => {
     store.apply(op);
     sync.changed(op);
   };
-  return { sync, store, replaced, storage, keychain, replaceAll, change };
+  return { sync, store, replaced, storage, keychain, replaceAll, onError, change };
 }
 
 const sentIds = (send: { mock: { calls: [QueueEntry, string | undefined][] } }) =>
@@ -423,7 +427,7 @@ describe('sync controller', () => {
         ['r2', track],
       ]),
     );
-    expect(state).toMatchObject({
+    expect(state?.()).toMatchObject({
       connection: empty.connection,
       confirmed: { version: 5, doc: serverDoc },
       queue: [expect.objectContaining({ id: 'id-1', operation: mine })],
@@ -511,10 +515,93 @@ describe('sync controller', () => {
   });
 
   it('a log out of order is a bug and throws', async () => {
-    const { sync } = setup(empty, {
+    const { sync, onError } = setup(empty, {
       operations: () => page([{ version: 9, id: 'other-1', operation: goalTime('o1', 2900) }]),
     });
 
     await expect(sync.syncNow()).rejects.toThrow(/does not follow/);
+    expect(sync.status()).toEqual({ kind: 'broken' });
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('a catch-up cut off partway changes nothing, and the retry saves every track', async () => {
+    const operations = vi
+      .fn<Client['operations']>()
+      .mockReturnValueOnce(page([{ version: 4, id: 'other-1', operation: runsOf('r1') }], true))
+      .mockResolvedValueOnce({ status: 'offline' })
+      .mockReturnValueOnce(page([{ version: 4, id: 'other-1', operation: runsOf('r1') }], true))
+      .mockReturnValueOnce(page([{ version: 5, id: 'other-2', operation: runsOf('r2') }]));
+    const { sync, replaced, storage } = setup(empty, { operations });
+
+    await sync.syncNow();
+    expect(replaced).toEqual([]);
+    expect(stored(storage)).toBeNull();
+    expect(sync.status()).toEqual({ kind: 'waiting', count: 0, offline: true });
+
+    await sync.syncNow();
+    expect(operations.mock.calls.slice(2)).toEqual([
+      ['gen-1', 3],
+      ['gen-1', 4],
+    ]);
+    expect(replaced).toHaveLength(1);
+    expect([...(replaced[0]?.tracks.keys() ?? [])].sort()).toEqual(['r1', 'r2']);
+    expect(stored(storage)?.confirmed.version).toBe(5);
+  });
+
+  it('a catch-up stopped by an operation it cannot apply keeps the runs before it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { sync, replaced } = setup(empty, {
+      operations: vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([{ version: 4, id: 'other-1', operation: runsOf('r1') }], true))
+        .mockReturnValueOnce(page([{ version: 5, id: 'other-2', operation: badMove('m1') }])),
+    });
+
+    await sync.syncNow();
+
+    expect(sync.status()).toEqual({ kind: 'updateApp' });
+    expect([...(replaced[0]?.tracks.keys() ?? [])]).toEqual(['r1']);
+    vi.mocked(console.warn).mockRestore();
+  });
+
+  it('a change made while the download replaces everything is kept', async () => {
+    const g1 = goalTime('e1', 3000);
+    const later2 = goalTime('e2', 3100);
+    const serverDoc = after(doc, g1, goalTime('o1', 2900));
+    const ctx = setup(withQueue(g1), {
+      send: vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce(applied(4, serverDoc))
+        .mockResolvedValue({ status: 'offline' }),
+      document: () => Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc }),
+    });
+    let written: SyncState | undefined;
+    ctx.replaceAll.mockImplementation(async (_doc, _tracks, state) => {
+      ctx.change(later2);
+      await Promise.resolve();
+      written = state();
+    });
+
+    await ctx.sync.syncNow();
+
+    expect(written?.queue.map((e) => e.operation)).toEqual([later2]);
+    expect(stored(ctx.storage)?.queue.map((e) => e.id)).toEqual(['new-0']);
+    expect(ctx.sync.status()).toMatchObject({ kind: 'waiting', count: 1 });
+  });
+
+  it('an error in a run started by a change ends in broken and is reported', async () => {
+    const operations = vi.fn<Client['operations']>(() => page([]));
+    const ctx = setup(empty, {
+      operations,
+      send: () => Promise.resolve({ status: 'refused', error: { name: 'NoPlanError' } }),
+    });
+    ctx.store.failing = true;
+
+    ctx.change(goalTime('e1', 3000));
+    await vi.waitFor(() => expect(ctx.onError).toHaveBeenCalledTimes(1));
+
+    expect(ctx.onError.mock.calls[0]?.[0]).toEqual(new Error('disk full'));
+    expect(ctx.sync.status()).toEqual({ kind: 'broken' });
+    expect(stored(ctx.storage)?.hold).toEqual({ kind: 'broken', reason: 'invalid' });
   });
 });

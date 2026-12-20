@@ -37,12 +37,15 @@ export type SyncDeps = {
   keychain: { deleteKey(): Promise<void> };
   now: () => string;
   newId: () => string;
-  // Replaces the phone's training and the sync state as a whole, then restarts the app
+  // Replaces the phone's training and the sync state as a whole, then restarts the app; state is
+  // read when the commit is made, so a change made meanwhile is in it
   replaceAll: (
     doc: TrainingDocument,
     tracks: ReadonlyMap<string, TrackPoint[]>,
-    state: SyncState,
+    state: () => SyncState,
   ) => Promise<void>;
+  // An unexpected error in a run; the run has set the broken hold
+  onError: (e: unknown) => void;
 };
 
 export type Refusal = { readonly label: string; readonly reason: string };
@@ -161,12 +164,35 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     notify();
   }
 
-  // false when sending has to stop
+  // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
+  // so no run arrives without its track. false when sending has to stop
   async function catchUp(): Promise<boolean> {
+    if (state === undefined) return false;
+    let next: SyncState = state;
+    const logged = new Set<string>();
     const tracks = new Map<string, string>();
+    // Changes queued while the pages came in stay queued
+    const keep = async (done: boolean): Promise<void> => {
+      if (state === undefined) return;
+      const queue = state.queue.filter((e) => !logged.has(e.id));
+      const synced = done && queue.length === 0;
+      if (logged.size > 0 || synced) {
+        commit({
+          ...state,
+          confirmed: next.confirmed,
+          queue,
+          ...(synced && { syncedAt: deps.now() }),
+        });
+      }
+      await show(tracks);
+    };
+    const holdAfter = async (why: string): Promise<false> => {
+      await keep(false);
+      holdUpdateApp(why);
+      return false;
+    };
     for (;;) {
-      if (state === undefined) return false;
-      const page = await client.operations(state.connection.generation, state.confirmed.version);
+      const page = await client.operations(next.connection.generation, next.confirmed.version);
       if (state === undefined) return false;
       if ('status' in page) {
         switch (page.status) {
@@ -183,32 +209,27 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           case 'invalid':
           case 'updateApp':
             setOffline(false);
-            holdUpdateApp(page.status);
-            return false;
+            return holdAfter(page.status);
         }
       }
       setOffline(false);
-      let next: SyncState = state;
       for (const entry of page.operations) {
         const before = next.confirmed.doc;
         try {
           next = applyLog(next, [entry]);
-          for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
-            tracks.set(id, json);
-          }
         } catch (e) {
           // Runs are serialised, so a log out of order is a bug
           if (e instanceof LogOrderError) throw e;
-          commit(next);
-          holdUpdateApp(nameOf(e));
-          return false;
+          return holdAfter(nameOf(e));
+        }
+        logged.add(entry.id);
+        for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
+          tracks.set(id, json);
         }
       }
-      commit(next);
       if (!page.more) break;
     }
-    if (state.queue.length === 0) commit({ ...state, syncedAt: deps.now() });
-    await show(tracks);
+    await keep(true);
     return true;
   }
 
@@ -277,10 +298,19 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       before = applyOperation(before, entry.operation).doc;
     }
     const kept = new Set(doc.runs.map((r) => r.id));
-    await deps.replaceAll(doc, new Map([...tracks].filter(([id]) => kept.has(id))), next);
-    // replaceAll saved the state with the training; the restarted app syncs again
+    // Set first, so a change made while replaceAll runs is queued on the state it writes
     state = next;
     notify();
+    await deps.replaceAll(
+      doc,
+      new Map([...tracks].filter(([id]) => kept.has(id))),
+      () => state ?? next,
+    );
+    // A change made after replaceAll's commit
+    if (state !== undefined && state !== next && !saveSyncState(storage, state)) {
+      console.warn('Could not save the sync state');
+    }
+    // The restarted app syncs again
     return false;
   }
 
@@ -353,6 +383,10 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           again = false;
           await pass();
         } while (again);
+      } catch (e) {
+        if (state !== undefined) commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+        deps.onError(e);
+        throw e;
       } finally {
         running = undefined;
       }
@@ -398,7 +432,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     changed(op) {
       if (state === undefined) return;
       commit(enqueue(state, op, store.doc(), deps.newId()));
-      void run(false);
+      // An error is reported through onError
+      run(false).catch(() => undefined);
     },
     syncNow() {
       // Opening the app or Try again retries what a newer server or app would accept
