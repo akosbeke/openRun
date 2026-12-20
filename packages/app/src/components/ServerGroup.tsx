@@ -149,9 +149,13 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   };
 
   // An account emptied elsewhere has nothing to keep: the phone's training goes up without asking
-  const emptied =
-    status?.kind === 'choose' && status.server.plan === undefined && status.server.runs === 0;
+  const emptied = status?.kind === 'choose' && !status.server.training;
   const uploading = useRef(false);
+  // The status when the upload ends: a disconnect meanwhile stays disconnected
+  const latest = useRef(status);
+  useEffect(() => {
+    latest.current = status;
+  });
   useEffect(() => {
     if (!emptied) {
       uploading.current = false;
@@ -162,6 +166,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
     uploading.current = true;
     chooseConnected('phone').then(
       (result) => {
+        if (latest.current?.kind !== 'choose') return;
         if (result.kind === 'connected') server.connect(result.state);
         else console.warn('The upload to an emptied account did not finish', result.kind);
       },

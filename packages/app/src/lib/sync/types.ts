@@ -37,5 +37,7 @@ export type Summary = {
   readonly plan?: string;
   readonly race?: IsoDate;
   readonly runs: number;
+  // A plan, a past plan, a run or an activity
+  readonly training: boolean;
   readonly updatedAt?: string;
 };

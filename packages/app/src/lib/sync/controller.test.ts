@@ -396,6 +396,20 @@ describe('sync controller', () => {
     expect(sync.connection()).toBeUndefined();
   });
 
+  it('a failed key delete on disconnect still clears the sync state first', async () => {
+    const { sync, storage, keychain, change } = setup(empty, {
+      send: () => Promise.resolve({ status: 'offline' }),
+    });
+    change(goalTime('e1', 3000));
+    expect(stored(storage)).not.toBeNull();
+    keychain.deleteKey.mockRejectedValueOnce(new Error('keychain'));
+
+    await expect(sync.disconnect()).rejects.toThrow('keychain');
+
+    expect(stored(storage)).toBeNull();
+    expect(sync.status()).toEqual({ kind: 'disconnected', address: 'https://run.example.com' });
+  });
+
   it('offline reports waiting with the count', async () => {
     const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'offline' }));
     const operations = vi
@@ -522,6 +536,16 @@ describe('sync controller', () => {
     expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
   });
 
+  it('a broken hold keeps its reason in the status', async () => {
+    const { sync } = setup(withQueue(goalTime('e1', 3000)), {
+      send: () => Promise.resolve({ status: 'idReused' }),
+    });
+
+    await sync.syncNow();
+
+    expect(sync.status()).toEqual({ kind: 'broken', reason: 'idReused' });
+  });
+
   it('a new generation asks which training to keep', async () => {
     const serverDoc = after(emptyDocument, runsOf('r9'));
     const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'download' }));
@@ -549,8 +573,9 @@ describe('sync controller', () => {
         plan: planName(request, 'mi'),
         ...(request.kind === 'race' && { race: request.race.date }),
         runs: 0,
+        training: true,
       },
-      server: { runs: 1, updatedAt: '2026-12-19T08:00:00.000Z' },
+      server: { runs: 1, training: true, updatedAt: '2026-12-19T08:00:00.000Z' },
     });
     expect(replaceAll).not.toHaveBeenCalled();
     change(goalTime('e2', 3100));

@@ -13,13 +13,12 @@ import {
   connect,
   finishChoice,
   firstConnectCase,
-  hasTraining,
   pkce,
   readCallback,
   resumeChoice,
 } from './connect';
 import type { ConnectDeps } from './connect';
-import { summaryOf } from './controller';
+import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';

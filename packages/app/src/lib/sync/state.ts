@@ -3,6 +3,7 @@ import {
   InvalidDocumentError,
   InvalidOperationError,
   checkDocument,
+  needsExpect,
   parseOperation,
 } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
@@ -55,10 +56,12 @@ function checkConnection(v: unknown): Connection {
 
 function checkEntry(v: unknown, today: IsoDate): QueueEntry {
   const o = object(v, 'queue entry');
+  const operation = parseOperation(o.operation, today);
+  if ((o.expect !== undefined) !== needsExpect(operation)) fail('queue entry expect');
   return {
     id: text(o.id, 'queue entry id'),
     base: version(o.base, 'queue entry base'),
-    operation: parseOperation(o.operation, today),
+    operation,
     ...(o.expect !== undefined && { expect: text(o.expect, 'queue entry expect') }),
   };
 }
@@ -90,14 +93,19 @@ function checkState(v: unknown, today: IsoDate): SyncState {
   const o = object(v, 'sync state');
   const confirmed = object(o.confirmed, 'confirmed');
   if (!Array.isArray(o.queue)) fail('queue');
+  const queue = (o.queue as unknown[]).map((e) => checkEntry(e, today));
+  const ids = new Set(queue.map((e) => e.id));
+  if (ids.size !== queue.length) fail('queue ids');
+  const hold = o.hold === undefined ? undefined : checkHold(o.hold);
+  if (hold?.kind === 'recheck' && !ids.has(hold.id)) fail('hold id');
   return {
     connection: checkConnection(o.connection),
     confirmed: {
       version: version(confirmed.version, 'confirmed version'),
       doc: checkDocument(confirmed.doc),
     },
-    queue: (o.queue as unknown[]).map((e) => checkEntry(e, today)),
-    ...(o.hold !== undefined && { hold: checkHold(o.hold) }),
+    queue,
+    ...(hold !== undefined && { hold }),
     ...(o.syncedAt !== undefined && { syncedAt: instant(o.syncedAt, 'syncedAt') }),
   };
 }
@@ -127,8 +135,6 @@ export function saveSyncState(storage: Pick<PlanStorage, 'setItem'>, state: Sync
   return storage.setItem(SYNC_KEY, JSON.stringify(state));
 }
 
-// PlanStorage.removeItem reports nothing, so a removal counts as done
-export function clearSyncState(storage: Pick<PlanStorage, 'removeItem'>): boolean {
+export function clearSyncState(storage: Pick<PlanStorage, 'removeItem'>): void {
   storage.removeItem(SYNC_KEY);
-  return true;
 }

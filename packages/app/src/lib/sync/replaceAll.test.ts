@@ -175,6 +175,27 @@ describe('replaceAll', () => {
     vi.mocked(console.error).mockRestore();
   });
 
+  it('restarts after the commit even when the tracks cannot be listed for the sweep', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { storage, replaceAll, restart } = await launch();
+    const hold = () => {
+      const h = storage.holdStorage();
+      return {
+        ...h,
+        tracks: { ...h.tracks, list: () => Promise.reject(new Error('disk gone')) },
+      };
+    };
+
+    await replaceAll(doc, new Map(), () => syncState(4), { hold, restart });
+
+    expect(restart).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      'Could not remove the tracks left behind after replacing the training.',
+      'Error',
+    );
+    error.mockRestore();
+  });
+
   it('a failed commit releases the hold and changes nothing', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { storage, replaceAll, restart } = await launch();

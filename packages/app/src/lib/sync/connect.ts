@@ -6,7 +6,7 @@ import type { TrackStore } from '../trackStore';
 import type { TrainingStore } from '../trainingStore';
 import { checkAddress } from './client';
 import type { Client } from './client';
-import { summaryOf } from './controller';
+import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
 import { saveSyncState } from './state';
 import type { Connection, Summary, SyncState } from './types';
@@ -77,12 +77,6 @@ export function firstConnectCase(
   if (phoneHasTraining) return accountHasTraining ? 'choose' : 'upload';
   return accountHasTraining ? 'download' : 'nothing';
 }
-
-export const hasTraining = (doc: TrainingDocument): boolean =>
-  doc.chain !== undefined ||
-  doc.pastPlans.length > 0 ||
-  doc.runs.length > 0 ||
-  doc.activities.length > 0;
 
 export function authorizeUrl(
   address: string,

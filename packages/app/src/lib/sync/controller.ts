@@ -26,7 +26,8 @@ export type SyncStatus =
   | { kind: 'recheck'; label: string; behind: number }
   | { kind: 'updateServer'; count: number }
   | { kind: 'updateApp' }
-  | { kind: 'tooLarge' | 'broken' }
+  | { kind: 'tooLarge' }
+  | { kind: 'broken'; reason: 'idReused' | 'invalid' }
   // An unexpected error on this phone, for this run of the app; Try again (syncNow) clears it
   | { kind: 'stopped' }
   | { kind: 'disconnected'; address: string }
@@ -50,7 +51,7 @@ export type SyncDeps = {
   onError: (e: unknown) => void;
 };
 
-export type Refusal = { readonly label: string; readonly reason: string };
+export type RefusedChange = { readonly label: string; readonly reason: string };
 
 // A change made while a sync was retired, with what was shown before and after it
 export type Retired = {
@@ -75,7 +76,7 @@ export type Sync = {
   applyRecheck(): Promise<void>;
   dropRecheck(): Promise<void>;
   // Shown once, then cleared by dismissRefusals
-  refusals(): readonly Refusal[];
+  refusals(): readonly RefusedChange[];
   dismissRefusals(): void;
   disconnect(): Promise<void>;
   // While a choice replaces this sync: it saves nothing and sends nothing, and keeps the changes
@@ -89,12 +90,19 @@ const NO_LONGER_FITS = 'It no longer fits your plan as it is now.';
 
 const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
+export const hasTraining = (doc: TrainingDocument): boolean =>
+  doc.chain !== undefined ||
+  doc.pastPlans.length > 0 ||
+  doc.runs.length > 0 ||
+  doc.activities.length > 0;
+
 export function summaryOf(doc: TrainingDocument, updatedAt?: string): Summary {
   const request = doc.chain?.current.plan.request;
   return {
     ...(request !== undefined && { plan: planName(request, doc.unit ?? 'km') }),
     ...(request?.kind === 'race' && { race: request.race.date }),
     runs: doc.runs.length,
+    training: hasTraining(doc),
     ...(updatedAt !== undefined && { updatedAt }),
   };
 }
@@ -119,7 +127,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   const address = initial.connection.address;
   let offline = false;
   let choosing: { phone: Summary; server: Summary } | undefined;
-  let refused: Refusal[] = [];
+  let refused: RefusedChange[] = [];
   const listeners = new Set<() => void>();
   let running: Promise<void> | undefined;
   let again = false;
@@ -177,9 +185,13 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   async function disconnected(): Promise<void> {
     state = undefined;
     choosing = undefined;
-    await deps.keychain.deleteKey();
+    // The state first: a key left behind by a failed delete reconnects nothing without it
     clearSyncState(storage);
-    notify();
+    try {
+      await deps.keychain.deleteKey();
+    } finally {
+      notify();
+    }
   }
 
   // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
@@ -272,7 +284,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           return false;
         // The account was cleared elsewhere: the phone's side of the question has training
         case 'empty':
-          choosing = { phone: summaryOf(store.doc()), server: { runs: 0 } };
+          choosing = { phone: summaryOf(store.doc()), server: { runs: 0, training: false } };
           notify();
           return false;
       }
@@ -436,8 +448,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       case 'updateApp':
         return { kind: 'updateApp' };
       case 'tooLarge':
+        return { kind: 'tooLarge' };
       case 'broken':
-        return { kind: hold.kind };
+        return { kind: 'broken', reason: hold.reason };
       case undefined:
         if (offline || queue.length > 0) return { kind: 'waiting', count: queue.length, offline };
         return { kind: 'upToDate', ...(state.syncedAt !== undefined && { at: state.syncedAt }) };

@@ -56,11 +56,14 @@ const storedSummaries = () =>
 const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
 // On: every flush fails, as the file storage's does when a write did not reach the disk
 const flushFails = vi.hoisted(() => ({ on: false }));
+// Set: every flush waits for it, as a slow disk would
+const flushGate = vi.hoisted(() => ({ wait: undefined as Promise<void> | undefined }));
 vi.mock('./lib/storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./lib/storage')>();
   return {
     ...actual,
     flushStorage: async (keys?: readonly string[]) => {
+      await flushGate.wait;
       if (flushFails.on) throw new Error('Could not save the stored files');
       await actual.flushStorage(keys);
     },
@@ -3897,6 +3900,60 @@ describe('App sync', () => {
       body: { base: 3, operation: { op: 'setUnit', args: { unit: 'mi' } } },
     });
     expect(storedSync().queue).toEqual([]);
+  });
+
+  it('connected, imported runs and a change made while they save are sent in the order they apply', async () => {
+    connect();
+    let release: () => void = () => undefined;
+    flushGate.wait = new Promise((resolve) => (release = resolve));
+    const run = {
+      workoutId: 'w1',
+      source: { bundleId: 'com.apple.health.test', name: 'Workout' },
+      start: new Date(Date.parse(noonOn('2026-12-10')) - 1_800_000).toISOString(),
+      end: noonOn('2026-12-10'),
+      indoor: false,
+      distanceM: 5000,
+      movingS: 1800,
+      elapsedS: 1800,
+      steps: [],
+      track: [],
+    };
+    runImport.foundRuns.mockResolvedValue({ runs: [run], failed: 0, unreadable: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    let server = confirmedDoc();
+    let version = 3;
+    answer = (call) => {
+      if (call.method === 'GET') return { status: 200, body: { operations: [], more: false } };
+      server = applyOperation(server, (call.body as { operation: Operation }).operation).doc;
+      version++;
+      return {
+        status: 200,
+        body: {
+          status: 'applied',
+          generation: 'gen-1',
+          version,
+          fingerprint: fingerprint(server),
+          outcome: { kind: 'none' },
+        },
+      };
+    };
+    try {
+      openSettings();
+      // The runs are applied and sent; their save waits
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      pickMiles();
+      await waitFor(() => expect(sent()).toHaveLength(2));
+    } finally {
+      release();
+      flushGate.wait = undefined;
+    }
+    expect(sent().map((c) => (c.body as { operation: Operation }).operation.op)).toEqual([
+      'importRuns',
+      'setUnit',
+    ]);
+    await waitFor(() => expect(storedSync().confirmed.version).toBe(5));
   });
 
   it('connected, opening the app catches up', async () => {

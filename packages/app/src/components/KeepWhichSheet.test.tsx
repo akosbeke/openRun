@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectResult } from '../lib/sync/connect';
 import { KeepWhichSheet } from './KeepWhichSheet';
 
-const phone = { plan: '10K plan', race: '2027-04-11' as const, runs: 12 };
+const phone = { plan: '10K plan', race: '2027-04-11' as const, runs: 12, training: true };
 const server = {
   plan: 'Half marathon',
   race: '2027-05-02' as const,
   runs: 1,
+  training: true,
   updatedAt: '2026-12-16T09:00:00Z',
 };
 

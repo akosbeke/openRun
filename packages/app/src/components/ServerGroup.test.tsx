@@ -7,8 +7,8 @@ import { ServerGroup } from './ServerGroup';
 import type { ServerSync } from './ServerGroup';
 
 const connection = { address: 'https://run.example.com', account: 'Ana', generation: 'gen-1' };
-const phone = { plan: '10K plan', runs: 12 };
-const server = { plan: 'Half marathon', runs: 3 };
+const phone = { plan: '10K plan', runs: 12, training: true };
+const server = { plan: 'Half marathon', runs: 3, training: true };
 const connectedState = { connection } as SyncState;
 
 function show(status: SyncStatus | undefined, waiting = 0) {
@@ -168,7 +168,7 @@ describe('ServerGroup, connected', () => {
   });
 
   it('broken', () => {
-    show({ kind: 'broken' });
+    show({ kind: 'broken', reason: 'invalid' });
     expect(rowText("Can't sync")).toContain(
       'Something went wrong sending a change. It stays on this phone.',
     );
@@ -214,13 +214,39 @@ describe('ServerGroup, connected', () => {
   });
 
   it('replaced by an empty account elsewhere: uploads the phone’s training without asking', async () => {
-    const { props, flow } = show({ kind: 'choose', phone, server: { runs: 0 } });
+    const { props, flow } = show({ kind: 'choose', phone, server: { runs: 0, training: false } });
     flow.finishChoice.mockResolvedValue({ kind: 'connected', state: connectedState });
     await waitFor(() => expect(props.connect).toHaveBeenCalledWith(connectedState));
     expect(props.sync?.retire).toHaveBeenCalledOnce();
     expect(flow.resumeChoice).toHaveBeenCalledWith(connection);
     expect(flow.finishChoice).toHaveBeenCalledWith('phone');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('replaced by an empty account: a disconnect while it uploads stays disconnected', async () => {
+    let finish: (r: { kind: 'connected'; state: SyncState }) => void = () => undefined;
+    const { props, flow, rerender } = show({
+      kind: 'choose',
+      phone,
+      server: { runs: 0, training: false },
+    });
+    flow.finishChoice.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await waitFor(() => expect(flow.finishChoice).toHaveBeenCalledWith('phone'));
+
+    rerender(<ServerGroup server={{ ...props, sync: undefined, status: undefined }} />);
+    finish({ kind: 'connected', state: connectedState });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(props.connect).not.toHaveBeenCalled();
+  });
+
+  it('replaced by an account with only past plans or activities: asks which to keep', () => {
+    const { props, flow } = show({ kind: 'choose', phone, server: { runs: 0, training: true } });
+    expect(rowText('Which training to keep?')).toBeTruthy();
+    expect(props.sync?.retire).not.toHaveBeenCalled();
+    expect(flow.resumeChoice).not.toHaveBeenCalled();
+    expect(flow.finishChoice).not.toHaveBeenCalled();
   });
 
   it('replaced on another device: Cancel disconnects', async () => {

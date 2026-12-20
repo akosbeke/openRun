@@ -27,7 +27,7 @@ const state: SyncState = {
   connection: { address: 'https://run.example.com', account: 'account-1', generation: 'gen-1' },
   confirmed: { version: 3, doc },
   queue: [{ id: '6f1c2f7e-0000-4000-8000-000000000001', base: 3, operation, expect: 'abc123' }],
-  hold: { kind: 'recheck', id: 'op-1', version: 4, document: doc },
+  hold: { kind: 'recheck', id: '6f1c2f7e-0000-4000-8000-000000000001', version: 4, document: doc },
   syncedAt: '2026-12-16T09:00:00.000Z',
 };
 
@@ -63,7 +63,7 @@ describe('sync state', () => {
   it('a cleared state loads undefined', () => {
     const storage = memoryStorage();
     saveSyncState(storage, state);
-    expect(clearSyncState(storage)).toBe(true);
+    clearSyncState(storage);
     expect(loadSyncState(storage, today)).toBeUndefined();
   });
 
@@ -111,6 +111,36 @@ describe('sync state', () => {
   it('a stored operation dated more than a day after today makes the state unreadable', () => {
     const storage = storedWith((raw) => {
       raw.queue = [{ ...state.queue[0], operation: { ...operation, today: '2026-12-18' } }];
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it('a queue with an id twice makes the state unreadable', () => {
+    const storage = storedWith((raw) => {
+      raw.queue = [state.queue[0], state.queue[0]];
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it('a recheck hold on a change not in the queue makes the state unreadable', () => {
+    const storage = storedWith((raw) => {
+      raw.hold = { ...state.hold, id: 'op-gone' };
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it('a plan change without expect makes the state unreadable', () => {
+    const storage = storedWith((raw) => {
+      raw.queue = [{ ...state.queue[0], expect: undefined }];
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it('expect on a change that needs none makes the state unreadable', () => {
+    const unit = makeOperation({ op: 'setUnit', args: { unit: 'km' } }, now, []);
+    const storage = storedWith((raw) => {
+      raw.queue = [{ id: 'q1', base: 3, operation: unit, expect: 'abc123' }];
+      delete raw.hold;
     });
     expect(loadSyncState(storage, today)).toBe('unreadable');
   });

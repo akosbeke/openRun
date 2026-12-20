@@ -185,6 +185,14 @@ describe('requests', () => {
     expect(headers['OpenRun-Client-Version']).toBe('0.1.0');
     expect(headers.Authorization).toBe('Bearer secret-key');
   });
+
+  it('refuse a redirect, so the bearer key goes nowhere else', async () => {
+    const { client, seen } = setup(reply(404, { status: 'empty' }));
+    await client.document();
+    await client.probe('https://run.example.com');
+    await client.token('code', 'verifier');
+    expect(seen.map((s) => s.init.redirect)).toEqual(['error', 'error', 'error']);
+  });
 });
 
 describe('document', () => {

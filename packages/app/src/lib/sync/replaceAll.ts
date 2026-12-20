@@ -44,13 +44,17 @@ export async function replaceAll(
   // Only after the commit: a kill before it leaves the earlier training, which may need them. A
   // track left behind is an orphan the launch sweeps away
   const runs = new Set(doc.runs.map((r) => r.id));
-  for (const id of await hold.tracks.list()) {
-    if (runs.has(id) || tracks.has(id)) continue;
-    try {
-      await hold.tracks.remove(id);
-    } catch (e) {
-      logFailure(`Could not remove the track of run ${id} after replacing the training.`, e);
+  try {
+    for (const id of await hold.tracks.list()) {
+      if (runs.has(id) || tracks.has(id)) continue;
+      try {
+        await hold.tracks.remove(id);
+      } catch (e) {
+        logFailure(`Could not remove the track of run ${id} after replacing the training.`, e);
+      }
     }
+  } catch (e) {
+    logFailure('Could not remove the tracks left behind after replacing the training.', e);
   }
   restart();
 }
