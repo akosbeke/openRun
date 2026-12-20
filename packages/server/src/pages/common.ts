@@ -1,8 +1,7 @@
 import type { AppDeps } from '../app.js';
 import { html, page, type Html } from '../html.js';
-import { MIN_PASSWORD_LENGTH } from '../passwords.js';
 import { htmlReply, redirect, type Handler, type Reply, type Request } from '../http.js';
-import { PasswordHasherBusyError, type PasswordHasher } from '../passwords.js';
+import { MIN_PASSWORD_LENGTH, PasswordHasherBusyError, type PasswordHasher } from '../passwords.js';
 import { RateLimiter, clientAddress } from '../rateLimit.js';
 import { formTokenMatches, readSession, type Session } from '../sessions.js';
 
