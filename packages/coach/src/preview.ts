@@ -1,7 +1,8 @@
 import { InvalidRequestError, deepEqual, explain } from '@openrun/engine';
-import type { DistanceUnit, Plan, Proposal, Session } from '@openrun/engine';
+import type { DistanceUnit, Proposal, Session } from '@openrun/engine';
+import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
+import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
-import type { Operation } from './operation.js';
 import { targetText } from './plantools.js';
 import { dateText, sessionLine, timeText, vdotText } from './text.js';
 
@@ -13,7 +14,8 @@ export type Preview = {
   proposal: Proposal;
   // The grants apply_change needs: the tool's own and what the proposal changes
   categories: readonly Category[];
-  basePlan: Plan;
+  base: ChainState; // the chain the operation was made on
+  doc: TrainingDocument; // the document after the operation, which the summary describes
   createdAt: Date;
 };
 
@@ -52,10 +54,17 @@ function targetLines(
   });
 }
 
-// The label names the change; each changed day follows, then what else it changes
-export function previewSummary(proposal: Proposal, data: CoachData, label: string): string {
-  const { plan, unit } = data;
+// The label names the change; each changed day follows, then what else it changes in the
+// document after it
+export function previewSummary(
+  proposal: Proposal,
+  data: CoachData,
+  label: string,
+  after: TrainingDocument,
+): string {
+  const plan = planOf(data);
   if (!plan) throw new Error('A preview needs a plan');
+  const unit = unitOf(data);
   // sessionLine starts with the date; the day line names the date once
   const side = (sessions: readonly Session[]) =>
     sessions.length === 0
@@ -75,9 +84,12 @@ export function previewSummary(proposal: Proposal, data: CoachData, label: strin
     );
   }
   lines.push(...proposal.warnings.map((reason) => explain(reason, unit)));
-  if (data.next) lines.push('Your lined-up plan is rebuilt to follow.');
-  const { vdot } = proposal.proposed.profile;
-  if (vdot !== undefined && vdot !== plan.profile.vdot) {
+  const { doc } = data;
+  if (doc.chain?.next && !deepEqual(doc.chain.next.plan, after.chain?.next?.plan)) {
+    lines.push('Your lined-up plan is rebuilt to follow.');
+  }
+  const vdot = after.fitness.at(-1)?.vdot;
+  if (vdot !== undefined && vdot !== (doc.fitness.at(-1)?.vdot ?? plan.profile.vdot)) {
     lines.push(`Your fitness value becomes VDOT ${vdotText(vdot)}.`);
   }
   return lines.join('\n');
@@ -86,15 +98,15 @@ export function previewSummary(proposal: Proposal, data: CoachData, label: strin
 export class PreviewBook {
   private readonly previews = new Map<string, Preview>();
 
-  constructor(private readonly newId: () => string) {}
+  // newId makes the preview ids, which are also the ids of the undo entries the changes get
+  constructor(readonly newId: () => string) {}
 
-  add(p: Omit<Preview, 'id'>): Preview {
-    const preview = { ...p, id: this.newId() };
+  add(preview: Preview): Preview {
     this.previews.set(preview.id, preview);
     return preview;
   }
 
-  take(id: string, currentPlan: Plan | undefined, now: Date): Preview {
+  take(id: string, current: ChainState | undefined, now: Date): Preview {
     const preview = this.previews.get(id);
     if (!preview)
       throw new InvalidRequestError('preview_id', 'is unknown; preview the change again');
@@ -102,7 +114,7 @@ export class PreviewBook {
     if (now.getTime() - preview.createdAt.getTime() > EXPIRES_AFTER_MS) {
       throw new InvalidRequestError('preview_id', 'has expired; preview the change again');
     }
-    if (!deepEqual(preview.basePlan, currentPlan)) {
+    if (!deepEqual(preview.base, current)) {
       throw new InvalidRequestError(
         'preview_id',
         'was made on a plan that has changed since; preview the change again',

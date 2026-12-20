@@ -13,7 +13,6 @@ import {
   runBestEfforts,
   runByPlannedId,
   strengthChecklist,
-  summarize,
   timeInZones,
   unitSplits,
 } from '@openrun/engine';
@@ -22,13 +21,13 @@ import type {
   DistanceUnit,
   FitnessCause,
   Plan,
-  RunRecord,
+  RunSummary,
   SessionLog,
   StrengthItem,
   StrengthSession,
   Week,
 } from '@openrun/engine';
-import { loadHr } from './data.js';
+import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
@@ -95,11 +94,11 @@ function inRange<T extends { date: string }>(
 const effortText = (effort: number | undefined) =>
   effort === undefined ? [] : [`Effort ${effort}/10`];
 
-function runLine(run: RunRecord, data: CoachData): string {
-  const pace = averagePaceS(run, data.unit);
+function runLine(run: RunSummary, data: CoachData): string {
+  const pace = averagePaceS(run, unitOf(data));
   return [
-    `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, data.unit)} in ${timeText(run.movingS)}`,
-    pace === undefined ? undefined : `at ${paceText(pace, data.unit)}`,
+    `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unitOf(data))} in ${timeText(run.movingS)}`,
+    pace === undefined ? undefined : `at ${paceText(pace, unitOf(data))}`,
     runnerText(run.source.app),
     run.planned && runnerText(run.planned.sessionName),
   ]
@@ -108,7 +107,7 @@ function runLine(run: RunRecord, data: CoachData): string {
 }
 
 function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const runs = inRange(data.runs, args);
+  const runs = inRange(data.doc.runs, args);
   if (runs.length === 0) return { text: 'No runs in this range.', data: { runs: [] } };
   return {
     text: runs.map((r) => runLine(r, data)).join('\n'),
@@ -118,7 +117,7 @@ function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
         date: r.date,
         distanceM: r.distanceM,
         movingS: r.movingS,
-        averagePaceSPerKm: averagePaceS(r, data.unit) ?? null,
+        averagePaceSPerKm: averagePaceS(r, unitOf(data)) ?? null,
         source: r.source.app,
         sessionName: r.planned?.sessionName ?? null,
       })),
@@ -128,7 +127,11 @@ function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
 
 // The plan whose log links the run: this plan, the next one, then past plans
 function linkedLog(data: CoachData, runId: string): { plan: Plan; log: SessionLog } | undefined {
-  const plans = [data.plan, data.next, ...data.pastPlans.map((p) => p.plan)];
+  const plans = [
+    planOf(data),
+    data.doc.chain?.next?.plan,
+    ...data.doc.pastPlans.map((p) => p.plan),
+  ];
   for (const plan of plans) {
     const log = plan?.log?.find((l) => l.status === 'done' && l.runId === runId);
     if (plan && log) return { plan, log };
@@ -140,14 +143,16 @@ const heightText = (metres: number, unit: DistanceUnit): string =>
   unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${Math.round(metres)} m`;
 
 function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const { unit, today } = data;
-  const run = data.runs.find((r) => r.id === args.runId);
+  const { today } = data;
+  const unit = unitOf(data);
+  const run = data.doc.runs.find((r) => r.id === args.runId);
   if (!run) throw new InvalidRequestError('runId', 'no run with this id');
+  const track = data.tracks.get(run.id) ?? [];
   const pace = averagePaceS(run, unit);
-  const hr = hrSummary(run.track);
-  const splits = run.location === 'outdoor' ? unitSplits(run.track, unit) : [];
-  const zones = hr ? resolveZones(data.hr, data.healthBirthDate, today) : undefined;
-  const zoneSeconds = zones ? timeInZones(run.track, zones.limits) : undefined;
+  const hr = hrSummary(track);
+  const splits = run.location === 'outdoor' ? unitSplits(track, unit) : [];
+  const zones = hr ? resolveZones(data.doc.hr, data.healthBirthDate, today) : undefined;
+  const zoneSeconds = zones ? timeInZones(track, zones.limits) : undefined;
   const reps = run.planned && run.planned.reps.length > 0 ? repResults(run.planned) : [];
   const linked = linkedLog(data, run.id);
   const planned = linked && runByPlannedId(linked.plan, linked.log.sessionId);
@@ -157,12 +162,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
           ?.verdict
       : undefined;
   const loggedEffort = linked?.log.effort;
-  const summary = summarize(run);
-  const bests = runBestEfforts(
-    summary,
-    run.track,
-    personalRecords(countedRuns(data.runs.map(summarize))),
-  );
+  const bests = runBestEfforts(run, track, personalRecords(countedRuns(data.doc.runs)));
 
   const lines = [
     runLine(run, data),
@@ -236,7 +236,7 @@ function activityLine(a: ActivityRecord, load: number, data: CoachData): string 
   return [
     `${dateText(a.date, 'day')}: ${activityText(a.type)}`,
     timeText(a.durationS),
-    a.distanceM !== undefined ? distanceText(a.distanceM, data.unit) : undefined,
+    a.distanceM !== undefined ? distanceText(a.distanceM, unitOf(data)) : undefined,
     a.avgHr !== undefined ? `${a.avgHr} bpm` : undefined,
     `load ${load}`,
   ]
@@ -245,10 +245,10 @@ function activityLine(a: ActivityRecord, load: number, data: CoachData): string 
 }
 
 function listActivities(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const items = inRange(data.activities, args);
+  const items = inRange(data.doc.activities, args);
   if (items.length === 0) return { text: 'No activities in this range.', data: { activities: [] } };
   const hr = loadHr(data);
-  const vdot = data.plan?.profile.vdot;
+  const vdot = planOf(data)?.profile.vdot;
   const rows = items.map((a) => ({ a, load: Math.round(activityLoad(a, hr, vdot)) }));
   return {
     text: rows.map(({ a, load }) => activityLine(a, load, data)).join('\n'),
@@ -278,22 +278,24 @@ function causeText(cause: FitnessCause): string {
 }
 
 function fitness(data: CoachData): ToolResult {
-  const vdot = data.fitness.at(-1)?.vdot ?? data.plan?.profile.vdot;
+  const vdot = data.doc.fitness.at(-1)?.vdot ?? planOf(data)?.profile.vdot;
   if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
   const estimates = raceEstimates(vdot);
-  const records = personalRecords(countedRuns(data.runs.map(summarize)));
+  const records = personalRecords(countedRuns(data.doc.runs));
   const bests = records.distances.flatMap(({ distanceM, best }) =>
     best ? [{ distanceM, timeS: best.timeS, date: best.run.date }] : [],
   );
   const lines = [
     `Current VDOT: ${vdotText(vdot)}`,
     'Estimated race times at this fitness:',
-    ...estimates.map((e) => `${raceDistanceLabel(e.distanceM, data.unit)}: ${timeText(e.timeS)}`),
+    ...estimates.map(
+      (e) => `${raceDistanceLabel(e.distanceM, unitOf(data))}: ${timeText(e.timeS)}`,
+    ),
   ];
-  if (data.fitness.length > 0) {
+  if (data.doc.fitness.length > 0) {
     lines.push(
       'Fitness log:',
-      ...data.fitness.map(
+      ...data.doc.fitness.map(
         (e) => `${dateText(e.date, 'short')}: VDOT ${vdotText(e.vdot)} · ${causeText(e.cause)}`,
       ),
     );
@@ -303,7 +305,7 @@ function fitness(data: CoachData): ToolResult {
       'Best efforts across runs:',
       ...bests.map(
         (b) =>
-          `${raceDistanceLabel(b.distanceM, data.unit)}: ${timeText(b.timeS)} (${dateText(b.date, 'short')})`,
+          `${raceDistanceLabel(b.distanceM, unitOf(data))}: ${timeText(b.timeS)} (${dateText(b.date, 'short')})`,
       ),
     );
   }
@@ -312,7 +314,7 @@ function fitness(data: CoachData): ToolResult {
     data: {
       vdot,
       estimates,
-      log: data.fitness.map((e) => ({
+      log: data.doc.fitness.map((e) => ({
         date: e.date,
         vdot: e.vdot,
         cause: causeText(e.cause),
@@ -329,7 +331,9 @@ function ageOn(birthDate: string, today: string): number {
 }
 
 function profile(data: CoachData): ToolResult {
-  const { plan, hr, today } = data;
+  const { today } = data;
+  const { hr } = data.doc;
+  const plan = planOf(data);
   if (!plan) return { text: NO_PLAN };
   const { runner } = plan.request;
   const birthDate = hr.birthDate ?? data.healthBirthDate;
@@ -374,7 +378,8 @@ function itemText(i: StrengthItem): string {
 }
 
 function strengthWeek(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const { plan, today } = data;
+  const { today } = data;
+  const plan = planOf(data);
   if (!plan) return { text: NO_PLAN };
   const number = args.week as number | undefined;
   let week: Week | undefined;

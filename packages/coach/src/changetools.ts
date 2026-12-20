@@ -3,6 +3,7 @@ import {
   FEET_PER_METRE,
   InvalidRequestError,
   activitySuggestion,
+  diffPlans,
   distanceMetres,
   metresPer,
   missedSuggestion,
@@ -18,16 +19,19 @@ import type {
   IsoDate,
   PaceSuggestion,
   Plan,
+  Proposal,
   ShortenTarget,
   StandardDistance,
   Style,
   Trip,
   Weekday,
 } from '@openrun/engine';
-import { loadHr } from './data.js';
+import { applyOperation, makeOperation, proposalOf } from '@openrun/training';
+import type { TrainingDocument } from '@openrun/training';
+import { historyOf, loadHr, planOf, unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
-import { changedCategories, makeOperation, operationLabel, runOperation } from './operation.js';
-import type { OperationBody } from './operation.js';
+import { changedCategories, operationLabel } from './operation.js';
+import type { ChangeBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
 import {
@@ -71,49 +75,79 @@ type PreviewOptions = {
   own?: readonly Category[];
 };
 
+const currentPlan = (doc: TrainingDocument): Plan => {
+  const plan = doc.chain?.current.plan;
+  if (!plan) throw new Error('The change left no plan');
+  return plan;
+};
+
+// An undo has no proposal of its own: it brings back the plan the app's undo leaves
+function proposalFor(
+  doc: TrainingDocument,
+  plan: Plan,
+  body: ChangeBody,
+  now: { today: IsoDate; at: string },
+  waiting: readonly string[],
+): Proposal {
+  if (body.op !== 'undo') return proposalOf(doc, body, now, waiting);
+  const proposed = currentPlan(applyOperation(doc, makeOperation(body, now, waiting)).doc);
+  return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
+}
+
 function previewChange(
   ctx: CoachContext,
   plan: Plan,
-  body: OperationBody,
+  body: ChangeBody,
   { label, typed, own = ['plan'] }: PreviewOptions = {},
 ): ToolResult {
-  const { data, grants } = ctx;
-  const operation = makeOperation(body, data.today);
-  const proposal = runOperation(
-    { plan, ...(data.next && { next: data.next }), history: data.history, waiting: data.waiting },
-    operation,
-  );
+  const { data, grants, previews } = ctx;
+  const { doc, today, waiting } = data;
+  const base = doc.chain;
+  if (base === undefined) throw new Error('A preview needs a plan');
+  const now = { today, at: ctx.now.toISOString() };
+  const proposal = proposalFor(doc, plan, body, now, waiting);
   const categories = [...new Set([...own, ...changedCategories(proposal)])];
   const denied = deniedCategory(categories, grants);
   if (denied) return notAllowed(denied);
   const name =
     label ??
-    operationLabel(operation, plan, data.unit, {
-      history: data.history,
-      activities: data.activities,
+    operationLabel(body, today, plan, unitOf(data), {
+      history: historyOf(data),
+      activities: doc.activities,
       ...(typed !== undefined && { typed }),
     });
-  const summary = previewSummary(proposal, data, name);
-  const preview = ctx.previews.add({
+  const id = previews.newId();
+  const operation = makeOperation(
+    body.op === 'undo' ? body : { ...body, entry: { id, label: name } },
+    now,
+    waiting,
+  );
+  const after = applyOperation(doc, operation).doc;
+  const summary = previewSummary(proposal, data, name, after);
+  previews.add({
+    id,
     summary,
     operation,
     label: name,
     proposal,
     categories,
-    basePlan: plan,
+    base,
+    doc: after,
     createdAt: ctx.now,
   });
   return {
-    text: `${summary}\n${ASK} ${preview.id}`,
-    data: { previewId: preview.id, summary, label: name },
+    text: `${summary}\n${ASK} ${id}`,
+    data: { previewId: id, summary, label: name },
   };
 }
 
 // The tool works on the plan; with none it says so instead of previewing
 const withPlan =
   (make: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => ToolResult) =>
-  (ctx: CoachContext, args: Record<string, unknown>): ToolResult =>
-    ctx.data.plan ? make(ctx, args, ctx.data.plan) : { text: NO_PLAN };
+  (ctx: CoachContext, args: Record<string, unknown>): ToolResult => {
+    const plan = planOf(ctx.data);
+    return plan ? make(ctx, args, plan) : { text: NO_PLAN };
+  };
 
 const date = (value: unknown, field: string): IsoDate => dateArg(value, field) as IsoDate;
 
@@ -150,7 +184,8 @@ function shortenTarget(
     distance?: number;
     minutes?: number;
   };
-  const { unit, today } = ctx.data;
+  const { today } = ctx.data;
+  const unit = unitOf(ctx.data);
   const limits = shortenLimits(plan, sessionId, today);
   if (!limits) throw new InvalidRequestError('sessionId', 'is not a run that can be shortened');
   // As the app's sheet: a plan by distance shortens a run with a distance in the unit
@@ -191,12 +226,12 @@ function paceSuggestion(plan: Plan, data: CoachData): PaceSuggestion | undefined
 function activityCard(plan: Plan, data: CoachData) {
   const suggestion = activitySuggestion(
     plan,
-    data.activities,
+    data.doc.activities,
     loadHr(data),
     data.today,
     data.waiting,
   );
-  const activity = suggestion && data.activities.find((a) => a.id === suggestion.activityId);
+  const activity = suggestion && data.doc.activities.find((a) => a.id === suggestion.activityId);
   return suggestion && activity ? { suggestion, activity } : undefined;
 }
 
@@ -210,7 +245,8 @@ const SKIP_WORDS = { ill: 'ill', injured: 'injured', tiredOrSore: 'tired or sore
 
 function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
   const { data } = ctx;
-  const { today, unit } = data;
+  const { today } = data;
+  const unit = unitOf(data);
   const cards: { id: string; text: string; [fact: string]: unknown }[] = [];
 
   const found = activityCard(plan, data);
@@ -332,7 +368,7 @@ function acceptSuggestion(
 }
 
 function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
-  const preview = ctx.previews.take(args.preview_id as string, ctx.data.plan, ctx.now);
+  const preview = ctx.previews.take(args.preview_id as string, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
   const { label, operation } = preview;
@@ -375,7 +411,7 @@ const change = (
   title: string,
   description: string,
   inputSchema: JsonSchema,
-  body: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => OperationBody,
+  body: (ctx: CoachContext, args: Record<string, unknown>, plan: Plan) => ChangeBody,
   {
     alsoFor,
     typed,
@@ -554,7 +590,8 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       ['date', 'distance'],
     ),
     ({ data }, args) => {
-      const distanceM = Math.round((args.distance as number) * metresPer(data.unit));
+      const unit = unitOf(data);
+      const distanceM = Math.round((args.distance as number) * metresPer(unit));
       const goalTimeS = timeArg(args.goalTime, 'goalTime');
       return {
         op: 'addTuneUp',
@@ -562,7 +599,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
           race: {
             date: date(args.date, 'date'),
             distanceM,
-            name: tuneUpName(args.name, distanceM, data.unit),
+            name: tuneUpName(args.name, distanceM, unit),
             ...(goalTimeS !== undefined && { goalTimeS }),
           },
         },
@@ -624,7 +661,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     ),
     ({ data }, args) => {
       const t = args.temperature as number;
-      const celsius = data.unit === 'mi' ? Math.round(((t - 32) * 5) / 9) : t;
+      const celsius = unitOf(data) === 'mi' ? Math.round(((t - 32) * 5) / 9) : t;
       return { op: 'hotDay', args: { day: { date: date(args.date, 'date'), celsius } } };
     },
     { typed: (args) => args.temperature as number },
@@ -650,7 +687,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     ),
     ({ data }, args) => {
       const elevation = args.elevation as number;
-      const metres = data.unit === 'mi' ? Math.round(elevation / FEET_PER_METRE) : elevation;
+      const metres = unitOf(data) === 'mi' ? Math.round(elevation / FEET_PER_METRE) : elevation;
       return {
         op: 'atAltitude',
         args: {
@@ -691,7 +728,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     ]),
     ({ data }, args) => {
       const changeId = args.changeId as string;
-      if (!data.history.some((h) => h.id === changeId)) {
+      if (!historyOf(data).some((h) => h.id === changeId)) {
         throw new InvalidRequestError(
           'changeId',
           'is not a change that can be undone; see recent_changes',

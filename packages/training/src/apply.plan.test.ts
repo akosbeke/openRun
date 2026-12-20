@@ -1,6 +1,9 @@
 import {
   InvalidRequestError,
   addActivity,
+  chainEnd,
+  followOn,
+  generatePlan,
   countsForPaceCheck,
   hotDay,
   logSession,
@@ -15,6 +18,7 @@ import type {
   ActivitySuggestion,
   IsoDate,
   Plan,
+  PlanRequest,
   RunSession,
   RunSummary,
   Session,
@@ -30,6 +34,7 @@ import { fixturePlans } from './plans.test-helpers.js';
 
 // Week 3 of the benchmark plan runs Mon 7 Dec to Sun 13 Dec 2026
 const TODAY: IsoDate = '2026-12-09';
+type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 const AT = '2026-12-09T10:00:00.000Z';
 const plan = fixturePlans.benchmark;
 
@@ -326,5 +331,59 @@ describe('applyOperation: plan changes', () => {
     expect(() =>
       applyOperation(emptyDocument, make({ op: 'logSession', args: { entry } })),
     ).toThrow(NoPlanError);
+  });
+});
+
+describe('proposalOf', () => {
+  const refusal = (d: TrainingDocument, body: PlanChangeBody): InvalidRequestError => {
+    try {
+      proposalOf(d, body, { today: TODAY }, []);
+    } catch (e) {
+      expect(e).toBeInstanceOf(InvalidRequestError);
+      return e as InvalidRequestError;
+    }
+    throw new Error('did not throw');
+  };
+
+  describe('with a follower that takes over mid-week', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const lined = { ...(fixturePlans.benchmark.request as RaceRequest), startDate: '2027-01-13' };
+    lined.race = { ...lined.race, date: '2027-05-02' };
+    const next = generatePlan(followOn(base, { lined }));
+    const chained: TrainingDocument = {
+      ...docOf(base),
+      chain: { ...newChainState(base, 'c1'), next: { plan: next, lined: true, id: 'c2' } },
+    };
+    const week = base.weeks.find((w) => w.startDate === '2027-01-11') as Plan['weeks'][0];
+    const mover = week.sessions.find((s) => s.kind === 'run') as RunSession;
+
+    it('refuses to move a session to a day after the plan ends', () => {
+      expect(chainEnd(base, next)).toBe('2027-01-12');
+      const body: PlanChangeBody = {
+        op: 'moveSession',
+        args: { sessionId: mover.id, toDate: '2027-01-14' },
+      };
+      expect(refusal(chained, body).field).toBe('toDate');
+    });
+
+    it('refuses to add an activity after the plan ends', () => {
+      const body: PlanChangeBody = {
+        op: 'addActivity',
+        args: { activity: { date: '2027-01-14', type: 'hike', minutes: 60 } },
+      };
+      expect(refusal(chained, body)).toMatchObject({
+        field: 'activity.date',
+        message: 'is after this plan ends',
+      });
+    });
+  });
+
+  it('refuses a result on the goal race day, which only the app can record', () => {
+    const date = (plan.request as RaceRequest).race.date;
+    const e = refusal(doc, { op: 'recalibrate', args: { result: { ...raceResult, date } } });
+    expect(e).toMatchObject({
+      field: 'result',
+      message: 'is the goal race; enter it in the app, where it starts your recovery',
+    });
   });
 });

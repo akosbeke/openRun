@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GRANTS } from '../src/data.js';
+import { DEFAULT_GRANTS, historyOf, planOf, unitOf } from '../src/data.js';
 import { PLAN_TOOLS } from '../src/plantools.js';
 import { PreviewBook } from '../src/preview.js';
 import { callTool } from '../src/tool.js';
@@ -16,12 +16,41 @@ describe('readExport', () => {
     const { data, skipped } = readExport(file, TODAY);
     expect(skipped).toEqual([]);
     expect(data.today).toBe(TODAY);
-    expect(data.unit).toBe('mi');
-    expect(data.plan?.weeks).toHaveLength(file.training.plan.weeks.length);
-    expect(data.runs).toHaveLength(file.runs.length);
-    expect(data.activities).toHaveLength(file.activities.length);
-    expect(data.hr.maxHr).toBe(190);
+    expect(unitOf(data)).toBe('mi');
+    expect(planOf(data)?.weeks).toHaveLength(file.training.plan.weeks.length);
+    expect(data.doc.runs).toHaveLength(file.runs.length);
+    expect(data.doc.activities).toHaveLength(file.activities.length);
+    expect(data.doc.hr.maxHr).toBe(190);
     expect(data.waiting).toEqual([]);
+  });
+
+  it('reads the chain, the past plans and the run tracks into the training document', () => {
+    const file = example();
+    const { data } = readExport(file, TODAY);
+    const { chain } = data.doc;
+    expect(chain).toMatchObject({
+      currentId: file.training.id,
+      fallback: false,
+      goalDismissed: false,
+      next: { id: file.training.next.id, lined: false },
+      lined: file.training.linedUp,
+      raceResult: file.training.raceResult,
+    });
+    expect(chain?.current.history.map((h) => h.id)).toEqual(['change-1']);
+    expect(data.doc.pastPlans.map((p) => [p.id, p.archivedAt])).toEqual(
+      file.pastPlans.map((p: { id: string; archivedAt: string }) => [p.id, p.archivedAt]),
+    );
+    expect(data.doc.runs.map((r) => r.hasTrack)).toEqual([true, false]);
+    expect(data.tracks.get('run-outdoor')).toEqual(file.runs[0].track);
+  });
+
+  it('skips a lined-up request the engine refuses but keeps the plan', () => {
+    const file = example();
+    file.training.linedUp = { kind: 'nonsense' };
+    const { data, skipped } = readExport(file, TODAY);
+    expect(data.doc.chain?.lined).toBeUndefined();
+    expect(planOf(data)).toBeDefined();
+    expect(skipped).toEqual([expect.stringMatching(/^linedUp: /)]);
   });
 
   it('refuses a file that is not an openRun export', () => {
@@ -50,8 +79,8 @@ describe('readExport', () => {
     const id = file.runs[0].id;
     file.runs[0].distanceM = -5;
     const { data, skipped } = readExport(file, TODAY);
-    expect(data.runs.map((r) => r.id)).not.toContain(id);
-    expect(data.runs).toHaveLength(file.runs.length - 1);
+    expect(data.doc.runs.map((r) => r.id)).not.toContain(id);
+    expect(data.doc.runs).toHaveLength(file.runs.length - 1);
     expect(skipped).toHaveLength(1);
     expect(skipped[0]).toMatch(new RegExp(`^run ${id}: `));
     expect(skipped[0]).not.toContain('-5');
@@ -64,8 +93,8 @@ describe('readExport', () => {
     ];
     file.pastPlans = [{ id: 'p1', plan: { weeks: 'x' }, outcome: 'completed' }];
     const { data, skipped } = readExport(file, TODAY);
-    expect(data.history).toEqual([]);
-    expect(data.pastPlans).toEqual([]);
+    expect(historyOf(data)).toEqual([]);
+    expect(data.doc.pastPlans).toEqual([]);
     expect(skipped.some((s) => s.startsWith('history h1: '))).toBe(true);
     expect(skipped.some((s) => s.startsWith('pastPlan p1: '))).toBe(true);
   });
@@ -81,7 +110,7 @@ describe('readExport', () => {
       },
     ];
     const { data, skipped } = readExport(file, TODAY);
-    expect(data.history).toEqual([]);
+    expect(historyOf(data)).toEqual([]);
     expect(skipped).toEqual(['history h1: invalid label']);
   });
 
@@ -89,8 +118,8 @@ describe('readExport', () => {
     const file = example();
     file.training.raceResult = { distanceM: 10000, timeS: -1, date: '2026-12-01' };
     const { data, skipped } = readExport(file, TODAY);
-    expect(data.raceResult).toBeUndefined();
-    expect(data.plan).toBeDefined();
+    expect(data.doc.chain?.raceResult).toBeUndefined();
+    expect(planOf(data)).toBeDefined();
     expect(skipped).toEqual([expect.stringMatching(/^raceResult: /)]);
   });
 
@@ -98,13 +127,13 @@ describe('readExport', () => {
     const file = example();
     file.fitness = [{ nonsense: true }];
     const { data, skipped } = readExport(file, TODAY);
-    expect(data.fitness).toEqual([]);
+    expect(data.doc.fitness).toEqual([]);
     expect(skipped).toEqual([expect.stringMatching(/^fitness: /)]);
   });
 
   it('reads a file without a plan, and the plan tools say so', () => {
     const { data } = readExport({ ...example(), training: null }, TODAY);
-    expect(data.plan).toBeUndefined();
+    expect(planOf(data)).toBeUndefined();
     const result = callTool(
       PLAN_TOOLS,
       {
@@ -123,6 +152,6 @@ describe('readExport', () => {
   it('reads the unit as km when the runner never chose one', () => {
     const file = example();
     file.settings.unit = null;
-    expect(readExport(file, TODAY).data.unit).toBe('km');
+    expect(unitOf(readExport(file, TODAY).data)).toBe('km');
   });
 });

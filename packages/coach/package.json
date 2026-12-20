@@ -15,7 +15,8 @@
     "connector": "npm run build && node dist/cli/connector.js"
   },
   "dependencies": {
-    "@openrun/engine": "*"
+    "@openrun/engine": "*",
+    "@openrun/training": "*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
