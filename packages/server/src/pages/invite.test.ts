@@ -1,5 +1,7 @@
 import {
   Browser,
+  apiGet,
+  connectDevice,
   count,
   createInvite,
   setUpAdmin,
@@ -51,6 +53,14 @@ describe('invites', () => {
     expect((await runner.post('/admin/invites')).status).toBe(404);
     expect((await new Browser(server).post('/admin/invites')).status).toBe(303);
     expect(count(server.db, 'invites')).toBe(before);
+  });
+
+  it('revokes no device', async () => {
+    await signUpRunner(server, admin, RUNNER);
+    const key = await connectDevice(server, { ...RUNNER, deviceName: 'iPhone' });
+    await signUpRunner(server, admin, { name: 'Second', password: 'second password' });
+    expect((await apiGet(server, '/api/status', key)).status).toBe(200);
+    expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(0);
   });
 
   it('works once', async () => {
@@ -139,6 +149,33 @@ describe('password-reset links', () => {
     const again = await new Browser(server).post('/invite', { code, password: 'third password!' });
     expect(again.status).toBe(404);
     expect(count(server.db, 'accounts')).toBe(2);
+  });
+
+  it('disconnect every device of the account, and say so on the page', async () => {
+    await signUpRunner(server, admin, RUNNER);
+    const other = { name: 'Other', password: 'other password' };
+    await signUpRunner(server, admin, other);
+    const keys = [
+      await connectDevice(server, { ...RUNNER, deviceName: 'iPhone' }),
+      await connectDevice(server, { ...RUNNER, deviceName: 'iPad' }),
+    ];
+    const otherKey = await connectDevice(server, { ...other, deviceName: 'iPhone' });
+    for (const key of [...keys, otherKey]) {
+      expect((await apiGet(server, '/api/status', key)).status).toBe(200);
+    }
+    await admin.get('/admin');
+    const answer = await admin.post(`/admin/accounts/${accountId(RUNNER.name)}/reset`);
+    const code = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
+    const browser = new Browser(server);
+    const text = await (await browser.get(`/invite?code=${code}`)).text();
+    expect(text).toContain('This link was made by the admin of this openRun server.');
+    expect(text).toContain('Setting a new password disconnects every device connected to Runner.');
+    expect(
+      (await browser.post('/invite', { code, password: 'a new runner password' })).status,
+    ).toBe(303);
+    for (const key of keys) expect((await apiGet(server, '/api/status', key)).status).toBe(401);
+    expect((await apiGet(server, '/api/status', otherKey)).status).toBe(200);
+    expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(2);
   });
 
   it('expire after 48 hours', async () => {

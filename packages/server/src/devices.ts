@@ -26,6 +26,14 @@ export function createDevice(
   return key;
 }
 
+/** Inside a transaction: every live key of the account stops working. */
+export function revokeAccountDevices(db: Database, accountId: number, now: Date): void {
+  db.prepare('UPDATE devices SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL').run(
+    now.toISOString(),
+    accountId,
+  );
+}
+
 interface DeviceRow {
   device_id: number;
   device_name: string;

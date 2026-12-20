@@ -8,6 +8,7 @@ import {
 } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
+import { revokeAccountDevices } from '../devices.js';
 import { markUsed, openLink, type OpenLink } from '../invites.js';
 import { endAccountSessions, startSession } from '../sessions.js';
 import {
@@ -43,6 +44,8 @@ function invitePage(
           </form>`
       : html`<h1>New password</h1>
           <p>Choose a new password for ${link.name}.</p>
+          <p>This link was made by the admin of this openRun server.</p>
+          <p>Setting a new password disconnects every device connected to ${link.name}.</p>
           ${errorText(error)}
           <form method="post" action="/invite">
             ${hidden('code', code)}
@@ -101,6 +104,7 @@ export function registerInvite(router: Router, deps: PageDeps): void {
           accountId = link.accountId;
           setPasswordHash(deps.db, accountId, passwordHash);
           endAccountSessions(deps.db, accountId);
+          revokeAccountDevices(deps.db, accountId, now);
         }
         markUsed(deps.db, link.id, accountId, now);
         return accountId;
