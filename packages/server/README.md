@@ -80,9 +80,9 @@ address (carrier-grade NAT).
 
 ## Health check and the app
 
-`GET /health` answers `{"status":"ok","app":"openrun","server":<version>}`. The iPhone app calls the
-`/api/` paths from the origin `capacitor://localhost`, the only origin the server allows (CORS). A
-browser page on another origin gets no CORS headers.
+`GET /health` answers `{"status":"ok","app":"openrun","server":<version>}`. The iPhone app calls
+`GET /health` and the `/api/` paths from the origin `capacitor://localhost`, the only origin the
+server allows (CORS). A browser page on another origin gets no CORS headers.
 
 ## Rate limits
 

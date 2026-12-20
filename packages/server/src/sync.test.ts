@@ -896,8 +896,18 @@ describe('CORS for the app', () => {
     }
   });
 
+  it('carries the app origin on the health check, for the connect probe', async () => {
+    const res = await fetch(`${server.url}/health`, { headers: { Origin: APP } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe(APP);
+    const other = await fetch(`${server.url}/health`, {
+      headers: { Origin: 'https://example.com' },
+    });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
   it('gives the server pages no CORS headers', async () => {
-    for (const path of ['/health', '/style.css', '/signin']) {
+    for (const path of ['/style.css', '/signin']) {
       const res = await fetch(server.url + path, { headers: { Origin: APP } });
       expect(res.headers.get('access-control-allow-origin')).toBeNull();
     }
