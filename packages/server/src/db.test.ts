@@ -121,4 +121,15 @@ describe('transaction', () => {
     ).toThrow('boom');
     expect(db.prepare('SELECT COUNT(*) AS n FROM accounts').get()).toEqual({ n: 0 });
   });
+
+  it('rethrows the original error when the transaction already ended', () => {
+    expect(() =>
+      db.transaction(() => {
+        addAccount('ada');
+        db.exec('ROLLBACK');
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM accounts').get()).toEqual({ n: 0 });
+  });
 });

@@ -10,6 +10,7 @@ import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { revokeAccountDevices } from '../devices.js';
 import { markUsed, openLink, type OpenLink } from '../invites.js';
+import { deleteAccountCodes } from '../oauth.js';
 import { endAccountSessions, startSession } from '../sessions.js';
 import {
   errorText,
@@ -105,6 +106,7 @@ export function registerInvite(router: Router, deps: PageDeps): void {
           setPasswordHash(deps.db, accountId, passwordHash);
           endAccountSessions(deps.db, accountId);
           revokeAccountDevices(deps.db, accountId, now);
+          deleteAccountCodes(deps.db, accountId);
         }
         markUsed(deps.db, link.id, accountId, now);
         return accountId;

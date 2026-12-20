@@ -113,7 +113,8 @@ export class Database {
       this.#db.exec('COMMIT');
       return result;
     } catch (e) {
-      this.#db.exec('ROLLBACK');
+      // A failed statement or COMMIT may have ended the transaction; the original error says why
+      if (this.#db.isTransaction) this.#db.exec('ROLLBACK');
       throw e;
     }
   }

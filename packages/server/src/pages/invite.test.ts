@@ -1,9 +1,14 @@
 import {
   Browser,
   apiGet,
+  authorizePath,
   connectDevice,
   count,
   createInvite,
+  pkcePair,
+  postToken,
+  pressConnect,
+  tokenFields,
   setUpAdmin,
   signUpRunner,
   startTestServer,
@@ -176,6 +181,25 @@ describe('password-reset links', () => {
     for (const key of keys) expect((await apiGet(server, '/api/status', key)).status).toBe(401);
     expect((await apiGet(server, '/api/status', otherKey)).status).toBe(200);
     expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(2);
+  });
+
+  it('make a connect code issued before the reset useless', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const { verifier, challenge } = pkcePair();
+    const back = await pressConnect(runner, authorizePath(challenge));
+    const code = back.searchParams.get('code') ?? '';
+    await admin.get('/admin');
+    const answer = await admin.post(`/admin/accounts/${accountId(RUNNER.name)}/reset`);
+    const reset = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
+    const browser = new Browser(server);
+    await browser.get(`/invite?code=${reset}`);
+    expect(
+      (await browser.post('/invite', { code: reset, password: 'a new runner password' })).status,
+    ).toBe(303);
+    const res = await postToken(server, tokenFields(code, verifier));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_grant' });
+    expect(count(server.db, 'devices')).toBe(0);
   });
 
   it('expire after 48 hours', async () => {

@@ -89,6 +89,11 @@ export function issueCode(
   return `${REDIRECT_URI}?${new URLSearchParams({ code, state: request.state }).toString()}`;
 }
 
+/** Inside a transaction: the account's codes stop working, used or not. */
+export function deleteAccountCodes(db: Database, accountId: number): void {
+  db.prepare('DELETE FROM auth_codes WHERE account_id = ?').run(accountId);
+}
+
 interface CodeRow {
   account_id: number;
   client_id: string;
