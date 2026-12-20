@@ -24,6 +24,7 @@ function show(status: SyncStatus | undefined, waiting = 0) {
       connection: () => (status.kind === 'disconnected' ? undefined : connection),
       syncNow: vi.fn(() => Promise.resolve()),
       waiting: () => waiting,
+      retire: vi.fn(),
     },
     status,
     connect: vi.fn(),
@@ -47,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -134,6 +136,12 @@ describe('ServerGroup, connected', () => {
     expect(props.sync?.syncNow).toHaveBeenCalledOnce();
   });
 
+  it('no changes waiting while offline: only that the server can’t be reached', () => {
+    show({ kind: 'waiting', count: 0, offline: true });
+    expect(rowText('No changes waiting')).toContain("Can't reach the server.");
+    expect(rowText('No changes waiting')).not.toContain('safe');
+  });
+
   it('one change waiting while it is sent', () => {
     show({ kind: 'waiting', count: 1, offline: false });
     group().getByText('1 change waiting');
@@ -191,8 +199,19 @@ describe('ServerGroup, connected', () => {
     fireEvent.click(group().getByRole('button', { name: 'Choose' }));
     fireEvent.click(sheet().getByRole('button', { name: /The server's/ }));
     await waitFor(() => expect(props.connect).toHaveBeenCalledWith(connectedState));
+    expect(props.sync?.retire).toHaveBeenCalledOnce();
     expect(flow.resumeChoice).toHaveBeenCalledWith(connection);
     expect(flow.finishChoice).toHaveBeenCalledWith('server');
+  });
+
+  it('replaced by an empty account elsewhere: uploads the phone’s training without asking', async () => {
+    const { props, flow } = show({ kind: 'choose', phone, server: { runs: 0 } });
+    flow.finishChoice.mockResolvedValue({ kind: 'connected', state: connectedState });
+    await waitFor(() => expect(props.connect).toHaveBeenCalledWith(connectedState));
+    expect(props.sync?.retire).toHaveBeenCalledOnce();
+    expect(flow.resumeChoice).toHaveBeenCalledWith(connection);
+    expect(flow.finishChoice).toHaveBeenCalledWith('phone');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('replaced on another device: Cancel disconnects', async () => {
@@ -201,6 +220,15 @@ describe('ServerGroup, connected', () => {
     fireEvent.click(sheet().getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(props.disconnect).toHaveBeenCalledOnce());
     expect(flow.abandonChoice).not.toHaveBeenCalled();
+  });
+
+  it('replaced on another device: a failed Cancel says it could not disconnect', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { props } = show({ kind: 'choose', phone, server });
+    vi.mocked(props.disconnect).mockRejectedValueOnce(new Error('keychain'));
+    fireEvent.click(group().getByRole('button', { name: 'Choose' }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Cancel' }));
+    await sheet().findByText("Couldn't disconnect. Try again.");
   });
 
   it('disconnect asks first and names the waiting changes', async () => {

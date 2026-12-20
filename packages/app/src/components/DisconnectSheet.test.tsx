@@ -8,7 +8,10 @@ function show(over: Partial<Parameters<typeof DisconnectSheet>[0]> = {}) {
   return fns;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  vi.restoreAllMocks();
+  cleanup();
+});
 
 describe('DisconnectSheet', () => {
   it('says what stays where', () => {

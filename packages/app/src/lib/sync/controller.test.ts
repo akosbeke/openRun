@@ -358,6 +358,19 @@ describe('sync controller', () => {
     expect(sync.waiting()).toBe(0);
   });
 
+  it('a retired sync saves nothing, sends nothing and keeps the changes it is told of', async () => {
+    const send = vi.fn<Client['send']>();
+    const { sync, change, storage, store } = setup(empty, { send });
+    const before = store.doc();
+    sync.retire();
+    const g1 = goalTime('e1', 3000);
+    change(g1);
+    await sync.syncNow();
+    expect(send).not.toHaveBeenCalled();
+    expect(storage.getItem(SYNC_KEY)).toBeNull();
+    expect(sync.retired()).toEqual([{ op: g1, before, after: store.doc() }]);
+  });
+
   it('disconnect deletes the key and the sync state and keeps what is shown', async () => {
     const { sync, storage, keychain, replaced } = setup(withQueue(goalTime('e1', 3000)));
 

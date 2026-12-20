@@ -50,14 +50,21 @@ export type SyncDeps = {
 
 export type Refusal = { readonly label: string; readonly reason: string };
 
+// A change made while a sync was retired, with what was shown before and after it
+export type Retired = {
+  readonly op: Operation;
+  readonly before: TrainingDocument;
+  readonly after: TrainingDocument;
+};
+
 export type Sync = {
   status(): SyncStatus;
   connection(): Connection | undefined;
   // The changes that have not reached the server
   waiting(): number;
   subscribe(listener: () => void): () => void;
-  // After the store applied the operation
-  changed(op: Operation): void;
+  // After the store applied the operation; seen: what was shown after it, when not now
+  changed(op: Operation, seen?: TrainingDocument): void;
   // Catches up, then sends until the queue is empty or held
   syncNow(): Promise<void>;
   recheck(): { entry: QueueEntry; document: TrainingDocument } | undefined;
@@ -67,6 +74,10 @@ export type Sync = {
   refusals(): readonly Refusal[];
   dismissRefusals(): void;
   disconnect(): Promise<void>;
+  // While a choice replaces this sync: it saves nothing and sends nothing, and keeps the changes
+  // it is told of for the sync that replaces it
+  retire(): void;
+  retired(): readonly Retired[] | undefined;
 };
 
 const NO_MESSAGE = "Your server's plan doesn't allow it.";
@@ -110,6 +121,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   let running: Promise<void> | undefined;
   let again = false;
   let catchUpWanted = false;
+  let retired: { list: Retired[]; shown: TrainingDocument } | undefined;
 
   const notify = () => {
     for (const listener of listeners) listener();
@@ -117,7 +129,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
 
   // A failed save keeps the state in memory; the next change saves it whole
   function commit(next: SyncState): void {
-    if (next === state) return;
+    if (next === state || retired !== undefined) return;
     state = next;
     if (!saveSyncState(storage, next)) console.warn('Could not save the sync state');
     notify();
@@ -374,6 +386,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   }
 
   function run(withCatchUp: boolean): Promise<void> {
+    if (retired !== undefined) return Promise.resolve();
     if (withCatchUp) catchUpWanted = true;
     if (running !== undefined) {
       again = true;
@@ -432,9 +445,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    changed(op) {
+    changed(op, seen = store.doc()) {
       if (state === undefined) return;
-      commit(enqueue(state, op, store.doc(), deps.newId()));
+      if (retired !== undefined) {
+        retired.list.push({ op, before: retired.shown, after: seen });
+        retired.shown = seen;
+        return;
+      }
+      commit(enqueue(state, op, seen, deps.newId()));
       // An error is reported through onError
       run(false).catch(() => undefined);
     },
@@ -471,5 +489,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       notify();
     },
     disconnect: disconnected,
+    retire() {
+      retired ??= { list: [], shown: store.doc() };
+    },
+    retired: () => retired?.list,
   };
 }

@@ -4,13 +4,12 @@ import { ago } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Summary, SyncState } from '../lib/sync/types';
+import { FAILED } from './ConnectSheet';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Row } from './ui/Row';
 
 type Side = 'phone' | 'server';
-
-const FAILED = "Couldn't connect. Try again.";
 
 function line(s: Summary, now: Date): string {
   const plan = [s.plan, s.race && formatDate(s.race, 'long')].filter(Boolean).join(', ');
@@ -31,8 +30,10 @@ export const KeepWhichSheet: FC<{
   choose: (keep: Side) => Promise<ConnectResult>;
   onConnected: (state: SyncState) => void;
   onCancel: () => Promise<void>;
+  // What a failed onCancel says
+  cancelFailed: string;
   onClose?: () => void;
-}> = ({ phone, server, choose, onConnected, onCancel, onClose }) => {
+}> = ({ phone, server, choose, onConnected, onCancel, cancelFailed, onClose }) => {
   const [busy, setBusy] = useState<Side | 'cancel'>();
   const [error, setError] = useState<string>();
   const now = new Date();
@@ -62,7 +63,7 @@ export const KeepWhichSheet: FC<{
     } catch (e) {
       console.error('Cancelling the choice failed', e instanceof Error ? e.name : typeof e);
       setBusy(undefined);
-      setError(FAILED);
+      setError(cancelFailed);
     }
   };
 
@@ -104,7 +105,7 @@ export const KeepWhichSheet: FC<{
                   <span className="row-sub-line">{replaces}</span>
                 </>
               }
-              value={busy === side ? 'Connecting…' : undefined}
+              value={busy === side ? 'Working…' : undefined}
               disabled={busy !== undefined}
               onClick={() => void pick(side)}
             />

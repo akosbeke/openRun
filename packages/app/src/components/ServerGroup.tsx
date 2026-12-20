@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ago } from '../lib/dates';
 import { EXPORT_NOTES } from '../lib/export/useSheetExport';
 import type { ConnectFlow } from '../lib/sync/appSync';
+import type { ConnectResult } from '../lib/sync/connect';
 import type { Sync, SyncStatus } from '../lib/sync/controller';
 import type { Summary, SyncState } from '../lib/sync/types';
-import { ConnectSheet } from './ConnectSheet';
+import { ConnectSheet, FAILED } from './ConnectSheet';
 import type { Connected } from './ConnectSheet';
 import { DisconnectSheet } from './DisconnectSheet';
 import { KeepWhichSheet } from './KeepWhichSheet';
@@ -15,7 +16,7 @@ import { Group } from './ui/Group';
 import { Row } from './ui/Row';
 
 export type ServerSync = {
-  sync: Pick<Sync, 'connection' | 'syncNow' | 'waiting'> | undefined;
+  sync: Pick<Sync, 'connection' | 'syncNow' | 'waiting' | 'retire'> | undefined;
   status: SyncStatus | undefined;
   connect(state: SyncState): void;
   disconnect(): Promise<void>;
@@ -52,7 +53,10 @@ function statusRow(status: Exclude<SyncStatus, { kind: 'choose' }>, now: Date): 
       return status.offline
         ? {
             title: `${changes(status.count)} waiting`,
-            sub: "Can't reach the server. Your changes are safe on this phone.",
+            sub:
+              status.count === 0
+                ? "Can't reach the server."
+                : "Can't reach the server. Your changes are safe on this phone.",
             tone: 'warn',
             action: 'tryAgain',
           }
@@ -119,6 +123,41 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
     if (result.kind === 'connected') connected(result.state);
     else setOpen({ kind: 'choose', phone: result.phone, server: result.server, connected: false });
   };
+
+  // Replaced on another device: the old sync is retired before the choice, so it saves nothing
+  // over the new one, and the changes made meanwhile go to the new one
+  const chooseConnected = async (keep: 'phone' | 'server'): Promise<ConnectResult> => {
+    const c = sync?.connection();
+    if (sync === undefined || c === undefined) throw new Error('No connected server to choose for');
+    sync.retire();
+    await flow.resumeChoice(c);
+    return flow.finishChoice(keep);
+  };
+
+  // An account emptied elsewhere has nothing to keep: the phone's training goes up without asking
+  const emptied =
+    status?.kind === 'choose' && status.server.plan === undefined && status.server.runs === 0;
+  const uploading = useRef(false);
+  useEffect(() => {
+    if (!emptied) {
+      uploading.current = false;
+      return;
+    }
+    // Once while it is emptied: after a failure the question is shown
+    if (uploading.current) return;
+    uploading.current = true;
+    chooseConnected('phone').then(
+      (result) => {
+        if (result.kind === 'connected') server.connect(result.state);
+        else console.warn('The upload to an emptied account did not finish', result.kind);
+      },
+      (e: unknown) =>
+        console.error(
+          'The upload to an emptied account failed',
+          e instanceof Error ? e.name : typeof e,
+        ),
+    );
+  });
 
   const address = status?.kind === 'disconnected' ? status.address : sync?.connection()?.address;
   const account = sync?.connection()?.account;
@@ -205,16 +244,13 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
         <KeepWhichSheet
           phone={open.phone}
           server={open.server}
-          choose={async (keep) => {
-            const c = sync?.connection();
-            if (open.connected && c !== undefined) await flow.resumeChoice(c);
-            return flow.finishChoice(keep);
-          }}
+          choose={open.connected ? chooseConnected : flow.finishChoice}
           onConnected={connected}
           onCancel={async () => {
             await (open.connected ? server.disconnect() : flow.abandonChoice());
             close();
           }}
+          cancelFailed={open.connected ? "Couldn't disconnect. Try again." : FAILED}
           {...(open.connected && { onClose: close })}
         />
       )}

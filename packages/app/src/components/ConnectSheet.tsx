@@ -4,7 +4,7 @@ import type { ConnectResult } from '../lib/sync/connect';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-const FAILED = "Couldn't connect. Try again.";
+export const FAILED = "Couldn't connect. Try again.";
 
 export type Connected = Extract<ConnectResult, { kind: 'connected' | 'choose' }>;
 

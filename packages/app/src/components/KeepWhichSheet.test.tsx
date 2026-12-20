@@ -19,7 +19,15 @@ function show(over: Partial<Parameters<typeof KeepWhichSheet>[0]> = {}) {
     onConnected: vi.fn(),
     onCancel: vi.fn(() => Promise.resolve()),
   };
-  render(<KeepWhichSheet phone={phone} server={server} {...fns} {...over} />);
+  render(
+    <KeepWhichSheet
+      phone={phone}
+      server={server}
+      cancelFailed="Couldn't connect. Try again."
+      {...fns}
+      {...over}
+    />,
+  );
   return fns;
 }
 
@@ -32,6 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -80,6 +89,7 @@ describe('KeepWhichSheet', () => {
     let finish: (r: ConnectResult) => void = () => undefined;
     const fns = show({ choose: vi.fn(() => new Promise<ConnectResult>((r) => (finish = r))) });
     fireEvent.click(choice(/This phone's/));
+    expect(choice(/This phone's/).textContent).toContain('Working…');
     expect(cancel().disabled).toBe(true);
     expect(choice(/The server's/).disabled).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -88,5 +98,15 @@ describe('KeepWhichSheet', () => {
     await waitFor(() => expect(cancel().disabled).toBe(false));
     fireEvent.click(cancel());
     expect(fns.onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('a failed Cancel says why', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    show({
+      cancelFailed: "Couldn't disconnect. Try again.",
+      onCancel: vi.fn(() => Promise.reject(new Error('keychain'))),
+    });
+    fireEvent.click(cancel());
+    await screen.findByText("Couldn't disconnect. Try again.");
   });
 });

@@ -4,9 +4,16 @@ import { localToday } from '../dates';
 import { readStorage } from '../storage';
 import type { TrainingStore } from '../trainingStore';
 import { createAppSync } from './appSync';
-import type { Sync, SyncStatus } from './controller';
+import type { Retired, Sync, SyncStatus } from './controller';
 import { loadSyncState } from './state';
 import type { SyncState } from './types';
+
+// The changes made after what the new sync confirmed: the upload sent the phone's training as it was
+// then. None when the server's training replaced the phone's, as after a restore
+function after(retired: readonly Retired[], state: SyncState): readonly Retired[] {
+  const from = retired.findIndex((r) => r.before === state.confirmed.doc);
+  return from === -1 ? [] : retired.slice(from);
+}
 
 type Connected = {
   readonly sync: Sync;
@@ -48,11 +55,17 @@ export function useSync(store: Pick<TrainingStore, 'doc' | 'replace'>): {
   const status = useSyncExternalStore(current?.subscribe ?? none, current?.status ?? nothing);
   const connect = useCallback(
     (state: SyncState) => {
-      // A sync whose key was removed, or whose account was replaced, is replaced by the new one
-      const kind = current?.status().kind;
-      if (current !== undefined && kind !== 'disconnected' && kind !== 'choose')
+      // A sync whose key was removed, or retired for a choice, is replaced by the new one
+      const retired = current?.sync.retired();
+      if (
+        current !== undefined &&
+        retired === undefined &&
+        current.status().kind !== 'disconnected'
+      )
         throw new Error('A server is already connected');
-      setCurrent(connected(createAppSync(state, store)));
+      const sync = createAppSync(state, store);
+      for (const r of after(retired ?? [], state)) sync.changed(r.op, r.after);
+      setCurrent(connected(sync));
     },
     [current, store],
   );

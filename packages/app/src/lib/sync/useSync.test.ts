@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { emptyDocument } from '@openrun/training';
+import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Saved } from '../trainingStore';
 import { SYNC_KEY } from './state';
@@ -24,6 +24,12 @@ const state: SyncState = {
   confirmed: { version: 3, doc: emptyDocument },
   queue: [],
 };
+const op = (unit: 'km' | 'mi') =>
+  makeOperation(
+    { op: 'setUnit', args: { unit } },
+    { today: '2026-12-16', at: '2026-12-16T09:30:00.000Z' },
+    [],
+  );
 const saved: Saved = { saved: true, archiveFailed: false, logUnsaved: false };
 const store = { doc: () => emptyDocument, replace: () => Promise.resolve(saved) };
 
@@ -77,6 +83,54 @@ describe('useSync', () => {
     const next = { ...state, connection: { ...state.connection, account: 'another' } };
     act(() => result.current.connect(next));
     expect(result.current.sync?.connection()).toEqual(next.connection);
+  });
+
+  it('connect takes over the changes made after the upload, on the new generation', async () => {
+    serverConnect.getKey.mockResolvedValue({ key: 'key' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('offline'))),
+    );
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    let shown = emptyDocument;
+    const live = { doc: () => shown, replace: () => Promise.resolve(saved) };
+    const change = (op: ReturnType<typeof makeOperation>) => {
+      shown = applyOperation(shown, op).doc;
+      result.current.sync?.changed(op);
+    };
+    const { result } = renderHook(() => useSync(live));
+    result.current.sync?.retire();
+    change(op('mi'));
+    // What the upload sent; only the change after it is new to the server
+    const uploaded = shown;
+    change(op('km'));
+    const next: SyncState = {
+      connection: { ...state.connection, generation: 'gen-2' },
+      confirmed: { version: 0, doc: uploaded },
+      queue: [],
+    };
+    act(() => result.current.connect(next));
+    expect(result.current.sync?.waiting()).toBe(1);
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem(SYNC_KEY) ?? '{}') as SyncState;
+      expect(stored.connection.generation).toBe('gen-2');
+      expect(stored.queue.map((e) => e.operation.args)).toEqual([{ unit: 'km' }]);
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('connect drops the changes when the server’s training replaced the phone’s', () => {
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    const { result } = renderHook(() => useSync(store));
+    result.current.sync?.retire();
+    result.current.sync?.changed(op('mi'));
+    const next: SyncState = {
+      ...state,
+      connection: { ...state.connection, generation: 'gen-2' },
+      confirmed: { version: 4, doc: { ...emptyDocument, unit: 'mi' } },
+    };
+    act(() => result.current.connect(next));
+    expect(result.current.sync?.waiting()).toBe(0);
   });
 
   it('disconnect deletes the key and leaves no sync and no status', async () => {
