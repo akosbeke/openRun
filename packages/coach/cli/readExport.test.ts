@@ -154,4 +154,12 @@ describe('readExport', () => {
     file.settings.unit = null;
     expect(unitOf(readExport(file, TODAY).data)).toBe('km');
   });
+
+  it('reports a unit that is neither km nor mi, and reads km', () => {
+    const file = example();
+    file.settings.unit = 'furlongs';
+    const { data, skipped } = readExport(file, TODAY);
+    expect(skipped).toEqual([expect.stringMatching(/^unit: .*furlongs/)]);
+    expect(unitOf(data)).toBe('km');
+  });
 });

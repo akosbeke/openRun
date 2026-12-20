@@ -199,6 +199,9 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
 
   const settings = isRecord(json.settings) ? json.settings : {};
   const unit = settings.unit === 'mi' ? 'mi' : 'km';
+  if (![undefined, null, 'km', 'mi'].includes(settings.unit as string | null | undefined)) {
+    skip('unit', `${String(settings.unit)} is not km or mi`);
+  }
   const hr = once('heartRate', () => checkHrSetting(settings.heartRate ?? {}, today)) ?? {};
 
   const training = isRecord(json.training) ? json.training : undefined;

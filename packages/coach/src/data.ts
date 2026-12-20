@@ -1,5 +1,6 @@
 import { resolveZones } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, LoadHr, Plan, TrackPoint } from '@openrun/engine';
+import { MissingUnitError } from '@openrun/training';
 import type { HistoryEntry, TrainingDocument } from '@openrun/training';
 
 export type Category = 'plan' | 'runs' | 'fitness' | 'profile' | 'strength';
@@ -15,12 +16,12 @@ export const DEFAULT_GRANTS: Grants = {
 };
 
 export type CoachData = {
-  doc: TrainingDocument;
-  today: IsoDate;
-  waiting: readonly string[];
+  readonly doc: TrainingDocument;
+  readonly today: IsoDate;
+  readonly waiting: readonly string[];
   // Run tracks live outside the document, by run id
-  tracks: ReadonlyMap<string, readonly TrackPoint[]>;
-  healthBirthDate?: IsoDate;
+  readonly tracks: ReadonlyMap<string, readonly TrackPoint[]>;
+  readonly healthBirthDate?: IsoDate;
 };
 
 export const planOf = ({ doc }: CoachData): Plan | undefined => doc.chain?.current.plan;
@@ -28,8 +29,12 @@ export const planOf = ({ doc }: CoachData): Plan | undefined => doc.chain?.curre
 export const historyOf = ({ doc }: CoachData): readonly HistoryEntry[] =>
   doc.chain?.current.history ?? [];
 
-// A document without a plan may have no unit yet
-export const unitOf = ({ doc }: CoachData): DistanceUnit => doc.unit ?? 'km';
+// A document without a plan may have no unit yet; with a plan the unit is always set
+export function unitOf({ doc }: CoachData): DistanceUnit {
+  if (doc.unit !== undefined) return doc.unit;
+  if (doc.chain !== undefined) throw new MissingUnitError();
+  return 'km';
+}
 
 export function loadHr({ doc, healthBirthDate, today }: CoachData): LoadHr {
   const { hr } = doc;
