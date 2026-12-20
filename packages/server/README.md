@@ -1,0 +1,79 @@
+# openRun server
+
+An optional, self-hosted server for openRun: accounts by invite, and sync of each runner's training
+between their devices. The app works without it.
+
+Not ready for real use before v1. There is no migration between versions yet: after updating, if the
+server refuses to start or answers with errors, stop it and delete `./data` (this deletes every account
+and all training on the server).
+
+## Start
+
+Needs Docker with Compose. From `packages/server`:
+
+```
+docker compose up -d --build
+docker compose logs server
+```
+
+The log prints a one-time setup link (`…/setup?code=…`). Open it and create the first account, which
+becomes the admin. A restart before that prints a new link, and the old one stops working.
+
+On Linux, create `./data` before the first start and make it writable for the container's user
+(uid 1000): `mkdir data && sudo chown 1000:1000 data`.
+
+## Invite a runner
+
+On the admin page (`/admin`), create an invite link and send it to the runner. It works once, for 48
+hours. The runner opens it and picks a name and password.
+
+## Connect a device
+
+The app connects in a later version. The flow is ready: the app opens `/authorize` on the server, the
+runner signs in and presses Connect, and the app exchanges the code at `/api/token` for its own device
+key. `scripts/smoke.sh` drives the same flow with curl. The runner can disconnect a device on their
+account page (`/account`).
+
+## Back up
+
+Everything is in `./data`: the SQLite file `openrun.db` with its `openrun.db-wal` and `openrun.db-shm`
+files. Stop the container (`docker compose stop`) and copy the folder, or copy all three files together
+while nobody is syncing. Copying only `openrun.db` while the server runs can lose recent changes.
+
+## Configuration
+
+Set in the environment or a `.env` file beside `docker-compose.yml`:
+
+| Variable      | Default                 | Meaning                                                                                              |
+| ------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`  | `http://localhost:8080` | The address clients and links use. Must be `https://` unless the host is `localhost` or `127.0.0.1`. |
+| `PORT`        | `8080`                  | The port the server listens on (and Compose publishes).                                              |
+| `DATA_DIR`    | `/data` in the image    | Where the database lives. Compose mounts `./data` there.                                             |
+| `TRUST_PROXY` | `false`                 | Read the client's address from `X-Forwarded-For`. Only behind a proxy.                               |
+
+## Behind a reverse proxy
+
+Put exactly one trusted proxy (Caddy, nginx, Traefik) in front for HTTPS, and set `TRUST_PROXY=true`.
+The server takes the last `X-Forwarded-For` entry, the one your proxy adds; with more than one proxy in
+the chain it would see a proxy's address.
+
+Without `TRUST_PROXY` behind a proxy, every client has the proxy's address, so they all share one
+rate-limit key for sign-in and token exchange. The same happens when many runners share one public
+address (carrier-grade NAT).
+
+## Rate limits
+
+- Sign-in allows 5 failed tries per 15 minutes per address and per name. Anyone can therefore lock a
+  name out for 15 minutes by guessing wrong; it unlocks by itself. The setup link, invite links and the
+  token exchange allow 5 failed tries per 15 minutes per address.
+- At most 2 password checks run at once. Others get a "busy" page and can try again a moment later.
+
+## What the admin can and cannot see
+
+- The admin pages list accounts (name, created, last active, disabled) and invites. They never show
+  training: no plans, runs or other data from the app.
+- The admin can create a password-reset link for any runner. Using it sets a new password, ends all of
+  that runner's sessions and disconnects every one of their devices. So taking an account over through a
+  reset is visible to the runner: their devices stop syncing.
+- Whoever runs the server can read the database file directly, training included. Only use a server
+  run by someone you trust with that data.
