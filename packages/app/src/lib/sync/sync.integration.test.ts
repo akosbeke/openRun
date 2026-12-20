@@ -1,0 +1,467 @@
+// @vitest-environment node
+import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
+import {
+  Browser,
+  connectDevice,
+  pressConnect,
+  setUpAdmin,
+  signUpRunner,
+  startTestServer,
+} from '@openrun/server/test-helpers';
+import type { TestServer } from '@openrun/server/test-helpers';
+import { applyOperation, fingerprint, makeOperation } from '@openrun/training';
+import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chainOf } from '../export/collect';
+import type { ExportTraining } from '../export/collect';
+import exampleJson from '../export/example-export.json';
+import type { PlanStorage } from '../planStore';
+import { readRestoreFile } from '../restore/read';
+import type { RestoreFile } from '../restore/read';
+import type { StorageHold } from '../storage';
+import { webTrackStore } from '../trackStore';
+import type { TrackStore } from '../trackStore';
+import { createTrainingStore, loadTrainingDocument } from '../trainingStore';
+import type { RunsOperation, TrainingStore } from '../trainingStore';
+import { createClient } from './client';
+import { connect, finishChoice } from './connect';
+import type { ConnectDeps, ConnectResult } from './connect';
+import { createSync } from './controller';
+import type { Sync, SyncDeps } from './controller';
+import { documentKeys } from './documentKeys';
+import { replaceAll } from './replaceAll';
+import { SYNC_KEY, loadSyncState } from './state';
+import type { SyncState } from './types';
+
+const NOW = new Date('2026-12-16T09:30:00.000Z');
+const today = '2026-12-16' as IsoDate;
+const at = NOW.toISOString();
+const RUNNER = { name: 'Runner', password: 'runner password 1' };
+
+const { snapshot, tracks: exampleTracks } = readRestoreFile(
+  JSON.stringify(exampleJson),
+  today,
+) as RestoreFile;
+const example: TrainingDocument = {
+  chain: chainOf(snapshot.training as ExportTraining),
+  pastPlans: snapshot.pastPlans,
+  fitness: snapshot.fitness,
+  runs: snapshot.runs,
+  activities: snapshot.activities,
+  unit: 'mi',
+  hr: snapshot.settings.heartRate,
+};
+
+const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
+const goalTime = (goalTimeS: number): Operation =>
+  make({
+    op: 'setGoalTime',
+    args: { goalTimeS },
+    entry: { id: `goal-${goalTimeS}`, label: 'Goal time' },
+  });
+const unit = (u: 'km' | 'mi'): Operation => make({ op: 'setUnit', args: { unit: u } });
+const track: TrackPoint[] = [
+  { t: 0, d: 0, hr: 120 },
+  { t: 60, d: 180, hr: 130 },
+  { t: 120, d: 360, hr: 140 },
+];
+const runRecord = (id: string): RunRecord => ({
+  id,
+  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  start: '2026-12-15T09:00:00.000Z',
+  end: '2026-12-15T09:02:10.000Z',
+  date: '2026-12-15' as IsoDate,
+  location: 'outdoor',
+  distanceM: 360,
+  movingS: 120,
+  elapsedS: 130,
+  track,
+});
+const recordRun = (id: string) =>
+  make({ op: 'recordRuns', args: { records: [runRecord(id)] } }) as RunsOperation;
+
+type Phone = {
+  entries: Map<string, string>;
+  storage: PlanStorage;
+  tracks: TrackStore;
+  key: string | undefined;
+  offline: boolean;
+  store: TrainingStore;
+  sync: Sync | undefined;
+  restarts: number;
+  errors: unknown[];
+};
+
+let server: TestServer;
+let runner: Browser;
+
+beforeEach(async () => {
+  server = await startTestServer({ now: NOW });
+  runner = await signUpRunner(server, await setUpAdmin(server), RUNNER);
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await server.close();
+});
+
+const clientOf = (phone: Pick<Phone, 'offline'>, key: () => string | undefined) =>
+  createClient({
+    address: server.url,
+    key: async () => key(),
+    fetch: (input, init) =>
+      phone.offline ? Promise.reject(new TypeError('offline')) : fetch(input, init),
+  });
+
+// The browser's storage holds the training and, as on the web, the tracks
+async function newPhone(
+  doc?: TrainingDocument,
+  tracks: ReadonlyMap<string, readonly TrackPoint[]> = new Map(),
+): Promise<Phone> {
+  const entries = new Map<string, string>(doc === undefined ? [] : documentKeys(doc));
+  const storage = {
+    getItem: (k: string) => entries.get(k) ?? null,
+    setItem(k: string, v: string) {
+      entries.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => entries.delete(k),
+  };
+  const phone = {
+    entries,
+    storage,
+    tracks: webTrackStore({ ...storage, keys: () => [...entries.keys()] }),
+    key: undefined,
+    offline: false,
+    sync: undefined,
+    restarts: 0,
+    errors: [],
+  } as Omit<Phone, 'store'> as Phone;
+  for (const [id, points] of tracks) await phone.tracks.write(id, JSON.stringify(points));
+  launch(phone);
+  return phone;
+}
+
+// What the app's launch does: the store and the sync from storage
+function launch(phone: Phone): void {
+  const loaded = loadTrainingDocument(phone.storage, today);
+  phone.store = createTrainingStore(loaded.doc, {
+    storage: phone.storage,
+    tracks: () => phone.tracks,
+    flush: () => Promise.resolve(),
+    fitnessWritable: loaded.fitnessWritable,
+    fitnessStored: loaded.fitnessStored,
+    held: () => false,
+  });
+  const state = loadSyncState(phone.storage, today);
+  if (state === 'unreadable') throw new Error('The stored sync state is unreadable');
+  phone.sync = state && createSync(state, syncDeps(phone));
+}
+
+// The hold the browser would give, over this phone's storage
+const holdOf = (phone: Phone): StorageHold => ({
+  tracks: phone.tracks,
+  commit({ set, remove }) {
+    for (const key of remove) phone.entries.delete(key);
+    for (const [key, value] of set) phone.entries.set(key, value);
+    return Promise.resolve();
+  },
+  release: () => undefined,
+});
+
+const replaceAllOf =
+  (phone: Phone): SyncDeps['replaceAll'] =>
+  async (doc, tracks, state) => {
+    // replaceAll lists the stored keys through the browser's storage: this phone's
+    vi.stubGlobal('localStorage', Object.fromEntries(phone.entries));
+    try {
+      await replaceAll(doc, tracks, state, {
+        hold: () => holdOf(phone),
+        restart: () => phone.restarts++,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+const syncDeps = (phone: Phone): SyncDeps => ({
+  client: clientOf(phone, () => phone.key),
+  storage: phone.storage,
+  store: { doc: () => phone.store.doc(), replace: (doc, t) => phone.store.replace(doc, t) },
+  keychain: {
+    deleteKey() {
+      phone.key = undefined;
+      return Promise.resolve();
+    },
+  },
+  now: () => at,
+  newId: () => crypto.randomUUID(),
+  replaceAll: replaceAllOf(phone),
+  onError: (e) => phone.errors.push(e),
+});
+
+const exports = { phone: 0, server: 0 };
+
+const connectDeps = (phone: Phone): ConnectDeps => ({
+  client: (address, key) => clientOf(phone, () => key),
+  plugin: {
+    // The sign-in sheet: the runner, signed in on the server's pages, presses Connect
+    async signIn({ url }) {
+      const back = await pressConnect(runner, url.slice(server.url.length));
+      return { url: back.href };
+    },
+    getKey: () => Promise.resolve(phone.key === undefined ? {} : { key: phone.key }),
+    setKey({ key }) {
+      phone.key = key;
+      return Promise.resolve();
+    },
+    deleteKey() {
+      phone.key = undefined;
+      return Promise.resolve();
+    },
+  },
+  store: { doc: () => phone.store.doc() },
+  storage: phone.storage,
+  tracks: phone.tracks,
+  now: () => at,
+  newId: () => crypto.randomUUID(),
+  exportPhone() {
+    exports.phone++;
+    return Promise.resolve(true);
+  },
+  exportServer() {
+    exports.server++;
+    return Promise.resolve(true);
+  },
+  replaceAll: replaceAllOf(phone),
+});
+
+// As the app does after a connect: a download restarted it, an upload goes on with the state
+async function connected(phone: Phone, result: Promise<ConnectResult>): Promise<SyncState> {
+  const restarts = phone.restarts;
+  const answer = await result;
+  if (answer.kind !== 'connected') throw new Error(`The connect ended ${answer.kind}`);
+  if (phone.restarts > restarts) launch(phone);
+  else phone.sync = createSync(answer.state, syncDeps(phone));
+  return answer.state;
+}
+
+const connectPhone = (phone: Phone) => connected(phone, connect(server.url, connectDeps(phone)));
+
+async function phoneWith(
+  doc: TrainingDocument | undefined,
+  tracks?: ReadonlyMap<string, readonly TrackPoint[]>,
+): Promise<Phone & { sync: Sync }> {
+  const phone = await newPhone(doc, tracks);
+  await connectPhone(phone);
+  if (phone.sync === undefined) throw new Error('The phone did not connect');
+  return phone as Phone & { sync: Sync };
+}
+
+// What App does: an operation that changed the training is passed to sync
+async function change(phone: Phone, op: Operation): Promise<void> {
+  const before = phone.store.doc();
+  const saving =
+    op.op === 'recordRuns'
+      ? phone.store.dispatchRuns(op)
+      : Promise.resolve(phone.store.dispatch(op));
+  if (phone.store.doc() !== before) phone.sync?.changed(op);
+  await saving;
+}
+
+async function serverDoc(key: string | undefined) {
+  const got = await clientOf({ offline: false }, () => key).document();
+  if ('status' in got) throw new Error(`The server answered ${got.status}`);
+  return got;
+}
+
+async function expectSame(phone: Phone, key = phone.key): Promise<TrainingDocument> {
+  const client = clientOf({ offline: false }, () => key);
+  const { doc } = await serverDoc(key);
+  const shown = phone.store.doc();
+  expect(fingerprint(shown)).toBe(fingerprint(doc));
+  expect(shown.runs).toEqual(doc.runs);
+  for (const run of doc.runs.filter((r) => r.hasTrack)) {
+    const stored = await phone.tracks.read(run.id);
+    expect(stored === undefined ? undefined : JSON.parse(stored)).toEqual(
+      await client.track(run.id),
+    );
+  }
+  expect(phone.errors).toEqual([]);
+  return doc;
+}
+
+const withRuns = (doc: TrainingDocument) => doc.runs.filter((r) => r.hasTrack).length;
+
+describe('sync against the real server', () => {
+  beforeEach(() => {
+    exports.phone = 0;
+    exports.server = 0;
+  });
+
+  it("an empty account takes the phone's training", async () => {
+    const phone = await phoneWith(example, exampleTracks);
+
+    const doc = await expectSame(phone);
+    expect(doc.runs.map((r) => r.id)).toEqual(example.runs.map((r) => r.id));
+    expect(withRuns(doc)).toBeGreaterThan(0);
+    expect(phone.restarts).toBe(0);
+  });
+
+  it("an empty phone takes the server's training with tracks", async () => {
+    const source = (await phoneWith(example, exampleTracks)).store.doc();
+    const phone = await newPhone();
+
+    await connectPhone(phone);
+
+    expect(phone.restarts).toBe(1);
+    expect(phone.store.doc().runs.map((r) => r.id)).toEqual(source.runs.map((r) => r.id));
+    expect(fingerprint(phone.store.doc())).toBe(fingerprint(source));
+    for (const id of exampleTracks.keys()) expect(await phone.tracks.read(id)).toBeDefined();
+    await expectSame(phone);
+  });
+
+  // The phone's training: another goal time and one run fewer than the server's
+  const phoneDoc = (): TrainingDocument => {
+    const changed = applyOperation(example, goalTime(1500)).doc;
+    return { ...changed, runs: changed.runs.slice(1) };
+  };
+
+  it("keeping the phone's replaces the server's", async () => {
+    await phoneWith(example, exampleTracks);
+    const phone = await newPhone(phoneDoc());
+    const kept = phone.store.doc();
+
+    const result = await connect(server.url, connectDeps(phone));
+    expect(result.kind).toBe('choose');
+    await connected(phone, finishChoice('phone', connectDeps(phone)));
+
+    expect(exports.server).toBe(1);
+    expect(phone.restarts).toBe(0);
+    const doc = await expectSame(phone);
+    expect(fingerprint(doc)).toBe(fingerprint(kept));
+    expect(doc.runs.map((r) => r.id)).toEqual(kept.runs.map((r) => r.id));
+  });
+
+  it("keeping the server's replaces the phone's", async () => {
+    const source = (await phoneWith(example, exampleTracks)).store.doc();
+    const phone = await newPhone(phoneDoc());
+
+    const result = await connect(server.url, connectDeps(phone));
+    expect(result.kind).toBe('choose');
+    await connected(phone, finishChoice('server', connectDeps(phone)));
+
+    expect(exports.phone).toBe(1);
+    expect(phone.restarts).toBe(1);
+    expect(fingerprint(phone.store.doc())).toBe(fingerprint(source));
+    expect(phone.store.doc().runs.map((r) => r.id)).toEqual(source.runs.map((r) => r.id));
+    await expectSame(phone);
+  });
+
+  it('offline changes are sent in order once back', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    phone.offline = true;
+
+    await change(phone, goalTime(1500));
+    await change(phone, unit('km'));
+    await change(phone, recordRun('run-offline'));
+    await phone.sync.syncNow();
+    expect(phone.sync.status()).toEqual({ kind: 'waiting', count: 3, offline: true });
+    const queued = (JSON.parse(phone.storage.getItem(SYNC_KEY) ?? '') as SyncState).queue;
+
+    phone.offline = false;
+    await phone.sync.syncNow();
+
+    expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
+    const { generation } = await serverDoc(phone.key);
+    const log = await clientOf(phone, () => phone.key).operations(generation, 0);
+    if ('status' in log) throw new Error(`The log answered ${log.status}`);
+    expect(log.operations.map((o) => o.id)).toEqual(queued.map((e) => e.id));
+    expect(log.operations.map((o) => o.operation.op)).toEqual([
+      'setGoalTime',
+      'setUnit',
+      'recordRuns',
+    ]);
+    const doc = await expectSame(phone);
+    expect(doc.unit).toBe('km');
+    expect(doc.runs.some((r) => r.id === 'run-offline')).toBe(true);
+  });
+
+  it("another device's change arrives in catch-up", async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const other = await phoneWith(undefined);
+    expect(other.restarts).toBe(1);
+
+    await change(other, goalTime(1500));
+    await change(other, recordRun('run-other'));
+    await other.sync.syncNow();
+    expect(other.sync.status().kind).toBe('upToDate');
+
+    await phone.sync.syncNow();
+
+    expect(phone.sync.status().kind).toBe('upToDate');
+    expect(phone.store.doc().runs.some((r) => r.id === 'run-other')).toBe(true);
+    expect(await phone.tracks.read('run-other')).toBe(JSON.stringify(track));
+    await expectSame(phone);
+    await expectSame(other);
+  });
+
+  // Both phones start on the same plan; the other changes the goal time first
+  async function behind() {
+    const phone = await phoneWith(example, exampleTracks);
+    const other = await phoneWith(undefined);
+    await change(other, goalTime(1500));
+    await other.sync.syncNow();
+    return { phone, other };
+  }
+
+  it('a plan change made on an older plan comes back for re-check, then applies', async () => {
+    const { phone, other } = await behind();
+
+    await change(phone, goalTime(1400));
+    await phone.sync.syncNow();
+    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+
+    await phone.sync.applyRecheck();
+
+    expect(phone.sync.status().kind).toBe('upToDate');
+    const doc = await expectSame(phone);
+    expect(fingerprint(doc)).toBe(
+      fingerprint(applyOperation(other.store.doc(), goalTime(1400)).doc),
+    );
+    await other.sync.syncNow();
+    await expectSame(other);
+  });
+
+  it('a dropped re-check lets the rest through', async () => {
+    const { phone, other } = await behind();
+
+    await change(phone, goalTime(1400));
+    await change(phone, unit('km'));
+    await phone.sync.syncNow();
+    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 1 });
+
+    await phone.sync.dropRecheck();
+
+    expect(phone.sync.status().kind).toBe('upToDate');
+    const doc = await expectSame(phone);
+    expect(fingerprint(doc)).toBe(fingerprint(applyOperation(other.store.doc(), unit('km')).doc));
+    await other.sync.syncNow();
+    await expectSame(other);
+  });
+
+  it('a revoked key disconnects', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const { id } = server.db.prepare('SELECT id FROM devices').get() as { id: number };
+    await runner.get('/account');
+    expect((await runner.post(`/account/devices/${id}/revoke`)).status).toBe(303);
+
+    await phone.sync.syncNow();
+
+    expect(phone.sync.status()).toEqual({ kind: 'disconnected', address: server.url });
+    expect(phone.key).toBeUndefined();
+    expect(phone.storage.getItem(SYNC_KEY)).toBeNull();
+    const key = await connectDevice(server, { ...RUNNER, deviceName: 'Laptop' });
+    await expectSame(phone, key);
+  });
+});
