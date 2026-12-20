@@ -1,7 +1,15 @@
 import { createServer, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { html } from './html.js';
-import { MAX_BODY_BYTES, MAX_FORM_BYTES, Router, htmlReply, json, type LogLine } from './http.js';
+import {
+  MAX_BODY_BYTES,
+  MAX_FORM_BYTES,
+  MAX_UPLOAD_BYTES,
+  Router,
+  htmlReply,
+  json,
+  type LogLine,
+} from './http.js';
 
 let server: Server;
 let base: string;
@@ -11,6 +19,7 @@ beforeEach(async () => {
   logs = [];
   const router = new Router();
   router.post('/echo', async (req) => json(200, { got: await req.json() }));
+  router.post('/big', async (req) => json(200, { got: await req.json(MAX_UPLOAD_BYTES) }));
   router.post('/form', async (req) => json(200, { name: (await req.form()).get('name') }));
   router.get('/page', () => htmlReply(200, html`<p>hi</p>`));
   router.get('/items/:id', (req) => json(200, { id: req.params['id'] }));
@@ -132,6 +141,12 @@ describe('request bodies', () => {
     const body = JSON.stringify('x'.repeat(MAX_BODY_BYTES - 2));
     const res = await postJson('/echo', body);
     expect(res.status).toBe(200);
+  });
+
+  it('lets a route raise the cap for its own body', async () => {
+    const body = JSON.stringify('x'.repeat(MAX_BODY_BYTES + 1));
+    expect((await postJson('/echo', body)).status).toBe(413);
+    expect((await postJson('/big', body)).status).toBe(200);
   });
 
   it('answers a declared length over 8 MB with 413 at once and closes the connection', async () => {

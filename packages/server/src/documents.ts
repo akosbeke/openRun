@@ -19,6 +19,13 @@ export function readPosition(db: Database, accountId: number): Position | undefi
     .get(accountId) as Position | undefined;
 }
 
+/** When the account's training last changed, as an ISO instant. */
+export function readUpdatedAt(db: Database, accountId: number): string | undefined {
+  const row = db.prepare('SELECT updated_at FROM documents WHERE account_id = ?').get(accountId) as
+    { updated_at: string } | undefined;
+  return row?.updated_at;
+}
+
 /** The account's document, checked; a row that no longer checks throws, so the account gets 500. */
 export function loadDocument(db: Database, accountId: number): Stored | undefined {
   const row = db

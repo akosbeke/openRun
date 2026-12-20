@@ -18,6 +18,7 @@ import {
   type Operation,
   type Outcome,
 } from '@openrun/training';
+import type { Account } from './accounts.js';
 import type { AppDeps } from './app.js';
 import { deviceIsLive, requireDevice, type Device } from './devices.js';
 import {
@@ -26,12 +27,21 @@ import {
   loadDocument,
   readPosition,
   readTrack,
+  readUpdatedAt,
   recordTracks,
   removeTracks,
   updateDocument,
   writeTrack,
 } from './documents.js';
-import { errorName, json, type Handler, type Reply, type Request, type Router } from './http.js';
+import {
+  MAX_UPLOAD_BYTES,
+  errorName,
+  json,
+  type Handler,
+  type Reply,
+  type Request,
+  type Router,
+} from './http.js';
 
 export const SERVER_VERSION = '0.1.0';
 export const MIN_CLIENT_VERSION = '0.1.0';
@@ -54,7 +64,12 @@ function compareVersions(a: string, b: string): number | undefined {
   return 0;
 }
 
-type ApiHandler = (req: Request, accountId: number, device: Device) => Reply | Promise<Reply>;
+type ApiHandler = (
+  req: Request,
+  accountId: number,
+  device: Device,
+  account: Account,
+) => Reply | Promise<Reply>;
 
 const unauthorized = (): Reply =>
   json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
@@ -70,7 +85,7 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
     if (order === undefined || order < 0) {
       return json(426, { status: 'updateApp', minimum: MIN_CLIENT_VERSION });
     }
-    return handler(req, found.account.id, found.device);
+    return handler(req, found.account.id, found.device, found.account);
   };
 }
 
@@ -226,14 +241,17 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.get(
     '/api/status',
-    api(deps, (_req, accountId) =>
-      json(200, {
+    api(deps, (_req, accountId, _device, account) => {
+      const updatedAt = readUpdatedAt(db, accountId);
+      return json(200, {
         server: SERVER_VERSION,
         engine: ENGINE_VERSION,
         minimumClient: MIN_CLIENT_VERSION,
+        account: account.name,
         ...readPosition(db, accountId),
-      }),
-    ),
+        ...(updatedAt !== undefined && { updatedAt }),
+      });
+    }),
   );
 
   router.get(
@@ -247,7 +265,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
   router.post(
     '/api/document',
     api(deps, async (req, accountId, device) => {
-      const body = await req.json();
+      const body = await req.json(MAX_UPLOAD_BYTES);
       if (!isRecord(body)) return invalid(req, 'The body is not an object');
       let checked: {
         document: ReturnType<typeof checkDocument>;
@@ -340,7 +358,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
   router.post(
     '/api/operations',
     api(deps, async (req, accountId, device) => {
-      const body = await req.json();
+      const body = await req.json(MAX_UPLOAD_BYTES);
       const fields = sendFields(body);
       if (typeof fields === 'string') return invalid(req, fields);
       const raw = (body as Record<string, unknown>).operation;

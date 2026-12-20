@@ -8,6 +8,10 @@
     "node": ">=24"
   },
   "main": "dist/src/main.js",
+  "exports": {
+    ".": "./dist/src/main.js",
+    "./test-helpers": "./src/test-helpers.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
