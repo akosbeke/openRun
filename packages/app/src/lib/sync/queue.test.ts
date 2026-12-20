@@ -250,6 +250,25 @@ describe('queue rules', () => {
     expect(caught.confirmed.version).toBe(4);
   });
 
+  it.each([
+    ['starts at the confirmed version', 3],
+    ['starts below the confirmed version', 2],
+    ['skips a version', 5],
+  ])('applyLog throws when a page %s', (_name, version) => {
+    const state = withQueue(runs);
+    expect(() =>
+      applyLog(state, [{ version, id: 'other', operation: goalTime('e9', 2900) }]),
+    ).toThrow(/does not follow/);
+  });
+
+  it('applyLog throws on a gap inside a page', () => {
+    const page = [
+      { version: 4, id: 'a', operation: goalTime('e8', 2900) },
+      { version: 6, id: 'b', operation: goalTime('e9', 2800) },
+    ];
+    expect(() => applyLog(empty, page)).toThrow(/does not follow/);
+  });
+
   describe('after a recheck', () => {
     const server = applyOperation(doc, goalTime('e9', 2900)).doc;
     const held = (): SyncState => ({

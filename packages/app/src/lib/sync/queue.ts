@@ -168,6 +168,11 @@ export function onAnswer(
 export function applyLog(state: SyncState, page: LogPage['operations']): SyncState {
   let { confirmed, queue } = state;
   for (const { version, id, operation } of page) {
+    if (version !== confirmed.version + 1) {
+      throw new Error(
+        `Log version ${version} does not follow confirmed version ${confirmed.version}`,
+      );
+    }
     confirmed = { version, doc: applyOperation(confirmed.doc, operation).doc };
     queue = queue.filter((e) => e.id !== id);
   }
