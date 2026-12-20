@@ -563,7 +563,7 @@ describe('apply_change', () => {
   it('refuses a second preview made on the plan the first one changed', () => {
     const ctx = context(data);
     ctx.apply = (p) => {
-      ctx.data = { ...ctx.data, doc: p.doc };
+      ctx.data = { ...ctx.data, doc: applyOperation(ctx.data.doc, p.operation).doc };
       return 'Saved.';
     };
     call(ctx, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' });

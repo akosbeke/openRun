@@ -1,7 +1,24 @@
 import {
+  ENGINE_VERSION,
   InvalidRequestError,
   addActivity,
+  addTuneUp,
+  atAltitude,
   chainEnd,
+  changeDays,
+  changeStyle,
+  changeUnit,
+  clearHotDay,
+  easeBackIn,
+  easeForActivity,
+  easeOff,
+  goAway,
+  moveSession,
+  recalibrate,
+  removeActivity,
+  setGoalTime,
+  shortenForActivity,
+  shortenSession,
   followOn,
   generatePlan,
   countsForPaceCheck,
@@ -19,6 +36,7 @@ import type {
   IsoDate,
   Plan,
   PlanRequest,
+  Proposal,
   RunSession,
   RunSummary,
   Session,
@@ -335,6 +353,47 @@ describe('applyOperation: plan changes', () => {
 });
 
 describe('proposalOf', () => {
+  const engine: Record<string, (p: Plan) => Proposal> = {
+    moveSession: (p) => moveSession(p, run.id, toDate, chainEnd(p)),
+    shortenSession: (p) => shortenSession(p, run.id, { seconds }, TODAY),
+    easeOff: (p) => easeOff(p, { start: TODAY, days: 3 }, TODAY, []),
+    goAway: (p) =>
+      goAway(p, { start: '2026-12-21', end: '2026-12-23', running: 'easy' }, TODAY, []),
+    changeDays: (p) => changeDays(p, { from: '2026-12-14', days }, TODAY, []),
+    changeStyle: (p) => changeStyle(p, { from: '2026-12-14', style }, TODAY, []),
+    addTuneUp: (p) =>
+      addTuneUp(p, { date: '2027-01-02', distanceM: 5000, name: 'Parkrun' }, TODAY, []),
+    setGoalTime: (p) => setGoalTime(p, 3000),
+    easeBackIn: (p) => easeBackIn(p, TODAY, []),
+    addActivity: (p) => addActivity(p, activity, TODAY, []),
+    removeActivity: (p) => removeActivity(p, activityId, TODAY),
+    hotDay: (p) => hotDay(p, { date: run.date, celsius: 30 }, TODAY),
+    clearHotDay: (p) => clearHotDay(p, run.date, TODAY),
+    atAltitude: (p) =>
+      atAltitude(p, { window: { start: '2026-12-21', days: 5 }, metres: 2000 }, TODAY),
+    recalibrate: (p) => recalibrate(p, raceResult, TODAY, []),
+    shortenForActivity: (p) => shortenForActivity(p, suggestion, TODAY),
+    easeForActivity: (p) => easeForActivity(p, suggestion, TODAY),
+    changeUnit: (p) => changeUnit(p, { from: '2026-12-14', unit: 'mi' }, TODAY, []),
+  };
+
+  it.each(changes)('gives the engine proposal for %s', (name, body, start = doc) => {
+    const direct = engine[name];
+    if (direct === undefined) throw new Error(`no engine call for ${name}`);
+    expect(proposalOf(start, body, { today: TODAY }, [])).toEqual(direct(currentOf(start).plan));
+  });
+
+  it('makeOperation stamps the engine version, today, the time and the waiting runs', () => {
+    expect(make({ op: 'dismissGoal', args: {} }, ['s1'])).toEqual({
+      op: 'dismissGoal',
+      args: {},
+      today: TODAY,
+      at: AT,
+      waiting: ['s1'],
+      engineVersion: ENGINE_VERSION,
+    });
+  });
+
   const refusal = (d: TrainingDocument, body: PlanChangeBody): InvalidRequestError => {
     try {
       proposalOf(d, body, { today: TODAY }, []);

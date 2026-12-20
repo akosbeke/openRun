@@ -15,7 +15,9 @@ export type Preview = {
   // The grants apply_change needs: the tool's own and what the proposal changes
   categories: readonly Category[];
   base: ChainState; // the chain the operation was made on
-  doc: TrainingDocument; // the document after the operation, which the summary describes
+  // The document the summary describes, for the preview only: a host replays operation on its
+  // current document, which may have gained runs since, and never stores this one
+  doc: TrainingDocument;
   createdAt: Date;
 };
 

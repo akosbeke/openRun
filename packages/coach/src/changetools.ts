@@ -26,7 +26,7 @@ import type {
   Trip,
   Weekday,
 } from '@openrun/engine';
-import { applyOperation, makeOperation, proposalOf } from '@openrun/training';
+import { NoPlanError, applyOperation, makeOperation, proposalOf } from '@openrun/training';
 import type { TrainingDocument } from '@openrun/training';
 import { historyOf, loadHr, planOf, unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
@@ -75,12 +75,6 @@ type PreviewOptions = {
   own?: readonly Category[];
 };
 
-const currentPlan = (doc: TrainingDocument): Plan => {
-  const plan = doc.chain?.current.plan;
-  if (!plan) throw new Error('The change left no plan');
-  return plan;
-};
-
 // An undo has no proposal of its own: it brings back the plan the app's undo leaves
 function proposalFor(
   doc: TrainingDocument,
@@ -90,7 +84,8 @@ function proposalFor(
   waiting: readonly string[],
 ): Proposal {
   if (body.op !== 'undo') return proposalOf(doc, body, now, waiting);
-  const proposed = currentPlan(applyOperation(doc, makeOperation(body, now, waiting)).doc);
+  const proposed = applyOperation(doc, makeOperation(body, now, waiting)).doc.chain?.current.plan;
+  if (proposed === undefined) throw new NoPlanError();
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
 }
 
@@ -103,7 +98,7 @@ function previewChange(
   const { data, grants, previews } = ctx;
   const { doc, today, waiting } = data;
   const base = doc.chain;
-  if (base === undefined) throw new Error('A preview needs a plan');
+  if (base === undefined) throw new NoPlanError();
   const now = { today, at: ctx.now.toISOString() };
   const proposal = proposalFor(doc, plan, body, now, waiting);
   const categories = [...new Set([...own, ...changedCategories(proposal)])];
