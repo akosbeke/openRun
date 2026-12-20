@@ -7,6 +7,7 @@ function show(over: Partial<Parameters<typeof DeleteSheet>[0]> = {}) {
   render(
     <DeleteSheet
       native={true}
+      host={undefined}
       canExport={true}
       exporting={false}
       exportNote={undefined}

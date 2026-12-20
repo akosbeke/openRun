@@ -6,7 +6,7 @@ import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 
 const pick = vi.fn();
 const draw = (disabled = false, busy?: string, open = false) =>
-  render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} />);
+  render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} connected={false} />);
 const input = () => screen.getByLabelText('Restore from a file') as HTMLInputElement;
 const file = () => new File(['{}'], 'openrun.json', { type: 'application/json' });
 
@@ -82,7 +82,9 @@ describe('RestoreRow', () => {
     const button = screen.getByRole('button', { name: 'Restore from a file' });
     expect(document.activeElement).not.toBe(button);
     const focus = vi.spyOn(button, 'focus');
-    view.rerender(<RestoreRow pick={pick} disabled={false} busy={undefined} open={false} />);
+    view.rerender(
+      <RestoreRow pick={pick} disabled={false} busy={undefined} open={false} connected={false} />,
+    );
     expect(document.activeElement).toBe(button);
     expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
   });

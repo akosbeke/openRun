@@ -138,7 +138,7 @@ export const ExportRows = ({
   serverAddress,
 }: {
   version: string;
-  serverAddress?: string;
+  serverAddress?: string | undefined;
 }): ReactNode => (
   <DataGroup
     version={version}
@@ -160,7 +160,7 @@ export const SetupData = ({
   version: string;
   exportable: boolean;
   deletable: boolean;
-  serverAddress?: string;
+  serverAddress?: string | undefined;
 }): ReactNode => (
   <DataGroup
     version={version}
