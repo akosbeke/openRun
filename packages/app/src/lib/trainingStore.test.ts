@@ -11,7 +11,7 @@ import { HR_KEY } from './hrSetting';
 import { IMPORT_KEY } from './import/importState';
 import { PLAN_KEY, saveChain } from './planStore';
 import { RUN_SUMMARIES_KEY } from './runStore';
-import { flushStorage, holdStorage, readWriteStorage, trackStore } from './storage';
+import { flushStorage, holdStorage, readWriteStorage, storageHeld, trackStore } from './storage';
 import type { TrackStore } from './trackStore';
 import { createTrainingStore, loadTrainingDocument } from './trainingStore';
 import type { RunsOperation } from './trainingStore';
@@ -83,6 +83,7 @@ function setUp(initial: TrainingDocument = emptyDocument, fitnessWritable = true
     flush: () => Promise.resolve(),
     fitnessWritable,
     fitnessStored: true,
+    held: () => false,
   });
   return { storage, tracks, store };
 }
@@ -252,6 +253,41 @@ describe('createTrainingStore', () => {
     ]);
   });
 
+  it('after a failed track write, a later change writes neither the import state nor the chain', async () => {
+    const { storage, tracks, store } = started();
+    tracks.failing.add('w1');
+    await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    const during = store.dispatch(setHr);
+    expect(during.saved).toBe(false);
+    expect(storage.writes).toEqual([HR_KEY]);
+    tracks.failing.clear();
+    storage.writes.length = 0;
+    const retried = await store.dispatchRuns(runsOp({ op: 'recordRuns', args: { records: [] } }));
+    expect(retried.saved).toBe(true);
+    expect(storage.writes).toEqual([
+      'track:w1',
+      RUN_SUMMARIES_KEY,
+      IMPORT_KEY,
+      PLAN_KEY,
+      FITNESS_KEY,
+    ]);
+  });
+
+  it('a change made as a run save finishes writes the chain itself', async () => {
+    const { storage, store } = started();
+    let during: ReturnType<typeof store.dispatch> | undefined;
+    const saving = store
+      .dispatchRuns(runsOp({ op: 'recordRuns', args: { records: [] } }))
+      .then((r) => r);
+    void saving.then(() => {
+      during = store.dispatch(op({ op: 'dismissGoal', args: {} }));
+    });
+    await saving;
+    await Promise.resolve();
+    expect(during?.saved).toBe(true);
+    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').goalDismissed).toBe(true);
+  });
+
   it('removes the summaries of deleted runs before their tracks', async () => {
     const { storage, tracks, store } = started();
     await store.dispatchRuns(
@@ -292,6 +328,7 @@ describe('createTrainingStore', () => {
       flush: () => Promise.resolve(),
       fitnessWritable: loaded.fitnessWritable,
       fitnessStored: loaded.fitnessStored,
+      held: () => false,
     });
     expect(store.saveDirty().saved).toBe(true);
     expect(storage.writes).toEqual([]);
@@ -346,12 +383,35 @@ describe('createTrainingStore', () => {
         flush: flushStorage,
         fitnessWritable: true,
         fitnessStored: true,
+        held: storageHeld,
       });
       const hold = holdStorage();
       try {
         expect(store.dispatch(startPlan).saved).toBe(false);
         expect(localStorage.length).toBe(0);
         expect(store.doc().chain?.currentId).toBe('c1');
+      } finally {
+        hold.release();
+      }
+    });
+
+    it('reports nothing saved while held, also for a change that writes no key', async () => {
+      const store = createTrainingStore(emptyDocument, {
+        storage: readWriteStorage,
+        tracks: trackStore,
+        flush: flushStorage,
+        fitnessWritable: true,
+        fitnessStored: true,
+        held: storageHeld,
+      });
+      const hold = holdStorage();
+      try {
+        expect(store.dispatch(op({ op: 'deleteActivities', args: { ids: [] } })).saved).toBe(false);
+        const runs = await store.dispatchRuns(
+          runsOp({ op: 'recordRuns', args: { records: [runRecord('r1', AT)] } }),
+        );
+        expect(runs.saved).toBe(false);
+        expect(localStorage.length).toBe(0);
       } finally {
         hold.release();
       }

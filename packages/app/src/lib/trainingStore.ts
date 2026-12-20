@@ -36,6 +36,8 @@ export type StoreDeps = {
   // From loadTrainingDocument
   readonly fitnessWritable: boolean;
   readonly fitnessStored: boolean;
+  // A restore or delete is in progress, so nothing is saved
+  readonly held: () => boolean;
 };
 
 export type RunsOperation = Extract<Operation, { op: 'recordRuns' | 'deleteRuns' | 'importRuns' }>;
@@ -268,18 +270,23 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       dirty.unit ||
       dirty.hr;
     return {
-      saved: !left,
+      saved: !left && !deps.held(),
       archiveFailed: dirty.archive.size > 0,
       logUnsaved: !deps.fitnessWritable || (dirty.fitness && !waiting),
     };
   }
+
+  // A record goes to disk before the log that links it, so a run left unwritten holds back the
+  // import state and the chain (and the log behind it)
+  const runsUnwritten = () =>
+    dirty.tracks.size > 0 || dirty.runs.size > 0 || dirty.removedRuns.size > 0;
 
   function saveDirty(): Saved {
     const waiting = runSaves > 0;
     if (!waiting) saveSummaries();
     saveActivityList();
     saveArchive();
-    if (!waiting) {
+    if (!waiting && !runsUnwritten()) {
       saveImport();
       saveChainAndLog();
     }
@@ -288,19 +295,24 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   }
 
   async function saveWithRuns(): Promise<Saved> {
-    const runsSaved = await saveRuns();
-    // A run save queued after this one writes the chain, which already has its runs
-    const waiting = runSaves > 1;
-    saveActivityList();
-    saveArchive();
-    // A record goes to disk before the log that links it, and the import state before the plan
-    if (runsSaved && !waiting) {
-      saveImport();
-      await deps.flush([IMPORT_KEY]);
-      saveChainAndLog();
+    try {
+      const runsSaved = await saveRuns();
+      // A run save queued after this one writes the chain, which already has its runs
+      const waiting = runSaves > 1;
+      saveActivityList();
+      saveArchive();
+      // The import state goes before the plan
+      if (runsSaved && !waiting) {
+        saveImport();
+        await deps.flush([IMPORT_KEY]);
+        saveChainAndLog();
+      }
+      saveSettings();
+      return result(waiting);
+    } finally {
+      // Before the caller resumes, so a change made then writes the chain itself
+      runSaves--;
     }
-    saveSettings();
-    return result(waiting);
   }
 
   return {
@@ -316,7 +328,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     dispatchRuns(op) {
       const outcome = apply(op);
       runSaves++;
-      const saving = queue.then(saveWithRuns).finally(() => runSaves--);
+      const saving = queue.then(saveWithRuns);
       queue = saving.catch(() => undefined);
       return saving.then((saved) => ({ outcome, ...saved }));
     },

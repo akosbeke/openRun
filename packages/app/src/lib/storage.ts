@@ -108,6 +108,9 @@ const unheldStorage = {
 
 let held: StorageHold | undefined;
 
+// A restore or delete holds storage; nothing else is saved meanwhile
+export const storageHeld = (): boolean => held !== undefined;
+
 export const writeStorage = {
   setItem: (key: string, value: string): boolean => !held && unheldStorage.setItem(key, value),
   removeItem: (key: string): boolean => !held && unheldStorage.removeItem(key),
