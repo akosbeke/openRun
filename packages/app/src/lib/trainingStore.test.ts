@@ -1,0 +1,414 @@
+import { generatePlan, watchWorkout } from '@openrun/engine';
+import type { IsoDate, RunRecord, RunSession } from '@openrun/engine';
+import { emptyDocument, makeOperation, rebuildNext, newChainState } from '@openrun/training';
+import type { ImportInput, OperationBody, TrainingDocument } from '@openrun/training';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fixturePlans } from '../test/plans';
+import { ACTIVITIES_KEY } from './activityStore';
+import { ARCHIVE_KEY, archiveKey } from './archiveStore';
+import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './fitnessLog';
+import { HR_KEY } from './hrSetting';
+import { IMPORT_KEY } from './import/importState';
+import { PLAN_KEY, saveChain } from './planStore';
+import { RUN_SUMMARIES_KEY } from './runStore';
+import { flushStorage, holdStorage, readWriteStorage, trackStore } from './storage';
+import type { TrackStore } from './trackStore';
+import { createTrainingStore, loadTrainingDocument } from './trainingStore';
+import type { RunsOperation } from './trainingStore';
+import { UNIT_KEY } from './unit';
+
+// Records every write, in order; a key in `failing` is refused as a full disk refuses it
+const memoryStorage = (entries: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(entries));
+  const writes: string[] = [];
+  const failing = new Set<string>();
+  return {
+    data,
+    writes,
+    failing,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (failing.has(k)) return false;
+      writes.push(k);
+      data.set(k, v);
+      return true;
+    },
+    removeItem: (k: string) => void data.delete(k),
+  };
+};
+
+type Memory = ReturnType<typeof memoryStorage>;
+
+// Writes go into the storage's write list as `track:<id>`
+const memoryTracks = (storage: Memory) => {
+  const files = new Map<string, string>();
+  const failing = new Set<string>();
+  const tracks: TrackStore = {
+    read: async (id) => files.get(id),
+    async write(id, data) {
+      await Promise.resolve();
+      if (failing.has(id)) throw new Error(`Could not write the track ${id}`);
+      storage.writes.push(`track:${id}`);
+      files.set(id, data);
+    },
+    async remove(id) {
+      await Promise.resolve();
+      storage.writes.push(`remove:${id}`);
+      files.delete(id);
+    },
+    list: async () => [...files.keys()],
+  };
+  return { files, failing, tracks };
+};
+
+const race = fixturePlans.benchmark;
+const START = race.request.startDate;
+const AFTER_RACE: IsoDate = '2027-01-25';
+const AT = '2026-12-20T08:00:00.000Z';
+
+const op = (body: OperationBody, today: IsoDate = START) =>
+  makeOperation(body, { today, at: AT }, []);
+const runsOp = (body: Extract<OperationBody, { op: RunsOperation['op'] }>) =>
+  op(body) as RunsOperation;
+const startPlan = op({ op: 'startPlan', args: { request: race.request, id: 'c1', unit: 'km' } });
+const advance = op({ op: 'advance', args: {} }, AFTER_RACE);
+const setHr = op({ op: 'setHr', args: { setting: { maxHr: 190 } } });
+
+function setUp(initial: TrainingDocument = emptyDocument, fitnessWritable = true) {
+  const storage = memoryStorage();
+  const tracks = memoryTracks(storage);
+  const store = createTrainingStore(initial, {
+    storage,
+    tracks: () => tracks.tracks,
+    flush: () => Promise.resolve(),
+    fitnessWritable,
+    fitnessStored: true,
+  });
+  return { storage, tracks, store };
+}
+
+// A store whose plan is saved, with the writes so far cleared
+function started() {
+  const s = setUp();
+  s.store.dispatch(startPlan);
+  s.storage.writes.length = 0;
+  return s;
+}
+
+const before = (writes: readonly string[], a: string, b: string) => {
+  expect(writes).toContain(a);
+  expect(writes).toContain(b);
+  expect(writes.indexOf(a)).toBeLessThan(writes.indexOf(b));
+};
+
+const runRecord = (id: string, end: string): RunRecord => ({
+  id,
+  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  start: end,
+  end,
+  date: end.slice(0, 10),
+  location: 'outdoor',
+  distanceM: 5000,
+  movingS: 1500,
+  elapsedS: 1600,
+  track: [{ t: 60, d: 200 }],
+});
+
+// The first run of the plan, run on its day and found with the watch's workout
+function importOfFirstRun(): ImportInput {
+  const session = race.weeks
+    .flatMap((w) => w.sessions)
+    .find((s): s is RunSession => s.kind === 'run') as RunSession;
+  const workout = watchWorkout(session, 'outdoor', 'km');
+  return {
+    runs: [
+      {
+        workoutId: 'w1',
+        planId: 'plan-w1',
+        source: { bundleId: 'com.apple.health', name: 'Health' },
+        start: `${session.date}T11:00:00.000Z`,
+        end: `${session.date}T12:00:00.000Z`,
+        indoor: false,
+        distanceM: 5000,
+        movingS: 1500,
+        elapsedS: 1600,
+        steps: [],
+        track: [{ t: 60, d: 200 }],
+        date: session.date,
+      },
+    ],
+    unreadable: [],
+    sent: { 'plan-w1': { plannedId: session.id, workout } },
+    recordOnly: false,
+    fromWatch: [],
+    treadmill: [],
+    efforts: [],
+    moveEntryId: 'm1',
+  };
+}
+
+describe('createTrainingStore', () => {
+  it('saves the chain and the fitness log after a plan change', () => {
+    const { storage, store } = setUp();
+    const result = store.dispatch(startPlan);
+    expect(result).toEqual({
+      outcome: { kind: 'none' },
+      saved: true,
+      archiveFailed: false,
+      logUnsaved: false,
+    });
+    expect(storage.writes).toEqual([PLAN_KEY, FITNESS_KEY, UNIT_KEY]);
+    expect(JSON.parse(storage.data.get(FITNESS_KEY) ?? '')).toEqual(store.doc().fitness);
+    expect(store.doc().chain?.currentId).toBe('c1');
+  });
+
+  it('publishes the new document to its listeners', () => {
+    const { store } = setUp();
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    store.dispatch(startPlan);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    store.dispatch(setHr);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.doc().hr).toEqual({ maxHr: 190 });
+  });
+
+  it('writes archive entries before the chain on advance', () => {
+    const { storage, store } = started();
+    const result = store.dispatch(advance);
+    expect(result.saved).toBe(true);
+    expect(storage.writes).toEqual([archiveKey('c1'), ARCHIVE_KEY, PLAN_KEY, FITNESS_KEY]);
+  });
+
+  it('when an archive write fails, keeps the advanced document, leaves the stored chain as it was, reports archiveFailed', () => {
+    const { storage, store } = started();
+    const stored = storage.data.get(PLAN_KEY);
+    storage.failing.add(archiveKey('c1'));
+    const result = store.dispatch(advance);
+    expect(result).toMatchObject({ saved: false, archiveFailed: true, logUnsaved: true });
+    expect(store.doc().chain?.current.plan.request.kind).toBe('recovery');
+    expect(store.doc().pastPlans.map((e) => e.id)).toEqual(['c1']);
+    expect(storage.data.get(PLAN_KEY)).toBe(stored);
+    expect(storage.writes).toEqual([]);
+  });
+
+  it('retries the dirty keys at the next dispatch', () => {
+    const { storage, store } = started();
+    storage.failing.add(archiveKey('c1'));
+    store.dispatch(advance);
+    storage.failing.clear();
+    const result = store.dispatch(setHr);
+    expect(result).toMatchObject({ saved: true, archiveFailed: false, logUnsaved: false });
+    expect(storage.writes).toEqual([archiveKey('c1'), ARCHIVE_KEY, PLAN_KEY, FITNESS_KEY, HR_KEY]);
+    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').currentId).toBe(
+      store.doc().chain?.currentId,
+    );
+  });
+
+  it('does not write the fitness log when the chain failed', () => {
+    const { storage, store } = setUp();
+    storage.failing.add(PLAN_KEY);
+    const result = store.dispatch(startPlan);
+    expect(result).toMatchObject({ saved: false, archiveFailed: false, logUnsaved: true });
+    expect(storage.writes).toEqual([UNIT_KEY]);
+  });
+
+  it('never writes a log that is not writable, and reports it unsaved', () => {
+    const { storage, store } = setUp(emptyDocument, false);
+    const result = store.dispatch(startPlan);
+    expect(result).toMatchObject({ saved: true, logUnsaved: true });
+    expect(storage.writes).toEqual([PLAN_KEY, UNIT_KEY]);
+  });
+
+  it('writes tracks before summaries, and the import state before the chain', async () => {
+    const { storage, store } = started();
+    const result = await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    expect(result.outcome.kind).toBe('import');
+    expect(result.saved).toBe(true);
+    const { writes } = storage;
+    before(writes, 'track:w1', RUN_SUMMARIES_KEY);
+    before(writes, RUN_SUMMARIES_KEY, IMPORT_KEY);
+    before(writes, IMPORT_KEY, PLAN_KEY);
+    expect(store.doc().runs.map((r) => r.id)).toEqual(['w1']);
+  });
+
+  it('when a track cannot be written, writes neither its summary nor the chain, and retries them', async () => {
+    const { storage, tracks, store } = started();
+    tracks.failing.add('w1');
+    const result = await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    expect(result.saved).toBe(false);
+    expect(storage.writes).toEqual([]);
+    expect(store.doc().runs.map((r) => r.id)).toEqual(['w1']);
+    tracks.failing.clear();
+    const retried = await store.dispatchRuns(runsOp({ op: 'recordRuns', args: { records: [] } }));
+    expect(retried.saved).toBe(true);
+    expect(storage.writes).toEqual([
+      'track:w1',
+      RUN_SUMMARIES_KEY,
+      IMPORT_KEY,
+      PLAN_KEY,
+      FITNESS_KEY,
+    ]);
+  });
+
+  it('removes the summaries of deleted runs before their tracks', async () => {
+    const { storage, tracks, store } = started();
+    await store.dispatchRuns(
+      runsOp({
+        op: 'recordRuns',
+        args: { records: [runRecord('r1', '2026-12-01T08:00:00.000Z')] },
+      }),
+    );
+    expect(tracks.files.has('r1')).toBe(true);
+    storage.writes.length = 0;
+    const result = await store.dispatchRuns(runsOp({ op: 'deleteRuns', args: { ids: ['r1'] } }));
+    expect(result.saved).toBe(true);
+    before(storage.writes, RUN_SUMMARIES_KEY, 'remove:r1');
+    expect(JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '')).toEqual([]);
+    expect(tracks.files.has('r1')).toBe(false);
+  });
+
+  it('a change made while runs are being saved waits for them before the chain', async () => {
+    const { storage, store } = started();
+    const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    const during = store.dispatch(op({ op: 'dismissGoal', args: {} }));
+    expect(during.saved).toBe(true);
+    expect(storage.writes).not.toContain(PLAN_KEY);
+    await saving;
+    before(storage.writes, RUN_SUMMARIES_KEY, PLAN_KEY);
+    expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').goalDismissed).toBe(true);
+  });
+
+  it('writes a log seeded at launch when asked to save what is left', () => {
+    const loaded = loadTrainingDocument(
+      memoryStorage({ [PLAN_KEY]: JSON.stringify({ version: 1, plan: race, history: [] }) }),
+      START,
+    );
+    const { storage, store } = setUp(loaded.doc);
+    const seeded = createTrainingStore(loaded.doc, {
+      storage,
+      tracks: () => memoryTracks(storage).tracks,
+      flush: () => Promise.resolve(),
+      fitnessWritable: loaded.fitnessWritable,
+      fitnessStored: loaded.fitnessStored,
+    });
+    expect(store.saveDirty().saved).toBe(true);
+    expect(storage.writes).toEqual([]);
+    expect(seeded.saveDirty()).toEqual({ saved: true, archiveFailed: false, logUnsaved: false });
+    expect(storage.writes).toEqual([FITNESS_KEY]);
+  });
+
+  it('puts a race result given in the recovery on its past plan, without holding the chain back', () => {
+    const { storage, store } = started();
+    store.dispatch(advance);
+    storage.writes.length = 0;
+    storage.failing.add(archiveKey('c1'));
+    const raceDay = race.request.kind === 'race' ? race.request.race.date : START;
+    const result = { distanceM: 10000, timeS: 3000, date: raceDay };
+    const setResult = op({ op: 'setRaceResult', args: { result } }, AFTER_RACE);
+    const failed = store.dispatch(setResult);
+    expect(failed).toMatchObject({ saved: false, archiveFailed: true });
+    expect(storage.writes).toContain(PLAN_KEY);
+    storage.failing.clear();
+    storage.writes.length = 0;
+    expect(store.dispatch(setHr).saved).toBe(true);
+    expect(storage.writes).toEqual([archiveKey('c1'), HR_KEY]);
+    expect(JSON.parse(storage.data.get(archiveKey('c1')) ?? '').raceResult.date).toBe(raceDay);
+  });
+
+  it('saves recorded and deleted activities', () => {
+    const { storage, store } = started();
+    const hike = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health', app: 'Workout' },
+      start: '2026-12-01T08:00:00.000Z',
+      end: '2026-12-01T09:00:00.000Z',
+      date: '2026-12-01',
+      type: 'hike' as const,
+      durationS: 3600,
+    };
+    expect(store.dispatch(op({ op: 'recordActivities', args: { records: [hike] } })).saved).toBe(
+      true,
+    );
+    expect(JSON.parse(storage.data.get(ACTIVITIES_KEY) ?? '')).toEqual([hike]);
+    store.dispatch(op({ op: 'deleteActivities', args: { ids: ['a1'] } }));
+    expect(JSON.parse(storage.data.get(ACTIVITIES_KEY) ?? '')).toEqual([]);
+  });
+
+  describe('while storage is held', () => {
+    afterEach(() => localStorage.clear());
+
+    it('saves nothing while storage is held', () => {
+      const store = createTrainingStore(emptyDocument, {
+        storage: readWriteStorage,
+        tracks: trackStore,
+        flush: flushStorage,
+        fitnessWritable: true,
+        fitnessStored: true,
+      });
+      const hold = holdStorage();
+      try {
+        expect(store.dispatch(startPlan).saved).toBe(false);
+        expect(localStorage.length).toBe(0);
+        expect(store.doc().chain?.currentId).toBe('c1');
+      } finally {
+        hold.release();
+      }
+    });
+  });
+});
+
+describe('loadTrainingDocument', () => {
+  const today: IsoDate = START;
+
+  it('is empty without stored data, and leaves the unit undecided', () => {
+    const loaded = loadTrainingDocument(memoryStorage(), today);
+    expect(loaded.doc).toEqual(emptyDocument);
+    // An empty seeded log is not stored, and the store has nothing to write for it
+    expect(loaded).toMatchObject({
+      invalid: false,
+      fitnessWritable: true,
+      fitnessStored: false,
+      fitnessRebuilt: false,
+      runsDropped: 0,
+      runsReadable: true,
+    });
+  });
+
+  it('reads a stored plan in km when no unit is stored, rebuilds its follower and seeds the log', () => {
+    const storage = memoryStorage();
+    saveChain(storage, newChainState(race, 'c1'));
+    const loaded = loadTrainingDocument(storage, today);
+    const { chain } = loaded.doc;
+    expect(loaded.doc.unit).toBe('km');
+    expect(chain?.current.plan).toEqual(race);
+    expect(chain?.next?.plan.request.kind).toBe('recovery');
+    expect(chain).toEqual(rebuildNext(newChainState(race, 'c1'), 'km'));
+    expect(loaded.doc.fitness.length).toBeGreaterThan(0);
+    expect(loaded.fitnessStored).toBe(false);
+  });
+
+  it('keeps an unreadable log aside and reports it rebuilt', () => {
+    const storage = memoryStorage({ [FITNESS_KEY]: 'not json' });
+    const loaded = loadTrainingDocument(storage, today);
+    expect(loaded).toMatchObject({ fitnessWritable: true, fitnessRebuilt: true });
+    expect(storage.data.get(FITNESS_REJECTED_KEY)).toBe('not json');
+  });
+
+  it('reports an invalid plan and the unreadable run list', () => {
+    const storage = memoryStorage({ [PLAN_KEY]: '{}', [RUN_SUMMARIES_KEY]: 'nope' });
+    const loaded = loadTrainingDocument(storage, today);
+    expect(loaded).toMatchObject({ invalid: true, runsReadable: false });
+    expect(loaded.doc.chain).toBeUndefined();
+  });
+
+  it('reads the whole archive, newest first', () => {
+    const { store, storage } = setUp();
+    store.dispatch(startPlan);
+    store.dispatch(advance);
+    const loaded = loadTrainingDocument(storage, AFTER_RACE);
+    expect(loaded.doc.pastPlans.map((e) => e.id)).toEqual(['c1']);
+    expect(loaded.doc.pastPlans[0]?.plan).toEqual(generatePlan(race.request));
+  });
+});
