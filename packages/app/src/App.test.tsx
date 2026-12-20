@@ -16,7 +16,16 @@ import { App } from './App';
 import runFixture from './test/fixtures/run.json';
 import { ACTIVITIES_KEY } from './lib/activityStore';
 import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
-import { followerStart, lineUp, newChainState, rebuildNext } from '@openrun/training';
+import {
+  applyOperation,
+  fingerprint,
+  followerStart,
+  lineUp,
+  makeOperation,
+  newChainState,
+  rebuildNext,
+} from '@openrun/training';
+import type { Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
@@ -32,6 +41,9 @@ import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
+import { SYNC_KEY } from './lib/sync/state';
+import type { SyncState } from './lib/sync/types';
+import { loadTrainingDocument } from './lib/trainingStore';
 import { UNIT_KEY } from './lib/unit';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { SENT_KEY } from './lib/watch/sync';
@@ -92,6 +104,13 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
 });
+const serverConnect = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  getKey: vi.fn(),
+  setKey: vi.fn(),
+  deleteKey: vi.fn(),
+}));
+vi.mock('./lib/sync/serverConnect', () => ({ ServerConnect: serverConnect }));
 const splash = vi.hoisted(() => ({ over: true }));
 vi.mock('./lib/splash', () => ({ useSplashOver: () => splash.over }));
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
@@ -3782,5 +3801,134 @@ describe('App tab bar and warnings', () => {
       await waitFor(() => expect(bar()).toBeNull());
       expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
     });
+  });
+});
+
+describe('App sync', () => {
+  const ADDRESS = 'https://run.example.com';
+  type Call = { method: string; path: string; body: unknown; unit: string | null };
+  let calls: Call[];
+  let answer: (call: Call) => { status: number; body: unknown };
+
+  // The phone with a plan, the watch loop off and Health not asked, so nothing is imported
+  beforeEach(() => {
+    native.on = true;
+    localStorage.setItem(OFF_KEY, '1');
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
+    runImport.setEnabled.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    serverConnect.getKey.mockResolvedValue({ key: 'device-key' });
+    serverConnect.deleteKey.mockResolvedValue(undefined);
+    storeFixture('benchmark');
+    calls = [];
+    answer = () => ({ status: 200, body: { operations: [], more: false } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init: RequestInit) => {
+        const call: Call = {
+          method: init.method ?? 'GET',
+          path: input.slice(ADDRESS.length),
+          body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+          unit: localStorage.getItem(UNIT_KEY),
+        };
+        calls.push(call);
+        const { status, body } = answer(call);
+        return new Response(JSON.stringify(body), { status });
+      }),
+    );
+  });
+
+  const confirmedDoc = () => loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
+  const connect = () => {
+    const state: SyncState = {
+      connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+      confirmed: { version: 3, doc: confirmedDoc() },
+      queue: [],
+    };
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+  };
+  const storedSync = () => JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as SyncState;
+  const openSettings = () => {
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+  };
+  const pickMiles = () =>
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Units' })).getByRole('button', { name: 'miles' }),
+    );
+  const sent = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/operations');
+
+  it('with no server, a change saves as today and nothing is sent', async () => {
+    openSettings();
+    pickMiles();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+    await act(() => Promise.resolve());
+    expect(fetch).not.toHaveBeenCalled();
+    expect(serverConnect.getKey).not.toHaveBeenCalled();
+    expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+  });
+
+  it('connected, a change is sent after it applies', async () => {
+    connect();
+    const doc = confirmedDoc();
+    answer = (call) => {
+      if (call.method === 'GET') return { status: 200, body: { operations: [], more: false } };
+      const { operation } = call.body as { operation: Operation };
+      return {
+        status: 200,
+        body: {
+          status: 'applied',
+          generation: 'gen-1',
+          version: 4,
+          fingerprint: fingerprint(applyOperation(doc, operation).doc),
+          outcome: { kind: 'none' },
+        },
+      };
+    };
+    openSettings();
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    pickMiles();
+    await waitFor(() => expect(storedSync().confirmed.version).toBe(4));
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({
+      unit: 'mi',
+      body: { base: 3, operation: { op: 'setUnit', args: { unit: 'mi' } } },
+    });
+    expect(storedSync().queue).toEqual([]);
+  });
+
+  it('connected, opening the app catches up', async () => {
+    connect();
+    const fromOtherDevice = makeOperation(
+      { op: 'setUnit', args: { unit: 'mi' } },
+      { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
+      [],
+    );
+    answer = () => ({
+      status: 200,
+      body: {
+        operations: [{ version: 4, id: 'other-1', operation: fromOtherDevice }],
+        more: false,
+      },
+    });
+    openSettings();
+    await waitFor(() => expect(localStorage.getItem(UNIT_KEY)).toBe('mi'));
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      path: '/api/operations?generation=gen-1&after=3',
+    });
+    expect(storedSync().confirmed.version).toBe(4);
+    expect(sent()).toEqual([]);
+
+    // Back in the app it catches up again
+    answer = () => ({ status: 200, body: { operations: [], more: false } });
+    const before = calls.length;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(calls.length).toBe(before + 1));
+    expect(calls[before]).toMatchObject({ path: '/api/operations?generation=gen-1&after=4' });
   });
 });

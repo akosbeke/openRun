@@ -33,7 +33,14 @@ import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import { LinedStartError, followerStart, makeOperation, proposalOf } from '@openrun/training';
-import type { ArchivedPlan, ChainState, OperationBody, PlanChangeBody } from '@openrun/training';
+import type {
+  ArchivedPlan,
+  ChainState,
+  Operation,
+  OperationBody,
+  PlanChangeBody,
+  TrainingDocument,
+} from '@openrun/training';
 import { defaultDate, localToday } from './lib/dates';
 import { collectExport, hasOtherData } from './lib/export/collect';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -60,8 +67,9 @@ import {
   trackStore,
   writeStorage,
 } from './lib/storage';
+import { useSync } from './lib/sync/useSync';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
-import type { Saved } from './lib/trainingStore';
+import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
 import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { useToday } from './lib/useToday';
@@ -236,22 +244,41 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setArchiveFailed(blocked);
     setLogUnsaved(log);
   };
-  const dispatchOp: typeof store.dispatch = (op) => {
-    const result = store.dispatch(op);
-    report(result);
-    return result;
-  };
   // A save that throws, such as a flush that did not reach the disk, is reported unsaved
-  const dispatchRuns: typeof store.dispatchRuns = async (op) => {
+  const reported = async <S extends Saved>(saving: Promise<S>): Promise<S> => {
     let result;
     try {
-      result = await store.dispatchRuns(op);
+      result = await saving;
     } catch (e) {
       setUnsaved(true);
       throw e;
     }
     report(result);
     return result;
+  };
+  // What the server changed is saved and reported as a change made here
+  const { sync } = useSync({
+    doc: store.doc,
+    replace: (next, tracks) => reported(store.replace(next, tracks)),
+  });
+  // An operation that left the training as it was, such as an advance with nothing to pass, is
+  // not sent
+  const send = (before: TrainingDocument, op: Operation) => {
+    if (store.doc() !== before) sync?.changed(op);
+  };
+  const dispatchOp: typeof store.dispatch = (op) => {
+    const before = store.doc();
+    const result = store.dispatch(op);
+    send(before, op);
+    report(result);
+    return result;
+  };
+  // Sent once applied, before its save ends, so changes go to the server in the order they apply
+  const dispatchRuns: TrainingStore['dispatchRuns'] = (op) => {
+    const before = store.doc();
+    const saving = store.dispatchRuns(op);
+    send(before, op);
+    return reported(saving);
   };
 
   // The watch state re-renders App whenever the loop is turned off or on. With the loop off, runs
@@ -376,6 +403,19 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setGoalTimeOpen(false);
   }, [page]);
 
+  // Before the launch advance, so the server's changes come in before it is sent. An error is
+  // reported through the controller's onError
+  useEffect(() => {
+    if (sync === undefined) return;
+    const syncNow = () => void sync.syncNow().catch(() => undefined);
+    syncNow();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncNow();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [sync]);
+
   // While runs are imported, the passes advance the chain as they end
   useEffect(() => {
     if (importing) return;
@@ -481,7 +521,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const { raceId } = chain;
     const onArchive = store.doc().pastPlans.some((e) => e.id === raceId);
     const op = operation({ op: 'setRaceResult', args: { result } });
+    const before = store.doc();
     const written = store.dispatch(op);
+    send(before, op);
     const pending = store.pendingArchive();
     // A result mark its past plan could not take holds nothing back, so it is not the archive
     // notice: alone it has its own notice, beside other unwritten keys the unsaved one. Any other
