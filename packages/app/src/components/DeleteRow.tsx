@@ -9,10 +9,19 @@ import { Row } from './ui/Row';
 
 type Wipe = ReturnType<typeof useWipe>;
 
-function DeletePreview({ wipe, exporter }: { wipe: Wipe; exporter: Exporter }): ReactNode {
+function DeletePreview({
+  wipe,
+  exporter,
+  host,
+}: {
+  wipe: Wipe;
+  exporter: Exporter;
+  host: string | undefined;
+}): ReactNode {
   return (
     <DeleteSheet
       native={Capacitor.isNativePlatform()}
+      host={host}
       {...useSheetExport(exporter)}
       deleting={wipe.phase === 'deleting'}
       failed={wipe.failed}
@@ -27,10 +36,12 @@ export function DeleteRow({
   wipe,
   exporter,
   disabled,
+  host,
 }: {
   wipe: Wipe;
   exporter: Exporter;
   disabled: boolean; // an export or a restore is running
+  host: string | undefined; // the connected server
 }): ReactNode {
   const open = wipe.phase !== 'closed';
   const button = useReturnFocus(open);
@@ -42,7 +53,7 @@ export function DeleteRow({
         disabled={disabled || wipe.phase === 'deleting'}
         onClick={wipe.open}
       />
-      {open && <DeletePreview wipe={wipe} exporter={exporter} />}
+      {open && <DeletePreview wipe={wipe} exporter={exporter} host={host} />}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
+import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
 
@@ -29,6 +30,16 @@ async function mayBeMarked(device: WipeDevice): Promise<boolean> {
   } catch (e) {
     logFailure('marked', e);
     return true;
+  }
+}
+
+// The runner asked to delete everything, so a key that stays does not stop it: with no sync state
+// it does nothing, and the next connect overwrites it
+async function deleteDeviceKey(): Promise<void> {
+  try {
+    await ServerConnect.deleteKey();
+  } catch (e) {
+    logFailure('key', e);
   }
 }
 
@@ -65,8 +76,10 @@ export async function runWipe(): Promise<'deleted' | 'failed'> {
     return 'failed';
   }
   try {
-    if (Capacitor.isNativePlatform()) await markDevice();
-    else wipeWeb();
+    if (Capacitor.isNativePlatform()) {
+      await deleteDeviceKey();
+      await markDevice();
+    } else wipeWeb();
     return 'deleted';
   } catch (e) {
     logFailure('delete', e);

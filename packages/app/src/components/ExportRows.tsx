@@ -81,11 +81,13 @@ function DataGroup({
   exports,
   deletable,
   note,
+  serverAddress,
 }: {
   version: string;
   exports: readonly ExportOption[];
   deletable: boolean;
   note?: string;
+  serverAddress: string | undefined;
 }): ReactNode {
   const exporter = useExport(version);
   const restore = useRestore();
@@ -106,9 +108,15 @@ function DataGroup({
           disabled={disabled}
           open={restore.summary !== undefined}
           busy={RESTORE_BUSY[restore.phase]}
+          connected={serverAddress !== undefined}
         />
         {deletable && (
-          <DeleteRow wipe={wipe} exporter={exporter} disabled={exporting || restoring} />
+          <DeleteRow
+            wipe={wipe}
+            exporter={exporter}
+            disabled={exporting || restoring}
+            host={serverAddress && new URL(serverAddress).host}
+          />
         )}
       </Group>
       <StatusNotes
@@ -124,11 +132,19 @@ function DataGroup({
   );
 }
 
-export const ExportRows = ({ version }: { version: string }): ReactNode => (
+// serverAddress: the server this phone is connected to, if any
+export const ExportRows = ({
+  version,
+  serverAddress,
+}: {
+  version: string;
+  serverAddress?: string;
+}): ReactNode => (
   <DataGroup
     version={version}
     exports={SETTINGS_EXPORTS}
     deletable
+    serverAddress={serverAddress}
     note="The files include your heart rate and training history. They go only where you save them."
   />
 );
@@ -139,10 +155,17 @@ export const SetupData = ({
   version,
   exportable,
   deletable,
+  serverAddress,
 }: {
   version: string;
   exportable: boolean;
   deletable: boolean;
+  serverAddress?: string;
 }): ReactNode => (
-  <DataGroup version={version} exports={exportable ? SETUP_EXPORTS : []} deletable={deletable} />
+  <DataGroup
+    version={version}
+    exports={exportable ? SETUP_EXPORTS : []}
+    deletable={deletable}
+    serverAddress={serverAddress}
+  />
 );

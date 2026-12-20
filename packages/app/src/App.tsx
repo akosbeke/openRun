@@ -483,6 +483,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                   version={__APP_VERSION__}
                   exportable={offerExport}
                   deletable={offerDelete}
+                  serverAddress={sync?.connection()?.address}
                 />
               }
             />

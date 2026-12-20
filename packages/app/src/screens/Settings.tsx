@@ -225,7 +225,7 @@ export function Settings({
           end={<Segmented label="Theme" options={THEMES} value={theme} onChange={onTheme} />}
         />
       </Group>
-      <ExportRows version={version} />
+      <ExportRows version={version} serverAddress={server.sync?.connection()?.address} />
       <Group label="About">
         <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />
       </Group>

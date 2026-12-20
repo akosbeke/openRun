@@ -94,6 +94,34 @@ describe('ExportRows', () => {
     expect(useExport).toHaveBeenCalledWith('1.0.0');
   });
 
+  it('restore is off while connected and says why', () => {
+    state();
+    render(<ExportRows version="1.0.0" serverAddress="https://run.example.com" />);
+    const row = screen.getByRole<HTMLButtonElement>('button', { name: /^Restore from a file/ });
+    expect(row.disabled).toBe(true);
+    screen.getByText('Disconnect from your server to restore from a file.');
+    expect(screen.getByLabelText<HTMLInputElement>('Restore from a file').disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete my data' }).disabled).toBe(
+      false,
+    );
+  });
+
+  it('names the server host in the delete sheet while connected', () => {
+    state();
+    wipeState('open');
+    render(<ExportRows version="1.0.0" serverAddress="https://run.example.com:8443" />);
+    screen.getByText('This also disconnects from run.example.com:8443. The server keeps its copy.');
+  });
+
+  it('restore stays on and says nothing when not connected', () => {
+    state();
+    render(<ExportRows version="1.0.0" />);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Restore from a file' }).disabled,
+    ).toBe(false);
+    expect(screen.queryByText(/Disconnect from your server/)).toBeNull();
+  });
+
   it('starts the export of the row that is tapped', () => {
     state();
     render(<ExportRows version="1.0.0" />);

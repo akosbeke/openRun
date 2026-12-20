@@ -52,21 +52,24 @@ export function RestoreRow({
   disabled,
   open,
   busy,
+  connected,
 }: {
   pick: (file: File) => void;
   disabled: boolean;
   open: boolean; // the preview is open
   busy: string | undefined;
+  connected: boolean; // a restore would be undone by the server
 }): ReactNode {
   const button = useReturnFocus(open);
   const input = useRef<HTMLInputElement>(null);
-  const off = disabled || !readStorage.loaded();
+  const off = disabled || connected || !readStorage.loaded();
 
   return (
     <>
       <Row
         ref={button}
         title="Restore from a file"
+        sub={connected ? 'Disconnect from your server to restore from a file.' : undefined}
         value={busy}
         disabled={off}
         onClick={() => input.current?.click()}
