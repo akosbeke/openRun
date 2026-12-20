@@ -12,14 +12,15 @@ import { isLockedError } from './importStatus';
 type Options = {
   // Native, with the Health history access asked
   active: boolean;
-  // The ids of the stored run records
+  // The ids of the run records, also those not on disk yet
   storedIds: readonly string[];
   dispatchRuns: TrainingStore['dispatchRuns'];
+  runsUnwritten: TrainingStore['runsUnwritten'];
 };
 
 // Reads the runs in Health from before openRun, a page at a time, on start and on resume until
 // all are read. A failure stops it until the next start or resume.
-export function useBackfill({ active, storedIds, dispatchRuns }: Options): {
+export function useBackfill({ active, storedIds, dispatchRuns, runsUnwritten }: Options): {
   progress: { read: number; total: number; at?: string } | undefined;
   done: boolean;
   failed: boolean;
@@ -31,6 +32,8 @@ export function useBackfill({ active, storedIds, dispatchRuns }: Options): {
   storedIdsRef.current = storedIds;
   const dispatchRunsRef = useRef(dispatchRuns);
   dispatchRunsRef.current = dispatchRuns;
+  const runsUnwrittenRef = useRef(runsUnwritten);
+  runsUnwrittenRef.current = runsUnwritten;
   // Records saved by pages the app may not have re-rendered with yet
   const saved = useRef(new Set<string>());
 
@@ -53,7 +56,8 @@ export function useBackfill({ active, storedIds, dispatchRuns }: Options): {
       setFailed(false);
       return false;
     }
-    if (records.length > 0) {
+    // A skipped run may be held only in memory, so its save is tried again before the cursor moves
+    if (records.length > 0 || runsUnwrittenRef.current()) {
       const now = new Date();
       const op = makeOperation(
         { op: 'recordRuns', args: { records } },

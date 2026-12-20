@@ -316,6 +316,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     active: historyAccess === 'asked',
     storedIds: runIds,
     dispatchRuns,
+    runsUnwritten: store.runsUnwritten,
   });
   const historyCard = ((): ComponentProps<typeof HealthHistoryCard> | undefined => {
     if (historyAccess === 'notAsked') return { kind: 'ask', onAsk: () => void askHistory() };
