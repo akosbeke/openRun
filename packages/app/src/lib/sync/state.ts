@@ -32,10 +32,20 @@ const version = (v: unknown, what: string): number =>
 const instant = (v: unknown, what: string): string =>
   typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : fail(what);
 
+// URL.canParse is missing in older WebViews
+function originOf(address: string): string | undefined {
+  try {
+    return new URL(address).origin;
+  } catch (e) {
+    if (e instanceof TypeError) return undefined;
+    throw e;
+  }
+}
+
 function checkConnection(v: unknown): Connection {
   const o = object(v, 'connection');
   const address = text(o.address, 'connection address');
-  if (!URL.canParse(address) || new URL(address).origin !== address) fail('connection address');
+  if (originOf(address) !== address) fail('connection address');
   return {
     address,
     account: text(o.account, 'connection account'),
@@ -92,7 +102,7 @@ function checkState(v: unknown, today: IsoDate): SyncState {
   };
 }
 
-// A stored operation can be older than today but never newer, so today is the phone's own
+// A stored operation can be older than today but never newer, so so it is checked against the phone's own today
 export function loadSyncState(
   storage: Pick<PlanStorage, 'getItem'>,
   today: IsoDate,

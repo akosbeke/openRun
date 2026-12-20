@@ -6,7 +6,7 @@ import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
 import { SYNC_KEY, clearSyncState, loadSyncState, saveSyncState } from './state';
-import type { SyncState } from './types';
+import type { Hold, SyncState } from './types';
 
 const today = '2026-12-16' as IsoDate;
 const now = { today, at: '2026-12-16T09:30:00.000Z' };
@@ -106,5 +106,31 @@ describe('sync state', () => {
     const bare: SyncState = { connection: state.connection, confirmed: state.confirmed, queue: [] };
     saveSyncState(storage, bare);
     expect(loadSyncState(storage, today)).toEqual(bare);
+  });
+
+  it('a stored operation dated more than a day after today makes the state unreadable', () => {
+    const storage = storedWith((raw) => {
+      raw.queue = [{ ...state.queue[0], operation: { ...operation, today: '2026-12-18' } }];
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it('a queue that is not a list makes the state unreadable', () => {
+    const storage = storedWith((raw) => {
+      raw.queue = {};
+    });
+    expect(loadSyncState(storage, today)).toBe('unreadable');
+  });
+
+  it.each<Hold>([
+    { kind: 'updateServer' },
+    { kind: 'updateApp' },
+    { kind: 'tooLarge' },
+    { kind: 'broken', reason: 'idReused' },
+    { kind: 'broken', reason: 'invalid' },
+  ])('a $kind hold loads back equal', (hold) => {
+    const storage = memoryStorage();
+    saveSyncState(storage, { ...state, hold });
+    expect(loadSyncState(storage, today)).toEqual({ ...state, hold });
   });
 });
