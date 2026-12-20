@@ -6,11 +6,17 @@ import {
   checkTracks,
   parseOperation,
 } from '@openrun/training';
-import type { Operation, Outcome, TrainingDocument } from '@openrun/training';
+import type { Operation, TrainingDocument } from '@openrun/training';
 import type { QueueEntry } from './types';
 
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp';
 type Refusal = { status: Failure };
+
+// What the server sends of an Outcome: an import's records come without tracks
+export type ServerOutcome =
+  | { kind: 'none' }
+  | { kind: 'log'; warnings: string[] }
+  | { kind: 'import'; warnings: string[]; records: { id: string }[] };
 
 export type SendAnswer =
   | {
@@ -18,7 +24,7 @@ export type SendAnswer =
       generation: string;
       version: number;
       fingerprint: string;
-      outcome: Outcome;
+      outcome: ServerOutcome;
     }
   | { status: 'recheck'; version: number; document: TrainingDocument }
   | { status: 'refused'; error: { name: string; message?: string } }
@@ -106,6 +112,20 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 const isVersion = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+
+const isWarnings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((w) => typeof w === 'string');
+
+function outcomeOf(v: unknown): ServerOutcome | undefined {
+  if (!isRecord(v)) return undefined;
+  if (v.kind === 'none') return { kind: 'none' };
+  if (v.kind === 'log')
+    return isWarnings(v.warnings) ? { kind: 'log', warnings: v.warnings } : undefined;
+  if (v.kind !== 'import' || !isWarnings(v.warnings) || !Array.isArray(v.records)) return undefined;
+  const ids = v.records.map((r: unknown) => (isRecord(r) ? r.id : undefined));
+  if (!ids.every(isText)) return undefined;
+  return { kind: 'import', warnings: v.warnings, records: ids.map((id) => ({ id })) };
+}
 
 // The answers every route can give, by HTTP status alone
 function common(code: number): Failure | 'tooLarge' | undefined {
@@ -201,7 +221,7 @@ export function createClient(opts: ClientOptions): Client {
         !isText(b.generation) ||
         !isVersion(b.version) ||
         !isText(b.fingerprint) ||
-        !isRecord(b.outcome)
+        !outcomeOf(b.outcome)
       ) {
         return { status: 'invalid' };
       }
@@ -210,7 +230,7 @@ export function createClient(opts: ClientOptions): Client {
         generation: b.generation,
         version: b.version,
         fingerprint: b.fingerprint,
-        outcome: b.outcome as Outcome,
+        outcome: outcomeOf(b.outcome) as ServerOutcome,
       };
     }
     if (reply.code === 409 && isRecord(b)) {
@@ -366,6 +386,7 @@ export function createClient(opts: ClientOptions): Client {
     } catch {
       return 'offline';
     }
+    if (response.status >= 500) return 'offline';
     try {
       const body: unknown = await response.json();
       return isRecord(body) && body.app === 'openrun' ? 'openrun' : 'other';

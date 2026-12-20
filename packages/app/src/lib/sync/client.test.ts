@@ -58,6 +58,27 @@ describe('send', () => {
     expect(await sendWith(200, body)).toEqual(body);
   });
 
+  it('keeps the run ids of an import outcome', async () => {
+    const outcome = {
+      kind: 'import',
+      warnings: ['w'],
+      records: [{ id: 'r1', start: 'x' }],
+      moved: [],
+    };
+    const body = { status: 'applied', generation: 'g', version: 3, fingerprint: 'fp', outcome };
+    expect(await sendWith(200, body)).toMatchObject({
+      outcome: { kind: 'import', warnings: ['w'], records: [{ id: 'r1' }] },
+    });
+  });
+
+  it.each([{}, { kind: 'bogus' }, { kind: 'log' }, { kind: 'import', warnings: [] }])(
+    'says invalid for an applied outcome %j',
+    async (outcome) => {
+      const body = { status: 'applied', generation: 'g', version: 3, fingerprint: 'fp', outcome };
+      expect(await sendWith(200, body)).toEqual({ status: 'invalid' });
+    },
+  );
+
   it('maps 409 recheck with the document', async () => {
     const answer = await sendWith(409, { status: 'recheck', version: 5, document: emptyDocument });
     expect(answer).toEqual({ status: 'recheck', version: 5, document: emptyDocument });
@@ -271,6 +292,11 @@ describe('probe', () => {
     const other = setup(reply(200, { status: 'ok' })).client;
     expect(await ok.probe('https://run.example.com')).toBe('openrun');
     expect(await other.probe('https://run.example.com')).toBe('other');
+  });
+
+  it('says offline for a 5xx answer', async () => {
+    const { client } = setup(reply(502, { app: 'openrun' }));
+    expect(await client.probe('https://run.example.com')).toBe('offline');
   });
 
   it('says offline when fetch rejects', async () => {
