@@ -88,6 +88,13 @@ function statusRow(status: SyncStatus, now: Date): StatusRow {
         sub: 'Something went wrong sending a change. It stays on this phone.',
         tone: 'warn',
       };
+    case 'stopped':
+      return {
+        title: "Can't sync",
+        sub: 'Something went wrong syncing. Your changes stay on this phone.',
+        tone: 'warn',
+        action: 'tryAgain',
+      };
     case 'disconnected':
       return {
         title: 'Disconnected',

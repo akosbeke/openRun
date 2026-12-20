@@ -174,6 +174,15 @@ describe('ServerGroup, connected', () => {
     );
   });
 
+  it('stopped by an error on this phone: Try again syncs', () => {
+    const { props } = show({ kind: 'stopped' });
+    expect(rowText("Can't sync")).toContain(
+      'Something went wrong syncing. Your changes stay on this phone.',
+    );
+    fireEvent.click(group().getByRole('button', { name: 'Try again' }));
+    expect(props.sync?.syncNow).toHaveBeenCalledOnce();
+  });
+
   it('a change waiting to be checked again', () => {
     show({ kind: 'recheck', label: 'Goal time', behind: 1 });
     expect(rowText('2 changes waiting')).toContain('Check a change again on Today.');

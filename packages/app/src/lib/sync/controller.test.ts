@@ -581,7 +581,7 @@ describe('sync controller', () => {
     });
 
     await expect(sync.syncNow()).rejects.toThrow(/does not follow/);
-    expect(sync.status()).toEqual({ kind: 'broken' });
+    expect(sync.status()).toEqual({ kind: 'stopped' });
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
@@ -672,14 +672,18 @@ describe('sync controller', () => {
       fingerprint(after(doc, g1)),
     );
     expect(stored(ctx.storage)?.queue.map((e) => e.operation)).toEqual([later2]);
-    expect(ctx.sync.status()).toEqual({ kind: 'broken' });
+    expect(stored(ctx.storage)?.hold).toBeUndefined();
+    expect(ctx.sync.status()).toEqual({ kind: 'stopped' });
   });
 
-  it('an error in a run started by a change ends in broken and is reported', async () => {
+  it('an error in a run started by a change stops syncing until Try again, and is reported', async () => {
     const operations = vi.fn<Client['operations']>(() => page([]));
     const ctx = setup(empty, {
       operations,
-      send: () => Promise.resolve({ status: 'refused', error: { name: 'NoPlanError' } }),
+      send: vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce({ status: 'refused', error: { name: 'NoPlanError' } })
+        .mockResolvedValueOnce(applied(4, after(doc, goalTime('e2', 3100)))),
     });
     ctx.store.failing = true;
 
@@ -687,7 +691,19 @@ describe('sync controller', () => {
     await vi.waitFor(() => expect(ctx.onError).toHaveBeenCalledTimes(1));
 
     expect(ctx.onError.mock.calls[0]?.[0]).toEqual(new Error('disk full'));
-    expect(ctx.sync.status()).toEqual({ kind: 'broken' });
-    expect(stored(ctx.storage)?.hold).toEqual({ kind: 'broken', reason: 'invalid' });
+    expect(ctx.sync.status()).toEqual({ kind: 'stopped' });
+    // Only for this run of the app: nothing is kept
+    expect(stored(ctx.storage)?.hold).toBeUndefined();
+    expect(setup(stored(ctx.storage) ?? empty).sync.status()).toEqual({ kind: 'upToDate' });
+
+    // A change meanwhile is queued, not sent
+    ctx.change(goalTime('e2', 3100));
+    await Promise.resolve();
+    expect(operations).toHaveBeenCalledTimes(0);
+
+    ctx.store.failing = false;
+    await ctx.sync.syncNow();
+    expect(operations).toHaveBeenCalledTimes(1);
+    expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
   });
 });

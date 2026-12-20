@@ -27,6 +27,8 @@ export type SyncStatus =
   | { kind: 'updateServer'; count: number }
   | { kind: 'updateApp' }
   | { kind: 'tooLarge' | 'broken' }
+  // An unexpected error on this phone, for this run of the app; Try again (syncNow) clears it
+  | { kind: 'stopped' }
   | { kind: 'disconnected'; address: string }
   | { kind: 'choose'; phone: Summary; server: Summary };
 
@@ -44,7 +46,7 @@ export type SyncDeps = {
     tracks: ReadonlyMap<string, TrackPoint[]>,
     state: () => SyncState | undefined,
   ) => Promise<void>;
-  // An unexpected error in a run; the run has set the broken hold
+  // An unexpected error in a run; the run has stopped syncing until syncNow
   onError: (e: unknown) => void;
 };
 
@@ -123,6 +125,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   let again = false;
   let catchUpWanted = false;
   let retired: { list: Retired[]; shown: TrainingDocument } | undefined;
+  let stopped = false;
 
   const notify = () => {
     for (const listener of listeners) listener();
@@ -388,7 +391,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   }
 
   function run(withCatchUp: boolean): Promise<void> {
-    if (retired !== undefined) return Promise.resolve();
+    if (retired !== undefined || stopped) return Promise.resolve();
     if (withCatchUp) catchUpWanted = true;
     if (running !== undefined) {
       again = true;
@@ -401,7 +404,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           await pass();
         } while (again);
       } catch (e) {
-        if (state !== undefined) commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+        stopped = true;
+        notify();
         deps.onError(e);
         throw e;
       } finally {
@@ -414,6 +418,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   function status(): SyncStatus {
     if (state === undefined) return { kind: 'disconnected', address };
     if (choosing !== undefined) return { kind: 'choose', ...choosing };
+    if (stopped) return { kind: 'stopped' };
     const { hold, queue } = state;
     switch (hold?.kind) {
       case 'recheck': {
@@ -459,6 +464,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       run(false).catch(() => undefined);
     },
     syncNow() {
+      stopped = false;
       // Opening the app or Try again retries what a newer server or app would accept
       const kind = state?.hold?.kind;
       if (state !== undefined && (kind === 'updateServer' || kind === 'updateApp')) {
