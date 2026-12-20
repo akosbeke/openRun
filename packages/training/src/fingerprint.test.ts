@@ -27,8 +27,9 @@ describe('fnv1a64', () => {
   });
 
   it('hashes the UTF-8 bytes', () => {
-    expect(fnv1a64('é')).toBe(fnv1a64('\u00e9'));
-    expect(fnv1a64('é')).not.toBe(fnv1a64('e'));
+    // 'é' is C3 A9 in UTF-8; its one UTF-16 unit, E9, would hash to af64644c8602d3a4
+    expect(fnv1a64('é')).toBe('0ac21707b7181e01');
+    expect(fnv1a64('日本')).toBe('121d7e35a6d3ce91');
   });
 });
 

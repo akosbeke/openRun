@@ -1,6 +1,7 @@
 import {
   ACTIVITY_TYPES,
   InvalidRequestError,
+  MAX_REPEAT,
   checkActivityRecord,
   checkHrSetting,
   checkRunRecord,
@@ -66,6 +67,13 @@ function id(v: unknown, path: string): string {
 function num(v: unknown, path: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'is not a finite number');
   return v;
+}
+
+function repeat(v: unknown, path: string): number {
+  if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > MAX_REPEAT) {
+    fail(path, `is not a whole number from 1 to ${MAX_REPEAT}`);
+  }
+  return v as number;
 }
 
 function bool(v: unknown, path: string): boolean {
@@ -227,7 +235,7 @@ function workout(v: unknown, path: string): WatchWorkout {
     blocks: list(o.blocks, `${path}.blocks`, (x, p) => {
       const b = object(x, p);
       return {
-        repeat: num(b.repeat, `${p}.repeat`),
+        repeat: repeat(b.repeat, `${p}.repeat`),
         steps: list(b.steps, `${p}.steps`, watchStep),
       };
     }),

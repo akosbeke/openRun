@@ -6,6 +6,7 @@ import { checkDocument } from './check.js';
 import type { TrainingDocument } from './document.js';
 import { NoPlanError } from './operation.js';
 import type { Operation } from './operation.js';
+import type { SentEntry } from './runImport.js';
 import { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
 import { TODAY, parseFixtures } from './parse.fixtures.test-helpers.js';
 import { leaves, replaced } from './mutate.test-helpers.js';
@@ -142,6 +143,27 @@ describe('parseOperation', () => {
     expect(() => parsed({ ...op, args: { ...op.args, target } })).toThrow(/args\.target/);
   });
 
+  it('refuses a log with an effort out of range, storing nothing', () => {
+    const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
+    const { doc } = parseFixtures.find((f) => f.op.op === 'logSession') as {
+      doc: TrainingDocument;
+    };
+    const bad = { ...op, args: { entry: { ...op.args.entry, effort: 99 } } };
+    expect(() => applyOperation(doc, parsed(json(bad)))).toThrow(EngineError);
+  });
+
+  it('refuses a sent workout with a block repeated a billion times', () => {
+    const { op } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+    };
+    const sentEntry = (op.args.sent as Record<string, SentEntry>)['plan-w1'] as SentEntry;
+    const blocks = [{ repeat: 1e9, steps: [] }];
+    const sent = { 'plan-w1': { ...sentEntry, workout: { ...sentEntry.workout, blocks } } };
+    expect(() => parsed(json({ ...op, args: { ...op.args, sent } }))).toThrow(
+      /args\.sent\.plan-w1\.workout\.blocks\[0\]\.repeat/,
+    );
+  });
+
   it('names the path in the error', () => {
     const op = fixture('goAway');
     expect(() =>
@@ -214,7 +236,7 @@ describe('parseOperation robustness', () => {
     let tried = 0;
     for (const { op, doc } of parseFixtures) {
       for (const path of leaves(json(op))) {
-        for (const value of [null, 42, 'x', [], {}]) {
+        for (const value of [null, 42, 'x', [], {}, -1, 0, 1.5, 1e9]) {
           tried++;
           const broke = breakage(replaced(json(op), path, value), doc);
           if (broke !== undefined) {
