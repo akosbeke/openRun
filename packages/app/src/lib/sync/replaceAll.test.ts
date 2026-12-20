@@ -132,6 +132,49 @@ describe('replaceAll', () => {
     expect(localStorage.getItem(trackKey('gone'))).toBeNull();
   });
 
+  it('removes a fixed training key even when the stored key list misses it', async () => {
+    const { storage, replaceAll, restart } = await launch();
+    const commits: KeyChanges[] = [];
+    const hold = () => {
+      const h = storage.holdStorage();
+      return { ...h, commit: (c: KeyChanges) => (commits.push(c), h.commit(c)) };
+    };
+    localStorage.removeItem(UNIT);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { chain, unit, ...noPlan } = doc;
+
+    await replaceAll(noPlan, new Map(), () => syncState(4), { hold, restart });
+
+    expect(commits[0]?.remove).toEqual(
+      expect.arrayContaining([PLAN, UNIT, 'openrun.plan.rejected']),
+    );
+  });
+
+  it('a failed commit leaves the track of a run not in the document alone', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { storage, replaceAll, restart } = await launch();
+    const removed: string[] = [];
+    const hold = () => {
+      const h = storage.holdStorage();
+      return {
+        ...h,
+        tracks: {
+          ...h.tracks,
+          remove: (id: string) => (removed.push(id), h.tracks.remove(id)),
+        },
+        commit: () => Promise.reject(new Error('disk full')),
+      };
+    };
+
+    await expect(replaceAll(doc, new Map(), () => syncState(4), { hold, restart })).rejects.toThrow(
+      'disk full',
+    );
+
+    expect(removed).toEqual([]);
+    expect(localStorage.getItem(trackKey('gone'))).toBe('gone track');
+    vi.mocked(console.error).mockRestore();
+  });
+
   it('a failed commit releases the hold and changes nothing', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { storage, replaceAll, restart } = await launch();

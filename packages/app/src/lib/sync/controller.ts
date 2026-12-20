@@ -309,11 +309,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       if (state !== undefined) commit({ ...state, confirmed });
       throw e;
     }
-    // A change made after replaceAll's commit
-    if (state !== undefined && state !== next && !saveSyncState(storage, state)) {
-      console.warn('Could not save the sync state');
-    }
-    // The restarted app syncs again
+    // A change made after replaceAll's commit is lost on the restart, as with a restore. The
+    // restarted app syncs again
     return false;
   }
 

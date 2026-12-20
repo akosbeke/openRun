@@ -23,8 +23,12 @@ const TRAINING_KEYS = new Set([
 ]);
 const PAST_PLAN = archiveKey('');
 
-export const trainingKeys = (storageKeys: readonly string[]): string[] =>
-  storageKeys.filter((key) => TRAINING_KEYS.has(key) || key.startsWith(PAST_PLAN));
+// Every fixed key, stored or not: a file whose delete is still queued is no longer listed. Past
+// plans only as listed
+export const trainingKeys = (storageKeys: readonly string[]): string[] => [
+  ...TRAINING_KEYS,
+  ...storageKeys.filter((key) => key.startsWith(PAST_PLAN)),
+];
 
 // The keys the app's own saves write for the document
 export function documentKeys(doc: TrainingDocument): Map<string, string> {

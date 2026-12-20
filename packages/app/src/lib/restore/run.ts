@@ -19,12 +19,12 @@ export async function previewRestore(file: RestoreFile, now: Date): Promise<Rest
 }
 
 // Other messages may quote the file; those of storage name keys only
-function logFailure(text: string, e: unknown): void {
+export function logFailure(text: string, e: unknown): void {
   const isStorageError = e instanceof UnsavedFilesError || e instanceof ReadOnlyStorageError;
   console.error(text, isStorageError ? e.message : e instanceof Error ? e.name : typeof e);
 }
 
-// earlier: the text each track had before the restore, undefined when there was none
+// earlier: the text each track had before the change, undefined when there was none
 export async function putTracksBack(
   { tracks }: StorageHold,
   earlier: ReadonlyMap<string, string | undefined>,
@@ -33,7 +33,7 @@ export async function putTracksBack(
     try {
       await change;
     } catch (e) {
-      logFailure(`Could not put the track of run ${id} back after a failed restore.`, e);
+      logFailure(`Could not put the track of run ${id} back after a failed change.`, e);
     }
   };
   // Removing first makes room for the earlier texts

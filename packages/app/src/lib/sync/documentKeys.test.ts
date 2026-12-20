@@ -59,28 +59,34 @@ describe('documentKeys', () => {
 });
 
 describe('trainingKeys', () => {
-  it('are the stored keys that hold training, rejected copies and past plans included', () => {
+  it('are every fixed training key, stored or not, and the stored past plans', () => {
     const stored = [
       'openrun.plan',
-      'openrun.plan.rejected',
-      'openrun.request',
-      'openrun.archive',
       'openrun.archive.p1',
-      'openrun.archive-rejected',
-      'openrun.fitness',
-      'openrun.fitness.rejected',
-      'openrun.runSummaries',
-      'openrun.runSummaries.rejected',
-      'openrun.activities',
-      'openrun.unit',
-      'openrun.hr',
       'openrun.theme',
       'openrun.sync',
       'openrun.track.r1',
       'openrun.watch.sent',
       'openrun.setupDraft',
+      'openrun.import',
     ];
 
-    expect(trainingKeys(stored)).toEqual(stored.slice(0, 13));
+    expect(trainingKeys(stored).sort()).toEqual(
+      [
+        'openrun.plan',
+        'openrun.plan.rejected',
+        'openrun.request',
+        'openrun.archive',
+        'openrun.archive.p1',
+        'openrun.archive-rejected',
+        'openrun.fitness',
+        'openrun.fitness.rejected',
+        'openrun.runSummaries',
+        'openrun.runSummaries.rejected',
+        'openrun.activities',
+        'openrun.unit',
+        'openrun.hr',
+      ].sort(),
+    );
   });
 });
