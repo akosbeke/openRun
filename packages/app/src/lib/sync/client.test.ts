@@ -1,7 +1,7 @@
 import type { IsoDate, RunRecord } from '@openrun/engine';
 import { emptyDocument, makeOperation } from '@openrun/training';
 import type { ImportOutcome, Operation } from '@openrun/training';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkAddress, createClient } from './client';
 import type { QueueEntry } from './types';
 
@@ -126,9 +126,13 @@ describe('send', () => {
     expect(await sendWith(code, { status })).toEqual({ status });
   });
 
-  it('says offline when fetch rejects', async () => {
-    const { client } = setup(new TypeError('failed'));
+  it('says offline when fetch rejects, and logs only the error name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client } = setup(new TypeError('failed for https://run.example.com secret-key'));
     expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'TypeError');
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret-key|failed for/);
+    warn.mockRestore();
   });
 
   it('says offline for 502', async () => {
@@ -314,8 +318,19 @@ describe('token', () => {
     expect(await client.token('c', 'v')).toBe('refused');
   });
 
-  it('says offline when fetch rejects', async () => {
+  it('says offline when fetch rejects, and logs the error name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(await setup(new TypeError('x')).client.token('c', 'v')).toBe('offline');
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'TypeError');
+    warn.mockRestore();
+  });
+
+  it('says refused for an answer that is not JSON, and logs the error name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client } = setup(() => new Response('<html>', { status: 200 }));
+    expect(await client.token('c', 'v')).toBe('refused');
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'SyntaxError');
+    warn.mockRestore();
   });
 });
 
@@ -332,8 +347,19 @@ describe('probe', () => {
     expect(await client.probe('https://run.example.com')).toBe('offline');
   });
 
-  it('says offline when fetch rejects', async () => {
+  it('says offline when fetch rejects, and logs the error name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(await setup(new TypeError('x')).client.probe('https://x.example.com')).toBe('offline');
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'TypeError');
+    warn.mockRestore();
+  });
+
+  it('says other for an answer that is not JSON, and logs the error name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client } = setup(() => new Response('<html>', { status: 200 }));
+    expect(await client.probe('https://x.example.com')).toBe('other');
+    expect(warn).toHaveBeenCalledWith(expect.any(String), 'SyntaxError');
+    warn.mockRestore();
   });
 });
 

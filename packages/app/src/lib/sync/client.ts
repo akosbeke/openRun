@@ -85,6 +85,10 @@ export type ClientOptions = {
   version?: string;
 };
 
+// Only the error's name: its message may carry the address, the key or a body
+const trace = (what: string, e: unknown): void =>
+  console.warn(what, e instanceof Error ? e.name : typeof e);
+
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
 export function checkAddress(text: string): string | undefined {
@@ -166,7 +170,8 @@ export function createClient(opts: ClientOptions): Client {
         headers,
         ...(body !== undefined && { body }),
       });
-    } catch {
+    } catch (e) {
+      trace('The server could not be reached', e);
       return 'offline';
     }
     if (response.status === 204) return { code: 204, body: undefined };
@@ -361,14 +366,16 @@ export function createClient(opts: ClientOptions): Client {
         },
         body: form.toString(),
       });
-    } catch {
+    } catch (e) {
+      trace('The server could not be reached', e);
       return 'offline';
     }
     if (response.status >= 500) return 'offline';
     let body: unknown;
     try {
       body = await response.json();
-    } catch {
+    } catch (e) {
+      trace('The server’s answer is not JSON', e);
       return 'refused';
     }
     return response.status === 200 && isRecord(body) && isText(body.access_token)
@@ -380,14 +387,16 @@ export function createClient(opts: ClientOptions): Client {
     let response: Response;
     try {
       response = await doFetch(`${address}/health`, { method: 'GET' });
-    } catch {
+    } catch (e) {
+      trace('The server could not be reached', e);
       return 'offline';
     }
     if (response.status >= 500) return 'offline';
     try {
       const body: unknown = await response.json();
       return isRecord(body) && body.app === 'openrun' ? 'openrun' : 'other';
-    } catch {
+    } catch (e) {
+      trace('The server’s answer is not JSON', e);
       return 'other';
     }
   }

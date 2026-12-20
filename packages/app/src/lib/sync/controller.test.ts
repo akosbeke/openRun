@@ -1,7 +1,7 @@
 import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -14,6 +14,23 @@ import type { SyncDeps } from './controller';
 import { enqueue, rebuild } from './queue';
 import { SYNC_KEY } from './state';
 import type { QueueEntry, SyncState } from './types';
+
+// A bug in the queue's pure steps, as opposed to a change the phone's engine refuses
+const fault = vi.hoisted(() => ({ onAnswer: false, applyLog: false }));
+vi.mock('./queue', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./queue')>();
+  return {
+    ...actual,
+    onAnswer(...args: Parameters<typeof actual.onAnswer>) {
+      if (fault.onAnswer) throw new TypeError('a bug');
+      return actual.onAnswer(...args);
+    },
+    applyLog(...args: Parameters<typeof actual.applyLog>) {
+      if (fault.applyLog) throw new TypeError('a bug');
+      return actual.applyLog(...args);
+    },
+  };
+});
 
 const today = '2026-12-16' as IsoDate;
 const at = '2026-12-16T09:30:00.000Z';
@@ -156,6 +173,11 @@ function deferred<T>() {
 }
 
 describe('sync controller', () => {
+  afterEach(() => {
+    fault.onAnswer = false;
+    fault.applyLog = false;
+  });
+
   it('changes made during a send go after it, in order', async () => {
     const g1 = goalTime('e1', 3000);
     const g2 = goalTime('e2', 3100);
@@ -598,6 +620,32 @@ describe('sync controller', () => {
     expect(send).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.any(String), expect.any(String));
     warn.mockRestore();
+  });
+
+  it('a bug while handling an answer stops syncing and is reported, not an app update', async () => {
+    fault.onAnswer = true;
+    const { sync, storage, onError } = setup(withQueue(goalTime('e1', 3000)), {
+      send: () => Promise.resolve(applied(4, after(doc, goalTime('e1', 3000)))),
+    });
+
+    await expect(sync.syncNow()).rejects.toThrow('a bug');
+
+    expect(sync.status()).toEqual({ kind: 'stopped' });
+    expect(onError).toHaveBeenCalledWith(new TypeError('a bug'));
+    expect(stored(storage)?.hold).toBeUndefined();
+  });
+
+  it('a bug while applying the log stops syncing and is reported, not an app update', async () => {
+    fault.applyLog = true;
+    const { sync, storage, onError } = setup(empty, {
+      operations: () => page([{ version: 4, id: 'other-1', operation: goalTime('o1', 2900) }]),
+    });
+
+    await expect(sync.syncNow()).rejects.toThrow('a bug');
+
+    expect(sync.status()).toEqual({ kind: 'stopped' });
+    expect(onError).toHaveBeenCalledWith(new TypeError('a bug'));
+    expect(stored(storage)?.hold).toBeUndefined();
   });
 
   it('a log out of order is a bug and throws', async () => {

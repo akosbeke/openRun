@@ -7,9 +7,9 @@ import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
 import type { Client, SendAnswer } from './client';
 import {
-  LogOrderError,
   applyLog,
   enqueue,
+  isRefusal,
   nextToSend,
   onAnswer,
   operationLabel,
@@ -87,8 +87,6 @@ export type Sync = {
 
 // Dropped while rebuilding on a newer plan, before it was sent
 const NO_LONGER_FITS = 'It no longer fits your plan as it is now.';
-
-const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
 export const hasTraining = (doc: TrainingDocument): boolean =>
   doc.chain !== undefined ||
@@ -250,9 +248,10 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         try {
           next = applyLog(next, [entry]);
         } catch (e) {
-          // Runs are serialised, so a log out of order is a bug
-          if (e instanceof LogOrderError) throw e;
-          return holdAfter(nameOf(e));
+          // What the phone's engine refuses comes from a newer one; anything else, a log out of
+          // order included, is a bug
+          if (!isRefusal(e)) throw e;
+          return holdAfter(e.name);
         }
         logged.add(entry.id);
         if (entry.version === at) print = fingerprint(next.confirmed.doc);
@@ -358,7 +357,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     try {
       step = onAnswer(state, entry, answer, deps.now());
     } catch (e) {
-      holdUpdateApp(nameOf(e));
+      // The server applied a change the phone's engine refuses: a newer engine
+      if (!isRefusal(e)) throw e;
+      holdUpdateApp(e.name);
       return false;
     }
     commit(step.state);

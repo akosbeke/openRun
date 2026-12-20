@@ -14,7 +14,7 @@ import { planName } from '../lib/session';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';
 import { fixturePlans } from '../test/plans';
-import { RecheckCard, RecheckPreview } from './RecheckCard';
+import { RecheckCard, RecheckPreview, heldOn } from './RecheckCard';
 
 vi.mock('../lib/haptics', () => ({ tapHaptic: vi.fn() }));
 
@@ -224,6 +224,11 @@ describe('RecheckPreview', () => {
       'NoPlanError',
     );
     warn.mockRestore();
+  });
+
+  it('a bug while working out the preview is thrown, not shown as a change it cannot show', () => {
+    const broken = { ...held, args: undefined } as unknown as Operation;
+    expect(() => heldOn(server, server, broken)).toThrow(TypeError);
   });
 
   it('offers only Drop it when the change on the caught-up plan is not what the server made', () => {

@@ -5,7 +5,7 @@ import type { Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
 import { planName } from '../lib/session';
-import { operationLabel } from '../lib/sync/queue';
+import { isRefusal, operationLabel } from '../lib/sync/queue';
 import { ChangePreview, RECHECK_TEXT, behindText } from './ChangePreview';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -49,10 +49,8 @@ export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Op
       proposal: proposalOf(before, op, { today: op.today }, op.waiting),
     };
   } catch (e) {
-    console.warn(
-      'The change cannot be previewed on the server’s plan',
-      e instanceof Error ? e.name : typeof e,
-    );
+    if (!isRefusal(e)) throw e;
+    console.warn('The change cannot be previewed on the server’s plan', e.name);
     return { kind: 'unknown' };
   }
 }

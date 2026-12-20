@@ -24,7 +24,7 @@ export type Step = {
 const NO_MESSAGE = "Your server's plan doesn't allow it.";
 
 // The same test as the server's (packages/server/src/sync.ts): what the engine refuses, not a bug
-const isRefusal = (e: unknown): e is Error =>
+export const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
   e instanceof LinedStartError ||
