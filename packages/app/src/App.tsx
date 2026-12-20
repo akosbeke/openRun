@@ -482,11 +482,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const onArchive = store.doc().pastPlans.some((e) => e.id === raceId);
     const op = operation({ op: 'setRaceResult', args: { result } });
     const written = store.dispatch(op);
-    const { saved, archiveFailed: failed } = written;
-    // A result its past plan could not take has its own notice, not the archive one
-    report({ ...written, saved: saved || failed, archiveFailed: false });
+    const pending = store.pendingArchive();
+    // A result its past plan could not take has its own notice, not the archive one; any other
+    // past plan left unwritten holds the plan back, which the archive notice says
+    const resultOnly =
+      raceId !== undefined && pending.size === 1 && pending.get(raceId) === 'result';
+    report(resultOnly ? { ...written, saved: true, archiveFailed: false } : written);
     if (chain.current.plan.request.kind !== 'recovery') return;
-    setResultUnarchived((saved && !onArchive) || failed ? chain.currentId : undefined);
+    setResultUnarchived((written.saved && !onArchive) || resultOnly ? chain.currentId : undefined);
   };
   // After the race the stored result is of the plan before this one
   const goalResult = request.kind === 'race' ? loadedPlan.raceResult : undefined;

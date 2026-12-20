@@ -1873,6 +1873,22 @@ describe('App', () => {
     expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
   });
 
+  it('keeps the archive notice for a result given while the race plan is not archived yet', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    const stored = localStorage.getItem(PLAN_KEY);
+    fullArchive();
+    window.location.hash = '#/today';
+    render(<App />);
+    const statuses = () => screen.getAllByRole('status').map((n) => n.textContent);
+    await waitFor(() => expect(statuses()).toContain(ARCHIVE_FAILED_NOTICE));
+    const shown = statuses();
+    await enterRaceResult();
+    expect(statuses()).toEqual(shown);
+    expect(screen.queryByText(RESULT_UNARCHIVED)).toBeNull();
+    expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
+  });
+
   it('clears the archive notice once a race result saves the plan held back behind it', async () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
