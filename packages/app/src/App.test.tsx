@@ -3931,4 +3931,108 @@ describe('App sync', () => {
     await waitFor(() => expect(calls.length).toBe(before + 1));
     expect(calls[before]).toMatchObject({ path: '/api/operations?generation=gen-1&after=4' });
   });
+
+  it('a refused change shows one notice', async () => {
+    connect();
+    answer = (call) =>
+      call.method === 'GET'
+        ? { status: 200, body: { operations: [], more: false } }
+        : {
+            status: 422,
+            body: {
+              status: 'refused',
+              error: { name: 'InvalidRequestError', message: 'unit is not allowed' },
+            },
+          };
+    openSettings();
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    pickMiles();
+    const text = "“Distance unit” couldn't be made on your server's plan: unit is not allowed";
+    await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+    // Shown once: another sync and a re-render keep one notice
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+  });
+
+  describe('a change waiting for a re-check', () => {
+    const move = makeOperation(
+      {
+        op: 'moveSession',
+        args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' },
+        entry: { id: 'e1', label: 'Move 800 m intervals to Saturday' },
+      },
+      { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
+      [],
+    );
+    const card = () => screen.queryByRole('region', { name: 'Check a change again' });
+    let server: ReturnType<typeof confirmedDoc>;
+
+    beforeEach(() => {
+      const doc = confirmedDoc();
+      server = applyOperation(
+        doc,
+        makeOperation(
+          {
+            op: 'moveSession',
+            args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' },
+            entry: { id: 'o1', label: 'Move easy run to Friday' },
+          },
+          { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
+          [],
+        ),
+      ).doc;
+      const state: SyncState = {
+        connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+        confirmed: { version: 3, doc },
+        queue: [{ id: 'q1', base: 3, operation: move, expect: 'seen' }],
+        hold: { kind: 'recheck', id: 'q1', version: 5, document: server },
+      };
+      localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+      window.location.hash = '#/today?date=2026-12-11';
+    });
+
+    const openPreview = async () => {
+      render(<App />);
+      const shown = await waitFor(() => {
+        const found = card();
+        if (!found) throw new Error('no card');
+        return found;
+      });
+      expect(
+        within(shown).getByText('“Move 800 m intervals to Saturday” works out differently now.'),
+      ).toBeTruthy();
+      fireEvent.click(within(shown).getByRole('button', { name: 'Check a change again' }));
+      return screen.getByRole('dialog');
+    };
+
+    it('Apply sends it again on the server’s plan', async () => {
+      // The server is gone again, so the change waits
+      answer = (call) =>
+        call.method === 'GET'
+          ? { status: 200, body: { operations: [], more: false } }
+          : { status: 503, body: {} };
+      const dialog = await openPreview();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      const body = sent()[0]?.body as { id: string; base: number; expect: string };
+      expect(body).toMatchObject({ base: 5, expect: fingerprint(server) });
+      expect(body.id).not.toBe('q1');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(card()).toBeNull();
+    });
+
+    it('Drop it removes it and sends nothing', async () => {
+      const dialog = await openPreview();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Drop it' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(storedSync().queue).toEqual([]);
+      expect(storedSync().hold).toBeUndefined();
+      expect(card()).toBeNull();
+      expect(sent()).toEqual([]);
+    });
+  });
 });

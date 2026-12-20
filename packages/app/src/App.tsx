@@ -24,6 +24,7 @@ import { ChangePreview } from './components/ChangePreview';
 import { SetupData } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
+import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
@@ -262,7 +263,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     doc: store.doc,
     replace: (next, tracks) => reported(store.replace(next, tracks)),
   });
-  const { sync } = server;
+  const { sync, status: syncStatus } = server;
+  // The changes left behind it, as the card said when the re-check preview opened
+  const [rechecking, setRechecking] = useState<number>();
+  const [refused, setRefused] = useState<readonly string[]>([]);
   const connectFlow = useMemo(() => appConnectFlow(store, __APP_VERSION__), [store]);
   // An operation that left the training as it was, such as an advance with nothing to pass, is
   // not sent
@@ -417,6 +421,22 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [sync]);
+
+  // Each change the server refused shows once, until the app restarts
+  useEffect(() => {
+    if (sync === undefined) return;
+    const take = () => {
+      const taken = sync.refusals();
+      if (taken.length === 0) return;
+      sync.dismissRefusals();
+      const texts = taken.map(
+        ({ label, reason }) => `“${label}” couldn't be made on your server's plan: ${reason}`,
+      );
+      setRefused((shown) => [...new Set([...shown, ...texts])]);
+    };
+    take();
+    return sync.subscribe(take);
   }, [sync]);
 
   // While runs are imported, the passes advance the chain as they end
@@ -670,6 +690,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
     // A race result that misses Past plans has its own notice
     ...(archiveFailed && resultUnarchived !== loadedPlan.currentId ? [ARCHIVE_FAILED_NOTICE] : []),
+    ...refused,
   ];
 
   const warnings = <AppNotices notices={notices} />;
@@ -705,6 +726,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
+            recheck={
+              syncStatus?.kind === 'recheck'
+                ? {
+                    label: syncStatus.label,
+                    behind: syncStatus.behind,
+                    onOpen: () => setRechecking(syncStatus.behind),
+                  }
+                : undefined
+            }
           />
         )}
         {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
@@ -921,6 +951,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setGoalTimeOpen(true);
           }}
         />
+      )}
+      {rechecking !== undefined && sync && (
+        <RecheckPreview sync={sync} behind={rechecking} onClose={() => setRechecking(undefined)} />
       )}
       {goalTimeOpen && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />

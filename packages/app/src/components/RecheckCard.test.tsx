@@ -1,0 +1,172 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { IsoDate } from '@openrun/engine';
+import {
+  applyOperation,
+  emptyDocument,
+  makeOperation,
+  newChainState,
+  proposalOf,
+} from '@openrun/training';
+import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
+import { vi } from 'vitest';
+import { formatDate } from '../lib/format';
+import type { Sync } from '../lib/sync/controller';
+import type { QueueEntry } from '../lib/sync/types';
+import { fixturePlans } from '../test/plans';
+import { RecheckCard, RecheckPreview } from './RecheckCard';
+
+vi.mock('../lib/haptics', () => ({ tapHaptic: vi.fn() }));
+
+const today = '2026-12-20' as IsoDate;
+const make = (body: PlanChangeBody, id: string, label: string) =>
+  makeOperation({ ...body, entry: { id, label } }, { today, at: '2026-12-20T09:00:00.000Z' }, []);
+
+const phone: TrainingDocument = {
+  ...emptyDocument,
+  chain: newChainState(fixturePlans.benchmark, 'plan-1'),
+  unit: 'km',
+};
+// Thursday 31 Dec (800 m intervals) to Saturday 2 Jan; on the server Saturday's easy run went to
+// Friday first
+const held = make(
+  { op: 'moveSession', args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' as IsoDate } },
+  'e1',
+  'Move 800 m intervals to Saturday',
+);
+const server = applyOperation(
+  phone,
+  make(
+    { op: 'moveSession', args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' as IsoDate } },
+    'o1',
+    'Move easy run to Friday',
+  ),
+).doc;
+
+type Fake = Pick<Sync, 'recheck' | 'applyRecheck' | 'dropRecheck'>;
+const fakeSync = (operation: Operation = held, document = server) => {
+  const entry: QueueEntry = { id: 'q1', base: 3, operation };
+  return {
+    recheck: vi.fn(() => ({ entry, document })),
+    applyRecheck: vi.fn<Fake['applyRecheck']>(() => Promise.resolve()),
+    dropRecheck: vi.fn<Fake['dropRecheck']>(() => Promise.resolve()),
+  };
+};
+
+const showPreview = (sync: Fake = fakeSync(), behind = 2, onClose = vi.fn()) => {
+  render(<RecheckPreview sync={sync} behind={behind} onClose={onClose} />);
+  return { sync, onClose };
+};
+
+const button = (name: string) => screen.queryByRole('button', { name });
+
+describe('RecheckCard', () => {
+  it.each([
+    [2, '“Move it” works out differently now. 2 changes wait behind it.'],
+    [1, '“Move it” works out differently now. 1 change waits behind it.'],
+    [0, '“Move it” works out differently now.'],
+  ])('names the change and the %i waiting behind it', (behind, text) => {
+    const onOpen = vi.fn();
+    render(<RecheckCard label="Move it" behind={behind} onOpen={onOpen} />);
+    const card = screen.getByRole('region', { name: 'Check a change again' });
+    expect(within(card).getByText(text)).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Check a change again' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+});
+
+describe('RecheckPreview', () => {
+  it("the preview shows the server's result with Apply and Drop it", () => {
+    showPreview();
+    const expected = proposalOf(server, held, { today }, []);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('.preview-date')?.textContent)).toEqual(
+      expected.diff.days.map(
+        (d) => `${formatDate(d.date, 'weekday')} ${formatDate(d.date, 'day')}`,
+      ),
+    );
+    // On the phone's plan Saturday's easy run would come to Thursday; on the server's it is gone
+    expect(proposalOf(phone, held, { today }, []).diff.days[0]?.after).not.toEqual([]);
+    expect(rows[0]?.querySelector('.preview-after')?.textContent).toBe('Rest');
+    expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Your plan changed on another device since you made this. This is what it does now.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('2 changes made after it wait until you choose. Dropping it keeps them.'),
+    ).toBeTruthy();
+    expect(button('Apply')).toBeTruthy();
+    expect(button('Drop it')).toBeTruthy();
+    expect(button('Cancel')).toBeNull();
+  });
+
+  it('says nothing of changes behind it when none wait', () => {
+    showPreview(fakeSync(), 0);
+    expect(screen.queryByText(/made after it/)).toBeNull();
+  });
+
+  it('says one change waits behind it', () => {
+    showPreview(fakeSync(), 1);
+    expect(
+      screen.getByText(
+        '1 change made after it waits until you choose. Dropping it keeps that change.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('Apply calls applyRecheck; Drop it calls dropRecheck', async () => {
+    const apply = showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await act(() => Promise.resolve());
+    expect(apply.sync.applyRecheck).toHaveBeenCalledOnce();
+    expect(apply.sync.dropRecheck).not.toHaveBeenCalled();
+    expect(apply.onClose).toHaveBeenCalledOnce();
+
+    document.body.innerHTML = '';
+    const drop = showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Drop it' }));
+    await act(() => Promise.resolve());
+    expect(drop.sync.dropRecheck).toHaveBeenCalledOnce();
+    expect(drop.sync.applyRecheck).not.toHaveBeenCalled();
+    expect(drop.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('turns Apply and Drop it off while the call runs, and stays open with the error after a failure', async () => {
+    const sync = fakeSync();
+    let fail: (e: Error) => void = () => undefined;
+    sync.applyRecheck.mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { onClose } = showPreview(sync);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
+    expect((button('Drop it') as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => fail(new Error('disk full')));
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't apply the change. Try again.");
+    expect((button('Apply') as HTMLButtonElement).disabled).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith('Could not apply the change again', 'Error');
+    error.mockRestore();
+  });
+
+  it('offers only Drop it when the change cannot be shown on the server’s plan', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { chain, ...noPlan } = server;
+    showPreview(fakeSync(held, noPlan));
+    expect(
+      screen.getByText(
+        "Your plan changed on another device since you made this, and this change can't be previewed on it now.",
+      ),
+    ).toBeTruthy();
+    expect(button('Apply')).toBeNull();
+    expect(button('Drop it')).toBeTruthy();
+    expect(warn).toHaveBeenCalledWith(
+      'The change cannot be previewed on the server’s plan',
+      'NoPlanError',
+    );
+    warn.mockRestore();
+  });
+});

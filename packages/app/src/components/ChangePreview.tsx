@@ -17,6 +17,9 @@ type WeekGroup = { index: number; days: Day[] };
 
 const SHOWN_WEEKS = 2;
 
+const RECHECK_TEXT =
+  'Your plan changed on another device since you made this. This is what it does now.';
+
 function groupByWeek(proposal: Proposal): WeekGroup[] {
   const groups: WeekGroup[] = [];
   for (const day of proposal.diff.days) {
@@ -81,6 +84,20 @@ function DayRow({ day, plan }: { day: Day; plan: Plan }) {
 
 const dayText = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'day')}`;
 
+export const behindText = (n: number) =>
+  n === 1
+    ? '1 change made after it waits until you choose. Dropping it keeps that change.'
+    : `${n} changes made after it wait until you choose. Dropping it keeps them.`;
+
+// A queued change the server worked out differently: the proposal is on the server's plan, and the
+// runner applies or drops it. behind: the changes queued after it; busy: while the call runs
+type Recheck = {
+  behind: number;
+  busy: boolean;
+  error?: string | undefined;
+  onDrop: () => void;
+};
+
 export const ChangePreview: FC<{
   proposal: Proposal;
   label: string;
@@ -89,7 +106,8 @@ export const ChangePreview: FC<{
   onApply: () => void;
   onCancel: () => void;
   onChangeGoalTime?: () => void;
-}> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime }) => {
+  recheck?: Recheck;
+}> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime, recheck }) => {
   const unit = useUnit();
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
@@ -100,12 +118,13 @@ export const ChangePreview: FC<{
   const empty = groups.length === 0;
 
   return (
-    <Sheet title="Proposed change" onClose={onCancel}>
+    <Sheet title="Proposed change" onClose={recheck?.busy ? undefined : onCancel}>
       <div className="sheet-form">
         <header>
           <h2 className="sheet-title">{label}</h2>
           {weeks !== undefined && <p className="sheet-sub">{weeks}</p>}
         </header>
+        {recheck && <p className="preview-warnings">{RECHECK_TEXT}</p>}
         {empty ? (
           <p className="body">Nothing changes.</p>
         ) : (
@@ -145,9 +164,15 @@ export const ChangePreview: FC<{
             Your runs or your plan changed while this was open. Close it and make the change again.
           </p>
         )}
+        {recheck?.error !== undefined && (
+          <p role="alert" className="sheet-message">
+            {recheck.error}
+          </p>
+        )}
         <div className="sheet-actions">
           {!empty && !outdated && (
             <Button
+              disabled={recheck?.busy === true}
               onClick={() => {
                 tapHaptic();
                 onApply();
@@ -156,10 +181,19 @@ export const ChangePreview: FC<{
               Apply
             </Button>
           )}
-          <Button kind="quiet" onClick={onCancel}>
-            {outdated ? 'Close' : 'Cancel'}
-          </Button>
+          {recheck ? (
+            <Button kind="quiet" disabled={recheck.busy} onClick={recheck.onDrop}>
+              Drop it
+            </Button>
+          ) : (
+            <Button kind="quiet" onClick={onCancel}>
+              {outdated ? 'Close' : 'Cancel'}
+            </Button>
+          )}
         </div>
+        {recheck !== undefined && recheck.behind > 0 && (
+          <p className="sheet-note">{behindText(recheck.behind)}</p>
+        )}
         <p className="sheet-note">Applied changes go to Plan › History, where you can undo them.</p>
       </div>
     </Sheet>

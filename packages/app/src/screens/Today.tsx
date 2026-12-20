@@ -16,6 +16,7 @@ import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
 import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
+import { RecheckCard } from '../components/RecheckCard';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { SkipSuggestion } from '../components/SkipSuggestion';
 import { WeekStrip } from '../components/WeekStrip';
@@ -36,6 +37,7 @@ import type { Go } from '../useHashRoute';
 
 type Goal = { onPick: () => void; onDismiss: () => void };
 type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
+type Recheck = { label: string; behind: number; onOpen: () => void };
 
 const GOAL_TITLE = 'Pick your next goal';
 
@@ -75,7 +77,8 @@ function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
 // the fallback base asks for a goal; raceResult: the recovery asks for the race's result; indoor:
 // the ids of the sessions run on a treadmill; hr: what the load of an activity is measured with;
 // importSettled: the Health import at launch has ended, so the missed runs and the activities of
-// the last days are not ones it is about to bring
+// the last days are not ones it is about to bring; recheck: a change synced to the server waits for
+// the runner to check it again
 export const Today: FC<{
   plan: Plan;
   next?: Plan | undefined;
@@ -100,6 +103,7 @@ export const Today: FC<{
   importFailedActivitiesOnly?: boolean;
   goal?: Goal | undefined;
   raceResult?: AddRaceResult | undefined;
+  recheck?: Recheck | undefined;
 }> = ({
   plan,
   next,
@@ -123,6 +127,7 @@ export const Today: FC<{
   importFailedActivitiesOnly,
   goal,
   raceResult,
+  recheck,
 }) => {
   // An open-ended base shows only the days before its follower takes over; the suggestions and the
   // log still change the whole plan
@@ -167,6 +172,7 @@ export const Today: FC<{
           ).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`}
         />
       )}
+      {recheck && <RecheckCard {...recheck} />}
       <PaceSuggestion
         plan={plan}
         today={today}
