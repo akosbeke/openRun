@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
+import { PasswordHasher, scryptDerive, type Derive } from '../passwords.js';
 import {
   ADMIN,
   Browser,
+  gatedDerive,
   setUpAdmin,
   signUpRunner,
   startTestServer,
@@ -110,6 +113,24 @@ describe('sign-in', () => {
     },
   );
 
+  it('ignores a next address outside printable ASCII instead of failing after sign-in', async () => {
+    const browser = new Browser(server);
+    const res = await browser.post('/signin', { ...ADMIN, next: '/€' });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/account');
+    expect(server.db.prepare('SELECT COUNT(*) AS n FROM sessions').get()).toEqual({ n: 2 });
+  });
+
+  it('keeps the query of the page a signed-out visitor asked for', async () => {
+    const browser = new Browser(server);
+    const res = await browser.get('/account?done=password');
+    expect(res.headers.get('location')).toBe('/signin?next=%2Faccount%3Fdone%3Dpassword');
+    const page = await (await browser.get(res.headers.get('location') ?? '')).text();
+    expect(page).toContain('value="/account?done=password"');
+    const signedIn = await browser.post('/signin', { ...ADMIN, next: '/account?done=password' });
+    expect(signedIn.headers.get('location')).toBe('/account?done=password');
+  });
+
   it('ends the session on sign-out', async () => {
     const browser = new Browser(server);
     await browser.post('/signin', ADMIN);
@@ -175,6 +196,79 @@ describe('sign-in', () => {
   });
 });
 
+describe('password hashing during sign-in', () => {
+  // A fast stand-in for scrypt, so many hashes can run at once.
+  const fast: Derive = (password, salt) =>
+    Promise.resolve(createHash('sha256').update(password).update(salt).digest());
+  const wrong = { name: ADMIN.name, password: 'not the password' };
+
+  it('counts two parallel wrong passwords for one name as two failures', async () => {
+    server = await startTestServer({ now: START, hasher: new PasswordHasher({ derive: fast }) });
+    await setUpAdmin(server);
+    const parallel = await Promise.all(
+      [1, 2].map(() => new Browser(server).post('/signin', wrong)),
+    );
+    expect(parallel.map((r) => r.status)).toEqual([401, 401]);
+    for (let i = 0; i < 3; i++) await new Browser(server).post('/signin', wrong);
+    expect((await new Browser(server).post('/signin', ADMIN)).status).toBe(429);
+  });
+
+  it('refuses the 6th of 6 parallel wrong passwords', async () => {
+    const hasher = new PasswordHasher({ derive: fast, maxConcurrent: 10 });
+    server = await startTestServer({ now: START, hasher });
+    await setUpAdmin(server);
+    const answers = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map(() => new Browser(server).post('/signin', wrong)),
+    );
+    expect(answers.map((r) => r.status).sort()).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+
+  it('answers busy without hashing while 2 hashes run, and counts no failure', async () => {
+    const gate = gatedDerive();
+    server = await startTestServer({ now: START, hasher: new PasswordHasher(gate) });
+    const running = [1, 2].map(() =>
+      new Browser(server).post('/signin', { name: 'nobody', password: 'wrong password' }),
+    );
+    await vi.waitFor(() => expect(gate.started()).toBe(2));
+    const busy = await new Browser(server).post('/signin', {
+      name: 'someone',
+      password: 'wrong password',
+    });
+    expect(busy.status).toBe(503);
+    expect(await busy.text()).toContain('busy');
+    expect(gate.started()).toBe(2);
+    gate.release();
+    expect((await Promise.all(running)).map((r) => r.status)).toEqual([401, 401]);
+    // The two hashed tries count against this address; the busy one does not: 3 more are allowed.
+    for (let i = 0; i < 3; i++) {
+      const res = new Browser(server).post('/signin', { name: 'someone', password: 'wrong' });
+      await vi.waitFor(() => expect(gate.started()).toBe(1));
+      gate.release();
+      expect((await res).status).toBe(401);
+    }
+    expect(
+      (await new Browser(server).post('/signin', { name: 'someone', password: 'wrong' })).status,
+    ).toBe(429);
+  });
+
+  it('keeps answering other requests while a hash runs', async () => {
+    let started = false;
+    const watched: Derive = (...args) => {
+      started = true;
+      return scryptDerive(...args);
+    };
+    server = await startTestServer({ now: START, hasher: new PasswordHasher({ derive: watched }) });
+    const finished: string[] = [];
+    const signIn = new Browser(server)
+      .post('/signin', { name: 'nobody', password: 'wrong password' })
+      .then(() => finished.push('sign-in'));
+    await vi.waitFor(() => expect(started).toBe(true));
+    await fetch(`${server.url}/health`).then(() => finished.push('health'));
+    await signIn;
+    expect(finished).toEqual(['health', 'sign-in']);
+  });
+});
+
 describe('the client address for the rate limit', () => {
   async function failFiveTimesFromDifferentForwardedAddresses() {
     for (let i = 0; i < 5; i++) {
@@ -196,25 +290,25 @@ describe('the client address for the rate limit', () => {
     expect(res.status).toBe(429);
   });
 
-  it('is the first X-Forwarded-For entry when the server trusts a proxy', async () => {
+  it('is the last X-Forwarded-For entry, the one the proxy added, when it trusts a proxy', async () => {
     server = await startTestServer({ now: START, trustProxy: true });
     await setUpAdmin(server);
-    await failFiveTimesFromDifferentForwardedAddresses();
-    const sameAddress = await new Browser(server).post('/signin', ADMIN, {
-      headers: { 'X-Forwarded-For': '10.0.0.4' },
-    });
-    expect(sameAddress.status).toBe(303);
+    // The client controls the first entries; rotating them does not escape the limit.
     for (let i = 0; i < 5; i++) {
       await new Browser(server).post(
         '/signin',
         { name: `other${i}`, password: 'wrong' },
-        { headers: { 'X-Forwarded-For': '10.0.0.7' } },
+        { headers: { 'X-Forwarded-For': `192.0.2.${i}, 10.0.0.7` } },
       );
     }
     const limited = await new Browser(server).post('/signin', ADMIN, {
-      headers: { 'X-Forwarded-For': '10.0.0.7, 10.0.0.8' },
+      headers: { 'X-Forwarded-For': '192.0.2.99, 10.0.0.7' },
     });
     expect(limited.status).toBe(429);
+    const otherClient = await new Browser(server).post('/signin', ADMIN, {
+      headers: { 'X-Forwarded-For': '10.0.0.7, 10.0.0.4' },
+    });
+    expect(otherClient.status).toBe(303);
   });
 });
 

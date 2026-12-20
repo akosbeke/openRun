@@ -1,6 +1,5 @@
 import type { Database } from './db.js';
-import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from './passwords.js';
-import { newSecret } from './secrets.js';
+import { MIN_PASSWORD_LENGTH, type PasswordHasher } from './passwords.js';
 
 export interface Account {
   id: number;
@@ -57,18 +56,24 @@ export function getAccount(db: Database, id: number): Account | undefined {
   return row && toAccount(row);
 }
 
-let dummyHash: string | undefined;
+// No password matches this key; checking against it costs the same scrypt work as a real one.
+const DUMMY_HASH =
+  'scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /**
  * The account a name and password belong to. A wrong name costs the same scrypt work as a wrong
  * password, so the time taken does not tell which names exist.
  */
-export function checkPassword(db: Database, name: string, password: string): Account | undefined {
+export async function checkPassword(
+  db: Database,
+  hasher: PasswordHasher,
+  name: string,
+  password: string,
+): Promise<Account | undefined> {
   const row = db
     .prepare('SELECT id, name, password_hash, is_admin, disabled FROM accounts WHERE name = ?')
     .get(cleanName(name)) as AccountRow | undefined;
-  dummyHash ??= hashPassword(newSecret());
-  const right = verifyPassword(password, row?.password_hash ?? dummyHash);
+  const right = await hasher.verify(password, row?.password_hash ?? DUMMY_HASH);
   return row && right ? toAccount(row) : undefined;
 }
 

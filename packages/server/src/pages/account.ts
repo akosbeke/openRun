@@ -7,9 +7,9 @@ import {
 } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
-import { hashPassword } from '../passwords.js';
 import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
 import {
+  attempt,
   button,
   errorText,
   formatTime,
@@ -96,15 +96,15 @@ export function registerAccount(router: Router, deps: PageDeps): void {
   }
 
   /** Checks the session's own password, under the sign-in rate limit. */
-  function confirmPassword(req: Request, session: Session, password: string): boolean {
+  async function confirmPassword(req: Request, session: Session, password: string) {
     const keys = [ipKey(deps, req), rateLimitName(session.account.name)];
     const now = deps.clock();
     if (!deps.limits.signIn.check(keys, now)) stop(tooManyTries());
-    if (checkPassword(deps.db, session.account.name, password)?.id === session.account.id) {
-      return true;
-    }
-    deps.limits.signIn.fail(keys, now);
-    return false;
+    const account = await attempt(deps.limits.signIn, keys, now, async () => {
+      const found = await checkPassword(deps.db, deps.hasher, session.account.name, password);
+      return found?.id === session.account.id ? found : undefined;
+    });
+    return account !== undefined;
   }
 
   router.get(
@@ -120,12 +120,12 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     pageHandler(async (req) => {
       const { session, form } = await sessionForm(deps, req);
       const password = form.get('password') ?? '';
-      if (!confirmPassword(req, session, form.get('current') ?? '')) {
+      if (!(await confirmPassword(req, session, form.get('current') ?? ''))) {
         return accountPage(400, session, undefined, 'The current password is wrong.');
       }
       const problem = passwordProblem(password);
       if (problem) return accountPage(400, session, undefined, problem);
-      const passwordHash = hashPassword(password);
+      const passwordHash = await deps.hasher.hash(password);
       deps.db.transaction(() => {
         setPasswordHash(deps.db, session.account.id, passwordHash);
         endAccountSessions(deps.db, session.account.id, session);
@@ -155,7 +155,7 @@ export function registerAccount(router: Router, deps: PageDeps): void {
       if (session.account.isAdmin) {
         return accountPage(400, session, undefined, 'The admin account can’t be deleted.');
       }
-      if (!confirmPassword(req, session, form.get('password') ?? '')) {
+      if (!(await confirmPassword(req, session, form.get('password') ?? ''))) {
         return accountPage(400, session, undefined, 'The password is wrong.');
       }
       deleteAccount(deps.db, session.account.id);

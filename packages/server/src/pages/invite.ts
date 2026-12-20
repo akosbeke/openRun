@@ -9,7 +9,6 @@ import {
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { markUsed, openLink, type OpenLink } from '../invites.js';
-import { hashPassword } from '../passwords.js';
 import { endAccountSessions, startSession } from '../sessions.js';
 import {
   errorText,
@@ -90,7 +89,7 @@ export function registerInvite(router: Router, deps: PageDeps): void {
       const problem =
         (link.kind === 'invite' ? nameProblem(name) : undefined) ?? passwordProblem(password);
       if (problem) return invitePage(400, link, code, name, problem);
-      const passwordHash = hashPassword(password);
+      const passwordHash = await deps.hasher.hash(password);
       const now = deps.clock();
       const result = deps.db.transaction((): number | 'gone' | 'taken' => {
         if (openLink(deps.db, code, now)?.id !== link.id) return 'gone';

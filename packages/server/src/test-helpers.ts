@@ -7,6 +7,7 @@ import type { Config } from './config.js';
 import { openDatabase, type Database } from './db.js';
 import type { LogLine } from './http.js';
 import { issueSetupCode } from './invites.js';
+import type { PasswordHasher } from './passwords.js';
 
 export interface TestServer {
   url: string;
@@ -19,7 +20,7 @@ export interface TestServer {
 
 /** The real server on a free port with a fresh database in a temporary folder. */
 export async function startTestServer(
-  opts: { now?: Date; trustProxy?: boolean } = {},
+  opts: { now?: Date; trustProxy?: boolean; hasher?: PasswordHasher } = {},
 ): Promise<TestServer> {
   const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
   const db = openDatabase(join(dataDir, 'openrun.db'));
@@ -32,7 +33,13 @@ export async function startTestServer(
     port: 0,
     trustProxy: opts.trustProxy ?? false,
   };
-  const server = createApp({ config, db, clock: () => now, log: (line) => logs.push(line) });
+  const server = createApp({
+    config,
+    db,
+    clock: () => now,
+    log: (line) => logs.push(line),
+    ...(opts.hasher && { hasher: opts.hasher }),
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   config.port = (server.address() as AddressInfo).port;
   config.publicUrl = new URL(`http://localhost:${config.port}`);
@@ -160,4 +167,16 @@ export async function signUpRunner(
 
 export function count(db: Database, table: string, where = '1'): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
+}
+
+/** A derive step the test releases by hand. */
+export function gatedDerive() {
+  const waiting: (() => void)[] = [];
+  return {
+    started: () => waiting.length,
+    release() {
+      for (const go of waiting.splice(0)) go();
+    },
+    derive: () => new Promise<Buffer>((resolve) => waiting.push(() => resolve(Buffer.alloc(32)))),
+  };
 }

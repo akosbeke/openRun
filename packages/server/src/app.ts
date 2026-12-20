@@ -9,6 +9,7 @@ import { newLimits } from './pages/common.js';
 import { registerInvite } from './pages/invite.js';
 import { registerSetup } from './pages/setup.js';
 import { registerSignIn } from './pages/signin.js';
+import { PasswordHasher } from './passwords.js';
 
 export type Clock = () => Date;
 
@@ -17,6 +18,8 @@ export interface AppDeps {
   db: Database;
   clock: Clock;
   log: (line: LogLine) => void;
+  /** Defaults to scrypt, 2 hashes at once. */
+  hasher?: PasswordHasher;
 }
 
 export function createApp(deps: AppDeps): Server {
@@ -27,7 +30,7 @@ export function createApp(deps: AppDeps): Server {
     contentType: 'text/css; charset=utf-8',
     body: STYLESHEET,
   }));
-  const pageDeps = { ...deps, limits: newLimits() };
+  const pageDeps = { ...deps, limits: newLimits(), hasher: deps.hasher ?? new PasswordHasher() };
   registerSetup(router, pageDeps);
   registerSignIn(router, pageDeps);
   registerInvite(router, pageDeps);

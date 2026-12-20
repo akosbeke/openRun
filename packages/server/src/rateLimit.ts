@@ -22,6 +22,16 @@ export class RateLimiter {
     for (const key of keys) this.#failures.set(key, [...this.#recent(key, at), at]);
   }
 
+  /** Removes one failure recorded at `now` by `fail`, for an attempt that turned out right. */
+  refund(keys: readonly string[], now: Date): void {
+    const at = now.getTime();
+    for (const key of keys) {
+      const failures = this.#failures.get(key);
+      const index = failures?.lastIndexOf(at) ?? -1;
+      if (failures && index !== -1) failures.splice(index, 1);
+    }
+  }
+
   #recent(key: string, at: number): number[] {
     const recent = (this.#failures.get(key) ?? []).filter((t) => at - t < WINDOW_MS);
     if (recent.length) this.#failures.set(key, recent);
@@ -30,10 +40,11 @@ export class RateLimiter {
   }
 }
 
-/** The socket's address, or the first `X-Forwarded-For` entry behind a trusted proxy. */
+/** The socket's address, or the last `X-Forwarded-For` entry (the trusted proxy's) behind one. */
 export function clientAddress(req: Request, trustProxy: boolean): string {
   const forwarded = req.headers['x-forwarded-for'];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
-  if (trustProxy && first) return first;
+  const header = Array.isArray(forwarded) ? forwarded.join(',') : forwarded;
+  const last = header?.split(',').at(-1)?.trim();
+  if (trustProxy && last) return last;
   return req.raw.socket.remoteAddress ?? 'unknown';
 }

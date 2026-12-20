@@ -2,7 +2,6 @@ import { cleanName, insertAccount, nameProblem, passwordProblem } from '../accou
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { markUsed, openSetupCode } from '../invites.js';
-import { hashPassword } from '../passwords.js';
 import { startSession } from '../sessions.js';
 import {
   errorText,
@@ -71,7 +70,7 @@ export function registerSetup(router: Router, deps: PageDeps): void {
       checkCode(code, ipKey(deps, req));
       const problem = nameProblem(name) ?? passwordProblem(password);
       if (problem) return setupPage(400, code, name, problem);
-      const passwordHash = hashPassword(password);
+      const passwordHash = await deps.hasher.hash(password);
       const now = deps.clock();
       const accountId = deps.db.transaction(() => {
         const id = openSetupCode(deps.db, code);

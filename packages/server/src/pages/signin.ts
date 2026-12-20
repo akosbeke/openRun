@@ -3,6 +3,7 @@ import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { clearSessionCookie, endSession, readSession, startSession } from '../sessions.js';
 import {
+  attempt,
   errorText,
   hidden,
   ipKey,
@@ -56,11 +57,10 @@ export function registerSignIn(router: Router, deps: PageDeps): void {
       if (!limiter.check(keys, now)) {
         return signInPage(429, next, 'Too many tries. Wait 15 minutes, then try again.');
       }
-      const account = checkPassword(deps.db, name, form.get('password') ?? '');
-      if (!account) {
-        limiter.fail(keys, now);
-        return signInPage(401, next, 'Wrong name or password.');
-      }
+      const account = await attempt(limiter, keys, now, () =>
+        checkPassword(deps.db, deps.hasher, name, form.get('password') ?? ''),
+      );
+      if (!account) return signInPage(401, next, 'Wrong name or password.');
       if (account.disabled) {
         return signInPage(403, next, 'This account is disabled. Ask the server’s admin.');
       }

@@ -2,6 +2,7 @@ import type { AppDeps } from '../app.js';
 import { html, page, type Html } from '../html.js';
 import { MIN_PASSWORD_LENGTH } from '../passwords.js';
 import { htmlReply, redirect, type Handler, type Reply, type Request } from '../http.js';
+import { PasswordHasherBusyError, type PasswordHasher } from '../passwords.js';
 import { RateLimiter, clientAddress } from '../rateLimit.js';
 import { formTokenMatches, readSession, type Session } from '../sessions.js';
 
@@ -13,6 +14,7 @@ export interface Limits {
 
 export interface PageDeps extends AppDeps {
   limits: Limits;
+  hasher: PasswordHasher;
 }
 
 export function newLimits(): Limits {
@@ -34,6 +36,7 @@ export function pageHandler(handler: Handler): Handler {
       return await handler(req);
     } catch (e) {
       if (e instanceof Stop) return e.reply;
+      if (e instanceof PasswordHasherBusyError) return busy();
       throw e;
     }
   };
@@ -67,8 +70,32 @@ export const forbidden = () =>
     'This form came from another site or an old page. Go back, reload the page and try again.',
   );
 
+export const busy = () => messagePage(503, 'Busy', 'The server is busy, try again in a moment.');
+
 export const tooManyTries = () =>
   messagePage(429, 'Too many tries', 'Wait 15 minutes, then try again.');
+
+/**
+ * Runs a password check counted as a failure until it turns out right, so parallel tries can't
+ * pass the limit while their hashes run. A check that didn't run (busy) or was right costs nothing.
+ */
+export async function attempt<T>(
+  limiter: RateLimiter,
+  keys: string[],
+  now: Date,
+  check: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  limiter.fail(keys, now);
+  let result: T | undefined;
+  try {
+    result = await check();
+  } catch (e) {
+    if (e instanceof PasswordHasherBusyError) limiter.refund(keys, now);
+    throw e;
+  }
+  if (result !== undefined) limiter.refund(keys, now);
+  return result;
+}
 
 export function ipKey(deps: AppDeps, req: Request): string {
   return `ip:${clientAddress(req, deps.config.trustProxy)}`;
@@ -98,15 +125,17 @@ export async function sessionForm(
 }
 
 export function signedIn(deps: AppDeps, req: Request): Session {
-  return readSession(deps, req) ?? stop(redirect(`/signin?next=${encodeURIComponent(req.path)}`));
+  const query = req.query.toString();
+  const next = safeNext(query ? `${req.path}?${query}` : req.path);
+  return readSession(deps, req) ?? stop(redirect(`/signin?next=${encodeURIComponent(next)}`));
 }
 
-/** An address on this server to go to after signing in: one starting with a single `/`. */
+/**
+ * An address on this server to go to after signing in: one starting with a single `/`, in
+ * printable ASCII without a backslash (anything else could leave the server or break the header).
+ */
 export function safeNext(next: string | null): string {
-  // eslint-disable-next-line no-control-regex
-  return next && /^\/(?![/\\])/.test(next) && !/[\u0000-\u001f\u007f\\]/.test(next)
-    ? next
-    : '/account';
+  return next && /^\/(?![/\\])[\x21-\x7e]*$/.test(next) && !next.includes('\\') ? next : '/account';
 }
 
 /** A database id from a path parameter, or a 404. */
