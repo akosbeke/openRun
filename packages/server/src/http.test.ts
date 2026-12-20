@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { html } from './html.js';
-import { MAX_BODY_BYTES, Router, htmlReply, json, type LogLine } from './http.js';
+import { MAX_BODY_BYTES, MAX_FORM_BYTES, Router, htmlReply, json, type LogLine } from './http.js';
 
 let server: Server;
 let base: string;
@@ -96,10 +96,10 @@ describe('request bodies', () => {
     expect(await res.json()).toEqual({ got: { a: 1 } });
   });
 
-  it('answers malformed JSON with 400 invalid', async () => {
+  it('answers malformed JSON with 400 invalid and a message', async () => {
     const res = await postJson('/echo', '{"a":');
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ status: 'invalid' });
+    expect(await res.json()).toEqual({ status: 'invalid', message: 'The body is not JSON' });
   });
 
   it('answers a JSON route given text/plain with 415', async () => {
@@ -114,6 +114,20 @@ describe('request bodies', () => {
     expect((await postJson('/form', '{}')).status).toBe(415);
   });
 
+  it('accepts a form of 64 KiB and answers a larger one with 413', async () => {
+    const form = (bytes: number) => `name=${'a'.repeat(bytes - 5)}`;
+    expect(MAX_FORM_BYTES).toBe(64 * 1024);
+    const ok = await postJson('/form', form(MAX_FORM_BYTES), 'application/x-www-form-urlencoded');
+    expect(ok.status).toBe(200);
+    const res = await postJson(
+      '/form',
+      form(MAX_FORM_BYTES + 1),
+      'application/x-www-form-urlencoded',
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ status: 'tooLarge' });
+  });
+
   it('accepts a body of exactly 8 MB', async () => {
     const body = JSON.stringify('x'.repeat(MAX_BODY_BYTES - 2));
     const res = await postJson('/echo', body);
@@ -121,7 +135,7 @@ describe('request bodies', () => {
   });
 
   it('answers a declared length over 8 MB with 413 at once and closes the connection', async () => {
-    const started = Date.now();
+    // No body is sent: a server that waited for it would never close, and the test would time out
     const { response } = await rawExchange(
       'POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n' +
         `Content-Length: ${MAX_BODY_BYTES + 1}\r\n\r\n`,
@@ -129,7 +143,6 @@ describe('request bodies', () => {
     expect(response).toMatch(/^HTTP\/1\.1 413 /);
     expect(response).toMatch(/connection: close/i);
     expect(response).toContain('{"status":"tooLarge"}');
-    expect(Date.now() - started).toBeLessThan(3000);
     expect((await postJson('/echo', '1')).status).toBe(200);
   });
 

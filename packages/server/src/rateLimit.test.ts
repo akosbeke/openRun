@@ -1,3 +1,4 @@
+import { rateLimitName } from './accounts.js';
 import { RateLimiter } from './rateLimit.js';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 20, 8, minutes));
@@ -37,5 +38,21 @@ describe('RateLimiter', () => {
     limiter.refund(['ip:1'], at(4));
     limiter.fail(['ip:1'], at(5));
     expect(limiter.check(['ip:1'], at(5))).toBe(false);
+  });
+
+  it('forgets a key whose only failure was taken back', () => {
+    const limiter = new RateLimiter();
+    limiter.fail(['ip:1', 'name:x'], at(0));
+    expect(limiter.size).toBe(2);
+    limiter.refund(['ip:1', 'name:x'], at(0));
+    expect(limiter.size).toBe(0);
+  });
+});
+
+describe('rateLimitName', () => {
+  it('is a short key the same for any case and surrounding spaces', () => {
+    expect(rateLimitName(' ADA ')).toBe(rateLimitName('ada'));
+    expect(rateLimitName('ada')).not.toBe(rateLimitName('bo'));
+    expect(rateLimitName('x'.repeat(100_000))).toMatch(/^name:[0-9a-f]{64}$/);
   });
 });

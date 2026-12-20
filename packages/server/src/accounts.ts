@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Database } from './db.js';
 import { MIN_PASSWORD_LENGTH, type PasswordHasher } from './passwords.js';
 
@@ -16,7 +17,7 @@ interface AccountRow {
   disabled: number;
 }
 
-const MAX_NAME_LENGTH = 64;
+export const MAX_NAME_LENGTH = 64;
 
 export function cleanName(name: string): string {
   return name.normalize('NFC').trim();
@@ -37,8 +38,9 @@ export function passwordProblem(password: string): string | undefined {
     : undefined;
 }
 
+/** A fixed-size key per name, so long names can't fill the limiter's memory. */
 export function rateLimitName(name: string): string {
-  return `name:${cleanName(name).toLowerCase()}`;
+  return `name:${createHash('sha256').update(cleanName(name).toLowerCase()).digest('hex')}`;
 }
 
 export function toAccount(row: Omit<AccountRow, 'password_hash'>): Account {

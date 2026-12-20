@@ -5,7 +5,7 @@ const WINDOW_MS = 15 * 60_000;
 // Above this many keys, a failure also clears every key with no failure left in the window.
 const SWEEP_AT = 10_000;
 
-/** Failed attempts per key (`ip:<address>`, `name:<lowercased>`), in memory. */
+/** Failed attempts per key (`ip:<address>`, `name:<hash>`), in memory. */
 export class RateLimiter {
   readonly #failures = new Map<string, number[]>();
 
@@ -29,7 +29,13 @@ export class RateLimiter {
       const failures = this.#failures.get(key);
       const index = failures?.lastIndexOf(at) ?? -1;
       if (failures && index !== -1) failures.splice(index, 1);
+      if (failures?.length === 0) this.#failures.delete(key);
     }
+  }
+
+  /** How many keys are held. */
+  get size(): number {
+    return this.#failures.size;
   }
 
   #recent(key: string, at: number): number[] {

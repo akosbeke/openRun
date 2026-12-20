@@ -64,6 +64,32 @@ describe('sign-in', () => {
     expect(wrongName.headers.getSetCookie()).toEqual([]);
   });
 
+  it('refuses a name longer than any account name like a wrong one, without counting a try', async () => {
+    const wrongPassword = await new Browser(server).post('/signin', {
+      name: ADMIN.name,
+      password: 'not the password',
+    });
+    for (const name of ['a'.repeat(65), 'b'.repeat(60_000), 'c'.repeat(61), 'd'.repeat(62)]) {
+      const res = await new Browser(server).post('/signin', { name, password: 'not the password' });
+      expect(res.status).toBe(401);
+      expect(await res.text()).toBe(await wrongPassword.clone().text());
+    }
+    // One failure (the wrong password) counts against this address; four more would be refused
+    expect((await new Browser(server).post('/signin', ADMIN)).status).toBe(303);
+  });
+
+  it('answers a form over 64 KiB with 413 and counts no try', async () => {
+    const res = await new Browser(server).post('/signin', {
+      name: 'n'.repeat(64 * 1024),
+      password: 'x',
+    });
+    expect(res.status).toBe(413);
+    for (let i = 0; i < 4; i++) {
+      await new Browser(server).post('/signin', { name: ADMIN.name, password: 'wrong' });
+    }
+    expect((await new Browser(server).post('/signin', ADMIN)).status).toBe(303);
+  });
+
   it('refuses the 6th try after 5 failures in 15 minutes, then allows it again', async () => {
     const browser = new Browser(server);
     for (let i = 0; i < 5; i++) {

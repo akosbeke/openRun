@@ -1,4 +1,4 @@
-import { checkPassword, rateLimitName } from '../accounts.js';
+import { MAX_NAME_LENGTH, checkPassword, cleanName, rateLimitName } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { clearSessionCookie, endSession, readSession, startSession } from '../sessions.js';
@@ -15,6 +15,8 @@ import {
   sessionForm,
   type PageDeps,
 } from './common.js';
+
+const WRONG = 'Wrong name or password.';
 
 // The same answer for a wrong name and a wrong password: the name is not echoed.
 function signInPage(status: number, next: string, error?: string): Reply {
@@ -52,6 +54,10 @@ export function registerSignIn(router: Router, deps: PageDeps): void {
       const form = await publicForm(deps, req);
       const name = form.get('name') ?? '';
       const next = safeNext(form.get('next'));
+      // No account has a longer name: refused before the limiter, which would keep it
+      if ([...cleanName(name)].length > MAX_NAME_LENGTH) {
+        return signInPage(401, next, WRONG);
+      }
       const keys = [ipKey(deps, req), rateLimitName(name)];
       const now = deps.clock();
       if (!limiter.check(keys, now)) {
@@ -60,7 +66,7 @@ export function registerSignIn(router: Router, deps: PageDeps): void {
       const account = await attempt(limiter, keys, now, () =>
         checkPassword(deps.db, deps.hasher, name, form.get('password') ?? ''),
       );
-      if (!account) return signInPage(401, next, 'Wrong name or password.');
+      if (!account) return signInPage(401, next, WRONG);
       if (account.disabled) {
         return signInPage(403, next, 'This account is disabled. Ask the server’s admin.');
       }

@@ -9,6 +9,8 @@ import { InvalidDocumentError, InvalidOperationError } from '@openrun/training';
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
+// Page forms and the token exchange are tiny; signed-out visitors must not send megabytes
+export const MAX_FORM_BYTES = 64 * 1024;
 const LINGER_MS = 1000;
 // A fast client sends far more than 64 KiB before it reads the answer; a smaller cap loses the answer.
 const LINGER_BYTES = MAX_BODY_BYTES;
@@ -209,10 +211,10 @@ function makeRequest(
   query: string,
 ): Request & { params: Record<string, string> } {
   let bodyRead = false;
-  const readOnce = (type: string) => {
+  const readOnce = (type: string, max: number) => {
     if (bodyRead) throw new Error('The request body was already read');
     bodyRead = true;
-    return readBody(raw, type);
+    return readBody(raw, type, max);
   };
   return {
     method,
@@ -222,15 +224,17 @@ function makeRequest(
     headers: raw.headers,
     raw,
     async json() {
-      const text = await readOnce('application/json');
+      const text = await readOnce('application/json', MAX_BODY_BYTES);
       try {
         return JSON.parse(text) as unknown;
       } catch {
-        throw new HttpError(400, { status: 'invalid' });
+        throw new HttpError(400, { status: 'invalid', message: 'The body is not JSON' });
       }
     },
     async form() {
-      return new URLSearchParams(await readOnce('application/x-www-form-urlencoded'));
+      return new URLSearchParams(
+        await readOnce('application/x-www-form-urlencoded', MAX_FORM_BYTES),
+      );
     },
   };
 }
@@ -239,20 +243,20 @@ function mediaType(headers: IncomingHttpHeaders): string {
   return (headers['content-type'] ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
 }
 
-function readBody(raw: IncomingMessage, type: string): Promise<string> {
+function readBody(raw: IncomingMessage, type: string, max: number): Promise<string> {
   if (mediaType(raw.headers) !== type) {
     return Promise.reject(new HttpError(415, { status: 'unsupportedType' }));
   }
-  if (Number(raw.headers['content-length'] ?? 0) > MAX_BODY_BYTES) {
+  if (Number(raw.headers['content-length'] ?? 0) > max) {
     return Promise.reject(tooLarge(raw));
   }
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     raw.on('data', (chunk: Buffer) => {
-      if (size > MAX_BODY_BYTES) return;
+      if (size > max) return;
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > max) {
         chunks.length = 0;
         reject(tooLarge(raw));
       } else chunks.push(chunk);
