@@ -68,7 +68,7 @@ export type Sync = {
   subscribe(listener: () => void): () => void;
   // After the store applied the operation; seen: what was shown after it, when not now
   changed(op: Operation, seen?: TrainingDocument): void;
-  // Catches up, then sends until the queue is empty or held
+  // Catches up, then sends until the queue is empty, held, or stopped by an error
   syncNow(): Promise<void>;
   // before: the confirmed plan, the server's before the change once caught up; after: the
   // server's plan with the change

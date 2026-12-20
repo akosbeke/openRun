@@ -12,7 +12,7 @@ type Options = { readonly hold?: () => StorageHold; readonly restart?: () => voi
 
 // Replaces the training and the sync state as a whole, as a restore does, then restarts the app.
 // state is read for the commit, so a change queued meanwhile is in it; undefined: disconnected, so
-// no sync state is kept. On failure nothing is changed and the hold is released.
+// no sync state is kept. On failure nothing is changed and the storage hold is released.
 export async function replaceAll(
   doc: TrainingDocument,
   tracks: ReadonlyMap<string, TrackPoint[]>,

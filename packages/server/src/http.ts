@@ -198,8 +198,7 @@ export class Router {
   }
 }
 
-/** The app's web view calls the API from its own origin; no other origin, and no page, is let in. */
-// /health: the app's connect probe
+// Only the app's web view origin may call /api/* and GET /health (the connect probe)
 const allowsApp = (req: Request): boolean =>
   (req.path.startsWith('/api/') || (req.path === '/health' && req.method === 'GET')) &&
   req.headers.origin === APP_ORIGIN;

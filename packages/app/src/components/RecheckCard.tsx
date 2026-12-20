@@ -85,7 +85,8 @@ export const RecheckPreview: FC<{
         choice === 'apply' ? 'Could not apply the change again' : 'Could not drop the change',
         e instanceof Error ? e.name : typeof e,
       );
-      // With the hold gone the choice was recorded and the sync failed after it: Settings says so
+      // Hold still there: the choice wasn't recorded, so retry. Hold gone: it was recorded and the
+      // sync failed after it; Settings shows that
       if (sync.recheck() !== undefined) {
         setBusy(false);
         setError(FAILED[choice]);

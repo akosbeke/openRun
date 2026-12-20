@@ -12,7 +12,7 @@ import type { QueueEntry } from './types';
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp';
 type Refusal = { status: Failure };
 
-// The part of the server's outcome the phone reads; the server sends the whole outcome, record tracks removed
+// The part of the server's outcome the phone reads; the server leaves out each record's track
 export type ServerOutcome =
   | { kind: 'none' }
   | { kind: 'log'; warnings: string[] }
