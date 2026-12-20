@@ -320,8 +320,10 @@ or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
   the change, a line says "Your plan changed on another device since you made this. This is what it
   does now.", and the preview shows the change on the server's plan. Apply makes it; "Drop it" replaces
   Cancel and discards it. A line says how many later changes wait until you choose (dropping keeps
-  them). A change that can't be shown on the server's plan gets a sheet with the same two choices (a
-  started plan has no Apply when it can't be shown). Both are locked while the call runs. A change the
+  them). A started plan gets a sheet with Apply and "Drop it" ("This starts {plan} in place of the plan on
+  your server."); a change the phone can't work out on the server's plan gets a sheet with only "Drop
+  it" ("This change can't be shown on your server's plan."). When the change no longer changes
+  anything, the preview says "It no longer changes anything, so dropping it loses nothing." Both are locked while the call runs. A change the
   server refuses shows once as a notice at the top of every page: "“Change” couldn't be made on your
   server's plan: …".
 - **Not built yet:** "Edit" for manual tweaks.
@@ -671,7 +673,7 @@ A page that opens from Today and Activity. Each group is a label above a panel o
     reach the server", Try again), a change to check again on Today, "Update your openRun server",
     "Update openRun", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
     removed on the server, Connect) and "Which training to keep?" (Choose).
-  - **Which training to keep?** A sheet with "This phone" and "Your server", each with its summary and
+  - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
     what it replaces. The one you don't keep is saved as an export file first. It opens after a
     sign-in when both sides have training, and while connected when the server's training was replaced
     on another device. Cancel leaves the phone disconnected.
