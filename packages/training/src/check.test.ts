@@ -1,10 +1,11 @@
 import type { ActivityRecord, IsoDate, RunRecord } from '@openrun/engine';
 import { applyOperation } from './apply.js';
-import { InvalidDocumentError, checkDocument, checkTracks } from './check.js';
+import { InvalidDocumentError, MAX_DEPTH, checkDocument, checkTracks } from './check.js';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { makeOperation } from './operation.js';
 import type { OperationBody } from './operation.js';
+import { leaves, replaced } from './mutate.test-helpers.js';
 import { fixturePlans } from './plans.test-helpers.js';
 
 const TODAY: IsoDate = '2027-01-26';
@@ -141,6 +142,21 @@ describe('checkDocument', () => {
     const result = checkDocument({ ...copy(), extra: 1 });
     expect(result).toEqual(doc);
     expect(result).not.toHaveProperty('extra');
+  });
+
+  it('rejects nesting deeper than MAX_DEPTH, before reading it', () => {
+    const nested = (n: number): unknown => (n === 0 ? 'x' : [nested(n - 1)]);
+    let deep: unknown = [];
+    for (let i = 0; i < 3000; i++) deep = [deep];
+    const d = copy();
+    d.chain.current.plan.warnings = [deep];
+    expect(() => checkDocument(d)).toThrow(InvalidDocumentError);
+    expect(() => checkDocument(d)).toThrow(`document: is nested deeper than ${MAX_DEPTH}`);
+    // The document itself is one level
+    expect(checkDocument({ ...copy(), extra: nested(MAX_DEPTH - 1) })).toEqual(doc);
+    expect(() => checkDocument({ ...copy(), extra: nested(MAX_DEPTH) })).toThrow(
+      InvalidDocumentError,
+    );
   });
 
   it('rejects what is not an object', () => {
@@ -348,5 +364,52 @@ describe('checkTracks', () => {
     const bad = [track[1], track[0]];
     expect(() => checkTracks({ r1: bad }, ids)).toThrow(InvalidDocumentError);
     expect(() => checkTracks({ r1: bad }, ids)).toThrow('tracks.r1[1].t');
+  });
+});
+
+// What a mutated value made the checker throw that is not InvalidDocumentError; undefined when none
+function escaped(check: () => unknown): string | undefined {
+  try {
+    check();
+  } catch (e) {
+    return e instanceof InvalidDocumentError ? undefined : String(e);
+  }
+  return undefined;
+}
+
+describe('checker robustness', () => {
+  const VALUES = [null, 42, 'x', [], {}];
+
+  it('checkDocument throws only InvalidDocumentError for any changed leaf', () => {
+    const failures: string[] = [];
+    // Weeks after the second repeat the shapes of the first two, so they are skipped for time
+    const paths = leaves(copy()).filter((path) =>
+      path.every((key, i) => path[i - 1] !== 'weeks' || (key as number) < 2),
+    );
+    for (const path of paths) {
+      for (const value of VALUES) {
+        const broke = escaped(() => checkDocument(replaced(copy(), path, value)));
+        if (broke !== undefined) {
+          failures.push(`${path.join('.')} = ${JSON.stringify(value)}: ${broke}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(paths.length).toBeGreaterThan(500);
+  }, 60_000);
+
+  it('checkTracks throws only InvalidDocumentError for any changed leaf', () => {
+    const ids = new Set(['r1']);
+    const tracks = { r1: runOf('r1', '2026-12-01T07:00:00.000Z').track };
+    const failures: string[] = [];
+    for (const path of leaves(tracks)) {
+      for (const value of VALUES) {
+        const broke = escaped(() => checkTracks(replaced(tracks, path, value), ids));
+        if (broke !== undefined) {
+          failures.push(`${path.join('.')} = ${JSON.stringify(value)}: ${broke}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

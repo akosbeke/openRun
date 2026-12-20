@@ -24,7 +24,7 @@ import {
 } from './read.js';
 
 // A document, or a part of one, that the app's readers would not take whole. The message names
-// where, and why without quoting the data
+// where and why; one from an engine check can quote a key or value, so callers log path and name
 export class InvalidDocumentError extends Error {
   override readonly name = 'InvalidDocumentError';
   constructor(
@@ -193,11 +193,25 @@ function newestFirst<K extends string>(
   });
 }
 
+// Deeper than any document the operations make; the walkers after the check recurse
+export const MAX_DEPTH = 64;
+
+function checkDepth(v: unknown): void {
+  const open: [unknown, number][] = [[v, 1]];
+  for (let item = open.pop(); item !== undefined; item = open.pop()) {
+    const [value, depth] = item;
+    if (typeof value !== 'object' || value === null) continue;
+    if (depth > MAX_DEPTH) fail('document', `is nested deeper than ${MAX_DEPTH}`);
+    for (const child of Object.values(value)) open.push([child, depth + 1]);
+  }
+}
+
 const UNITS: readonly unknown[] = ['km', 'mi'] satisfies DistanceUnit[];
 
 // Strict where the app's readers are forgiving: anything they would drop is an error. A stored
 // document is read on any later day, so the HR birth date's age is not checked
 export function checkDocument(v: unknown): TrainingDocument {
+  checkDepth(v);
   if (!isRecord(v)) fail('document', 'is not an object');
   const chain = v.chain === undefined ? undefined : checkedChain(v.chain);
   const { unit } = v;

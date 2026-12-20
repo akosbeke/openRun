@@ -8,6 +8,8 @@ import { NoPlanError } from './operation.js';
 import type { Operation } from './operation.js';
 import { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
 import { TODAY, parseFixtures } from './parse.fixtures.test-helpers.js';
+import { leaves, replaced } from './mutate.test-helpers.js';
+import type { Path } from './mutate.test-helpers.js';
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const fixture = (kind: Operation['op']): Operation => {
@@ -170,28 +172,6 @@ describe('needsExpect', () => {
     expect(PLAN_CHANGES).toHaveLength(18);
   });
 });
-
-type Path = (string | number)[];
-
-// Every primitive, empty list and empty object in `v`, by its path
-function leaves(v: unknown, path: Path = []): Path[] {
-  if (Array.isArray(v) && v.length > 0) return v.flatMap((x, i) => leaves(x, [...path, i]));
-  if (typeof v === 'object' && v !== null && Object.keys(v).length > 0) {
-    return Object.entries(v).flatMap(([k, x]) => leaves(x, [...path, k]));
-  }
-  return [path];
-}
-
-function replaced(v: unknown, path: Path, value: unknown): unknown {
-  const [key, ...rest] = path;
-  if (key === undefined) return value;
-  const copy = (Array.isArray(v) ? [...v] : { ...(v as object) }) as Record<
-    string | number,
-    unknown
-  >;
-  copy[key] = replaced(copy[key], rest, value);
-  return copy;
-}
 
 const allowed = (e: unknown) =>
   e instanceof EngineError ||
