@@ -1,0 +1,255 @@
+import { addActivity, hotDay, logSession, plannedSnapshot, shortenLimits } from '@openrun/engine';
+import type {
+  ActivitySuggestion,
+  IsoDate,
+  Plan,
+  RunSession,
+  RunSummary,
+  Session,
+} from '@openrun/engine';
+import { applyOperation } from './apply.js';
+import { emptyDocument } from './document.js';
+import type { TrainingDocument } from './document.js';
+import { NoPlanError, makeOperation, proposalOf } from './operation.js';
+import type { Operation, OperationBody, PlanChangeBody } from './operation.js';
+import { fitnessAfter } from './fitness.js';
+import { newChainState } from './plan.js';
+import { fixturePlans } from './plans.test-helpers.js';
+
+// Week 3 of the benchmark plan runs Mon 7 Dec to Sun 13 Dec 2026
+const TODAY: IsoDate = '2026-12-09';
+const AT = '2026-12-09T10:00:00.000Z';
+const plan = fixturePlans.benchmark;
+
+const docOf = (p: Plan): TrainingDocument => ({
+  ...emptyDocument,
+  chain: newChainState(p, 'c1'),
+  unit: 'km',
+  fitness: fitnessAfter([], p, { kind: 'plan', planKind: p.request.kind }, TODAY),
+});
+const doc = docOf(plan);
+
+const make = (body: OperationBody, waiting: readonly string[] = []): Operation =>
+  makeOperation(body, { today: TODAY, at: AT }, waiting);
+const change = (body: PlanChangeBody, label = 'Changed'): Operation =>
+  make({ ...body, entry: { id: 'e1', label } });
+
+const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
+const run = sessions(plan).find(
+  (s): s is RunSession => s.kind === 'run' && s.date > '2026-12-14',
+) as RunSession;
+const freeDayFor = (s: Session): IsoDate => {
+  const week = plan.weeks.find((w) => w.sessions.includes(s));
+  if (!week) throw new Error('no week');
+  const taken = new Set(week.sessions.map((x) => x.date));
+  const day = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${week.startDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  }).find((d) => !taken.has(d) && d > TODAY);
+  if (!day) throw new Error('no free day');
+  return day;
+};
+const toDate = freeDayFor(run);
+const limits = shortenLimits(plan, run.id, TODAY);
+if (!limits) throw new Error('run cannot be shortened');
+const seconds = Math.round((limits.minS + limits.currentS) / 2);
+const activity = { date: '2026-12-12', type: 'hike' as const, minutes: 90 };
+const withActivity = addActivity(plan, activity, TODAY).proposed;
+const activityId = sessions(withActivity).find((s) => s.kind === 'activity')?.id as string;
+const hot = hotDay(plan, { date: run.date, celsius: 30 }, TODAY).proposed;
+const raceResult = {
+  distanceM: 5000,
+  timeS: 1500,
+  date: '2026-12-05',
+  source: 'timeTrial' as const,
+};
+const suggestion: ActivitySuggestion = {
+  activityId: 'activity-1',
+  sessionId: run.id,
+  run: 'long',
+  ratio: 1.2,
+  comparison: 'harder',
+  when: 'yesterday',
+  runDay: 'today',
+  canShorten: true,
+  canEase: true,
+};
+const days = {
+  availableDays: ['mon', 'wed', 'fri', 'sat'] as const,
+  longRunDay: 'sat' as const,
+  runsPerWeek: 4,
+};
+const style = { volume: 'steady', difficulty: 'balanced' } as const;
+
+const changes: [string, PlanChangeBody, TrainingDocument?][] = [
+  ['moveSession', { op: 'moveSession', args: { sessionId: run.id, toDate } }],
+  ['shortenSession', { op: 'shortenSession', args: { sessionId: run.id, target: { seconds } } }],
+  ['easeOff', { op: 'easeOff', args: { window: { start: TODAY, days: 3 } } }],
+  [
+    'goAway',
+    { op: 'goAway', args: { trip: { start: '2026-12-21', end: '2026-12-23', running: 'easy' } } },
+  ],
+  ['changeDays', { op: 'changeDays', args: { change: { from: '2026-12-14', days } } }],
+  ['changeStyle', { op: 'changeStyle', args: { change: { from: '2026-12-14', style } } }],
+  [
+    'addTuneUp',
+    { op: 'addTuneUp', args: { race: { date: '2027-01-02', distanceM: 5000, name: 'Parkrun' } } },
+  ],
+  ['setGoalTime', { op: 'setGoalTime', args: { goalTimeS: 3000 } }],
+  ['easeBackIn', { op: 'easeBackIn', args: {} }],
+  ['addActivity', { op: 'addActivity', args: { activity } }],
+  [
+    'removeActivity',
+    { op: 'removeActivity', args: { sessionId: activityId } },
+    docOf(withActivity),
+  ],
+  ['hotDay', { op: 'hotDay', args: { day: { date: run.date, celsius: 30 } } }],
+  ['clearHotDay', { op: 'clearHotDay', args: { date: run.date } }, docOf(hot)],
+  [
+    'atAltitude',
+    {
+      op: 'atAltitude',
+      args: { stay: { window: { start: '2026-12-21', days: 5 }, metres: 2000 } },
+    },
+  ],
+  ['recalibrate', { op: 'recalibrate', args: { result: raceResult } }],
+  ['shortenForActivity', { op: 'shortenForActivity', args: { suggestion } }],
+  ['easeForActivity', { op: 'easeForActivity', args: { suggestion } }],
+  ['changeUnit', { op: 'changeUnit', args: { from: '2026-12-14', unit: 'mi' } }],
+];
+
+const currentOf = (d: TrainingDocument) => {
+  if (d.chain === undefined) throw new Error('expected a plan');
+  return d.chain.current;
+};
+
+describe('applyOperation: plan changes', () => {
+  it('applies a move as an undoable change', () => {
+    const { doc: after, outcome } = applyOperation(
+      doc,
+      change({ op: 'moveSession', args: { sessionId: run.id, toDate } }, 'Moved'),
+    );
+    const current = currentOf(after);
+    expect(current.history[0]).toEqual({ id: 'e1', label: 'Moved', appliedAt: AT, before: plan });
+    const moved = sessions(current.plan).filter((s) => s.kind === 'run' && s.name === run.name);
+    expect(moved.map((s) => s.date)).toContain(toDate);
+    expect(moved.map((s) => s.date)).not.toContain(run.date);
+    expect(outcome).toEqual({ kind: 'none' });
+    expect(currentOf(doc).history).toEqual([]);
+  });
+
+  it.each(changes)('gives the same document twice for %s', (_name, body, start = doc) => {
+    const op = change(body);
+    const once = applyOperation(start, op);
+    expect(once).toEqual(applyOperation(start, op));
+    expect(currentOf(once.doc).history).toHaveLength(1);
+  });
+
+  it('keeps a run logged after the preview', () => {
+    const body: PlanChangeBody = { op: 'moveSession', args: { sessionId: run.id, toDate } };
+    proposalOf(doc, body, { today: TODAY }, []);
+    const done = sessions(plan).find((s) => s.kind === 'run' && s.date <= TODAY) as RunSession;
+    const entry = { sessionId: done.id, date: done.date, status: 'done' as const };
+    const logged = applyOperation(doc, make({ op: 'logSession', args: { entry } })).doc;
+    const after = applyOperation(logged, change(body)).doc;
+    expect(currentOf(after).plan.log).toEqual([entry]);
+  });
+
+  it('undo removes the entry and newer ones and adds none', () => {
+    const first = applyOperation(
+      doc,
+      change({ op: 'recalibrate', args: { result: raceResult } }, 'Update'),
+    ).doc;
+    const second = applyOperation(
+      first,
+      make({
+        op: 'moveSession',
+        args: { sessionId: run.id, toDate },
+        entry: { id: 'e2', label: 'Moved' },
+      }),
+    ).doc;
+    expect(currentOf(second).history.map((e) => e.id)).toEqual(['e2', 'e1']);
+    const undone = applyOperation(second, make({ op: 'undo', args: { entryId: 'e1' } })).doc;
+    expect(currentOf(undone).history).toEqual([]);
+    expect(currentOf(undone).plan).toEqual(plan);
+    expect(undone.fitness).toEqual(doc.fitness);
+  });
+
+  it('adds a fitness entry caused by the change', () => {
+    const after = applyOperation(
+      doc,
+      change({ op: 'recalibrate', args: { result: raceResult } }, 'Update race time'),
+    ).doc;
+    expect(after.fitness).toHaveLength(2);
+    expect(after.fitness[1]).toMatchObject({
+      date: TODAY,
+      vdot: currentOf(after).plan.profile.vdot,
+      cause: { kind: 'change', label: 'Update race time', changeId: 'e1' },
+    });
+  });
+
+  it('adds no fitness entry for a dismiss that keeps the VDOT', () => {
+    const op = make({ op: 'dismissSuggestion', args: { kind: 'activity', sessionId: run.id } });
+    const after = applyOperation(doc, op).doc;
+    expect(currentOf(after).plan.activityDismissed).toBeDefined();
+    expect(currentOf(after).history).toEqual([]);
+    expect(after.fitness).toEqual(doc.fitness);
+  });
+
+  it('rewrites the run’s treadmill speeds on a treadmill log', () => {
+    const speed = sessions(plan).find(
+      (s): s is RunSession =>
+        s.kind === 'run' && s.date <= TODAY && plannedSnapshot(s, undefined).reps.length > 0,
+    );
+    if (speed === undefined) throw new Error('expected a paced run by today');
+    const planned = plannedSnapshot(speed, undefined);
+    const base = {
+      id: 'run-1',
+      source: { bundleId: 'com.apple.health', app: 'Health' },
+      start: `${speed.date}T07:00:00Z`,
+      end: `${speed.date}T08:00:00Z`,
+      date: speed.date,
+      location: 'indoor' as const,
+      distanceM: 8000,
+      movingS: 2700,
+      elapsedS: 2760,
+      hasTrack: false,
+      bests: [],
+    };
+    const summary: RunSummary = { ...base, planned };
+    const other: RunSummary = { ...base, id: 'run-0' };
+    const withRuns = { ...doc, runs: [summary, other] };
+    const repKph = planned.reps.map(() => 14);
+    const entry = {
+      sessionId: speed.id,
+      date: speed.date,
+      status: 'done' as const,
+      where: 'treadmill' as const,
+      effort: 7,
+      repKph,
+      runId: 'run-1',
+    };
+    const op = make({ op: 'logSession', args: { entry } });
+    const after = applyOperation(withRuns, op).doc;
+    expect(after.runs[0]?.planned?.reps.map((r) => r.kph)).toEqual(repKph);
+    expect(after.runs[1]).toBe(other);
+    expect(currentOf(after).plan.log).toEqual(logSession(plan, entry, TODAY).log);
+
+    // A snapshot whose reps no longer match the speeds keeps the run as it was
+    const stale: RunSummary = { ...base, planned: { ...planned, reps: planned.reps.slice(1) } };
+    const withStale = { ...doc, runs: [stale] };
+    const kept = applyOperation(withStale, op).doc;
+    expect(kept.runs).toBe(withStale.runs);
+    expect(currentOf(kept).plan.log).toEqual(logSession(plan, entry, TODAY).log);
+  });
+
+  it('refuses a change with no plan', () => {
+    const body: PlanChangeBody = { op: 'setGoalTime', args: { goalTimeS: 3000 } };
+    expect(() => applyOperation(emptyDocument, change(body))).toThrow(NoPlanError);
+    expect(() => proposalOf(emptyDocument, body, { today: TODAY }, [])).toThrow(NoPlanError);
+    expect(() =>
+      applyOperation(emptyDocument, make({ op: 'undo', args: { entryId: 'e1' } })),
+    ).toThrow(NoPlanError);
+  });
+});

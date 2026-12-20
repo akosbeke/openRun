@@ -66,18 +66,34 @@ function causeOf(before: ChainState | undefined, after: ChainState): FitnessCaus
   return { kind: 'plan', planKind };
 }
 
-// The log after the chain moved from before to after: entries of undone changes go, a new VDOT is
+// The log after a plan write with a known cause: entries of the undone changes go, a new VDOT is
 // added, and the oldest entries go past the cap
+export function fitnessAfter(
+  log: readonly FitnessEntry[],
+  plan: Plan,
+  cause: FitnessCause,
+  today: IsoDate,
+  undone: readonly string[] = [],
+): FitnessEntry[] {
+  const kept = log.filter((e) => e.cause.kind !== 'change' || !undone.includes(e.cause.changeId));
+  const last = kept.at(-1);
+  const entry = fitnessEntry(plan, notBefore(today, last), cause);
+  if (entry === undefined || (last && sameVdot(last.vdot, entry.vdot))) return kept;
+  return [...kept, entry].slice(-MAX_FITNESS_ENTRIES);
+}
+
+// The log after the chain moved from before to after, with the cause read from the two chains
 export function nextFitnessLog(
   log: readonly FitnessEntry[],
   before: ChainState | undefined,
   after: ChainState,
   today: IsoDate,
 ): FitnessEntry[] {
-  const undone = new Set(undoneIds(before, after));
-  const kept = log.filter((e) => e.cause.kind !== 'change' || !undone.has(e.cause.changeId));
-  const last = kept.at(-1);
-  const entry = fitnessEntry(after.current.plan, notBefore(today, last), causeOf(before, after));
-  if (entry === undefined || (last && sameVdot(last.vdot, entry.vdot))) return kept;
-  return [...kept, entry].slice(-MAX_FITNESS_ENTRIES);
+  return fitnessAfter(
+    log,
+    after.current.plan,
+    causeOf(before, after),
+    today,
+    undoneIds(before, after),
+  );
 }

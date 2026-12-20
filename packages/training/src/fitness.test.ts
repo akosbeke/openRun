@@ -1,9 +1,15 @@
-import { MAX_FITNESS_ENTRIES, checkFitnessLog, moveSession, recalibrate } from '@openrun/engine';
+import {
+  MAX_FITNESS_ENTRIES,
+  checkFitnessLog,
+  dismissActivitySuggestion,
+  moveSession,
+  recalibrate,
+} from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
 import { fixturePlans, raceChain } from './plans.test-helpers.js';
-import { nextFitnessLog, seedFitnessLog } from './fitness.js';
+import { fitnessAfter, nextFitnessLog, seedFitnessLog } from './fitness.js';
 import { setRaceResult } from './chain.js';
-import { applyProposal, newChainState, undoTo } from './plan.js';
+import { applyProposal, newChainState, undoTo, updatePlan } from './plan.js';
 import type { ArchivedPlan } from './archive.js';
 import type { ChainState } from './plan.js';
 
@@ -202,6 +208,35 @@ describe('nextFitnessLog', () => {
     );
     const next = nextFitnessLog(seedOf(recovery), before, after, today);
     expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toEqual(next);
+  });
+});
+
+describe('fitnessAfter', () => {
+  it('gives the entries nextFitnessLog gives for a change, an undo and a dismiss', () => {
+    const before = newChainState(benchmark, nextId());
+    const log = seedOf(benchmark);
+    const changed = recalibrated(before, 3121, label);
+    const head = changed.current.history[0];
+    if (head === undefined) throw new Error('expected a change');
+    const cause = { kind: 'change' as const, label: head.label, changeId: head.id };
+    const withChange = fitnessAfter(log, changed.current.plan, cause, today);
+    expect(withChange).toHaveLength(2);
+    expect(withChange).toEqual(nextFitnessLog(log, before, changed, today));
+
+    const undone = { ...changed, current: undoTo(changed.current, head.id, []) };
+    const planCause = { kind: 'plan' as const, planKind: 'race' as const };
+    expect(fitnessAfter(withChange, undone.current.plan, planCause, today, [head.id])).toEqual(
+      nextFitnessLog(withChange, changed, undone, today),
+    );
+
+    const runId = benchmark.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run')?.id;
+    if (runId === undefined) throw new Error('expected a run');
+    const dismissed = {
+      ...before,
+      current: updatePlan(before.current, dismissActivitySuggestion(benchmark, runId)),
+    };
+    expect(fitnessAfter(log, dismissed.current.plan, planCause, today)).toEqual(log);
+    expect(nextFitnessLog(log, before, dismissed, today)).toEqual(log);
   });
 });
 
