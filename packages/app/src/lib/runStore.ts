@@ -1,5 +1,5 @@
-import { InvalidRequestError, checkRunSummary, checkTrack, summarize } from '@openrun/engine';
-import type { RunRecord, RunSummary, TrackPoint } from '@openrun/engine';
+import { InvalidRequestError, checkRunSummary, checkTrack } from '@openrun/engine';
+import type { RunSummary, TrackPoint } from '@openrun/engine';
 import { describeError } from './planStore';
 import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
@@ -48,55 +48,6 @@ export function loadRuns(storage: Read): {
     }
   });
   return { runs: sortNewest(runs), dropped: list.length - runs.length, indexReadable: true };
-}
-
-// Merges by id; false when the list is unreadable or not written
-export function saveSummaries(storage: PlanStorage, summaries: readonly RunSummary[]): boolean {
-  const { runs, indexReadable } = loadRuns(storage);
-  if (!indexReadable) return false;
-  const merged = new Map(runs.map((s) => [s.id, s]));
-  for (const summary of summaries) merged.set(summary.id, summary);
-  return storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(sortNewest([...merged.values()])));
-}
-
-// Tracks first, so a summary never points at a track that was not written
-export async function saveRuns(
-  storage: PlanStorage,
-  tracks: TrackStore,
-  records: readonly RunRecord[],
-): Promise<boolean> {
-  if (readList(storage) === undefined) return false;
-  try {
-    for (const record of records) await tracks.write(record.id, JSON.stringify(record.track));
-  } catch (e) {
-    console.warn('Could not save a run track', e);
-    return false;
-  }
-  return saveSummaries(storage, records.map(summarize));
-}
-
-// Summaries first, so an interrupted delete leaves an orphan track rather than a dangling summary.
-// False when a track stays behind: it holds heart-rate data the runner asked to remove.
-export async function deleteRuns(
-  storage: PlanStorage,
-  tracks: TrackStore,
-  ids: readonly string[],
-): Promise<boolean> {
-  const { runs, indexReadable } = loadRuns(storage);
-  if (!indexReadable) return false;
-  const gone = new Set(ids);
-  const kept = runs.filter((s) => !gone.has(s.id));
-  if (!storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(kept))) return false;
-  let removed = true;
-  for (const id of gone) {
-    try {
-      await tracks.remove(id);
-    } catch (e) {
-      console.warn(`Could not remove the track of run ${id}`, e);
-      removed = false;
-    }
-  }
-  return removed;
 }
 
 // Removes tracks no summary points at, such as one written before the app was killed. Does nothing

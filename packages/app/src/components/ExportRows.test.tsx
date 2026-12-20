@@ -10,7 +10,7 @@ import { newId, saveChain } from '../lib/planStore';
 import type { RestoreSummary } from '../lib/restore/merge';
 import type { RestoreProblem } from '../lib/restore/useRestore';
 import { useRestore } from '../lib/restore/useRestore';
-import { saveSummaries } from '../lib/runStore';
+import { RUN_SUMMARIES_KEY } from '../lib/runStore';
 import { readStorage, readWriteStorage } from '../lib/storage';
 import { useWipe } from '../lib/wipe/useWipe';
 import { useExport } from '../lib/export/useExport';
@@ -204,7 +204,14 @@ describe('the restore preview from Settings', () => {
       'a plan',
       () => saveChain(readWriteStorage, newChainState(fixturePlans.benchmark, newId(new Date()))),
     ],
-    ['a run', () => saveSummaries(readWriteStorage, [summarize(checkRunRecord(runJson))])],
+    [
+      'a run',
+      () =>
+        readWriteStorage.setItem(
+          RUN_SUMMARIES_KEY,
+          JSON.stringify([summarize(checkRunRecord(runJson))]),
+        ),
+    ],
     ['a past plan', () => archivePlan(readWriteStorage, archived)],
     ['a fitness entry', () => saveFitnessLog(readWriteStorage, fitness)],
   ])('offers the export when %s is stored', (_name, store) => {

@@ -1863,6 +1863,24 @@ describe('App', () => {
     expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
   });
 
+  it('clears the archive notice once a race result saves the plan held back behind it', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    fullArchive();
+    window.location.hash = '#/today';
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getAllByRole('status').map((n) => n.textContent)).toContain(
+        ARCHIVE_FAILED_NOTICE,
+      ),
+    );
+    vi.mocked(localStorage.setItem).mockRestore();
+    await enterRaceResult();
+    expect(screen.queryByText(ARCHIVE_FAILED_NOTICE)).toBeNull();
+    expect(loadArchive(localStorage).entries).toHaveLength(1);
+    expect(storedChain().plan.request.kind).toBe('recovery');
+  });
+
   it('opens New plan prefilled without dates and keeps the plan on Close', async () => {
     storeFixture('benchmark');
     const stored = localStorage.getItem(PLAN_KEY);
@@ -2075,6 +2093,24 @@ describe('App', () => {
     expect(tuneUps).toHaveLength(1);
     expect(stored.history).toHaveLength(1);
     expect(stored.history[0]?.label).toMatch(/^Update race time: /);
+  });
+
+  it('shows a change the engine refuses at Apply as outdated, and applies nothing', async () => {
+    vi.setSystemTime(new Date('2026-12-12T23:59:00'));
+    storeFixture('benchmark');
+    const stored = localStorage.getItem(PLAN_KEY);
+    window.location.hash = '#/plan?date=2026-12-12';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
+    const preview = screen.getByRole('dialog', { name: 'Proposed change' });
+    // Midnight passes with the preview open: the eased days start in the past now
+    vi.setSystemTime(new Date('2026-12-13T00:01:00'));
+    fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
+    expect(within(preview).getByRole('alert').textContent).toMatch(/make the change again/);
+    expect(within(preview).queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(localStorage.getItem(PLAN_KEY)).toBe(stored);
   });
 
   it('moves a session from Workout and shows it on its new day after Apply', async () => {

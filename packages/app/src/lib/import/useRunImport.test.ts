@@ -669,7 +669,9 @@ describe('useRunImport', () => {
     };
 
     // A store on readWriteStorage whose track files live in memory
-    const realStore = () => {
+    const realStore = (
+      flush: (keys: readonly string[]) => Promise<void> = () => Promise.resolve(),
+    ) => {
       const files = new Map<string, string>();
       const tracks: TrackStore = {
         read: async (id) => files.get(id),
@@ -682,7 +684,7 @@ describe('useRunImport', () => {
         {
           storage: readWriteStorage,
           tracks: () => tracks,
-          flush: () => Promise.resolve(),
+          flush,
           fitnessWritable: true,
           fitnessStored: true,
           held: () => false,
@@ -742,6 +744,34 @@ describe('useRunImport', () => {
         expect.objectContaining({ id: 'w1' }),
       ]);
       setItem.mockRestore();
+    });
+
+    it('acknowledges no run while its list is not on disk, and does once it is rewritten', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      // As the file storage does: a key whose write failed fails each flush until written again
+      const failed = new Set([RUN_SUMMARIES_KEY]);
+      const real = realStore(async (keys) => {
+        if (keys.some((k) => failed.has(k))) throw new Error('Could not save the run list');
+      });
+      renderHook(() =>
+        useRunImport(
+          options({ doc: real.doc, dispatch: real.dispatch, dispatchRuns: real.dispatchRuns }),
+        ),
+      );
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(error).toHaveBeenCalledOnce();
+
+      act(() => listeners.get('runsChanged')?.({}));
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+      expect(error).toHaveBeenCalledTimes(2);
+      expect(plugin.markHandled).not.toHaveBeenCalled();
+
+      failed.delete(RUN_SUMMARIES_KEY);
+      act(() => listeners.get('runsChanged')?.({}));
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(3));
+      expect(plugin.markHandled).toHaveBeenCalledOnce();
+      expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+      expect(real.doc().runs.map((r) => r.id)).toEqual(['w1']);
     });
   });
 

@@ -42,13 +42,13 @@ const show = (
     zones = ZONES,
     plan,
     records,
-    onDelete = vi.fn(async () => true),
+    onDelete = vi.fn(async () => undefined),
     track = { kind: 'ready', track: run.track },
   }: {
     zones?: ResolvedZones | null;
     plan?: Plan;
     records?: PersonalRecords<RunSummary>;
-    onDelete?: () => Promise<boolean>;
+    onDelete?: () => Promise<void>;
     track?: TrackState;
   } = {},
 ) =>
@@ -443,7 +443,7 @@ describe('RunScreen', () => {
   it('deletes the run after confirming in a sheet', () => {
     const confirm = vi.fn();
     vi.stubGlobal('confirm', confirm);
-    const onDelete = vi.fn(async () => true);
+    const onDelete = vi.fn(async () => undefined);
     show(tempo, { onDelete });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     expect(onDelete).not.toHaveBeenCalled();
@@ -455,22 +455,12 @@ describe('RunScreen', () => {
   });
 
   it('keeps the run when the sheet is cancelled', () => {
-    const onDelete = vi.fn(async () => true);
+    const onDelete = vi.fn(async () => undefined);
     show(tempo, { onDelete });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
-  });
-
-  it('says so when the run could not be deleted', async () => {
-    show(tempo, { onDelete: async () => false });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe("Couldn't delete the run on this device.");
-    expect(alert.nextElementSibling).toBe(screen.getByRole('button', { name: 'Delete run' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeTruthy();
   });
 
   it('shows the figures, the source and Delete while the track loads, then the splits', () => {
@@ -488,7 +478,7 @@ describe('RunScreen', () => {
         track={{ kind: 'ready', track: tempo.track }}
         zones={ZONES}
         date={DATE}
-        onDelete={async () => true}
+        onDelete={async () => undefined}
       />,
     );
     expect(screen.getByRole('heading', { name: 'Splits' })).toBeTruthy();
@@ -564,11 +554,11 @@ describe('RunRoute', () => {
 
   // onDelete ends with finish
   const open = (plan?: Plan) => {
-    let finish: (deleted: boolean) => void = () => undefined;
+    let finish: () => void = () => undefined;
     const props = {
       zones: ZONES,
       date: DATE,
-      onDelete: () => new Promise<boolean>((resolve) => (finish = resolve)),
+      onDelete: () => new Promise<void>((resolve) => (finish = resolve)),
     };
     const { rerender } = render(<RunRoute run={run} {...props} {...(plan && { plan })} />);
     return {
@@ -576,7 +566,7 @@ describe('RunRoute', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
       },
-      finish: (deleted: boolean) => act(async () => finish(deleted)),
+      finish: () => act(async () => finish()),
       runGoes: () => rerender(<RunRoute run={undefined} {...props} />),
     };
   };
@@ -586,7 +576,7 @@ describe('RunRoute', () => {
     confirmDelete();
     runGoes();
     expect(title()).toBe('Tempo 2-1-1');
-    await finish(true);
+    await finish();
     expect(title()).toBe('Tempo 2-1-1');
     // The log no longer points at the run, but its effort stays as well
     expect(stat('Effort')).toBe('Effort 8 /10');
@@ -599,7 +589,7 @@ describe('RunRoute', () => {
     runGoes();
     confirmDelete();
     expect(title()).toBe('Tempo 2-1-1');
-    await finish(true);
+    await finish();
     expect(screen.queryByText(GONE)).toBeNull();
   });
 
@@ -608,14 +598,5 @@ describe('RunRoute', () => {
     runGoes();
     expect(screen.getByText(GONE).closest('.panel')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Activity' })).toBeTruthy();
-  });
-
-  it('says so too when the run goes away after a delete that failed', async () => {
-    const { confirmDelete, finish, runGoes } = open();
-    confirmDelete();
-    await finish(false);
-    expect(screen.getByRole('alert')).toBeTruthy();
-    runGoes();
-    expect(screen.getByText(GONE)).toBeTruthy();
   });
 });

@@ -29,7 +29,7 @@ import { HR_KEY } from '../hrSetting';
 import { BACKFILL_KEY } from '../import/backfill';
 import { IMPORT_KEY } from '../import/importState';
 import { PLAN_KEY, saveChain } from '../planStore';
-import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns, saveSummaries } from '../runStore';
+import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
@@ -541,7 +541,10 @@ describe('mergeRestore: runs', () => {
   it('keeps the copy here of a run on both sides and fills what it lacks', () => {
     const storage = memoryStorage();
     const { planned, ...own } = fileRun('run-outdoor');
-    saveSummaries(storage, [{ ...own, effort: 9, hasTrack: false, bests: [] }]);
+    storage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([{ ...own, effort: 9, hasTrack: false, bests: [] }]),
+    );
     const merged = merge(example, storage);
     apply(storage, merged);
     const run = loadRuns(storage).runs.find((r) => r.id === 'run-outdoor');
@@ -558,12 +561,15 @@ describe('mergeRestore: runs', () => {
     const bare = { ...fileRun('run-outdoor') };
     delete bare.ascentM;
     delete bare.descentM;
-    saveSummaries(storage, [{ ...bare, hasTrack: false, bests: [] }]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ ...bare, hasTrack: false, bests: [] }]));
     apply(storage, merge(example, storage));
     expect(loadRuns(storage).runs.find((r) => r.id === 'run-outdoor')).toMatchObject(fileClimb);
 
     const own = memoryStorage();
-    saveSummaries(own, [{ ...bare, ascentM: 100, hasTrack: false, bests: [] }]);
+    own.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([{ ...bare, ascentM: 100, hasTrack: false, bests: [] }]),
+    );
     apply(own, merge(example, own));
     expect(loadRuns(own).runs.find((r) => r.id === 'run-outdoor')).toMatchObject({
       ascentM: 100,
@@ -573,7 +579,7 @@ describe('mergeRestore: runs', () => {
 
   it('adds the track again when its file is gone here', () => {
     const storage = memoryStorage();
-    saveSummaries(storage, [{ ...fileRun('run-outdoor'), bests: [] }]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ ...fileRun('run-outdoor'), bests: [] }]));
     const merged = merge(example, storage);
     apply(storage, merged);
     expect([...merged.tracks.keys()]).toEqual(['run-outdoor']);
@@ -583,7 +589,7 @@ describe('mergeRestore: runs', () => {
   it('does not add a track the device has', () => {
     const storage = memoryStorage();
     const own = { ...fileRun('run-outdoor'), bests: [] };
-    saveSummaries(storage, [own]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([own]));
     const merged = merge(example, storage, ['run-outdoor']);
     apply(storage, merged);
     expect(merged.tracks).toEqual(new Map<string, readonly TrackPoint[]>());
@@ -592,7 +598,7 @@ describe('mergeRestore: runs', () => {
 
   it('lists the runs of both sides, newest end first', () => {
     const storage = memoryStorage();
-    saveSummaries(storage, [runOf('run-here')]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([runOf('run-here')]));
     restore(example, storage);
     const stored = JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '') as RunSummary[];
     expect(stored.map((r) => r.id)).toEqual(['run-outdoor', 'run-here', 'run-treadmill']);
@@ -608,7 +614,10 @@ describe('mergeRestore: runs', () => {
       current: { plan: current, history: [] },
       next: { ...next, plan: withRunId(withRunId(next.plan, 'run-b'), 'run-a') },
     });
-    saveSummaries(storage, [runOf('run-a'), runOf('run-b'), runOf('run-unlinked')]);
+    storage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([runOf('run-a'), runOf('run-b'), runOf('run-unlinked')]),
+    );
     expect(merge(example, storage).summary.unlogged).toBe(2);
     expect(merge(fileOf(unreadablePlan), storage).summary.unlogged).toBe(0);
   });
@@ -632,7 +641,7 @@ describe('mergeRestore: runs', () => {
 
   it('sets no run list aside when only a track is missing here', () => {
     const storage = memoryStorage();
-    saveSummaries(storage, [{ ...runOf('run-here'), hasTrack: true }]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([{ ...runOf('run-here'), hasTrack: true }]));
     restore(
       fileOf((file) => (file.runs[0].track = 'x')),
       storage,

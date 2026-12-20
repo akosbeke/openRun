@@ -24,7 +24,7 @@ import type { ArchivedPlan } from '@openrun/training';
 import { HR_KEY } from '../hrSetting';
 import { saveFitnessLog } from '../fitnessLog';
 import { saveChain } from '../planStore';
-import { saveSummaries } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { readRestoreFile } from '../restore/read';
@@ -261,9 +261,11 @@ describe('jsonChunks', () => {
     saveChain(storage, chain);
     for (const past of example.pastPlans as ArchivedPlan[]) archivePlan(storage, past);
     saveFitnessLog(storage, example.fitness as FitnessEntry[]);
-    saveSummaries(
-      storage,
-      example.runs.map(({ track, ...run }) => ({ ...run, hasTrack: track.length > 0 })),
+    storage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify(
+        example.runs.map(({ track, ...run }) => ({ ...run, hasTrack: track.length > 0 })),
+      ),
     );
     saveActivities(storage, example.activities);
     const { unit, theme, heartRate } = example.settings;

@@ -1,3 +1,4 @@
+import { summarize } from '@openrun/engine';
 import type { RunRecord } from '@openrun/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
@@ -65,6 +66,13 @@ async function launch() {
     file,
     tracked,
   };
+}
+
+// A run imported here, its track before its summary
+async function importRun(app: Awaited<ReturnType<typeof launch>>, record: RunRecord) {
+  await app.trackStore().write(record.id, JSON.stringify(record.track));
+  const { runs } = app.loadRuns(app.readStorage);
+  return app.readWriteStorage.setItem(SUMMARIES, JSON.stringify([...runs, summarize(record)]));
 }
 
 // Fails one save of a key, as a full browser does; later ones work, so old values can go back
@@ -143,7 +151,7 @@ describe('runRestore', () => {
 
   it('keeps the track of a run whose unreadable list it replaced at the next launch', async () => {
     const before = await launch();
-    await before.saveRuns(before.readWriteStorage, before.trackStore(), [imported]);
+    await importRun(before, imported);
     localStorage.setItem(SUMMARIES, '{ runs');
     expect(await before.runRestore(before.file, now)).toBe('restored');
 
@@ -155,7 +163,7 @@ describe('runRestore', () => {
   it('keeps a run imported after the preview', async () => {
     const app = await launch();
     await app.previewRestore(app.file, now);
-    expect(await app.saveRuns(app.readWriteStorage, app.trackStore(), [imported])).toBe(true);
+    expect(await importRun(app, imported)).toBe(true);
     expect(await app.runRestore(app.file, now)).toBe('restored');
     const ids = app.loadRuns(app.readStorage).runs.map((r) => r.id);
     expect(ids.sort()).toEqual([imported.id, ...app.file.snapshot.runs.map((r) => r.id)].sort());
@@ -196,8 +204,9 @@ describe('runRestore', () => {
   });
 
   it('leaves a track that was already here when it fails', async () => {
-    const { runRestore, file, tracked, saveRuns, readWriteStorage, trackStore } = await launch();
-    await saveRuns(readWriteStorage, trackStore(), [{ ...imported, id: tracked }]);
+    const app = await launch();
+    const { runRestore, file, tracked } = app;
+    await importRun(app, { ...imported, id: tracked });
     const before = stored();
     expect(before[trackKey(tracked)]).toBe(JSON.stringify(imported.track));
     failSaveOf(SUMMARIES, full);

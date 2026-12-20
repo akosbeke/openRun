@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
+  InvalidRequestError,
   chainEnd,
   countedRuns,
   distanceMetres,
@@ -90,6 +91,8 @@ type Pending = {
   // What the proposal was made from
   plan: Plan;
   pendingIds: readonly string[];
+  // The engine refused the change at the tap, such as after midnight
+  refused?: true;
 };
 
 const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
@@ -233,6 +236,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setArchiveFailed(blocked);
     setLogUnsaved(log);
   };
+  const dispatchOp: typeof store.dispatch = (op) => {
+    const result = store.dispatch(op);
+    report(result);
+    return result;
+  };
   const dispatchRuns: typeof store.dispatchRuns = async (op) => {
     const result = await store.dispatchRuns(op);
     report(result);
@@ -253,11 +261,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     enabled: importOn,
     recordOnly: isWatchOff(),
     doc: store.doc,
-    dispatch: (op) => {
-      const result = store.dispatch(op);
-      report(result);
-      return result;
-    },
+    dispatch: dispatchOp,
     dispatchRuns,
     // A run on the last day of a plan is logged in it before the plan is archived
     onPassEnd: () => advanceRef.current(),
@@ -268,11 +272,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // An operation made now; a change's entry id is made at the same instant
   const operation = <B extends OperationBody>(body: B, now = new Date()) =>
     makeOperation(body, { today: localToday(now), at: now.toISOString() }, pendingIds);
-  const dispatch = (body: OperationBody, now = new Date()) => {
-    const result = store.dispatch(operation(body, now));
-    report(result);
-    return result;
-  };
+  const dispatch = (body: OperationBody, now = new Date()) => dispatchOp(operation(body, now));
 
   const currentChain = (): ChainState => {
     const { chain } = store.doc();
@@ -472,9 +472,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const { raceId } = chain;
     const onArchive = store.doc().pastPlans.some((e) => e.id === raceId);
     const op = operation({ op: 'setRaceResult', args: { result } });
-    const { saved, archiveFailed: failed, logUnsaved: log } = store.dispatch(op);
-    setUnsaved(!saved && !failed);
-    setLogUnsaved(log);
+    const written = store.dispatch(op);
+    const { saved, archiveFailed: failed } = written;
+    // A result its past plan could not take has its own notice, not the archive one
+    report({ ...written, saved: saved || failed, archiveFailed: false });
     if (chain.current.plan.request.kind !== 'recovery') return;
     setResultUnarchived((saved && !onArchive) || failed ? chain.currentId : undefined);
   };
@@ -501,10 +502,18 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setPending({ body, proposal, label, afterApply, plan: from, pendingIds });
   };
 
-  // The change runs again on the newest plan, made at the tap
-  const apply = ({ body, label, afterApply }: Pending) => {
+  // The change runs again on the newest plan, made at the tap. One the engine refuses then shows as
+  // outdated, so the runner makes it again
+  const apply = (shown: Pending) => {
+    const { body, label, afterApply } = shown;
     const now = new Date();
-    dispatch({ ...body, entry: { id: newId(now), label } }, now);
+    try {
+      dispatch({ ...body, entry: { id: newId(now), label } }, now);
+    } catch (e) {
+      if (!(e instanceof InvalidRequestError)) throw e;
+      setPending({ ...shown, refused: true });
+      return;
+    }
     setPending(undefined);
     afterApply?.(currentChain().current.plan);
   };
@@ -582,12 +591,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
 
   // Gone from the app even when it could not be saved, which the unsaved notice says
-  const deleteRun = async (id: string): Promise<boolean> => {
-    const { saved } = await dispatchRuns(operation({ op: 'deleteRuns', args: { ids: [id] } }));
+  const deleteRun = async (id: string): Promise<void> => {
+    await dispatchRuns(operation({ op: 'deleteRuns', args: { ids: [id] } }));
     // The runner may have left the page while the files were deleted
     const { route: open } = parseHash(window.location.hash);
     if (open.name === 'run' && open.id === id) goBack(toHash({ name: 'activity' }, date));
-    return saved;
   };
 
   const notices = [
@@ -840,7 +848,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         <ChangePreview
           proposal={pending.proposal}
           label={pending.label}
-          outdated={pending.plan !== plan || pending.pendingIds !== pendingIds}
+          outdated={
+            pending.refused === true || pending.plan !== plan || pending.pendingIds !== pendingIds
+          }
           onApply={() => apply(pending)}
           onCancel={() => setPending(undefined)}
           onChangeGoalTime={() => {
