@@ -126,8 +126,9 @@ describe('rebuildNext', () => {
 describe('advance', () => {
   it('leaves the chain alone while today is inside the current plan', () => {
     const state = chainOf(fixturePlans.benchmark);
-    expect(advance(state, RACE_DATE, AT, 'km')).toEqual({ state, archived: [] });
-    expect(advance(state, RACE_DATE, AT, 'km').state).toBe(state);
+    const result = advance(state, RACE_DATE, AT, 'km');
+    expect(result).toEqual({ state, archived: [] });
+    expect(result.state).toBe(state);
   });
 
   it('past the race day the recovery becomes current and the race plan is archived completed', () => {

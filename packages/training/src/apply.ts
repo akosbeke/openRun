@@ -111,13 +111,12 @@ function started(
   op: Extract<Operation, { op: 'startPlan' }>,
 ): TrainingDocument {
   const plan = generatePlan(op.args.request);
-  const { id } = op.args;
+  const { id, unit } = op.args;
   if (doc.chain === undefined) {
-    const { unit } = op.args;
     return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
   }
-  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unitOf(doc));
-  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans] };
+  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit);
+  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans], unit };
 }
 
 type ChainOperation = Exclude<Operation, { op: 'startPlan' | 'setUnit' | 'setHr' }>;
@@ -157,7 +156,9 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       const { raceId } = chain;
       const onRace = chain.current.plan.request.kind === 'recovery' && raceId !== undefined;
       const pastPlans = onRace
-        ? doc.pastPlans.map((e) => (e.id === raceId ? { ...e, raceResult: result } : e))
+        ? doc.pastPlans.map((e) =>
+            e.id === raceId && e.plan.request.kind === 'race' ? { ...e, raceResult: result } : e,
+          )
         : doc.pastPlans;
       return { ...written(doc, after, op.today, { kind: 'raceResult' }), pastPlans };
     }
@@ -166,7 +167,7 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       if (state === chain) return doc;
       return {
         ...written(doc, state, op.today),
-        pastPlans: [...archived.reverse(), ...doc.pastPlans],
+        pastPlans: [...archived].reverse().concat(doc.pastPlans),
       };
     }
     default: {

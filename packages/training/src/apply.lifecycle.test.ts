@@ -92,6 +92,15 @@ describe('applyOperation: lifecycle', () => {
     expect(chainOf(fromBase).fallback).toBe(false);
   });
 
+  it('replacing a plan takes the unit it is started with', () => {
+    const replaced = applied(benchmark, {
+      op: 'startPlan',
+      args: { request: fixturePlans.benchmark.request, id: 'p2', unit: 'mi' },
+    });
+    expect(replaced.unit).toBe('mi');
+    expect(chainOf(replaced).next?.plan.request).toMatchObject({ kind: 'recovery', unit: 'mi' });
+  });
+
   it('advance crosses two boundaries in one operation', () => {
     const recoveryId = chainOf(benchmark).next?.id;
     expect(fallback.pastPlans.map((e) => [e.id, e.plan.request.kind])).toEqual([
@@ -137,6 +146,15 @@ describe('applyOperation: lifecycle', () => {
     expect(raceDay.pastPlans).toEqual([]);
     const archived = applied(raceDay, { op: 'advance', args: {} }, '2027-01-25');
     expect(archived.pastPlans[0]?.raceResult).toEqual(raceResult);
+  });
+
+  it('a race result patches no archived plan that is not a race plan', () => {
+    const [race, ...rest] = recovery.pastPlans;
+    if (race === undefined) throw new Error('expected the archived race plan');
+    const notRace = { ...race, plan: fixturePlans.baseOpenEnded };
+    const doc = { ...recovery, pastPlans: [notRace, ...rest] };
+    const after = applied(doc, { op: 'setRaceResult', args: { result: raceResult } }, '2027-01-25');
+    expect(after.pastPlans).toEqual([notRace, ...rest]);
   });
 
   it('lining up a plan that starts today behind an open-ended base throws LinedStartError', () => {
