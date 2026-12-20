@@ -30,7 +30,7 @@ hours. The runner opens it and picks a name and password.
 
 ## Connect a device
 
-The app connects in a later version. The flow is ready: the app opens `/authorize` on the server, the
+In the iPhone app, Settings › Your server connects it: the app opens `/authorize` on the server, the
 runner signs in and presses Connect, and the app exchanges the code at `/api/token` for its own device
 key. `scripts/smoke.sh` drives the same flow with curl. The runner can disconnect a device on their
 account page (`/account`).
@@ -65,7 +65,7 @@ Set in the environment or a `.env` file beside `docker-compose.yml`:
 
 ## Disk space
 
-There is no storage quota per account: each request is capped at 8 MB, but a runner can send as many as
+There is no storage quota per account: each request is capped at 8 MB (the first upload and the operations that carry run tracks, 64 MB), but a runner can send as many as
 they like. Only invite runners you trust not to fill the disk, and watch the size of `./data`.
 
 ## Behind a reverse proxy
@@ -77,6 +77,12 @@ the chain it would see a proxy's address.
 Without `TRUST_PROXY` behind a proxy, every client has the proxy's address, so they all share one
 rate-limit key for sign-in and token exchange. The same happens when many runners share one public
 address (carrier-grade NAT).
+
+## Health check and the app
+
+`GET /health` answers `{"status":"ok","app":"openrun","server":<version>}`. The iPhone app calls the
+`/api/` paths from the origin `capacitor://localhost`, the only origin the server allows (CORS). A
+browser page on another origin gets no CORS headers.
 
 ## Rate limits
 
