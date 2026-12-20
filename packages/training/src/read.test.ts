@@ -202,9 +202,17 @@ describe('readArchived', () => {
     expect(readArchived(archived())).toEqual({
       entry: archived(),
       resultDropped: false,
+      planLogDropped: 0,
       logDropped: 0,
       unusable: 0,
     });
+  });
+
+  it('counts the log entries lost from the archived plan itself', () => {
+    const read = readArchived(archived({ plan: withBadLog(benchmark) }));
+    expect(typeof read !== 'string' && read.planLogDropped).toBe(1);
+    expect(typeof read !== 'string' && read.logDropped).toBe(0);
+    expect(typeof read !== 'string' && read.entry.plan).toEqual(benchmark);
   });
 
   it('says a document of the wrong shape is not an archived plan', () => {

@@ -36,7 +36,7 @@ function parseWhole(json: string): ArchivedPlan | string {
   }
   const read = readArchived(parsed);
   if (typeof read === 'string') return read;
-  warnHistoryDropped(read);
+  warnHistoryDropped({ ...read, logDropped: read.planLogDropped + read.logDropped });
   if (read.resultDropped) {
     console.warn(`Dropping the race result of the archived plan ${read.entry.id}: not a race plan`);
   }

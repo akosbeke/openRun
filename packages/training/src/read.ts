@@ -216,12 +216,13 @@ export function readLined(
 }
 
 // The plan whole, with its end beside it; a string says why it is unreadable. resultDropped: a
-// race result was stored on a plan that is not a race plan. logDropped and unusable: what
-// readHistory lost
+// race result was stored on a plan that is not a race plan. planLogDropped: the log entries lost
+// from the plan. logDropped and unusable: what readHistory lost
 export function readArchived(parsed: unknown):
   | {
       entry: ArchivedPlan;
       resultDropped: boolean;
+      planLogDropped: number;
       logDropped: number;
       unusable: number;
     }
@@ -242,6 +243,7 @@ export function readArchived(parsed: unknown):
   const read = readChecked(parsed.plan);
   if (!read.ok) return read.where;
   const { plan } = read;
+  const planLogDropped = read.dropped;
   const { kept, logDropped, unusable } = readHistory(parsed.history);
   const end = parsed.end;
   const entry: ArchivedPlan = {
@@ -252,12 +254,8 @@ export function readArchived(parsed: unknown):
     archivedAt: parsed.archivedAt,
     ...(end !== undefined && { end }),
   };
-  if (parsed.raceResult === undefined) return { entry, resultDropped: false, logDropped, unusable };
-  if (plan.request.kind !== 'race') return { entry, resultDropped: true, logDropped, unusable };
-  return {
-    entry: { ...entry, raceResult: parsed.raceResult },
-    resultDropped: false,
-    logDropped,
-    unusable,
-  };
+  const counts = { planLogDropped, logDropped, unusable };
+  if (parsed.raceResult === undefined) return { entry, resultDropped: false, ...counts };
+  if (plan.request.kind !== 'race') return { entry, resultDropped: true, ...counts };
+  return { entry: { ...entry, raceResult: parsed.raceResult }, resultDropped: false, ...counts };
 }
