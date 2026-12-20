@@ -183,10 +183,11 @@ function sendOperation(
 
     const now = deps.clock();
     const next = version + 1;
-    if (!stored) createDocument(db, accountId, emptyDocument, now);
+    const generation = stored?.generation ?? createDocument(db, accountId, emptyDocument, now);
     updateDocument(db, accountId, after, next, now);
     const answer = JSON.stringify({
       status: 'applied',
+      generation,
       version: next,
       outcome: result.outcome satisfies Outcome,
       fingerprint: print,

@@ -13,6 +13,7 @@ import {
 } from '@openrun/training';
 import { MAX_BODY_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
+import { SERVER_VERSION } from './sync.js';
 import {
   connectDevice,
   count,
@@ -242,11 +243,17 @@ describe('an operation', () => {
 
     const expected = previewOf(emptyDocument, startPlan);
     const res = await send(ada, { base: 0, operation: startPlan, expect: expected });
+    const now = await current(ada);
     expect(res).toEqual({
       status: 200,
-      body: { status: 'applied', version: 1, outcome: { kind: 'none' }, fingerprint: expected },
+      body: {
+        status: 'applied',
+        generation: now.generation,
+        version: 1,
+        outcome: { kind: 'none' },
+        fingerprint: expected,
+      },
     });
-    const now = await current(ada);
     expect(now.version).toBe(1);
     expect(now.document).toEqual(applyOperation(emptyDocument, startPlan).doc);
   });
@@ -413,11 +420,20 @@ describe('an operation', () => {
   });
 });
 
+describe('the server version', () => {
+  it('is the package’s version', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
+    expect(SERVER_VERSION).toBe(pkg.version);
+  });
+});
+
 describe('a retry', () => {
   it('gets the first answer for the same body, and idReused for another', async () => {
     const first = await send(ada, { id: 'same', base: 0, operation: setHr(190) });
-    expect(first.body).toMatchObject({ status: 'applied', version: 1 });
     const { generation } = await current(ada);
+    expect(first.body).toMatchObject({ status: 'applied', generation, version: 1 });
     await send(ada, { generation, base: 1, operation: setHr(185) });
 
     expect(await send(ada, { id: 'same', base: 0, operation: setHr(190) })).toEqual(first);
