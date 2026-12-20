@@ -196,6 +196,28 @@ describe('applyOperation: importRuns', () => {
     expect(() => imported(doc, args)).toThrow(InvalidRequestError);
   });
 
+  it('refuses a move whose undo entry id a change in the fitness log already has', () => {
+    const date = addDays(TODAY, -1);
+    const result = { distanceM: 5000, timeS: 1400, date, source: 'timeTrial' as const };
+    const changed = applyOperation(
+      docOf(plan),
+      make({
+        op: 'recalibrate',
+        args: { result },
+        entry: { id: 'm1', label: 'Update race time' },
+      }),
+    ).doc;
+    const chain = chainOf(changed);
+    // The entry has left the history, past the cap, while its fitness entry stays
+    const doc = { ...changed, chain: { ...chain, current: { ...chain.current, history: [] } } };
+    expect(doc.fitness.map((e) => e.cause)).toContainEqual(
+      expect.objectContaining({ kind: 'change', changeId: 'm1' }),
+    );
+    const early = addDays(midweek.date, -1);
+    const args = input([{ session: midweek, workoutId: 'w1', date: early }]);
+    expect(() => imported(doc, args)).toThrow(InvalidRequestError);
+  });
+
   it('logs a run without moving it, with no undo entry, and keeps its summary', () => {
     const { doc: after, outcome } = imported(
       docOf(plan),
