@@ -1,0 +1,293 @@
+import type { IsoDate } from '@openrun/engine';
+import { emptyDocument, makeOperation } from '@openrun/training';
+import type { Operation } from '@openrun/training';
+import { describe, expect, it } from 'vitest';
+import { checkAddress, createClient } from './client';
+import type { QueueEntry } from './types';
+
+const now = { today: '2026-12-16' as IsoDate, at: '2026-12-16T09:30:00.000Z' };
+const operation: Operation = makeOperation(
+  { op: 'easeBackIn', args: {}, entry: { id: 'entry-1', label: 'Ease back in' } },
+  now,
+  [],
+);
+const operationJson: unknown = JSON.parse(JSON.stringify(operation));
+const entry: QueueEntry = { id: 'op-1', base: 2, operation, expect: 'abc' };
+
+type Seen = { url: string; init: RequestInit };
+
+function first(seen: Seen[]): Seen {
+  const [one] = seen;
+  if (!one) throw new Error('no request was made');
+  return one;
+}
+
+const bodyOf = (seen: Seen[]): unknown => JSON.parse(first(seen).init.body as string);
+
+function setup(answer: (() => Response) | Error) {
+  const seen: Seen[] = [];
+  const fetchFake = ((url: string, init: RequestInit) => {
+    seen.push({ url, init });
+    if (answer instanceof Error) return Promise.reject(answer);
+    return Promise.resolve(answer());
+  }) as unknown as typeof fetch;
+  const client = createClient({
+    address: 'https://run.example.com',
+    key: () => Promise.resolve('secret-key'),
+    fetch: fetchFake,
+    version: '0.1.0',
+  });
+  return { client, seen };
+}
+
+const reply = (code: number, body: unknown) => () =>
+  new Response(JSON.stringify(body), { status: code });
+
+const sendWith = (code: number, body: unknown) =>
+  setup(reply(code, body)).client.send(entry, 'gen-1');
+
+describe('send', () => {
+  it('maps 200 applied', async () => {
+    const body = {
+      status: 'applied',
+      generation: 'gen-1',
+      version: 3,
+      fingerprint: 'fp',
+      outcome: { kind: 'none' },
+    };
+    expect(await sendWith(200, body)).toEqual(body);
+  });
+
+  it('maps 409 recheck with the document', async () => {
+    const answer = await sendWith(409, { status: 'recheck', version: 5, document: emptyDocument });
+    expect(answer).toEqual({ status: 'recheck', version: 5, document: emptyDocument });
+  });
+
+  it('maps 422 refused with the error', async () => {
+    const error = { name: 'NoPlanError', message: 'No plan' };
+    expect(await sendWith(422, { status: 'refused', error })).toEqual({ status: 'refused', error });
+  });
+
+  it.each([
+    [422, 'updateServer'],
+    [426, 'updateApp'],
+    [409, 'download'],
+    [409, 'idReused'],
+    [400, 'invalid'],
+    [413, 'tooLarge'],
+    [401, 'unauthorized'],
+  ] as const)('maps %i %s', async (code, status) => {
+    expect(await sendWith(code, { status })).toEqual({ status });
+  });
+
+  it('says offline when fetch rejects', async () => {
+    const { client } = setup(new TypeError('failed'));
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+  });
+
+  it('says offline for 502', async () => {
+    expect(await sendWith(502, 'bad gateway')).toEqual({ status: 'offline' });
+  });
+
+  it('says invalid for a non-JSON answer', async () => {
+    const { client } = setup(() => new Response('<html>', { status: 200 }));
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'invalid' });
+  });
+
+  it('says invalid for an applied answer that lacks fields', async () => {
+    expect(await sendWith(200, { status: 'applied', version: 3 })).toEqual({ status: 'invalid' });
+  });
+
+  it('says invalid when a recheck document fails the check', async () => {
+    const answer = await sendWith(409, { status: 'recheck', version: 5, document: { unit: 'x' } });
+    expect(answer).toEqual({ status: 'invalid' });
+  });
+
+  it('sends the id, base, operation, expect and generation', async () => {
+    const { client, seen } = setup(reply(409, { status: 'download' }));
+    await client.send(entry, 'gen-1');
+    expect(bodyOf(seen)).toEqual({
+      id: 'op-1',
+      base: 2,
+      operation: operationJson,
+      expect: 'abc',
+      generation: 'gen-1',
+    });
+  });
+
+  it('says unauthorized without a request when there is no key', async () => {
+    const seen: string[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve(undefined),
+      fetch: ((url: string) => {
+        seen.push(url);
+        return Promise.reject(new Error('unexpected'));
+      }) as unknown as typeof fetch,
+      version: '0.1.0',
+    });
+    expect(await client.send(entry, undefined)).toEqual({ status: 'unauthorized' });
+    expect(seen).toEqual([]);
+  });
+});
+
+describe('requests', () => {
+  it('carry the client version and the bearer key', async () => {
+    const { client, seen } = setup(reply(404, { status: 'empty' }));
+    await client.document();
+    const headers = first(seen).init.headers as Record<string, string>;
+    expect(headers['OpenRun-Client-Version']).toBe('0.1.0');
+    expect(headers.Authorization).toBe('Bearer secret-key');
+  });
+});
+
+describe('document', () => {
+  it('returns the checked document', async () => {
+    const { client } = setup(
+      reply(200, { generation: 'gen-1', version: 4, document: emptyDocument }),
+    );
+    expect(await client.document()).toEqual({
+      generation: 'gen-1',
+      version: 4,
+      doc: emptyDocument,
+    });
+  });
+
+  it('says invalid for a document that fails the check', async () => {
+    const { client } = setup(
+      reply(200, { generation: 'gen-1', version: 4, document: { unit: 'x' } }),
+    );
+    expect(await client.document()).toEqual({ status: 'invalid' });
+  });
+
+  it('says empty for 404', async () => {
+    const { client } = setup(reply(404, { status: 'empty' }));
+    expect(await client.document()).toEqual({ status: 'empty' });
+  });
+});
+
+describe('operations', () => {
+  it('asks with generation and after, and maps more', async () => {
+    const { client, seen } = setup(
+      reply(200, {
+        generation: 'gen-1',
+        version: 3,
+        operations: [{ version: 3, id: 'op-3', operation: operationJson }],
+        more: true,
+      }),
+    );
+    const page = await client.operations('gen-1', 2);
+    expect(first(seen).url).toBe('https://run.example.com/api/operations?generation=gen-1&after=2');
+    expect(page).toMatchObject({ more: true, operations: [{ version: 3, id: 'op-3' }] });
+  });
+
+  it('says download for a changed generation', async () => {
+    const { client } = setup(reply(409, { status: 'download' }));
+    expect(await client.operations('gen-1', 0)).toEqual({ status: 'download' });
+  });
+
+  it('says invalid for an operation that does not parse', async () => {
+    const { client } = setup(
+      reply(200, { operations: [{ version: 3, id: 'x', operation: { op: 'nope' } }], more: false }),
+    );
+    expect(await client.operations('gen-1', 2)).toEqual({ status: 'invalid' });
+  });
+});
+
+describe('track', () => {
+  it('says notFound for 404', async () => {
+    const { client } = setup(reply(404, { status: 'notFound' }));
+    expect(await client.track('run-1')).toEqual({ status: 'notFound' });
+  });
+
+  it('says invalid for a track that fails the check', async () => {
+    const { client } = setup(reply(200, { track: [{ lat: 'x' }] }));
+    expect(await client.track('run-1')).toEqual({ status: 'invalid' });
+  });
+});
+
+describe('status, upload, clear', () => {
+  it('returns the status with the account', async () => {
+    const body = { account: 'Ana', minimumClient: '0.1.0', generation: 'g', version: 2 };
+    const { client } = setup(reply(200, { server: '0.1.0', engine: '1', ...body }));
+    expect(await client.status()).toEqual(body);
+  });
+
+  it('shares the failure statuses with send', async () => {
+    expect(await setup(reply(426, { status: 'updateApp' })).client.status()).toEqual({
+      status: 'updateApp',
+    });
+  });
+
+  it('uploads the document with tracks as an object', async () => {
+    const { client, seen } = setup(reply(201, { generation: 'g', version: 0 }));
+    expect(await client.upload(emptyDocument, new Map())).toEqual({ generation: 'g' });
+    expect(bodyOf(seen)).toEqual({
+      document: JSON.parse(JSON.stringify(emptyDocument)),
+      tracks: {},
+    });
+  });
+
+  it('says notEmpty when the server has a document', async () => {
+    const { client } = setup(reply(409, { status: 'notEmpty' }));
+    expect(await client.upload(emptyDocument, new Map())).toEqual({ status: 'notEmpty' });
+  });
+
+  it('clears with the confirmation field', async () => {
+    const { client, seen } = setup(() => new Response(null, { status: 204 }));
+    expect(await client.clear()).toBe('cleared');
+    expect(first(seen).init.method).toBe('DELETE');
+    expect(bodyOf(seen)).toEqual({ confirm: 'delete' });
+  });
+});
+
+describe('token', () => {
+  it('posts the form and returns the key', async () => {
+    const { client, seen } = setup(reply(200, { access_token: 'k', token_type: 'Bearer' }));
+    expect(await client.token('code-1', 'verifier-1')).toBe('k');
+    expect(first(seen).url).toBe('https://run.example.com/api/token');
+    expect(Object.fromEntries(new URLSearchParams(first(seen).init.body as string))).toEqual({
+      grant_type: 'authorization_code',
+      code: 'code-1',
+      code_verifier: 'verifier-1',
+      client_id: 'openrun-app',
+      redirect_uri: 'openrun://connected',
+    });
+  });
+
+  it('says refused for invalid_grant', async () => {
+    const { client } = setup(reply(400, { error: 'invalid_grant' }));
+    expect(await client.token('c', 'v')).toBe('refused');
+  });
+
+  it('says offline when fetch rejects', async () => {
+    expect(await setup(new TypeError('x')).client.token('c', 'v')).toBe('offline');
+  });
+});
+
+describe('probe', () => {
+  it('says openrun only for app: openrun', async () => {
+    const ok = setup(reply(200, { status: 'ok', app: 'openrun', server: '0.1.0' })).client;
+    const other = setup(reply(200, { status: 'ok' })).client;
+    expect(await ok.probe('https://run.example.com')).toBe('openrun');
+    expect(await other.probe('https://run.example.com')).toBe('other');
+  });
+
+  it('says offline when fetch rejects', async () => {
+    expect(await setup(new TypeError('x')).client.probe('https://x.example.com')).toBe('offline');
+  });
+});
+
+describe('checkAddress', () => {
+  it('accepts https and http://localhost:8080 as origins', () => {
+    expect(checkAddress('https://run.example.com/')).toBe('https://run.example.com');
+    expect(checkAddress('http://localhost:8080')).toBe('http://localhost:8080');
+  });
+
+  it.each(['http://example.com', 'ftp://example.com', 'https://example.com/path', 'nonsense'])(
+    'refuses %s',
+    (text) => {
+      expect(checkAddress(text)).toBeUndefined();
+    },
+  );
+});
