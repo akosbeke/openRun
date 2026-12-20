@@ -12,7 +12,7 @@ import type { QueueEntry } from './types';
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp';
 type Refusal = { status: Failure };
 
-// What the server sends of an Outcome: an import's records come without tracks
+// The part of the server's outcome the phone reads; the server sends the whole outcome, record tracks removed
 export type ServerOutcome =
   | { kind: 'none' }
   | { kind: 'log'; warnings: string[] }
@@ -217,12 +217,8 @@ export function createClient(opts: ClientOptions): Client {
     const b = reply.body;
     const named = isRecord(b) ? b.status : undefined;
     if (reply.code === 200 && isRecord(b) && named === 'applied') {
-      if (
-        !isText(b.generation) ||
-        !isVersion(b.version) ||
-        !isText(b.fingerprint) ||
-        !outcomeOf(b.outcome)
-      ) {
+      const outcome = outcomeOf(b.outcome);
+      if (!isText(b.generation) || !isVersion(b.version) || !isText(b.fingerprint) || !outcome) {
         return { status: 'invalid' };
       }
       return {
@@ -230,7 +226,7 @@ export function createClient(opts: ClientOptions): Client {
         generation: b.generation,
         version: b.version,
         fingerprint: b.fingerprint,
-        outcome: outcomeOf(b.outcome) as ServerOutcome,
+        outcome,
       };
     }
     if (reply.code === 409 && isRecord(b)) {

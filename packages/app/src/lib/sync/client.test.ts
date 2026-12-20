@@ -1,6 +1,6 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate, RunRecord } from '@openrun/engine';
 import { emptyDocument, makeOperation } from '@openrun/training';
-import type { Operation } from '@openrun/training';
+import type { ImportOutcome, Operation } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { checkAddress, createClient } from './client';
 import type { QueueEntry } from './types';
@@ -13,6 +13,18 @@ const operation: Operation = makeOperation(
 );
 const operationJson: unknown = JSON.parse(JSON.stringify(operation));
 const entry: QueueEntry = { id: 'op-1', base: 2, operation, expect: 'abc' };
+
+const runRecord: Omit<RunRecord, 'track'> = {
+  id: 'r1',
+  source: { bundleId: 'com.apple.health', app: 'Health' },
+  start: '2026-12-16T07:00:00.000Z',
+  end: '2026-12-16T07:30:00.000Z',
+  date: '2026-12-16' as IsoDate,
+  location: 'outdoor',
+  distanceM: 5000,
+  movingS: 1800,
+  elapsedS: 1800,
+};
 
 type Seen = { url: string; init: RequestInit };
 
@@ -58,15 +70,28 @@ describe('send', () => {
     expect(await sendWith(200, body)).toEqual(body);
   });
 
-  it('keeps the run ids of an import outcome', async () => {
-    const outcome = {
+  it('keeps the run ids of a full import outcome and drops the rest', async () => {
+    const outcome: Omit<ImportOutcome, 'records'> & { records: Omit<RunRecord, 'track'>[] } = {
       kind: 'import',
-      warnings: ['w'],
-      records: [{ id: 'r1', start: 'x' }],
       moved: [],
+      imported: [{ key: 'current', sessionId: 's1', date: '2026-12-16' as IsoDate }],
+      newTreadmill: [],
+      unlogged: [],
+      logged: ['s1'],
+      handledWorkoutIds: ['w1'],
+      handledPlanIds: [],
+      records: [runRecord],
+      waiting: false,
+      followerChanged: false,
+      state: { fromWatch: [], treadmill: [] },
+      warnings: ['w'],
     };
     const body = { status: 'applied', generation: 'g', version: 3, fingerprint: 'fp', outcome };
-    expect(await sendWith(200, body)).toMatchObject({
+    expect((await sendWith(200, body)) as unknown).toEqual({
+      status: 'applied',
+      generation: 'g',
+      version: 3,
+      fingerprint: 'fp',
       outcome: { kind: 'import', warnings: ['w'], records: [{ id: 'r1' }] },
     });
   });
