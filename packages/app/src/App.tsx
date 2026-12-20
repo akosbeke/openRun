@@ -267,11 +267,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // The changes left behind it, as the card said when the re-check preview opened
   const [rechecking, setRechecking] = useState<number>();
   const [refused, setRefused] = useState<readonly string[]>([]);
-  const connectFlow = useMemo(() => appConnectFlow(store, __APP_VERSION__), [store]);
+  const { connecting } = server;
+  const connectFlow = useMemo(
+    () => (onGaps: () => void) => connecting(appConnectFlow(store, __APP_VERSION__)(onGaps)),
+    [connecting, store],
+  );
   // An operation that left the training as it was, such as an advance with nothing to pass, is
   // not sent
   const send = (before: TrainingDocument, op: Operation) => {
-    if (store.doc() !== before) sync?.changed(op);
+    if (store.doc() !== before) server.changed(op);
   };
   const dispatchOp: typeof store.dispatch = (op) => {
     const before = store.doc();

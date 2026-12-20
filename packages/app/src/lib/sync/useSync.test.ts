@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Saved } from '../trainingStore';
+import type { ConnectFlow } from './appSync';
+import type { ConnectResult } from './connect';
 import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
 import { useSync } from './useSync';
@@ -117,6 +119,44 @@ describe('useSync', () => {
       expect(stored.queue.map((e) => e.operation.args)).toEqual([{ unit: 'km' }]);
     });
     vi.unstubAllGlobals();
+  });
+
+  it('a change made while a first connect runs reaches the new sync, after the upload', async () => {
+    let shown = emptyDocument;
+    const live = { doc: () => shown, replace: () => Promise.resolve(saved) };
+    const { result } = renderHook(() => useSync(live));
+    const change = (op: ReturnType<typeof makeOperation>) => {
+      shown = applyOperation(shown, op).doc;
+      result.current.changed(op);
+    };
+    let finish: (r: ConnectResult) => void = () => undefined;
+    const flow = result.current.connecting({
+      connect: () => new Promise<ConnectResult>((resolve) => (finish = resolve)),
+      finishChoice: vi.fn<ConnectFlow['finishChoice']>(),
+      abandonChoice: vi.fn<ConnectFlow['abandonChoice']>(),
+      resumeChoice: vi.fn<ConnectFlow['resumeChoice']>(),
+    });
+
+    const connecting = flow.connect('https://run.example.com');
+    change(op('mi'));
+    // What the upload sent; only the change after it is new to the server
+    const uploaded = shown;
+    change(op('km'));
+    const next: SyncState = { ...state, confirmed: { version: 0, doc: uploaded } };
+    finish({ kind: 'connected', state: next });
+    await connecting;
+    act(() => result.current.connect(next));
+
+    expect(result.current.sync?.waiting()).toBe(1);
+    const stored = JSON.parse(localStorage.getItem(SYNC_KEY) ?? '{}') as SyncState;
+    expect(stored.queue.map((e) => e.operation.args)).toEqual([{ unit: 'km' }]);
+  });
+
+  it('a change made with no sync and no connect running is not kept', () => {
+    const { result } = renderHook(() => useSync(store));
+    result.current.changed(op('mi'));
+    act(() => result.current.connect(state));
+    expect(result.current.sync?.waiting()).toBe(0);
   });
 
   it('connect drops the changes when the server’s training replaced the phone’s', () => {

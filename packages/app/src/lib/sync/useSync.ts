@@ -1,9 +1,12 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import type { Operation, TrainingDocument } from '@openrun/training';
 import { Capacitor } from '@capacitor/core';
 import { localToday } from '../dates';
 import { readStorage } from '../storage';
 import type { TrainingStore } from '../trainingStore';
 import { createAppSync } from './appSync';
+import type { ConnectFlow } from './appSync';
+import type { ConnectResult } from './connect';
 import type { Retired, Sync, SyncStatus } from './controller';
 import { loadSyncState } from './state';
 import type { SyncState } from './types';
@@ -48,11 +51,55 @@ function stored(store: Pick<TrainingStore, 'doc' | 'replace'>): Connected | unde
 export function useSync(store: Pick<TrainingStore, 'doc' | 'replace'>): {
   sync: Sync | undefined;
   status: SyncStatus | undefined;
+  // After the store applied the operation
+  changed(op: Operation): void;
+  // The flow, keeping the changes made while it connects with no live sync
+  connecting(flow: ConnectFlow): ConnectFlow;
   connect(state: SyncState): void;
   disconnect(): Promise<void>;
 } {
   const [current, setCurrent] = useState(() => stored(store));
   const status = useSyncExternalStore(current?.subscribe ?? none, current?.status ?? nothing);
+  // As a retired sync keeps them, for the sync the flow connects
+  const pending = useRef<{ list: Retired[]; shown: TrainingDocument }>(undefined);
+  const shownNow = store.doc;
+  const changed = useCallback(
+    (op: Operation) => {
+      // A retired sync keeps the change itself
+      if (current !== undefined && current.status().kind !== 'disconnected') {
+        current.sync.changed(op);
+        return;
+      }
+      const p = pending.current;
+      if (p === undefined) return;
+      const seen = shownNow();
+      p.list.push({ op, before: p.shown, after: seen });
+      p.shown = seen;
+    },
+    [current, shownNow],
+  );
+  const connecting = useCallback(
+    (flow: ConnectFlow): ConnectFlow => ({
+      ...flow,
+      async connect(address) {
+        pending.current ??= { list: [], shown: shownNow() };
+        let result: ConnectResult;
+        try {
+          result = await flow.connect(address);
+        } catch (e) {
+          pending.current = undefined;
+          throw e;
+        }
+        if (result.kind === 'failed' || result.kind === 'cancelled') pending.current = undefined;
+        return result;
+      },
+      async abandonChoice() {
+        pending.current = undefined;
+        await flow.abandonChoice();
+      },
+    }),
+    [shownNow],
+  );
   const connect = useCallback(
     (state: SyncState) => {
       // A sync whose key was removed, or retired for a choice, is replaced by the new one
@@ -64,7 +111,9 @@ export function useSync(store: Pick<TrainingStore, 'doc' | 'replace'>): {
       )
         throw new Error('A server is already connected');
       const sync = createAppSync(state, store);
-      for (const r of after(retired ?? [], state)) sync.changed(r.op, r.after);
+      const kept = retired ?? pending.current?.list ?? [];
+      pending.current = undefined;
+      for (const r of after(kept, state)) sync.changed(r.op, r.after);
       setCurrent(connected(sync));
     },
     [current, store],
@@ -74,5 +123,5 @@ export function useSync(store: Pick<TrainingStore, 'doc' | 'replace'>): {
     await current.sync.disconnect();
     setCurrent(undefined);
   }, [current]);
-  return { sync: current?.sync, status, connect, disconnect };
+  return { sync: current?.sync, status, changed, connecting, connect, disconnect };
 }
