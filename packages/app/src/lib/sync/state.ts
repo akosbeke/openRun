@@ -102,7 +102,7 @@ function checkState(v: unknown, today: IsoDate): SyncState {
   };
 }
 
-// A stored operation can be older than today but never newer, so so it is checked against the phone's own today
+// A stored operation can be older than today but never newer, so it is checked against the phone's today
 export function loadSyncState(
   storage: Pick<PlanStorage, 'getItem'>,
   today: IsoDate,
