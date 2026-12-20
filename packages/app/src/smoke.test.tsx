@@ -62,8 +62,8 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
           indoor={[]}
           go={go}
           propose={vi.fn()}
-          update={vi.fn()}
-          saveLog={vi.fn()}
+          onDismiss={vi.fn()}
+          onLog={vi.fn()}
           watch={{ kind: 'idle' }}
           onTurnOn={vi.fn()}
           importSettled
@@ -88,7 +88,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
             runs={[]}
             activities={[]}
             setTreadmill={vi.fn()}
-            update={vi.fn()}
+            onLog={vi.fn()}
             watch={{ kind: 'idle' }}
             onTurnOn={vi.fn()}
           />,

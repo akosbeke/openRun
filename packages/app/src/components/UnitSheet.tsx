@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { changeUnit } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import { changeMondays } from '../lib/dates';
 import { formatDate } from '../lib/format';
@@ -41,7 +40,7 @@ export const UnitSheet: FC<{
   const submit = () => {
     try {
       propose(
-        changeUnit(plan, { from, unit }, today, pendingIds),
+        { op: 'changeUnit', args: { from, unit } },
         `Plan in ${WORDS[unit]}: from ${formatDate(from, 'short')}`,
       );
       onClose();

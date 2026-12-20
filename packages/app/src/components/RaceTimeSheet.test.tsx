@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, recalibrate } from '@openrun/engine';
 import type { Proposal } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { RaceTimeSheet } from './RaceTimeSheet';
@@ -19,20 +20,18 @@ const show = (
   initial?: { distanceM: number; date: string },
   source?: 'timeTrial' | 'tuneUp',
 ) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(fixturePlans.benchmark, today);
   const onClose = vi.fn();
   render(
     <RaceTimeSheet
-      plan={fixturePlans.benchmark}
       today={today}
-      pendingIds={[]}
       propose={propose}
       onClose={onClose}
       {...(initial && { initial })}
       {...(source && { source })}
     />,
   );
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -70,7 +69,7 @@ describe('RaceTimeSheet', () => {
     const { propose } = show(TODAY, { distanceM: 5000, date: '2026-12-06' }, 'timeTrial');
     type('Time', '23:40');
     press('Preview change');
-    const [proposal] = propose.mock.calls[0] as [Proposal];
+    const [proposal] = propose.mock.calls[0] as [Proposal, string];
     expect(
       proposal.proposed.request.kind === 'race' &&
         proposal.proposed.request.fitness.results[0]?.source,
@@ -85,7 +84,7 @@ describe('RaceTimeSheet', () => {
     change();
     type('Time', '48:30');
     press('Preview change');
-    const [proposal] = propose.mock.calls[0] as [Proposal];
+    const [proposal] = propose.mock.calls[0] as [Proposal, string];
     expect(
       proposal.proposed.request.kind === 'race' &&
         proposal.proposed.request.fitness.results[0]?.source,
@@ -165,12 +164,10 @@ describe('RaceTimeSheet', () => {
   });
 
   it('names the race in miles', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
     renderInMiles(
       <RaceTimeSheet
-        plan={fixturePlans.benchmark}
         today={TODAY}
-        pendingIds={[]}
         propose={propose}
         onClose={vi.fn()}
         initial={{ distanceM: 5000, date: '2026-12-06' }}
@@ -178,7 +175,7 @@ describe('RaceTimeSheet', () => {
     );
     type('Time', '23:40');
     press('Preview change');
-    expect((propose.mock.calls[0] as [unknown, string])[1]).toBe('Update race time: 5K in 23:40');
+    expect((proposed.mock.calls[0] as [unknown, string])[1]).toBe('Update race time: 5K in 23:40');
     expectNoKm();
   });
 });

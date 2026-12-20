@@ -1,8 +1,8 @@
 import type { FC } from 'react';
-import { dismissMissedSuggestion, easeBackIn, missedSuggestion } from '@openrun/engine';
+import { missedSuggestion } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { formatDate } from '../lib/format';
-import type { Propose } from '../lib/planStore';
+import type { DismissArgs, Propose } from '../lib/planStore';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -11,9 +11,9 @@ export const MissedSuggestion: FC<{
   today: IsoDate;
   pendingIds: readonly string[];
   propose: Propose;
-  update: (plan: Plan) => void;
+  onDismiss: (args: DismissArgs) => void;
   goTo: (date: IsoDate) => void;
-}> = ({ plan, today, pendingIds, propose, update, goTo }) => {
+}> = ({ plan, today, pendingIds, propose, onDismiss, goTo }) => {
   const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
@@ -31,13 +31,13 @@ export const MissedSuggestion: FC<{
         </>
       }
     >
-      <Button onClick={() => propose(easeBackIn(plan, today, pendingIds), 'Ease back in')}>
+      <Button onClick={() => propose({ op: 'easeBackIn', args: {} }, 'Ease back in')}>
         Ease back in
       </Button>
       <Button kind="quiet" onClick={() => goTo(since)}>
         I ran them
       </Button>
-      <Button kind="quiet" onClick={() => update(dismissMissedSuggestion(plan, today, pendingIds))}>
+      <Button kind="quiet" onClick={() => onDismiss({ kind: 'missed' })}>
         Not now
       </Button>
     </Notice>

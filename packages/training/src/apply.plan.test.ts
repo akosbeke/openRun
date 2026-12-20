@@ -360,7 +360,8 @@ describe('applyOperation: plan changes', () => {
       runId: 'run-1',
     };
     const op = make({ op: 'logSession', args: { entry } });
-    const after = applyOperation(withRuns, op).doc;
+    const { doc: after, outcome } = applyOperation(withRuns, op);
+    expect(outcome).toEqual({ kind: 'log', warnings: [] });
     expect(after.runs[0]?.planned?.reps.map((r) => r.kph)).toEqual(repKph);
     expect(after.runs[1]).toBe(other);
     expect(currentOf(after).plan.log).toEqual(logSession(plan, entry, TODAY).log);
@@ -368,7 +369,11 @@ describe('applyOperation: plan changes', () => {
     // A snapshot whose reps no longer match the speeds keeps the run as it was
     const stale: RunSummary = { ...base, planned: { ...planned, reps: planned.reps.slice(1) } };
     const withStale = { ...doc, runs: [stale] };
-    const kept = applyOperation(withStale, op).doc;
+    const { doc: kept, outcome: refused } = applyOperation(withStale, op);
+    expect(refused).toEqual({
+      kind: 'log',
+      warnings: [expect.stringMatching(/^Keeping the run run-1 without the typed speeds: /)],
+    });
     expect(kept.runs).toBe(withStale.runs);
     expect(currentOf(kept).plan.log).toEqual(logSession(plan, entry, TODAY).log);
   });

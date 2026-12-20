@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { setGoalTime } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
@@ -27,7 +26,7 @@ export const GoalTimeSheet: FC<{
   const submit = (goal: number | undefined) => {
     try {
       propose(
-        setGoalTime(plan, goal),
+        { op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } },
         goal === undefined ? 'Goal time cleared' : `Goal time: ${formatRaceTime(goal)}`,
       );
       onClose();

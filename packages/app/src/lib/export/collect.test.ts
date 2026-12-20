@@ -10,7 +10,7 @@ import type { ArchivedPlan, ChainState } from '@openrun/training';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { PLAN_KEY, newId, saveChain } from '../planStore';
-import { RUN_SUMMARIES_KEY, saveSummaries } from '../runStore';
+import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { collectExport, hasOtherData } from './collect';
@@ -99,7 +99,7 @@ describe('collectExport', () => {
     const chain = withHistory();
     saveChain(storage, chain);
     archivePlan(storage, entry('a'));
-    saveSummaries(storage, [run]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([run]));
     saveActivities(storage, [hike]);
     saveFitnessLog(storage, fitness);
     storage.data.set(UNIT_KEY, 'mi');
@@ -174,7 +174,7 @@ describe('collectExport', () => {
   it('gives null training and names the plan when it is unreadable', () => {
     const storage = memoryStorage();
     storage.data.set(PLAN_KEY, '{');
-    saveSummaries(storage, [run]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([run]));
     const snapshot = collectExport(storage, today);
     expect(snapshot.training).toBeNull();
     expect(snapshot.missing).toEqual([{ kind: 'plan' }]);
@@ -343,7 +343,7 @@ describe('hasOtherData', () => {
     const storage = memoryStorage();
     saveChain(storage, newChainState(plan, newId(new Date())));
     expect(hasOtherData(collectExport(storage, today))).toBe(false);
-    saveSummaries(storage, [run]);
+    storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([run]));
     expect(hasOtherData(collectExport(storage, today))).toBe(true);
   });
 

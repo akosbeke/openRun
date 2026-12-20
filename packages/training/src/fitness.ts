@@ -1,7 +1,6 @@
 import { MAX_FITNESS_ENTRIES, fitnessEntry } from '@openrun/engine';
-import type { FitnessCause, FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
+import type { FitnessCause, FitnessEntry, IsoDate, Plan } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
-import type { ChainState } from './plan.js';
 
 const SAME_VDOT = 1e-6;
 
@@ -34,38 +33,6 @@ export function seedFitnessLog(
   return log;
 }
 
-// The ids of the changes one undo dropped, when after is before with its newest changes undone
-function undoneIds(before: ChainState | undefined, after: ChainState): string[] {
-  if (before === undefined || before.currentId !== after.currentId) return [];
-  const was = before.current.history;
-  const now = after.current.history;
-  const dropped = was.length - now.length;
-  if (dropped <= 0 || !now.every((e, i) => e.id === was[dropped + i]?.id)) return [];
-  return was.slice(0, dropped).map((e) => e.id);
-}
-
-const sameResult = (a: RaceResult, b: RaceResult | undefined) =>
-  b !== undefined &&
-  a.distanceM === b.distanceM &&
-  a.timeS === b.timeS &&
-  a.date === b.date &&
-  a.source === b.source;
-
-function causeOf(before: ChainState | undefined, after: ChainState): FitnessCause {
-  const planKind = after.current.plan.request.kind;
-  if (before === undefined || before.currentId !== after.currentId) {
-    return { kind: 'plan', planKind };
-  }
-  const head = after.current.history[0];
-  if (head && !before.current.history.some((e) => e.id === head.id)) {
-    return { kind: 'change', label: head.label, changeId: head.id };
-  }
-  if (after.raceResult !== undefined && !sameResult(after.raceResult, before.raceResult)) {
-    return { kind: 'raceResult' };
-  }
-  return { kind: 'plan', planKind };
-}
-
 // The log after a plan write with a known cause: entries of the undone changes go, a new VDOT is
 // added, and the oldest entries go past the cap
 export function fitnessAfter(
@@ -80,20 +47,4 @@ export function fitnessAfter(
   const entry = fitnessEntry(plan, notBefore(today, last), cause);
   if (entry === undefined || (last && sameVdot(last.vdot, entry.vdot))) return kept;
   return [...kept, entry].slice(-MAX_FITNESS_ENTRIES);
-}
-
-// The log after the chain moved from before to after, with the cause read from the two chains
-export function nextFitnessLog(
-  log: readonly FitnessEntry[],
-  before: ChainState | undefined,
-  after: ChainState,
-  today: IsoDate,
-): FitnessEntry[] {
-  return fitnessAfter(
-    log,
-    after.current.plan,
-    causeOf(before, after),
-    today,
-    undoneIds(before, after),
-  );
 }

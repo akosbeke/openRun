@@ -45,7 +45,6 @@ import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
 
-const DELETE_FAILED = "Couldn't delete the run on this device.";
 const TRACK_UNREADABLE = "This run's details couldn't be read.";
 
 const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
@@ -161,20 +160,14 @@ const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
 // linked: a done log points at the run, and stays done once the run is gone
-function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<boolean> }) {
+function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
   const confirm = async () => {
     setOpen(false);
-    setFailed(!(await onDelete()));
+    await onDelete();
   };
   return (
     <div>
-      {failed && (
-        <p role="alert" className="activity-error">
-          {DELETE_FAILED}
-        </p>
-      )}
       <Button kind="quiet" onClick={() => setOpen(true)}>
         Delete run
       </Button>
@@ -216,8 +209,8 @@ export function RunScreen({
   plan?: Plan;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
-  // Reports whether the run was deleted
-  onDelete: () => Promise<boolean>;
+  // Leaves the page; a change storage refuses is shown by the app-wide notice
+  onDelete: () => Promise<void>;
 }) {
   const unit = useUnit();
   const { planned } = run;
@@ -307,9 +300,7 @@ export function RunRoute(props: RunRouteProps) {
   const track = useRunTrack(run);
   const onDelete = async () => {
     setDeleting((d) => d ?? props);
-    const deleted = await props.onDelete();
-    if (!deleted) setDeleting(undefined);
-    return deleted;
+    await props.onDelete();
   };
   if (run === undefined) {
     return (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { changeStyle, styleOn } from '@openrun/engine';
+import { styleOn } from '@openrun/engine';
 import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
@@ -61,7 +61,7 @@ export const StyleSheet: FC<{
   const submit = () => {
     try {
       propose(
-        changeStyle(plan, { from, style }, today, pendingIds),
+        { op: 'changeStyle', args: { change: { from, style } } },
         `Volume and difficulty: from ${formatDate(from, 'short')}`,
       );
       onClose();

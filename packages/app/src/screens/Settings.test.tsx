@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { openPlace } from '../lib/navigation';
 import { fixturePlans, milesPlan, repeatedWeekPlan } from '../test/plans';
+import { proposing } from '../test/propose';
 import { Settings } from './Settings';
 
 type Props = ComponentProps<typeof Settings>;
@@ -221,13 +222,14 @@ describe('Settings', () => {
 
   it('says why a plan with a repeated week keeps its units', () => {
     const plan = repeatedWeekPlan();
-    const props = show({ plan, today: plan.request.startDate, unit: 'mi' });
+    const { propose, proposed } = proposing(plan, plan.request.startDate);
+    show({ plan, today: plan.request.startDate, unit: 'mi', propose });
     fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in km Change' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
     expect(screen.getByRole('alert').textContent).toBe(
       'A repeated week in your plan cannot change its units.',
     );
-    expect(props.propose).not.toHaveBeenCalled();
+    expect(proposed).not.toHaveBeenCalled();
   });
 
   it('links to the source code', () => {

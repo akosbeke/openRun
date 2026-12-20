@@ -1,5 +1,5 @@
 import type { FitnessEntry, Plan } from '@openrun/engine';
-import { nextFitnessLog, newChainState } from '@openrun/training';
+import { fitnessAfter } from '@openrun/training';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY, loadFitnessLog, saveFitnessLog } from './fitnessLog';
@@ -20,7 +20,7 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
 };
 
 const seedOf = (plan: Plan) =>
-  nextFitnessLog([], undefined, newChainState(plan, 'current'), '2026-12-11');
+  fitnessAfter([], plan, { kind: 'plan', planKind: plan.request.kind }, '2026-12-11');
 
 afterEach(() => vi.restoreAllMocks());
 

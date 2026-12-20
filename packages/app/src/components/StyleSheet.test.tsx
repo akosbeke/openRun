@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { Plan, Proposal } from '@openrun/engine';
 import { InvalidRequestError, PlanInvariantError, changeStyle } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import { StyleSheet } from './StyleSheet';
 
@@ -19,7 +20,7 @@ const show = (
   today = TODAY,
   pendingIds: readonly string[] = [],
 ) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, today, pendingIds);
   const onClose = vi.fn();
   render(
     <StyleSheet
@@ -30,7 +31,7 @@ const show = (
       onClose={onClose}
     />,
   );
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const group = (name: string) => within(screen.getByRole('group', { name }));
@@ -57,12 +58,13 @@ describe('StyleSheet', () => {
   });
 
   it('moves to the next Monday when a run logged meanwhile takes the picked one', () => {
-    const props = { today: '2026-12-14', pendingIds: [], propose: vi.fn(), onClose: vi.fn() };
+    // Proposed as the app does, on the newest plan
+    const logged = withRunLoggedFrom(fixturePlans.benchmark, '2026-12-14');
+    const { propose, proposed } = proposing(logged, '2026-12-14');
+    const props = { today: '2026-12-14', pendingIds: [], propose, onClose: vi.fn() };
     const { rerender } = render(<StyleSheet plan={fixturePlans.benchmark} {...props} />);
     fireEvent.click(row('Weekly distance', 'Steady'));
-    rerender(
-      <StyleSheet plan={withRunLoggedFrom(fixturePlans.benchmark, '2026-12-14')} {...props} />,
-    );
+    rerender(<StyleSheet plan={logged} {...props} />);
     fireEvent.click(submit());
     expect(changeStyle).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -70,7 +72,7 @@ describe('StyleSheet', () => {
       '2026-12-14',
       [],
     );
-    expect(props.propose).toHaveBeenCalledOnce();
+    expect(proposed).toHaveBeenCalledOnce();
   });
 
   it('selects the style in effect for the first Monday, with no recommendation tag', () => {

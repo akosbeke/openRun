@@ -7,7 +7,7 @@ import type { RunSession } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { SENT_KEY } from '../watch/sync';
-import { importPass } from './runImport';
+import { importPass } from '../../test/importPass';
 
 const plan = fixturePlans.benchmark;
 const sessions = plan.weeks.flatMap((w) => w.sessions);

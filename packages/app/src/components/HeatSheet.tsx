@@ -1,15 +1,9 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import {
-  HEAT_MAX_C,
-  HEAT_MIN_C,
-  HEAT_PACE_CUTOFF_C,
-  clearHotDay,
-  conditionsOn,
-  hotDay,
-} from '@openrun/engine';
+import { HEAT_MAX_C, HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { formatDate } from '../lib/format';
+import type { PlanChangeBody } from '@openrun/training';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
@@ -44,9 +38,9 @@ export const HeatSheet: FC<{
   const day = session.date === today ? 'today' : `on ${formatDate(session.date, 'short')}`;
   const value = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
 
-  const run = (make: () => ReturnType<typeof hotDay>, label: string) => {
+  const run = (body: PlanChangeBody, label: string) => {
     try {
-      propose(make(), label);
+      propose(body, label);
       onClose();
     } catch (e) {
       setError(
@@ -69,12 +63,12 @@ export const HeatSheet: FC<{
             disabled={Number.isNaN(value)}
             onClick={() =>
               run(
-                () =>
-                  hotDay(
-                    plan,
-                    { date: session.date, celsius: fahrenheit ? toC(value) : value },
-                    today,
-                  ),
+                {
+                  op: 'hotDay',
+                  args: {
+                    day: { date: session.date, celsius: fahrenheit ? toC(value) : value },
+                  },
+                },
                 `Hot ${day}: ${value} ${symbol}`,
               )
             }
@@ -84,7 +78,9 @@ export const HeatSheet: FC<{
           {recorded && (
             <Button
               kind="quiet"
-              onClick={() => run(() => clearHotDay(plan, session.date, today), `Not hot ${day}`)}
+              onClick={() =>
+                run({ op: 'clearHotDay', args: { date: session.date } }, `Not hot ${day}`)
+              }
             >
               Not hot after all
             </Button>

@@ -11,10 +11,11 @@ import type {
   RunSession,
   RunSummary,
   Session,
+  SessionLog,
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, removeActivity, shortenLimits, strengthChecklist } from '@openrun/engine';
+import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
@@ -87,7 +88,7 @@ type ReadOnly = { readOnly?: { back: string } | undefined };
 // notices: the app-wide warnings, shown under the hero
 type Notices = { notices?: ReactNode };
 
-type Update = (plan: Plan) => void;
+type OnLog = (entry: SessionLog) => void;
 
 // indoor holds the ids of the sessions run on a treadmill; pendingTreadmill the treadmill runs
 // the watch recorded that wait for their speeds; runs the stored run records
@@ -219,7 +220,7 @@ const takesResult = (distanceM: number, date: IsoDate, today: IsoDate) =>
 
 function RunPage({
   run,
-  update,
+  onLog,
   indoor,
   setTreadmill,
   pendingTreadmill,
@@ -227,7 +228,7 @@ function RunPage({
   watch,
   onTurnOn,
   ...page
-}: PageProps & Indoor & Watch & { run: RunSession; update: Update }) {
+}: PageProps & Indoor & Watch & { run: RunSession; onLog: OnLog }) {
   const { plan, date, today, propose, readOnly } = page;
   const [open, setOpen] = useState<'log' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
@@ -292,21 +293,18 @@ function RunPage({
         <LogSheet
           plan={plan}
           run={run}
-          today={today}
           {...logStart(
             mode === 'treadmill',
             pending,
             runs.map((r) => r.id),
           )}
-          onSave={update}
+          onLog={onLog}
           onClose={() => setOpen(undefined)}
         />
       )}
       {open === 'result' && (
         <RaceTimeSheet
-          plan={plan}
           today={today}
-          pendingIds={pendingIds}
           propose={propose}
           initial={{ distanceM: TIME_TRIAL_M, date: run.date }}
           source="timeTrial"
@@ -392,9 +390,7 @@ function RacePage({
       )}
       {open && !goalRace && (
         <RaceTimeSheet
-          plan={plan}
           today={today}
-          pendingIds={pendingIds}
           propose={propose}
           initial={{ distanceM: race.distanceM, date: race.date }}
           source="tuneUp"
@@ -435,7 +431,7 @@ function ActivityPage({
             title={remove}
             sub="Runs moved for it stay where they are"
             onClick={() =>
-              propose(removeActivity(plan, session.id, today), remove, () =>
+              propose({ op: 'removeActivity', args: { sessionId: session.id } }, remove, () =>
                 go({ name: 'today' }, session.date, { replace: true }),
               )
             }
@@ -447,12 +443,12 @@ function ActivityPage({
 }
 
 export const Workout: FC<
-  PageProps & Indoor & Activities & Watch & OnRaceResult & { id: string; update: Update }
+  PageProps & Indoor & Activities & Watch & OnRaceResult & { id: string; onLog: OnLog }
 > = ({
   id,
   onRaceResult,
   raceResult,
-  update,
+  onLog,
   indoor,
   setTreadmill,
   pendingTreadmill,
@@ -470,7 +466,7 @@ export const Workout: FC<
         <RunPage
           {...page}
           run={session}
-          update={update}
+          onLog={onLog}
           indoor={indoor}
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}

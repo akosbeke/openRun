@@ -8,6 +8,7 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan, SkipReason } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { sessionsOn } from '../lib/dates';
 import { fixturePlans } from '../test/plans';
 import { SkipSuggestion } from './SkipSuggestion';
@@ -27,12 +28,12 @@ const skipped = (reason: SkipReason, date: IsoDate = THU, today: IsoDate = THU):
 };
 
 const show = (plan: Plan, today: IsoDate = THU) => {
-  const propose = vi.fn();
-  const update = vi.fn();
+  const { propose, proposed } = proposing(plan, today);
+  const onDismiss = vi.fn();
   const view = render(
-    <SkipSuggestion plan={plan} today={today} pendingIds={[]} propose={propose} update={update} />,
+    <SkipSuggestion plan={plan} today={today} propose={propose} onDismiss={onDismiss} />,
   );
-  return { propose, update, ...view };
+  return { propose: proposed, onDismiss, ...view };
 };
 
 describe('SkipSuggestion', () => {
@@ -80,10 +81,9 @@ describe('SkipSuggestion', () => {
 
   it('Not now saves the dismissal', () => {
     const plan = skipped('injured');
-    const { update } = show(plan);
+    const { onDismiss } = show(plan);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(update).toHaveBeenCalledWith(dismissSkipSuggestion(plan, THU));
-    const [dismissed] = update.mock.calls[0] as [Plan];
-    expect(skipSuggestion(dismissed, THU)).toBeUndefined();
+    expect(onDismiss).toHaveBeenCalledWith({ kind: 'skip' });
+    expect(skipSuggestion(dismissSkipSuggestion(plan, THU), THU)).toBeUndefined();
   });
 });

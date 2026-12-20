@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { logFor } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RunSession, Session } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, RunSession, Session, SessionLog } from '@openrun/engine';
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
@@ -65,7 +65,7 @@ export function DayRows({
   pendingTreadmill,
   indoor,
   runIds,
-  saveLog,
+  onLog,
   watch,
   onTurnOn,
 }: {
@@ -75,7 +75,7 @@ export function DayRows({
   pendingTreadmill: readonly PendingTreadmill[];
   indoor: readonly string[];
   runIds: readonly string[];
-  saveLog: (plan: Plan, sessionId: string) => void;
+  onLog: (entry: SessionLog) => void;
   watch: WatchState;
   onTurnOn: () => void;
 }) {
@@ -103,13 +103,12 @@ export function DayRows({
         <LogSheet
           plan={plan}
           run={run}
-          today={ctx.today}
           {...logStart(
             indoor.includes(run.id),
             pendingTreadmill.find((t) => t.sessionId === run.id),
             runIds,
           )}
-          onSave={(next) => saveLog(next, run.id)}
+          onLog={onLog}
           onClose={() => setLogging(false)}
         />
       )}

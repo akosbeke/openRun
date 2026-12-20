@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { Plan, Proposal, Trip } from '@openrun/engine';
 import { PlanInvariantError, goAway } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { AwaySheet } from './AwaySheet';
 
@@ -14,19 +15,18 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 const TODAY = '2026-12-11';
 
 const show = (plan: Plan = fixturePlans.benchmark, initial?: Trip) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
   render(
     <AwaySheet
       plan={plan}
       today={TODAY}
-      pendingIds={[]}
       {...(initial && { initial })}
       propose={propose}
       onClose={onClose}
     />,
   );
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const type = (label: string, value: string) =>

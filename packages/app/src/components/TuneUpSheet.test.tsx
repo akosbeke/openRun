@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Plan, Proposal } from '@openrun/engine';
 import { PlanInvariantError, addActivity, addTuneUp } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { TuneUpSheet } from './TuneUpSheet';
@@ -15,12 +16,10 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 const TODAY = '2026-12-11';
 
 const show = (plan: Plan = fixturePlans.benchmark) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
-  render(
-    <TuneUpSheet plan={plan} today={TODAY} pendingIds={[]} propose={propose} onClose={onClose} />,
-  );
-  return { propose, onClose };
+  render(<TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  return { propose: proposed, onClose };
 };
 
 const type = (label: string, value: string) =>
@@ -104,12 +103,13 @@ describe('TuneUpSheet', () => {
   });
 
   it('says why a day with a run that is done cannot hold a tune-up', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(fixturePlans.benchmark, '2026-12-12', [
+      '2026-12-12-run-1',
+    ]);
     render(
       <TuneUpSheet
         plan={fixturePlans.benchmark}
         today="2026-12-12"
-        pendingIds={['2026-12-12-run-1']}
         propose={propose}
         onClose={vi.fn()}
       />,
@@ -120,7 +120,7 @@ describe('TuneUpSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'You already ran that day. Pick another date.',
     );
-    expect(propose).not.toHaveBeenCalled();
+    expect(proposed).not.toHaveBeenCalled();
   });
 
   it('says why a day with a planned activity cannot hold a tune-up', () => {
@@ -231,12 +231,12 @@ describe('TuneUpSheet', () => {
   });
 
   it('names a typed race and its limits in miles', () => {
+    const { propose } = proposing(fixturePlans.benchmark, TODAY);
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}
         today={TODAY}
-        pendingIds={[]}
-        propose={vi.fn()}
+        propose={propose}
         onClose={vi.fn()}
       />,
     );
@@ -261,12 +261,11 @@ describe('TuneUpSheet', () => {
   });
 
   it('accepts the least distance it names in miles and refuses one under 1 km', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}
         today={TODAY}
-        pendingIds={[]}
         propose={propose}
         onClose={vi.fn()}
       />,
@@ -278,10 +277,10 @@ describe('TuneUpSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Pick a distance of at least 0.7 mi, shorter than your race.',
     );
-    expect(propose).not.toHaveBeenCalled();
+    expect(proposed).not.toHaveBeenCalled();
     type('Other distance in miles', '0.7');
     fireEvent.click(submit());
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(propose).toHaveBeenCalledOnce();
+    expect(proposed).toHaveBeenCalledOnce();
   });
 });

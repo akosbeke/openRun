@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { dismissSkipSuggestion, skipSuggestion } from '@openrun/engine';
+import { skipSuggestion } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { findSession } from '../lib/dates';
 import { SKIP_WORDS, formatDate } from '../lib/format';
-import type { Propose } from '../lib/planStore';
+import type { DismissArgs, Propose } from '../lib/planStore';
 import { sessionName } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import { AwaySheet } from './AwaySheet';
@@ -15,10 +15,9 @@ import { Notice } from './ui/Notice';
 export const SkipSuggestion: FC<{
   plan: Plan;
   today: IsoDate;
-  pendingIds: readonly string[];
   propose: Propose;
-  update: (plan: Plan) => void;
-}> = ({ plan, today, pendingIds, propose, update }) => {
+  onDismiss: (args: DismissArgs) => void;
+}> = ({ plan, today, propose, onDismiss }) => {
   const unit = useUnit();
   const [open, setOpen] = useState(false);
   const suggestion = skipSuggestion(plan, today);
@@ -40,7 +39,7 @@ export const SkipSuggestion: FC<{
         }
       >
         <Button onClick={() => setOpen(true)}>{away ? 'Take days off' : 'Ease off'}</Button>
-        <Button kind="quiet" onClick={() => update(dismissSkipSuggestion(plan, today))}>
+        <Button kind="quiet" onClick={() => onDismiss({ kind: 'skip' })}>
           Not now
         </Button>
       </Notice>
@@ -48,21 +47,13 @@ export const SkipSuggestion: FC<{
         <AwaySheet
           plan={plan}
           today={today}
-          pendingIds={pendingIds}
           initial={suggestion.trip}
           propose={propose}
           onClose={close}
         />
       )}
       {open && suggestion.kind === 'easing' && (
-        <EaseSheet
-          plan={plan}
-          today={today}
-          pendingIds={pendingIds}
-          initial={suggestion.window}
-          propose={propose}
-          onClose={close}
-        />
+        <EaseSheet today={today} initial={suggestion.window} propose={propose} onClose={close} />
       )}
     </>
   );

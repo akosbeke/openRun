@@ -92,13 +92,15 @@ export type OperationBody =
   | { op: 'deleteActivities'; args: { ids: readonly string[] } }
   | { op: 'importRuns'; args: ImportInput };
 
-// Plain JSON: a host stores it and replays it later, getting the same document
-export type Operation = OperationBody & {
+type Made = {
   readonly today: IsoDate;
   readonly at: string; // ISO instant
   readonly waiting: readonly string[]; // treadmill session ids waiting for their speeds
   readonly engineVersion: string;
 };
+
+// Plain JSON: a host stores it and replays it later, getting the same document
+export type Operation = OperationBody & Made;
 
 export class NoPlanError extends Error {
   override readonly name = 'NoPlanError';
@@ -107,11 +109,11 @@ export class NoPlanError extends Error {
   }
 }
 
-export const makeOperation = (
-  body: OperationBody,
+export const makeOperation = <B extends OperationBody>(
+  body: B,
   now: { today: IsoDate; at: string },
   waiting: readonly string[],
-): Operation => ({
+): B & Made => ({
   ...body,
   today: now.today,
   at: now.at,

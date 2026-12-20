@@ -32,9 +32,8 @@ const open = (
     <LogSheet
       plan={benchmark}
       run={run(id)}
-      today={today}
       initialWhere={initialWhere}
-      onSave={onSave}
+      onLog={(entry) => onSave(logSession(benchmark, entry, today))}
       onClose={onClose}
     />,
   );
@@ -226,9 +225,8 @@ describe('LogSheet', () => {
       <LogSheet
         plan={plan}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="outdoors"
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(plan, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -263,9 +261,8 @@ describe('LogSheet', () => {
         <LogSheet
           plan={seeded}
           run={run(CRUISE)}
-          today={TODAY}
           initialWhere="outdoors"
-          onSave={onSave}
+          onLog={(entry) => onSave(logSession(seeded, entry, TODAY))}
           onClose={vi.fn()}
         />,
       );
@@ -337,9 +334,8 @@ describe('LogSheet', () => {
       <LogSheet
         plan={typed}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="treadmill"
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(typed, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -362,10 +358,9 @@ describe('LogSheet', () => {
       <LogSheet
         plan={benchmark}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="treadmill"
         initialEffort={7}
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(benchmark, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -385,11 +380,10 @@ describe('LogSheet', () => {
       <LogSheet
         plan={benchmark}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="treadmill"
         initialEffort={7}
         runId="w1"
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(benchmark, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -409,9 +403,8 @@ describe('LogSheet', () => {
       <LogSheet
         plan={linked}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="outdoors"
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(linked, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -428,10 +421,9 @@ describe('LogSheet', () => {
       <LogSheet
         plan={benchmark}
         run={run(CRUISE)}
-        today={TODAY}
         initialWhere="treadmill"
         runId="w1"
-        onSave={onSave}
+        onLog={(entry) => onSave(logSession(benchmark, entry, TODAY))}
         onClose={vi.fn()}
       />,
     );
@@ -458,13 +450,13 @@ describe('LogSheet', () => {
 
     const openIn = (unit: DistanceUnit, entry?: SessionLog) => {
       const onSave = vi.fn<(plan: Plan) => void>();
+      const plan = entry ? logSession(benchmark, entry, TODAY) : benchmark;
       (unit === 'mi' ? renderInMiles : render)(
         <LogSheet
-          plan={entry ? logSession(benchmark, entry, TODAY) : benchmark}
+          plan={plan}
           run={run(CRUISE)}
-          today={TODAY}
           initialWhere="treadmill"
-          onSave={onSave}
+          onLog={(logged) => onSave(logSession(plan, logged, TODAY))}
           onClose={vi.fn()}
         />,
       );

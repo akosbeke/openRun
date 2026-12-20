@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { InvalidRequestError, metresPer, shortenLimits, shortenSession } from '@openrun/engine';
+import { InvalidRequestError, metresPer, shortenLimits } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
 import { distanceNumber, formatDistance, formatDuration } from '../lib/format';
 import type { Propose } from '../lib/planStore';
@@ -57,7 +57,7 @@ export const ShortenSheet: FC<{
       : [{ seconds: Math.round(value * 60) }, formatDuration(value * 60)];
     try {
       propose(
-        shortenSession(plan, session.id, target, today),
+        { op: 'shortenSession', args: { sessionId: session.id, target } },
         `Shorten ${session.name} to ${length}`,
       );
       onClose();

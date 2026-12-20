@@ -4,18 +4,10 @@ import {
   InvalidRequestError,
   countsForPaceCheck,
   logFor,
-  logSession,
   pacedReps,
   stepSpeed,
 } from '@openrun/engine';
-import type {
-  DistanceUnit,
-  IsoDate,
-  Plan,
-  RunSession,
-  SessionLog,
-  SkipReason,
-} from '@openrun/engine';
+import type { DistanceUnit, Plan, RunSession, SessionLog, SkipReason } from '@openrun/engine';
 import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { invalidMessage } from '../lib/setup/errors';
@@ -91,11 +83,11 @@ export const LogSheet: FC<
   LogStart & {
     plan: Plan;
     run: RunSession;
-    today: IsoDate;
-    onSave: (plan: Plan) => void;
+    // Throws the engine's refusal of the entry
+    onLog: (entry: SessionLog) => void;
     onClose: () => void;
   }
-> = ({ plan, run, today, initialWhere, initialEffort, runId, onSave, onClose }) => {
+> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onClose }) => {
   const unit = useUnit();
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
@@ -141,7 +133,7 @@ export const LogSheet: FC<
             ...(linkedRunId !== undefined && { runId: linkedRunId }),
           };
     try {
-      onSave(logSession(plan, entry, today));
+      onLog(entry);
       onClose();
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;

@@ -3,6 +3,7 @@ import { generatePlan } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
+import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { GoalTimeSheet } from './GoalTimeSheet';
 
@@ -12,11 +13,13 @@ const withGoal = (): Plan => {
   return generatePlan({ ...request, race: { ...request.race, goalTimeS: 3000 } });
 };
 
+const TODAY = '2026-12-11';
+
 const show = (plan: Plan = fixturePlans.benchmark) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
   render(<GoalTimeSheet plan={plan} propose={propose} onClose={onClose} />);
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const type = (value: string) =>
@@ -71,8 +74,9 @@ describe('GoalTimeSheet', () => {
   });
 
   it('gives the pace range per mile in miles', () => {
+    const { propose } = proposing(fixturePlans.benchmark, TODAY);
     renderInMiles(
-      <GoalTimeSheet plan={fixturePlans.benchmark} propose={vi.fn()} onClose={vi.fn()} />,
+      <GoalTimeSheet plan={fixturePlans.benchmark} propose={propose} onClose={vi.fn()} />,
     );
     type('10:00');
     fireEvent.click(submit());
@@ -83,7 +87,7 @@ describe('GoalTimeSheet', () => {
   });
 
   it('accepts the fastest mile pace it names and refuses one second a mile faster', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
     renderInMiles(
       <GoalTimeSheet plan={fixturePlans.benchmark} propose={propose} onClose={vi.fn()} />,
     );
@@ -91,11 +95,11 @@ describe('GoalTimeSheet', () => {
     type('24:58');
     fireEvent.click(submit());
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(propose).not.toHaveBeenCalled();
+    expect(proposed).not.toHaveBeenCalled();
     // 10K at 4:02 per mile
     type('25:04');
     fireEvent.click(submit());
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(propose).toHaveBeenCalledOnce();
+    expect(proposed).toHaveBeenCalledOnce();
   });
 });

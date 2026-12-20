@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan, logSession, moveSession } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, withTuneUp } from '../test/plans';
@@ -21,7 +22,7 @@ const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?
   if (session?.kind !== 'run' && session?.kind !== 'strength') {
     throw new Error(`expected a run or strength session ${id}`);
   }
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, today);
   const onMoved = vi.fn();
   const onClose = vi.fn();
   render(
@@ -35,7 +36,7 @@ const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?
       onClose={onClose}
     />,
   );
-  return { propose, onMoved, onClose };
+  return { propose: proposed, onMoved, onClose };
 };
 
 const days = () =>

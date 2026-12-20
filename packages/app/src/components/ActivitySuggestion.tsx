@@ -1,13 +1,8 @@
 import type { FC } from 'react';
-import {
-  activitySuggestion,
-  dismissActivitySuggestion,
-  easeForActivity,
-  shortenForActivity,
-} from '@openrun/engine';
+import { activitySuggestion } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
 import { activityNoun, formatHoursMinutes } from '../lib/format';
-import type { Propose } from '../lib/planStore';
+import type { DismissArgs, Propose } from '../lib/planStore';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -26,8 +21,8 @@ export const ActivitySuggestion: FC<{
   today: IsoDate;
   pendingIds: readonly string[];
   propose: Propose;
-  update: (plan: Plan) => void;
-}> = ({ plan, activities, hr, today, pendingIds, propose, update }) => {
+  onDismiss: (args: DismissArgs) => void;
+}> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
@@ -47,7 +42,10 @@ export const ActivitySuggestion: FC<{
       {suggestion.canShorten && (
         <Button
           onClick={() =>
-            propose(shortenForActivity(plan, suggestion, today), `Shorten after your ${name}`)
+            propose(
+              { op: 'shortenForActivity', args: { suggestion } },
+              `Shorten after your ${name}`,
+            )
           }
         >
           Shorten it
@@ -56,7 +54,7 @@ export const ActivitySuggestion: FC<{
       {suggestion.canEase && (
         <Button
           onClick={() =>
-            propose(easeForActivity(plan, suggestion, today), `Ease after your ${name}`)
+            propose({ op: 'easeForActivity', args: { suggestion } }, `Ease after your ${name}`)
           }
         >
           Make it easy
@@ -64,7 +62,7 @@ export const ActivitySuggestion: FC<{
       )}
       <Button
         kind="quiet"
-        onClick={() => update(dismissActivitySuggestion(plan, suggestion.sessionId))}
+        onClick={() => onDismiss({ kind: 'activity', sessionId: suggestion.sessionId })}
       >
         Not now
       </Button>
