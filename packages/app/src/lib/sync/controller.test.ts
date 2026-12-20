@@ -749,6 +749,29 @@ describe('sync controller', () => {
     expect(ctx.sync.status()).toEqual({ kind: 'stopped' });
   });
 
+  it('a change made after an error is saved in the queue, and Try again sends it', async () => {
+    const e2 = goalTime('e2', 3100);
+    const send = vi
+      .fn<Client['send']>()
+      .mockResolvedValueOnce({ status: 'refused', error: { name: 'NoPlanError' } })
+      .mockResolvedValueOnce(applied(4, after(doc, e2)));
+    const ctx = setup(empty, { send });
+    ctx.store.failing = true;
+    ctx.change(goalTime('e1', 3000));
+    await vi.waitFor(() => expect(ctx.sync.status()).toEqual({ kind: 'stopped' }));
+
+    ctx.change(e2);
+    expect(stored(ctx.storage)?.queue.map((e) => e.operation)).toEqual([e2]);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    ctx.store.failing = false;
+    await ctx.sync.syncNow();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[0].operation).toEqual(e2);
+    expect(stored(ctx.storage)?.queue).toEqual([]);
+    expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+  });
+
   it('an error in a run started by a change stops syncing until Try again, and is reported', async () => {
     const operations = vi.fn<Client['operations']>(() => page([]));
     const ctx = setup(empty, {

@@ -13,9 +13,10 @@ import { applyOperation, fingerprint, makeOperation, proposalOf } from '@openrun
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldOn } from '../../components/RecheckCard';
-import { chainOf } from '../export/collect';
+import { chainOf, collectExport } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
+import { jsonChunks } from '../export/json';
 import type { PlanStorage } from '../planStore';
 import { readRestoreFile } from '../restore/read';
 import type { RestoreFile } from '../restore/read';
@@ -31,8 +32,18 @@ import { createSync } from './controller';
 import type { Sync, SyncDeps } from './controller';
 import { documentKeys } from './documentKeys';
 import { replaceAll } from './replaceAll';
+import { exportServerTraining } from './serverExport';
 import { SYNC_KEY, loadSyncState } from './state';
 import type { SyncState } from './types';
+
+const savedFiles = vi.hoisted(() => [] as string[]);
+vi.mock('../export/saveFile', () => ({
+  async saveFile(_file: unknown, chunks: AsyncIterable<string>) {
+    let text = '';
+    for await (const chunk of chunks) text += chunk;
+    savedFiles.push(text);
+  },
+}));
 
 const NOW = new Date('2026-12-16T09:30:00.000Z');
 const today = '2026-12-16' as IsoDate;
@@ -87,6 +98,8 @@ type Phone = {
   tracks: TrackStore;
   key: string | undefined;
   offline: boolean;
+  // Answers to sent changes the server handled that are lost on the way back
+  lose: number;
   store: TrainingStore;
   sync: Sync | undefined;
   restarts: number;
@@ -106,12 +119,23 @@ afterEach(async () => {
   await server.close();
 });
 
-const clientOf = (phone: Pick<Phone, 'offline'>, key: () => string | undefined) =>
+const clientOf = (
+  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose'>>,
+  key: () => string | undefined,
+) =>
   createClient({
     address: server.url,
     key: async () => key(),
-    fetch: (input, init) =>
-      phone.offline ? Promise.reject(new TypeError('offline')) : fetch(input, init),
+    async fetch(input, init) {
+      if (phone.offline) throw new TypeError('offline');
+      const response = await fetch(input, init);
+      const sent = init?.method === 'POST' && String(input).endsWith('/api/operations');
+      if (sent && phone.lose !== undefined && phone.lose > 0) {
+        phone.lose--;
+        throw new TypeError('lost');
+      }
+      return response;
+    },
   });
 
 // The browser's storage holds the training and, as on the web, the tracks
@@ -134,6 +158,7 @@ async function newPhone(
     tracks: webTrackStore({ ...storage, keys: () => [...entries.keys()] }),
     key: undefined,
     offline: false,
+    lose: 0,
     sync: undefined,
     restarts: 0,
     errors: [],
@@ -292,6 +317,12 @@ async function expectSame(phone: Phone, key = phone.key): Promise<TrainingDocume
   return doc;
 }
 
+async function joined(chunks: AsyncIterable<string>): Promise<string> {
+  let text = '';
+  for await (const chunk of chunks) text += chunk;
+  return text;
+}
+
 const withRuns = (doc: TrainingDocument) => doc.runs.filter((r) => r.hasTrack).length;
 
 describe('sync against the real server', () => {
@@ -388,6 +419,31 @@ describe('sync against the real server', () => {
     expect(doc.runs.some((r) => r.id === 'run-offline')).toBe(true);
   });
 
+  it('a change whose answer was lost is applied once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const phone = await phoneWith(example, exampleTracks);
+    const { version } = await serverDoc(phone.key);
+    phone.lose = 1;
+
+    // The change sends itself; with the answer lost the phone reads offline
+    await change(phone, recordRun('run-lost'));
+    await vi.waitFor(() =>
+      expect(phone.sync.status()).toEqual({ kind: 'waiting', count: 1, offline: true }),
+    );
+    expect(phone.lose).toBe(0);
+
+    await phone.sync.syncNow();
+
+    expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
+    expect((await serverDoc(phone.key)).version).toBe(version + 1);
+    expect(phone.sync.waiting()).toBe(0);
+    expect((JSON.parse(phone.storage.getItem(SYNC_KEY) ?? '') as SyncState).queue).toEqual([]);
+    const doc = await expectSame(phone);
+    expect(doc.runs.filter((r) => r.id === 'run-lost')).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith('The server could not be reached', 'TypeError');
+    warn.mockRestore();
+  });
+
   it("another device's change arrives in catch-up", async () => {
     const phone = await phoneWith(example, exampleTracks);
     const other = await phoneWith(undefined);
@@ -453,6 +509,25 @@ describe('sync against the real server', () => {
     });
   });
 
+  it('a re-check applied after the server moved on comes back for re-check again', async () => {
+    const { phone, other } = await behind();
+    await change(phone, goalTime(1400));
+    await phone.sync.syncNow();
+    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+
+    await change(other, goalTime(1300));
+    await other.sync.syncNow();
+    const { version } = await serverDoc(phone.key);
+
+    await phone.sync.applyRecheck();
+
+    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect((await serverDoc(phone.key)).version).toBe(version);
+    const found = phone.sync.recheck();
+    expect(fingerprint(found?.before ?? example)).toBe(fingerprint(other.store.doc()));
+    expect(phone.errors).toEqual([]);
+  });
+
   it('a dropped re-check lets the rest through', async () => {
     const { phone, other } = await behind();
 
@@ -483,5 +558,34 @@ describe('sync against the real server', () => {
     expect(phone.storage.getItem(SYNC_KEY)).toBeNull();
     const key = await connectDevice(server, { ...RUNNER, deviceName: 'Laptop' });
     await expectSame(phone, key);
+  });
+  it('the device key stays out of storage and out of both exports', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    await change(phone, recordRun('run-key'));
+    await phone.sync.syncNow();
+    const key = phone.key;
+    if (key === undefined) throw new Error('The phone has no key');
+
+    for (const [name, value] of phone.entries) {
+      expect(value.includes(key), name).toBe(false);
+    }
+    const snapshot = collectExport({ ...phone.storage, loaded: () => true }, today);
+    const phoneExport = await joined(
+      jsonChunks({
+        snapshot,
+        tracks: phone.tracks,
+        onMissing: () => undefined,
+        now: NOW,
+        appVersion: '0.1.0',
+      }),
+    );
+    expect(phoneExport).toContain('run-key');
+    expect(phoneExport.includes(key)).toBe(false);
+    const { doc } = await serverDoc(key);
+    savedFiles.length = 0;
+    await exportServerTraining(doc, new Map([['run-key', track]]), NOW);
+    expect(savedFiles).toHaveLength(1);
+    expect(savedFiles[0]).toContain('run-key');
+    expect(savedFiles[0]?.includes(key)).toBe(false);
   });
 });
