@@ -56,10 +56,10 @@ function compareVersions(a: string, b: string): number | undefined {
 
 type ApiHandler = (req: Request, accountId: number, device: Device) => Reply | Promise<Reply>;
 
-/** A route for a device: its key gives the account, and its app must be new enough. */
 const unauthorized = (): Reply =>
   json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
 
+/** A route for a device: its key gives the account, and its app must be new enough. */
 function api(deps: AppDeps, handler: ApiHandler): Handler {
   return (req) => {
     const found = requireDevice(deps, req);
