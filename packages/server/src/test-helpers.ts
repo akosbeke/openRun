@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -179,4 +180,91 @@ export function gatedDerive() {
     },
     derive: () => new Promise<Buffer>((resolve) => waiting.push(() => resolve(Buffer.alloc(32)))),
   };
+}
+
+export const CLIENT = { client_id: 'openrun-app', redirect_uri: 'openrun://connected' };
+
+/** A PKCE verifier and its S256 challenge. */
+export function pkcePair(): { verifier: string; challenge: string } {
+  const verifier = randomBytes(32).toString('base64url');
+  return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
+}
+
+/** The `/authorize` address a client opens, with any field replaced or left out (`null`). */
+export function authorizePath(
+  challenge: string,
+  fields: Record<string, string | null> = {},
+): string {
+  const query = new URLSearchParams();
+  const all: Record<string, string | null> = {
+    ...CLIENT,
+    state: 'state-1',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    device_name: 'iPhone',
+    ...fields,
+  };
+  for (const [key, value] of Object.entries(all)) if (value !== null) query.set(key, value);
+  return `/authorize?${query.toString()}`;
+}
+
+/** Opens `/authorize` and presses Connect; returns the redirect address. */
+export async function pressConnect(browser: Browser, path: string): Promise<URL> {
+  const page = await browser.get(path);
+  if (page.status !== 200) throw new Error(`Authorize answered ${page.status}`);
+  const fields: Record<string, string> = {};
+  for (const [, name, value] of browser.lastPage.matchAll(
+    /<input type="hidden" name="([^"]+)" value="([^"]*)"/g,
+  )) {
+    if (name && name !== 'token') fields[name] = unescapeHtml(value ?? '');
+  }
+  const res = await browser.post('/authorize', fields);
+  const location = res.headers.get('location');
+  if (res.status !== 303 || !location) throw new Error(`Connect answered ${res.status}`);
+  return new URL(location);
+}
+
+function unescapeHtml(text: string): string {
+  return text
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
+export function postToken(server: TestServer, fields: Record<string, string>): Promise<Response> {
+  return fetch(`${server.url}/api/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  });
+}
+
+export function tokenFields(code: string, verifier: string): Record<string, string> {
+  return { grant_type: 'authorization_code', code, code_verifier: verifier, ...CLIENT };
+}
+
+/** Signs in on the server's pages, connects a device and returns its key. */
+export async function connectDevice(
+  server: TestServer,
+  opts: { name: string; password: string; deviceName: string },
+): Promise<string> {
+  const browser = new Browser(server);
+  const signIn = await browser.post('/signin', { name: opts.name, password: opts.password });
+  if (signIn.status !== 303) throw new Error(`Sign-in answered ${signIn.status}`);
+  const { verifier, challenge } = pkcePair();
+  const back = await pressConnect(
+    browser,
+    authorizePath(challenge, { device_name: opts.deviceName }),
+  );
+  const code = back.searchParams.get('code') ?? '';
+  const res = await postToken(server, tokenFields(code, verifier));
+  const answer = (await res.json()) as { access_token?: string };
+  if (res.status !== 200 || !answer.access_token) throw new Error(`Token answered ${res.status}`);
+  return answer.access_token;
+}
+
+export function apiGet(server: TestServer, path: string, key?: string): Promise<Response> {
+  return fetch(server.url + path, key ? { headers: { Authorization: `Bearer ${key}` } } : {});
 }

@@ -1,0 +1,172 @@
+import { createHash } from 'node:crypto';
+import { cleanName } from './accounts.js';
+import type { Database } from './db.js';
+import { createDevice } from './devices.js';
+import { json, type Reply, type Request, type Router } from './http.js';
+import type { PageDeps } from './pages/common.js';
+import { ipKey } from './pages/common.js';
+import { hashSecret, newSecret, sameSecret } from './secrets.js';
+
+/** The only client in 3b and its only redirect address. */
+export const CLIENT_ID = 'openrun-app';
+export const CLIENT_NAME = 'openRun app';
+export const REDIRECT_URI = 'openrun://connected';
+
+const CODE_SECONDS = 60;
+const MAX_STATE_LENGTH = 512;
+const MAX_DEVICE_NAME_LENGTH = 64;
+const SECRET = /^[A-Za-z0-9_-]{43}$/;
+// base64url of a SHA-256 hash, no padding.
+const CHALLENGE = SECRET;
+// RFC 7636 section 4.1.
+const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
+// OAuth's VSCHAR: printable ASCII and space.
+const STATE = new RegExp(`^[\\x20-\\x7e]{1,${MAX_STATE_LENGTH}}$`);
+
+export interface AuthorizeRequest {
+  state: string;
+  codeChallenge: string;
+  deviceName: string;
+}
+
+/** The single value of a field, or undefined when it is missing or given more than once. */
+function single(fields: URLSearchParams, name: string): string | undefined {
+  const values = fields.getAll(name);
+  return values.length === 1 ? values[0] : undefined;
+}
+
+function cleanDeviceName(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const name = cleanName(raw);
+  const length = [...name].length;
+  // eslint-disable-next-line no-control-regex
+  if (!length || length > MAX_DEVICE_NAME_LENGTH || /[\u0000-\u001f\u007f-\u009f]/.test(name)) {
+    return undefined;
+  }
+  return name;
+}
+
+/** The authorise fields (from the query or the Connect form), if every one is valid. */
+export function parseAuthorize(fields: URLSearchParams): AuthorizeRequest | undefined {
+  if (single(fields, 'client_id') !== CLIENT_ID) return undefined;
+  if (single(fields, 'redirect_uri') !== REDIRECT_URI) return undefined;
+  if (single(fields, 'code_challenge_method') !== 'S256') return undefined;
+  if (fields.has('response_type') && single(fields, 'response_type') !== 'code') return undefined;
+  const state = single(fields, 'state');
+  const codeChallenge = single(fields, 'code_challenge');
+  const deviceName = cleanDeviceName(single(fields, 'device_name'));
+  if (!state || !STATE.test(state)) return undefined;
+  if (!codeChallenge || !CHALLENGE.test(codeChallenge)) return undefined;
+  if (!deviceName) return undefined;
+  return { state, codeChallenge, deviceName };
+}
+
+/** A new authorisation code for the account; returns the app's address carrying it. */
+export function issueCode(
+  db: Database,
+  accountId: number,
+  request: AuthorizeRequest,
+  now: Date,
+): string {
+  const code = newSecret();
+  db.prepare(
+    `INSERT INTO auth_codes (code_hash, account_id, client_id, redirect_uri, code_challenge,
+       device_name, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    hashSecret(code),
+    accountId,
+    CLIENT_ID,
+    REDIRECT_URI,
+    request.codeChallenge,
+    request.deviceName,
+    now.toISOString(),
+    new Date(now.getTime() + CODE_SECONDS * 1000).toISOString(),
+  );
+  return `${REDIRECT_URI}?${new URLSearchParams({ code, state: request.state }).toString()}`;
+}
+
+interface CodeRow {
+  account_id: number;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  device_name: string;
+}
+
+interface Grant {
+  code: string;
+  verifier: string;
+  clientId: string;
+  redirectUri: string;
+}
+
+/**
+ * Trades a code for a new device key. A code works once: any try with a live code uses it up,
+ * right or wrong, so a wrong verifier can't be retried.
+ */
+function redeemCode(db: Database, grant: Grant, now: Date): string | undefined {
+  if (!SECRET.test(grant.code) || !VERIFIER.test(grant.verifier)) return undefined;
+  return db.transaction(() => {
+    const hash = hashSecret(grant.code);
+    const row = db
+      .prepare(
+        `SELECT c.account_id, c.client_id, c.redirect_uri, c.code_challenge, c.device_name
+         FROM auth_codes c JOIN accounts a ON a.id = c.account_id
+         WHERE c.code_hash = ? AND c.used_at IS NULL AND c.expires_at > ? AND a.disabled = 0`,
+      )
+      .get(hash, now.toISOString()) as CodeRow | undefined;
+    if (!row) return undefined;
+    db.prepare('UPDATE auth_codes SET used_at = ? WHERE code_hash = ?').run(
+      now.toISOString(),
+      hash,
+    );
+    const challenge = createHash('sha256').update(grant.verifier, 'ascii').digest('base64url');
+    const right =
+      sameSecret(challenge, row.code_challenge) &&
+      grant.clientId === row.client_id &&
+      grant.redirectUri === row.redirect_uri;
+    if (!right) return undefined;
+    return createDevice(db, {
+      accountId: row.account_id,
+      name: row.device_name,
+      client: row.client_id,
+      now,
+    });
+  });
+}
+
+const tokenError = (error: string, status = 400): Reply => json(status, { error });
+
+export function registerToken(router: Router, deps: PageDeps): void {
+  const limiter = deps.limits.token;
+
+  router.post('/api/token', async (req: Request) => {
+    const fields = await req.form();
+    // Everything after reading the body runs without waiting, so parallel tries can't pass the limit.
+    const keys = [ipKey(deps, req)];
+    const now = deps.clock();
+    if (!limiter.check(keys, now)) return tokenError('too_many_requests', 429);
+    const grantType = single(fields, 'grant_type');
+    const code = single(fields, 'code');
+    const verifier = single(fields, 'code_verifier');
+    const clientId = single(fields, 'client_id');
+    const redirectUri = single(fields, 'redirect_uri');
+    if (grantType === undefined) return tokenError('invalid_request');
+    if (grantType !== 'authorization_code') return tokenError('unsupported_grant_type');
+    if (
+      code === undefined ||
+      verifier === undefined ||
+      clientId === undefined ||
+      redirectUri === undefined
+    ) {
+      return tokenError('invalid_request');
+    }
+    const key = redeemCode(deps.db, { code, verifier, clientId, redirectUri }, now);
+    if (!key) {
+      limiter.fail(keys, now);
+      return tokenError('invalid_grant');
+    }
+    return json(200, { access_token: key, token_type: 'Bearer' }, { 'Cache-Control': 'no-store' });
+  });
+}

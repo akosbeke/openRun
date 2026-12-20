@@ -10,6 +10,7 @@ export interface Limits {
   signIn: RateLimiter;
   setup: RateLimiter;
   invite: RateLimiter;
+  token: RateLimiter;
 }
 
 export interface PageDeps extends AppDeps {
@@ -18,7 +19,12 @@ export interface PageDeps extends AppDeps {
 }
 
 export function newLimits(): Limits {
-  return { signIn: new RateLimiter(), setup: new RateLimiter(), invite: new RateLimiter() };
+  return {
+    signIn: new RateLimiter(),
+    setup: new RateLimiter(),
+    invite: new RateLimiter(),
+    token: new RateLimiter(),
+  };
 }
 
 /** A finished answer thrown from a check inside a page handler. */
