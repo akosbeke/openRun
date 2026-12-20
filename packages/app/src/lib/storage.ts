@@ -127,6 +127,9 @@ function webKeys(): readonly string[] {
   }
 }
 
+// The keys of the stored values; tracks are not among them on iOS
+export const storedKeys = (): readonly string[] => fileStorage?.keys() ?? webKeys();
+
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 function unheldTrackStore(): TrackStore {
   if (wipeFailed) return closedTrackStore;

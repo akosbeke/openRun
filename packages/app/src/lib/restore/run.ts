@@ -25,7 +25,7 @@ function logFailure(text: string, e: unknown): void {
 }
 
 // earlier: the text each track had before the restore, undefined when there was none
-async function putTracksBack(
+export async function putTracksBack(
   { tracks }: StorageHold,
   earlier: ReadonlyMap<string, string | undefined>,
 ): Promise<void> {

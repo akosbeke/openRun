@@ -12,6 +12,7 @@ export interface FileStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): boolean;
   removeItem(key: string): boolean;
+  keys(): string[];
   onWriteError(listener: (e: unknown) => void): () => void;
   // Resolves once every queued write has settled; rejects while a key's latest write failed
   // or while storage is read-only. With keys, only those keys count.
@@ -89,6 +90,7 @@ export async function createFileStorage(
 
   return {
     getItem: (key) => items.get(key) ?? null,
+    keys: () => [...items.keys()],
     setItem(key, value) {
       if (readOnly) return false;
       items.set(key, value);

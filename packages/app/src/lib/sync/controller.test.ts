@@ -589,6 +589,31 @@ describe('sync controller', () => {
     expect(ctx.sync.status()).toMatchObject({ kind: 'waiting', count: 1 });
   });
 
+  it('a failed replacement keeps the confirmed document the phone still holds', async () => {
+    const g1 = goalTime('e1', 3000);
+    const later2 = goalTime('e2', 3100);
+    const serverDoc = after(doc, g1, goalTime('o1', 2900));
+    const ctx = setup(withQueue(g1), {
+      send: vi.fn<Client['send']>().mockResolvedValueOnce(applied(4, serverDoc)),
+      document: () => Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc }),
+    });
+    ctx.replaceAll.mockImplementation(async () => {
+      ctx.change(later2);
+      await Promise.resolve();
+      throw new Error('disk full');
+    });
+
+    await expect(ctx.sync.syncNow()).rejects.toThrow('disk full');
+
+    // g1 was applied before the download
+    expect(stored(ctx.storage)?.confirmed.version).toBe(4);
+    expect(fingerprint(stored(ctx.storage)?.confirmed.doc ?? serverDoc)).toBe(
+      fingerprint(after(doc, g1)),
+    );
+    expect(stored(ctx.storage)?.queue.map((e) => e.operation)).toEqual([later2]);
+    expect(ctx.sync.status()).toEqual({ kind: 'broken' });
+  });
+
   it('an error in a run started by a change ends in broken and is reported', async () => {
     const operations = vi.fn<Client['operations']>(() => page([]));
     const ctx = setup(empty, {

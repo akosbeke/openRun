@@ -1,0 +1,155 @@
+import type { IsoDate, TrackPoint } from '@openrun/engine';
+import type { TrainingDocument } from '@openrun/training';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chainOf } from '../export/collect';
+import type { ExportTraining } from '../export/collect';
+import exampleJson from '../export/example-export.json';
+import { readRestoreFile } from '../restore/read';
+import type { RestoreFile } from '../restore/read';
+import type { KeyChanges } from '../restore/merge';
+import { documentKeys } from './documentKeys';
+import { SYNC_KEY } from './state';
+import type { SyncState } from './types';
+
+const today = '2026-12-16' as IsoDate;
+const PLAN = 'openrun.plan';
+const UNIT = 'openrun.unit';
+const THEME = 'openrun.theme';
+const ARCHIVE = 'openrun.archive';
+const trackKey = (id: string) => `openrun.track.${id}`;
+
+const { snapshot } = readRestoreFile(JSON.stringify(exampleJson), today) as RestoreFile;
+const doc: TrainingDocument = {
+  chain: chainOf(snapshot.training as ExportTraining),
+  pastPlans: snapshot.pastPlans,
+  fitness: snapshot.fitness,
+  runs: snapshot.runs,
+  activities: snapshot.activities,
+  unit: 'mi',
+  hr: snapshot.settings.heartRate,
+};
+const runId = doc.runs[0]?.id ?? '';
+const track = [{ t: 0, lat: 52.5, lon: 13.4 }] as unknown as TrackPoint[];
+
+const syncState = (version: number): SyncState => ({
+  connection: { address: 'https://run.example.com', account: 'a', generation: 'gen-1' },
+  confirmed: { version, doc },
+  queue: [],
+});
+
+const stored = () => ({ ...localStorage }) as Record<string, string>;
+
+function seed(): void {
+  for (const [key, value] of documentKeys(doc)) localStorage.setItem(key, value);
+  localStorage.setItem(THEME, 'dark');
+  localStorage.setItem(trackKey(runId), 'old track');
+  localStorage.setItem(trackKey('gone'), 'gone track');
+}
+
+// A hold outlives a replacement that worked, so each test is a fresh launch
+async function launch() {
+  vi.resetModules();
+  const storage = await import('../storage');
+  const { replaceAll } = await import('./replaceAll');
+  const restart = vi.fn();
+  return { storage, replaceAll, restart };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  seed();
+});
+
+describe('replaceAll', () => {
+  it('a document without a plan removes the stored plan', async () => {
+    const { replaceAll, restart } = await launch();
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { chain, unit, ...noPlan } = doc;
+
+    await replaceAll(noPlan, new Map(), () => syncState(4), { restart });
+
+    expect(localStorage.getItem(PLAN)).toBeNull();
+    expect(localStorage.getItem(UNIT)).toBeNull();
+    expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaceAll removes past plans the server doesn't have", async () => {
+    const { replaceAll, restart } = await launch();
+    const [kept, ...gone] = doc.pastPlans;
+    if (kept === undefined || gone.length === 0) throw new Error('the example has past plans');
+
+    await replaceAll({ ...doc, pastPlans: [kept] }, new Map(), () => syncState(4), { restart });
+
+    expect(JSON.parse(localStorage.getItem(ARCHIVE) ?? '')).toEqual([kept.id]);
+    expect(localStorage.getItem(`${ARCHIVE}.${kept.id}`)).not.toBeNull();
+    for (const { id } of gone) expect(localStorage.getItem(`${ARCHIVE}.${id}`)).toBeNull();
+  });
+
+  it('replaceAll writes the sync state in the same commit', async () => {
+    const { storage, replaceAll, restart } = await launch();
+    const commits: KeyChanges[] = [];
+    const hold = () => {
+      const h = storage.holdStorage();
+      return {
+        ...h,
+        commit(changes: KeyChanges) {
+          commits.push(changes);
+          return h.commit(changes);
+        },
+      };
+    };
+    let state = syncState(4);
+
+    const replaced = replaceAll(doc, new Map([[runId, track]]), () => state, { hold, restart });
+    // A change queued while the tracks are written
+    state = syncState(5);
+    await replaced;
+
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.set.get(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));
+    expect(commits[0]?.set.get(PLAN)).toBe(documentKeys(doc).get(PLAN));
+    expect(localStorage.getItem(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));
+  });
+
+  it('a runner who disconnected meanwhile gets the training without a sync state', async () => {
+    localStorage.setItem(SYNC_KEY, JSON.stringify(syncState(3)));
+    const { replaceAll, restart } = await launch();
+
+    await replaceAll(doc, new Map(), () => undefined, { restart });
+
+    expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+    expect(localStorage.getItem(PLAN)).toBe(documentKeys(doc).get(PLAN));
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the tracks of runs not in the document and writes the new ones', async () => {
+    const { replaceAll, restart } = await launch();
+
+    await replaceAll(doc, new Map([[runId, track]]), () => syncState(4), { restart });
+
+    expect(localStorage.getItem(trackKey(runId))).toBe(JSON.stringify(track));
+    expect(localStorage.getItem(trackKey('gone'))).toBeNull();
+  });
+
+  it('a failed commit releases the hold and changes nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { storage, replaceAll, restart } = await launch();
+    const hold = () => ({
+      ...storage.holdStorage(),
+      commit: () => Promise.reject(new Error('disk full')),
+    });
+    const before = stored();
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { chain, unit, ...noPlan } = doc;
+
+    await expect(
+      replaceAll(noPlan, new Map([[runId, track]]), () => syncState(4), { hold, restart }),
+    ).rejects.toThrow('disk full');
+
+    expect(stored()).toEqual(before);
+    expect(storage.storageHeld()).toBe(false);
+    expect(restart).not.toHaveBeenCalled();
+    vi.mocked(console.error).mockRestore();
+  });
+});

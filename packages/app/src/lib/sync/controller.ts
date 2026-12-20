@@ -38,11 +38,11 @@ export type SyncDeps = {
   now: () => string;
   newId: () => string;
   // Replaces the phone's training and the sync state as a whole, then restarts the app; state is
-  // read when the commit is made, so a change made meanwhile is in it
+  // read when the commit is made, so a change made meanwhile is in it; undefined after a disconnect
   replaceAll: (
     doc: TrainingDocument,
     tracks: ReadonlyMap<string, TrackPoint[]>,
-    state: () => SyncState,
+    state: () => SyncState | undefined,
   ) => Promise<void>;
   // An unexpected error in a run; the run has set the broken hold
   onError: (e: unknown) => void;
@@ -298,14 +298,17 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       before = applyOperation(before, entry.operation).doc;
     }
     const kept = new Set(doc.runs.map((r) => r.id));
+    const { confirmed } = state;
     // Set first, so a change made while replaceAll runs is queued on the state it writes
     state = next;
     notify();
-    await deps.replaceAll(
-      doc,
-      new Map([...tracks].filter(([id]) => kept.has(id))),
-      () => state ?? next,
-    );
+    try {
+      await deps.replaceAll(doc, new Map([...tracks].filter(([id]) => kept.has(id))), () => state);
+    } catch (e) {
+      // The training store still holds the earlier document
+      if (state !== undefined) commit({ ...state, confirmed });
+      throw e;
+    }
     // A change made after replaceAll's commit
     if (state !== undefined && state !== next && !saveSyncState(storage, state)) {
       console.warn('Could not save the sync state');
