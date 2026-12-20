@@ -1,4 +1,4 @@
-import { generatePlan } from '@openrun/engine';
+import { InvalidRequestError, generatePlan } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { applyOperation } from './apply.js';
 import { LinedStartError, rebuildNext } from './chain.js';
@@ -62,6 +62,17 @@ describe('applyOperation: lifecycle', () => {
     expect(after.fitness).toEqual([
       expect.objectContaining({ cause: { kind: 'plan', planKind: 'race' } }),
     ]);
+  });
+
+  it('refuses a new plan with the id of the current plan or of a past plan', () => {
+    const start = (id: string) => ({
+      op: 'startPlan' as const,
+      args: { request: halfRequest, id, unit: 'km' as const },
+    });
+    expect(() => applied(benchmark, start('c1'))).toThrow(InvalidRequestError);
+    const replaced = applied(benchmark, start('p2'));
+    expect(() => applied(replaced, start('c1'))).toThrow(InvalidRequestError);
+    expect(() => applied(replaced, start('p2'))).toThrow(InvalidRequestError);
   });
 
   it('replacing a plan archives it as abandoned, or completed when it was the fallback', () => {

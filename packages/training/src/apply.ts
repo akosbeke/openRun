@@ -130,8 +130,12 @@ function started(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'startPlan' }>,
 ): TrainingDocument {
-  const plan = generatePlan(op.args.request);
   const { id, unit } = op.args;
+  // A reused id would make a document that checkDocument rejects
+  if (id === doc.chain?.currentId || doc.pastPlans.some((e) => e.id === id)) {
+    throw new InvalidRequestError('id', 'is already the id of a plan');
+  }
+  const plan = generatePlan(op.args.request);
   if (doc.chain === undefined) {
     return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
   }
@@ -182,6 +186,13 @@ function withoutRuns(
   return { ...written(doc, after, op.today), runs };
 }
 
+// A history holds each id once
+function checkNewEntry(chain: ChainState, id: string, field: string): void {
+  if (chain.current.history.some((e) => e.id === id)) {
+    throw new InvalidRequestError(field, 'is already in the history');
+  }
+}
+
 // A move in the current plan gets an undo entry; a follower the import changed is kept as it left it
 function imported(
   doc: TrainingDocument,
@@ -197,6 +208,7 @@ function imported(
   if (first !== undefined) {
     const label = `Moved ${runAt(current, first.sessionId).name} to the day you ran it`;
     const entry = { id: op.args.moveEntryId, label };
+    checkNewEntry(chain, entry.id, 'moveEntryId');
     after = withCurrent(chain, recordChange(chain.current, current, entry, op.at), unit);
     cause = { kind: 'change', label, changeId: entry.id };
   } else if (current !== chain.current.plan) {
@@ -283,6 +295,7 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       };
     }
     default: {
+      checkNewEntry(chain, op.entry.id, 'entry.id');
       const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
       const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };

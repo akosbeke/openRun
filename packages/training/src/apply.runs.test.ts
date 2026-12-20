@@ -1,4 +1,5 @@
 import {
+  InvalidRequestError,
   countsForPaceCheck,
   logFor,
   logSession,
@@ -181,6 +182,17 @@ describe('applyOperation: importRuns', () => {
     expect(outcome.state.fromWatch).toEqual([
       { plannedId: midweek.id, workoutId: 'w1', date: early, entry: logFor(current.plan, movedId) },
     ]);
+  });
+
+  it('refuses a move whose undo entry id is already in the history', () => {
+    const entry = { id: 'm1', label: 'Goal' };
+    const doc = applyOperation(
+      docOf(plan),
+      make({ op: 'setGoalTime', args: { goalTimeS: 3000 }, entry }),
+    ).doc;
+    const early = addDays(midweek.date, -1);
+    const args = input([{ session: midweek, workoutId: 'w1', date: early }]);
+    expect(() => imported(doc, args)).toThrow(InvalidRequestError);
   });
 
   it('logs a run without moving it, with no undo entry, and keeps its summary', () => {

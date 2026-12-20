@@ -67,6 +67,7 @@ export {
   deepEqual,
   diffPlans,
   extendPlan,
+  isoDate,
   moveSession,
   plannedId,
   recalibrate,
