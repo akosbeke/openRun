@@ -8,6 +8,7 @@ import exampleJson from '../export/example-export.json';
 import type { PlanStorage } from '../planStore';
 import type { Client } from './client';
 import {
+  abandonChoice,
   authorizeUrl,
   connect,
   finishChoice,
@@ -76,7 +77,9 @@ type Server = { generation: string; version: number; doc: TrainingDocument };
 
 function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Promise<never> }) {
   const calls: string[] = [];
-  const server = o.server;
+  // The bearer each authenticated call carried
+  const bearers: (string | undefined)[] = [];
+  let server = o.server;
   const client = {
     probe: vi.fn<Client['probe']>(() => Promise.resolve('openrun')),
     token: vi.fn<Client['token']>(() => {
@@ -92,7 +95,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     ),
     document: vi.fn<Client['document']>(() => {
       calls.push('document');
-      return Promise.resolve(server ?? { status: 'empty' });
+      return Promise.resolve(server ?? { status: 'empty' as const });
     }),
     track: vi.fn<Client['track']>((id) =>
       Promise.resolve(id === 'server-run' ? [...track] : { status: 'notFound' }),
@@ -103,11 +106,28 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     }),
     clear: vi.fn<Client['clear']>(() => {
       calls.push('clear');
+      server = undefined;
       return Promise.resolve('cleared');
     }),
     send: vi.fn<Client['send']>(),
     operations: vi.fn<Client['operations']>(),
   } satisfies Client;
+  const bound = (key?: string): Client => {
+    const carry =
+      <A extends unknown[], R>(f: (...a: A) => R) =>
+      (...a: A): R => {
+        bearers.push(key);
+        return f(...a);
+      };
+    return {
+      ...client,
+      status: carry(client.status),
+      document: carry(client.document),
+      track: carry(client.track),
+      upload: carry(client.upload),
+      clear: carry(client.clear),
+    };
+  };
   const plugin = {
     signIn: vi.fn<ServerConnectPlugin['signIn']>(
       o.signIn ??
@@ -129,7 +149,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     return Promise.resolve();
   });
   const deps = {
-    client: vi.fn(() => client as Client),
+    client: vi.fn((_address: string, key?: string) => bound(key)),
     plugin,
     store: { doc: () => o.phone ?? emptyDocument },
     storage,
@@ -148,7 +168,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
     }),
     replaceAll,
   } satisfies ConnectDeps;
-  return { client, plugin, storage, replaceAll, deps, calls };
+  return { client, plugin, storage, replaceAll, deps, calls, bearers };
 }
 
 const server: Server = { generation: 'gen-1', version: 7, doc: serverDoc };
@@ -169,6 +189,12 @@ describe('hasTraining', () => {
     expect(hasTraining({ ...emptyDocument, unit: 'mi' })).toBe(false);
     expect(hasTraining({ ...emptyDocument, chain })).toBe(true);
     expect(hasTraining(withRun(emptyDocument, 'r'))).toBe(true);
+    expect(
+      hasTraining({ ...emptyDocument, pastPlans: [{} as TrainingDocument['pastPlans'][number]] }),
+    ).toBe(true);
+    expect(
+      hasTraining({ ...emptyDocument, activities: [{} as TrainingDocument['activities'][number]] }),
+    ).toBe(true);
   });
 });
 
@@ -376,5 +402,114 @@ describe('first connect', () => {
     expect(result.kind).toBe('connected');
     expect(replaceAll.mock.calls[0]?.[0]).toEqual(bare.doc);
     expect(client.upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('one connect at a time', () => {
+  it('a second connect started while one runs does not proceed', async () => {
+    let finishSignIn: (v: { url: string }) => void = () => undefined;
+    const { client, plugin, deps } = setup({ phone: phoneDoc });
+    plugin.signIn.mockImplementationOnce(() => new Promise((resolve) => (finishSignIn = resolve)));
+    const firstConnect = connect(address, deps);
+    await vi.waitFor(() => expect(plugin.signIn).toHaveBeenCalledTimes(1));
+    const second = await connect('https://other.example.com', deps);
+    expect(second.kind).toBe('failed');
+    expect(client.probe).toHaveBeenCalledTimes(1);
+    expect(plugin.signIn).toHaveBeenCalledTimes(1);
+    finishSignIn({ url: 'openrun://connected?code=the-code&state=state-1' });
+    expect((await firstConnect).kind).toBe('connected');
+    expect(plugin.setKey).toHaveBeenCalledTimes(1);
+  });
+
+  it('a finishChoice started while one runs does not proceed', async () => {
+    const { client, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    let finishExport: (v: boolean) => void = () => undefined;
+    deps.exportServer.mockImplementationOnce(
+      () => new Promise((resolve) => (finishExport = resolve)),
+    );
+    const firstChoice = finishChoice('phone', deps);
+    await vi.waitFor(() => expect(deps.exportServer).toHaveBeenCalledTimes(1));
+    expect((await finishChoice('server', deps)).kind).toBe('failed');
+    expect((await connect(address, deps)).kind).toBe('failed');
+    expect(deps.exportPhone).not.toHaveBeenCalled();
+    finishExport(true);
+    expect((await firstChoice).kind).toBe('connected');
+    expect(client.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('the session calls carry the key from this flow’s token even if the Keychain holds another', async () => {
+    const { plugin, deps, bearers } = setup({ phone: phoneDoc, server });
+    plugin.getKey.mockResolvedValue({ key: 'another-servers-key' });
+    await connect(address, deps);
+    await finishChoice('phone', deps);
+    expect(bearers.length).toBeGreaterThan(3);
+    expect(new Set(bearers)).toEqual(new Set([KEY]));
+    expect(plugin.getKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling at the choice', () => {
+  it('removes the key and leaves the phone unconnected', async () => {
+    const { plugin, storage, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    await abandonChoice(deps);
+    expect(plugin.deleteKey).toHaveBeenCalledTimes(1);
+    expect(stored(storage)).toBeNull();
+    await expect(finishChoice('phone', deps)).rejects.toThrow();
+  });
+});
+
+describe('failures while finishing the choice', () => {
+  it('a failed export of the server’s training changes nothing', async () => {
+    const { client, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    deps.exportServer.mockRejectedValueOnce(new Error('disk full'));
+    const result = await finishChoice('phone', deps);
+    expect(result.kind).toBe('failed');
+    expect(client.clear).not.toHaveBeenCalled();
+    expect(client.upload).not.toHaveBeenCalled();
+  });
+
+  it('a failed export of the phone’s training replaces nothing', async () => {
+    const { replaceAll, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    deps.exportPhone.mockRejectedValueOnce(new Error('disk full'));
+    expect((await finishChoice('server', deps)).kind).toBe('failed');
+    expect(replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('an upload failing after the clear leaves the phone as it was, and a retry uploads without clearing', async () => {
+    const { client, storage, replaceAll, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    client.upload.mockResolvedValueOnce({ status: 'offline' });
+    expect(await finishChoice('phone', deps)).toEqual({
+      kind: 'failed',
+      message: 'Your server could not be reached. Check your connection and try again.',
+    });
+    expect(stored(storage)).toBeNull();
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect((await finishChoice('phone', deps)).kind).toBe('connected');
+    expect(client.clear).toHaveBeenCalledTimes(1);
+    expect(client.upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('the server’s tracks failing before the export clears nothing', async () => {
+    const { client, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    client.track.mockResolvedValueOnce({ status: 'offline' });
+    expect((await finishChoice('phone', deps)).kind).toBe('failed');
+    expect(deps.exportServer).not.toHaveBeenCalled();
+    expect(client.clear).not.toHaveBeenCalled();
+  });
+
+  it('a failed replace of the phone’s training says nothing was changed', async () => {
+    const { replaceAll, deps } = setup({ phone: phoneDoc, server });
+    await connect(address, deps);
+    replaceAll.mockRejectedValueOnce(new Error('disk full'));
+    expect(await finishChoice('server', deps)).toEqual({
+      kind: 'failed',
+      message: 'The training on this phone could not be replaced, so nothing was changed.',
+    });
   });
 });

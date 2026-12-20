@@ -20,8 +20,8 @@ export type ConnectResult =
   | { kind: 'failed'; message: string };
 
 export type ConnectDeps = {
-  // The client reads its key from the plugin
-  client: (address: string) => Client;
+  // key: the bearer every call carries; without one, only probe and token work
+  client: (address: string, key?: string) => Client;
   plugin: ServerConnectPlugin;
   store: Pick<TrainingStore, 'doc'>;
   storage: PlanStorage;
@@ -52,6 +52,7 @@ const BAD_ADDRESS =
 const NO_SIGN_IN = 'The sign-in did not finish. Try again.';
 const KEY_NOT_SAVED = 'openRun could not save the sign-in on this phone. Try again.';
 const EXPORT_FAILED = 'The export file could not be saved, so nothing was changed. Try again.';
+const BUSY = 'openRun is already connecting. Wait for it to finish.';
 const NOT_REPLACED = 'The training on this phone could not be replaced, so nothing was changed.';
 
 const failed = (message: string): ConnectResult => ({ kind: 'failed', message });
@@ -121,10 +122,19 @@ export function readCallback(url: string, sentState: string): { code: string } |
   return { code: code[0] };
 }
 
-// Kept between a choose result and finishChoice: the key is in the Keychain meanwhile
-let pending: { address: string; account: string } | undefined;
+// Kept in memory between a choose result and finishChoice, the key with it: a flow never reads
+// its bearer from the Keychain, which another connect may have written meanwhile
+let pending: { address: string; account: string; key: string } | undefined;
+// One connect or finishChoice at a time
+let running = false;
 
-type Session = { address: string; account: string; updatedAt?: string; client: Client };
+type Session = {
+  address: string;
+  account: string;
+  key: string;
+  updatedAt?: string;
+  client: Client;
+};
 type Download = { generation: string; version: number; doc: TrainingDocument };
 
 const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
@@ -210,7 +220,7 @@ async function first(s: Session, deps: ConnectDeps): Promise<ConnectResult> {
     case 'nothing':
       return download(s, deps, got);
     case 'choose':
-      pending = { address: s.address, account: s.account };
+      pending = { address: s.address, account: s.account, key: s.key };
       return {
         kind: 'choose',
         phone: summaryOf(phone),
@@ -219,7 +229,20 @@ async function first(s: Session, deps: ConnectDeps): Promise<ConnectResult> {
   }
 }
 
-export async function connect(address: string, deps: ConnectDeps): Promise<ConnectResult> {
+async function alone(flow: () => Promise<ConnectResult>): Promise<ConnectResult> {
+  if (running) return failed(BUSY);
+  running = true;
+  try {
+    return await flow();
+  } finally {
+    running = false;
+  }
+}
+
+export const connect = (address: string, deps: ConnectDeps): Promise<ConnectResult> =>
+  alone(() => connectOnce(address, deps));
+
+async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectResult> {
   pending = undefined;
   const origin = checkAddress(address);
   if (origin === undefined) return failed(BAD_ADDRESS);
@@ -252,22 +275,29 @@ export async function connect(address: string, deps: ConnectDeps): Promise<Conne
     return failed(KEY_NOT_SAVED);
   }
 
-  const status = await client.status();
+  const keyed = deps.client(origin, key);
+  const status = await keyed.status();
   if ('status' in status) return failedWith(status.status);
   const { account, updatedAt } = status;
   return first(
-    { address: origin, account, client, ...(updatedAt !== undefined && { updatedAt }) },
+    { address: origin, account, key, client: keyed, ...(updatedAt !== undefined && { updatedAt }) },
     deps,
   );
 }
 
 // Saves the side not kept as a file first; a closed share sheet changes nothing and keeps the key
-export async function finishChoice(
-  keep: 'phone' | 'server',
-  deps: ConnectDeps,
-): Promise<ConnectResult> {
+export const finishChoice = (keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> =>
+  alone(() => finishOnce(keep, deps));
+
+// Cancel at the choice: the phone stays unconnected and its key is removed
+export async function abandonChoice(deps: Pick<ConnectDeps, 'plugin'>): Promise<void> {
+  pending = undefined;
+  await deps.plugin.deleteKey();
+}
+
+async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> {
   if (pending === undefined) throw new Error('No connect is waiting for a choice');
-  const s: Session = { ...pending, client: deps.client(pending.address) };
+  const s: Session = { ...pending, client: deps.client(pending.address, pending.key) };
   const got = await s.client.document();
   if ('status' in got && got.status !== 'empty') return failedWith(got.status);
   // Cleared on another device meanwhile: only the phone has training
