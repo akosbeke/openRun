@@ -71,16 +71,17 @@ export function htmlReply(status: number, doc: Html, headers?: Record<string, st
     status,
     contentType: 'text/html; charset=utf-8',
     body: doc.value,
-    headers: { 'Content-Security-Policy': CSP, ...headers },
+    // Browsers send `Origin: null` on a form post from a no-referrer page; the form check needs it.
+    headers: { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'same-origin', ...headers },
   };
 }
 
-export function redirect(location: string): Reply {
+export function redirect(location: string, headers?: Record<string, string>): Reply {
   return {
     status: 303,
     contentType: 'text/plain; charset=utf-8',
     body: '',
-    headers: { Location: location },
+    headers: { ...headers, Location: location },
   };
 }
 

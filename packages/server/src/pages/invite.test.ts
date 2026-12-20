@@ -1,0 +1,152 @@
+import {
+  Browser,
+  count,
+  createInvite,
+  setUpAdmin,
+  signUpRunner,
+  startTestServer,
+  type TestServer,
+} from '../test-helpers.js';
+
+const START = new Date('2026-12-20T08:00:00Z');
+const RUNNER = { name: 'Runner', password: 'runner password' };
+
+let server: TestServer;
+let admin: Browser;
+
+beforeEach(async () => {
+  server = await startTestServer({ now: START });
+  admin = await setUpAdmin(server);
+});
+
+afterEach(async () => {
+  await server.close();
+});
+
+const accountId = (name: string) =>
+  (server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(name) as { id: number }).id;
+
+describe('invites', () => {
+  it('creates a runner who is signed in, not an admin', async () => {
+    const code = await createInvite(admin);
+    const browser = new Browser(server);
+    const form = await browser.get(`/invite?code=${code}`);
+    expect(form.status).toBe(200);
+    const res = await browser.post('/invite', { code, ...RUNNER });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/account');
+    const account = await browser.get('/account');
+    expect(account.status).toBe(200);
+    expect(await account.text()).toContain('Runner');
+    expect(
+      server.db.prepare('SELECT is_admin FROM accounts WHERE name = ?').get(RUNNER.name),
+    ).toEqual({ is_admin: 0 });
+    expect((await browser.get('/admin')).status).toBe(404);
+  });
+
+  it('is created by the admin only', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const before = count(server.db, 'invites');
+    await runner.get('/account');
+    expect((await runner.post('/admin/invites')).status).toBe(404);
+    expect((await new Browser(server).post('/admin/invites')).status).toBe(303);
+    expect(count(server.db, 'invites')).toBe(before);
+  });
+
+  it('works once', async () => {
+    const code = await createInvite(admin);
+    await new Browser(server).post('/invite', { code, ...RUNNER });
+    const second = new Browser(server);
+    expect((await second.get(`/invite?code=${code}`)).status).toBe(404);
+    const res = await second.post('/invite', { code, name: 'Other', password: 'other password' });
+    expect(res.status).toBe(404);
+    expect(count(server.db, 'accounts')).toBe(2);
+  });
+
+  it('expires after 48 hours', async () => {
+    const code = await createInvite(admin);
+    server.clock.set(new Date(START.getTime() + 48 * 3_600_000));
+    const browser = new Browser(server);
+    expect((await browser.get(`/invite?code=${code}`)).status).toBe(404);
+    expect((await browser.post('/invite', { code, ...RUNNER })).status).toBe(404);
+    expect(count(server.db, 'accounts')).toBe(1);
+  });
+
+  it('refuses a name taken in any case and keeps the invite', async () => {
+    const code = await createInvite(admin);
+    const browser = new Browser(server);
+    const res = await browser.post('/invite', { code, name: 'ADMIN', password: 'other password' });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('taken');
+    expect(count(server.db, 'accounts')).toBe(1);
+    expect((await browser.post('/invite', { code, ...RUNNER })).status).toBe(303);
+  });
+
+  it('refuses a password of 9 characters', async () => {
+    const code = await createInvite(admin);
+    const res = await new Browser(server).post('/invite', {
+      code,
+      name: 'Runner',
+      password: '123456789',
+    });
+    expect(res.status).toBe(400);
+    expect(count(server.db, 'accounts')).toBe(1);
+  });
+
+  it('can be revoked while unused', async () => {
+    const code = await createInvite(admin);
+    const id = (
+      server.db.prepare("SELECT id FROM invites WHERE kind = 'invite'").get() as {
+        id: number;
+      }
+    ).id;
+    await admin.get('/admin');
+    expect((await admin.post(`/admin/invites/${id}/revoke`)).status).toBe(303);
+    expect((await new Browser(server).get(`/invite?code=${code}`)).status).toBe(404);
+  });
+
+  it('shows the link once, as an address of the server', async () => {
+    await admin.get('/admin');
+    const page = await (await admin.post('/admin/invites')).text();
+    expect(page).toMatch(new RegExp(`${server.url}/invite\\?code=[A-Za-z0-9_-]{43}`));
+    expect(await (await admin.get('/admin')).text()).not.toMatch(/invite\?code=/);
+  });
+});
+
+describe('password-reset links', () => {
+  it('set a new password once, and the old one stops working', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    await admin.get('/admin');
+    const answer = await admin.post(`/admin/accounts/${accountId(RUNNER.name)}/reset`);
+    const code = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
+    const browser = new Browser(server);
+    const form = await browser.get(`/invite?code=${code}`);
+    expect(form.status).toBe(200);
+    expect(await form.text()).toContain('Runner');
+    const res = await browser.post('/invite', { code, password: 'a new runner password' });
+    expect(res.status).toBe(303);
+    expect((await browser.get('/account')).status).toBe(200);
+    expect((await runner.get('/account')).status).toBe(303);
+    expect((await new Browser(server).post('/signin', RUNNER)).status).toBe(401);
+    expect(
+      (
+        await new Browser(server).post('/signin', {
+          name: RUNNER.name,
+          password: 'a new runner password',
+        })
+      ).status,
+    ).toBe(303);
+    const again = await new Browser(server).post('/invite', { code, password: 'third password!' });
+    expect(again.status).toBe(404);
+    expect(count(server.db, 'accounts')).toBe(2);
+  });
+
+  it('expire after 48 hours', async () => {
+    await signUpRunner(server, admin, RUNNER);
+    await admin.get('/admin');
+    const answer = await admin.post(`/admin/accounts/${accountId(RUNNER.name)}/reset`);
+    const code = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
+    server.clock.set(new Date(START.getTime() + 48 * 3_600_000));
+    expect((await new Browser(server).get(`/invite?code=${code}`)).status).toBe(404);
+  });
+});

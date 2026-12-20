@@ -1,0 +1,259 @@
+import {
+  ADMIN,
+  Browser,
+  setUpAdmin,
+  signUpRunner,
+  startTestServer,
+  type TestServer,
+} from '../test-helpers.js';
+
+const START = new Date('2026-12-20T08:00:00Z');
+const RUNNER = { name: 'Runner', password: 'runner password' };
+const minutesLater = (m: number) => new Date(START.getTime() + m * 60_000);
+
+let server: TestServer;
+
+afterEach(async () => {
+  await server.close();
+});
+
+describe('sign-in', () => {
+  beforeEach(async () => {
+    server = await startTestServer({ now: START });
+    await setUpAdmin(server);
+  });
+
+  it('starts a session cookie with the right password', async () => {
+    const browser = new Browser(server);
+    expect((await browser.get('/signin')).status).toBe(200);
+    const res = await browser.post('/signin', ADMIN);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/account');
+    const cookie = res.headers.getSetCookie()[0];
+    expect(cookie).toMatch(/^openrun_session=[A-Za-z0-9_-]{43}; /);
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toContain('Path=/');
+    expect(cookie).not.toContain('Secure');
+    expect((await browser.get('/account')).status).toBe(200);
+  });
+
+  it('finds the name whatever its case', async () => {
+    const res = await new Browser(server).post('/signin', {
+      name: 'ADMIN',
+      password: ADMIN.password,
+    });
+    expect(res.status).toBe(303);
+  });
+
+  it('gives the same answer to a wrong name and a wrong password', async () => {
+    const wrongName = await new Browser(server).post('/signin', {
+      name: 'Nobody',
+      password: ADMIN.password,
+    });
+    const wrongPassword = await new Browser(server).post('/signin', {
+      name: ADMIN.name,
+      password: 'not the password',
+    });
+    expect(wrongName.status).toBe(401);
+    expect(wrongPassword.status).toBe(401);
+    expect(await wrongName.text()).toBe(await wrongPassword.text());
+    expect(wrongName.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('refuses the 6th try after 5 failures in 15 minutes, then allows it again', async () => {
+    const browser = new Browser(server);
+    for (let i = 0; i < 5; i++) {
+      server.clock.set(minutesLater(i));
+      expect((await browser.post('/signin', { name: ADMIN.name, password: 'wrong' })).status).toBe(
+        401,
+      );
+    }
+    server.clock.set(minutesLater(14));
+    const refused = await browser.post('/signin', ADMIN);
+    expect(refused.status).toBe(429);
+    expect(browser.cookie).toBeUndefined();
+    server.clock.set(minutesLater(15));
+    expect((await browser.post('/signin', ADMIN)).status).toBe(303);
+  });
+
+  it('counts failures per name from any address', async () => {
+    for (let i = 0; i < 5; i++) {
+      await new Browser(server).post(
+        '/signin',
+        { name: 'admin', password: 'wrong' },
+        { headers: { 'X-Forwarded-For': `10.0.0.${i}` } },
+      );
+    }
+    expect((await new Browser(server).post('/signin', ADMIN)).status).toBe(429);
+  });
+
+  it('sends a signed-out visitor to sign-in and back to a page of this server', async () => {
+    const browser = new Browser(server);
+    const res = await browser.get('/admin');
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/signin?next=%2Fadmin');
+    const page = await (await browser.get('/signin?next=%2Fadmin')).text();
+    expect(page).toContain('<input type="hidden" name="next" value="/admin" />');
+    const signedIn = await browser.post('/signin', { ...ADMIN, next: '/admin' });
+    expect(signedIn.headers.get('location')).toBe('/admin');
+  });
+
+  it.each(['//evil.example', '/\\evil.example', 'https://evil.example', '/\t/evil.example', 'x'])(
+    'ignores a next address %j that could leave the server',
+    async (next) => {
+      const browser = new Browser(server);
+      const page = await (await browser.get(`/signin?next=${encodeURIComponent(next)}`)).text();
+      expect(page).not.toContain('evil');
+      const res = await browser.post('/signin', { ...ADMIN, next });
+      expect(res.headers.get('location')).toBe('/account');
+    },
+  );
+
+  it('ends the session on sign-out', async () => {
+    const browser = new Browser(server);
+    await browser.post('/signin', ADMIN);
+    const cookie = browser.cookie;
+    await browser.get('/account');
+    const res = await browser.post('/signout');
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/signin');
+    expect(browser.cookie).toBeUndefined();
+    browser.cookie = cookie;
+    expect((await browser.get('/account')).status).toBe(303);
+  });
+
+  it('ends a session after 14 days', async () => {
+    const browser = new Browser(server);
+    await browser.post('/signin', ADMIN);
+    server.clock.set(new Date(START.getTime() + 14 * 86_400_000 - 1000));
+    expect((await browser.get('/account')).status).toBe(200);
+    server.clock.set(new Date(START.getTime() + 14 * 86_400_000));
+    expect((await browser.get('/account')).status).toBe(303);
+  });
+
+  it('refuses a disabled account', async () => {
+    const admin = new Browser(server);
+    await admin.post('/signin', ADMIN);
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const id = (
+      server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(RUNNER.name) as {
+        id: number;
+      }
+    ).id;
+    await admin.get('/admin');
+    expect((await admin.post(`/admin/accounts/${id}/disable`)).status).toBe(303);
+    expect((await runner.get('/account')).status).toBe(303);
+    const res = await new Browser(server).post('/signin', RUNNER);
+    expect(res.status).toBe(403);
+    expect(await res.text()).toContain('disabled');
+  });
+
+  it('logs no name, password, code, cookie or form token', async () => {
+    const admin = new Browser(server);
+    await admin.post('/signin', ADMIN);
+    await admin.get('/account');
+    const token = /name="token" value="([^"]*)"/.exec(admin.lastPage)?.[1] ?? 'missing';
+    await signUpRunner(server, admin, RUNNER);
+    await new Browser(server).post('/signin', { name: 'Nobody', password: 'wrong password' });
+    const logged = JSON.stringify(server.logs);
+    expect(server.logs.length).toBeGreaterThan(5);
+    for (const secret of [
+      ADMIN.name,
+      ADMIN.password,
+      RUNNER.name,
+      RUNNER.password,
+      'Nobody',
+      'wrong password',
+      server.setupCode,
+      admin.cookie ?? 'missing',
+      token,
+    ]) {
+      expect(logged).not.toContain(secret);
+    }
+    expect(server.logs.some((line) => line.account !== undefined)).toBe(true);
+  });
+});
+
+describe('the client address for the rate limit', () => {
+  async function failFiveTimesFromDifferentForwardedAddresses() {
+    for (let i = 0; i < 5; i++) {
+      await new Browser(server).post(
+        '/signin',
+        { name: `nobody${i}`, password: 'wrong' },
+        { headers: { 'X-Forwarded-For': `10.0.0.${i}, 127.0.0.1` } },
+      );
+    }
+  }
+
+  it('is the socket address when the server does not trust a proxy', async () => {
+    server = await startTestServer({ now: START });
+    await setUpAdmin(server);
+    await failFiveTimesFromDifferentForwardedAddresses();
+    const res = await new Browser(server).post('/signin', ADMIN, {
+      headers: { 'X-Forwarded-For': '10.0.0.9' },
+    });
+    expect(res.status).toBe(429);
+  });
+
+  it('is the first X-Forwarded-For entry when the server trusts a proxy', async () => {
+    server = await startTestServer({ now: START, trustProxy: true });
+    await setUpAdmin(server);
+    await failFiveTimesFromDifferentForwardedAddresses();
+    const sameAddress = await new Browser(server).post('/signin', ADMIN, {
+      headers: { 'X-Forwarded-For': '10.0.0.4' },
+    });
+    expect(sameAddress.status).toBe(303);
+    for (let i = 0; i < 5; i++) {
+      await new Browser(server).post(
+        '/signin',
+        { name: `other${i}`, password: 'wrong' },
+        { headers: { 'X-Forwarded-For': '10.0.0.7' } },
+      );
+    }
+    const limited = await new Browser(server).post('/signin', ADMIN, {
+      headers: { 'X-Forwarded-For': '10.0.0.7, 10.0.0.8' },
+    });
+    expect(limited.status).toBe(429);
+  });
+});
+
+describe('every form', () => {
+  beforeEach(async () => {
+    server = await startTestServer({ now: START });
+  });
+
+  it.each([
+    ['another site', { origin: 'https://evil.example' }],
+    ['no Origin header', { origin: null }],
+    ['no form token', { noToken: true }],
+  ] as const)('refuses a post with %s and changes nothing', async (_, opts) => {
+    const admin = await setUpAdmin(server);
+    await admin.get('/account');
+    const before = server.db.prepare('SELECT password_hash FROM accounts').get();
+    const res = await admin.post(
+      '/account/password',
+      { current: ADMIN.password, password: 'a brand new password' },
+      opts,
+    );
+    expect(res.status).toBe(403);
+    expect(server.db.prepare('SELECT password_hash FROM accounts').get()).toEqual(before);
+    await admin.get('/admin');
+    const invite = await admin.post('/admin/invites', {}, opts);
+    expect(invite.status).toBe(403);
+    expect(
+      server.db.prepare("SELECT COUNT(*) AS n FROM invites WHERE kind = 'invite'").get(),
+    ).toEqual({ n: 0 });
+  });
+
+  it('refuses a form token from another session', async () => {
+    const admin = await setUpAdmin(server);
+    const other = new Browser(server);
+    await other.post('/signin', ADMIN);
+    await other.get('/account');
+    const otherToken = /name="token" value="([^"]*)"/.exec(other.lastPage)?.[1] ?? '';
+    expect(otherToken).not.toBe('');
+    const res = await admin.post('/admin/invites', { token: otherToken });
+    expect(res.status).toBe(403);
+  });
+});

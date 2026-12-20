@@ -102,4 +102,31 @@ button {
   color: var(--bg);
   font: inherit;
 }
+form.inline {
+  display: inline;
+}
+form.inline button {
+  margin: 4px 4px 0 0;
+  padding: 6px 12px;
+}
+main:has(table) {
+  max-width: 720px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.error {
+  color: #c4302b;
+}
+a {
+  color: inherit;
+}
 `;

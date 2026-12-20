@@ -3,6 +3,12 @@ import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
+import { registerAccount } from './pages/account.js';
+import { registerAdmin } from './pages/admin.js';
+import { newLimits } from './pages/common.js';
+import { registerInvite } from './pages/invite.js';
+import { registerSetup } from './pages/setup.js';
+import { registerSignIn } from './pages/signin.js';
 
 export type Clock = () => Date;
 
@@ -21,6 +27,12 @@ export function createApp(deps: AppDeps): Server {
     contentType: 'text/css; charset=utf-8',
     body: STYLESHEET,
   }));
+  const pageDeps = { ...deps, limits: newLimits() };
+  registerSetup(router, pageDeps);
+  registerSignIn(router, pageDeps);
+  registerInvite(router, pageDeps);
+  registerAccount(router, pageDeps);
+  registerAdmin(router, pageDeps);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;
   return server;

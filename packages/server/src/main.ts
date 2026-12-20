@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { openDatabase } from './db.js';
+import { setupLink } from './invites.js';
 
 function main(): void {
   const config = loadConfig(process.env);
@@ -14,8 +15,11 @@ function main(): void {
     clock: () => new Date(),
     log: (line) => console.log(JSON.stringify(line)),
   });
+  const link = setupLink(db, config.publicUrl, new Date());
   server.listen(config.port, () => {
     console.log(`openRun server listening on port ${config.port} for ${config.publicUrl.origin}`);
+    // The one secret the log carries: it is how the server's owner claims it first.
+    if (link) console.log(`No account yet. Open this link once to create the admin: ${link}`);
   });
   const stop = () => server.close(() => db.close());
   process.on('SIGTERM', stop);

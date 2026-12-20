@@ -157,7 +157,6 @@ describe('request bodies', () => {
 describe('responses', () => {
   it('sends Content-Type and nosniff on every answer', async () => {
     for (const res of [
-      await fetch(`${base}/page`),
       await fetch(`${base}/nowhere`),
       await postJson('/echo', '{'),
       await fetch(`${base}/boom`),
@@ -167,6 +166,14 @@ describe('responses', () => {
       expect(res.headers.get('cache-control')).toBe('no-store');
       expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     }
+  });
+
+  it('sends a same-origin referrer policy with HTML so its forms carry an Origin', async () => {
+    // With no-referrer, browsers send `Origin: null` on a form post and the origin check fails.
+    const res = await fetch(`${base}/page`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('same-origin');
   });
 
   it('sends the content security policy with HTML', async () => {

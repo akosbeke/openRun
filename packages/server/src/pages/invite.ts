@@ -1,0 +1,116 @@
+import {
+  cleanName,
+  insertAccount,
+  nameProblem,
+  nameTaken,
+  passwordProblem,
+  setPasswordHash,
+} from '../accounts.js';
+import { html, page } from '../html.js';
+import { htmlReply, redirect, type Reply, type Router } from '../http.js';
+import { markUsed, openLink, type OpenLink } from '../invites.js';
+import { hashPassword } from '../passwords.js';
+import { endAccountSessions, startSession } from '../sessions.js';
+import {
+  errorText,
+  hidden,
+  ipKey,
+  nameField,
+  notFound,
+  pageHandler,
+  passwordField,
+  publicForm,
+  stop,
+  tooManyTries,
+  type PageDeps,
+} from './common.js';
+
+function invitePage(
+  status: number,
+  link: OpenLink,
+  code: string,
+  name = '',
+  error?: string,
+): Reply {
+  const body =
+    link.kind === 'invite'
+      ? html`<h1>Join this openRun server</h1>
+          <p>Choose a sign-in name and a password.</p>
+          ${errorText(error)}
+          <form method="post" action="/invite">
+            ${hidden('code', code)} ${nameField(name)}
+            ${passwordField('Password (at least 10 characters)', 'password', 'new-password')}
+            <button type="submit">Create my account</button>
+          </form>`
+      : html`<h1>New password</h1>
+          <p>Choose a new password for ${link.name}.</p>
+          ${errorText(error)}
+          <form method="post" action="/invite">
+            ${hidden('code', code)}
+            ${passwordField('New password (at least 10 characters)', 'password', 'new-password')}
+            <button type="submit">Set the password</button>
+          </form>`;
+  return htmlReply(
+    status,
+    page(link.kind === 'invite' ? 'Join' : 'New password', html`<main>${body}</main>`),
+  );
+}
+
+export function registerInvite(router: Router, deps: PageDeps): void {
+  const limiter = deps.limits.invite;
+
+  /** The open link of a code, counting a wrong or spent code as a failure. */
+  function checkCode(code: string, ip: string): OpenLink {
+    const now = deps.clock();
+    if (!limiter.check([ip], now)) stop(tooManyTries());
+    const link = openLink(deps.db, code, now);
+    if (!link) {
+      limiter.fail([ip], now);
+      stop(notFound());
+    }
+    return link;
+  }
+
+  router.get(
+    '/invite',
+    pageHandler((req) => {
+      const code = req.query.get('code') ?? '';
+      return invitePage(200, checkCode(code, ipKey(deps, req)), code);
+    }),
+  );
+
+  router.post(
+    '/invite',
+    pageHandler(async (req) => {
+      const form = await publicForm(deps, req);
+      const code = form.get('code') ?? '';
+      const password = form.get('password') ?? '';
+      const link = checkCode(code, ipKey(deps, req));
+      const name = link.kind === 'invite' ? cleanName(form.get('name') ?? '') : link.name;
+      const problem =
+        (link.kind === 'invite' ? nameProblem(name) : undefined) ?? passwordProblem(password);
+      if (problem) return invitePage(400, link, code, name, problem);
+      const passwordHash = hashPassword(password);
+      const now = deps.clock();
+      const result = deps.db.transaction((): number | 'gone' | 'taken' => {
+        if (openLink(deps.db, code, now)?.id !== link.id) return 'gone';
+        let accountId: number;
+        if (link.kind === 'invite') {
+          if (nameTaken(deps.db, name)) return 'taken';
+          accountId = insertAccount(deps.db, { name, passwordHash, isAdmin: false, now });
+        } else {
+          accountId = link.accountId;
+          setPasswordHash(deps.db, accountId, passwordHash);
+          endAccountSessions(deps.db, accountId);
+        }
+        markUsed(deps.db, link.id, accountId, now);
+        return accountId;
+      });
+      if (result === 'gone') return notFound();
+      if (result === 'taken') {
+        return invitePage(400, link, code, name, 'This name is taken. Choose another one.');
+      }
+      return redirect('/account', { 'Set-Cookie': startSession(deps, req, result) });
+    }),
+  );
+}
