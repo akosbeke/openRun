@@ -9,7 +9,7 @@ import { ACTIVITIES_KEY } from '../activityStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { IMPORT_KEY } from './importState';
 import { IMPORT_FAILED_KEY } from './importStatus';
-import type { ImportState } from './importState';
+import type { ImportState } from '@openrun/training';
 import type { PassResult } from './runImport';
 import { openPlace } from '../navigation';
 import { useRunImport } from './useRunImport';

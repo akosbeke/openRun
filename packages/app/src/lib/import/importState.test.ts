@@ -1,17 +1,10 @@
 import { logSession, moveSession } from '@openrun/engine';
 import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
-import { addDays } from '../dates';
+import { pruneImportState } from '@openrun/training';
+import type { ImportState } from '@openrun/training';
 import { fixturePlans } from '../../test/plans';
-import { IMPORT_KEEP_DAYS } from '../watch/sync';
-import {
-  IMPORT_KEY,
-  loadImportState,
-  pendingTreadmill,
-  pruneImportState,
-  saveImportState,
-} from './importState';
-import type { ImportState } from './importState';
+import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -158,33 +151,6 @@ describe('importState', () => {
     });
   });
 
-  it(`drops items older than ${IMPORT_KEEP_DAYS} days and treadmill runs since logged`, () => {
-    const [logged, pending] = runs.slice(5, 7) as [RunSession, RunSession];
-    const today = addDays(pending.date, 1);
-    const withLog = logSession(
-      plan,
-      { sessionId: logged.id, date: logged.date, status: 'skipped', skipReason: 'ill' },
-      today,
-    );
-    const old = addDays(today, -IMPORT_KEEP_DAYS - 1);
-    const kept = addDays(today, -IMPORT_KEEP_DAYS);
-    const state: ImportState = {
-      fromWatch: [
-        { plannedId: 'old', workoutId: 'w1', date: old, entry: entryOn('old', old) },
-        { plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) },
-      ],
-      treadmill: [
-        { planId: 'p1', plannedId: logged.id, date: logged.date },
-        { planId: 'p1', plannedId: pending.id, date: pending.date, effort: 6 },
-        { planId: 'p1', plannedId: 'old', date: old },
-      ],
-    };
-    expect(pruneImportState(state, withLog, 'p1', today)).toEqual({
-      fromWatch: [{ plannedId: 'kept', workoutId: 'w2', date: kept, entry: entryOn('kept', kept) }],
-      treadmill: [{ planId: 'p1', plannedId: pending.id, date: pending.date, effort: 6 }],
-    });
-  });
-
   it('keeps a pending treadmill run on its own session after a hand move swaps it', () => {
     const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
     if (!a || !b) throw new Error('week 2 has fewer than two runs');
@@ -215,14 +181,5 @@ describe('importState', () => {
     expect(
       pendingTreadmill(plan, 'p1', [{ planId: 'p1', plannedId: 'gone', date: a.date }]),
     ).toEqual([]);
-  });
-
-  it('keeps a treadmill item whose session is gone, as an undo can bring it back', () => {
-    const today = runs[0]?.date ?? '2026-12-01';
-    const state: ImportState = {
-      fromWatch: [],
-      treadmill: [{ planId: 'p1', plannedId: 'gone', date: today }],
-    };
-    expect(pruneImportState(state, plan, 'p1', today)).toEqual(state);
   });
 });

@@ -41,6 +41,7 @@ import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
 import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
 import {
+  ImportInvariantError,
   LinedStartError,
   advance,
   applyProposal,
@@ -66,7 +67,6 @@ import { collectExport, hasOtherData } from './lib/export/collect';
 import { loadFitnessLog, saveFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
-import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
