@@ -22,6 +22,7 @@ import {
   shortenSession,
 } from '@openrun/engine';
 import type {
+  ActivityRecord,
   ActivitySuggestion,
   AltitudeStay,
   DaysChange,
@@ -34,6 +35,7 @@ import type {
   PlannedActivity,
   Proposal,
   RaceResult,
+  RunRecord,
   SessionLog,
   ShortenTarget,
   StyleChange,
@@ -42,6 +44,7 @@ import type {
 } from '@openrun/engine';
 import type { TrainingDocument } from './document.js';
 import type { ChainState } from './plan.js';
+import type { ImportInput } from './runImport.js';
 
 // What the runner asked for, before it gets its undo entry (the preview works on this)
 export type PlanChangeBody =
@@ -80,7 +83,14 @@ export type OperationBody =
   | { op: 'setRaceResult'; args: { result: RaceResult } }
   | { op: 'advance'; args: Record<string, never> }
   | { op: 'setUnit'; args: { unit: DistanceUnit } }
-  | { op: 'setHr'; args: { setting: HrSetting } };
+  | { op: 'setHr'; args: { setting: HrSetting } }
+  // Runs recorded without the import: the backfill, and runs not logged
+  | { op: 'recordRuns'; args: { records: readonly RunRecord[] } }
+  // Also unlinks them in the current plan and the follower
+  | { op: 'deleteRuns'; args: { ids: readonly string[] } }
+  | { op: 'recordActivities'; args: { records: readonly ActivityRecord[] } }
+  | { op: 'deleteActivities'; args: { ids: readonly string[] } }
+  | { op: 'importRuns'; args: ImportInput };
 
 // Plain JSON: a host stores it and replays it later, getting the same document
 export type Operation = OperationBody & {

@@ -7,10 +7,11 @@ const sources = readdirSync(dir)
   .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.endsWith('.test-helpers.ts'))
   .map((f) => ({ f, text: readFileSync(`${dir}${f}`, 'utf8') }));
 
-// Every module a source can load: from-clauses, bare imports and dynamic imports in any quote
-// style. A dynamic import of anything but a string literal is reported as itself, so it fails
+// Every module a source can load: from-clauses, bare imports starting a statement and dynamic
+// imports in any quote style. A dynamic import of anything but a string literal is reported as
+// itself, so it fails
 const IMPORT =
-  /\bfrom\s*(['"`])([^'"`]+)\1|\bimport\s*(['"`])([^'"`]+)\3|\bimport\s*\(\s*(?:(['"`])([^'"`]+)\5\s*\)|([^)]*)\))/g;
+  /\bfrom\s*(['"`])([^'"`]+)\1|(?:^|;)\s*import\s*(['"`])([^'"`]+)\3|\bimport\s*\(\s*(?:(['"`])([^'"`]+)\5\s*\)|([^)]*)\))/gm;
 const importsOf = (text: string): string[] =>
   [...text.matchAll(IMPORT)].map((m) => m[2] ?? m[4] ?? m[6] ?? `import(${m[7]})`);
 
@@ -37,6 +38,8 @@ describe('the training package is pure', () => {
       `const d = await import('node:path');`,
       'const e = await import(`node:url`);',
       'const f = await import(name);',
+      `const g = { kind: 'import' };`,
+      'const h = `after the import`;',
     ].join('\n');
     expect(importsOf(text)).toEqual([
       '@openrun/engine',
