@@ -1,8 +1,9 @@
 import { logFor, logSession } from '@openrun/engine';
 import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
 import { fixturePlans } from './plans.test-helpers.js';
-import { IMPORT_KEEP_DAYS, applyDeletions, pruneImportState } from './runImport.js';
-import type { ImportState } from './runImport.js';
+import { newChainState } from './plan.js';
+import { IMPORT_KEEP_DAYS, applyDeletions, importRuns, pruneImportState } from './runImport.js';
+import type { ImportInput, ImportState } from './runImport.js';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -88,4 +89,60 @@ describe('applyDeletions', () => {
     expect(result.plan).toBe(linked);
     expect(result.removed).toEqual([]);
   });
+});
+
+describe('importRuns: Watch efforts', () => {
+  const today = runs[3]?.date as IsoDate;
+  const chain = newChainState(plan, 'p1');
+  const input = (over: Partial<ImportInput>): ImportInput => ({
+    runs: [],
+    unreadable: [],
+    sent: {},
+    recordOnly: false,
+    fromWatch: [],
+    treadmill: [],
+    efforts: [],
+    moveEntryId: 'm1',
+    ...over,
+  });
+
+  it('gives a waiting treadmill run the first effort Health has for its workout', () => {
+    const { outcome } = importRuns(
+      chain,
+      input({
+        treadmill: [
+          { planId: 'old', plannedId: 'a', date: today, workoutId: 'w1' },
+          { planId: 'old', plannedId: 'b', date: today, workoutId: 'w2', effort: 3 },
+          { planId: 'old', plannedId: 'c', date: today },
+        ],
+        efforts: [
+          { workoutId: 'w1', effort: 4.4 },
+          { workoutId: 'w1', effort: 9 },
+          { workoutId: 'w2' },
+        ],
+      }),
+      today,
+      new Set(),
+    );
+    expect(outcome.state.treadmill).toEqual([
+      { planId: 'old', plannedId: 'a', date: today, workoutId: 'w1', effort: 4 },
+      { planId: 'old', plannedId: 'b', date: today, workoutId: 'w2', effort: 3 },
+      { planId: 'old', plannedId: 'c', date: today },
+    ]);
+  });
+
+  it('takes time in proportion to the lists, not their product', () => {
+    const treadmill = Array.from({ length: 50_000 }, (_, i) => ({
+      planId: 'old',
+      plannedId: `s${i}`,
+      date: today,
+      workoutId: `w${i}`,
+    }));
+    const efforts = Array.from({ length: 200_000 }, (_, i) => ({ workoutId: `w${i}`, effort: 3 }));
+    const started = performance.now();
+    const { outcome } = importRuns(chain, input({ treadmill, efforts }), today, new Set());
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(outcome.state.treadmill).toHaveLength(50_000);
+    expect(outcome.state.treadmill.every((t) => t.effort === 3)).toBe(true);
+  }, 120_000);
 });

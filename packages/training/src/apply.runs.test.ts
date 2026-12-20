@@ -13,6 +13,7 @@ import type {
   Plan,
   RunRecord,
   RunSession,
+  SentWorkout,
   WatchWorkout,
 } from '@openrun/engine';
 import { applyOperation } from './apply.js';
@@ -183,6 +184,14 @@ describe('applyOperation: importRuns', () => {
     expect(outcome.state.fromWatch).toEqual([
       { plannedId: midweek.id, workoutId: 'w1', date: early, entry: logFor(current.plan, movedId) },
     ]);
+  });
+
+  it('handles every plan id the session was sent under', () => {
+    const args = input([{ session: midweek, workoutId: 'w1' }]);
+    const sent = args.sent === 'unreadable' ? {} : args.sent;
+    const resent = { ...sent, 'plan-again': { ...(sent['plan-w1'] as SentWorkout) } };
+    const { outcome } = imported(docOf(plan), { ...args, sent: resent });
+    expect(outcome.handledPlanIds).toEqual(['plan-w1', 'plan-again']);
   });
 
   it('refuses a move whose undo entry id is already in the history', () => {
