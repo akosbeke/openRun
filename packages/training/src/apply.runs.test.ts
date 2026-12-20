@@ -1,4 +1,5 @@
 import {
+  InvalidRequestError,
   countsForPaceCheck,
   logFor,
   logSession,
@@ -12,10 +13,12 @@ import type {
   Plan,
   RunRecord,
   RunSession,
+  SentWorkout,
   WatchWorkout,
 } from '@openrun/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext, withNext } from './chain.js';
+import { checkDocument } from './check.js';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { makeOperation } from './operation.js';
@@ -181,6 +184,47 @@ describe('applyOperation: importRuns', () => {
     expect(outcome.state.fromWatch).toEqual([
       { plannedId: midweek.id, workoutId: 'w1', date: early, entry: logFor(current.plan, movedId) },
     ]);
+  });
+
+  it('handles every plan id the session was sent under', () => {
+    const args = input([{ session: midweek, workoutId: 'w1' }]);
+    const sent = args.sent === 'unreadable' ? {} : args.sent;
+    const resent = { ...sent, 'plan-again': { ...(sent['plan-w1'] as SentWorkout) } };
+    const { outcome } = imported(docOf(plan), { ...args, sent: resent });
+    expect(outcome.handledPlanIds).toEqual(['plan-w1', 'plan-again']);
+  });
+
+  it('refuses a move whose undo entry id is already in the history', () => {
+    const entry = { id: 'm1', label: 'Goal' };
+    const doc = applyOperation(
+      docOf(plan),
+      make({ op: 'setGoalTime', args: { goalTimeS: 3000 }, entry }),
+    ).doc;
+    const early = addDays(midweek.date, -1);
+    const args = input([{ session: midweek, workoutId: 'w1', date: early }]);
+    expect(() => imported(doc, args)).toThrow(InvalidRequestError);
+  });
+
+  it('refuses a move whose undo entry id a change in the fitness log already has', () => {
+    const date = addDays(TODAY, -1);
+    const result = { distanceM: 5000, timeS: 1400, date, source: 'timeTrial' as const };
+    const changed = applyOperation(
+      docOf(plan),
+      make({
+        op: 'recalibrate',
+        args: { result },
+        entry: { id: 'm1', label: 'Update race time' },
+      }),
+    ).doc;
+    const chain = chainOf(changed);
+    // The entry has left the history, past the cap, while its fitness entry stays
+    const doc = { ...changed, chain: { ...chain, current: { ...chain.current, history: [] } } };
+    expect(doc.fitness.map((e) => e.cause)).toContainEqual(
+      expect.objectContaining({ kind: 'change', changeId: 'm1' }),
+    );
+    const early = addDays(midweek.date, -1);
+    const args = input([{ session: midweek, workoutId: 'w1', date: early }]);
+    expect(() => imported(doc, args)).toThrow(InvalidRequestError);
   });
 
   it('logs a run without moving it, with no undo entry, and keeps its summary', () => {
@@ -360,6 +404,39 @@ describe('applyOperation: importRuns', () => {
 });
 
 describe('applyOperation: runs and activities', () => {
+  it('keeps the last record of a run sent twice in one request', () => {
+    const one = recordOf('r1', '2026-12-08T07:30:00.000Z');
+    const two = { ...one, distanceM: 6000 };
+    const after = applyOperation(
+      docOf(plan),
+      make({ op: 'recordRuns', args: { records: [one, two] } }),
+    ).doc;
+    expect(after.runs.map((r) => [r.id, r.distanceM])).toEqual([['r1', 6000]]);
+    expect(() => checkDocument(after)).not.toThrow();
+  });
+
+  it.each([
+    [
+      'twice in the found runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [r, r], unreadable: [] }),
+    ],
+    [
+      'twice in the unreadable runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [], unreadable: [r, r] }),
+    ],
+    [
+      'in the found and the unreadable runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [r], unreadable: [r] }),
+    ],
+  ])('imports a run %s as one run', (_name, lists) => {
+    const [found] = input([{ session: first, workoutId: 'w1' }]).runs;
+    if (found === undefined) throw new Error('expected a run');
+    const args = input([], { recordOnly: true, ...lists(found) });
+    const { doc: after } = imported(docOf(plan), args);
+    expect(after.runs.map((r) => r.id)).toEqual(['w1']);
+    expect(() => checkDocument(after)).not.toThrow();
+  });
+
   it('records runs as summaries, newest end first, replacing equal ids', () => {
     const doc = {
       ...emptyDocument,

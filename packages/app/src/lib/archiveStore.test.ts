@@ -173,6 +173,16 @@ describe('archive store', () => {
     expect(loadArchive(storage).entries[0]?.raceResult).toBeUndefined();
   });
 
+  it('loads an archived plan without an unreadable log entry, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });
+    const bad = { sessionId: 'nope', date: '2026-12-14', status: 'done', where: 'outdoors' };
+    const e = entry('a', '2026-12-10T07:00:00.000Z');
+    storage.data.set(archiveKey('a'), JSON.stringify({ ...e, plan: { ...plan, log: [bad] } }));
+    expect(loadWholeArchive(storage).entries).toEqual([e]);
+    expect(warn.mock.calls.map((c) => c[0])).toEqual(['Dropped 1 unreadable log entries']);
+  });
+
   it('drops a race result stored on a plan that is not a race plan', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = memoryStorage({ [ARCHIVE_KEY]: JSON.stringify(['a']) });

@@ -1,6 +1,6 @@
 import { InvalidRequestError, checkRunSummary, checkTrack } from '@openrun/engine';
 import type { RunSummary, TrackPoint } from '@openrun/engine';
-import { describeError } from './planStore';
+import { describeError } from '@openrun/training';
 import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
 

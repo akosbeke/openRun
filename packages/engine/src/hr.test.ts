@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HR_ZONE_FOR_EFFORT,
   checkHrSetting,
+  checkHrShape,
   hrZones,
   resolveZones,
   setBirthDate,
@@ -201,6 +202,25 @@ describe('setting edits', () => {
   it('setBirthDate checks the age', () => {
     expect(setBirthDate({}, '1990-06-15', today)).toEqual({ birthDate: '1990-06-15' });
     expect(() => setBirthDate({}, '2026-01-01', today)).toThrow(InvalidRequestError);
+  });
+});
+
+describe('checkHrShape', () => {
+  it('takes a birth date at any age, the day it is read not being known', () => {
+    const s = { birthDate: '1900-01-01', restHr: 48 };
+    expect(checkHrShape(s)).toEqual(s);
+    expect(checkHrShape({ birthDate: '2030-01-01' })).toEqual({ birthDate: '2030-01-01' });
+  });
+
+  it('rejects a birth date that is not a calendar day', () => {
+    expect(() => checkHrShape({ birthDate: '1990-02-30' })).toThrow(InvalidRequestError);
+    expect(() => checkHrShape({ birthDate: 19900101 })).toThrow(InvalidRequestError);
+  });
+
+  it('rejects what checkHrSetting rejects apart from the age', () => {
+    expect(() => checkHrShape({ restHr: 20 })).toThrow(InvalidRequestError);
+    expect(() => checkHrShape({ other: 1 })).toThrow(InvalidRequestError);
+    expect(() => checkHrShape(null)).toThrow(InvalidRequestError);
   });
 });
 

@@ -1,16 +1,9 @@
-import { cutPlanAt, isInstant } from '@openrun/engine';
+import { cutPlanAt } from '@openrun/engine';
 import type { RaceResult } from '@openrun/engine';
+import { describeError, readArchived } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
-import {
-  describeError,
-  isPlan,
-  isRaceResult,
-  isRecord,
-  readChecked,
-  usableHistory,
-} from './planStore';
+import { warnHistoryDropped } from './planStore';
 import type { PlanStorage } from './planStore';
-import { isValidIsoDate } from './dates';
 
 export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
@@ -41,37 +34,13 @@ function parseWhole(json: string): ArchivedPlan | string {
     if (e instanceof SyntaxError) return describeError(e);
     throw e;
   }
-  if (
-    !isRecord(parsed) ||
-    typeof parsed.id !== 'string' ||
-    (parsed.outcome !== 'completed' && parsed.outcome !== 'abandoned') ||
-    typeof parsed.archivedAt !== 'string' ||
-    !isInstant(parsed.archivedAt) ||
-    !isPlan(parsed.plan) ||
-    !Array.isArray(parsed.history) ||
-    (parsed.raceResult !== undefined && !isRaceResult(parsed.raceResult)) ||
-    (parsed.end !== undefined && !(typeof parsed.end === 'string' && isValidIsoDate(parsed.end)))
-  ) {
-    return 'not an archived plan';
+  const read = readArchived(parsed);
+  if (typeof read === 'string') return read;
+  warnHistoryDropped({ ...read, logDropped: read.planLogDropped + read.logDropped });
+  if (read.resultDropped) {
+    console.warn(`Dropping the race result of the archived plan ${read.entry.id}: not a race plan`);
   }
-  const read = readChecked(parsed.plan);
-  if (!read.ok) return read.where;
-  const { plan } = read;
-  const end = parsed.end;
-  const entry: ArchivedPlan = {
-    id: parsed.id,
-    plan,
-    history: usableHistory(parsed.history),
-    outcome: parsed.outcome,
-    archivedAt: parsed.archivedAt,
-    ...(end !== undefined && { end }),
-  };
-  if (parsed.raceResult === undefined) return entry;
-  if (plan.request.kind !== 'race') {
-    console.warn(`Dropping the race result of the archived plan ${parsed.id}: not a race plan`);
-    return entry;
-  }
-  return { ...entry, raceResult: parsed.raceResult };
+  return read.entry;
 }
 
 function parseEntry(json: string): ArchivedPlan | string {

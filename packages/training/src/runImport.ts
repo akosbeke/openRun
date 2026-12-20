@@ -285,8 +285,17 @@ export function importRuns(
   const { recordOnly } = input;
   const ids = { current: chain.currentId, next: chain.next?.id };
   const start = { current: chain.current.plan, next: chain.next?.plan };
+  // The plan ids the watch knows for each planned session
+  const planIdsOf = new Map<string, string[]>();
+  for (const [planId, { plannedId }] of Object.entries(sent)) {
+    const held = planIdsOf.get(plannedId);
+    if (held === undefined) planIdsOf.set(plannedId, [planId]);
+    else held.push(planId);
+  }
   let fromWatch = [...input.fromWatch];
   const treadmill = [...input.treadmill];
+  const treadmillKey = (planId: string, plannedId: string) => JSON.stringify([planId, plannedId]);
+  const waitingTreadmill = new Set(treadmill.map((t) => treadmillKey(t.planId, t.plannedId)));
   const plans = { ...start };
   const planOf = (key: Key): Plan => {
     const held = plans[key];
@@ -364,9 +373,7 @@ export function importRuns(
       continue;
     }
     handledWorkoutIds.push(run.workoutId);
-    for (const [planId, other] of Object.entries(sent)) {
-      if (other.plannedId === entry.plannedId) handledPlanIds.add(planId);
-    }
+    for (const planId of planIdsOf.get(entry.plannedId) ?? []) handledPlanIds.add(planId);
     const key = holderOf(entry.plannedId);
     // No plan of the chain holds the session any more
     if (key === undefined) {
@@ -446,7 +453,8 @@ export function importRuns(
       const planned = plannedId(session);
       const planId = ids[key];
       if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
-      if (!treadmill.some((t) => t.planId === planId && t.plannedId === planned)) {
+      if (!waitingTreadmill.has(treadmillKey(planId, planned))) {
+        waitingTreadmill.add(treadmillKey(planId, planned));
         treadmill.push({
           planId,
           plannedId: planned,
@@ -464,8 +472,13 @@ export function importRuns(
   const workoutIds = [...fromWatch.map((f) => f.workoutId), ...treadmillIds];
   // Record-only mode changes no log
   if (workoutIds.length > 0 && !recordOnly) {
+    // The first rating Health has for each workout
+    const ratings = new Map<string, number | undefined>();
+    for (const { workoutId, effort } of input.efforts) {
+      if (!ratings.has(workoutId)) ratings.set(workoutId, effort);
+    }
     const ratingOf = (workoutId: string | undefined) =>
-      effortOf(input.efforts.find((e) => e.workoutId === workoutId)?.effort);
+      workoutId === undefined ? undefined : effortOf(ratings.get(workoutId));
     for (const [i, item] of treadmill.entries()) {
       const rating = ratingOf(item.workoutId);
       if (rating !== undefined) treadmill[i] = { ...item, effort: rating };

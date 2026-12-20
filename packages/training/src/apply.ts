@@ -32,6 +32,7 @@ import {
   withCurrent,
   withNext,
 } from './chain.js';
+import type { ArchivedPlan } from './archive.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, proposalOf } from './operation.js';
@@ -119,27 +120,40 @@ function written(
   };
 }
 
+// archivedAt is the instant on the operation, so a change made offline can archive a plan earlier
+// than one archived before it arrived. Stable: a new entry stays ahead of an older one at its instant
+const newestArchivedFirst = (list: ArchivedPlan[]): ArchivedPlan[] =>
+  list.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
+
 // The first plan, or a plan replacing the current one, which is archived
 function started(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'startPlan' }>,
 ): TrainingDocument {
-  const plan = generatePlan(op.args.request);
   const { id, unit } = op.args;
+  // A plan's id keys its archive entry, so it is new
+  if (id === doc.chain?.currentId || doc.pastPlans.some((e) => e.id === id)) {
+    throw new InvalidRequestError('id', 'is already the id of a plan');
+  }
+  const plan = generatePlan(op.args.request);
   if (doc.chain === undefined) {
     return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
   }
   const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit);
-  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans], unit };
+  // A plan archived before, whose chain was not saved after it, is archived again
+  const kept = doc.pastPlans.filter((e) => e.id !== archived.id);
+  const pastPlans = newestArchivedFirst([archived, ...kept]);
+  return { ...written(doc, state, op.today), pastPlans, unit };
 }
 
 const newestEndFirst = <T extends { end: string }>(list: T[]): T[] =>
   list.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
 
-// A record replaces the summary with its id
+// A record replaces the summary with its id; of records with one id, the last is kept
 function withRuns(runs: readonly RunSummary[], records: readonly RunRecord[]): RunSummary[] {
-  const ids = new Set(records.map((r) => r.id));
-  return newestEndFirst([...runs.filter((r) => !ids.has(r.id)), ...records.map(summarize)]);
+  const latest = new Map(records.map((r) => [r.id, r]));
+  const kept = runs.filter((r) => !latest.has(r.id));
+  return newestEndFirst([...kept, ...[...latest.values()].map(summarize)]);
 }
 
 // A record replaces the activity with its id in place
@@ -175,6 +189,17 @@ function withoutRuns(
   return { ...written(doc, after, op.today), runs };
 }
 
+// A history holds each id once, and the fitness log keeps a change's id after its entry has left
+// the history, whether past the cap or with a replaced plan
+function checkNewEntry(doc: TrainingDocument, chain: ChainState, id: string, field: string): void {
+  if (chain.current.history.some((e) => e.id === id)) {
+    throw new InvalidRequestError(field, 'is already in the history');
+  }
+  if (doc.fitness.some((e) => e.cause.kind === 'change' && e.cause.changeId === id)) {
+    throw new InvalidRequestError(field, 'is already the id of a change');
+  }
+}
+
 // A move in the current plan gets an undo entry; a follower the import changed is kept as it left it
 function imported(
   doc: TrainingDocument,
@@ -190,6 +215,7 @@ function imported(
   if (first !== undefined) {
     const label = `Moved ${runAt(current, first.sessionId).name} to the day you ran it`;
     const entry = { id: op.args.moveEntryId, label };
+    checkNewEntry(doc, chain, entry.id, 'moveEntryId');
     after = withCurrent(chain, recordChange(chain.current, current, entry, op.at), unit);
     cause = { kind: 'change', label, changeId: entry.id };
   } else if (current !== chain.current.plan) {
@@ -270,10 +296,13 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       const ids = new Set(archived.map((e) => e.id));
       return {
         ...written(doc, state, op.today),
-        pastPlans: [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
+        pastPlans: newestArchivedFirst(
+          [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
+        ),
       };
     }
     default: {
+      checkNewEntry(doc, chain, op.entry.id, 'entry.id');
       const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
       const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };

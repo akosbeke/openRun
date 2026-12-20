@@ -320,6 +320,12 @@ describe('applyOperation: plan changes', () => {
     }
   });
 
+  it('refuses a change whose undo entry id is already in the history', () => {
+    const once = applyOperation(doc, change({ op: 'recalibrate', args: { result: raceResult } }));
+    const again = change({ op: 'moveSession', args: { sessionId: run.id, toDate } });
+    expect(() => applyOperation(once.doc, again)).toThrow(InvalidRequestError);
+  });
+
   it('refuses to undo a change that is not in the history', () => {
     expect(() => applyOperation(doc, make({ op: 'undo', args: { entryId: 'nope' } }))).toThrow(
       InvalidRequestError,

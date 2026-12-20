@@ -1,4 +1,4 @@
-import { generatePlan } from '@openrun/engine';
+import { InvalidRequestError, generatePlan } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { applyOperation } from './apply.js';
 import { LinedStartError, rebuildNext } from './chain.js';
@@ -7,8 +7,9 @@ import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { makeOperation } from './operation.js';
 import type { Operation, OperationBody } from './operation.js';
-import { newChainState } from './plan.js';
+import { MAX_HISTORY, newChainState } from './plan.js';
 import type { ChainState } from './plan.js';
+import { checkDocument } from './check.js';
 import { fixturePlans } from './plans.test-helpers.js';
 
 const AT = '2027-01-25T08:00:00.000Z';
@@ -22,6 +23,8 @@ const docOf = (p: Plan, unit: DistanceUnit = 'km'): TrainingDocument => ({
   unit,
   fitness: fitnessAfter([], p, { kind: 'plan', planKind: p.request.kind }, p.request.startDate),
 });
+
+const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const make = (body: OperationBody, today: IsoDate = LINE_UP_DAY): Operation =>
   makeOperation(body, { today, at: AT }, []);
@@ -61,6 +64,17 @@ describe('applyOperation: lifecycle', () => {
     expect(after.fitness).toEqual([
       expect.objectContaining({ cause: { kind: 'plan', planKind: 'race' } }),
     ]);
+  });
+
+  it('refuses a new plan with the id of the current plan or of a past plan', () => {
+    const start = (id: string) => ({
+      op: 'startPlan' as const,
+      args: { request: halfRequest, id, unit: 'km' as const },
+    });
+    expect(() => applied(benchmark, start('c1'))).toThrow(InvalidRequestError);
+    const replaced = applied(benchmark, start('p2'));
+    expect(() => applied(replaced, start('c1'))).toThrow(InvalidRequestError);
+    expect(() => applied(replaced, start('p2'))).toThrow(InvalidRequestError);
   });
 
   it('replacing a plan archives it as abandoned, or completed when it was the fallback', () => {
@@ -204,6 +218,129 @@ describe('applyOperation: lifecycle', () => {
     expect(applied(benchmark, { op: 'setHr', args: { setting } })).toEqual({
       ...benchmark,
       hr: setting,
+    });
+  });
+
+  it('keeps past plans newest archivedAt first when an older change arrives later', () => {
+    const start = (doc: TrainingDocument, id: string, at: string) =>
+      applyOperation(
+        doc,
+        makeOperation(
+          { op: 'startPlan', args: { request: halfRequest, id, unit: 'km' } },
+          { today: LINE_UP_DAY, at },
+          [],
+        ),
+      ).doc;
+    const online = start(benchmark, 'p2', '2026-12-01T11:00:00.000Z');
+    // Made offline at 10:00, sent after the 11:00 change
+    const offline = start(online, 'p3', '2026-12-01T10:00:00.000Z');
+    expect(offline.pastPlans.map((e) => [e.id, e.archivedAt])).toEqual([
+      ['c1', '2026-12-01T11:00:00.000Z'],
+      ['p2', '2026-12-01T10:00:00.000Z'],
+    ]);
+    expect(checkDocument(JSON.parse(JSON.stringify(offline)))).toEqual(offline);
+
+    const advanced = applyOperation(
+      offline,
+      makeOperation(
+        { op: 'advance', args: {} },
+        { today: '2027-06-01', at: '2026-11-01T00:00:00.000Z' },
+        [],
+      ),
+    ).doc;
+    const ats = advanced.pastPlans.map((e) => Date.parse(e.archivedAt));
+    expect(advanced.pastPlans.length).toBeGreaterThan(offline.pastPlans.length);
+    expect(ats).toEqual([...ats].sort((a, b) => b - a));
+  });
+
+  it('places a plan archived at the same instant as a past plan first', () => {
+    const at = '2026-12-01T11:00:00.000Z';
+    const start = (doc: TrainingDocument, id: string) =>
+      applyOperation(
+        doc,
+        makeOperation(
+          { op: 'startPlan', args: { request: halfRequest, id, unit: 'km' } },
+          { today: LINE_UP_DAY, at },
+          [],
+        ),
+      ).doc;
+    const twice = start(start(benchmark, 'p2'), 'p3');
+    expect(twice.pastPlans.map((e) => [e.id, e.archivedAt])).toEqual([
+      ['p2', at],
+      ['c1', at],
+    ]);
+  });
+
+  it('replacing a plan archived before its chain was saved keeps one entry for it', () => {
+    // The recovery was archived, but the chain left behind it was not
+    const archivedAgain = applied(recovery, { op: 'advance', args: {} }, '2027-02-03');
+    const split = { ...recovery, pastPlans: archivedAgain.pastPlans };
+    const recoveryId = chainOf(recovery).currentId;
+    expect(split.pastPlans.map((e) => e.id)).toContain(recoveryId);
+    expect(checkDocument(json(split))).toEqual(split);
+
+    const after = applied(split, {
+      op: 'startPlan',
+      args: { request: halfRequest, id: 'p3', unit: 'km' },
+    });
+    expect(after.pastPlans.filter((e) => e.id === recoveryId)).toHaveLength(1);
+    expect(after.pastPlans[0]).toMatchObject({ id: recoveryId, outcome: 'abandoned' });
+    expect(checkDocument(json(after))).toEqual(after);
+  });
+
+  describe('every document a sequence of operations leaves passes checkDocument', () => {
+    const recalibrate = (id: string, timeS: number): OperationBody => ({
+      op: 'recalibrate',
+      args: { result: { distanceM: 5000, timeS, date: '2026-11-28', source: 'timeTrial' } },
+      entry: { id, label: 'Update race time' },
+    });
+    const start = (id: string, request: PlanRequest = halfRequest): OperationBody => ({
+      op: 'startPlan',
+      args: { request, id, unit: 'km' },
+    });
+
+    // Applies each body in turn, a refused one leaving the document as it was; names the refused
+    function sequence(bodies: OperationBody[]): { doc: TrainingDocument; refused: number[] } {
+      let doc = emptyDocument;
+      const refused: number[] = [];
+      bodies.forEach((body, i) => {
+        try {
+          doc = applied(doc, body);
+        } catch (e) {
+          if (!(e instanceof InvalidRequestError)) throw e;
+          refused.push(i);
+        }
+        expect(checkDocument(json(doc))).toEqual(doc);
+      });
+      return { doc, refused };
+    }
+
+    it('refuses a change id a plan replaced before already used', () => {
+      const { doc, refused } = sequence([
+        start('p1', fixturePlans.benchmark.request),
+        recalibrate('e1', 1500),
+        start('p2'),
+        recalibrate('e1', 1400),
+        recalibrate('e2', 1400),
+      ]);
+      expect(refused).toEqual([3]);
+      expect(chainOf(doc).current.history.map((e) => e.id)).toEqual(['e2']);
+    });
+
+    it('refuses a change id that left the history but is still in the fitness log', () => {
+      const goals: OperationBody[] = Array.from({ length: MAX_HISTORY }, (_, i) => ({
+        op: 'setGoalTime',
+        args: { goalTimeS: 3000 + (i % 2) * 60 },
+        entry: { id: `g${i}`, label: 'Goal time' },
+      }));
+      const { doc, refused } = sequence([
+        start('p1', fixturePlans.benchmark.request),
+        recalibrate('e1', 1500),
+        ...goals,
+        recalibrate('e1', 1400),
+      ]);
+      expect(chainOf(doc).current.history.map((e) => e.id)).not.toContain('e1');
+      expect(refused).toEqual([goals.length + 2]);
     });
   });
 

@@ -1,0 +1,41 @@
+import type { TrainingDocument } from './document.js';
+
+// JSON with every object's keys sorted and undefined fields left out, so equal values give equal text
+function canonical(v: unknown): string {
+  if (Array.isArray(v))
+    return `[${v.map((x) => (x === undefined ? 'null' : canonical(x))).join(',')}]`;
+  if (typeof v === 'object' && v !== null) {
+    const fields = Object.keys(v)
+      .sort()
+      .flatMap((k) => {
+        const x = (v as Record<string, unknown>)[k];
+        return x === undefined ? [] : [`${JSON.stringify(k)}:${canonical(x)}`];
+      });
+    return `{${fields.join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+// 64-bit FNV-1a of the UTF-8 bytes, in four 16-bit limbs so every product stays exact
+export function fnv1a64(s: string): string {
+  let [h0, h1, h2, h3] = [0x2325, 0x8422, 0x9ce4, 0xcbf2];
+  for (const byte of new TextEncoder().encode(s)) {
+    h0 ^= byte;
+    // Times the prime 2^40 + 0x1b3
+    const t0 = h0 * 0x1b3;
+    let t1 = h1 * 0x1b3;
+    let t2 = h2 * 0x1b3 + (h0 << 8);
+    const t3 = h3 * 0x1b3 + (h1 << 8);
+    t1 += t0 >>> 16;
+    t2 += t1 >>> 16;
+    h0 = t0 & 0xffff;
+    h1 = t1 & 0xffff;
+    h2 = t2 & 0xffff;
+    h3 = (t3 + (t2 >>> 16)) & 0xffff;
+  }
+  return [h3, h2, h1, h0].map((h) => h.toString(16).padStart(4, '0')).join('');
+}
+
+// The plan state only: runs, activities, settings and the fitness log can change in between
+// without a previewed plan change needing a re-check
+export const fingerprint = (doc: TrainingDocument): string => fnv1a64(canonical(doc.chain ?? null));
