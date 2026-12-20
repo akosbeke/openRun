@@ -1,49 +1,14 @@
-import {
-  ENGINE_VERSION,
-  FEET_PER_METRE,
-  InvalidRequestError,
-  addActivity,
-  addTuneUp,
-  atAltitude,
-  changeDays,
-  changeStyle,
-  chainEnd,
-  clearHotDay,
-  deepEqual,
-  diffPlans,
-  easeBackIn,
-  easeForActivity,
-  easeOff,
-  goAway,
-  hotDay,
-  moveSession,
-  recalibrate,
-  removeActivity,
-  setGoalTime,
-  shortenForActivity,
-  shortenSession,
-  undoPlan,
-} from '@openrun/engine';
+import { FEET_PER_METRE, InvalidRequestError, deepEqual } from '@openrun/engine';
 import type {
   ActivityRecord,
-  ActivitySuggestion,
-  AltitudeStay,
-  DaysChange,
   DistanceUnit,
-  EaseWindow,
-  HotDay,
   IsoDate,
   Plan,
-  PlannedActivity,
   Proposal,
-  RaceResult,
   Session,
-  ShortenTarget,
-  StyleChange,
-  TuneUp,
-  Trip,
 } from '@openrun/engine';
-import type { Category, HistoryItem } from './data.js';
+import type { HistoryEntry, OperationBody, PlanChangeBody } from '@openrun/training';
+import type { Category } from './data.js';
 import {
   activityNoun,
   dateRangeText,
@@ -57,101 +22,14 @@ import {
   timeText,
 } from './text.js';
 
-export type OperationBody =
-  | { op: 'moveSession'; args: { sessionId: string; toDate: IsoDate } }
-  | { op: 'shortenSession'; args: { sessionId: string; target: ShortenTarget } }
-  | { op: 'easeOff'; args: { window: EaseWindow } }
-  | { op: 'goAway'; args: { trip: Trip } }
-  | { op: 'changeDays'; args: { change: DaysChange } }
-  | { op: 'changeStyle'; args: { change: StyleChange } }
-  | { op: 'addTuneUp'; args: { race: TuneUp } }
-  | { op: 'setGoalTime'; args: { goalTimeS?: number } }
-  | { op: 'easeBackIn'; args: Record<string, never> }
-  | { op: 'addActivity'; args: { activity: PlannedActivity } }
-  | { op: 'removeActivity'; args: { sessionId: string } }
-  | { op: 'hotDay'; args: { day: HotDay } }
-  | { op: 'clearHotDay'; args: { date: IsoDate } }
-  | { op: 'atAltitude'; args: { stay: AltitudeStay } }
-  | { op: 'recalibrate'; args: { result: RaceResult } }
-  | { op: 'shortenForActivity' | 'easeForActivity'; args: { suggestion: ActivitySuggestion } }
-  | { op: 'undo'; args: { entryId: string } };
+// What a coach tool asks for: a plan change, or undoing one
+export type ChangeBody =
+  Exclude<PlanChangeBody, { op: 'changeUnit' }> | Extract<OperationBody, { op: 'undo' }>;
 
-// Plain JSON: a host stores it and replays it later, getting the same proposal
-export type Operation = OperationBody & { today: IsoDate; engineVersion: string };
-
-export type OperationContext = {
-  plan: Plan;
-  next?: Plan;
-  history: readonly HistoryItem[];
-  waiting: readonly string[];
-};
-
-export const makeOperation = (body: OperationBody, today: IsoDate): Operation => ({
-  ...body,
-  today,
-  engineVersion: ENGINE_VERSION,
-});
-
-function historyEntry(history: readonly HistoryItem[], id: string): HistoryItem {
+function historyEntry(history: readonly HistoryEntry[], id: string): HistoryEntry {
   const entry = history.find((h) => h.id === id);
   if (!entry) throw new InvalidRequestError('entryId', 'no change with this id');
   return entry;
-}
-
-export function runOperation(
-  { plan, next, history, waiting }: OperationContext,
-  op: Operation,
-): Proposal {
-  const { today } = op;
-  switch (op.op) {
-    case 'moveSession':
-      return moveSession(plan, op.args.sessionId, op.args.toDate, chainEnd(plan, next));
-    case 'shortenSession':
-      return shortenSession(plan, op.args.sessionId, op.args.target, today);
-    case 'easeOff':
-      return easeOff(plan, op.args.window, today, waiting);
-    case 'goAway':
-      return goAway(plan, op.args.trip, today, waiting);
-    case 'changeDays':
-      return changeDays(plan, op.args.change, today, waiting);
-    case 'changeStyle':
-      return changeStyle(plan, op.args.change, today, waiting);
-    case 'addTuneUp':
-      return addTuneUp(plan, op.args.race, today, waiting);
-    case 'setGoalTime':
-      return setGoalTime(plan, op.args.goalTimeS);
-    case 'easeBackIn':
-      return easeBackIn(plan, today, waiting);
-    case 'addActivity':
-      if (op.args.activity.date > chainEnd(plan, next)) {
-        throw new InvalidRequestError('activity.date', 'is after this plan ends');
-      }
-      return addActivity(plan, op.args.activity, today, waiting);
-    case 'removeActivity':
-      return removeActivity(plan, op.args.sessionId, today);
-    case 'hotDay':
-      return hotDay(plan, op.args.day, today);
-    case 'clearHotDay':
-      return clearHotDay(plan, op.args.date, today);
-    case 'atAltitude':
-      return atAltitude(plan, op.args.stay, today);
-    case 'recalibrate':
-      if (plan.request.kind === 'race' && op.args.result.date === plan.request.race.date) {
-        throw new InvalidRequestError(
-          'result',
-          'is the goal race; enter it in the app, where it starts your recovery',
-        );
-      }
-      return recalibrate(plan, op.args.result, today, waiting);
-    case 'shortenForActivity':
-      return shortenForActivity(plan, op.args.suggestion, today);
-    case 'easeForActivity':
-      return easeForActivity(plan, op.args.suggestion, today);
-    case 'undo': {
-      const proposed = undoPlan(historyEntry(history, op.args.entryId).before, plan, waiting);
-      return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
-    }
-  }
 }
 
 function sessionOf(plan: Plan, id: string): Session {
@@ -171,7 +49,7 @@ export function changedCategories(proposal: Proposal): Category[] {
 }
 
 type LabelLookup = {
-  history?: readonly HistoryItem[];
+  history?: readonly HistoryEntry[];
   activities?: readonly Pick<ActivityRecord, 'id' | 'type'>[];
   // A hot day's temperature or a stay's elevation in the runner's unit, as they typed it
   typed?: number;
@@ -182,13 +60,14 @@ const FAHRENHEIT_OFFSET = 32;
 // The words the app puts on the change it previews. The history and the activity records are
 // needed only for an undo and for a change after an activity
 export function operationLabel(
-  op: Operation,
+  op: ChangeBody,
+  today: IsoDate,
   plan: Plan,
   unit: DistanceUnit,
   { history = [], activities = [], typed }: LabelLookup = {},
 ): string {
   const short = (date: IsoDate) => dateText(date, 'short');
-  const day = (date: IsoDate) => (date === op.today ? 'today' : `on ${short(date)}`);
+  const day = (date: IsoDate) => (date === today ? 'today' : `on ${short(date)}`);
   const feet = unit === 'mi';
   switch (op.op) {
     case 'moveSession': {

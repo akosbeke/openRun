@@ -1,13 +1,15 @@
-import { chainEnd, explain, moveSession } from '@openrun/engine';
-import type { IsoDate, Plan, Proposal, RunSession, Session } from '@openrun/engine';
+import { chainEnd, explain, moveSession, recalibrate } from '@openrun/engine';
+import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
+import { applyOperation, makeOperation } from '@openrun/training';
+import type { ChainState, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
-import { makeOperation } from './operation.js';
+import { planOf, unitOf } from './data.js';
 import { dateText } from './text.js';
 import { PreviewBook, previewSummary } from './preview.js';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
 
 const data = raceData();
-const plan = data.plan as Plan;
+const plan = planOf(data) as Plan;
 const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
 const run = sessions(plan).find((s) => s.kind === 'run' && s.date > TODAY) as RunSession;
 const toDate = ((): IsoDate => {
@@ -21,10 +23,16 @@ const toDate = ((): IsoDate => {
   return d;
 })();
 const move = moveSession(plan, run.id, toDate, chainEnd(plan));
+const NOW = { today: TODAY, at: '2026-12-09T10:00:00.000Z' };
+const entry = { id: 'c1', label: 'Move' };
+const moveBody: PlanChangeBody = { op: 'moveSession', args: { sessionId: run.id, toDate } };
+const appliedOf = (body: PlanChangeBody, d = data): TrainingDocument =>
+  applyOperation(d.doc, makeOperation({ ...body, entry }, NOW, [])).doc;
+const moved = appliedOf(moveBody);
 
 describe('previewSummary', () => {
   it('lists exactly the changed days of a move, in order, with →', () => {
-    const lines = previewSummary(move, data, 'Move').split('\n');
+    const lines = previewSummary(move, data, 'Move', moved).split('\n');
     expect(lines[0]).toBe('Move');
     const dayLines = lines.slice(1, move.diff.days.length + 1);
     expect(move.diff.days.length).toBe(2);
@@ -40,42 +48,50 @@ describe('previewSummary', () => {
   });
 
   it('adds the engine warnings after the day lines', () => {
-    const lines = previewSummary(move, data, 'Move').split('\n');
+    const lines = previewSummary(move, data, 'Move', moved).split('\n');
     expect(lines.slice(move.diff.days.length + 1)).toEqual(
-      move.warnings.map((reason) => explain(reason, data.unit)),
+      move.warnings.map((reason) => explain(reason, unitOf(data))),
     );
   });
 
-  it('adds the side-effect lines only when a next plan exists / the VDOT changes', () => {
-    const plain = previewSummary(move, data, 'Move');
-    expect(plain).not.toContain('lined-up');
-    expect(plain).not.toContain('VDOT');
-    const withNext = previewSummary(move, raceData({ next: plan }), 'Move');
-    expect(withNext.split('\n').at(-1)).toBe('Your lined-up plan is rebuilt to follow.');
-    const vdot = (plan.profile.vdot ?? 50) + 1.25;
-    const changed: Proposal = {
-      ...move,
-      proposed: { ...plan, profile: { ...plan.profile, vdot } },
-    };
-    expect(previewSummary(changed, data, 'Move').split('\n').at(-1)).toBe(
+  it('adds the follower line only when the applied document rebuilds the follower differently', () => {
+    expect(previewSummary(move, data, 'Move', moved)).not.toContain('lined-up');
+    const withNext = raceData({ next: plan });
+    expect(
+      previewSummary(move, withNext, 'Move', appliedOf(moveBody, withNext)).split('\n').at(-1),
+    ).toBe('Your lined-up plan is rebuilt to follow.');
+  });
+
+  it('states the new VDOT from the applied fitness log, and none when it stays', () => {
+    expect(previewSummary(move, data, 'Move', moved)).not.toContain('VDOT');
+    const result = { distanceM: 10000, timeS: 2400, date: '2026-12-06' as IsoDate };
+    const faster = appliedOf({ op: 'recalibrate', args: { result } });
+    const vdot = faster.fitness.at(-1)?.vdot as number;
+    expect(vdot).not.toBe(plan.profile.vdot);
+    const proposal = recalibrate(plan, result, TODAY, []);
+    expect(previewSummary(proposal, data, 'Faster', faster).split('\n').at(-1)).toBe(
       `Your fitness value becomes VDOT ${vdot.toFixed(1)}.`,
     );
   });
 });
 
 describe('PreviewBook', () => {
-  const op = makeOperation({ op: 'moveSession', args: { sessionId: run.id, toDate } }, TODAY);
+  const op = makeOperation({ ...moveBody, entry }, NOW, []);
+  const base = data.doc.chain as ChainState;
+  const changed = moved.chain;
   const createdAt = new Date('2026-12-09T10:00:00Z');
   const book = () => {
     let n = 0;
     const b = new PreviewBook(() => `p${++n}`);
     const p = b.add({
+      id: b.newId(),
       summary: 's',
       operation: op,
       label: 'Move',
       proposal: move,
       categories: ['plan'],
-      basePlan: plan,
+      base,
+      doc: moved,
       createdAt,
     });
     return { b, p };
@@ -92,27 +108,27 @@ describe('PreviewBook', () => {
 
   it('refuses an unknown, an expired (now + 31 min) and a stale preview, each with its message', () => {
     const { b, p } = book();
-    expect(message(() => b.take('nope', plan, createdAt))).toBe(
+    expect(message(() => b.take('nope', base, createdAt))).toBe(
       'is unknown; preview the change again',
     );
-    expect(message(() => b.take(p.id, plan, minutesLater(31)))).toBe(
+    expect(message(() => b.take(p.id, base, minutesLater(31)))).toBe(
       'has expired; preview the change again',
     );
     const second = book();
-    expect(message(() => second.b.take(second.p.id, move.proposed, createdAt))).toBe(
+    expect(message(() => second.b.take(second.p.id, changed, createdAt))).toBe(
       'was made on a plan that has changed since; preview the change again',
     );
   });
 
   it('accepts a preview exactly 30 minutes old', () => {
     const { b, p } = book();
-    expect(b.take(p.id, plan, minutesLater(30))).toBe(p);
+    expect(b.take(p.id, base, minutesLater(30))).toBe(p);
   });
 
   it('returns a preview once; a second take is unknown', () => {
     const { b, p } = book();
-    expect(b.take(p.id, plan, createdAt)).toBe(p);
-    expect(message(() => b.take(p.id, plan, createdAt))).toBe(
+    expect(b.take(p.id, base, createdAt)).toBe(p);
+    expect(message(() => b.take(p.id, base, createdAt))).toBe(
       'is unknown; preview the change again',
     );
   });

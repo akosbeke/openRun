@@ -1,17 +1,11 @@
 import { moveSession, watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
-import {
-  SENT_KEY,
-  SYNC_KEY,
-  IMPORT_KEEP_DAYS,
-  createWatchSync,
-  forgetSent,
-  loadSent,
-} from './sync';
+import { SENT_KEY, SYNC_KEY, createWatchSync, forgetSent, loadSent } from './sync';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');

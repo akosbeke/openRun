@@ -40,43 +40,41 @@ import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
 import { archivePlan, loadArchive, loadArchived, setArchivedResult } from './lib/archiveStore';
-import type { ArchivedPlan } from './lib/archiveStore';
 import {
+  ImportInvariantError,
   LinedStartError,
   advance,
+  applyProposal,
   dismissGoal,
   followerStart,
   lineUp,
+  newChainState,
+  nextFitnessLog,
   rebuildNext,
+  recordChange,
   removeLined,
   replaceCurrent,
+  seedFitnessLog,
   setRaceResult,
+  undoTo,
+  updatePlan,
   withCurrent,
   withNext,
-} from './lib/chain';
-import type { Archive } from './lib/chain';
+} from '@openrun/training';
+import type { ArchivedPlan, ChainState, PlanState } from '@openrun/training';
 import { defaultDate, findSession, localToday } from './lib/dates';
 import { collectExport, hasOtherData } from './lib/export/collect';
-import { loadFitnessLog, nextFitnessLog, saveFitnessLog, seedFitnessLog } from './lib/fitnessLog';
+import { loadFitnessLog, saveFitnessLog } from './lib/fitnessLog';
 import { loadHrSetting, saveHrSetting } from './lib/hrSetting';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
-import { ImportInvariantError } from './lib/import/runImport';
 import type { PassResult } from './lib/import/runImport';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
 import { goBack, replaceHash } from './lib/navigation';
 import type { Loaded } from './lib/planSource';
-import {
-  applyProposal,
-  loadPlan,
-  newChainState,
-  recordChange,
-  saveChain,
-  undoTo,
-  updatePlan,
-} from './lib/planStore';
-import type { ChainState, PlanState, Propose } from './lib/planStore';
+import { loadPlan, newId, saveChain } from './lib/planStore';
+import type { Propose } from './lib/planStore';
 import { deleteActivities, loadActivities, saveActivities } from './lib/activityStore';
 import { deleteRuns, loadRuns, saveRuns, saveSummaries } from './lib/runStore';
 import { parseHash, setupHash, toHash } from './lib/route';
@@ -216,16 +214,10 @@ function loadInitial(): {
 }
 
 // An archive id is the chain's currentId, which a document of version 1 only keeps once saved, so
-// the chain goes to disk before its first archive entry. failed: an entry could not be written
-function archiveAfterSaving(chain: ChainState): { archive: Archive; failed: () => boolean } {
-  let saved = false;
-  let failed = false;
-  const archive: Archive = (entry) => {
-    if (!saved) saved = saveChain(writeStorage, chain);
-    failed = !saved || !archivePlan(readWriteStorage, entry);
-    return !failed;
-  };
-  return { archive, failed: () => failed };
+// the chain goes to disk before its first archive entry. False when an entry could not be written
+function archiveAfterSaving(chain: ChainState, entries: readonly ArchivedPlan[]): boolean {
+  if (entries.length === 0) return true;
+  return saveChain(writeStorage, chain) && entries.every((e) => archivePlan(readWriteStorage, e));
 }
 
 // After a delete that could not be finished nothing may be shown, read from Health or planned: what
@@ -395,10 +387,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const advanceChain = () => {
     const chain = latest.current;
     if (chain === undefined) return;
-    const { archive, failed } = archiveAfterSaving(chain);
-    const next = advance(chain, localToday(new Date()), archive, new Date(), unit);
-    setArchiveFailed(failed());
-    if (next !== chain) store(next);
+    const { state: next, archived } = advance(
+      chain,
+      localToday(new Date()),
+      new Date().toISOString(),
+      unit,
+    );
+    const saved = archiveAfterSaving(chain, archived);
+    setArchiveFailed(!saved);
+    if (saved && next !== chain) store(next);
   };
   const advanceRef = useRef(advanceChain);
   advanceRef.current = advanceChain;
@@ -416,7 +413,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (session?.kind !== 'run')
         throw new ImportInvariantError(`No run ${first.sessionId} after the import`);
       const label = `Moved ${session.name} to the day you ran it`;
-      changed = withCurrent(chain, recordChange(chain.current, plan, label, new Date()), unit);
+      changed = withCurrent(
+        chain,
+        recordChange(
+          chain.current,
+          plan,
+          { id: newId(new Date()), label },
+          new Date().toISOString(),
+        ),
+        unit,
+      );
     } else if (plan !== chain.current.plan) {
       changed = withCurrent(chain, updatePlan(chain.current, plan), unit);
     }
@@ -582,12 +588,18 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (chain === undefined) {
       unitUndecided.current = false;
       unsavedUnit.current = unit;
-      store(rebuildNext(newChainState(next.plan), unit));
+      store(rebuildNext(newChainState(next.plan, newId(new Date())), unit));
     } else {
-      const { archive, failed } = archiveAfterSaving(chain);
-      const replaced = replaceCurrent(chain, next.plan, archive, new Date(), unit);
-      setArchiveFailed(failed());
-      if (failed()) return;
+      const { state: replaced, archived } = replaceCurrent(
+        chain,
+        next.plan,
+        newId(new Date()),
+        new Date().toISOString(),
+        unit,
+      );
+      const saved = archiveAfterSaving(chain, [archived]);
+      setArchiveFailed(!saved);
+      if (!saved) return;
       store(replaced);
     }
     go({ name: 'today' }, defaultDate(next.plan, localToday(new Date())));
@@ -703,7 +715,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setPending({ proposal, label, afterApply, plan, pendingIds });
 
   const apply = ({ proposal, label, afterApply }: Pending) => {
-    change((current) => applyProposal(current, proposal, label, new Date()));
+    change((current) =>
+      applyProposal(current, proposal, { id: newId(new Date()), label }, new Date().toISOString()),
+    );
     setPending(undefined);
     afterApply?.(currentChain().current.plan);
   };

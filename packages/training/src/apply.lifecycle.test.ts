@@ -1,0 +1,232 @@
+import { generatePlan } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import { applyOperation } from './apply.js';
+import { LinedStartError, rebuildNext } from './chain.js';
+import { emptyDocument } from './document.js';
+import type { TrainingDocument } from './document.js';
+import { fitnessAfter } from './fitness.js';
+import { makeOperation } from './operation.js';
+import type { Operation, OperationBody } from './operation.js';
+import { newChainState } from './plan.js';
+import type { ChainState } from './plan.js';
+import { fixturePlans } from './plans.test-helpers.js';
+
+const AT = '2027-01-25T08:00:00.000Z';
+const LINE_UP_DAY = '2026-12-01';
+const RACE_DATE = '2027-01-24';
+const raceResult: RaceResult = { distanceM: 10000, timeS: 3000, date: RACE_DATE };
+
+const docOf = (p: Plan, unit: DistanceUnit = 'km'): TrainingDocument => ({
+  ...emptyDocument,
+  chain: rebuildNext(newChainState(p, 'c1'), unit),
+  unit,
+  fitness: fitnessAfter([], p, { kind: 'plan', planKind: p.request.kind }, p.request.startDate),
+});
+
+const make = (body: OperationBody, today: IsoDate = LINE_UP_DAY): Operation =>
+  makeOperation(body, { today, at: AT }, []);
+const applied = (doc: TrainingDocument, body: OperationBody, today?: IsoDate): TrainingDocument =>
+  applyOperation(doc, make(body, today)).doc;
+
+const chainOf = (d: TrainingDocument): ChainState => {
+  if (d.chain === undefined) throw new Error('expected a plan');
+  return d.chain;
+};
+
+function linedRequest(raceDate = '2027-05-02'): PlanRequest {
+  const req = fixturePlans.benchmark.request;
+  if (req.kind !== 'race') throw new Error('benchmark is a race request');
+  return { ...req, startDate: '2026-12-28', race: { ...req.race, date: raceDate } };
+}
+
+const benchmark = docOf(fixturePlans.benchmark);
+const recovery = applied(benchmark, { op: 'advance', args: {} }, '2027-01-25');
+const fallback = applied(benchmark, { op: 'advance', args: {} }, '2027-02-03');
+const lined = applied(benchmark, { op: 'lineUp', args: { request: linedRequest() } });
+const halfRequest = fixturePlans.half205Hilly.request;
+
+describe('applyOperation: lifecycle', () => {
+  it('starts the first plan with the given id and unit', () => {
+    const request = fixturePlans.benchmark.request;
+    const after = applied(emptyDocument, {
+      op: 'startPlan',
+      args: { request, id: 'p1', unit: 'mi' },
+    });
+    const chain = chainOf(after);
+    expect(after.unit).toBe('mi');
+    expect(chain.currentId).toBe('p1');
+    expect(chain.current).toEqual({ plan: generatePlan(request), history: [] });
+    expect(chain.next?.plan.request).toMatchObject({ kind: 'recovery', unit: 'mi' });
+    expect(after.pastPlans).toEqual([]);
+    expect(after.fitness).toEqual([
+      expect.objectContaining({ cause: { kind: 'plan', planKind: 'race' } }),
+    ]);
+  });
+
+  it('replacing a plan archives it as abandoned, or completed when it was the fallback', () => {
+    const replaced = applied(benchmark, {
+      op: 'startPlan',
+      args: { request: halfRequest, id: 'p2', unit: 'km' },
+    });
+    expect(chainOf(replaced).currentId).toBe('p2');
+    expect(chainOf(replaced).current.plan).toEqual(fixturePlans.half205Hilly);
+    expect(replaced.pastPlans).toEqual([
+      {
+        id: 'c1',
+        plan: fixturePlans.benchmark,
+        history: [],
+        outcome: 'abandoned',
+        archivedAt: AT,
+      },
+    ]);
+
+    const fromBase = applied(fallback, {
+      op: 'startPlan',
+      args: { request: halfRequest, id: 'p3', unit: 'km' },
+    });
+    expect(fromBase.pastPlans.map((e) => [e.plan.request.kind, e.outcome, e.archivedAt])).toEqual([
+      ['base', 'completed', AT],
+      ['recovery', 'completed', AT],
+      ['race', 'completed', AT],
+    ]);
+    expect(chainOf(fromBase).fallback).toBe(false);
+  });
+
+  it('replacing a plan takes the unit it is started with', () => {
+    const replaced = applied(benchmark, {
+      op: 'startPlan',
+      args: { request: fixturePlans.benchmark.request, id: 'p2', unit: 'mi' },
+    });
+    expect(replaced.unit).toBe('mi');
+    expect(chainOf(replaced).next?.plan.request).toMatchObject({ kind: 'recovery', unit: 'mi' });
+  });
+
+  it('advance crosses two boundaries in one operation', () => {
+    const recoveryId = chainOf(benchmark).next?.id;
+    expect(fallback.pastPlans.map((e) => [e.id, e.plan.request.kind])).toEqual([
+      [recoveryId, 'recovery'],
+      ['c1', 'race'],
+    ]);
+    const chain = chainOf(fallback);
+    expect(chain.current.plan.request).toMatchObject({ kind: 'base', startDate: '2027-02-01' });
+    expect(chain.currentId).toMatch(/-2027-02-01$/);
+    expect(chain.fallback).toBe(true);
+  });
+
+  it('advance with nothing due returns the same document', () => {
+    expect(applyOperation(benchmark, make({ op: 'advance', args: {} }, RACE_DATE)).doc).toBe(
+      benchmark,
+    );
+  });
+
+  it('a race result during recovery also goes onto the archived race plan', () => {
+    const after = applied(
+      recovery,
+      { op: 'setRaceResult', args: { result: raceResult } },
+      '2027-01-25',
+    );
+    expect(chainOf(after).raceResult).toEqual(raceResult);
+    expect(after.pastPlans).toEqual([{ ...recovery.pastPlans[0], raceResult }]);
+
+    // A recovery with weeks left is recalibrated, so the result gives a fitness entry
+    const marathon = applied(
+      docOf(fixturePlans.marathon315),
+      { op: 'advance', args: {} },
+      '2027-04-19',
+    );
+    const result: RaceResult = { distanceM: 42195, timeS: 11400, date: '2027-04-18' };
+    const recalibrated = applied(marathon, { op: 'setRaceResult', args: { result } }, '2027-04-19');
+    expect(recalibrated.fitness.at(-1)).toMatchObject({
+      date: '2027-04-19',
+      cause: { kind: 'raceResult' },
+    });
+
+    // On race day the race plan is not archived yet; it takes the result when it is
+    const raceDay = applied(benchmark, { op: 'setRaceResult', args: { result: raceResult } });
+    expect(raceDay.pastPlans).toEqual([]);
+    const archived = applied(raceDay, { op: 'advance', args: {} }, '2027-01-25');
+    expect(archived.pastPlans[0]?.raceResult).toEqual(raceResult);
+  });
+
+  it('a race result patches no archived plan that is not a race plan', () => {
+    const [race, ...rest] = recovery.pastPlans;
+    if (race === undefined) throw new Error('expected the archived race plan');
+    const notRace = { ...race, plan: fixturePlans.baseOpenEnded };
+    const doc = { ...recovery, pastPlans: [notRace, ...rest] };
+    const after = applied(doc, { op: 'setRaceResult', args: { result: raceResult } }, '2027-01-25');
+    expect(after.pastPlans).toEqual([notRace, ...rest]);
+  });
+
+  it('lining up a plan that starts today behind an open-ended base throws LinedStartError', () => {
+    const base = docOf(fixturePlans.baseOpenEnded);
+    const today = '2027-01-04';
+    const body: OperationBody = {
+      op: 'lineUp',
+      args: { request: { ...linedRequest(), startDate: today } },
+    };
+    expect(() => applyOperation(base, make(body, today))).toThrow(LinedStartError);
+  });
+
+  it('lines up, removes the lined-up plan and dismisses the goal', () => {
+    expect(chainOf(lined).lined).toEqual(linedRequest());
+    const removed = applied(lined, { op: 'removeLined', args: {} });
+    expect(chainOf(removed).lined).toBeUndefined();
+    expect(chainOf(applied(fallback, { op: 'dismissGoal', args: {} })).goalDismissed).toBe(true);
+  });
+
+  it('choosing the unit relabels a plan by time and rebuilds the follower', () => {
+    const byTime = docOf(fixturePlans.runWalkFirstTimer);
+    const after = applied(byTime, { op: 'setUnit', args: { unit: 'mi' } });
+    expect(after.unit).toBe('mi');
+    expect(chainOf(after).current.plan.request.unit).toBe('mi');
+    expect(chainOf(after).current.plan.weeks).toEqual(fixturePlans.runWalkFirstTimer.weeks);
+    expect(chainOf(after).next?.plan.request.unit).toBe('mi');
+
+    expect(applied(emptyDocument, { op: 'setUnit', args: { unit: 'mi' } })).toEqual({
+      ...emptyDocument,
+      unit: 'mi',
+    });
+  });
+
+  it('sets the heart-rate zones, with or without a plan', () => {
+    const setting = { maxHr: 190, restHr: 50 };
+    expect(applied(emptyDocument, { op: 'setHr', args: { setting } }).hr).toEqual(setting);
+    expect(applied(benchmark, { op: 'setHr', args: { setting } })).toEqual({
+      ...benchmark,
+      hr: setting,
+    });
+  });
+
+  const kinds: [string, TrainingDocument, OperationBody, IsoDate?][] = [
+    [
+      'startPlan',
+      emptyDocument,
+      { op: 'startPlan', args: { request: halfRequest, id: 'p1', unit: 'km' } },
+    ],
+    [
+      'startPlan replacing',
+      benchmark,
+      { op: 'startPlan', args: { request: halfRequest, id: 'p1', unit: 'km' } },
+    ],
+    ['lineUp', benchmark, { op: 'lineUp', args: { request: linedRequest() } }],
+    ['removeLined', lined, { op: 'removeLined', args: {} }],
+    ['dismissGoal', fallback, { op: 'dismissGoal', args: {} }],
+    [
+      'setRaceResult',
+      recovery,
+      { op: 'setRaceResult', args: { result: raceResult } },
+      '2027-01-25',
+    ],
+    ['advance', benchmark, { op: 'advance', args: {} }, '2027-02-03'],
+    ['setUnit', benchmark, { op: 'setUnit', args: { unit: 'mi' } }],
+    ['setHr', benchmark, { op: 'setHr', args: { setting: { maxHr: 190 } } }],
+  ];
+
+  it.each(kinds)('gives the same document twice for %s', (_name, start, body, today) => {
+    const op = make(body, today);
+    const once = applyOperation(start, op);
+    expect(once).not.toEqual({ doc: start, outcome: { kind: 'none' } });
+    expect(once).toEqual(applyOperation(start, op));
+    expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
+  });
+});

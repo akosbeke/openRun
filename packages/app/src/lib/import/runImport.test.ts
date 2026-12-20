@@ -21,13 +21,13 @@ import type {
   Weekday,
 } from '@openrun/engine';
 import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
-import { vi } from 'vitest';
+import { shapeBars } from '@openrun/training';
+import type { FoundRun, HistoryRun, ImportState } from '@openrun/training';
+import { expectTypeOf, vi } from 'vitest';
 import { addDays } from '../dates';
-import { shapeBars } from '../session';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
-import type { ImportState } from './importState';
 import { importPass } from './runImport';
 
 const plan = fixturePlans.benchmark;
@@ -309,6 +309,22 @@ describe('importPass after a lined-up plan takes over an open-ended base', () =>
 });
 
 describe('importPass', () => {
+  it('hands the native run shapes to the import as they are', () => {
+    expectTypeOf<NativeFoundRun>().toExtend<FoundRun>();
+    expectTypeOf<NativeHistoryRun>().toExtend<HistoryRun>();
+  });
+
+  it('rates a run logged in the pass from the efforts read once before it', async () => {
+    const t = setup();
+    t.finds({ session: first, workoutId: 'w1' });
+    t.ratings.set('w1', 7);
+    const result = await t.pass();
+    expect(logFor(result.plan, first.id)?.effort).toBe(7);
+    expect(result.state.fromWatch[0]?.entry.effort).toBe(7);
+    expect(t.plugin.efforts).toHaveBeenCalledOnce();
+    expect(t.plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w1'] });
+  });
+
   it('logs both runs of a swapped pair found in one pass on their own sessions', async () => {
     const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
     if (!a || !b) throw new Error('week 2 has fewer than two runs');
@@ -369,7 +385,7 @@ describe('importPass', () => {
       repKph: pacedReps(first, 'km').map((r) => r.plannedKph),
     });
     expect(result.handledWorkoutIds).toEqual(['w1']);
-    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+    expect([...result.handledPlanIds].sort()).toEqual(['p1', 'p2']);
     expect(result.moved).toEqual([]);
     expect(result.state.fromWatch).toEqual([
       {
@@ -989,7 +1005,7 @@ describe('importPass', () => {
     expect(result.plan).toBe(plan);
     expect(result.notices).toEqual([unlogged('w1', first.date)]);
     expect(result.handledWorkoutIds).toEqual(['w1']);
-    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+    expect([...result.handledPlanIds].sort()).toEqual(['p1', 'p2']);
   });
 
   it('logs a run on its planned day when the day it was run is in another week', async () => {
@@ -1234,7 +1250,7 @@ describe('importPass run records', () => {
     warn.mockRestore();
     expect(result.plan).toBe(start);
     expect(result.notices).toEqual([]);
-    expect(result.handledWorkoutIds.sort()).toEqual(['w2', 'w3']);
+    expect([...result.handledWorkoutIds].sort()).toEqual(['w2', 'w3']);
   });
 
   it("makes a record for a run it couldn't log", async () => {

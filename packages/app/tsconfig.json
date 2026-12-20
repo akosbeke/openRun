@@ -10,7 +10,10 @@
     "jsx": "react-jsx",
     "resolveJsonModule": true,
     "types": ["vitest/globals", "vite/client"],
-    "paths": { "@openrun/engine": ["../engine/src/index.ts"] },
+    "paths": {
+      "@openrun/engine": ["../engine/src/index.ts"],
+      "@openrun/training": ["../training/src/index.ts"]
+    },
     "skipLibCheck": true
   },
   "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]

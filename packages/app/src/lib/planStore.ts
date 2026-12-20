@@ -2,8 +2,6 @@ import {
   InvalidRequestError,
   MAX_REPEAT,
   PlanInvariantError,
-  carryLog,
-  undoPlan,
   checkChain,
   checkPlan,
   isInstant,
@@ -13,39 +11,14 @@ import {
   validateRequest,
 } from '@openrun/engine';
 import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
+import { MAX_HISTORY, newChainState } from '@openrun/training';
+import type { ChainState, HistoryEntry, PlanState } from '@openrun/training';
 import { generateFromJson } from './planSource';
 import { invalidMessage } from './setup/errors';
 
 export const PLAN_KEY = 'openrun.plan';
 export const LEGACY_KEY = 'openrun.request';
 export const REJECTED_KEY = 'openrun.plan.rejected';
-export const MAX_HISTORY = 20;
-
-export type HistoryEntry = {
-  readonly id: string;
-  readonly label: string;
-  readonly appliedAt: string;
-  readonly before: Plan;
-};
-
-// History is newest first
-export type PlanState = { readonly plan: Plan; readonly history: readonly HistoryEntry[] };
-
-// The plan being run, the plan that follows it once built, and what the runner lined up
-export type ChainState = {
-  readonly current: PlanState;
-  readonly currentId: string; // the archive id the current plan gets when it is finished
-  readonly fallback: boolean; // the current plan is the open-ended base started because nothing was lined up
-  readonly goalDismissed: boolean;
-  // id: the archive id the follower gets once it becomes current
-  readonly next?: { readonly plan: Plan; readonly lined: boolean; readonly id: string };
-  readonly nextError?: string;
-  readonly extendError?: string; // why the open-ended current plan could not be extended
-  readonly lined?: PlanRequest;
-  readonly raceResult?: RaceResult;
-  // The archive id of the race plan while its recovery is current, where a result given later goes
-  readonly raceId?: string;
-};
 
 // Opens the change preview; afterApply runs once the change is saved
 export type Propose = (
@@ -308,7 +281,9 @@ function parseState(json: string): LoadedPlan {
   const { plan } = own;
   warnLogDropped(own.dropped);
   const current: PlanState = { plan, history: usableHistory(parsed.history) };
-  if (parsed.version === 1) return { status: 'ok', ...newChainState(plan), current };
+  if (parsed.version === 1) {
+    return { status: 'ok', ...newChainState(plan, newId(new Date())), current };
+  }
   const currentId = parsed.currentId as string;
   const { kind } = plan.request;
   const read = readNext(parsed.next, plan);
@@ -372,7 +347,7 @@ export function loadPlan(storage: PlanStorage): LoadedPlan {
     storage.removeItem(LEGACY_KEY);
     return invalid(g.message, undefined, 'not a plan request');
   }
-  const state = newChainState(g.plan);
+  const state = newChainState(g.plan, newId(new Date()));
   if (saveChain(storage, state)) storage.removeItem(LEGACY_KEY);
   return { status: 'ok', ...state };
 }
@@ -386,56 +361,3 @@ export function saveChain(storage: Pick<PlanStorage, 'setItem'>, state: ChainSta
 // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server
 export const newId = (now: Date) =>
   `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-export function newChainState(plan: Plan): ChainState {
-  return {
-    current: newPlanState(plan),
-    currentId: newId(new Date()),
-    fallback: false,
-    goalDismissed: false,
-  };
-}
-
-export function newPlanState(plan: Plan): PlanState {
-  return { plan, history: [] };
-}
-
-// A change the runner can undo; the plan is kept as given, log included
-export function recordChange(state: PlanState, plan: Plan, label: string, now: Date): PlanState {
-  const entry: HistoryEntry = {
-    id: newId(now),
-    label,
-    appliedAt: now.toISOString(),
-    before: state.plan,
-  };
-  return { plan, history: [entry, ...state.history].slice(0, MAX_HISTORY) };
-}
-
-export function applyProposal(
-  state: PlanState,
-  proposal: Proposal,
-  label: string,
-  now: Date,
-): PlanState {
-  return recordChange(state, carryLog(proposal.proposed, state.plan), label, now);
-}
-
-// Keeps the runs done since that the undone change had altered; pendingIds: the treadmill runs
-// waiting for their speeds
-export function undoTo(
-  state: PlanState,
-  entryId: string,
-  pendingIds: readonly string[],
-): PlanState {
-  const i = state.history.findIndex((e) => e.id === entryId);
-  const entry = state.history[i];
-  if (entry === undefined) throw new Error(`No history entry ${entryId}`);
-  return {
-    plan: undoPlan(entry.before, state.plan, pendingIds),
-    history: state.history.slice(i + 1),
-  };
-}
-
-export function updatePlan(state: PlanState, plan: Plan): PlanState {
-  return { plan, history: state.history };
-}

@@ -4,6 +4,8 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
 import type { NativeActivity } from '@openrun/capacitor-watch';
 import type { ActivityRecord, Plan, RunRecord } from '@openrun/engine';
+import { applyDeletions } from '@openrun/training';
+import type { ImportState } from '@openrun/training';
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
@@ -12,7 +14,6 @@ import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { forgetSent } from '../watch/sync';
 import { activityRecordsOf } from './activityImport';
-import { applyDeletions } from './deletions';
 import {
   clearImportFailure,
   isLockedError,
@@ -21,7 +22,7 @@ import {
   saveImportFailure,
 } from './importStatus';
 import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
-import type { ImportState, PendingTreadmill } from './importState';
+import type { PendingTreadmill } from './importState';
 import { importPass } from './runImport';
 import type { ChainIds, PassResult } from './runImport';
 

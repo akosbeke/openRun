@@ -1,7 +1,7 @@
 import { checkActivityRecord, checkRunRecord, resolveZones } from '@openrun/engine';
 import type { Plan, Session } from '@openrun/engine';
-import { loadHr } from './data.js';
-import { TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
+import { loadHr, planOf } from './data.js';
+import { ACTIVITIES, RUNS, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import {
   activityNoun,
   dateRangeText,
@@ -78,7 +78,7 @@ describe('label text', () => {
 
 describe('sessionLine', () => {
   const data = raceData();
-  const plan = data.plan as Plan;
+  const plan = planOf(data) as Plan;
   const sessions = plan.weeks.flatMap((w) => w.sessions);
   const line = (kind: Session['kind']) =>
     sessionLine(sessions.find((s) => s.kind === kind) as Session, plan, 'km');
@@ -124,26 +124,25 @@ describe('sessionLine', () => {
 
 describe('test fixtures', () => {
   it('builds records the engine accepts', () => {
-    const data = raceData();
-    data.runs.forEach((r) => expect(checkRunRecord(r)).toEqual(r));
-    data.activities.forEach((a) => expect(checkActivityRecord(a)).toEqual(a));
+    RUNS.forEach((r) => expect(checkRunRecord(r)).toEqual(r));
+    ACTIVITIES.forEach((a) => expect(checkActivityRecord(a)).toEqual(a));
   });
 
   it('puts today inside week 3 of the plan', () => {
-    const week = raceData().plan?.weeks[2];
+    const week = planOf(raceData())?.weeks[2];
     expect(week?.startDate).toBe('2026-12-07');
     expect(TODAY >= '2026-12-07' && TODAY <= '2026-12-13').toBe(true);
   });
 
   it('has no plan without one', () => {
-    expect(noPlanData().plan).toBeUndefined();
+    expect(planOf(noPlanData())).toBeUndefined();
   });
 });
 
 describe('snapshot helpers', () => {
   it('takes the maximum heart rate from age when none is set', () => {
     const data = raceData({ hr: { restHr: 50 }, healthBirthDate: '1990-01-01' });
-    const maxHr = resolveZones(data.hr, data.healthBirthDate, data.today)?.maxHr;
+    const maxHr = resolveZones(data.doc.hr, data.healthBirthDate, data.today)?.maxHr;
     expect(maxHr).toBe(184);
     expect(loadHr(data)).toEqual({ maxHr, restHr: 50 });
     expect(loadHr(noPlanData())).toEqual({});

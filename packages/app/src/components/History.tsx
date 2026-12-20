@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import { localToday } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { focusOn, focusTitle } from '../lib/pageFocus';
-import type { HistoryEntry } from '../lib/planStore';
+import type { HistoryEntry } from '@openrun/training';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';

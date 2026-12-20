@@ -12,7 +12,7 @@ import {
   loadWholeArchive,
   setArchivedResult,
 } from './archiveStore';
-import type { ArchivedPlan } from './archiveStore';
+import type { ArchivedPlan } from '@openrun/training';
 import { REJECTED_KEY } from './planStore';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {

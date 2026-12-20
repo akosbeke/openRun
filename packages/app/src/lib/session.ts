@@ -19,7 +19,8 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import type { ArchivedPlan } from './archiveStore';
+import { shapeBars } from '@openrun/training';
+import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 import {
   activityName,
@@ -200,18 +201,6 @@ export function purposeText(s: Session, unit: DistanceUnit): string | undefined 
 export function whyTexts(s: Session, unit: DistanceUnit): string[] {
   const purpose = s.why.find(isPurpose);
   return s.why.filter((r) => r !== purpose).map((r) => explain(r, unit));
-}
-
-export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] {
-  const bar = (step: Step): ShapeBar => ({
-    weight: stepDurationS(step, profile),
-    effort: step.target.effort,
-    rest: step.kind === 'recover' || step.kind === 'walk',
-  });
-  const main = s.blocks.flatMap((b) =>
-    Array.from({ length: b.repeat }, () => b.steps.map(bar)).flat(),
-  );
-  return [...(s.warmup ? [bar(s.warmup)] : []), ...main, ...(s.cooldown ? [bar(s.cooldown)] : [])];
 }
 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort

@@ -1,6 +1,7 @@
 import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
 
@@ -19,9 +20,6 @@ export type WatchState =
   | { kind: 'denied' }
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };
-
-// How long a sent workout stays recorded, so a run started early can still be imported
-export const IMPORT_KEEP_DAYS = 14;
 
 export type SentEntry = { plannedId: string; workout: WatchWorkout };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent

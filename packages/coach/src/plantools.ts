@@ -24,6 +24,7 @@ import type {
   Step,
   Week,
 } from '@openrun/engine';
+import { historyOf, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
@@ -136,7 +137,9 @@ const sessionData = (plan: Plan, s: Session, unit: DistanceUnit) => ({
 });
 
 function overview(data: CoachData): ToolResult {
-  const { plan, unit, today } = data;
+  const { today } = data;
+  const plan = planOf(data);
+  const unit = unitOf(data);
   if (!plan) return { text: `${todayText(today)}\n${NO_PLAN}`, data: { today } };
   const goal = goalText(plan, unit);
   const week = currentWeek(plan, today);
@@ -167,7 +170,7 @@ function overview(data: CoachData): ToolResult {
   if (week) {
     lines.push('This week:', ...week.sessions.map((s) => sessionLine(s, plan, unit)));
   }
-  const next = data.next?.request ?? plan.nextPlan;
+  const next = data.doc.chain?.next?.plan.request ?? plan.nextPlan;
   if (next) {
     lines.push(
       `Next plan lined up: ${next.kind === 'race' ? 'race plan' : KIND_NAMES[next.kind]}, starting ${dateText(next.startDate, 'day')}`,
@@ -249,7 +252,9 @@ function adjustmentNotes(plan: Plan, week: Week, unit: DistanceUnit): string[] {
 }
 
 function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const { plan, unit, today } = data;
+  const { today } = data;
+  const plan = planOf(data);
+  const unit = unitOf(data);
   if (!plan) return noPlan();
   const { week: number, date } = args as { week?: number; date?: string };
   if (number !== undefined && date !== undefined) {
@@ -394,8 +399,8 @@ function sectionLines(sections: ReturnType<typeof sectionsOf>): string[] {
 }
 
 function detailOf(data: CoachData, plan: Plan, s: Session) {
-  const { unit } = data;
-  const zones = resolveZones(data.hr, data.healthBirthDate, data.today);
+  const unit = unitOf(data);
+  const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
   const log = logFor(plan, s.id);
   const why = s.why.map((r) => explain(r, unit));
   const lines = [`${sessionLine(s, plan, unit)} [${statusText(log)}] (${s.id})`];
@@ -446,7 +451,7 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
 }
 
 function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
-  const { plan } = data;
+  const plan = planOf(data);
   if (!plan) return noPlan();
   const { sessionId, date } = args as { sessionId?: string; date?: string };
   if ((sessionId === undefined) === (date === undefined)) {
@@ -473,8 +478,8 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
 }
 
 function recentChanges(data: CoachData): ToolResult {
-  if (!data.plan) return noPlan();
-  const items = data.history.map((h) => ({ id: h.id, label: h.label, appliedAt: h.appliedAt }));
+  if (!planOf(data)) return noPlan();
+  const items = historyOf(data).map((h) => ({ id: h.id, label: h.label, appliedAt: h.appliedAt }));
   if (items.length === 0) return { text: 'No changes to undo.', data: { changes: [] } };
   const dayOf = (iso: string) => iso.slice(0, 10);
   return {

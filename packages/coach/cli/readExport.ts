@@ -7,10 +7,19 @@ import {
   checkPlan,
   checkRunRecord,
   isInstant,
+  summarize,
   validateRequest,
 } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, Plan, RaceResult, RunRecord } from '@openrun/engine';
-import type { CoachData, HistoryItem, PastPlan } from '../src/data.js';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  PlanRequest,
+  RaceResult,
+  RunRecord,
+} from '@openrun/engine';
+import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@openrun/training';
+import type { CoachData } from '../src/data.js';
 
 const FORMAT = 'openrun-export';
 const LATEST_VERSION = 4;
@@ -55,6 +64,18 @@ function checkedPlan(v: unknown): Plan {
   return v;
 }
 
+function checkedRequest(v: unknown): PlanRequest {
+  if (!isRecord(v)) throw new TypeError('not a plan request');
+  const request = v as unknown as PlanRequest;
+  validateRequest(request);
+  return request;
+}
+
+function checkedNext(v: unknown): NonNullable<ChainState['next']> {
+  if (!isRecord(v) || typeof v.id !== 'string') throw new TypeError('not a next plan');
+  return { plan: checkedPlan(v.plan), lined: v.linedUp === true, id: v.id };
+}
+
 function checkedRaceResult(v: unknown): RaceResult {
   if (
     !isRecord(v) ||
@@ -75,12 +96,12 @@ function checkedRaceResult(v: unknown): RaceResult {
 
 type Skip = (what: string, error: string) => void;
 
-function readHistory(items: unknown, skip: Skip): HistoryItem[] {
+function readHistory(items: unknown, skip: Skip): HistoryEntry[] {
   if (!Array.isArray(items)) return [];
-  const kept: HistoryItem[] = [];
+  const kept: HistoryEntry[] = [];
   items.forEach((item, i) => {
     const id = isRecord(item) && typeof item.id === 'string' ? item.id : String(i);
-    const read = attempt((): HistoryItem => {
+    const read = attempt((): HistoryEntry => {
       if (
         !isRecord(item) ||
         typeof item.id !== 'string' ||
@@ -106,23 +127,27 @@ function readHistory(items: unknown, skip: Skip): HistoryItem[] {
   return kept;
 }
 
-function readPastPlans(items: unknown, skip: Skip): PastPlan[] {
+function readPastPlans(items: unknown, skip: Skip): ArchivedPlan[] {
   if (!Array.isArray(items)) return [];
-  const kept: PastPlan[] = [];
+  const kept: ArchivedPlan[] = [];
   items.forEach((item, i) => {
     const id = isRecord(item) && typeof item.id === 'string' ? item.id : String(i);
-    const read = attempt((): PastPlan => {
+    const read = attempt((): ArchivedPlan => {
       if (
         !isRecord(item) ||
         typeof item.id !== 'string' ||
-        (item.outcome !== 'completed' && item.outcome !== 'abandoned')
+        (item.outcome !== 'completed' && item.outcome !== 'abandoned') ||
+        typeof item.archivedAt !== 'string' ||
+        !isInstant(item.archivedAt)
       ) {
         throw new TypeError('not a past plan');
       }
       return {
         id: item.id,
         plan: checkedPlan(item.plan),
+        history: readHistory(item.history, skip),
         outcome: item.outcome,
+        archivedAt: item.archivedAt,
         ...(item.raceResult !== undefined && { raceResult: checkedRaceResult(item.raceResult) }),
         ...(item.end !== undefined && { end: checkedDate(item.end) }),
       };
@@ -174,41 +199,63 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
 
   const settings = isRecord(json.settings) ? json.settings : {};
   const unit = settings.unit === 'mi' ? 'mi' : 'km';
+  if (![undefined, null, 'km', 'mi'].includes(settings.unit as string | null | undefined)) {
+    skip('unit', `${String(settings.unit)} is not km or mi`);
+  }
   const hr = once('heartRate', () => checkHrSetting(settings.heartRate ?? {}, today)) ?? {};
 
   const training = isRecord(json.training) ? json.training : undefined;
-  const plan = training && once('plan', () => checkedPlan(training.plan));
-  const next = isRecord(training?.next)
-    ? once('next plan', () => checkedPlan((training.next as Record<string, unknown>).plan))
-    : undefined;
-  const raceResult =
-    training?.raceResult === undefined
-      ? undefined
-      : once('raceResult', () => checkedRaceResult(training.raceResult));
+  const current =
+    training &&
+    once('plan', () => {
+      if (typeof training.id !== 'string') throw new TypeError('no plan id');
+      return { id: training.id, plan: checkedPlan(training.plan) };
+    });
+  let chain: ChainState | undefined;
+  if (training && current) {
+    const next = isRecord(training.next)
+      ? once('next plan', () => checkedNext(training.next))
+      : undefined;
+    const lined =
+      training.linedUp === undefined
+        ? undefined
+        : once('linedUp', () => checkedRequest(training.linedUp));
+    const raceResult =
+      training.raceResult === undefined
+        ? undefined
+        : once('raceResult', () => checkedRaceResult(training.raceResult));
+    chain = {
+      current: { plan: current.plan, history: readHistory(training.history, skip) },
+      currentId: current.id,
+      fallback: training.fallback === true,
+      goalDismissed: training.goalDismissed === true,
+      ...(next && { next }),
+      ...(lined && { lined }),
+      ...(raceResult && { raceResult }),
+      ...(typeof training.racePlanId === 'string' && { raceId: training.racePlanId }),
+    };
+  }
 
-  const data: CoachData = {
-    today,
-    unit,
-    history: plan ? readHistory(training?.history, skip) : [],
-    waiting: [],
+  const runs = readList<RunRecord>(
+    json.runs,
+    'run',
+    (item) => {
+      // bests is derived from the track; the engine recomputes it
+      const fields = { ...(item as Record<string, unknown>) };
+      delete fields.bests;
+      return checkRunRecord(fields);
+    },
+    skip,
+  );
+  const doc: TrainingDocument = {
+    ...(chain && { chain }),
     pastPlans: readPastPlans(json.pastPlans, skip),
-    runs: readList<RunRecord>(
-      json.runs,
-      'run',
-      (item) => {
-        // bests is derived from the track; the engine recomputes it
-        const fields = { ...(item as Record<string, unknown>) };
-        delete fields.bests;
-        return checkRunRecord(fields);
-      },
-      skip,
-    ),
-    activities: readList<ActivityRecord>(json.activities, 'activity', checkActivityRecord, skip),
     fitness: once('fitness', () => checkFitnessLog(json.fitness ?? [])) ?? [],
+    runs: runs.map(summarize),
+    activities: readList<ActivityRecord>(json.activities, 'activity', checkActivityRecord, skip),
+    unit,
     hr,
-    ...(plan && { plan }),
-    ...(next && { next }),
-    ...(raceResult && { raceResult }),
   };
-  return { data, skipped };
+  const tracks = new Map(runs.map((r) => [r.id, r.track]));
+  return { data: { doc, today, waiting: [], tracks }, skipped };
 }

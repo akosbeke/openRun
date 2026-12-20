@@ -15,13 +15,13 @@ import { App } from './App';
 import runFixture from './test/fixtures/run.json';
 import { ACTIVITIES_KEY } from './lib/activityStore';
 import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
-import { followerStart, lineUp, rebuildNext } from './lib/chain';
+import { followerStart, lineUp, newChainState, rebuildNext } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
-import { LEGACY_KEY, PLAN_KEY, newChainState, saveChain } from './lib/planStore';
+import { LEGACY_KEY, PLAN_KEY, newId, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
@@ -98,7 +98,8 @@ const fixture = (id: string) => {
 
 const dateLabel = (text: string) => screen.findByText(text, { selector: 'p' });
 
-const storeFixture = (id: FixtureId) => saveChain(writeStorage, newChainState(fixturePlans[id]));
+const storeFixture = (id: FixtureId) =>
+  saveChain(writeStorage, newChainState(fixturePlans[id], newId(new Date())));
 
 type StoredChain = {
   currentId: string;
@@ -125,7 +126,7 @@ const storeBrokenPlan = () => {
   const [first, ...rest] = fixturePlans.benchmark.weeks;
   if (first === undefined) throw new Error('no weeks');
   const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
-  saveChain(writeStorage, newChainState(broken));
+  saveChain(writeStorage, newChainState(broken, newId(new Date())));
 };
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
@@ -276,7 +277,7 @@ describe('App', () => {
       { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', runId: 'w1' },
       '2026-12-11',
     );
-    saveChain(writeStorage, newChainState(linked));
+    saveChain(writeStorage, newChainState(linked, newId(new Date())));
     const stored: RunRecord = {
       id: 'w1',
       source: { bundleId: 'com.apple.health.test', app: 'Workout' },
@@ -1032,7 +1033,7 @@ describe('App', () => {
   it('a late ease back in with a goal time links its preview to Change goal time', async () => {
     // Nothing done since the plan started on 23 Nov: 19 days off
     const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
-    saveChain(writeStorage, newChainState(withGoal));
+    saveChain(writeStorage, newChainState(withGoal, newId(new Date())));
     render(<App />);
     await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
@@ -1076,7 +1077,7 @@ describe('App', () => {
 
   it('a notification that opens another screen closes the goal time sheet', async () => {
     const withGoal = setGoalTime(fixturePlans.benchmark, 3000).proposed;
-    saveChain(writeStorage, newChainState(withGoal));
+    saveChain(writeStorage, newChainState(withGoal, newId(new Date())));
     render(<App />);
     await dateLabel('Friday 11 December');
     fireEvent.click(screen.getByRole('button', { name: 'Ease back in' }));
@@ -1338,7 +1339,10 @@ describe('App', () => {
   it('says when the lined-up plan could not be restored', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const lined = { ...draftToRequest(completeDraft('next')), startDate: '2027-13-01' };
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), lined });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      lined,
+    });
     window.location.hash = '#/today';
     render(<App />);
     expect(screen.getByRole('status').textContent).toBe(
@@ -1349,7 +1353,7 @@ describe('App', () => {
   it('removes the lined-up plan from Plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
+      rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
@@ -1371,7 +1375,7 @@ describe('App', () => {
   it('Change opens setup prefilled from the lined-up plan', async () => {
     const { runWalkFirstTimer } = fixturePlans;
     const chain = lineUp(
-      rebuildNext(newChainState(fixturePlans.benchmark), 'km'),
+      rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), 'km'),
       {
         ...runWalkFirstTimer.request,
         startDate: '2027-02-01',
@@ -1617,7 +1621,10 @@ describe('App', () => {
   });
 
   it('replaces a fallback base without asking, as it is kept as completed', async () => {
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     window.location.hash = '#/plans';
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
@@ -1629,7 +1636,7 @@ describe('App', () => {
   it('lining up during a race plan fixes its start after the recovery', async () => {
     storeFixture('benchmark');
     const stored = storedChain();
-    const built = rebuildNext(newChainState(fixturePlans.benchmark), 'km');
+    const built = rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), 'km');
     const start = followerStart(built.current.plan, built.next?.plan);
     if (start === undefined) throw new Error('expected a follower start');
     window.location.hash = '#/plan';
@@ -1668,7 +1675,10 @@ describe('App', () => {
 
   it('a plan lined up on a fallback base from tomorrow takes over then and completes the base', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     const draft: SetupDraft = { ...completeDraft('next'), startDate: '2026-12-22' };
     storeDraft(draft);
     window.location.hash = '#/setup/preview';
@@ -1689,7 +1699,10 @@ describe('App', () => {
 
   it('lining up a plan on easy running drops treadmill choices on base days it takes over', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     // The lined-up plan runs on Mondays too, so its first Monday has the base session's id
     localStorage.setItem(INDOOR_KEY, JSON.stringify(['2026-12-21-run-1', '2026-12-28-run-1']));
     storeDraft({ ...completeDraft('next'), startDate: '2026-12-24' });
@@ -1703,7 +1716,10 @@ describe('App', () => {
 
   it('asks for the start again when midnight passes before a plan lined up for tomorrow is created', async () => {
     vi.setSystemTime(new Date('2026-12-21T23:50:00'));
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     storeDraft({ ...completeDraft('next'), startDate: '2026-12-22' });
     window.location.hash = '#/setup/preview';
     render(<App />);
@@ -1730,7 +1746,7 @@ describe('App', () => {
       { sessionId: run.id, date: run.date, status: 'done' },
       run.date,
     );
-    saveChain(writeStorage, { ...newChainState(logged), fallback: true });
+    saveChain(writeStorage, { ...newChainState(logged, newId(new Date())), fallback: true });
     const tomorrow = addDays(run.date, 1);
     storeDraft({
       ...completeDraft('next'),
@@ -1757,14 +1773,17 @@ describe('App', () => {
   });
 
   it('the goal card shows only on a fallback base and stays dismissed', async () => {
-    saveChain(writeStorage, newChainState(fixturePlans.baseOpenEnded));
+    saveChain(writeStorage, newChainState(fixturePlans.baseOpenEnded, newId(new Date())));
     window.location.hash = '#/today';
     const { unmount } = render(<App />);
     await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.queryByRole('region', { name: 'Pick your next goal' })).toBeNull();
     unmount();
 
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     render(<App />);
     const card = await screen.findByRole('region', { name: 'Pick your next goal' });
     fireEvent.click(within(card).getByRole('button', { name: 'Not now' }));
@@ -1780,7 +1799,10 @@ describe('App', () => {
   });
 
   it('the goal card opens setup for the next plan', async () => {
-    saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), fallback: true });
+    saveChain(writeStorage, {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    });
     window.location.hash = '#/today';
     render(<App />);
     const card = await screen.findByRole('region', { name: 'Pick your next goal' });
@@ -1871,7 +1893,7 @@ describe('App', () => {
 
   it('says when a result given during a recovery with no race plan behind it misses Past plans', async () => {
     vi.setSystemTime(AFTER_RACE);
-    saveChain(writeStorage, newChainState(raceChain().recovery));
+    saveChain(writeStorage, newChainState(raceChain().recovery, newId(new Date())));
     window.location.hash = '#/today';
     render(<App />);
     await enterRaceResult();
@@ -1881,7 +1903,7 @@ describe('App', () => {
 
   it('drops the missed Past plans notice once the recovery is over', async () => {
     vi.setSystemTime(AFTER_RACE);
-    saveChain(writeStorage, newChainState(raceChain().recovery));
+    saveChain(writeStorage, newChainState(raceChain().recovery, newId(new Date())));
     window.location.hash = '#/today';
     render(<App />);
     await enterRaceResult();
@@ -2111,7 +2133,7 @@ describe('App', () => {
       distanceM: 5000,
       name: 'Parkrun',
     });
-    saveChain(writeStorage, newChainState(tuned));
+    saveChain(writeStorage, newChainState(tuned, newId(new Date())));
     vi.setSystemTime(new Date('2026-12-20T12:00:00'));
     window.location.hash = '#/workout/2026-12-19-tuneUp-1?date=2026-12-19';
     render(<App />);
@@ -2191,7 +2213,10 @@ describe('App', () => {
 
   it('a move on easy running stays before the day a lined-up plan takes over, and the plan still follows', async () => {
     vi.setSystemTime(new Date('2026-12-21T12:00:00'));
-    const base = { ...newChainState(fixturePlans.baseOpenEnded), fallback: true };
+    const base = {
+      ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+      fallback: true,
+    };
     const lined = draftToRequest({ ...completeDraft('next'), startDate: '2026-12-24' });
     saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
     window.location.hash = '#/workout/2026-12-21-run-1?date=2026-12-21';
@@ -2299,7 +2324,7 @@ describe('App', () => {
 
   it('after accepting a pace suggestion and then undoing, the card is back', async () => {
     const { plan } = withTreadmillLogs(fixturePlans.benchmark, [4, 4, 6]);
-    saveChain(writeStorage, newChainState(plan));
+    saveChain(writeStorage, newChainState(plan, newId(new Date())));
     window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
     const card = /^Your last sessions look easier than planned\./;
@@ -2510,7 +2535,7 @@ describe('App run screen', () => {
       },
       '2026-12-11',
     );
-    saveChain(writeStorage, newChainState(plan));
+    saveChain(writeStorage, newChainState(plan, newId(new Date())));
     storeRun(record(true));
     window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
     render(<App />);
@@ -2658,7 +2683,7 @@ describe('App run screen', () => {
   });
 
   it('deletes a run, unlinks its log and returns to Activity', async () => {
-    saveChain(writeStorage, newChainState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan(), newId(new Date())));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
@@ -2718,7 +2743,7 @@ describe('App run screen', () => {
   });
 
   it('goes back to the workout a deleted run was opened from, once', async () => {
-    saveChain(writeStorage, newChainState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan(), newId(new Date())));
     storeRun(record(true));
     window.location.hash = '#/settings?date=2026-11-26';
     render(<App />);
@@ -2787,7 +2812,7 @@ describe('App run screen', () => {
   });
 
   it('keeps the run screen when the run cannot be deleted', async () => {
-    saveChain(writeStorage, newChainState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan(), newId(new Date())));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
@@ -2808,7 +2833,7 @@ describe('App run screen', () => {
   });
 
   it('keeps the run when the unlinked plan cannot be saved', async () => {
-    saveChain(writeStorage, newChainState(linkedPlan()));
+    saveChain(writeStorage, newChainState(linkedPlan(), newId(new Date())));
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
@@ -3407,7 +3432,7 @@ describe('App units', () => {
       { sessionId: run.id, date: run.date, status: 'done', effort: 3 },
       '2026-12-14',
     );
-    saveChain(writeStorage, newChainState(logged));
+    saveChain(writeStorage, newChainState(logged, newId(new Date())));
     openSettings();
     fireEvent.click(unit('miles'));
     press('Preview change');
@@ -3429,7 +3454,7 @@ describe('App units', () => {
     const cruise = findSession(plan, '2026-11-25-run-1');
     if (cruise?.kind !== 'run') throw new Error('expected a run');
     expect(cruise.name).toBe('Cruise kilometres');
-    saveChain(writeStorage, newChainState(plan));
+    saveChain(writeStorage, newChainState(plan, newId(new Date())));
     localStorage.setItem(
       IMPORT_KEY,
       JSON.stringify({
@@ -3457,7 +3482,10 @@ describe('App units', () => {
   ] as const)('a launch in %s builds the plan that follows again in that unit', (stored, built) => {
     vi.setSystemTime(AFTER_RACE);
     const other = stored === 'mi' ? 'km' : 'mi';
-    saveChain(writeStorage, rebuildNext(newChainState(fixturePlans.benchmark), other));
+    saveChain(
+      writeStorage,
+      rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), other),
+    );
     localStorage.setItem(UNIT_KEY, stored);
     openSettings();
     // The race is over, so the launch stores the follower it built as the current plan
@@ -3680,7 +3708,10 @@ describe('App tab bar and warnings', () => {
       arrange: () => {
         silence();
         const lined = { ...draftToRequest(completeDraft('next')), startDate: '2027-13-01' };
-        saveChain(writeStorage, { ...newChainState(fixturePlans.baseOpenEnded), lined });
+        saveChain(writeStorage, {
+          ...newChainState(fixturePlans.baseOpenEnded, newId(new Date())),
+          lined,
+        });
       },
     };
     const archiveFailed: Warning = {
@@ -3737,7 +3768,7 @@ describe('App tab bar and warnings', () => {
     it('shows the unarchived result warning on Today and on a workout', async () => {
       vi.setSystemTime(AFTER_RACE);
       const { recovery } = raceChain();
-      saveChain(writeStorage, newChainState(recovery));
+      saveChain(writeStorage, newChainState(recovery, newId(new Date())));
       window.location.hash = '#/today';
       render(<App />);
       fireEvent.click(await screen.findByRole('button', { name: 'Add your race result' }));

@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "types": ["vitest/globals"],
+    "paths": { "@openrun/engine": ["../engine/src/index.ts"] },
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

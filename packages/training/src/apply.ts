@@ -1,0 +1,302 @@
+import {
+  InvalidRequestError,
+  checkRunSummary,
+  dismissActivitySuggestion,
+  dismissMissedSuggestion,
+  dismissPaceSuggestion,
+  dismissSkipSuggestion,
+  generatePlan,
+  logFor,
+  logSession,
+  summarize,
+  withRepKph,
+} from '@openrun/engine';
+import type {
+  ActivityRecord,
+  DistanceUnit,
+  FitnessCause,
+  IsoDate,
+  Plan,
+  RunRecord,
+  RunSummary,
+  SessionLog,
+} from '@openrun/engine';
+import {
+  advance,
+  dismissGoal,
+  lineUp,
+  rebuildNext,
+  removeLined,
+  replaceCurrent,
+  setRaceResult,
+  withCurrent,
+  withNext,
+} from './chain.js';
+import type { TrainingDocument } from './document.js';
+import { fitnessAfter } from './fitness.js';
+import { chainOf, proposalOf } from './operation.js';
+import type { Operation } from './operation.js';
+import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
+import type { ChainState } from './plan.js';
+import { applyDeletions, importRuns, runAt } from './runImport.js';
+import type { ImportOutcome } from './runImport.js';
+
+export type Outcome = { readonly kind: 'none' } | ImportOutcome;
+
+const NONE: Outcome = { kind: 'none' };
+
+type Dismissal = Extract<Operation, { op: 'dismissSuggestion' }>;
+
+function dismissed(plan: Plan, op: Dismissal): Plan {
+  const { args, today, waiting } = op;
+  switch (args.kind) {
+    case 'pace':
+      return dismissPaceSuggestion(plan, today);
+    case 'skip':
+      return dismissSkipSuggestion(plan, today);
+    case 'missed':
+      return dismissMissedSuggestion(plan, today, waiting);
+    case 'activity':
+      return dismissActivitySuggestion(plan, args.sessionId);
+  }
+}
+
+// Treadmill speeds typed for a recorded run also go into that run's snapshot; speeds the snapshot
+// cannot take leave the run as it is
+function withTypedSpeeds(
+  runs: readonly RunSummary[],
+  log: SessionLog | undefined,
+): readonly RunSummary[] {
+  if (log?.where !== 'treadmill' || log.repKph === undefined) return runs;
+  const record = runs.find((r) => r.id === log.runId);
+  if (record?.planned === undefined) return runs;
+  let withSpeeds: RunSummary;
+  try {
+    withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill', log.repUnit));
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    return runs;
+  }
+  return runs.map((r) => (r === record ? withSpeeds : r));
+}
+
+const planCause = (chain: ChainState): FitnessCause => ({
+  kind: 'plan',
+  planKind: chain.current.plan.request.kind,
+});
+
+export class MissingUnitError extends Error {
+  override readonly name = 'MissingUnitError';
+  constructor() {
+    super('A document with a plan has no unit');
+  }
+}
+
+function unitOf(doc: TrainingDocument): DistanceUnit {
+  if (doc.unit === undefined) throw new MissingUnitError();
+  return doc.unit;
+}
+
+function written(
+  doc: TrainingDocument,
+  after: ChainState,
+  today: IsoDate,
+  cause: FitnessCause = planCause(after),
+  undone: readonly string[] = [],
+): TrainingDocument {
+  return {
+    ...doc,
+    chain: after,
+    fitness: fitnessAfter(doc.fitness, after.current.plan, cause, today, undone),
+  };
+}
+
+// The first plan, or a plan replacing the current one, which is archived
+function started(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'startPlan' }>,
+): TrainingDocument {
+  const plan = generatePlan(op.args.request);
+  const { id, unit } = op.args;
+  if (doc.chain === undefined) {
+    return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
+  }
+  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit);
+  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans], unit };
+}
+
+const newestEndFirst = <T extends { end: string }>(list: T[]): T[] =>
+  list.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
+
+// A record replaces the summary with its id
+function withRuns(runs: readonly RunSummary[], records: readonly RunRecord[]): RunSummary[] {
+  const ids = new Set(records.map((r) => r.id));
+  return newestEndFirst([...runs.filter((r) => !ids.has(r.id)), ...records.map(summarize)]);
+}
+
+// A record replaces the activity with its id in place
+function withActivities(
+  activities: readonly ActivityRecord[],
+  records: readonly ActivityRecord[],
+): ActivityRecord[] {
+  const byId = new Map(activities.map((a) => [a.id, a]));
+  for (const record of records) byId.set(record.id, record);
+  return newestEndFirst([...byId.values()]);
+}
+
+function withoutRuns(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'deleteRuns' }>,
+): TrainingDocument {
+  const held = doc.runs.map((r) => r.id);
+  const gone = new Set(op.args.ids);
+  const runs = doc.runs.filter((r) => !gone.has(r.id));
+  if (runs.length === doc.runs.length) return doc;
+  const { chain } = doc;
+  if (chain === undefined) return { ...doc, runs };
+  const unlinked = (plan: Plan) => applyDeletions(plan, held, op.args.ids).plan;
+  let after = withCurrent(
+    chain,
+    updatePlan(chain.current, unlinked(chain.current.plan)),
+    unitOf(doc),
+  );
+  if (after.next !== undefined) {
+    const next = unlinked(after.next.plan);
+    if (next !== after.next.plan) after = withNext(after, next);
+  }
+  return { ...written(doc, after, op.today), runs };
+}
+
+// A move in the current plan gets an undo entry; a follower the import changed is kept as it left it
+function imported(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'importRuns' }>,
+): { doc: TrainingDocument; outcome: ImportOutcome } {
+  const chain = chainOf(doc);
+  const unit = unitOf(doc);
+  const storedIds = new Set(doc.runs.map((r) => r.id));
+  const { current, next, outcome } = importRuns(chain, op.args, op.today, storedIds);
+  let after = chain;
+  let cause: FitnessCause | undefined;
+  const first = outcome.moved[0];
+  if (first !== undefined) {
+    const label = `Moved ${runAt(current, first.sessionId).name} to the day you ran it`;
+    const entry = { id: op.args.moveEntryId, label };
+    after = withCurrent(chain, recordChange(chain.current, current, entry, op.at), unit);
+    cause = { kind: 'change', label, changeId: entry.id };
+  } else if (current !== chain.current.plan) {
+    after = withCurrent(chain, updatePlan(chain.current, current), unit);
+  }
+  if (next !== undefined) after = withNext(after, next);
+  const base = after === chain ? doc : written(doc, after, op.today, cause);
+  return { doc: { ...base, runs: withRuns(doc.runs, outcome.records) }, outcome };
+}
+
+type ChainOperation = Exclude<
+  Operation,
+  {
+    op:
+      | 'startPlan'
+      | 'setUnit'
+      | 'setHr'
+      | 'recordRuns'
+      | 'deleteRuns'
+      | 'recordActivities'
+      | 'deleteActivities'
+      | 'importRuns';
+  }
+>;
+
+function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
+  const chain = chainOf(doc);
+  const unit = unitOf(doc);
+  const rewritten = (plan: Plan): ChainState =>
+    withCurrent(chain, updatePlan(chain.current, plan), unit);
+
+  switch (op.op) {
+    case 'undo': {
+      const { history } = chain.current;
+      const i = history.findIndex((e) => e.id === op.args.entryId);
+      if (i < 0) throw new InvalidRequestError('entryId', 'no change with this id');
+      const after = withCurrent(chain, undoTo(chain.current, op.args.entryId, op.waiting), unit);
+      const undone = history.slice(0, i + 1).map((e) => e.id);
+      return written(doc, after, op.today, planCause(after), undone);
+    }
+    case 'dismissSuggestion':
+      return written(doc, rewritten(dismissed(chain.current.plan, op)), op.today);
+    case 'logSession': {
+      const plan = logSession(chain.current.plan, op.args.entry, op.today);
+      const runs = withTypedSpeeds(doc.runs, logFor(plan, op.args.entry.sessionId));
+      return { ...written(doc, rewritten(plan), op.today), runs };
+    }
+    case 'lineUp':
+      return written(doc, lineUp(chain, op.args.request, op.today, unit), op.today);
+    case 'removeLined':
+      return written(doc, removeLined(chain, unit), op.today);
+    case 'dismissGoal':
+      return written(doc, dismissGoal(chain), op.today);
+    case 'setRaceResult': {
+      const { result } = op.args;
+      const after = setRaceResult(chain, result, op.today, op.waiting, unit);
+      // During the recovery the race plan is archived already, so its entry takes the result too
+      const { raceId } = chain;
+      const onRace = chain.current.plan.request.kind === 'recovery' && raceId !== undefined;
+      const pastPlans = onRace
+        ? doc.pastPlans.map((e) =>
+            e.id === raceId && e.plan.request.kind === 'race' ? { ...e, raceResult: result } : e,
+          )
+        : doc.pastPlans;
+      return { ...written(doc, after, op.today, { kind: 'raceResult' }), pastPlans };
+    }
+    case 'advance': {
+      const { state, archived } = advance(chain, op.today, op.at, unit);
+      if (state === chain) return doc;
+      return {
+        ...written(doc, state, op.today),
+        pastPlans: [...archived].reverse().concat(doc.pastPlans),
+      };
+    }
+    default: {
+      const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
+      const current = applyProposal(chain.current, proposal, op.entry, op.at);
+      const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };
+      return written(doc, withCurrent(chain, current, unit), op.today, cause);
+    }
+  }
+}
+
+export function applyOperation(
+  doc: TrainingDocument,
+  op: Operation,
+): { doc: TrainingDocument; outcome: Outcome } {
+  switch (op.op) {
+    case 'startPlan':
+      return { doc: started(doc, op), outcome: NONE };
+    case 'setUnit': {
+      const { unit } = op.args;
+      const { chain } = doc;
+      if (chain === undefined) return { doc: { ...doc, unit }, outcome: NONE };
+      const after = withCurrent(chain, chain.current, unit);
+      return { doc: { ...written(doc, after, op.today), unit }, outcome: NONE };
+    }
+    case 'setHr':
+      return { doc: { ...doc, hr: op.args.setting }, outcome: NONE };
+    case 'recordRuns':
+      return { doc: { ...doc, runs: withRuns(doc.runs, op.args.records) }, outcome: NONE };
+    case 'deleteRuns':
+      return { doc: withoutRuns(doc, op), outcome: NONE };
+    case 'recordActivities': {
+      const activities = withActivities(doc.activities, op.args.records);
+      return { doc: { ...doc, activities }, outcome: NONE };
+    }
+    case 'deleteActivities': {
+      const gone = new Set(op.args.ids);
+      const activities = doc.activities.filter((a) => !gone.has(a.id));
+      return { doc: { ...doc, activities }, outcome: NONE };
+    }
+    case 'importRuns':
+      return imported(doc, op);
+    default:
+      return { doc: changed(doc, op), outcome: NONE };
+  }
+}

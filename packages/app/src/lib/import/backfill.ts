@@ -2,7 +2,7 @@ import type { RunRecord } from '@openrun/engine';
 import type { RunImportPlugin } from '@openrun/capacitor-watch';
 import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
-import { recordOf } from './runImport';
+import { recordOf } from '@openrun/training';
 
 export const BACKFILL_KEY = 'openrun.backfill';
 export const BACKFILL_PAGE = 10;
@@ -87,7 +87,7 @@ export async function backfillPage(
     }
     if (oldest === undefined || ms < oldest.ms) oldest = { end: run.end, ms };
     if (storedIds.has(run.workoutId)) continue;
-    const record = recordOf(run, localToday(new Date(ms)));
+    const record = recordOf(run, localToday(new Date(ms)), console.warn);
     if (record !== undefined) records.push(record);
   }
 

@@ -1,7 +1,18 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { generatePlan } from '@openrun/engine';
-import type { ActivityRecord, PlanRequest, RunRecord } from '@openrun/engine';
+import { generatePlan, summarize } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  DistanceUnit,
+  FitnessEntry,
+  HrSetting,
+  IsoDate,
+  Plan,
+  PlanRequest,
+  RunRecord,
+} from '@openrun/engine';
+import { emptyDocument, newChainState, rebuildNext } from '@openrun/training';
+import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
 import type { CoachData } from './data.js';
 
 const request = JSON.parse(
@@ -48,23 +59,52 @@ export const ACTIVITIES: readonly ActivityRecord[] = [
   },
 ];
 
-export const noPlanData = (overrides: Partial<CoachData> = {}): CoachData => ({
-  today: TODAY,
-  unit: 'km',
-  history: [],
-  waiting: [],
-  pastPlans: [],
-  runs: [],
-  activities: [],
-  fitness: [],
-  hr: {},
-  ...overrides,
-});
+// The data as the tests think of it; a plan without a given next gets the follower the app builds
+export type Fixture = {
+  today?: IsoDate;
+  unit?: DistanceUnit;
+  plan?: Plan;
+  history?: readonly HistoryEntry[];
+  next?: Plan;
+  waiting?: readonly string[];
+  pastPlans?: readonly ArchivedPlan[];
+  runs?: readonly RunRecord[];
+  activities?: readonly ActivityRecord[];
+  fitness?: readonly FitnessEntry[];
+  hr?: HrSetting;
+  healthBirthDate?: IsoDate;
+};
 
-export const raceData = (overrides: Partial<CoachData> = {}): CoachData =>
-  noPlanData({
-    plan: generatePlan(request),
-    runs: RUNS,
-    activities: ACTIVITIES,
-    ...overrides,
-  });
+export function coachData(f: Fixture): CoachData {
+  const unit = f.unit ?? 'km';
+  const runs = f.runs ?? [];
+  const chain = (plan: Plan) => {
+    const state = newChainState(plan, 'plan-1');
+    const built =
+      f.next === undefined
+        ? rebuildNext(state, unit)
+        : { ...state, next: { plan: f.next, lined: true, id: 'plan-2' } };
+    return { ...built, current: { plan, history: f.history ?? [] } };
+  };
+  return {
+    doc: {
+      ...emptyDocument,
+      ...(f.plan && { chain: chain(f.plan) }),
+      pastPlans: f.pastPlans ?? [],
+      fitness: f.fitness ?? [],
+      runs: runs.map(summarize),
+      activities: f.activities ?? [],
+      unit,
+      hr: f.hr ?? {},
+    },
+    today: f.today ?? TODAY,
+    waiting: f.waiting ?? [],
+    tracks: new Map(runs.map((r) => [r.id, r.track])),
+    ...(f.healthBirthDate !== undefined && { healthBirthDate: f.healthBirthDate }),
+  };
+}
+
+export const noPlanData = (overrides: Fixture = {}): CoachData => coachData(overrides);
+
+export const raceData = (overrides: Fixture = {}): CoachData =>
+  coachData({ plan: generatePlan(request), runs: RUNS, activities: ACTIVITIES, ...overrides });

@@ -1,26 +1,10 @@
 import { EFFORT_RANGE, logFor, runByPlannedId } from '@openrun/engine';
-import type { IsoDate, Plan, SessionLog } from '@openrun/engine';
-import { addDays, isValidIsoDate } from '../dates';
+import type { IsoDate, Plan } from '@openrun/engine';
+import type { ImportState } from '@openrun/training';
+import { isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
-import { IMPORT_KEEP_DAYS } from '../watch/sync';
 
 export const IMPORT_KEY = 'openrun.import';
-
-// Items name their session by planned id: a move or an undo hands a session's id to another run
-export type ImportState = {
-  // Imported logs whose effort the Watch rating still sets, while the log equals `entry`,
-  // the entry the import last wrote, apart from its session id and date
-  fromWatch: { plannedId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
-  // Treadmill runs waiting for the speeds the runner typed. planId is the archive id of the plan the
-  // run is in, as the plan after it can have a session with the same planned id
-  treadmill: {
-    planId: string;
-    plannedId: string;
-    date: IsoDate;
-    workoutId?: string;
-    effort?: number;
-  }[];
-};
 
 // A treadmill run waiting for its speeds, with the id its session has now
 export type PendingTreadmill = ImportState['treadmill'][number] & { sessionId: string };
@@ -92,25 +76,6 @@ export function saveImportState(
   state: ImportState,
 ): boolean {
   return storage.setItem(IMPORT_KEY, JSON.stringify(state));
-}
-
-// planId: the archive id of `plan`
-export function pruneImportState(
-  state: ImportState,
-  plan: Plan,
-  planId: string,
-  today: IsoDate,
-): ImportState {
-  const recent = (item: { date: IsoDate }) => addDays(item.date, IMPORT_KEEP_DAYS) >= today;
-  return {
-    fromWatch: state.fromWatch.filter(recent),
-    // An item whose session is gone stays: an undo can bring the session back
-    treadmill: state.treadmill.filter((t) => {
-      if (!recent(t)) return false;
-      const session = t.planId === planId ? runByPlannedId(plan, t.plannedId) : undefined;
-      return !(session && logFor(plan, session.id));
-    }),
-  };
 }
 
 // planId: the archive id of `plan`

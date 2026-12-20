@@ -1,8 +1,5 @@
 import {
-  activitySuggestion,
   changeDays,
-  easeForActivity,
-  shortenForActivity,
   clearHotDay,
   followOn,
   generatePlan,
@@ -13,29 +10,29 @@ import {
   hotDay,
   logFor,
   logSession,
-  moveSession,
 } from '@openrun/engine';
 import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, milesPlan, repeatedWeekPlan, withActivity, withTuneUp } from '../test/plans';
-import type { ArchivedPlan } from './archiveStore';
-import { advance, rebuildNext, setRaceResult } from './chain';
 import {
-  LEGACY_KEY,
   MAX_HISTORY,
-  PLAN_KEY,
-  REJECTED_KEY,
+  advance,
   applyProposal,
-  loadPlan,
   newChainState,
   newPlanState,
+  rebuildNext,
+  setRaceResult,
+} from '@openrun/training';
+import type { ArchivedPlan, ChainState, PlanState } from '@openrun/training';
+import {
+  LEGACY_KEY,
+  PLAN_KEY,
+  REJECTED_KEY,
+  loadPlan,
+  newId,
   readChecked,
-  recordChange,
   saveChain,
-  undoTo,
-  updatePlan,
 } from './planStore';
-import type { ChainState, PlanState } from './planStore';
 import { addDays, findSession } from './dates';
 import { FIXTURES } from './planSource';
 
@@ -92,44 +89,8 @@ const done = (sessionId: string, date: IsoDate, effort?: number): SessionLog => 
   ...(effort !== undefined && { effort }),
 });
 
-// An easy run moved to another day of its week and logged there, as the import does
-const withRunMovedAndLogged = (plan: Plan) => {
-  const run = easyRun(plan);
-  const taken = new Set(plan.weeks.flatMap((w) => w.sessions.map((s) => s.date)));
-  const free = [1, 2, 3, 4, 5, 6]
-    .map((n) => new Date(Date.parse(`${run.date}T00:00:00Z`) + n * 86_400_000))
-    .map((d) => d.toISOString().slice(0, 10) as IsoDate)
-    .find((d) => !taken.has(d));
-  if (free === undefined) throw new Error('no free day');
-  const moved = moveSession(plan, run.id, free).proposed;
-  const newRun = moved.weeks
-    .flatMap((w) => w.sessions)
-    .find((s) => s.kind === 'run' && s.date === free);
-  if (newRun === undefined) throw new Error('moved run not found');
-  const logged = logSession(moved, done(newRun.id, free), free);
-  return { logged, originalId: run.id, plannedDate: run.date };
-};
-
-// An easy run moved onto the day of another unlogged run and logged there, as the import does;
-// the other run swaps back to the easy run's day and takes its id
-const withRunSwappedAndLogged = (plan: Plan) => {
-  const run = easyRun(plan);
-  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === run.id));
-  const other = week?.sessions.find((s) => s.kind === 'run' && s.date !== run.date);
-  if (other === undefined) throw new Error('no other run in the week');
-  const swapped = moveSession(plan, run.id, other.date).proposed;
-  const sessions = swapped.weeks.flatMap((w) => w.sessions);
-  const movedRun = sessions.find((s) => s.kind === 'run' && s.movedFrom === run.date);
-  if (movedRun === undefined || movedRun.date !== other.date) throw new Error('not swapped');
-  if (!sessions.some((s) => s.id === run.id && s.kind === 'run' && s.movedFrom === other.date)) {
-    throw new Error('the other run did not swap back');
-  }
-  const logged = logSession(swapped, done(movedRun.id, other.date), other.date);
-  return { swapped, logged, run, other, movedId: movedRun.id };
-};
-
 const chainOf = (state: PlanState): ChainState => ({
-  ...newChainState(state.plan),
+  ...newChainState(state.plan, newId(new Date())),
   current: state,
 });
 
@@ -146,7 +107,12 @@ describe('loadPlan', () => {
   });
 
   it('loads a saved plan and its history', () => {
-    const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'x', NOW);
+    const state = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, marathon),
+      { id: 'x', label: 'x' },
+      NOW.toISOString(),
+    );
     const storage = memoryStorage();
     saveChain(storage, chainOf(state));
     expect(loadPlan(storage)).toEqual({
@@ -165,7 +131,12 @@ describe('loadPlan', () => {
     const eased = easeOff(away, { start: '2027-01-04', days: 5 }, '2026-12-11').proposed;
     expect(away.weeks.some((w) => w.adjustment === 'away')).toBe(true);
     expect(eased.weeks.some((w) => w.adjustment === 'easing')).toBe(true);
-    const state = applyProposal(newPlanState(away), proposalTo(away, eased), 'x', NOW);
+    const state = applyProposal(
+      newPlanState(away),
+      proposalTo(away, eased),
+      { id: 'x', label: 'x' },
+      NOW.toISOString(),
+    );
     const storage = memoryStorage();
     saveChain(storage, chainOf(state));
     expect(loadPlan(storage)).toEqual({
@@ -185,7 +156,12 @@ describe('loadPlan', () => {
       '2026-12-11',
     ).proposed;
     expect(changed.adjustments).toHaveLength(1);
-    const state = applyProposal(newPlanState(benchmark), proposalTo(benchmark, changed), 'x', NOW);
+    const state = applyProposal(
+      newPlanState(benchmark),
+      proposalTo(benchmark, changed),
+      { id: 'x', label: 'x' },
+      NOW.toISOString(),
+    );
     const storage = memoryStorage();
     saveChain(storage, chainOf(state));
     expect(loadPlan(storage)).toEqual({
@@ -193,7 +169,12 @@ describe('loadPlan', () => {
       ...chainOf(state),
       currentId: expect.any(String),
     });
-    const undone = applyProposal(state, proposalTo(changed, benchmark), 'y', NOW);
+    const undone = applyProposal(
+      state,
+      proposalTo(changed, benchmark),
+      { id: 'y', label: 'y' },
+      NOW.toISOString(),
+    );
     saveChain(storage, chainOf(undone));
     expect(loadPlan(storage)).toEqual({
       status: 'ok',
@@ -452,7 +433,7 @@ describe('a stored log', () => {
 
 describe('saveChain', () => {
   it('reports whether the plan was saved', () => {
-    const state = newChainState(benchmark);
+    const state = newChainState(benchmark, newId(new Date()));
     expect(saveChain(memoryStorage(), state)).toBe(true);
     expect(saveChain({ setItem: () => false }, state)).toBe(false);
   });
@@ -471,16 +452,22 @@ describe('a stored chain', () => {
     return loadPlan(storage);
   };
 
-  const raced = setRaceResult(newChainState(benchmark), raceResult, '2027-01-24', [], 'km');
+  const raced = setRaceResult(
+    newChainState(benchmark, newId(new Date())),
+    raceResult,
+    '2027-01-24',
+    [],
+    'km',
+  );
   const tunedUp = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
   const starts: [string, ChainState][] = [
     ...Object.entries(fixturePlans).map(([name, plan]): [string, ChainState] => [
       name,
-      newChainState(plan),
+      newChainState(plan, newId(new Date())),
     ]),
-    ['miles', newChainState(milesPlan())],
-    ['repeated week', newChainState(repeatedWeekPlan())],
-    ['tune-up', newChainState(tunedUp)],
+    ['miles', newChainState(milesPlan(), newId(new Date()))],
+    ['repeated week', newChainState(repeatedWeekPlan(), newId(new Date()))],
+    ['tune-up', newChainState(tunedUp, newId(new Date()))],
     ['race result', raced],
     ['race result and lined-up plan', { ...raced, lined }],
   ];
@@ -488,10 +475,11 @@ describe('a stored chain', () => {
   it.each(starts)('every plan stays readable as the chain moves on: %s', (_, start) => {
     const now = new Date(2027, 0, 1);
     const past: ArchivedPlan[] = [];
-    const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
     let chain = rebuildNext(start, 'km');
     for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
-      chain = advance(chain, day, archive, now, 'km');
+      const step = advance(chain, day, now.toISOString(), 'km');
+      past.push(...step.archived);
+      chain = step.state;
       expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
       day = addDays(day, 28);
     }
@@ -501,7 +489,7 @@ describe('a stored chain', () => {
 
   it('a chain round-trips with its follower, lined-up request and race result', () => {
     const chain: ChainState = {
-      ...newChainState(benchmark),
+      ...newChainState(benchmark, newId(new Date())),
       goalDismissed: true,
       next: { plan: follower, lined: true, id: 'b' },
       lined,
@@ -511,34 +499,45 @@ describe('a stored chain', () => {
   });
 
   it('a recovery round-trips with the race plan id and result, a fallback base with its flag and reason', () => {
-    const during: ChainState = { ...newChainState(recovery), raceResult, raceId: 'r' };
+    const during: ChainState = {
+      ...newChainState(recovery, newId(new Date())),
+      raceResult,
+      raceId: 'r',
+    };
     expect(roundTrip(during)).toEqual({ status: 'ok', ...during });
-    const fallback: ChainState = { ...newChainState(base), fallback: true, nextError: 'later' };
+    const fallback: ChainState = {
+      ...newChainState(base, newId(new Date())),
+      fallback: true,
+      nextError: 'later',
+    };
     expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
-    const unextended: ChainState = { ...newChainState(base), extendError: 'long run share' };
+    const unextended: ChainState = {
+      ...newChainState(base, newId(new Date())),
+      extendError: 'long run share',
+    };
     expect(roundTrip(unextended)).toEqual({ status: 'ok', ...unextended });
   });
 
   it('only an open-ended base is kept as the fallback', () => {
-    const loaded = roundTrip({ ...newChainState(benchmark), fallback: true });
+    const loaded = roundTrip({ ...newChainState(benchmark, newId(new Date())), fallback: true });
     expect(loaded.status === 'ok' && loaded.fallback).toBe(false);
   });
 
   it('a race plan id is kept only while a recovery is current', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const loaded = roundTrip({ ...newChainState(benchmark), raceId: 'r' });
+    const loaded = roundTrip({ ...newChainState(benchmark, newId(new Date())), raceId: 'r' });
     expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceId');
   });
 
   it('a race result is kept only on a race plan or its recovery', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const loaded = roundTrip({ ...newChainState(base), raceResult });
+    const loaded = roundTrip({ ...newChainState(base, newId(new Date())), raceResult });
     expect(loaded.status === 'ok' && loaded).not.toHaveProperty('raceResult');
   });
 
   it('a follower read back clears the reason it could not be built', () => {
     const loaded = roundTrip({
-      ...newChainState(benchmark),
+      ...newChainState(benchmark, newId(new Date())),
       next: { plan: recovery, lined: false, id: 'b' },
       nextError: 'stale',
     });
@@ -548,7 +547,7 @@ describe('a stored chain', () => {
 
   it('a follower with the id of the current plan is dropped', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const chain = newChainState(benchmark);
+    const chain = newChainState(benchmark, newId(new Date()));
     const loaded = roundTrip({
       ...chain,
       next: { plan: recovery, lined: false, id: chain.currentId },
@@ -635,7 +634,10 @@ describe('a stored chain', () => {
 
   it('a follower that overlaps the current plan is dropped', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const chain = { ...newChainState(benchmark), next: { plan: benchmark, lined: false, id: 'b' } };
+    const chain = {
+      ...newChainState(benchmark, newId(new Date())),
+      next: { plan: benchmark, lined: false, id: 'b' },
+    };
     const storage = memoryStorage();
     saveChain(storage, chain);
     const loaded = loadPlan(storage);
@@ -646,7 +648,10 @@ describe('a stored chain', () => {
 
   it('a lined-up request that is not valid is dropped', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const chain = { ...newChainState(benchmark), lined: { ...lined, startDate: '2027-13-01' } };
+    const chain = {
+      ...newChainState(benchmark, newId(new Date())),
+      lined: { ...lined, startDate: '2027-13-01' },
+    };
     const storage = memoryStorage();
     saveChain(storage, chain);
     const loaded = loadPlan(storage);
@@ -654,261 +659,6 @@ describe('a stored chain', () => {
     expect(loaded.status === 'ok' && loaded.linedDropped).toBe(
       'Start date not a real calendar date.',
     );
-  });
-});
-
-describe('applyProposal', () => {
-  it('applying records the plan before the change, newest first', () => {
-    const once = applyProposal(
-      newPlanState(benchmark),
-      proposalTo(benchmark, marathon),
-      'first',
-      NOW,
-    );
-    const twice = applyProposal(once, proposalTo(marathon, benchmark), 'second', NOW);
-    expect(twice.plan).toEqual(benchmark);
-    expect(twice.history.map((e) => e.label)).toEqual(['second', 'first']);
-    expect(twice.history.map((e) => e.before)).toEqual([marathon, benchmark]);
-    expect(twice.history[0]?.appliedAt).toBe(NOW.toISOString());
-    expect(new Set(twice.history.map((e) => e.id)).size).toBe(2);
-  });
-
-  it('works without crypto.randomUUID, as on a plain-HTTP address, and gives each apply its own id', () => {
-    vi.stubGlobal('crypto', {});
-    const once = applyProposal(newPlanState(benchmark), proposalTo(benchmark, marathon), 'a', NOW);
-    const twice = applyProposal(once, proposalTo(marathon, benchmark), 'b', NOW);
-    const [b, a] = twice.history;
-    expect(a?.id).toEqual(expect.any(String));
-    expect(b?.id).not.toBe(a?.id);
-  });
-
-  it('history keeps at most 20 entries, dropping the oldest', () => {
-    let state: PlanState = newPlanState(benchmark);
-    for (let i = 1; i <= MAX_HISTORY + 1; i++) {
-      state = applyProposal(state, proposalTo(state.plan, benchmark), `change ${i}`, NOW);
-    }
-    expect(MAX_HISTORY).toBe(20);
-    expect(state.history).toHaveLength(20);
-    expect(state.history[0]?.label).toBe('change 21');
-    expect(state.history.at(-1)?.label).toBe('change 2');
-  });
-});
-
-describe('applyProposal and the log', () => {
-  it('confirming a proposal keeps the current log', () => {
-    const { logged, id } = withRunLogged(benchmark);
-    const state = applyProposal(newPlanState(logged), proposalTo(logged, benchmark), 'x', NOW);
-    expect(logFor(state.plan, id)).toBeDefined();
-  });
-});
-
-describe('applyProposal and the activity card', () => {
-  const hike = {
-    id: 'a-hike',
-    source: { bundleId: 'com.apple.health', app: 'Health' },
-    start: '2026-12-06T08:00:00Z',
-    end: '2026-12-06T11:00:00Z',
-    date: '2026-12-06',
-    type: 'hike',
-    durationS: 3 * 3600,
-  } as const;
-  const hr = { maxHr: 190 };
-  const card = (plan: Plan, today: IsoDate) => activitySuggestion(plan, [hike], hr, today);
-
-  it('Shorten dismisses the card, so it cannot be applied again', () => {
-    const today = '2026-12-07';
-    const suggestion = card(benchmark, today);
-    if (!suggestion) throw new Error('expected a card');
-    const state = applyProposal(
-      newPlanState(benchmark),
-      shortenForActivity(benchmark, suggestion, today),
-      'Shorten',
-      NOW,
-    );
-    expect(card(state.plan, today)).toBeUndefined();
-    expect(state.plan.activityDismissed).toEqual({ plannedId: suggestion.sessionId });
-  });
-
-  it('Make it easy dismisses the card', () => {
-    const wed = '2026-12-09';
-    const suggestion = activitySuggestion(benchmark, [{ ...hike, date: wed }], hr, wed);
-    if (!suggestion) throw new Error('expected a card');
-    const state = applyProposal(
-      newPlanState(benchmark),
-      easeForActivity(benchmark, suggestion, wed),
-      'Ease',
-      NOW,
-    );
-    expect(activitySuggestion(state.plan, [{ ...hike, date: wed }], hr, wed)).toBeUndefined();
-    expect(state.plan.activityDismissed).toEqual({ plannedId: suggestion.sessionId });
-  });
-});
-
-describe('recordChange', () => {
-  it('recordChange keeps the given plan and adds an undo entry', () => {
-    const once = applyProposal(
-      newPlanState(benchmark),
-      proposalTo(benchmark, marathon),
-      'first',
-      NOW,
-    );
-    const { logged } = withRunLogged(marathon);
-    const recorded = recordChange(once, logged, 'Moved a run', NOW);
-    expect(recorded.plan).toBe(logged);
-    expect(recorded.history.map((e) => e.label)).toEqual(['Moved a run', 'first']);
-    expect(recorded.history[0]?.before).toBe(once.plan);
-    expect(recorded.history[0]?.appliedAt).toBe(NOW.toISOString());
-  });
-});
-
-describe('updatePlan', () => {
-  it('updatePlan keeps the history', () => {
-    const once = applyProposal(
-      newPlanState(benchmark),
-      proposalTo(benchmark, marathon),
-      'first',
-      NOW,
-    );
-    const { logged } = withRunLogged(marathon);
-    const updated = updatePlan(once, logged);
-    expect(updated.plan).toBe(logged);
-    expect(updated.history).toBe(once.history);
-  });
-});
-
-describe('undoTo', () => {
-  it('undo restores the entry plan and drops it and every newer entry', () => {
-    const half = fixturePlans.half205Hilly;
-    let state = newPlanState(benchmark);
-    state = applyProposal(state, proposalTo(benchmark, marathon), 'first', NOW);
-    state = applyProposal(state, proposalTo(marathon, half), 'second', NOW);
-    state = applyProposal(state, proposalTo(half, benchmark), 'third', NOW);
-    const second = state.history[1];
-    if (second === undefined) throw new Error('no entry');
-    const undone = undoTo(state, second.id, []);
-    expect(undone.plan).toEqual(marathon);
-    expect(undone.history.map((e) => e.label)).toEqual(['first']);
-  });
-
-  it('undo keeps runs logged after the undone change', () => {
-    const first = applyProposal(
-      newPlanState(benchmark),
-      proposalTo(benchmark, benchmark),
-      'change',
-      NOW,
-    );
-    const { logged, id } = withRunLogged(first.plan);
-    const entry = first.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(updatePlan(first, logged), entry.id, []);
-    expect(logFor(undone.plan, id)).toBeDefined();
-  });
-
-  it('undo after an imported move keeps the log on the planned day', () => {
-    const { logged, originalId, plannedDate } = withRunMovedAndLogged(benchmark);
-    const state = recordChange(newPlanState(benchmark), logged, 'moved', NOW);
-    const entry = state.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(state, entry.id, []);
-    expect(logFor(undone.plan, originalId)).toEqual(done(originalId, plannedDate));
-    expect(undone.plan.log).toHaveLength(1);
-  });
-
-  it('undo after an imported swap logs only the run that was done', () => {
-    const { logged, run, other } = withRunSwappedAndLogged(benchmark);
-    const state = recordChange(newPlanState(benchmark), logged, 'moved', NOW);
-    const entry = state.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    const undone = undoTo(state, entry.id, []);
-    expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date));
-    expect(logFor(undone.plan, other.id)).toBeUndefined();
-    expect(undone.plan.log).toHaveLength(1);
-  });
-
-  it('undo after logging the swapped-back run keeps both logs on their sessions', () => {
-    const { logged, run, other } = withRunSwappedAndLogged(benchmark);
-    let state = recordChange(newPlanState(benchmark), logged, 'moved', NOW);
-    const entry = state.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    // The other run swapped back to the run's day under the run's id
-    state = updatePlan(state, logSession(logged, done(run.id, run.date, 4), run.date));
-    const undone = undoTo(state, entry.id, []);
-    expect(logFor(undone.plan, other.id)).toEqual(done(other.id, other.date, 4));
-    expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date));
-    expect(undone.plan.log).toHaveLength(2);
-  });
-
-  it('undo of a move made by hand keeps both logs on their sessions', () => {
-    const { swapped, run, other, movedId } = withRunSwappedAndLogged(benchmark);
-    let state = applyProposal(
-      newPlanState(benchmark),
-      proposalTo(benchmark, swapped),
-      'moved',
-      NOW,
-    );
-    const entry = state.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    let plan = logSession(state.plan, done(movedId, other.date, 6), other.date);
-    plan = logSession(plan, done(run.id, run.date, 4), run.date);
-    state = updatePlan(state, plan);
-    const undone = undoTo(state, entry.id, []);
-    expect(logFor(undone.plan, other.id)).toEqual(done(other.id, other.date, 4));
-    expect(logFor(undone.plan, run.id)).toEqual(done(run.id, run.date, 6));
-  });
-
-  it('carries the current logs by planned session when undoing across several entries', () => {
-    const { logged, originalId, plannedDate } = withRunMovedAndLogged(benchmark);
-    let state = recordChange(newPlanState(benchmark), marathon, 'older', NOW);
-    state = recordChange(state, benchmark, 'back', NOW);
-    state = recordChange(state, logged, 'moved', NOW);
-    const older = state.history[2];
-    if (older === undefined) throw new Error('no entry');
-    const undone = undoTo(state, older.id, []);
-    expect(undone.plan.request).toEqual(benchmark.request);
-    expect(logFor(undone.plan, originalId)).toEqual(done(originalId, plannedDate));
-  });
-
-  it('keeps a log carried to a later day than it was run, as a run done early', () => {
-    const { swapped, run, other } = withRunSwappedAndLogged(benchmark);
-    if (other.date <= run.date) throw new Error('expected the other run to be planned later');
-    const hand = logSession(swapped, done(run.id, run.date, 4), run.date);
-    const state = recordChange(newPlanState(benchmark), hand, 'moved', NOW);
-    const entry = state.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    expect(undoTo(state, entry.id, []).plan.log).toEqual([done(other.id, other.date, 4)]);
-  });
-
-  it('keeps a run done since that the undone change had altered, and gives back the rest', () => {
-    const hard = benchmark.weeks
-      .flatMap((w) => w.sessions)
-      .find((s) => s.kind === 'run' && s.quality);
-    if (hard?.kind !== 'run') throw new Error('no hard run');
-    const eased = easeOff(benchmark, { start: hard.date, days: 7 }, hard.date);
-    const changed = applyProposal(newPlanState(benchmark), eased, 'easing', NOW);
-    const entry = changed.history[0];
-    if (entry === undefined) throw new Error('no entry');
-    const easedRun = findSession(changed.plan, hard.id);
-    expect(easedRun).not.toEqual(hard);
-    const later = (plan: Plan) =>
-      plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date > hard.date);
-
-    const ran = updatePlan(
-      changed,
-      logSession(changed.plan, done(hard.id, hard.date, 4), hard.date),
-    );
-    const undone = undoTo(ran, entry.id, []);
-    expect(findSession(undone.plan, hard.id)).toEqual(easedRun);
-    expect(undone.plan.log).toEqual(ran.plan.log);
-    expect(later(undone.plan)).toEqual(later(benchmark));
-    expect(undone.history).toEqual([]);
-
-    // Done, but still waiting for its treadmill speeds
-    expect(findSession(undoTo(changed, entry.id, [hard.id]).plan, hard.id)).toEqual(easedRun);
-    expect(undoTo(changed, entry.id, []).plan).toEqual(benchmark);
-  });
-
-  it('throws for an unknown entry', () => {
-    expect(() => undoTo(newPlanState(benchmark), 'nope', [])).toThrow(Error);
   });
 });
 
@@ -999,7 +749,13 @@ describe('efforts of a plan from outside', () => {
     const bad = withEffort(ofRun, EVIL);
     const load = (change: Record<string, unknown>) =>
       loadPlan(
-        stored({ version: 2, ...newChainState(tuned), plan: tuned, history: [], ...change }),
+        stored({
+          version: 2,
+          ...newChainState(tuned, newId(new Date())),
+          plan: tuned,
+          history: [],
+          ...change,
+        }),
       );
     expect(load({})).toMatchObject({ status: 'ok' });
     const invalid = load({ plan: bad });
@@ -1026,5 +782,14 @@ describe('efforts of a plan from outside', () => {
     });
     const kept = load({ history: [entry('a', bad), entry('b', benchmark)] });
     expect(kept.status === 'ok' && kept.current.history.map((e) => e.id)).toEqual(['b']);
+  });
+});
+
+describe('newId', () => {
+  it('works without crypto.randomUUID, as on a plain-HTTP address, and gives each call its own id', () => {
+    vi.stubGlobal('crypto', {});
+    const a = newId(NOW);
+    expect(a).toEqual(expect.any(String));
+    expect(newId(NOW)).not.toBe(a);
   });
 });

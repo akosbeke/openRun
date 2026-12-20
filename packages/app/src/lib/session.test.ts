@@ -17,7 +17,6 @@ import {
   sessionBars,
   sessionName,
   sessionRowText,
-  shapeBars,
   stepName,
   stepSections,
   stepTarget,
@@ -259,18 +258,6 @@ describe('purpose and why', () => {
     const s = findRun('benchmark', 'intervals-1000');
     const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
     expect(whyTexts(s, 'km')).toEqual(rest);
-  });
-});
-
-describe('shapeBars', () => {
-  it('draws warm-up, each repeat and cool-down with rests flagged', () => {
-    const s = findRun('benchmark', 'intervals-1000');
-    const reps = s.blocks.reduce((n, b) => n + b.repeat * b.steps.length, 0);
-    const bars = shapeBars(s, profileOf('benchmark'));
-    expect(bars).toHaveLength(reps + (s.warmup ? 1 : 0) + (s.cooldown ? 1 : 0));
-    expect(bars.filter((b) => b.rest).length).toBeGreaterThan(0);
-    expect(bars.every((b) => b.weight > 0)).toBe(true);
-    expect(bars[0]?.rest).toBe(false);
   });
 });
 

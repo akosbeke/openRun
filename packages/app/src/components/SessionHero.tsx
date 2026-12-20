@@ -11,6 +11,7 @@ import type {
   Session,
   ShapeBar,
 } from '@openrun/engine';
+import { shapeBars } from '@openrun/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import {
@@ -32,7 +33,6 @@ import {
   mainPaceText,
   purposeText,
   sessionRowText,
-  shapeBars,
   tuneUpTarget,
   whyTexts,
 } from '../lib/session';

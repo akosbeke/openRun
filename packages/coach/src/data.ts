@@ -1,15 +1,7 @@
 import { resolveZones } from '@openrun/engine';
-import type {
-  ActivityRecord,
-  DistanceUnit,
-  FitnessEntry,
-  HrSetting,
-  IsoDate,
-  LoadHr,
-  Plan,
-  RaceResult,
-  RunRecord,
-} from '@openrun/engine';
+import type { DistanceUnit, IsoDate, LoadHr, Plan, TrackPoint } from '@openrun/engine';
+import { MissingUnitError } from '@openrun/training';
+import type { HistoryEntry, TrainingDocument } from '@openrun/training';
 
 export type Category = 'plan' | 'runs' | 'fitness' | 'profile' | 'strength';
 export type Access = 'none' | 'see' | 'change';
@@ -23,39 +15,29 @@ export const DEFAULT_GRANTS: Grants = {
   strength: 'change',
 };
 
-export type HistoryItem = {
-  id: string;
-  label: string;
-  appliedAt: string;
-  before: Plan;
-};
-
-export type PastPlan = {
-  id: string;
-  plan: Plan;
-  outcome: 'completed' | 'abandoned';
-  raceResult?: RaceResult;
-  end?: IsoDate;
-};
-
-// Runs and activities are newest first, as in the export
 export type CoachData = {
-  today: IsoDate;
-  unit: DistanceUnit;
-  plan?: Plan;
-  history: readonly HistoryItem[];
-  next?: Plan;
-  raceResult?: RaceResult;
-  waiting: readonly string[];
-  pastPlans: readonly PastPlan[];
-  runs: readonly RunRecord[];
-  activities: readonly ActivityRecord[];
-  fitness: readonly FitnessEntry[];
-  hr: HrSetting;
-  healthBirthDate?: IsoDate;
+  readonly doc: TrainingDocument;
+  readonly today: IsoDate;
+  readonly waiting: readonly string[];
+  // Run tracks live outside the document, by run id
+  readonly tracks: ReadonlyMap<string, readonly TrackPoint[]>;
+  readonly healthBirthDate?: IsoDate;
 };
 
-export function loadHr({ hr, healthBirthDate, today }: CoachData): LoadHr {
+export const planOf = ({ doc }: CoachData): Plan | undefined => doc.chain?.current.plan;
+
+export const historyOf = ({ doc }: CoachData): readonly HistoryEntry[] =>
+  doc.chain?.current.history ?? [];
+
+// A document without a plan may have no unit yet; with a plan the unit is always set
+export function unitOf({ doc }: CoachData): DistanceUnit {
+  if (doc.unit !== undefined) return doc.unit;
+  if (doc.chain !== undefined) throw new MissingUnitError();
+  return 'km';
+}
+
+export function loadHr({ doc, healthBirthDate, today }: CoachData): LoadHr {
+  const { hr } = doc;
   const maxHr = resolveZones(hr, healthBirthDate, today)?.maxHr;
   return {
     ...(maxHr !== undefined && { maxHr }),
