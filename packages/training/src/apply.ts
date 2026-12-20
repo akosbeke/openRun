@@ -147,10 +147,11 @@ function started(
 const newestEndFirst = <T extends { end: string }>(list: T[]): T[] =>
   list.sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
 
-// A record replaces the summary with its id
+// A record replaces the summary with its id; of records with one id, the last is kept
 function withRuns(runs: readonly RunSummary[], records: readonly RunRecord[]): RunSummary[] {
-  const ids = new Set(records.map((r) => r.id));
-  return newestEndFirst([...runs.filter((r) => !ids.has(r.id)), ...records.map(summarize)]);
+  const latest = new Map(records.map((r) => [r.id, r]));
+  const kept = runs.filter((r) => !latest.has(r.id));
+  return newestEndFirst([...kept, ...[...latest.values()].map(summarize)]);
 }
 
 // A record replaces the activity with its id in place

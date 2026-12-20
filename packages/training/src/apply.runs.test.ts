@@ -17,6 +17,7 @@ import type {
 } from '@openrun/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext, withNext } from './chain.js';
+import { checkDocument } from './check.js';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { makeOperation } from './operation.js';
@@ -372,6 +373,39 @@ describe('applyOperation: importRuns', () => {
 });
 
 describe('applyOperation: runs and activities', () => {
+  it('keeps the last record of a run sent twice in one request', () => {
+    const one = recordOf('r1', '2026-12-08T07:30:00.000Z');
+    const two = { ...one, distanceM: 6000 };
+    const after = applyOperation(
+      docOf(plan),
+      make({ op: 'recordRuns', args: { records: [one, two] } }),
+    ).doc;
+    expect(after.runs.map((r) => [r.id, r.distanceM])).toEqual([['r1', 6000]]);
+    expect(() => checkDocument(after)).not.toThrow();
+  });
+
+  it.each([
+    [
+      'twice in the found runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [r, r], unreadable: [] }),
+    ],
+    [
+      'twice in the unreadable runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [], unreadable: [r, r] }),
+    ],
+    [
+      'in the found and the unreadable runs',
+      (r: ImportInput['runs'][number]) => ({ runs: [r], unreadable: [r] }),
+    ],
+  ])('imports a run %s as one run', (_name, lists) => {
+    const [found] = input([{ session: first, workoutId: 'w1' }]).runs;
+    if (found === undefined) throw new Error('expected a run');
+    const args = input([], { recordOnly: true, ...lists(found) });
+    const { doc: after } = imported(docOf(plan), args);
+    expect(after.runs.map((r) => r.id)).toEqual(['w1']);
+    expect(() => checkDocument(after)).not.toThrow();
+  });
+
   it('records runs as summaries, newest end first, replacing equal ids', () => {
     const doc = {
       ...emptyDocument,

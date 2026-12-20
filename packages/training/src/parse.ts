@@ -347,6 +347,9 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
   }),
   shortenSession: (a) => {
     const t = object(a.target, 'args.target');
+    if (t.seconds !== undefined && t.metres !== undefined) {
+      fail('args.target', 'has both seconds and metres');
+    }
     const target =
       t.seconds !== undefined
         ? { seconds: num(t.seconds, 'args.target.seconds') }

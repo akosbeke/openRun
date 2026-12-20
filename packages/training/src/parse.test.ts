@@ -3,6 +3,7 @@ import type { IsoDate } from '@openrun/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
 import { LinedStartError, NoGoalRaceError } from './chain.js';
 import { checkDocument } from './check.js';
+import type { TrainingDocument } from './document.js';
 import { NoPlanError } from './operation.js';
 import type { Operation } from './operation.js';
 import { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
@@ -133,6 +134,12 @@ describe('parseOperation', () => {
     );
   });
 
+  it('refuses a shortening by both seconds and metres', () => {
+    const op = fixture('shortenSession') as Extract<Operation, { op: 'shortenSession' }>;
+    const target = { seconds: 1200, metres: 4000 };
+    expect(() => parsed({ ...op, args: { ...op.args, target } })).toThrow(/args\.target/);
+  });
+
   it('names the path in the error', () => {
     const op = fixture('goAway');
     expect(() =>
@@ -193,27 +200,45 @@ const allowed = (e: unknown) =>
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
+// Why a mutated operation broke the parser, applyOperation or the document; undefined when it did not
+function breakage(mutated: unknown, doc: TrainingDocument): string | undefined {
+  let checked: Operation;
+  try {
+    checked = parsed(mutated);
+  } catch (e) {
+    return e instanceof InvalidOperationError ? undefined : `parse ${String(e)}`;
+  }
+  try {
+    checkDocument(json(applyOperation(doc, checked).doc));
+  } catch (e) {
+    if (!allowed(e)) return String(e);
+  }
+  return undefined;
+}
+
+// Every non-empty list in `v`, by its path
+function lists(v: unknown, path: Path = []): { path: Path; items: unknown[] }[] {
+  if (Array.isArray(v)) {
+    const inner = v.flatMap((x, i) => lists(x, [...path, i]));
+    return v.length > 0 ? [{ path, items: v }, ...inner] : inner;
+  }
+  if (typeof v === 'object' && v !== null) {
+    return Object.entries(v).flatMap(([k, x]) => lists(x, [...path, k]));
+  }
+  return [];
+}
+
 describe('parseOperation robustness', () => {
-  it('lets through nothing that breaks applyOperation or the document', () => {
+  it('lets through no changed leaf that breaks applyOperation or the document', () => {
     const failures: string[] = [];
     let tried = 0;
     for (const { op, doc } of parseFixtures) {
       for (const path of leaves(json(op))) {
         for (const value of [null, 42, 'x', [], {}]) {
           tried++;
-          const where = `${op.op} ${path.join('.')} = ${JSON.stringify(value)}`;
-          let checked: Operation;
-          try {
-            checked = parsed(replaced(json(op), path, value));
-          } catch (e) {
-            if (!(e instanceof InvalidOperationError))
-              failures.push(`${where}: parse ${String(e)}`);
-            continue;
-          }
-          try {
-            checkDocument(json(applyOperation(doc, checked).doc));
-          } catch (e) {
-            if (!allowed(e)) failures.push(`${where}: ${String(e)}`);
+          const broke = breakage(replaced(json(op), path, value), doc);
+          if (broke !== undefined) {
+            failures.push(`${op.op} ${path.join('.')} = ${JSON.stringify(value)}: ${broke}`);
           }
         }
       }
@@ -221,4 +246,22 @@ describe('parseOperation robustness', () => {
     expect(failures).toEqual([]);
     expect(tried).toBeGreaterThan(1000);
   }, 120_000);
+
+  it('lets through no repeated list item that breaks applyOperation or the document', () => {
+    const failures: string[] = [];
+    let tried = 0;
+    for (const { op, doc } of parseFixtures) {
+      for (const { path, items } of lists(json(op))) {
+        items.forEach((item, i) => {
+          tried++;
+          const repeated = [...items.slice(0, i + 1), item, ...items.slice(i + 1)];
+          const broke = breakage(replaced(json(op), path, repeated), doc);
+          if (broke !== undefined)
+            failures.push(`${op.op} ${path.join('.')}[${i}] twice: ${broke}`);
+        });
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(tried).toBeGreaterThan(20);
+  });
 });
