@@ -62,7 +62,11 @@ export async function importPass(
   today: IsoDate,
   options: { recordOnly?: boolean; storedIds?: ReadonlySet<string> } = {},
 ): Promise<PassResult> {
-  const { input, failed } = await gatherImport(deps, today, options.recordOnly === true);
+  const { input, failed } = await gatherImport(
+    { ...deps, unsaved: undefined },
+    today,
+    options.recordOnly === true,
+  );
   const before = documentOf(start, ids, options.storedIds ?? new Set());
   const now = new Date();
   const op = makeOperation(

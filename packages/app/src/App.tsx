@@ -263,6 +263,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     doc: store.doc,
     dispatch: dispatchOp,
     dispatchRuns,
+    unsavedImport: store.unsavedImport,
     // A run on the last day of a plan is logged in it before the plan is archived
     onPassEnd: () => advanceRef.current(),
   });

@@ -203,6 +203,7 @@ const options = (over: Partial<Parameters<typeof useRunImport>[0]> = {}) => ({
   doc: store.doc,
   dispatch: store.dispatch,
   dispatchRuns: store.dispatchRuns,
+  unsavedImport: () => undefined,
   ...over,
 });
 
@@ -772,6 +773,38 @@ describe('useRunImport', () => {
       expect(plugin.markHandled).toHaveBeenCalledOnce();
       expect(plugin.markHandled).toHaveBeenCalledWith({ workoutIds: ['w1'] });
       expect(real.doc().runs.map((r) => r.id)).toEqual(['w1']);
+    });
+
+    it('gathers the next pass from the import state the last pass could not write', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      // The run is recent, so the import state keeps its rating question
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${run.date}T13:00:00`));
+      const real = realStore();
+      const write = readWriteStorage.setItem.bind(readWriteStorage);
+      const setItem = vi
+        .spyOn(readWriteStorage, 'setItem')
+        .mockImplementation((key, value) => key !== IMPORT_KEY && write(key, value));
+      renderHook(() =>
+        useRunImport(
+          options({
+            doc: real.doc,
+            dispatch: real.dispatch,
+            dispatchRuns: real.dispatchRuns,
+            unsavedImport: real.unsavedImport,
+          }),
+        ),
+      );
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      expect(plugin.markHandled).not.toHaveBeenCalled();
+      const unsaved = real.unsavedImport();
+      expect(unsaved?.fromWatch.map((f) => f.workoutId)).toEqual(['w1']);
+
+      act(() => listeners.get('runsChanged')?.({}));
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledTimes(2));
+      expect(gatherImport.mock.calls[1]?.[0]).toMatchObject({ unsaved });
+      setItem.mockRestore();
+      vi.useRealTimers();
     });
   });
 

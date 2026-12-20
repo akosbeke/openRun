@@ -29,6 +29,7 @@ import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
 import { importPass } from '../../test/importPass';
+import { gatherImport } from './runImport';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -1495,4 +1496,22 @@ describe('importPass run records', () => {
     t.storage.setItem(SENT_KEY, '{}');
     return t.pass();
   }
+});
+
+describe('gatherImport', () => {
+  it('reads the import state the store has not written yet over the stored one', async () => {
+    const storage = memoryStorage();
+    saveImportState(storage, { fromWatch: [], treadmill: [] });
+    const unsaved: ImportState = {
+      fromWatch: [],
+      treadmill: [{ planId: 'p1', plannedId: 'run-1', date: TODAY, workoutId: 'w2' }],
+    };
+    const plugin = {
+      foundRuns: vi.fn(async () => ({ runs: [], failed: 0, unreadable: [] })),
+      efforts: vi.fn(async () => ({ efforts: [] })),
+    };
+    const { input } = await gatherImport({ plugin, storage, unsaved }, TODAY, false);
+    expect(input.treadmill).toEqual(unsaved.treadmill);
+    expect(plugin.efforts).toHaveBeenCalledWith({ workoutIds: ['w2'] });
+  });
 });

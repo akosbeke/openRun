@@ -35,6 +35,7 @@ type Options = {
   doc: () => TrainingDocument;
   dispatch: TrainingStore['dispatch'];
   dispatchRuns: TrainingStore['dispatchRuns'];
+  unsavedImport: TrainingStore['unsavedImport'];
   // Runs once the passes of a trigger have ended, before the background time is released; not
   // after a pass the locked phone stopped
   onPassEnd?: () => void;
@@ -67,6 +68,7 @@ export function useRunImport({
   doc,
   dispatch,
   dispatchRuns,
+  unsavedImport,
   onPassEnd,
 }: Options): {
   treadmill: ImportState['treadmill'];
@@ -91,6 +93,8 @@ export function useRunImport({
   dispatchRef.current = dispatch;
   const dispatchRunsRef = useRef(dispatchRuns);
   dispatchRunsRef.current = dispatchRuns;
+  const unsavedImportRef = useRef(unsavedImport);
+  unsavedImportRef.current = unsavedImport;
   const onPassEndRef = useRef(onPassEnd);
   onPassEndRef.current = onPassEnd;
   const recordOnlyRef = useRef(recordOnly);
@@ -170,7 +174,7 @@ export function useRunImport({
     // observers, whose first runsChanged runs the pass.
     if (!(await RunImport.status()).historyAsked) return undefined;
     const { input, failed } = await gatherImport(
-      { plugin: RunImport, storage: readWriteStorage },
+      { plugin: RunImport, storage: readWriteStorage, unsaved: unsavedImportRef.current() },
       localToday(new Date()),
       recordOnlyRef.current,
     );

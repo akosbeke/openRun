@@ -1,7 +1,7 @@
 import { countsForPaceCheck, isInstant, logFor, paceCheck } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { ImportInvariantError, runAt } from '@openrun/training';
-import type { ImportInput, ImportOutcome, TrainingDocument } from '@openrun/training';
+import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@openrun/training';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
 import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
@@ -12,6 +12,8 @@ import { loadImportState } from './importState';
 type Deps = {
   plugin: Pick<RunImportPlugin, 'foundRuns' | 'efforts'>;
   storage: Pick<PlanStorage, 'getItem' | 'setItem'>;
+  // An import state not written yet, newer than the stored one
+  unsaved: ImportState | undefined;
 };
 
 // What an import needs from Health and the phone: the found runs with the day each ended, the sent
@@ -29,7 +31,7 @@ export async function gatherImport(
       'The record of workouts sent to the watch is unreadable; runs wait for a later pass',
     );
   }
-  const { fromWatch, treadmill } = loadImportState(deps.storage);
+  const { fromWatch, treadmill } = deps.unsaved ?? loadImportState(deps.storage);
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
   const workoutIds = [
     ...new Set([
