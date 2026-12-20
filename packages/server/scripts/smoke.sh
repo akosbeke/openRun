@@ -35,8 +35,10 @@ fail() {
   exit 1
 }
 
-# The value of a flat JSON string or number field
-field() { sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\).*/\1/p" <<<"$2"; }
+# The value of a string or number field: its first occurrence, which is the top-level one in these answers
+field() {
+  grep -o "\"$1\":\"\{0,1\}[^\",}]*" <<<"$2" | head -1 | sed "s/^\"$1\":\"\{0,1\}//" || true
+}
 
 echo "Building and starting the server on $BASE"
 compose up -d --build
@@ -91,12 +93,15 @@ answer="$(curl -s -w '\n%{http_code}' --data-urlencode "grant_type=authorization
 [ "$(tail -1 <<<"$answer")" = 200 ] || fail "token exchange answered $(tail -1 <<<"$answer")"
 key="$(field access_token "$answer")"
 [ -n "$key" ] || fail "no device key in the token answer"
+# The key goes to curl from a private file, never on its command line
+(umask 077 && printf 'Authorization: Bearer %s\n' "$key" >"$TMP/auth")
+unset key
 echo "ok: device key"
 
 # An API call: prints the body, then the status on its own line
 api() {
   local method="$1" path="$2" body="${3:-}"
-  local args=(-s -w '\n%{http_code}' -X "$method" -H "Authorization: Bearer $key"
+  local args=(-s -w '\n%{http_code}' -X "$method" -H "@$TMP/auth"
     -H 'OpenRun-Client-Version: 0.1.0')
   [ -n "$body" ] && args+=(-H 'Content-Type: application/json' --data-binary "$body")
   curl "${args[@]}" "$BASE$path"

@@ -9,7 +9,8 @@ and all training on the server).
 
 ## Start
 
-Needs Docker with Compose. From `packages/server`:
+Needs Docker with Compose and BuildKit (the default in current Docker; the build reads
+`Dockerfile.dockerignore`). From `packages/server`:
 
 ```
 docker compose up -d --build
@@ -36,9 +37,16 @@ account page (`/account`).
 
 ## Back up
 
-Everything is in `./data`: the SQLite file `openrun.db` with its `openrun.db-wal` and `openrun.db-shm`
-files. Stop the container (`docker compose stop`) and copy the folder, or copy all three files together
-while nobody is syncing. Copying only `openrun.db` while the server runs can lose recent changes.
+Everything is in `./data`. Stop the container first, copy the folder, then start it again:
+
+```
+docker compose stop
+cp -R data data-backup
+docker compose start
+```
+
+The database is `openrun.db` with its `openrun.db-wal` file; copying only `openrun.db` while the
+server runs can lose recent changes. The `openrun.db-shm` file is not needed in a backup.
 
 ## Configuration
 

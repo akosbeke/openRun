@@ -5,3 +5,6 @@
 **/.DS_Store
 .git
 reference
+**/.env*
+.claude
+docs
