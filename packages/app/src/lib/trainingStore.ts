@@ -142,6 +142,10 @@ function writeSummaries(
   return storage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(newestEndFirst([...merged.values()])));
 }
 
+// Run id → track JSON, as the store writes tracks
+export const trackJson = (records: readonly RunRecord[]): Map<string, string> =>
+  new Map(records.map((r) => [r.id, JSON.stringify(r.track)]));
+
 export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps): TrainingStore {
   const { storage } = deps;
   let doc = initial;
@@ -175,7 +179,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     if (outcome.kind === 'import') records = outcome.records;
     else if (op.op === 'recordRuns') records = op.args.records;
     if (outcome.kind === 'import') dirty.importState = outcome.state;
-    show(after, new Map(records.map((r) => [r.id, JSON.stringify(r.track)])));
+    show(after, trackJson(records));
     return outcome;
   }
 

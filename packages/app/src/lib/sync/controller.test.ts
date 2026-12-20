@@ -1,0 +1,520 @@
+import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
+import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
+import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
+import { describe, expect, it, vi } from 'vitest';
+import { chainOf } from '../export/collect';
+import type { ExportTraining } from '../export/collect';
+import exampleJson from '../export/example-export.json';
+import type { PlanStorage } from '../planStore';
+import { planName } from '../session';
+import type { Saved } from '../trainingStore';
+import type { Client, LogPage, SendAnswer } from './client';
+import { createSync } from './controller';
+import type { SyncDeps } from './controller';
+import { enqueue, rebuild } from './queue';
+import { SYNC_KEY } from './state';
+import type { QueueEntry, SyncState } from './types';
+
+const today = '2026-12-16' as IsoDate;
+const at = '2026-12-16T09:30:00.000Z';
+const later = '2026-12-16T10:00:00.000Z';
+
+const doc: TrainingDocument = {
+  ...emptyDocument,
+  chain: chainOf((exampleJson as unknown as { training: ExportTraining }).training),
+  unit: 'mi',
+};
+
+const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
+const goalTime = (id: string, goalTimeS: number): Operation =>
+  make({ op: 'setGoalTime', args: { goalTimeS }, entry: { id, label: `Goal ${goalTimeS}` } });
+const badMove = (id: string): Operation =>
+  make({
+    op: 'moveSession',
+    args: { sessionId: 'no-such-session', toDate: '2026-12-20' as IsoDate },
+    entry: { id, label: 'Move it' },
+  });
+const track: TrackPoint[] = [{ t: 0, lat: 52.5, lon: 13.4 } as unknown as TrackPoint];
+const recordOf = (id: string): RunRecord => ({
+  id,
+  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  start: '2026-12-15T09:00:00.000Z',
+  end: '2026-12-15T09:25:00.000Z',
+  date: '2026-12-15' as IsoDate,
+  location: 'outdoor',
+  distanceM: 5000,
+  movingS: 1500,
+  elapsedS: 1600,
+  track,
+});
+const runsOf = (id: string): Operation =>
+  make({ op: 'recordRuns', args: { records: [recordOf(id)] } });
+
+const after = (d: TrainingDocument, ...ops: Operation[]): TrainingDocument =>
+  ops.reduce((x, op) => applyOperation(x, op).doc, d);
+
+const empty: SyncState = {
+  connection: { address: 'https://run.example.com', account: 'a', generation: 'gen-1' },
+  confirmed: { version: 3, doc },
+  queue: [],
+};
+const withQueue = (...ops: Operation[]): SyncState =>
+  ops.reduce((s, op, i) => enqueue(s, op, doc, `id-${i}`), empty);
+
+const applied = (version: number, docAfter: TrainingDocument): SendAnswer => ({
+  status: 'applied',
+  generation: 'gen-1',
+  version,
+  fingerprint: fingerprint(docAfter),
+  outcome: { kind: 'none' },
+});
+
+const page = (operations: LogPage['operations'], more = false): ReturnType<Client['operations']> =>
+  Promise.resolve({ operations, more });
+
+function memoryStorage() {
+  const entries = new Map<string, string>();
+  const storage: PlanStorage & { failing: boolean } = {
+    failing: false,
+    getItem: (k) => entries.get(k) ?? null,
+    setItem(k, v) {
+      if (storage.failing) return false;
+      entries.set(k, v);
+      return true;
+    },
+    removeItem: (k) => void entries.delete(k),
+  };
+  return storage;
+}
+
+const stored = (storage: PlanStorage): SyncState | null => {
+  const text = storage.getItem(SYNC_KEY);
+  return text === null ? null : (JSON.parse(text) as SyncState);
+};
+
+const unused = () => Promise.reject(new Error('not expected'));
+
+function setup(initial: SyncState, client: Partial<Client> = {}) {
+  const fullClient: Client = {
+    probe: unused,
+    status: unused,
+    send: unused,
+    operations: () => page([]),
+    document: unused,
+    track: unused,
+    upload: unused,
+    clear: unused,
+    token: unused,
+    ...client,
+  };
+  const saved: Saved = { saved: true, archiveFailed: false, logUnsaved: false };
+  let shown = rebuild(initial).doc;
+  const replaced: { doc: TrainingDocument; tracks: ReadonlyMap<string, string> }[] = [];
+  const store = {
+    doc: () => shown,
+    replace(next: TrainingDocument, tracks: ReadonlyMap<string, string>) {
+      replaced.push({ doc: next, tracks });
+      shown = next;
+      return Promise.resolve(saved);
+    },
+    // What App does before calling changed
+    apply(op: Operation) {
+      shown = applyOperation(shown, op).doc;
+    },
+  };
+  const storage = memoryStorage();
+  const keychain = { deleteKey: vi.fn(() => Promise.resolve()) };
+  const replaceAll = vi.fn<SyncDeps['replaceAll']>(() => Promise.resolve());
+  let ids = 0;
+  const sync = createSync(initial, {
+    client: fullClient,
+    storage,
+    store,
+    keychain,
+    now: () => later,
+    newId: () => `new-${ids++}`,
+    replaceAll,
+  });
+  const change = (op: Operation) => {
+    store.apply(op);
+    sync.changed(op);
+  };
+  return { sync, store, replaced, storage, keychain, replaceAll, change };
+}
+
+const sentIds = (send: { mock: { calls: [QueueEntry, string | undefined][] } }) =>
+  send.mock.calls.map(([e]) => e.id);
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+describe('sync controller', () => {
+  it('changes made during a send go after it, in order', async () => {
+    const g1 = goalTime('e1', 3000);
+    const g2 = goalTime('e2', 3100);
+    const first = deferred<SendAnswer>();
+    const send = vi
+      .fn<Client['send']>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(applied(5, after(doc, g1, g2)));
+    const { sync, change, storage } = setup(empty, { send });
+
+    change(g1);
+    change(g2);
+    expect(sentIds(send)).toEqual(['new-0']);
+    first.resolve(applied(4, after(doc, g1)));
+    await sync.syncNow();
+
+    expect(sentIds(send)).toEqual(['new-0', 'new-1']);
+    expect(send.mock.calls[1]?.[0].base).toBe(3);
+    expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    expect(stored(storage)?.confirmed.version).toBe(5);
+    expect(stored(storage)?.queue).toEqual([]);
+  });
+
+  it('sync on open catches up before sending', async () => {
+    const other = goalTime('o1', 2900);
+    const mine = goalTime('e1', 3000);
+    const calls: string[] = [];
+    const operations = vi.fn<Client['operations']>(() => {
+      calls.push('operations');
+      return page([{ version: 4, id: 'other-1', operation: other }]);
+    });
+    const send = vi.fn<Client['send']>((entry) => {
+      calls.push(`send ${entry.id}`);
+      return Promise.resolve(applied(5, after(doc, other, mine)));
+    });
+    const { sync, replaced } = setup(withQueue(mine), { operations, send });
+
+    await sync.syncNow();
+
+    expect(calls).toEqual(['operations', 'send id-0']);
+    expect(operations).toHaveBeenCalledWith('gen-1', 3);
+    expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, other, mine)));
+    expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+  });
+
+  it("another device's run arrives and is saved through replace", async () => {
+    const operations = vi
+      .fn<Client['operations']>()
+      .mockReturnValueOnce(page([{ version: 4, id: 'other-1', operation: runsOf('r1') }], true))
+      .mockReturnValueOnce(page([{ version: 5, id: 'other-2', operation: runsOf('r2') }]));
+    const { sync, replaced } = setup(empty, { operations });
+
+    await sync.syncNow();
+
+    expect(operations.mock.calls).toEqual([
+      ['gen-1', 3],
+      ['gen-1', 4],
+    ]);
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]?.doc.runs.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
+    expect(replaced[0]?.tracks).toEqual(
+      new Map([
+        ['r1', JSON.stringify(track)],
+        ['r2', JSON.stringify(track)],
+      ]),
+    );
+    expect(sync.connection()).toEqual(empty.connection);
+  });
+
+  it('nothing visible changed, nothing is replaced', async () => {
+    const { sync, replaced } = setup(withQueue(goalTime('e1', 3000)), {
+      send: () => Promise.resolve(applied(4, after(doc, goalTime('e1', 3000)))),
+    });
+
+    await sync.syncNow();
+
+    expect(replaced).toEqual([]);
+  });
+
+  describe('re-check', () => {
+    const server = after(doc, goalTime('o1', 2900), goalTime('o2', 2800));
+    const g1 = goalTime('e1', 3000);
+    const g2 = goalTime('e2', 3200);
+    const g3 = goalTime('e3', 3300);
+
+    async function held(client: Partial<Client> = {}) {
+      const send = vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce({ status: 'recheck', version: 5, document: server });
+      const ctx = setup(withQueue(g1, g2, g3), { send, ...client });
+      await ctx.sync.syncNow();
+      return { ...ctx, send };
+    }
+
+    it('a recheck answer stops sending and reports the label and how many wait', async () => {
+      const { sync, send } = await held();
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(sync.status()).toEqual({ kind: 'recheck', label: 'Goal 3000', behind: 2 });
+      expect(sync.recheck()).toEqual({
+        entry: expect.objectContaining({ id: 'id-0', operation: g1 }) as QueueEntry,
+        document: server,
+      });
+    });
+
+    it('apply recheck sends again and then the rest', async () => {
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([]))
+        .mockReturnValueOnce(
+          page([
+            { version: 4, id: 'other-1', operation: goalTime('o1', 2900) },
+            { version: 5, id: 'other-2', operation: goalTime('o2', 2800) },
+            { version: 6, id: 'new-0', operation: g1 },
+          ]),
+        );
+      const { sync, send } = await held({ operations });
+      send
+        .mockResolvedValueOnce(applied(6, after(server, g1)))
+        .mockResolvedValueOnce(applied(7, after(server, g1, g2)))
+        .mockResolvedValueOnce(applied(8, after(server, g1, g2, g3)));
+
+      await sync.applyRecheck();
+
+      expect(sentIds(send)).toEqual(['id-0', 'new-0', 'id-1', 'id-2']);
+      expect(send.mock.calls[1]?.[0]).toMatchObject({ base: 5, expect: fingerprint(server) });
+      expect(operations).toHaveBeenCalledWith('gen-1', 3);
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('drop recheck rebuilds what is shown and sends the rest', async () => {
+      const { sync, send, replaced } = await held();
+      send
+        .mockResolvedValueOnce(applied(4, after(doc, g2)))
+        .mockResolvedValueOnce(applied(5, after(doc, g2, g3)));
+
+      await sync.dropRecheck();
+
+      expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2, g3)));
+      expect(sentIds(send)).toEqual(['id-0', 'id-1', 'id-2']);
+      expect(sync.recheck()).toBeUndefined();
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+  });
+
+  it('a refused change is reported once', async () => {
+    const g1 = goalTime('e1', 3000);
+    const g2 = goalTime('e2', 3200);
+    const send = vi
+      .fn<Client['send']>()
+      .mockResolvedValueOnce({ status: 'refused', error: { name: 'NoPlanError' } })
+      .mockResolvedValueOnce(applied(4, after(doc, g2)));
+    const { sync, replaced } = setup(withQueue(g1, g2), { send });
+
+    await sync.syncNow();
+
+    expect(sync.refusals()).toEqual([
+      { label: 'Goal 3000', reason: "Your server's plan doesn't allow it." },
+    ]);
+    expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2)));
+    expect(sentIds(send)).toEqual(['id-0', 'id-1']);
+    sync.dismissRefusals();
+    expect(sync.refusals()).toEqual([]);
+  });
+
+  it('a refusal with a message names it', async () => {
+    const { sync } = setup(withQueue(goalTime('e1', 3000)), {
+      send: () =>
+        Promise.resolve({
+          status: 'refused',
+          error: { name: 'NoPlanError', message: 'There is no plan' },
+        }),
+    });
+
+    await sync.syncNow();
+
+    expect(sync.refusals()).toEqual([{ label: 'Goal 3000', reason: 'There is no plan' }]);
+  });
+
+  it('401 deletes the key, clears the state and reports disconnected', async () => {
+    const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'unauthorized' }));
+    const { sync, storage, keychain, change } = setup(empty, { send });
+
+    change(goalTime('e1', 3000));
+    expect(stored(storage)).not.toBeNull();
+    await sync.syncNow();
+
+    expect(keychain.deleteKey).toHaveBeenCalledTimes(1);
+    expect(stored(storage)).toBeNull();
+    expect(sync.status()).toEqual({ kind: 'disconnected', address: 'https://run.example.com' });
+    expect(sync.connection()).toBeUndefined();
+    change(goalTime('e2', 3100));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('disconnect deletes the key and the sync state and keeps what is shown', async () => {
+    const { sync, storage, keychain, replaced } = setup(withQueue(goalTime('e1', 3000)));
+
+    await sync.disconnect();
+
+    expect(keychain.deleteKey).toHaveBeenCalledTimes(1);
+    expect(stored(storage)).toBeNull();
+    expect(replaced).toEqual([]);
+    expect(sync.connection()).toBeUndefined();
+  });
+
+  it('offline reports waiting with the count', async () => {
+    const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'offline' }));
+    const operations = vi
+      .fn<Client['operations']>()
+      .mockResolvedValueOnce({ status: 'offline' })
+      .mockReturnValue(page([]));
+    const { sync, storage } = setup(withQueue(goalTime('e1', 3000), goalTime('e2', 3100)), {
+      send,
+      operations,
+    });
+
+    await sync.syncNow();
+    expect(send).not.toHaveBeenCalled();
+    expect(sync.status()).toEqual({ kind: 'waiting', count: 2, offline: true });
+
+    await sync.syncNow();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(sync.status()).toEqual({ kind: 'waiting', count: 2, offline: true });
+    expect(stored(storage)).toBeNull();
+  });
+
+  it("a sync state that can't be saved stays in memory and is saved on the next change", async () => {
+    const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'offline' }));
+    const { sync, storage, change } = setup(empty, { send });
+
+    storage.failing = true;
+    change(goalTime('e1', 3000));
+    await sync.syncNow();
+    expect(stored(storage)).toBeNull();
+    expect(sync.status()).toMatchObject({ kind: 'waiting', count: 1 });
+
+    storage.failing = false;
+    change(goalTime('e2', 3100));
+    expect(stored(storage)?.queue.map((e) => e.id)).toEqual(['new-0', 'new-1']);
+  });
+
+  it('download replaces everything and keeps the queue on top', async () => {
+    const g1 = goalTime('e1', 3000);
+    const mine = runsOf('r2');
+    const serverDoc = after(doc, runsOf('r1'), g1, goalTime('o1', 2900));
+    const serverTrack: TrackPoint[] = [{ t: 5 } as unknown as TrackPoint];
+    const document = vi.fn<Client['document']>(() =>
+      Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc }),
+    );
+    const trackOf = vi.fn<Client['track']>(() => Promise.resolve(serverTrack));
+    const { sync, replaceAll } = setup(withQueue(g1, mine), {
+      // The server's plan differs from what the phone has after g1, so it downloads
+      send: vi.fn<Client['send']>().mockResolvedValueOnce(applied(4, serverDoc)),
+      document,
+      track: trackOf,
+    });
+
+    await sync.syncNow();
+
+    expect(trackOf.mock.calls).toEqual([['r1']]);
+    expect(replaceAll).toHaveBeenCalledTimes(1);
+    const [shown, tracks, state] = replaceAll.mock.calls[0] ?? [];
+    expect(fingerprint(shown ?? doc)).toBe(fingerprint(serverDoc));
+    expect(shown?.runs.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
+    expect(tracks).toEqual(
+      new Map([
+        ['r1', serverTrack],
+        ['r2', track],
+      ]),
+    );
+    expect(state).toMatchObject({
+      connection: empty.connection,
+      confirmed: { version: 5, doc: serverDoc },
+      queue: [expect.objectContaining({ id: 'id-1', operation: mine })],
+    });
+  });
+
+  it('an applied answer that needed a catch-up still downloads when the plans differ', async () => {
+    const g1 = goalTime('e1', 3000);
+    const other = goalTime('o1', 2900);
+    const serverDoc = after(doc, other, g1, goalTime('o2', 2700));
+    const document = vi.fn<Client['document']>(() =>
+      Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc }),
+    );
+    const { sync, replaceAll } = setup(withQueue(g1), {
+      send: () => Promise.resolve(applied(5, serverDoc)),
+      operations: vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([]))
+        .mockReturnValueOnce(
+          page([
+            { version: 4, id: 'other-1', operation: other },
+            { version: 5, id: 'id-0', operation: g1 },
+          ]),
+        ),
+      document,
+    });
+
+    await sync.syncNow();
+
+    expect(document).toHaveBeenCalledTimes(1);
+    expect(replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new generation asks which training to keep', async () => {
+    const serverDoc = after(emptyDocument, runsOf('r9'));
+    const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'download' }));
+    const { sync, replaceAll, change } = setup(withQueue(goalTime('e1', 3000)), {
+      send,
+      document: () => Promise.resolve({ generation: 'gen-2', version: 1, doc: serverDoc }),
+      status: () =>
+        Promise.resolve({
+          account: 'a',
+          generation: 'gen-2',
+          version: 1,
+          updatedAt: '2026-12-19T08:00:00.000Z',
+          minimumClient: '0.1.0',
+        }),
+    });
+
+    await sync.syncNow();
+
+    const chain = doc.chain;
+    if (chain === undefined) throw new Error('example has a plan');
+    const { request } = chain.current.plan;
+    expect(sync.status()).toEqual({
+      kind: 'choose',
+      phone: {
+        plan: planName(request, 'mi'),
+        ...(request.kind === 'race' && { race: request.race.date }),
+        runs: 0,
+      },
+      server: { runs: 1, updatedAt: '2026-12-19T08:00:00.000Z' },
+    });
+    expect(replaceAll).not.toHaveBeenCalled();
+    change(goalTime('e2', 3100));
+    await sync.syncNow();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a catch-up operation the phone cannot apply asks to update openRun', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const send = vi.fn<Client['send']>();
+    const { sync, storage } = setup(withQueue(goalTime('e1', 3000)), {
+      operations: () => page([{ version: 4, id: 'other-1', operation: badMove('m1') }]),
+      send,
+    });
+
+    await sync.syncNow();
+
+    expect(sync.status()).toEqual({ kind: 'updateApp' });
+    expect(stored(storage)?.hold).toEqual({ kind: 'updateApp' });
+    expect(send).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.any(String), expect.any(String));
+    warn.mockRestore();
+  });
+
+  it('a log out of order is a bug and throws', async () => {
+    const { sync } = setup(empty, {
+      operations: () => page([{ version: 9, id: 'other-1', operation: goalTime('o1', 2900) }]),
+    });
+
+    await expect(sync.syncNow()).rejects.toThrow(/does not follow/);
+  });
+});

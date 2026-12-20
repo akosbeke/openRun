@@ -165,11 +165,15 @@ export function onAnswer(
   }
 }
 
+export class LogOrderError extends Error {
+  override readonly name = 'LogOrderError';
+}
+
 export function applyLog(state: SyncState, page: LogPage['operations']): SyncState {
   let { confirmed, queue } = state;
   for (const { version, id, operation } of page) {
     if (version !== confirmed.version + 1) {
-      throw new Error(
+      throw new LogOrderError(
         `Log version ${version} does not follow confirmed version ${confirmed.version}`,
       );
     }

@@ -1,3 +1,4 @@
+import type { IsoDate } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 
 export type Connection = {
@@ -29,4 +30,12 @@ export type SyncState = {
   readonly queue: readonly QueueEntry[];
   readonly hold?: Hold;
   readonly syncedAt?: string; // ISO instant of the last answer that left nothing to send
+};
+
+// One side of the which-training-to-keep question
+export type Summary = {
+  readonly plan?: string;
+  readonly race?: IsoDate;
+  readonly runs: number;
+  readonly updatedAt?: string;
 };
