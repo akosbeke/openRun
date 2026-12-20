@@ -24,6 +24,7 @@ export {
 export type { FitnessCause, FitnessEntry, RaceEstimate } from './fitnesslog.js';
 export {
   checkHrSetting,
+  checkHrShape,
   hrZones,
   resolveZones,
   setBirthDate,

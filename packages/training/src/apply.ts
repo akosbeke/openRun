@@ -32,6 +32,7 @@ import {
   withCurrent,
   withNext,
 } from './chain.js';
+import type { ArchivedPlan } from './archive.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, proposalOf } from './operation.js';
@@ -119,6 +120,11 @@ function written(
   };
 }
 
+// archivedAt is the instant on the operation, so a change made offline can archive a plan earlier
+// than one archived before it arrived. Stable: a new entry stays ahead of an older one at its instant
+const newestArchivedFirst = (list: ArchivedPlan[]): ArchivedPlan[] =>
+  list.sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
+
 // The first plan, or a plan replacing the current one, which is archived
 function started(
   doc: TrainingDocument,
@@ -130,7 +136,8 @@ function started(
     return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
   }
   const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unit);
-  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans], unit };
+  const pastPlans = newestArchivedFirst([archived, ...doc.pastPlans]);
+  return { ...written(doc, state, op.today), pastPlans, unit };
 }
 
 const newestEndFirst = <T extends { end: string }>(list: T[]): T[] =>
@@ -270,7 +277,9 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       const ids = new Set(archived.map((e) => e.id));
       return {
         ...written(doc, state, op.today),
-        pastPlans: [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
+        pastPlans: newestArchivedFirst(
+          [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
+        ),
       };
     }
     default: {

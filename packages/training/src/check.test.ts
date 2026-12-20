@@ -94,8 +94,8 @@ const easeOff: OperationBody = {
 };
 
 const rejects = (v: unknown, path?: string) => {
-  expect(() => checkDocument(v, TODAY)).toThrow(InvalidDocumentError);
-  if (path !== undefined) expect(() => checkDocument(v, TODAY)).toThrow(path);
+  expect(() => checkDocument(v)).toThrow(InvalidDocumentError);
+  if (path !== undefined) expect(() => checkDocument(v)).toThrow(path);
 };
 
 describe('checkDocument', () => {
@@ -113,11 +113,11 @@ describe('checkDocument', () => {
 
   it('passes a document made by operations, read back equal from JSON', () => {
     const parsed: unknown = JSON.parse(JSON.stringify(doc));
-    expect(checkDocument(parsed, TODAY)).toEqual(doc);
+    expect(checkDocument(parsed)).toEqual(doc);
   });
 
   it('passes the empty document', () => {
-    expect(checkDocument(emptyDocument, TODAY)).toEqual(emptyDocument);
+    expect(checkDocument(emptyDocument)).toEqual(emptyDocument);
   });
 
   it('passes a document with a plan that has an undo entry and a lined-up plan', () => {
@@ -134,11 +134,11 @@ describe('checkDocument', () => {
       '2026-11-20',
     );
     expect(lined.chain?.lined).toBeDefined();
-    expect(checkDocument(JSON.parse(JSON.stringify(lined)), TODAY)).toEqual(lined);
+    expect(checkDocument(JSON.parse(JSON.stringify(lined)))).toEqual(lined);
   });
 
   it('drops unknown top-level fields', () => {
-    const result = checkDocument({ ...copy(), extra: 1 }, TODAY);
+    const result = checkDocument({ ...copy(), extra: 1 });
     expect(result).toEqual(doc);
     expect(result).not.toHaveProperty('extra');
   });
@@ -255,8 +255,13 @@ describe('checkDocument', () => {
 
   it('rejects an HR setting that fails its check', () => {
     rejects({ ...copy(), hr: { maxHr: 10 } }, 'hr.maxHr');
-    // The birth date is checked against today
-    rejects({ ...copy(), hr: { birthDate: '2030-01-01' } }, 'hr');
+    rejects({ ...copy(), hr: { birthDate: '1990-02-30' } }, 'hr.birthDate');
+  });
+
+  it('takes a birth date whatever age it gives on the day the document is read', () => {
+    // 100 when it was set in 2026, 101 now: the document stays readable
+    const hr = { birthDate: '1925-06-01', restHr: 50 };
+    expect(checkDocument({ ...copy(), hr }).hr).toEqual(hr);
   });
 
   it('rejects a run summary that fails its check, naming where', () => {
@@ -269,6 +274,31 @@ describe('checkDocument', () => {
     const d = copy();
     d.activities[0].type = 'teleport';
     rejects(d, 'activities[0].type');
+  });
+
+  it('rejects an archived undo entry with a dismissal the reader would drop', () => {
+    const d = copy();
+    d.pastPlans[0].history[0].before.paceDismissed = { sessionId: 7 };
+    rejects(d, 'pastPlans[0].history[0].before.paceDismissed');
+  });
+
+  it('rejects repeated ids', () => {
+    const runs = copy();
+    runs.runs[1].id = runs.runs[0].id;
+    rejects(runs, 'runs[1].id');
+    const activities = copy();
+    activities.activities[1].id = activities.activities[0].id;
+    rejects(activities, 'activities[1].id');
+    const past = copy();
+    past.pastPlans.push({ ...past.pastPlans[0], archivedAt: '2026-10-01T08:00:00.000Z' });
+    rejects(past, 'pastPlans[1].id');
+    const archivedHistory = copy();
+    const entry = archivedHistory.pastPlans[0].history[0];
+    archivedHistory.pastPlans[0].history.push(entry);
+    rejects(archivedHistory, 'pastPlans[0].history[1].id');
+    const own = JSON.parse(JSON.stringify(apply(doc, easeOff, TODAY))) as Json;
+    own.chain.current.history.push(own.chain.current.history[0]);
+    rejects(own, 'chain.current.history[1].id');
   });
 
   it('rejects a log entry the reader would drop', () => {

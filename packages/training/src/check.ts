@@ -2,19 +2,12 @@ import {
   InvalidRequestError,
   checkActivityRecord,
   checkFitnessLog,
-  checkHrSetting,
+  checkHrShape,
   checkRunSummary,
   checkTrack,
   isOpenEndedBase,
 } from '@openrun/engine';
-import type {
-  ActivityRecord,
-  DistanceUnit,
-  IsoDate,
-  Plan,
-  RunSummary,
-  TrackPoint,
-} from '@openrun/engine';
+import type { ActivityRecord, DistanceUnit, Plan, RunSummary, TrackPoint } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
 import type { TrainingDocument } from './document.js';
 import { MAX_HISTORY } from './plan.js';
@@ -87,7 +80,7 @@ function checkedPlan(v: unknown, path: string): Plan {
 function checkedHistory(v: unknown, path: string): HistoryEntry[] {
   if (!Array.isArray(v)) fail(path, 'is not a list');
   if (v.length > MAX_HISTORY) fail(path, `has more than ${MAX_HISTORY} entries`);
-  return v.map((raw: unknown, i) => {
+  const entries = v.map((raw: unknown, i) => {
     const p = `${path}[${i}]`;
     const [entry] = readHistory([raw]).kept;
     if (entry === undefined) {
@@ -98,6 +91,8 @@ function checkedHistory(v: unknown, path: string): HistoryEntry[] {
     keptWhole((raw as HistoryEntry).before, entry.before, `${p}.before`);
     return entry;
   });
+  uniqueIds(entries, path);
+  return entries;
 }
 
 function checkedChain(v: unknown): ChainState {
@@ -152,6 +147,14 @@ function checkedChain(v: unknown): ChainState {
   };
 }
 
+function uniqueIds(items: readonly { id: string }[], path: string): void {
+  const seen = new Set<string>();
+  items.forEach(({ id }, i) => {
+    if (seen.has(id)) fail(`${path}[${i}].id`, 'repeats an id');
+    seen.add(id);
+  });
+}
+
 function list(v: unknown, path: string): unknown[] {
   if (!Array.isArray(v)) fail(path, 'is not a list');
   return v;
@@ -163,10 +166,16 @@ function checkedArchive(v: unknown, path: string): ArchivedPlan {
   const raw = v as ArchivedPlan;
   if (read.resultDropped) fail(`${path}.raceResult`, 'is only for a race plan');
   keptWhole(raw.plan, read.entry.plan, `${path}.plan`);
+  const { history } = read.entry;
   // Names what readArchived dropped from the history
-  if (read.logDropped > 0 || read.unusable > 0 || raw.history.length > MAX_HISTORY) {
+  if (history.length !== raw.history.length || read.logDropped > 0) {
     checkedHistory(raw.history, `${path}.history`);
   }
+  history.forEach((entry, i) => {
+    const before = (raw.history[i] as HistoryEntry).before;
+    keptWhole(before, entry.before, `${path}.history[${i}].before`);
+  });
+  uniqueIds(history, `${path}.history`);
   return read.entry;
 }
 
@@ -186,9 +195,9 @@ function newestFirst<K extends string>(
 
 const UNITS: readonly unknown[] = ['km', 'mi'] satisfies DistanceUnit[];
 
-// Strict where the app's readers are forgiving: anything they would drop is an error. `today` is
-// the day the HR setting's birth date is checked on
-export function checkDocument(v: unknown, today: IsoDate): TrainingDocument {
+// Strict where the app's readers are forgiving: anything they would drop is an error. A stored
+// document is read on any later day, so the HR birth date's age is not checked
+export function checkDocument(v: unknown): TrainingDocument {
   if (!isRecord(v)) fail('document', 'is not an object');
   const chain = v.chain === undefined ? undefined : checkedChain(v.chain);
   const { unit } = v;
@@ -198,16 +207,19 @@ export function checkDocument(v: unknown, today: IsoDate): TrainingDocument {
     checkedArchive(x, `pastPlans[${i}]`),
   );
   newestFirst(pastPlans, 'pastPlans', 'archivedAt');
+  uniqueIds(pastPlans, 'pastPlans');
   const fitness = engineChecked(() => checkFitnessLog(v.fitness), 'fitness', 'fitness');
   const runs = list(v.runs, 'runs').map((x, i): RunSummary =>
     engineChecked(() => checkRunSummary(x), 'summary', `runs[${i}]`),
   );
   newestFirst(runs, 'runs', 'end');
+  uniqueIds(runs, 'runs');
   const activities = list(v.activities, 'activities').map((x, i): ActivityRecord =>
     engineChecked(() => checkActivityRecord(x), 'activity', `activities[${i}]`),
   );
   newestFirst(activities, 'activities', 'end');
-  const hr = engineChecked(() => checkHrSetting(v.hr, today), 'hr', 'hr');
+  uniqueIds(activities, 'activities');
+  const hr = engineChecked(() => checkHrShape(v.hr), 'hr', 'hr');
   return {
     ...(chain !== undefined && { chain }),
     pastPlans,

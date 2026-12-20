@@ -9,6 +9,7 @@ import { makeOperation } from './operation.js';
 import type { Operation, OperationBody } from './operation.js';
 import { newChainState } from './plan.js';
 import type { ChainState } from './plan.js';
+import { checkDocument } from './check.js';
 import { fixturePlans } from './plans.test-helpers.js';
 
 const AT = '2027-01-25T08:00:00.000Z';
@@ -205,6 +206,38 @@ describe('applyOperation: lifecycle', () => {
       ...benchmark,
       hr: setting,
     });
+  });
+
+  it('keeps past plans newest archivedAt first when an older change arrives later', () => {
+    const start = (doc: TrainingDocument, id: string, at: string) =>
+      applyOperation(
+        doc,
+        makeOperation(
+          { op: 'startPlan', args: { request: halfRequest, id, unit: 'km' } },
+          { today: LINE_UP_DAY, at },
+          [],
+        ),
+      ).doc;
+    const online = start(benchmark, 'p2', '2026-12-01T11:00:00.000Z');
+    // Made offline at 10:00, sent after the 11:00 change
+    const offline = start(online, 'p3', '2026-12-01T10:00:00.000Z');
+    expect(offline.pastPlans.map((e) => [e.id, e.archivedAt])).toEqual([
+      ['c1', '2026-12-01T11:00:00.000Z'],
+      ['p2', '2026-12-01T10:00:00.000Z'],
+    ]);
+    expect(checkDocument(JSON.parse(JSON.stringify(offline)))).toEqual(offline);
+
+    const advanced = applyOperation(
+      offline,
+      makeOperation(
+        { op: 'advance', args: {} },
+        { today: '2027-06-01', at: '2026-11-01T00:00:00.000Z' },
+        [],
+      ),
+    ).doc;
+    const ats = advanced.pastPlans.map((e) => Date.parse(e.archivedAt));
+    expect(advanced.pastPlans.length).toBeGreaterThan(offline.pastPlans.length);
+    expect(ats).toEqual([...ats].sort((a, b) => b - a));
   });
 
   const kinds: [string, TrainingDocument, OperationBody, IsoDate?][] = [

@@ -57,13 +57,17 @@ export function hrZones(runner: Runner): HrZones | undefined {
 
 const SETTING_FIELDS = ['birthDate', 'maxHr', 'restHr', 'limits'];
 
-function ageOn(birthDate: IsoDate, today: IsoDate): number {
+function checkBirthDate(birthDate: IsoDate): void {
   try {
     parseIsoDate(birthDate);
   } catch (e) {
     if (e instanceof InvalidRequestError) throw new InvalidRequestError('hr.birthDate', e.message);
     throw e;
   }
+}
+
+function ageOn(birthDate: IsoDate, today: IsoDate): number {
+  checkBirthDate(birthDate);
   const [by = 0, bm = 0, bd = 0] = birthDate.split('-').map(Number);
   const [ty = 0, tm = 0, td = 0] = today.split('-').map(Number);
   const age = ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
@@ -101,7 +105,8 @@ function checkedLimits(v: unknown, maxHr: number | undefined): ZoneLimits {
   return [a, b, c, d];
 }
 
-// Without `today`, the birth date's age is not checked; the edit does not touch it.
+// Without `today`, the birth date's age is not checked: the edit does not touch it, or the day is
+// not known
 function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) {
     throw new InvalidRequestError('hr', 'hr must be an object');
@@ -117,7 +122,8 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
     if (typeof o.birthDate !== 'string') {
       throw new InvalidRequestError('hr.birthDate', 'birth date must be a YYYY-MM-DD date');
     }
-    if (today !== undefined) ageOn(o.birthDate, today);
+    if (today === undefined) checkBirthDate(o.birthDate);
+    else ageOn(o.birthDate, today);
     out.birthDate = o.birthDate;
   }
   if (o.maxHr !== undefined) {
@@ -145,6 +151,11 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
 
 export function checkHrSetting(v: unknown, today: IsoDate): HrSetting {
   return checkSetting(v, today);
+}
+
+// A stored setting, read on any later day: its birth date is a day, whatever age it gives now
+export function checkHrShape(v: unknown): HrSetting {
+  return checkSetting(v, undefined);
 }
 
 export function resolveZones(
