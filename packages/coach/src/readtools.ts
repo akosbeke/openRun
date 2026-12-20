@@ -95,10 +95,11 @@ const effortText = (effort: number | undefined) =>
   effort === undefined ? [] : [`Effort ${effort}/10`];
 
 function runLine(run: RunSummary, data: CoachData): string {
-  const pace = averagePaceS(run, unitOf(data));
+  const unit = unitOf(data);
+  const pace = averagePaceS(run, unit);
   return [
-    `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unitOf(data))} in ${timeText(run.movingS)}`,
-    pace === undefined ? undefined : `at ${paceText(pace, unitOf(data))}`,
+    `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unit)} in ${timeText(run.movingS)}`,
+    pace === undefined ? undefined : `at ${paceText(pace, unit)}`,
     runnerText(run.source.app),
     run.planned && runnerText(run.planned.sessionName),
   ]
@@ -278,6 +279,7 @@ function causeText(cause: FitnessCause): string {
 }
 
 function fitness(data: CoachData): ToolResult {
+  const unit = unitOf(data);
   const vdot = data.doc.fitness.at(-1)?.vdot ?? planOf(data)?.profile.vdot;
   if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
   const estimates = raceEstimates(vdot);
@@ -288,9 +290,7 @@ function fitness(data: CoachData): ToolResult {
   const lines = [
     `Current VDOT: ${vdotText(vdot)}`,
     'Estimated race times at this fitness:',
-    ...estimates.map(
-      (e) => `${raceDistanceLabel(e.distanceM, unitOf(data))}: ${timeText(e.timeS)}`,
-    ),
+    ...estimates.map((e) => `${raceDistanceLabel(e.distanceM, unit)}: ${timeText(e.timeS)}`),
   ];
   if (data.doc.fitness.length > 0) {
     lines.push(
@@ -305,7 +305,7 @@ function fitness(data: CoachData): ToolResult {
       'Best efforts across runs:',
       ...bests.map(
         (b) =>
-          `${raceDistanceLabel(b.distanceM, unitOf(data))}: ${timeText(b.timeS)} (${dateText(b.date, 'short')})`,
+          `${raceDistanceLabel(b.distanceM, unit)}: ${timeText(b.timeS)} (${dateText(b.date, 'short')})`,
       ),
     );
   }

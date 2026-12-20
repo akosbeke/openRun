@@ -281,8 +281,9 @@ function parseState(json: string): LoadedPlan {
   const { plan } = own;
   warnLogDropped(own.dropped);
   const current: PlanState = { plan, history: usableHistory(parsed.history) };
-  if (parsed.version === 1)
+  if (parsed.version === 1) {
     return { status: 'ok', ...newChainState(plan, newId(new Date())), current };
+  }
   const currentId = parsed.currentId as string;
   const { kind } = plan.request;
   const read = readNext(parsed.next, plan);

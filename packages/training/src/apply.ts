@@ -160,8 +160,10 @@ function withoutRuns(
     updatePlan(chain.current, unlinked(chain.current.plan)),
     unitOf(doc),
   );
-  const next = after.next && unlinked(after.next.plan);
-  if (next !== undefined && next !== after.next?.plan) after = withNext(after, next);
+  if (after.next !== undefined) {
+    const next = unlinked(after.next.plan);
+    if (next !== after.next.plan) after = withNext(after, next);
+  }
   return { ...written(doc, after, op.today), runs };
 }
 
