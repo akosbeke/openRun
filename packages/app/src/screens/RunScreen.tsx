@@ -209,7 +209,6 @@ export function RunScreen({
   plan?: Plan;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
-  // Reports whether the run was deleted
   // Leaves the page; a change storage refuses is shown by the app-wide notice
   onDelete: () => Promise<void>;
 }) {

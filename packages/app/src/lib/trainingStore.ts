@@ -1,4 +1,4 @@
-import type { ActivityRecord, FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
 import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@openrun/training';
 import type {
   ChainState,
@@ -143,8 +143,9 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   function apply(op: Operation): Outcome {
     const before = doc;
     const { doc: after, outcome } = applyOperation(before, op);
-    const records =
-      outcome.kind === 'import' ? outcome.records : op.op === 'recordRuns' ? op.args.records : [];
+    let records: readonly RunRecord[] = [];
+    if (outcome.kind === 'import') records = outcome.records;
+    else if (op.op === 'recordRuns') records = op.args.records;
     for (const r of records) {
       dirty.tracks.set(r.id, JSON.stringify(r.track));
       dirty.removedTracks.delete(r.id);
@@ -209,11 +210,14 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   }
 
   function saveActivityList(): void {
-    if (dirty.removedActivities.size > 0) {
-      if (deleteActivities(storage, [...dirty.removedActivities])) dirty.removedActivities.clear();
+    if (
+      dirty.removedActivities.size > 0 &&
+      deleteActivities(storage, [...dirty.removedActivities])
+    ) {
+      dirty.removedActivities.clear();
     }
-    if (dirty.activities.size > 0) {
-      if (saveActivities(storage, [...dirty.activities.values()])) dirty.activities.clear();
+    if (dirty.activities.size > 0 && saveActivities(storage, [...dirty.activities.values()])) {
+      dirty.activities.clear();
     }
   }
 
