@@ -483,11 +483,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     const op = operation({ op: 'setRaceResult', args: { result } });
     const written = store.dispatch(op);
     const pending = store.pendingArchive();
-    // A result its past plan could not take has its own notice, not the archive one; any other
-    // past plan left unwritten holds the plan back, which the archive notice says
-    const resultOnly =
-      raceId !== undefined && pending.size === 1 && pending.get(raceId) === 'result';
-    report(resultOnly ? { ...written, saved: true, archiveFailed: false } : written);
+    // A result mark its past plan could not take holds nothing back, so it is not the archive
+    // notice: alone it has its own notice, beside other unwritten keys the unsaved one. Any other
+    // past plan holds the plan back, which the archive notice says
+    const markOnly = raceId !== undefined && pending.size === 1 && pending.get(raceId) === 'result';
+    const resultOnly = markOnly && store.savedButArchive();
+    report(markOnly ? { ...written, saved: resultOnly, archiveFailed: false } : written);
     if (chain.current.plan.request.kind !== 'recovery') return;
     setResultUnarchived((written.saved && !onArchive) || resultOnly ? chain.currentId : undefined);
   };

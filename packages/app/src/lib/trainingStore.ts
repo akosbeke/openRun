@@ -56,6 +56,8 @@ export type TrainingStore = {
   runsUnwritten(): boolean;
   // The past plans still to write: whole, or only a race result
   pendingArchive(): ReadonlyMap<string, 'whole' | 'result'>;
+  // Every key but the past plans and the fitness log is on disk
+  savedButArchive(): boolean;
   // The import state not on disk yet, newer than the stored one
   unsavedImport(): ImportState | undefined;
 };
@@ -291,17 +293,20 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   }
 
   // waiting: keys a run save in progress writes are not counted as unwritten
-  function result(waiting: boolean): Saved {
+  function savedButArchive(waiting: boolean): boolean {
     const chainLeft = dirty.importState !== undefined || dirty.unflushed.size > 0 || dirty.chain;
     const left =
       (!waiting && (runsUnwritten() || chainLeft)) ||
       dirty.activities.size > 0 ||
       dirty.removedActivities.size > 0 ||
-      dirty.archive.size > 0 ||
       dirty.unit ||
       dirty.hr;
+    return !left && !deps.held();
+  }
+
+  function result(waiting: boolean): Saved {
     return {
-      saved: !left && !deps.held(),
+      saved: savedButArchive(waiting) && dirty.archive.size === 0,
       archiveFailed: dirty.archive.size > 0,
       logUnsaved: !deps.fitnessWritable || (dirty.fitness && !waiting),
     };
@@ -381,6 +386,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     saveDirty,
     runsUnwritten,
     pendingArchive: () => dirty.archive,
+    savedButArchive: () => savedButArchive(runSaves > 0),
     unsavedImport: () => dirty.importState,
   };
 }

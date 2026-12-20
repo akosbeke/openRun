@@ -1873,6 +1873,28 @@ describe('App', () => {
     expect(screen.getByRole('status').textContent).toBe(RESULT_UNARCHIVED);
   });
 
+  it('says a result given during the recovery is unsaved when its plan cannot be written either', async () => {
+    vi.setSystemTime(AFTER_RACE);
+    storeFixture('benchmark');
+    window.location.hash = '#/today';
+    render(<App />);
+    await screen.findByRole('button', { name: 'Add your race result' });
+    const setItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(ARCHIVE_KEY) || key === PLAN_KEY) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem(key, value);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await enterRaceResult();
+    const statuses = screen.getAllByRole('status').map((n) => n.textContent);
+    expect(statuses).toContain(
+      "Couldn't save on this device. This change will be lost when you close the app.",
+    );
+    expect(statuses).not.toContain(RESULT_UNARCHIVED);
+  });
+
   it('keeps the archive notice for a result given while the race plan is not archived yet', async () => {
     vi.setSystemTime(AFTER_RACE);
     storeFixture('benchmark');
