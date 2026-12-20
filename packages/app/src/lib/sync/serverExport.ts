@@ -2,16 +2,18 @@ import type { TrackPoint } from '@openrun/engine';
 import type { TrainingDocument } from '@openrun/training';
 import { localToday } from '../dates';
 import { collectExport } from '../export/collect';
+import type { Missing } from '../export/collect';
 import { jsonChunks } from '../export/json';
 import { saveFile } from '../export/saveFile';
 import { documentKeys } from './documentKeys';
 
 // The server's training, downloaded and not stored, as an export file. Resolves when the share
-// sheet closes
+// sheet closes. onMissing: a track the server did not have, as the export reports one
 export async function exportServerTraining(
   doc: TrainingDocument,
   tracks: ReadonlyMap<string, TrackPoint[]>,
   now = new Date(),
+  onMissing: (missing: Missing) => void = () => undefined,
 ): Promise<void> {
   const keys = documentKeys(doc);
   const storage = { getItem: (key: string) => keys.get(key) ?? null, loaded: () => true };
@@ -28,7 +30,7 @@ export async function exportServerTraining(
     jsonChunks({
       snapshot,
       tracks: reader,
-      onMissing: () => undefined,
+      onMissing,
       now,
       appVersion: __APP_VERSION__,
     }),

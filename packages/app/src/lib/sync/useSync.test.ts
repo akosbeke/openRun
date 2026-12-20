@@ -69,6 +69,16 @@ describe('useSync', () => {
     expect(() => result.current.connect(state)).toThrow('A server is already connected');
   });
 
+  it('connect replaces a sync whose key was removed on the server', async () => {
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    const { result } = renderHook(() => useSync(store));
+    await act(() => result.current.sync?.disconnect() ?? Promise.resolve());
+    expect(result.current.status?.kind).toBe('disconnected');
+    const next = { ...state, connection: { ...state.connection, account: 'another' } };
+    act(() => result.current.connect(next));
+    expect(result.current.sync?.connection()).toEqual(next.connection);
+  });
+
   it('disconnect deletes the key and leaves no sync and no status', async () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
     const { result } = renderHook(() => useSync(store));

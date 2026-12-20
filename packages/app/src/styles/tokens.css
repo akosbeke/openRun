@@ -53,6 +53,9 @@
 
 :root {
   color-scheme: light dark;
+  /* The status dot of a sync, beside its words: up to date, and changes waiting */
+  --good: var(--effort-2);
+  --warn: var(--effort-3);
   --tabbar-height: 62px;
   /* Read by statusBar.ts */
   --safe-top: env(safe-area-inset-top);

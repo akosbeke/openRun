@@ -63,4 +63,12 @@ describe('exporting the server’s training', () => {
     expect(file.runs.map((r) => [r.id, r.track])).toEqual([['server-run', track]]);
     expect(file.missing).toEqual([]);
   });
+
+  it('reports a track the server did not have', async () => {
+    const onMissing = vi.fn();
+    await exportServerTraining(doc, new Map(), new Date('2026-12-16T12:00:00Z'), onMissing);
+    expect(onMissing).toHaveBeenCalledWith(expect.objectContaining({ kind: 'track' }));
+    const file = JSON.parse(saved.text) as { missing: { kind: string }[] };
+    expect(file.missing.map((m) => m.kind)).toEqual(['track']);
+  });
 });

@@ -48,8 +48,8 @@ function subscribe(listener: () => void): () => void {
 // For tests, which share this module
 export const resetExport = (): void => setState(IDLE);
 
-async function runExport(kind: ExportKind, appVersion: string): Promise<void> {
-  if (state.busy !== undefined) return;
+async function runExport(kind: ExportKind, appVersion: string): Promise<ExportNote | undefined> {
+  if (state.busy !== undefined) return undefined;
   setState({ busy: kind, note: undefined });
   let note: ExportNote | undefined;
   try {
@@ -76,6 +76,14 @@ async function runExport(kind: ExportKind, appVersion: string): Promise<void> {
   } finally {
     setState({ busy: undefined, note });
   }
+  return note;
+}
+
+// The JSON export for a flow that goes on only once it is saved, such as a connect: resolves with
+// its note when the share sheet has closed
+export async function exportEverything(appVersion: string): Promise<ExportNote | undefined> {
+  if (state.busy !== undefined) throw new Error('An export is already running');
+  return runExport('json', appVersion);
 }
 
 // The busy state lasts until the share sheet has closed
@@ -83,6 +91,11 @@ export function useExport(appVersion: string): ExportState & {
   run(kind: ExportKind): Promise<void>;
 } {
   const { busy, note } = useSyncExternalStore(subscribe, () => state);
-  const run = useCallback((kind: ExportKind) => runExport(kind, appVersion), [appVersion]);
+  const run = useCallback(
+    async (kind: ExportKind) => {
+      await runExport(kind, appVersion);
+    },
+    [appVersion],
+  );
   return { busy, note, run };
 }

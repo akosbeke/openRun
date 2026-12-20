@@ -53,6 +53,8 @@ export type Refusal = { readonly label: string; readonly reason: string };
 export type Sync = {
   status(): SyncStatus;
   connection(): Connection | undefined;
+  // The changes that have not reached the server
+  waiting(): number;
   subscribe(listener: () => void): () => void;
   // After the store applied the operation
   changed(op: Operation): void;
@@ -425,6 +427,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   return {
     status,
     connection: () => state?.connection,
+    waiting: () => state?.queue.length ?? 0,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

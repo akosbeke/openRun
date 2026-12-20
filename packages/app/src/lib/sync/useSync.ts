@@ -48,7 +48,10 @@ export function useSync(store: Pick<TrainingStore, 'doc' | 'replace'>): {
   const status = useSyncExternalStore(current?.subscribe ?? none, current?.status ?? nothing);
   const connect = useCallback(
     (state: SyncState) => {
-      if (current !== undefined) throw new Error('A server is already connected');
+      // A sync whose key was removed, or whose account was replaced, is replaced by the new one
+      const kind = current?.status().kind;
+      if (current !== undefined && kind !== 'disconnected' && kind !== 'choose')
+        throw new Error('A server is already connected');
       setCurrent(connected(createAppSync(state, store)));
     },
     [current, store],

@@ -27,6 +27,13 @@ const show = (overrides: Partial<Props> = {}) => {
     theme: 'system',
     onTheme: vi.fn(),
     version: '0.1.0',
+    server: {
+      sync: undefined,
+      status: undefined,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      flow: vi.fn(),
+    },
     ...overrides,
   };
   render(<Settings {...props} />);
@@ -45,6 +52,19 @@ const pressed = (group: string) =>
 
 describe('Settings', () => {
   afterEach(() => openedFrom({ index: 0 }));
+
+  it('has the server group between Watch and Health and Your data on the iPhone', () => {
+    show();
+    const labels = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(labels.indexOf('Your server')).toBe(labels.indexOf('Watch and Health') + 1);
+    expect(labels.indexOf('Your data')).toBeGreaterThan(labels.indexOf('Your server'));
+  });
+
+  it('the group is absent on the web build', () => {
+    show({ native: false });
+    expect(screen.queryByRole('region', { name: 'Your server' })).toBeNull();
+    expect(screen.queryByText('Connect a server')).toBeNull();
+  });
 
   it('goes back to Today', () => {
     show();
@@ -257,6 +277,13 @@ describe('Settings data export', () => {
     expect(labels()).toEqual(['You', 'Appearance', 'Your data', 'About']);
     cleanup();
     show({ native: true });
-    expect(labels()).toEqual(['You', 'Watch and Health', 'Appearance', 'Your data', 'About']);
+    expect(labels()).toEqual([
+      'You',
+      'Watch and Health',
+      'Your server',
+      'Appearance',
+      'Your data',
+      'About',
+    ]);
   });
 });

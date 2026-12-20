@@ -351,6 +351,13 @@ describe('sync controller', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('counts the changes that have not reached the server', async () => {
+    const { sync } = setup(withQueue(goalTime('e1', 3000), goalTime('e2', 3100)));
+    expect(sync.waiting()).toBe(2);
+    await sync.disconnect();
+    expect(sync.waiting()).toBe(0);
+  });
+
   it('disconnect deletes the key and the sync state and keeps what is shown', async () => {
     const { sync, storage, keychain, replaced } = setup(withQueue(goalTime('e1', 3000)));
 

@@ -9,7 +9,7 @@ import type { Client } from './client';
 import { summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
 import { saveSyncState } from './state';
-import type { Summary, SyncState } from './types';
+import type { Connection, Summary, SyncState } from './types';
 
 export type FirstConnect = 'upload' | 'download' | 'choose' | 'nothing';
 
@@ -293,6 +293,17 @@ export const finishChoice = (keep: 'phone' | 'server', deps: ConnectDeps): Promi
 export async function abandonChoice(deps: Pick<ConnectDeps, 'plugin'>): Promise<void> {
   pending = undefined;
   await deps.plugin.deleteKey();
+}
+
+// A choose while connected: the account was replaced on another device. The choice is finished
+// with the connected server's key
+export async function resumeChoice(
+  c: Pick<Connection, 'address' | 'account'>,
+  deps: Pick<ConnectDeps, 'plugin'>,
+): Promise<void> {
+  const { key } = await deps.plugin.getKey();
+  if (key === undefined) throw new Error('No device key is stored for the connected server');
+  pending = { address: c.address, account: c.account, key };
 }
 
 async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> {

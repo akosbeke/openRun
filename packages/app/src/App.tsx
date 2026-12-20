@@ -67,6 +67,7 @@ import {
   trackStore,
   writeStorage,
 } from './lib/storage';
+import { appConnectFlow } from './lib/sync/appSync';
 import { useSync } from './lib/sync/useSync';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
@@ -257,10 +258,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return result;
   };
   // What the server changed is saved and reported as a change made here
-  const { sync } = useSync({
+  const server = useSync({
     doc: store.doc,
     replace: (next, tracks) => reported(store.replace(next, tracks)),
   });
+  const { sync } = server;
+  const connectFlow = useMemo(() => appConnectFlow(store, __APP_VERSION__), [store]);
   // An operation that left the training as it was, such as an advance with nothing to pass, is
   // not sent
   const send = (before: TrainingDocument, op: Operation) => {
@@ -836,6 +839,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               setTheme(next);
             }}
             version={__APP_VERSION__}
+            server={{ ...server, flow: connectFlow }}
           />
         )}
         {route.name === 'plans' && (

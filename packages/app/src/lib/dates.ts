@@ -49,6 +49,16 @@ export function changeMondays(
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+// How long ago an ISO instant was, in its largest whole unit; a time ahead of now is just now
+export function ago(at: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(at)) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${plural(hours, 'hour')} ago`;
+  return `${plural(Math.floor(hours / 24), 'day')} ago`;
+}
+
 export function raceCountdown(from: IsoDate, to: IsoDate): { label: string; value: string } {
   const days = Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
   if (days === 0) return { label: 'Race', value: 'Today' };

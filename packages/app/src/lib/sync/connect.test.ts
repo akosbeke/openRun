@@ -16,6 +16,7 @@ import {
   hasTraining,
   pkce,
   readCallback,
+  resumeChoice,
 } from './connect';
 import type { ConnectDeps } from './connect';
 import { summaryOf } from './controller';
@@ -446,6 +447,25 @@ describe('one connect at a time', () => {
     expect(bearers.length).toBeGreaterThan(3);
     expect(new Set(bearers)).toEqual(new Set([KEY]));
     expect(plugin.getKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('choosing again while connected', () => {
+  it('finishes with the key of the connected server, without a new sign-in', async () => {
+    const { plugin, deps, bearers } = setup({ phone: phoneDoc, server });
+    plugin.getKey.mockResolvedValue({ key: 'connected-key' });
+    await resumeChoice({ address, account: 'Ana' }, deps);
+    const result = await finishChoice('phone', deps);
+    expect(result.kind).toBe('connected');
+    expect(result.kind === 'connected' && result.state.connection.account).toBe('Ana');
+    expect(new Set(bearers)).toEqual(new Set(['connected-key']));
+    expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the Keychain holds no key', async () => {
+    const { plugin, deps } = setup({ phone: phoneDoc, server });
+    plugin.getKey.mockResolvedValue({});
+    await expect(resumeChoice({ address, account: 'Ana' }, deps)).rejects.toThrow();
   });
 });
 
