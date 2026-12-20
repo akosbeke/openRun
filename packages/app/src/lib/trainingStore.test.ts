@@ -39,7 +39,8 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
 
 type Memory = ReturnType<typeof memoryStorage>;
 
-// Writes go into the storage's write list as `track:<id>`
+// Writes go into the storage's write list as `track:<id>`; a track in `failing` can be neither
+// written nor removed
 const memoryTracks = (storage: Memory) => {
   const files = new Map<string, string>();
   const failing = new Set<string>();
@@ -53,6 +54,7 @@ const memoryTracks = (storage: Memory) => {
     },
     async remove(id) {
       await Promise.resolve();
+      if (failing.has(id)) throw new Error(`Could not remove the track ${id}`);
       storage.writes.push(`remove:${id}`);
       files.delete(id);
     },
@@ -74,13 +76,17 @@ const startPlan = op({ op: 'startPlan', args: { request: race.request, id: 'c1',
 const advance = op({ op: 'advance', args: {} }, AFTER_RACE);
 const setHr = op({ op: 'setHr', args: { setting: { maxHr: 190 } } });
 
-function setUp(initial: TrainingDocument = emptyDocument, fitnessWritable = true) {
+function setUp(
+  initial: TrainingDocument = emptyDocument,
+  fitnessWritable = true,
+  flush: (keys: readonly string[]) => Promise<void> = () => Promise.resolve(),
+) {
   const storage = memoryStorage();
   const tracks = memoryTracks(storage);
   const store = createTrainingStore(initial, {
     storage,
     tracks: () => tracks.tracks,
-    flush: () => Promise.resolve(),
+    flush,
     fitnessWritable,
     fitnessStored: true,
     held: () => false,
@@ -89,8 +95,8 @@ function setUp(initial: TrainingDocument = emptyDocument, fitnessWritable = true
 }
 
 // A store whose plan is saved, with the writes so far cleared
-function started() {
-  const s = setUp();
+function started(flush?: (keys: readonly string[]) => Promise<void>) {
+  const s = setUp(emptyDocument, true, flush);
   s.store.dispatch(startPlan);
   s.storage.writes.length = 0;
   return s;
@@ -322,6 +328,85 @@ describe('createTrainingStore', () => {
     await saving;
     before(storage.writes, RUN_SUMMARIES_KEY, PLAN_KEY);
     expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').goalDismissed).toBe(true);
+  });
+
+  it('reports overlapping run saves unsaved when a later one fails', async () => {
+    const { tracks, store } = started();
+    tracks.failing.add('r2');
+    const first = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    const second = store.dispatchRuns(
+      runsOp({
+        op: 'recordRuns',
+        args: { records: [runRecord('r2', '2026-12-01T08:00:00.000Z')] },
+      }),
+    );
+    expect((await first).saved).toBe(false);
+    expect((await second).saved).toBe(false);
+  });
+
+  it('resolves overlapping run saves once the import state and the chain are written', async () => {
+    const { storage, store } = started();
+    const writtenBy = (saving: Promise<{ saved: boolean }>) =>
+      saving.then(({ saved }) => ({ saved, writes: [...storage.writes] }));
+    const [first, second] = await Promise.all([
+      writtenBy(store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }))),
+      writtenBy(
+        store.dispatchRuns(
+          runsOp({
+            op: 'recordRuns',
+            args: { records: [runRecord('r2', '2026-12-01T08:00:00.000Z')] },
+          }),
+        ),
+      ),
+    ]);
+    for (const { saved, writes } of [first, second]) {
+      expect(saved).toBe(true);
+      expect(writes).toContain(IMPORT_KEY);
+      expect(writes).toContain(PLAN_KEY);
+    }
+  });
+
+  it.each([RUN_SUMMARIES_KEY, IMPORT_KEY])(
+    'holds the chain back while %s did not reach the disk, and writes it first on the retry',
+    async (key) => {
+      let failing = true;
+      const { storage, store } = started(async (keys) => {
+        if (failing && keys.includes(key)) throw new Error(`Could not save ${key}`);
+      });
+      await expect(
+        store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() })),
+      ).rejects.toThrow(key);
+      storage.writes.length = 0;
+      expect(store.dispatch(op({ op: 'dismissGoal', args: {} })).saved).toBe(false);
+      expect(storage.writes).not.toContain(PLAN_KEY);
+
+      failing = false;
+      const retried = await store.dispatchRuns(runsOp({ op: 'recordRuns', args: { records: [] } }));
+      expect(retried.saved).toBe(true);
+      before(storage.writes, key, PLAN_KEY);
+      expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').goalDismissed).toBe(true);
+    },
+  );
+
+  it('leaves a track it could not remove behind, holds nothing back and removes it later', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { tracks, store } = started();
+    await store.dispatchRuns(
+      runsOp({
+        op: 'recordRuns',
+        args: { records: [runRecord('r1', '2026-12-01T08:00:00.000Z')] },
+      }),
+    );
+    tracks.failing.add('r1');
+    const deleted = await store.dispatchRuns(runsOp({ op: 'deleteRuns', args: { ids: ['r1'] } }));
+    expect(deleted.saved).toBe(true);
+    expect(warn).toHaveBeenCalledWith('Could not remove the track of run r1', expect.any(Error));
+    expect(tracks.files.has('r1')).toBe(true);
+    expect(store.dispatch(setHr).saved).toBe(true);
+
+    tracks.failing.clear();
+    expect(store.dispatch(op({ op: 'dismissGoal', args: {} })).saved).toBe(true);
+    await vi.waitFor(() => expect(tracks.files.has('r1')).toBe(false));
   });
 
   it('writes a log seeded at launch when asked to save what is left', () => {

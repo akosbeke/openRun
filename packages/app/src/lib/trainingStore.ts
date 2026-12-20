@@ -48,14 +48,23 @@ export type TrainingStore = {
   subscribe(listener: () => void): () => void;
   // Every operation without tracks
   dispatch(op: Operation): { outcome: Outcome } & Saved;
+  // Resolves once every run save queued by then has ended
   dispatchRuns(op: RunsOperation): Promise<{ outcome: Outcome } & Saved>;
   // Writes the keys left unwritten, such as a log seeded at launch
   saveDirty(): Saved;
+  // A run record, or the run list, is not on disk yet
+  runsUnwritten(): boolean;
+  // The past plans still to write: whole, or only a race result
+  pendingArchive(): ReadonlyMap<string, 'whole' | 'result'>;
+  // The import state not on disk yet, newer than the stored one
+  unsavedImport(): ImportState | undefined;
 };
 
 // What is not on disk yet. Records are kept by id, so a later change to one replaces it
 type Dirty = {
   tracks: Map<string, string>; // run id → track JSON
+  // Removed after the run list without them is on disk; one that fails stays an orphan file,
+  // retried on later saves
   removedTracks: Set<string>;
   runs: Map<string, RunSummary>;
   removedRuns: Set<string>;
@@ -64,6 +73,9 @@ type Dirty = {
   // A whole entry, or only a race result given after the entry was written
   archive: Map<string, 'whole' | 'result'>;
   importState: ImportState | undefined;
+  // Written, but a flush did not get them to the disk; they are written and flushed again before
+  // the chain
+  unflushed: Set<string>;
   chain: boolean;
   fitness: boolean;
   unit: boolean;
@@ -130,6 +142,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     removedActivities: new Set(),
     archive: new Map(),
     importState: undefined,
+    unflushed: new Set(),
     chain: false,
     // An empty log counts as stored, as there is nothing to write
     fitness: deps.fitnessWritable && !deps.fitnessStored && initial.fitness.length > 0,
@@ -139,6 +152,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   // Run saves one at a time; while one runs, the chain waits for it
   let runSaves = 0;
   let queue: Promise<unknown> = Promise.resolve();
+  // The import state last written, to write again when its flush failed
+  let importWritten: ImportState | undefined;
 
   function apply(op: Operation): Outcome {
     const before = doc;
@@ -175,7 +190,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   // A summary never points at a track that is not written, so one whose track waits stays dirty
   function saveSummaries(): boolean {
     const ready = [...dirty.runs.values()].filter((s) => !dirty.tracks.has(s.id));
-    if (ready.length === 0 && dirty.removedRuns.size === 0) return true;
+    const rewrite = dirty.unflushed.has(RUN_SUMMARIES_KEY);
+    if (ready.length === 0 && dirty.removedRuns.size === 0 && !rewrite) return true;
     if (!writeSummaries(storage, ready, dirty.removedRuns)) return false;
     for (const s of ready) if (dirty.runs.get(s.id) === s) dirty.runs.delete(s.id);
     dirty.removedRuns.clear();
@@ -195,18 +211,32 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       if (dirty.tracks.get(id) === track) dirty.tracks.delete(id);
     }
     if (!saveSummaries()) return false;
-    await deps.flush([RUN_SUMMARIES_KEY]);
-    let removed = true;
+    await flushed(RUN_SUMMARIES_KEY);
+    await removeTracks();
+    return true;
+  }
+
+  async function flushed(key: string): Promise<void> {
+    try {
+      await deps.flush([key]);
+    } catch (e) {
+      dirty.unflushed.add(key);
+      if (key === IMPORT_KEY) dirty.importState ??= importWritten;
+      throw e;
+    }
+    dirty.unflushed.delete(key);
+  }
+
+  // A track that cannot be removed only leaves an orphan file, so it holds nothing back
+  async function removeTracks(): Promise<void> {
     for (const id of [...dirty.removedTracks]) {
       try {
-        await tracks.remove(id);
+        await deps.tracks().remove(id);
         dirty.removedTracks.delete(id);
       } catch (e) {
         console.warn(`Could not remove the track of run ${id}`, e);
-        removed = false;
       }
     }
-    return removed;
   }
 
   function saveActivityList(): void {
@@ -240,6 +270,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   function saveImport(): void {
     if (dirty.importState !== undefined && saveImportState(storage, dirty.importState)) {
+      importWritten = dirty.importState;
       dirty.importState = undefined;
     }
   }
@@ -261,14 +292,9 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   // waiting: keys a run save in progress writes are not counted as unwritten
   function result(waiting: boolean): Saved {
-    const runsLeft =
-      dirty.tracks.size > 0 ||
-      dirty.removedTracks.size > 0 ||
-      dirty.runs.size > 0 ||
-      dirty.removedRuns.size > 0;
-    const chainLeft = dirty.importState !== undefined || dirty.chain;
+    const chainLeft = dirty.importState !== undefined || dirty.unflushed.size > 0 || dirty.chain;
     const left =
-      (!waiting && (runsLeft || chainLeft)) ||
+      (!waiting && (runsUnwritten() || chainLeft)) ||
       dirty.activities.size > 0 ||
       dirty.removedActivities.size > 0 ||
       dirty.archive.size > 0 ||
@@ -283,23 +309,32 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   // A record goes to disk before the log that links it, so a run left unwritten holds back the
   // import state and the chain (and the log behind it)
-  const runsUnwritten = () =>
-    dirty.tracks.size > 0 || dirty.runs.size > 0 || dirty.removedRuns.size > 0;
+  function runsUnwritten(): boolean {
+    return (
+      dirty.tracks.size > 0 ||
+      dirty.runs.size > 0 ||
+      dirty.removedRuns.size > 0 ||
+      dirty.unflushed.has(RUN_SUMMARIES_KEY)
+    );
+  }
 
+  // A key that missed the disk is flushed again only by a run save, so the chain waits for one
   function saveDirty(): Saved {
     const waiting = runSaves > 0;
+    // Only removals that failed after their run list reached the disk are retried here
+    if (!waiting && !runsUnwritten() && dirty.removedTracks.size > 0) void removeTracks();
     if (!waiting) saveSummaries();
     saveActivityList();
     saveArchive();
     if (!waiting && !runsUnwritten()) {
       saveImport();
-      saveChainAndLog();
+      if (dirty.unflushed.size === 0) saveChainAndLog();
     }
     saveSettings();
     return result(waiting);
   }
 
-  async function saveWithRuns(): Promise<Saved> {
+  async function saveWithRuns(): Promise<void> {
     try {
       const runsSaved = await saveRuns();
       // A run save queued after this one writes the chain, which already has its runs
@@ -309,11 +344,10 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       // The import state goes before the plan
       if (runsSaved && !waiting) {
         saveImport();
-        await deps.flush([IMPORT_KEY]);
+        await flushed(IMPORT_KEY);
         saveChainAndLog();
       }
       saveSettings();
-      return result(waiting);
     } finally {
       // Before the caller resumes, so a change made then writes the chain itself
       runSaves--;
@@ -330,14 +364,24 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       const outcome = apply(op);
       return { outcome, ...saveDirty() };
     },
-    dispatchRuns(op) {
+    async dispatchRuns(op) {
       const outcome = apply(op);
       runSaves++;
       const saving = queue.then(saveWithRuns);
       queue = saving.catch(() => undefined);
-      return saving.then((saved) => ({ outcome, ...saved }));
+      await saving;
+      // A save queued after this one writes its chain and import state, so its result waits too
+      let last: Promise<unknown>;
+      do {
+        last = queue;
+        await last;
+      } while (last !== queue);
+      return { outcome, ...result(false) };
     },
     saveDirty,
+    runsUnwritten,
+    pendingArchive: () => dirty.archive,
+    unsavedImport: () => dirty.importState,
   };
 }
 
