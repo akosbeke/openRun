@@ -34,6 +34,18 @@ export function revokeAccountDevices(db: Database, accountId: number, now: Date)
   );
 }
 
+/** Inside a transaction: whether the device is not revoked and its account exists and is not disabled. */
+export function deviceIsLive(db: Database, deviceId: number): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM devices d JOIN accounts a ON a.id = d.account_id
+         WHERE d.id = ? AND d.revoked_at IS NULL AND a.disabled = 0`,
+      )
+      .get(deviceId) !== undefined
+  );
+}
+
 interface DeviceRow {
   device_id: number;
   device_name: string;

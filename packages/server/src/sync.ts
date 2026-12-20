@@ -19,7 +19,7 @@ import {
   type Outcome,
 } from '@openrun/training';
 import type { AppDeps } from './app.js';
-import { requireDevice, type Device } from './devices.js';
+import { deviceIsLive, requireDevice, type Device } from './devices.js';
 import {
   clearTraining,
   createDocument,
@@ -57,10 +57,13 @@ function compareVersions(a: string, b: string): number | undefined {
 type ApiHandler = (req: Request, accountId: number, device: Device) => Reply | Promise<Reply>;
 
 /** A route for a device: its key gives the account, and its app must be new enough. */
+const unauthorized = (): Reply =>
+  json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
+
 function api(deps: AppDeps, handler: ApiHandler): Handler {
   return (req) => {
     const found = requireDevice(deps, req);
-    if (!found) return json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
+    if (!found) return unauthorized();
     const client = req.headers['openrun-client-version'];
     const order =
       typeof client === 'string' ? compareVersions(client, MIN_CLIENT_VERSION) : undefined;
@@ -146,10 +149,11 @@ function sendOperation(
 ): Reply {
   const { db } = deps;
   const { operation: op } = send;
-  const hash = createHash('sha256')
-    .update(canonical({ ...send, id: undefined }))
-    .digest('hex');
+  // Over the operation alone: a retry after catching up comes on a newer base with another expect
+  const hash = createHash('sha256').update(canonical(op)).digest('hex');
   return db.transaction((): Reply => {
+    // The key may have stopped working while the body arrived
+    if (!deviceIsLive(db, deviceId)) return unauthorized();
     const logged = db
       .prepare('SELECT request_hash, answer FROM operations WHERE account_id = ? AND op_id = ?')
       .get(accountId, send.id) as { request_hash: string; answer: string } | undefined;
@@ -178,8 +182,14 @@ function sendOperation(
     if (needsExpect(op) && send.base < version && print !== send.expect) {
       return json(409, { status: 'recheck', version, document: after });
     }
-    // A change the engine made that the next load would refuse fails here, not on every later call
-    checkDocument(after);
+    // A change the engine made that the next load would refuse is refused here, not on every later call
+    try {
+      checkDocument(after);
+    } catch (e) {
+      if (!(e instanceof InvalidDocumentError)) throw e;
+      req.error = errorName(e);
+      return json(422, { status: 'refused', error: { name: e.name } });
+    }
 
     const now = deps.clock();
     const next = version + 1;
@@ -189,7 +199,7 @@ function sendOperation(
       status: 'applied',
       generation,
       version: next,
-      outcome: result.outcome satisfies Outcome,
+      outcome: withoutTracks(result.outcome),
       fingerprint: print,
     });
     db.prepare(
@@ -203,6 +213,12 @@ function sendOperation(
     if (op.op === 'deleteRuns') removeTracks(db, accountId, op.args.ids);
     return rawJson(200, answer);
   });
+}
+
+/** The phone fetches the checked tracks of imported runs with GET /api/tracks/:runId. */
+function withoutTracks(outcome: Outcome): unknown {
+  if (outcome.kind !== 'import') return outcome;
+  return { ...outcome, records: outcome.records.map((r) => ({ ...r, track: undefined })) };
 }
 
 export function registerSync(router: Router, deps: AppDeps): void {
@@ -230,7 +246,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.post(
     '/api/document',
-    api(deps, async (req, accountId) => {
+    api(deps, async (req, accountId, device) => {
       const body = await req.json();
       if (!isRecord(body)) return invalid(req, 'The body is not an object');
       let checked: {
@@ -246,6 +262,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
         return invalid(req, e.message, e);
       }
       return db.transaction(() => {
+        if (!deviceIsLive(db, device.id)) return unauthorized();
         if (readPosition(db, accountId)) return json(409, { status: 'notEmpty' });
         const generation = createDocument(db, accountId, checked.document, deps.clock());
         for (const [runId, track] of checked.tracks) writeTrack(db, accountId, runId, track);
@@ -256,13 +273,16 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.delete(
     '/api/document',
-    api(deps, async (req, accountId) => {
+    api(deps, async (req, accountId, device) => {
       const body = await req.json();
       if (!isRecord(body) || body.confirm !== 'delete') {
         return invalid(req, 'confirm is not "delete"');
       }
-      db.transaction(() => clearTraining(db, accountId));
-      return { status: 204, contentType: 'text/plain; charset=utf-8', body: '' };
+      return db.transaction((): Reply => {
+        if (!deviceIsLive(db, device.id)) return unauthorized();
+        clearTraining(db, accountId);
+        return { status: 204, contentType: 'text/plain; charset=utf-8', body: '' };
+      });
     }),
   );
 
@@ -290,10 +310,11 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
       const rows = db
         .prepare(
-          'SELECT version, operation FROM operations WHERE account_id = ? AND version > ? ORDER BY version LIMIT ?',
+          'SELECT version, op_id, operation FROM operations WHERE account_id = ? AND version > ? ORDER BY version LIMIT ?',
         )
         .iterate(accountId, after, PAGE_OPERATIONS) as Iterable<{
         version: number;
+        op_id: string;
         operation: string;
       }>;
       // Stored text is the JSON the server wrote; it goes out as is
@@ -301,7 +322,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
       let bytes = 0;
       let last = after;
       for (const row of rows) {
-        const entry = `{"version":${row.version},"operation":${row.operation}}`;
+        const entry = `{"version":${row.version},"id":${JSON.stringify(row.op_id)},"operation":${row.operation}}`;
         const size = Buffer.byteLength(entry) + 1;
         if (entries.length > 0 && bytes + size > PAGE_BYTES) break;
         entries.push(entry);

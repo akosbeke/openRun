@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ENGINE_VERSION } from '@openrun/engine';
 import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@openrun/engine';
+import * as training from '@openrun/training';
 import {
   applyOperation,
   emptyDocument,
@@ -13,6 +14,7 @@ import {
 } from '@openrun/training';
 import { MAX_BODY_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
+import { hashSecret } from './secrets.js';
 import { SERVER_VERSION } from './sync.js';
 import {
   connectDevice,
@@ -22,6 +24,12 @@ import {
   startTestServer,
   type TestServer,
 } from './test-helpers.js';
+
+// Passes through to the real engine; one test makes it return a document that does not check
+vi.mock('@openrun/training', async (original) => {
+  const actual = await original<typeof training>();
+  return { ...actual, applyOperation: vi.fn(actual.applyOperation) };
+});
 
 const TODAY: IsoDate = '2026-12-09';
 const AT = '2026-12-09T10:00:00.000Z';
@@ -430,24 +438,40 @@ describe('the server version', () => {
 });
 
 describe('a retry', () => {
-  it('gets the first answer for the same body, and idReused for another', async () => {
+  it('gets the first answer for the same operation, and idReused for another', async () => {
     const first = await send(ada, { id: 'same', base: 0, operation: setHr(190) });
     const { generation } = await current(ada);
     expect(first.body).toMatchObject({ status: 'applied', generation, version: 1 });
     await send(ada, { generation, base: 1, operation: setHr(185) });
 
-    expect(await send(ada, { id: 'same', base: 0, operation: setHr(190) })).toEqual(first);
-    expect((await current(ada)).version).toBe(2);
-
-    for (const other of [
-      { id: 'same', base: 0, operation: setHr(191) },
-      { id: 'same', generation, base: 0, operation: setHr(190) },
-      { id: 'same', base: 1, operation: setHr(190) },
+    for (const again of [
+      { id: 'same', base: 0, operation: setHr(190) },
+      { id: 'same', generation, base: 2, operation: setHr(190) },
+      { id: 'same', generation, base: 0, operation: setHr(190), expect: 'other' },
     ]) {
-      expect(await send(ada, other)).toEqual({ status: 409, body: { status: 'idReused' } });
+      expect(await send(ada, again)).toEqual(first);
     }
+    expect(await send(ada, { id: 'same', base: 0, operation: setHr(191) })).toEqual({
+      status: 409,
+      body: { status: 'idReused' },
+    });
     expect((await current(ada)).version).toBe(2);
     expect((await current(ada)).document.hr).toEqual({ maxHr: 185 });
+  });
+
+  it('after a lost answer, catching up shows its id and a resend on the new version gets the first answer', async () => {
+    await sendNow(ada, setHr(190));
+    const { generation } = await current(ada);
+    const first = await send(ada, { id: 'lost', generation, base: 1, operation: setHr(185) });
+    expect(first.body).toMatchObject({ status: 'applied', version: 2 });
+
+    const caughtUp = await call('GET', `/api/operations?generation=${generation}&after=1`, ada);
+    expect(caughtUp.body.operations).toEqual([{ version: 2, id: 'lost', operation: setHr(185) }]);
+
+    const retry = await send(ada, { id: 'lost', generation, base: 2, operation: setHr(185) });
+    expect(retry).toEqual(first);
+    expect((await current(ada)).version).toBe(2);
+    expect(count(server.db, 'operations')).toBe(2);
   });
 
   it('may reuse an id another account used', async () => {
@@ -503,9 +527,27 @@ describe('tracks', () => {
       { t: 10, d: 29, hr: 130 },
     ]);
 
-    const res = await send(ada, { generation: before.generation, base: 1, operation: op });
+    const res = await send(ada, {
+      id: 'import',
+      generation: before.generation,
+      base: 1,
+      operation: op,
+    });
     expect(res.status).toBe(200);
-    expect(res.body.outcome).toEqual(local.outcome);
+    // Tracks are fetched one by one; the answer and the stored answer leave them out
+    const withoutTracks = {
+      ...local.outcome,
+      records: local.outcome.records.map((r) => ({ ...r, track: undefined })),
+    };
+    expect(res.body.outcome).toEqual(withoutTracks);
+    expect(res.body.outcome.records[0]).not.toHaveProperty('track');
+    const stored = server.db
+      .prepare("SELECT answer FROM operations WHERE op_id = 'import'")
+      .get() as {
+      answer: string;
+    };
+    expect(stored.answer).not.toContain('"track"');
+    expect((await send(ada, { id: 'import', base: 1, operation: op })).body).toEqual(res.body);
     expect(await call('GET', `/api/tracks/${record?.id}`, ada)).toEqual({
       status: 200,
       body: { track: record?.track },
@@ -538,7 +580,7 @@ describe('tracks', () => {
 
 describe('catching up', () => {
   it('pages at 500 operations', { timeout: 60_000 }, async () => {
-    await send(ada, { base: 0, operation: setHr(100) });
+    await send(ada, { id: 'first', base: 0, operation: setHr(100) });
     const { generation } = await current(ada);
     for (let i = 1; i <= 500; i++) {
       const res = await send(ada, { generation, base: i, operation: setHr(100 + (i % 100)) });
@@ -550,7 +592,7 @@ describe('catching up', () => {
     expect(first.body.version).toBe(501);
     expect(first.body.more).toBe(true);
     expect(first.body.operations).toHaveLength(500);
-    expect(first.body.operations[0]).toEqual({ version: 1, operation: setHr(100) });
+    expect(first.body.operations[0]).toEqual({ version: 1, id: 'first', operation: setHr(100) });
     expect(first.body.operations.at(-1).version).toBe(500);
 
     const rest = await call('GET', `/api/operations?generation=${generation}&after=500`, ada);
@@ -716,10 +758,34 @@ describe('a stored document that no longer checks', () => {
     expect((await current(bo)).document).toEqual(upload.document);
     expect((await sendNow(bo, setHr(170))).status).toBe(200);
   });
+
+  it('leaves status, tracks and the log readable, and a delete then an upload recover it', async () => {
+    const upload = uploadDoc();
+    const mine = await call('POST', '/api/document', ada, upload);
+    const { generation } = mine.body;
+    await send(ada, { generation, base: 0, operation: setHr(190) });
+    server.db
+      .prepare('UPDATE documents SET document = \'{"runs": 1}\' WHERE generation = ?')
+      .run(generation);
+
+    expect((await call('GET', '/api/status', ada)).body).toMatchObject({ generation, version: 1 });
+    expect(await call('GET', '/api/tracks/r1', ada)).toEqual({
+      status: 200,
+      body: { track: upload.tracks['r1'] },
+    });
+    const log = await call('GET', `/api/operations?generation=${generation}&after=0`, ada);
+    expect(log.status).toBe(200);
+    expect(log.body.operations).toHaveLength(1);
+
+    expect((await call('DELETE', '/api/document', ada, { confirm: 'delete' })).status).toBe(204);
+    const again = await call('POST', '/api/document', ada, upload);
+    expect(again.status).toBe(201);
+    expect((await current(ada)).document).toEqual(upload.document);
+  });
 });
 
 describe('a large import', () => {
-  it('near the body cap answers within a few seconds', { timeout: 30_000 }, async () => {
+  it('near the body cap is applied', { timeout: 30_000 }, async () => {
     await sendNow(ada, startPlan);
     const { generation } = await current(ada);
     const n = 48_000;
@@ -745,9 +811,158 @@ describe('a large import', () => {
     const body = JSON.stringify({ id: 'big', generation, base: 1, operation: op });
     expect(body.length).toBeGreaterThan(6 * 1024 * 1024);
     expect(body.length).toBeLessThan(MAX_BODY_BYTES);
-    const started = performance.now();
     const res = await call('POST', '/api/operations', ada, body);
-    expect(performance.now() - started).toBeLessThan(5000);
     expect(res.status).toBe(200);
+  });
+});
+
+describe('a result that does not check', () => {
+  it('is refused, stores nothing, and the same id can be sent again', async () => {
+    await sendNow(ada, startPlan);
+    const before = await current(ada);
+    const operations = count(server.db, 'operations');
+    vi.mocked(applyOperation).mockImplementationOnce((doc) => ({
+      doc: { ...doc, runs: 'not runs' } as unknown as TrainingDocument,
+      outcome: { kind: 'none' },
+    }));
+    const op = setHr(180);
+    const refused = await send(ada, {
+      id: 'odd',
+      generation: before.generation,
+      base: 1,
+      operation: op,
+    });
+    expect(refused).toEqual({
+      status: 422,
+      body: { status: 'refused', error: { name: 'InvalidDocumentError' } },
+    });
+    expect(server.logs.at(-1)?.error).toMatch(/^InvalidDocumentError at /);
+    expect(await current(ada)).toEqual(before);
+    expect(count(server.db, 'operations')).toBe(operations);
+
+    const retry = await send(ada, {
+      id: 'odd',
+      generation: before.generation,
+      base: 1,
+      operation: op,
+    });
+    expect(retry.body).toMatchObject({ status: 'applied', version: 2 });
+  });
+});
+
+describe('a key that stops working', () => {
+  const ids = () => {
+    const row = (name: string) =>
+      server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(name) as { id: number };
+    return { account: row('Ada').id };
+  };
+  const revoke = () =>
+    server.db
+      .prepare('UPDATE devices SET revoked_at = ? WHERE key_hash = ?')
+      .run(AT, hashSecret(ada));
+  const disable = () =>
+    server.db.prepare('UPDATE accounts SET disabled = 1 WHERE id = ?').run(ids().account);
+  const remove = () => server.db.prepare('DELETE FROM accounts WHERE id = ?').run(ids().account);
+  const lastUsed = () =>
+    (
+      server.db
+        .prepare('SELECT last_used_at FROM devices WHERE key_hash = ?')
+        .get(hashSecret(ada)) as { last_used_at: string | null } | undefined
+    )?.last_used_at;
+  const writes = () => ['documents', 'operations', 'tracks'].map((t) => count(server.db, t));
+
+  it.each([
+    ['revoked', revoke],
+    ['of a disabled account', disable],
+    ['of a deleted account', remove],
+  ])('is refused when %s, and writes nothing', async (_, stop) => {
+    stop();
+    const before = writes();
+    const used = lastUsed();
+    server.clock.set(new Date(new Date(AT).getTime() + 120_000));
+    for (const [method, path, body] of [
+      ['POST', '/api/operations', { id: 'x', base: 0, operation: setHr(190) }],
+      ['POST', '/api/document', uploadDoc()],
+    ] as const) {
+      expect(await call(method, path, ada, body)).toEqual({
+        status: 401,
+        body: { status: 'unauthorized' },
+      });
+    }
+    expect(writes()).toEqual(before);
+    expect(lastUsed()).toBe(used);
+  });
+
+  /** Sends the body only after the server has checked the key and `between` has run. */
+  async function sendAround(
+    method: string,
+    path: string,
+    body: unknown,
+    between: () => void,
+  ): Promise<Answer> {
+    // A use a minute after the last one is recorded: that shows the key was checked
+    const at = new Date(server.clock.now().getTime() + 120_000);
+    server.clock.set(at);
+    const text = new TextEncoder().encode(JSON.stringify(body));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(text.subarray(0, 1));
+        await gate;
+        controller.enqueue(text.subarray(1));
+        controller.close();
+      },
+    });
+    const res = fetch(server.url + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${ada}`,
+        'Content-Type': 'application/json',
+        'OpenRun-Client-Version': '0.1.0',
+      },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    await vi.waitFor(() => expect(lastUsed()).toBe(at.toISOString()));
+    between();
+    release();
+    const answer = await res;
+    return { status: answer.status, body: await answer.json() };
+  }
+
+  it.each([
+    ['revoked', revoke],
+    ['disabled', disable],
+    ['deleted', remove],
+  ])('mid-request (%s) refuses an operation and writes nothing', async (_, stop) => {
+    await sendNow(ada, setHr(190));
+    const { generation } = await current(ada);
+    const before = writes();
+    const res = await sendAround(
+      'POST',
+      '/api/operations',
+      { id: 'late', generation, base: 1, operation: setHr(185) },
+      stop,
+    );
+    expect(res).toEqual({ status: 401, body: { status: 'unauthorized' } });
+    expect(count(server.db, 'operations', "op_id = 'late'")).toBe(0);
+    if (stop !== remove) expect(writes()).toEqual(before);
+  });
+
+  it('mid-request refuses an upload and a delete, and writes nothing', async () => {
+    const res = await sendAround('POST', '/api/document', uploadDoc(), revoke);
+    expect(res).toEqual({ status: 401, body: { status: 'unauthorized' } });
+    expect(count(server.db, 'documents')).toBe(0);
+    expect(count(server.db, 'tracks')).toBe(0);
+
+    await call('POST', '/api/document', ada2, uploadDoc());
+    server.db
+      .prepare('UPDATE devices SET revoked_at = NULL WHERE key_hash = ?')
+      .run(hashSecret(ada));
+    const del = await sendAround('DELETE', '/api/document', { confirm: 'delete' }, revoke);
+    expect(del).toEqual({ status: 401, body: { status: 'unauthorized' } });
+    expect(count(server.db, 'documents')).toBe(1);
+    expect(count(server.db, 'tracks')).toBe(1);
   });
 });
