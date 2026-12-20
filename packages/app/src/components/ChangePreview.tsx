@@ -17,7 +17,7 @@ type WeekGroup = { index: number; days: Day[] };
 
 const SHOWN_WEEKS = 2;
 
-const RECHECK_TEXT =
+export const RECHECK_TEXT =
   'Your plan changed on another device since you made this. This is what it does now.';
 
 function groupByWeek(proposal: Proposal): WeekGroup[] {
@@ -126,7 +126,12 @@ export const ChangePreview: FC<{
         </header>
         {recheck && <p className="preview-warnings">{RECHECK_TEXT}</p>}
         {empty ? (
-          <p className="body">Nothing changes.</p>
+          <>
+            <p className="body">Nothing changes.</p>
+            {recheck && (
+              <p className="body">It no longer changes anything, so dropping it loses nothing.</p>
+            )}
+          </>
         ) : (
           <div>
             {shown.map((group) => (

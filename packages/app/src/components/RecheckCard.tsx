@@ -4,8 +4,9 @@ import { proposalOf } from '@openrun/training';
 import type { Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
+import { planName } from '../lib/session';
 import { operationLabel } from '../lib/sync/queue';
-import { ChangePreview, behindText } from './ChangePreview';
+import { ChangePreview, RECHECK_TEXT, behindText } from './ChangePreview';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -25,18 +26,26 @@ export const RecheckCard: FC<{ label: string; behind: number; onOpen: () => void
   </Notice>
 );
 
-// What Apply would make of the change on the server's plan; undefined when the phone's engine
-// can't work it out there
-function proposalOn(document: TrainingDocument, op: Operation): Proposal | undefined {
-  if (!('entry' in op)) return undefined;
+type Held =
+  { kind: 'proposal'; proposal: Proposal } | { kind: 'start'; plan: string } | { kind: 'unknown' };
+
+// What Apply would make of the change on the server's plan; unknown when the phone's engine can't
+// work it out there
+function heldOn(document: TrainingDocument, op: Operation): Held {
+  if (op.op === 'startPlan')
+    return { kind: 'start', plan: planName(op.args.request, op.args.unit) };
+  if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
-    return proposalOf(document, op, { today: op.today }, op.waiting);
+    return {
+      kind: 'proposal',
+      proposal: proposalOf(document, op, { today: op.today }, op.waiting),
+    };
   } catch (e) {
     console.warn(
       'The change cannot be previewed on the server’s plan',
       e instanceof Error ? e.name : typeof e,
     );
-    return undefined;
+    return { kind: 'unknown' };
   }
 }
 
@@ -51,13 +60,11 @@ export const RecheckPreview: FC<{
   behind: number;
   onClose: () => void;
 }> = ({ sync, behind, onClose }) => {
-  const [held] = useState(() => {
+  const [{ label, held }] = useState(() => {
     const found = sync.recheck();
     if (found === undefined) throw new Error('No change waits for a recheck');
-    return {
-      label: operationLabel(found.entry.operation),
-      proposal: proposalOn(found.document, found.entry.operation),
-    };
+    const op = found.entry.operation;
+    return { label: operationLabel(op), held: heldOn(found.document, op) };
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -72,41 +79,59 @@ export const RecheckPreview: FC<{
         choice === 'apply' ? 'Could not apply the change again' : 'Could not drop the change',
         e instanceof Error ? e.name : typeof e,
       );
-      setBusy(false);
-      setError(FAILED[choice]);
-      return;
+      // With the hold gone the choice was recorded and the sync failed after it: Settings says so
+      if (sync.recheck() !== undefined) {
+        setBusy(false);
+        setError(FAILED[choice]);
+        return;
+      }
     }
     onClose();
   };
+  const apply = () => void run('apply');
   const drop = () => void run('drop');
 
-  if (held.proposal === undefined) {
+  if (held.kind === 'proposal') {
     return (
-      <SheetForm
-        title={held.label}
-        onClose={busy ? undefined : onClose}
-        error={error}
-        actions={
-          <Button kind="quiet" disabled={busy} onClick={drop}>
-            Drop it
-          </Button>
-        }
-      >
-        <p className="preview-warnings">
-          Your plan changed on another device since you made this, and this change can&apos;t be
-          previewed on it now.
-        </p>
-        {behind > 0 && <p className="sheet-note">{behindText(behind)}</p>}
-      </SheetForm>
+      <ChangePreview
+        proposal={held.proposal}
+        label={label}
+        onApply={apply}
+        onCancel={onClose}
+        recheck={{ behind, busy, error, onDrop: drop }}
+      />
     );
   }
   return (
-    <ChangePreview
-      proposal={held.proposal}
-      label={held.label}
-      onApply={() => void run('apply')}
-      onCancel={onClose}
-      recheck={{ behind, busy, error, onDrop: drop }}
-    />
+    <SheetForm
+      title={label}
+      onClose={busy ? undefined : onClose}
+      error={error}
+      actions={
+        <>
+          {held.kind === 'start' && (
+            <Button disabled={busy} onClick={apply}>
+              Apply
+            </Button>
+          )}
+          <Button kind="quiet" disabled={busy} onClick={drop}>
+            Drop it
+          </Button>
+        </>
+      }
+    >
+      {held.kind === 'start' ? (
+        <>
+          <p className="preview-warnings">{RECHECK_TEXT}</p>
+          <p className="body">This starts {held.plan} in place of the plan on your server.</p>
+        </>
+      ) : (
+        <p className="preview-warnings">
+          Your plan changed on another device since you made this. This change can&apos;t be shown
+          on your server&apos;s plan.
+        </p>
+      )}
+      {behind > 0 && <p className="sheet-note">{behindText(behind)}</p>}
+    </SheetForm>
   );
 };

@@ -10,6 +10,7 @@ import {
 import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { vi } from 'vitest';
 import { formatDate } from '../lib/format';
+import { planName } from '../lib/session';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';
 import { fixturePlans } from '../test/plans';
@@ -151,6 +152,56 @@ describe('RecheckPreview', () => {
     error.mockRestore();
   });
 
+  it.each(['apply', 'drop'] as const)(
+    'closes after a failed %s once the choice was recorded, leaving the error to Settings',
+    async (choice) => {
+      const sync = fakeSync();
+      const call = choice === 'apply' ? sync.applyRecheck : sync.dropRecheck;
+      // The hold is released before the sync that then fails
+      call.mockImplementation(() => {
+        sync.recheck.mockReturnValue(undefined as never);
+        return Promise.reject(new Error('broken'));
+      });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { onClose } = showPreview(sync);
+      fireEvent.click(
+        screen.getByRole('button', { name: choice === 'apply' ? 'Apply' : 'Drop it' }),
+      );
+      await act(() => Promise.resolve());
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('alert')).toBeNull();
+      error.mockRestore();
+    },
+  );
+
+  it('a held new plan says what it starts and offers Apply and Drop it', async () => {
+    const start = makeOperation(
+      {
+        op: 'startPlan',
+        args: { request: fixturePlans.benchmark.request, id: 'plan-2', unit: 'km' },
+      },
+      { today, at: '2026-12-20T09:00:00.000Z' },
+      [],
+    );
+    const sync = fakeSync(start);
+    const { onClose } = showPreview(sync, 0);
+    expect(
+      screen.getByText(
+        'Your plan changed on another device since you made this. This is what it does now.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        `This starts ${planName(fixturePlans.benchmark.request, 'km')} in place of the plan on your server.`,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await act(() => Promise.resolve());
+    expect(sync.applyRecheck).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(button('Drop it')).toBeTruthy();
+  });
+
   it('offers only Drop it when the change cannot be shown on the server’s plan', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -158,7 +209,7 @@ describe('RecheckPreview', () => {
     showPreview(fakeSync(held, noPlan));
     expect(
       screen.getByText(
-        "Your plan changed on another device since you made this, and this change can't be previewed on it now.",
+        "Your plan changed on another device since you made this. This change can't be shown on your server's plan.",
       ),
     ).toBeTruthy();
     expect(button('Apply')).toBeNull();

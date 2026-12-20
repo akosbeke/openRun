@@ -183,6 +183,24 @@ describe('ChangePreview', () => {
     expect(screen.getByText('Nothing changes.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.queryByText(/dropping it loses nothing/)).toBeNull();
+  });
+
+  it('a re-checked change that no longer changes anything says dropping it loses nothing', () => {
+    render(
+      <ChangePreview
+        proposal={{ proposed: benchmark, diff: { days: [] }, warnings: [] }}
+        label="Move leg day"
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+        recheck={{ behind: 0, busy: false, onDrop: vi.fn() }}
+      />,
+    );
+    expect(
+      screen.getByText('It no longer changes anything, so dropping it loses nothing.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Drop it' })).toBeTruthy();
   });
 
   it('Apply and Cancel call their handlers', () => {
