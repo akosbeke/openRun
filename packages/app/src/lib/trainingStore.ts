@@ -8,17 +8,23 @@ import type {
   TrainingDocument,
 } from '@openrun/training';
 import { deleteActivities, loadActivities, saveActivities } from './activityStore';
-import { archivePlan, loadArchive, loadWholeArchive, setArchivedResult } from './archiveStore';
+import {
+  archivePlan,
+  loadArchive,
+  loadWholeArchive,
+  setArchivedResult,
+  unarchivePlan,
+} from './archiveStore';
 import { loadFitnessLog, saveFitnessLog } from './fitnessLog';
 import { loadHrSetting, saveHrSetting } from './hrSetting';
 import { IMPORT_KEY, saveImportState } from './import/importState';
-import { loadPlan, saveChain } from './planStore';
+import { PLAN_KEY, loadPlan, saveChain } from './planStore';
 import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY, loadRuns } from './runStore';
 import { requestToDraft } from './setup/draft';
 import { loadDraft, saveDraft } from './setup/storage';
 import type { TrackStore } from './trackStore';
-import { loadUnit, saveUnit } from './unit';
+import { UNIT_KEY, loadUnit, saveUnit } from './unit';
 
 // saved: every key but the fitness log is on disk
 // archiveFailed: a past plan could not be written, so neither could the chain nor the log
@@ -50,6 +56,9 @@ export type TrainingStore = {
   dispatch(op: Operation): { outcome: Outcome } & Saved;
   // Resolves once every run save queued by then has ended
   dispatchRuns(op: RunsOperation): Promise<{ outcome: Outcome } & Saved>;
+  // Shows a document rebuilt by sync and saves the difference, removals included; tracks: run id →
+  // track JSON for the runs it adds
+  replace(doc: TrainingDocument, tracks: ReadonlyMap<string, string>): Promise<Saved>;
   // Writes the keys left unwritten, such as a log seeded at launch
   saveDirty(): Saved;
   // A run record, or the run list, is not on disk yet
@@ -74,10 +83,12 @@ type Dirty = {
   removedActivities: Set<string>;
   // A whole entry, or only a race result given after the entry was written
   archive: Map<string, 'whole' | 'result'>;
+  removedPastPlans: Set<string>;
   importState: ImportState | undefined;
   // Written, but a flush did not get them to the disk; they are written and flushed again before
   // the chain
   unflushed: Set<string>;
+  // A chain or unit marked while undefined in the document is removed from disk
   chain: boolean;
   fitness: boolean;
   unit: boolean;
@@ -143,6 +154,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     activities: new Map(),
     removedActivities: new Set(),
     archive: new Map(),
+    removedPastPlans: new Set(),
     importState: undefined,
     unflushed: new Set(),
     chain: false,
@@ -158,14 +170,21 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   let importWritten: ImportState | undefined;
 
   function apply(op: Operation): Outcome {
-    const before = doc;
-    const { doc: after, outcome } = applyOperation(before, op);
+    const { doc: after, outcome } = applyOperation(doc, op);
     let records: readonly RunRecord[] = [];
     if (outcome.kind === 'import') records = outcome.records;
     else if (op.op === 'recordRuns') records = op.args.records;
-    for (const r of records) {
-      dirty.tracks.set(r.id, JSON.stringify(r.track));
-      dirty.removedTracks.delete(r.id);
+    if (outcome.kind === 'import') dirty.importState = outcome.state;
+    show(after, new Map(records.map((r) => [r.id, JSON.stringify(r.track)])));
+    return outcome;
+  }
+
+  // Marks what differs from the document shown, then shows `after`
+  function show(after: TrainingDocument, tracks: ReadonlyMap<string, string>): void {
+    const before = doc;
+    for (const [id, track] of tracks) {
+      dirty.tracks.set(id, track);
+      dirty.removedTracks.delete(id);
     }
     for (const id of markRecords(before.runs, after.runs, dirty.runs, dirty.removedRuns)) {
       dirty.tracks.delete(id);
@@ -174,19 +193,30 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     markRecords(before.activities, after.activities, dirty.activities, dirty.removedActivities);
     if (before.pastPlans !== after.pastPlans) {
       const earlier = new Map(before.pastPlans.map((e) => [e.id, e]));
-      for (const e of changes(before.pastPlans, after.pastPlans).changed) {
+      const diff = changes(before.pastPlans, after.pastPlans);
+      for (const e of diff.changed) {
         const whole = !earlier.has(e.id) || dirty.archive.get(e.id) === 'whole';
         dirty.archive.set(e.id, whole ? 'whole' : 'result');
+        dirty.removedPastPlans.delete(e.id);
+      }
+      for (const id of diff.removed) {
+        dirty.archive.delete(id);
+        dirty.removedPastPlans.add(id);
       }
     }
-    if (outcome.kind === 'import') dirty.importState = outcome.state;
     if (before.chain !== after.chain) dirty.chain = true;
     if (before.fitness !== after.fitness && deps.fitnessWritable) dirty.fitness = true;
-    if (before.unit !== after.unit && after.unit !== undefined) dirty.unit = true;
+    if (before.unit !== after.unit) dirty.unit = true;
     if (before.hr !== after.hr) dirty.hr = true;
     doc = after;
     if (after !== before) for (const listener of listeners) listener();
-    return outcome;
+  }
+
+  // removeItem reports nothing, so a removal counts as done unless storage is held
+  function remove(key: string): boolean {
+    if (deps.held()) return false;
+    storage.removeItem(key);
+    return true;
   }
 
   // A summary never points at a track that is not written, so one whose track waits stays dirty
@@ -265,6 +295,10 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       if (!written) return;
       dirty.archive.delete(entry.id);
     }
+    for (const id of [...dirty.removedPastPlans]) {
+      if (deps.held() || !unarchivePlan(storage, id)) return;
+      dirty.removedPastPlans.delete(id);
+    }
   }
 
   // A plan never goes to disk ahead of a past plan it archived
@@ -280,15 +314,16 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   // The log never names a change the stored plan lacks
   function saveChainAndLog(): void {
     if (archiveBlocks()) return;
-    if (dirty.chain && doc.chain !== undefined) {
-      if (!saveChain(storage, doc.chain)) return;
+    if (dirty.chain) {
+      if (!(doc.chain === undefined ? remove(PLAN_KEY) : saveChain(storage, doc.chain))) return;
       dirty.chain = false;
     }
     if (dirty.fitness && saveFitnessLog(storage, doc.fitness)) dirty.fitness = false;
   }
 
   function saveSettings(): void {
-    if (dirty.unit && doc.unit !== undefined && saveUnit(storage, doc.unit)) dirty.unit = false;
+    if (dirty.unit && (doc.unit === undefined ? remove(UNIT_KEY) : saveUnit(storage, doc.unit)))
+      dirty.unit = false;
     if (dirty.hr && saveHrSetting(storage, doc.hr)) dirty.hr = false;
   }
 
@@ -306,7 +341,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   function result(waiting: boolean): Saved {
     return {
-      saved: savedButArchive(waiting) && dirty.archive.size === 0,
+      saved:
+        savedButArchive(waiting) && dirty.archive.size === 0 && dirty.removedPastPlans.size === 0,
       archiveFailed: dirty.archive.size > 0,
       logUnsaved: !deps.fitnessWritable || (dirty.fitness && !waiting),
     };
@@ -359,6 +395,21 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     }
   }
 
+  // Queues a save with runs, and resolves once it and every save queued after it have ended
+  async function saveQueued(): Promise<Saved> {
+    runSaves++;
+    const saving = queue.then(saveWithRuns);
+    queue = saving.catch(() => undefined);
+    await saving;
+    // A save queued after this one writes its chain and import state, so its result waits too
+    let last: Promise<unknown>;
+    do {
+      last = queue;
+      await last;
+    } while (last !== queue);
+    return result(false);
+  }
+
   return {
     doc: () => doc,
     subscribe(listener) {
@@ -371,17 +422,11 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     },
     async dispatchRuns(op) {
       const outcome = apply(op);
-      runSaves++;
-      const saving = queue.then(saveWithRuns);
-      queue = saving.catch(() => undefined);
-      await saving;
-      // A save queued after this one writes its chain and import state, so its result waits too
-      let last: Promise<unknown>;
-      do {
-        last = queue;
-        await last;
-      } while (last !== queue);
-      return { outcome, ...result(false) };
+      return { outcome, ...(await saveQueued()) };
+    },
+    replace(next, tracks) {
+      show(next, tracks);
+      return saveQueued();
     },
     saveDirty,
     runsUnwritten,

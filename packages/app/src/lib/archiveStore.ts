@@ -142,3 +142,17 @@ export function setArchivedResult(storage: PlanStorage, id: string, result: Race
   const raw = JSON.parse(stored) as Record<string, unknown>;
   return storage.setItem(archiveKey(id), JSON.stringify({ ...raw, raceResult: result }));
 }
+
+// Index first, then the entry, so the index never points at a missing plan; false when the index
+// could not be written
+export function unarchivePlan(storage: PlanStorage, id: string): boolean {
+  const ids = writableIds(storage);
+  if (ids === undefined) return false;
+  if (
+    ids.includes(id) &&
+    !storage.setItem(ARCHIVE_KEY, JSON.stringify(ids.filter((i) => i !== id)))
+  )
+    return false;
+  storage.removeItem(archiveKey(id));
+  return true;
+}

@@ -1,6 +1,12 @@
 import { generatePlan, watchWorkout } from '@openrun/engine';
 import type { IsoDate, RunRecord, RunSession } from '@openrun/engine';
-import { emptyDocument, makeOperation, rebuildNext, newChainState } from '@openrun/training';
+import {
+  applyOperation,
+  emptyDocument,
+  makeOperation,
+  rebuildNext,
+  newChainState,
+} from '@openrun/training';
 import type { ImportInput, OperationBody, TrainingDocument } from '@openrun/training';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
@@ -466,6 +472,74 @@ describe('createTrainingStore', () => {
     expect(JSON.parse(storage.data.get(ACTIVITIES_KEY) ?? '')).toEqual([]);
   });
 
+  it('replace saves a run added by catch-up with its track', async () => {
+    const { storage, tracks, store } = started();
+    const record = runRecord('r1', '2026-12-01T08:00:00.000Z');
+    const next = applyOperation(
+      store.doc(),
+      runsOp({ op: 'recordRuns', args: { records: [record] } }),
+    ).doc;
+    const result = await store.replace(next, new Map([['r1', JSON.stringify(record.track)]]));
+    expect(result.saved).toBe(true);
+    before(storage.writes, 'track:r1', RUN_SUMMARIES_KEY);
+    expect(tracks.files.get('r1')).toBe(JSON.stringify(record.track));
+    expect(JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '')).toEqual(next.runs);
+    expect(store.doc()).toBe(next);
+  });
+
+  it('replace removes a run deleted on the server and its track', async () => {
+    const { storage, tracks, store } = started();
+    await store.dispatchRuns(
+      runsOp({
+        op: 'recordRuns',
+        args: { records: [runRecord('r1', '2026-12-01T08:00:00.000Z')] },
+      }),
+    );
+    storage.writes.length = 0;
+    const next = applyOperation(store.doc(), op({ op: 'deleteRuns', args: { ids: ['r1'] } })).doc;
+    const result = await store.replace(next, new Map());
+    expect(result.saved).toBe(true);
+    before(storage.writes, RUN_SUMMARIES_KEY, 'remove:r1');
+    expect(JSON.parse(storage.data.get(RUN_SUMMARIES_KEY) ?? '')).toEqual([]);
+    expect(tracks.files.has('r1')).toBe(false);
+  });
+
+  it("replace saves a changed plan and fitness log in today's order", async () => {
+    const { storage, store } = started();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const next = applyOperation(store.doc(), advance).doc;
+    const result = await store.replace(next, new Map());
+    expect(result).toEqual({ saved: true, archiveFailed: false, logUnsaved: false });
+    expect(storage.writes).toEqual([archiveKey('c1'), ARCHIVE_KEY, PLAN_KEY, FITNESS_KEY]);
+    expect(JSON.parse(storage.data.get(FITNESS_KEY) ?? '')).toEqual(next.fitness);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('replace removes the plan, the unit and a past plan the new document lacks', async () => {
+    const { storage, store } = started();
+    store.dispatch(advance);
+    expect(storage.data.has(archiveKey('c1'))).toBe(true);
+    const result = await store.replace(emptyDocument, new Map());
+    expect(result).toEqual({ saved: true, archiveFailed: false, logUnsaved: false });
+    expect(storage.data.has(PLAN_KEY)).toBe(false);
+    expect(storage.data.has(UNIT_KEY)).toBe(false);
+    expect(storage.data.has(archiveKey('c1'))).toBe(false);
+    expect(JSON.parse(storage.data.get(ARCHIVE_KEY) ?? '')).toEqual([]);
+    expect(loadTrainingDocument(storage, AFTER_RACE).doc).toMatchObject({
+      pastPlans: [],
+      fitness: [],
+    });
+    expect(loadTrainingDocument(storage, AFTER_RACE).doc.chain).toBeUndefined();
+  });
+
+  it('replace with the same document writes nothing', async () => {
+    const { storage, store } = started();
+    const result = await store.replace({ ...store.doc() }, new Map());
+    expect(result).toEqual({ saved: true, archiveFailed: false, logUnsaved: false });
+    expect(storage.writes).toEqual([]);
+  });
+
   describe('while storage is held', () => {
     afterEach(() => localStorage.clear());
 
@@ -505,6 +579,26 @@ describe('createTrainingStore', () => {
         );
         expect(runs.saved).toBe(false);
         expect(localStorage.length).toBe(0);
+      } finally {
+        hold.release();
+      }
+    });
+
+    it('replace removes nothing while storage is held', async () => {
+      const store = createTrainingStore(emptyDocument, {
+        storage: readWriteStorage,
+        tracks: trackStore,
+        flush: flushStorage,
+        fitnessWritable: true,
+        fitnessStored: true,
+        held: storageHeld,
+      });
+      store.dispatch(startPlan);
+      const hold = holdStorage();
+      try {
+        expect((await store.replace(emptyDocument, new Map())).saved).toBe(false);
+        expect(localStorage.getItem(PLAN_KEY)).not.toBeNull();
+        expect(localStorage.getItem(UNIT_KEY)).not.toBeNull();
       } finally {
         hold.release();
       }
