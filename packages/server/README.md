@@ -35,6 +35,10 @@ runner signs in and presses Connect, and the app exchanges the code at `/api/tok
 key. `scripts/smoke.sh` drives the same flow with curl. The runner can disconnect a device on their
 account page (`/account`).
 
+Changing the password on `/account` keeps every connected device. After changing a password that
+leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
+them.
+
 ## Back up
 
 Everything is in `./data`. Stop the container first, copy the folder, then start it again:
@@ -58,6 +62,11 @@ Set in the environment or a `.env` file beside `docker-compose.yml`:
 | `PORT`        | `8080`                  | The port the server listens on (and Compose publishes).                                              |
 | `DATA_DIR`    | `/data` in the image    | Where the database lives. Compose mounts `./data` there.                                             |
 | `TRUST_PROXY` | `false`                 | Read the client's address from `X-Forwarded-For`. Only behind a proxy.                               |
+
+## Disk space
+
+There is no storage quota per account: each request is capped at 8 MB, but a runner can send as many as
+they like. Only invite runners you trust not to fill the disk, and watch the size of `./data`.
 
 ## Behind a reverse proxy
 
