@@ -26,7 +26,7 @@ export function createAppSync(
     keychain: { deleteKey: () => ServerConnect.deleteKey() },
     now: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
-    replaceAll: (doc, tracks, current) => replaceAll(doc, tracks, current),
+    replaceAll,
     // The name only: a message can carry a document or the key
     onError: (e) => console.error('Sync stopped', e instanceof Error ? e.name : typeof e),
   });
@@ -51,7 +51,7 @@ export function createConnectDeps(
     now: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
     ...exports,
-    replaceAll: (doc, tracks, state) => replaceAll(doc, tracks, state),
+    replaceAll,
   };
 }
 

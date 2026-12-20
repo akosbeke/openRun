@@ -80,7 +80,6 @@ export type Sync = {
   retired(): readonly Retired[] | undefined;
 };
 
-const NO_MESSAGE = "Your server's plan doesn't allow it.";
 // Dropped while rebuilding on a newer plan, before it was sent
 const NO_LONGER_FITS = 'It no longer fits your plan as it is now.';
 
@@ -343,9 +342,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       return false;
     }
     commit(step.state);
-    if (answer.status === 'refused') {
-      const label = operationLabel(entry.operation);
-      refused = [...refused, { label, reason: answer.error.message ?? NO_MESSAGE }];
+    if (step.refused !== undefined) {
+      refused = [...refused, step.refused];
       notify();
       await show();
     }

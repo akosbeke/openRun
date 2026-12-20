@@ -40,7 +40,7 @@ type Open =
 
 const changes = (n: number) => (n === 0 ? 'No changes' : `${n} ${n === 1 ? 'change' : 'changes'}`);
 
-function statusRow(status: Exclude<SyncStatus, { kind: 'choose' }>, now: Date): StatusRow {
+function statusRow(status: SyncStatus, now: Date): StatusRow {
   switch (status.kind) {
     case 'upToDate':
       return {
@@ -94,6 +94,13 @@ function statusRow(status: Exclude<SyncStatus, { kind: 'choose' }>, now: Date): 
         sub: "This phone's key was removed on the server. Your training stays here.",
         tone: 'off',
         action: 'connect',
+      };
+    case 'choose':
+      return {
+        title: 'Which training to keep?',
+        sub: "Your server's training was replaced on another device.",
+        tone: 'warn',
+        action: 'choose',
       };
   }
 }
@@ -161,17 +168,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
 
   const address = status?.kind === 'disconnected' ? status.address : sync?.connection()?.address;
   const account = sync?.connection()?.account;
-  const row: StatusRow | undefined =
-    status === undefined
-      ? undefined
-      : status.kind === 'choose'
-        ? {
-            title: 'Which training to keep?',
-            sub: "Your server's training was replaced on another device.",
-            tone: 'warn',
-            action: 'choose',
-          }
-        : statusRow(status, new Date());
+  const row = status && statusRow(status, new Date());
 
   const action = row?.action;
   const act = (action: NonNullable<StatusRow['action']>) => {

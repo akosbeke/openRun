@@ -13,8 +13,11 @@ import { Notice } from './ui/Notice';
 
 const TITLE = 'Check a change again';
 
-const waitText = (n: number) =>
-  n === 0 ? '' : n === 1 ? ' 1 change waits behind it.' : ` ${n} changes wait behind it.`;
+function waitText(n: number): string {
+  if (n === 0) return '';
+  if (n === 1) return ' 1 change waits behind it.';
+  return ` ${n} changes wait behind it.`;
+}
 
 export const RecheckCard: FC<{ label: string; behind: number; onOpen: () => void }> = ({
   label,

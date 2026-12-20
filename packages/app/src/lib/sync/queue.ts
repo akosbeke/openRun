@@ -21,6 +21,8 @@ export type Step = {
   readonly refused?: { readonly label: string; readonly reason: string };
 };
 
+const NO_MESSAGE = "Your server's plan doesn't allow it.";
+
 // The same test as the server's (packages/server/src/sync.ts): what the engine refuses, not a bug
 const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
@@ -146,7 +148,7 @@ export function onAnswer(
         effect: 'none',
         refused: {
           label: operationLabel(entry.operation),
-          reason: answer.error.message ?? answer.error.name,
+          reason: answer.error.message ?? NO_MESSAGE,
         },
       };
     case 'updateServer':

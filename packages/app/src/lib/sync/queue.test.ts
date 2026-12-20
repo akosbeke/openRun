@@ -189,7 +189,10 @@ describe('queue rules', () => {
       { status: 'refused', error: { name: 'InvalidDocumentError' } },
       later,
     );
-    expect(bare.refused).toEqual({ label: 'Logged run', reason: 'InvalidDocumentError' });
+    expect(bare.refused).toEqual({
+      label: 'Logged run',
+      reason: "Your server's plan doesn't allow it.",
+    });
   });
 
   it.each(['updateServer', 'updateApp', 'tooLarge'] as const)(
