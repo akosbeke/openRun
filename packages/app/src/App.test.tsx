@@ -42,13 +42,22 @@ const storedSummaries = () =>
   JSON.parse(localStorage.getItem(RUN_SUMMARIES_KEY) ?? 'null') as RunSummary[] | null;
 
 const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
-vi.mock('./lib/storage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./lib/storage')>()),
-  onStorageWriteError: (listener: () => void) => {
-    writeErrorListeners.add(listener);
-    return () => void writeErrorListeners.delete(listener);
-  },
-}));
+// On: every flush fails, as the file storage's does when a write did not reach the disk
+const flushFails = vi.hoisted(() => ({ on: false }));
+vi.mock('./lib/storage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lib/storage')>();
+  return {
+    ...actual,
+    flushStorage: async (keys?: readonly string[]) => {
+      if (flushFails.on) throw new Error('Could not save the stored files');
+      await actual.flushStorage(keys);
+    },
+    onStorageWriteError: (listener: () => void) => {
+      writeErrorListeners.add(listener);
+      return () => void writeErrorListeners.delete(listener);
+    },
+  };
+});
 const watchPlugin = vi.hoisted(() => ({
   status: vi.fn(),
   requestAuthorization: vi.fn(),
@@ -202,6 +211,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   native.on = false;
+  flushFails.on = false;
   splash.over = true;
   vi.resetAllMocks();
   vi.restoreAllMocks();
@@ -2779,6 +2789,20 @@ describe('App run screen', () => {
     // The track goes only after the run list no longer names it
     expect(localStorage.getItem(trackKey('w1'))).not.toBeNull();
     expect(logFor(storedChain().plan, CRUISE)).toMatchObject({ runId: 'w1' });
+  });
+
+  it('leaves the run screen and says so when the delete does not reach the disk', async () => {
+    saveChain(writeStorage, newChainState(linkedPlan(), newId(new Date())));
+    storeRun(record(true));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete run' }));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    flushFails.on = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(await screen.findByText(UNSAVED_NOTICE)).toBeTruthy();
+    expect(error).toHaveBeenCalledWith('Could not delete the run', expect.any(Error));
   });
 
   it('leaves the run screen and says so when the unlinked plan cannot be saved', async () => {

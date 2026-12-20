@@ -241,8 +241,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     report(result);
     return result;
   };
+  // A save that throws, such as a flush that did not reach the disk, is reported unsaved
   const dispatchRuns: typeof store.dispatchRuns = async (op) => {
-    const result = await store.dispatchRuns(op);
+    let result;
+    try {
+      result = await store.dispatchRuns(op);
+    } catch (e) {
+      setUnsaved(true);
+      throw e;
+    }
     report(result);
     return result;
   };
@@ -594,7 +601,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   // Gone from the app even when it could not be saved, which the unsaved notice says
   const deleteRun = async (id: string): Promise<void> => {
-    await dispatchRuns(operation({ op: 'deleteRuns', args: { ids: [id] } }));
+    try {
+      await dispatchRuns(operation({ op: 'deleteRuns', args: { ids: [id] } }));
+    } catch (e) {
+      console.error('Could not delete the run', e);
+    }
     // The runner may have left the page while the files were deleted
     const { route: open } = parseHash(window.location.hash);
     if (open.name === 'run' && open.id === id) goBack(toHash({ name: 'activity' }, date));
