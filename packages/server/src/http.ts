@@ -1,0 +1,297 @@
+import type {
+  IncomingHttpHeaders,
+  IncomingMessage,
+  RequestListener,
+  ServerResponse,
+} from 'node:http';
+import { performance } from 'node:perf_hooks';
+import { InvalidDocumentError, InvalidOperationError } from '@openrun/training';
+import type { Html } from './html.js';
+
+export const MAX_BODY_BYTES = 8 * 1024 * 1024;
+// Page forms and the token exchange are tiny; signed-out visitors must not send megabytes
+export const MAX_FORM_BYTES = 64 * 1024;
+const LINGER_MS = 1000;
+// A fast client sends far more than 64 KiB before it reads the answer; a smaller cap loses the answer.
+const LINGER_BYTES = MAX_BODY_BYTES;
+
+const CSP = "default-src 'self'; form-action 'self'; frame-ancestors 'none'";
+
+export interface LogLine {
+  method: string;
+  path: string;
+  status: number;
+  ms: number;
+  account?: number;
+  error?: string;
+}
+
+export interface Reply {
+  status: number;
+  contentType: string;
+  body: string;
+  headers?: Record<string, string>;
+}
+
+export interface Request {
+  readonly method: string;
+  readonly path: string;
+  readonly query: URLSearchParams;
+  readonly params: Readonly<Record<string, string>>;
+  readonly headers: IncomingHttpHeaders;
+  readonly raw: IncomingMessage;
+  /** The account served, for the log line. */
+  account?: number;
+  /** Why a handled request failed, for the log line: an error's name and path, never its message. */
+  error?: string;
+  json(): Promise<unknown>;
+  form(): Promise<URLSearchParams>;
+}
+
+export type Handler = (req: Request) => Reply | Promise<Reply>;
+
+/** An answer a handler or body reader throws to stop with a JSON status. */
+export class HttpError extends Error {
+  override name = 'HttpError';
+  constructor(
+    readonly status: number,
+    readonly answer: { status: string } & Record<string, unknown>,
+    readonly headers: Record<string, string> = {},
+  ) {
+    super(answer.status);
+  }
+}
+
+export function json(status: number, value: unknown, headers?: Record<string, string>): Reply {
+  return {
+    status,
+    contentType: 'application/json; charset=utf-8',
+    body: JSON.stringify(value),
+    ...(headers && { headers }),
+  };
+}
+
+export function htmlReply(status: number, doc: Html, headers?: Record<string, string>): Reply {
+  return {
+    status,
+    contentType: 'text/html; charset=utf-8',
+    body: doc.value,
+    // Browsers send `Origin: null` on a form post from a no-referrer page; the form check needs it.
+    headers: { 'Content-Security-Policy': CSP, 'Referrer-Policy': 'same-origin', ...headers },
+  };
+}
+
+export function redirect(location: string, headers?: Record<string, string>): Reply {
+  return {
+    status: 303,
+    contentType: 'text/plain; charset=utf-8',
+    body: '',
+    headers: { ...headers, Location: location },
+  };
+}
+
+interface Route {
+  method: string;
+  segments: string[];
+  handler: Handler;
+}
+
+export class Router {
+  readonly #routes: Route[] = [];
+
+  get(pattern: string, handler: Handler): void {
+    this.#add('GET', pattern, handler);
+  }
+
+  post(pattern: string, handler: Handler): void {
+    this.#add('POST', pattern, handler);
+  }
+
+  delete(pattern: string, handler: Handler): void {
+    this.#add('DELETE', pattern, handler);
+  }
+
+  #add(method: string, pattern: string, handler: Handler): void {
+    this.#routes.push({ method, segments: pattern.split('/').slice(1), handler });
+  }
+
+  listener(log: (line: LogLine) => void): RequestListener {
+    return (raw, res) => {
+      const started = performance.now();
+      const method = raw.method ?? 'GET';
+      const target = raw.url ?? '/';
+      const queryAt = target.indexOf('?');
+      const path = queryAt === -1 ? target : target.slice(0, queryAt);
+      const req = makeRequest(raw, method, path, target.slice(path.length + 1));
+      let error: string | undefined;
+      this.#dispatch(req)
+        .catch((e: unknown) => {
+          if (e instanceof HttpError) return json(e.status, e.answer, e.headers);
+          error = errorName(e);
+          return json(500, { status: 'error' });
+        })
+        .then((reply) => {
+          let status = reply.status;
+          try {
+            send(res, reply);
+          } catch (e) {
+            error = errorName(e);
+            status = 500;
+            if (res.headersSent) res.destroy();
+            else send(res, json(500, { status: 'error' }));
+          }
+          const line: LogLine = {
+            method,
+            path,
+            status,
+            ms: Math.round(performance.now() - started),
+          };
+          if (req.account !== undefined) line.account = req.account;
+          error ??= req.error;
+          if (error !== undefined) line.error = error;
+          log(line);
+        })
+        .catch((e: unknown) => {
+          console.error(`Could not answer or log ${method} ${path}: ${errorName(e)}`);
+          res.destroy();
+        });
+    };
+  }
+
+  async #dispatch(req: Request & { params: Record<string, string> }): Promise<Reply> {
+    const segments = req.path.split('/').slice(1);
+    // Node leaves the body out of an answer to HEAD.
+    const method = req.method === 'HEAD' ? 'GET' : req.method;
+    const allowed: string[] = [];
+    for (const route of this.#routes) {
+      const params = match(route.segments, segments);
+      if (!params) continue;
+      if (route.method !== method) {
+        allowed.push(route.method);
+        continue;
+      }
+      Object.assign(req.params, params);
+      return route.handler(req);
+    }
+    if (allowed.length)
+      return json(405, { status: 'methodNotAllowed' }, { Allow: allowed.join(', ') });
+    return json(404, { status: 'notFound' });
+  }
+}
+
+/** The error's name, and where in the data it failed for a document or operation check. */
+export function errorName(e: unknown): string {
+  if (e instanceof InvalidDocumentError || e instanceof InvalidOperationError) {
+    return `${e.name} at ${e.path}`;
+  }
+  return e instanceof Error ? e.name : typeof e;
+}
+
+function match(pattern: string[], segments: string[]): Record<string, string> | undefined {
+  if (pattern.length !== segments.length) return undefined;
+  const params: Record<string, string> = {};
+  for (const [i, part] of pattern.entries()) {
+    const segment = segments[i] ?? '';
+    if (part.startsWith(':')) {
+      if (!segment) return undefined;
+      try {
+        params[part.slice(1)] = decodeURIComponent(segment);
+      } catch {
+        throw new HttpError(400, { status: 'invalid' });
+      }
+    } else if (part !== segment) return undefined;
+  }
+  return params;
+}
+
+function makeRequest(
+  raw: IncomingMessage,
+  method: string,
+  path: string,
+  query: string,
+): Request & { params: Record<string, string> } {
+  let bodyRead = false;
+  const readOnce = (type: string, max: number) => {
+    if (bodyRead) throw new Error('The request body was already read');
+    bodyRead = true;
+    return readBody(raw, type, max);
+  };
+  return {
+    method,
+    path,
+    query: new URLSearchParams(query),
+    params: {},
+    headers: raw.headers,
+    raw,
+    async json() {
+      const text = await readOnce('application/json', MAX_BODY_BYTES);
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        throw new HttpError(400, { status: 'invalid', message: 'The body is not JSON' });
+      }
+    },
+    async form() {
+      return new URLSearchParams(
+        await readOnce('application/x-www-form-urlencoded', MAX_FORM_BYTES),
+      );
+    },
+  };
+}
+
+function mediaType(headers: IncomingHttpHeaders): string {
+  return (headers['content-type'] ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+}
+
+function readBody(raw: IncomingMessage, type: string, max: number): Promise<string> {
+  if (mediaType(raw.headers) !== type) {
+    return Promise.reject(new HttpError(415, { status: 'unsupportedType' }));
+  }
+  if (Number(raw.headers['content-length'] ?? 0) > max) {
+    return Promise.reject(tooLarge(raw));
+  }
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    raw.on('data', (chunk: Buffer) => {
+      if (size > max) return;
+      size += chunk.length;
+      if (size > max) {
+        chunks.length = 0;
+        reject(tooLarge(raw));
+      } else chunks.push(chunk);
+    });
+    raw.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    raw.on('error', reject);
+  });
+}
+
+/** Answers at once and closes the connection, without reading the rest of the body. */
+function tooLarge(raw: IncomingMessage): HttpError {
+  const socket = raw.socket;
+  // Node destroys a `Connection: close` socket as soon as the answer is written; a client still
+  // sending would get a reset before reading the answer. Keep reading briefly, then destroy.
+  socket.destroySoon = () => {
+    socket.end();
+    let drained = 0;
+    const timer = setTimeout(() => socket.destroy(), LINGER_MS);
+    socket.on('data', (chunk: Buffer) => {
+      drained += chunk.length;
+      if (drained > LINGER_BYTES) socket.destroy();
+    });
+    socket.once('close', () => clearTimeout(timer));
+  };
+  return new HttpError(413, { status: 'tooLarge' }, { Connection: 'close' });
+}
+
+function send(res: ServerResponse, reply: Reply): void {
+  res.writeHead(reply.status, {
+    'Content-Type': reply.contentType,
+    'Content-Length': Buffer.byteLength(reply.body),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+    ...reply.headers,
+  });
+  res.end(reply.body);
+}

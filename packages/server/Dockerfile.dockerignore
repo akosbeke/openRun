@@ -1,0 +1,10 @@
+# Paths from the repository root, the build context
+**/node_modules
+**/dist
+**/data
+**/.DS_Store
+.git
+reference
+**/.env*
+.claude
+docs

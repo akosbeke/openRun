@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "declaration": true,
+    "types": ["node"],
+    "paths": {}
+  },
+  "exclude": ["**/*.test.ts", "**/*.test-helpers.ts", "src/test-helpers.ts"]
+}

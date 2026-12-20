@@ -21,3 +21,6 @@ playwright-report/
 
 # iOS build output (UI tests)
 packages/app/ios/build/
+
+# Self-hosted server data (Docker Compose)
+packages/server/data/
