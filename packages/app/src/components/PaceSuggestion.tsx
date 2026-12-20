@@ -1,12 +1,7 @@
 import type { FC } from 'react';
-import {
-  InvalidRequestError,
-  dismissPaceSuggestion,
-  paceCheck,
-  recalibrate,
-} from '@openrun/engine';
+import { InvalidRequestError, paceCheck, recalibrate } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import type { Propose } from '../lib/planStore';
+import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -18,8 +13,8 @@ function suggested(plan: Plan, today: IsoDate, pendingIds: readonly string[]) {
   const suggestion = paceCheck(plan, today)?.suggestion;
   if (!suggestion) return undefined;
   try {
-    const proposal = recalibrate(plan, suggestion.result, today, pendingIds);
-    return { suggestion, proposal };
+    recalibrate(plan, suggestion.result, today, pendingIds);
+    return suggestion;
   } catch (e) {
     if (e instanceof InvalidRequestError) return undefined;
     throw e;
@@ -32,17 +27,20 @@ export const PaceSuggestion: FC<{
   pendingIds: readonly string[];
   date: IsoDate;
   propose: Propose;
-  update: (plan: Plan) => void;
-}> = ({ plan, today, pendingIds, date, propose, update }) => {
-  const found = suggested(plan, today, pendingIds);
-  if (!found) return null;
-  const { suggestion, proposal } = found;
+  onDismiss: (args: DismissArgs) => void;
+}> = ({ plan, today, pendingIds, date, propose, onDismiss }) => {
+  const suggestion = suggested(plan, today, pendingIds);
+  if (!suggestion) return null;
   const feel = suggestion.direction === 'up' ? 'easier' : 'harder';
   const text = `Your last sessions look ${feel} than planned. Update paces to VDOT ${suggestion.toVdot.toFixed(1)}?`;
   return (
     <Notice label="Pace suggestion" text={text}>
-      <Button onClick={() => propose(proposal, LABEL)}>Review</Button>
-      <Button kind="quiet" onClick={() => update(dismissPaceSuggestion(plan, today))}>
+      <Button
+        onClick={() => propose({ op: 'recalibrate', args: { result: suggestion.result } }, LABEL)}
+      >
+        Review
+      </Button>
+      <Button kind="quiet" onClick={() => onDismiss({ kind: 'pace' })}>
         Not now
       </Button>
       <Button kind="quiet" href={toHash({ name: 'insights' }, date)}>

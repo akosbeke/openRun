@@ -8,6 +8,7 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { FIXTURES } from '../lib/planSource';
 import { fixturePlans } from '../test/plans';
 import { MissedSuggestion } from './MissedSuggestion';
@@ -33,8 +34,8 @@ const doneUntil = (plan: Plan, last: IsoDate): Plan =>
 const missedThree = doneUntil(benchmark, '2026-12-07');
 
 const show = (plan: Plan, today: IsoDate = MON, pendingIds: readonly string[] = []) => {
-  const propose = vi.fn();
-  const update = vi.fn();
+  const { propose, proposed } = proposing(plan, today, pendingIds);
+  const onDismiss = vi.fn();
   const goTo = vi.fn();
   const view = render(
     <MissedSuggestion
@@ -42,11 +43,11 @@ const show = (plan: Plan, today: IsoDate = MON, pendingIds: readonly string[] = 
       today={today}
       pendingIds={pendingIds}
       propose={propose}
-      update={update}
+      onDismiss={onDismiss}
       goTo={goTo}
     />,
   );
-  return { propose, update, goTo, ...view };
+  return { propose: proposed, onDismiss, goTo, ...view };
 };
 
 describe('MissedSuggestion', () => {
@@ -98,10 +99,9 @@ describe('MissedSuggestion', () => {
   });
 
   it('Not now saves the dismissal', () => {
-    const { update } = show(missedThree);
+    const { onDismiss } = show(missedThree);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(update).toHaveBeenCalledWith(dismissMissedSuggestion(missedThree, MON));
-    const [dismissed] = update.mock.calls[0] as [Plan];
-    expect(missedSuggestion(dismissed, MON)).toBeUndefined();
+    expect(onDismiss).toHaveBeenCalledWith({ kind: 'missed' });
+    expect(missedSuggestion(dismissMissedSuggestion(missedThree, MON), MON)).toBeUndefined();
   });
 });

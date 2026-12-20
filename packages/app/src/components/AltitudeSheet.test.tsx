@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, atAltitude } from '@openrun/engine';
-import type { Plan, Proposal } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
+import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { AltitudeSheet } from './AltitudeSheet';
 
@@ -16,10 +17,10 @@ const TODAY = '2026-12-11';
 const { benchmark } = fixturePlans;
 
 const show = (plan: Plan = benchmark, render_: (ui: ReactElement) => unknown = render) => {
-  const propose = vi.fn<(proposal: Proposal, label: string) => void>();
+  const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
   render_(<AltitudeSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const type = (label: string | RegExp, value: string) =>

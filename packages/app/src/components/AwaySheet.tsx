@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { goAway } from '@openrun/engine';
+
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
 import { formatDate, formatDateRange } from '../lib/format';
 import type { Propose } from '../lib/planStore';
@@ -21,11 +21,10 @@ const RUNNING: { value: Trip['running']; label: string }[] = [
 export const AwaySheet: FC<{
   plan: Plan;
   today: IsoDate;
-  pendingIds: readonly string[];
   initial?: Trip;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, pendingIds, initial, propose, onClose }) => {
+}> = ({ plan, today, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
@@ -36,9 +35,8 @@ export const AwaySheet: FC<{
   const submit = () => {
     const trip: Trip = { start, end, running };
     try {
-      const proposal = goAway(plan, trip, today, pendingIds);
       propose(
-        proposal,
+        { op: 'goAway', args: { trip } },
         `Going away ${formatDateRange(start, end)}${running === 'easy' ? ' · easy runs' : ''}`,
       );
       onClose();

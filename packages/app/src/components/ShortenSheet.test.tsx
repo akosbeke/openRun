@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, shortenSession } from '@openrun/engine';
-import type { Plan, Proposal } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, milesPlan } from '../test/plans';
@@ -26,18 +27,18 @@ const KM_RUN = '2026-12-15-run-1';
 const show = (plan: Plan, id: string, render_: (ui: ReactElement) => unknown = render) => {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new Error(`expected a run ${id}`);
-  const propose = vi.fn<(proposal: Proposal, label: string) => void>();
+  const sheet = proposing(plan, TODAY);
   const onClose = vi.fn();
   render_(
     <ShortenSheet
       plan={plan}
       session={session}
       today={TODAY}
-      propose={propose}
+      propose={sheet.propose}
       onClose={onClose}
     />,
   );
-  return { session, propose, onClose };
+  return { session, propose: sheet.proposed, onClose };
 };
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;

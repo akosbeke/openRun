@@ -41,7 +41,11 @@ import type { ChainState } from './plan.js';
 import { applyDeletions, importRuns, runAt } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
 
-export type Outcome = { readonly kind: 'none' } | ImportOutcome;
+export type Outcome =
+  | { readonly kind: 'none' }
+  // Data the log could not use, for the phone's log
+  | { readonly kind: 'log'; readonly warnings: readonly string[] }
+  | ImportOutcome;
 
 const NONE: Outcome = { kind: 'none' };
 
@@ -62,22 +66,26 @@ function dismissed(plan: Plan, op: Dismissal): Plan {
 }
 
 // Treadmill speeds typed for a recorded run also go into that run's snapshot; speeds the snapshot
-// cannot take leave the run as it is
+// cannot take leave the run as it is, with a warning
 function withTypedSpeeds(
   runs: readonly RunSummary[],
   log: SessionLog | undefined,
-): readonly RunSummary[] {
-  if (log?.where !== 'treadmill' || log.repKph === undefined) return runs;
+): { runs: readonly RunSummary[]; warnings: string[] } {
+  const kept = { runs, warnings: [] };
+  if (log?.where !== 'treadmill' || log.repKph === undefined) return kept;
   const record = runs.find((r) => r.id === log.runId);
-  if (record?.planned === undefined) return runs;
+  if (record?.planned === undefined) return kept;
   let withSpeeds: RunSummary;
   try {
     withSpeeds = checkRunSummary(withRepKph(record, log.repKph, 'treadmill', log.repUnit));
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
-    return runs;
+    return {
+      runs,
+      warnings: [`Keeping the run ${record.id} without the typed speeds: ${e.message}`],
+    };
   }
-  return runs.map((r) => (r === record ? withSpeeds : r));
+  return { runs: runs.map((r) => (r === record ? withSpeeds : r)), warnings: [] };
 }
 
 const planCause = (chain: ChainState): FitnessCause => ({
@@ -192,10 +200,22 @@ function imported(
   return { doc: { ...base, runs: withRuns(doc.runs, outcome.records) }, outcome };
 }
 
+function logged(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'logSession' }>,
+): { doc: TrainingDocument; outcome: Outcome } {
+  const chain = chainOf(doc);
+  const plan = logSession(chain.current.plan, op.args.entry, op.today);
+  const after = withCurrent(chain, updatePlan(chain.current, plan), unitOf(doc));
+  const { runs, warnings } = withTypedSpeeds(doc.runs, logFor(plan, op.args.entry.sessionId));
+  return { doc: { ...written(doc, after, op.today), runs }, outcome: { kind: 'log', warnings } };
+}
+
 type ChainOperation = Exclude<
   Operation,
   {
     op:
+      | 'logSession'
       | 'startPlan'
       | 'setUnit'
       | 'setHr'
@@ -224,11 +244,6 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
     }
     case 'dismissSuggestion':
       return written(doc, rewritten(dismissed(chain.current.plan, op)), op.today);
-    case 'logSession': {
-      const plan = logSession(chain.current.plan, op.args.entry, op.today);
-      const runs = withTypedSpeeds(doc.runs, logFor(plan, op.args.entry.sessionId));
-      return { ...written(doc, rewritten(plan), op.today), runs };
-    }
     case 'lineUp':
       return written(doc, lineUp(chain, op.args.request, op.today, unit), op.today);
     case 'removeLined':
@@ -296,6 +311,8 @@ export function applyOperation(
     }
     case 'importRuns':
       return imported(doc, op);
+    case 'logSession':
+      return logged(doc, op);
     default:
       return { doc: changed(doc, op), outcome: NONE };
   }

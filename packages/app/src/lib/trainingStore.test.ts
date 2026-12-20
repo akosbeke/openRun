@@ -215,6 +215,14 @@ describe('createTrainingStore', () => {
     expect(storage.writes).toEqual([UNIT_KEY]);
   });
 
+  it('reports a fitness log it could not write only as logUnsaved', () => {
+    const { storage, store } = setUp();
+    storage.failing.add(FITNESS_KEY);
+    const result = store.dispatch(startPlan);
+    expect(result).toMatchObject({ saved: true, archiveFailed: false, logUnsaved: true });
+    expect(storage.writes).toEqual([PLAN_KEY, UNIT_KEY]);
+  });
+
   it('never writes a log that is not writable, and reports it unsaved', () => {
     const { storage, store } = setUp(emptyDocument, false);
     const result = store.dispatch(startPlan);

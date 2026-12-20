@@ -7,6 +7,7 @@ import type {
   Plan,
   RaceResult,
   RunSummary,
+  SessionLog,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
 import { ActivitySheet } from '../components/ActivitySheet';
@@ -28,7 +29,7 @@ import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
-import type { Propose } from '../lib/planStore';
+import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
@@ -89,8 +90,8 @@ export const Today: FC<{
   indoor: readonly string[];
   goalResult?: RaceResult | undefined;
   propose: Propose;
-  update: (plan: Plan) => void;
-  saveLog: (plan: Plan, sessionId: string) => void;
+  onDismiss: (args: DismissArgs) => void;
+  onLog: (entry: SessionLog) => void;
   watch: WatchState;
   onTurnOn: () => void;
   importSettled: boolean;
@@ -113,8 +114,8 @@ export const Today: FC<{
   indoor,
   goalResult,
   propose,
-  update,
-  saveLog,
+  onDismiss,
+  onLog,
   watch,
   onTurnOn,
   importSettled,
@@ -172,15 +173,9 @@ export const Today: FC<{
         pendingIds={pendingIds}
         date={date}
         propose={propose}
-        update={update}
+        onDismiss={onDismiss}
       />
-      <SkipSuggestion
-        plan={plan}
-        today={today}
-        pendingIds={pendingIds}
-        propose={propose}
-        update={update}
-      />
+      <SkipSuggestion plan={plan} today={today} propose={propose} onDismiss={onDismiss} />
       {importSettled && (
         <>
           <ActivitySuggestion
@@ -190,14 +185,14 @@ export const Today: FC<{
             today={today}
             pendingIds={pendingIds}
             propose={propose}
-            update={update}
+            onDismiss={onDismiss}
           />
           <MissedSuggestion
             plan={plan}
             today={today}
             pendingIds={pendingIds}
             propose={propose}
-            update={update}
+            onDismiss={onDismiss}
             goTo={goTo}
           />
         </>
@@ -233,7 +228,7 @@ export const Today: FC<{
             pendingTreadmill={pendingTreadmill}
             indoor={indoor}
             runIds={runs.map((r) => r.id)}
-            saveLog={saveLog}
+            onLog={onLog}
             watch={watch}
             onTurnOn={onTurnOn}
           />
@@ -241,11 +236,9 @@ export const Today: FC<{
       )}
       {adding && (
         <ActivitySheet
-          plan={plan}
           today={today}
           date={date}
           until={chainEnd(plan, next)}
-          pendingIds={pendingIds}
           propose={propose}
           onClose={() => setAdding(false)}
         />

@@ -3,6 +3,7 @@ import type { NativeHistoryRun } from '@openrun/capacitor-watch';
 import type { RunRecord } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { RUN_SUMMARIES_KEY } from '../runStore';
+import type { TrainingStore } from '../trainingStore';
 import { BACKFILL_KEY, BACKFILL_PAGE } from './backfill';
 import type { BackfillState } from './backfill';
 import { useBackfill } from './useBackfill';
@@ -35,6 +36,12 @@ const page1 = [historyRun('b', '2026-12-10T02:00:00.000Z')];
 const page2 = [historyRun('a', '2026-12-09T02:00:00.000Z')];
 
 let saveRuns: ReturnType<typeof vi.fn<(records: readonly RunRecord[]) => Promise<boolean>>>;
+// The store as the hook sees it: the records of each recordRuns operation go to saveRuns
+const dispatchRuns: TrainingStore['dispatchRuns'] = async (op) => {
+  if (op.op !== 'recordRuns') throw new Error(`unexpected ${op.op}`);
+  const saved = await saveRuns(op.args.records);
+  return { outcome: { kind: 'none' }, saved, archiveFailed: false, logUnsaved: false };
+};
 const stored = (): BackfillState | null => {
   const raw = localStorage.getItem(BACKFILL_KEY);
   return raw === null ? null : (JSON.parse(raw) as BackfillState);
@@ -61,7 +68,7 @@ afterEach(() => {
 
 describe('useBackfill', () => {
   it('reads every page until an empty one', async () => {
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(saveRuns.mock.calls.map(([r]) => r.map((x) => x.id))).toEqual([['b'], ['a']]);
     expect(result.current.progress).toEqual({ read: 2, total: 2, at: page2[0]?.end });
@@ -79,7 +86,7 @@ describe('useBackfill', () => {
       order.push(`flush ${keys.join()}`);
       return Promise.resolve();
     });
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(order.slice(0, 3)).toEqual([
       'saveRuns',
@@ -95,14 +102,14 @@ describe('useBackfill', () => {
       .mockResolvedValueOnce({ runs: page1 })
       .mockReturnValueOnce(new Promise((r) => (release = r)))
       .mockResolvedValue({ runs: [] });
-    const first = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const first = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledTimes(2));
     first.unmount();
     release({ runs: page2 });
 
     plugin.historyRuns.mockClear();
     plugin.historyCount.mockClear();
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(plugin.historyCount).not.toHaveBeenCalled();
     expect(plugin.historyRuns.mock.calls[0]?.[0]).toEqual({
@@ -115,7 +122,7 @@ describe('useBackfill', () => {
   it('saves records before the cursor', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     saveRuns.mockResolvedValue(false);
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(stored()).toBeNull();
     expect(result.current.done).toBe(false);
@@ -124,7 +131,7 @@ describe('useBackfill', () => {
   it('tries again on the next visibility change and clears the failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     saveRuns.mockResolvedValueOnce(false);
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.failed).toBe(true));
     plugin.historyRuns.mockReset();
     plugin.historyRuns.mockResolvedValueOnce({ runs: page1 }).mockResolvedValue({ runs: [] });
@@ -139,7 +146,7 @@ describe('useBackfill', () => {
       .mockResolvedValueOnce({ runs: page1 })
       .mockRejectedValueOnce({ code: 'locked' })
       .mockResolvedValue({ runs: [] });
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(plugin.historyRuns).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.progress?.read).toBe(1));
     expect(result.current.failed).toBe(false);
@@ -152,13 +159,17 @@ describe('useBackfill', () => {
   });
 
   it('does not save runs already stored', async () => {
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: ['b'], saveRuns }));
+    const { result } = renderHook(() =>
+      useBackfill({ active: true, storedIds: ['b'], dispatchRuns }),
+    );
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(saveRuns.mock.calls.map(([r]) => r.map((x) => x.id))).toEqual([['a']]);
   });
 
   it('does nothing when not active', async () => {
-    const { result } = renderHook(() => useBackfill({ active: false, storedIds: [], saveRuns }));
+    const { result } = renderHook(() =>
+      useBackfill({ active: false, storedIds: [], dispatchRuns }),
+    );
     await visible();
     await act(() => Promise.resolve());
     expect(plugin.historyCount).not.toHaveBeenCalled();
@@ -168,7 +179,7 @@ describe('useBackfill', () => {
 
   it('counts again on resume when Health had no runs', async () => {
     plugin.historyCount.mockResolvedValue({ total: 0, before: WINDOW });
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(result.current.progress).toEqual({ read: 0, total: 0 });
     // Not stored, so a launch counts again too
@@ -190,7 +201,7 @@ describe('useBackfill', () => {
   });
 
   it('stops after done', async () => {
-    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    const { result } = renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await waitFor(() => expect(result.current.done).toBe(true));
     plugin.historyRuns.mockClear();
     plugin.historyCount.mockClear();
@@ -200,7 +211,7 @@ describe('useBackfill', () => {
     expect(plugin.historyCount).not.toHaveBeenCalled();
 
     // A launch after the backfill finished reads nothing either
-    renderHook(() => useBackfill({ active: true, storedIds: [], saveRuns }));
+    renderHook(() => useBackfill({ active: true, storedIds: [], dispatchRuns }));
     await act(() => Promise.resolve());
     expect(plugin.historyRuns).not.toHaveBeenCalled();
   });

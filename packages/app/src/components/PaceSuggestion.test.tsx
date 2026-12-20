@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { paceCheck, recalibrate } from '@openrun/engine';
+import { dismissPaceSuggestion, paceCheck, recalibrate } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { toHash } from '../lib/route';
 import { fixturePlans, withTreadmillLogs } from '../test/plans';
 import { PaceSuggestion } from './PaceSuggestion';
@@ -9,8 +10,8 @@ import { PaceSuggestion } from './PaceSuggestion';
 const benchmark = fixturePlans.benchmark;
 
 const show = (plan: Plan, today: string) => {
-  const propose = vi.fn();
-  const update = vi.fn();
+  const { propose, proposed } = proposing(plan, today);
+  const onDismiss = vi.fn();
   const view = render(
     <PaceSuggestion
       plan={plan}
@@ -18,10 +19,10 @@ const show = (plan: Plan, today: string) => {
       pendingIds={[]}
       date={today}
       propose={propose}
-      update={update}
+      onDismiss={onDismiss}
     />,
   );
-  return { propose, update, ...view };
+  return { propose: proposed, onDismiss, ...view };
 };
 
 const suggestionOf = (plan: Plan, today: string) => {
@@ -66,10 +67,11 @@ describe('PaceSuggestion', () => {
 
   it('Not now hides the card and saves the dismissal', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
-    const { update, rerender } = show(plan, today);
+    const { onDismiss, rerender } = show(plan, today);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(update).toHaveBeenCalledTimes(1);
-    const saved = update.mock.calls[0]?.[0] as Plan;
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith({ kind: 'pace' });
+    const saved = dismissPaceSuggestion(plan, today);
     expect(saved.paceDismissed).toBeDefined();
     rerender(
       <PaceSuggestion
@@ -78,7 +80,7 @@ describe('PaceSuggestion', () => {
         pendingIds={[]}
         date={today}
         propose={vi.fn()}
-        update={update}
+        onDismiss={onDismiss}
       />,
     );
     expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();

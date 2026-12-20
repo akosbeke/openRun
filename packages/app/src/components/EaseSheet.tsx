@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { easeOff } from '@openrun/engine';
-import type { EaseWindow, IsoDate, Plan } from '@openrun/engine';
+import type { EaseWindow, IsoDate } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -10,21 +9,21 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 export const EaseSheet: FC<{
-  plan: Plan;
   today: IsoDate;
-  pendingIds: readonly string[];
   initial?: EaseWindow;
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, pendingIds, initial, propose, onClose }) => {
+}> = ({ today, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? today);
   const [days, setDays] = useState(initial?.days ?? 5);
   const [error, setError] = useState<string>();
 
   const submit = () => {
     try {
-      const proposal = easeOff(plan, { start, days }, today, pendingIds);
-      propose(proposal, `Not feeling 100% · ${days} days from ${formatDate(start, 'short')}`);
+      propose(
+        { op: 'easeOff', args: { window: { start, days } } },
+        `Not feeling 100% · ${days} days from ${formatDate(start, 'short')}`,
+      );
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e));

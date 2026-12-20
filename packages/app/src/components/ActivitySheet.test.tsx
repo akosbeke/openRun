@@ -3,6 +3,7 @@ import { addActivity } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
+import { proposing } from '../test/propose';
 import { fixturePlans, withActivity } from '../test/plans';
 import { ActivitySheet } from './ActivitySheet';
 
@@ -15,20 +16,18 @@ const show = (
   date?: IsoDate,
   { pendingIds = [], until = '2027-01-24' }: { pendingIds?: string[]; until?: IsoDate } = {},
 ) => {
-  const propose = vi.fn();
+  const { propose, proposed } = proposing(plan, TODAY, pendingIds);
   const onClose = vi.fn();
   render(
     <ActivitySheet
-      plan={plan}
       today={TODAY}
       {...(date !== undefined && { date })}
       until={until}
-      pendingIds={pendingIds}
       propose={propose}
       onClose={onClose}
     />,
   );
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const type = (label: string, value: string) =>

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logFor, logSession, summarize } from '@openrun/engine';
+import { generatePlan, logSession, summarize } from '@openrun/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -55,8 +55,8 @@ const view = (date: IsoDate, over: Partial<Props> = {}) => (
     pendingTreadmill={[]}
     indoor={[]}
     propose={vi.fn()}
-    update={vi.fn()}
-    saveLog={vi.fn()}
+    onDismiss={vi.fn()}
+    onLog={vi.fn()}
     watch={{ kind: 'idle' }}
     onTurnOn={vi.fn()}
     importSettled
@@ -66,9 +66,14 @@ const view = (date: IsoDate, over: Partial<Props> = {}) => (
 
 const show = (date: IsoDate, over: Partial<Props> = {}) => {
   const go = vi.fn();
-  const saveLog = vi.fn();
-  render(view(date, { go, saveLog, ...over }));
-  return { go, saveLog };
+  const onLog = vi.fn<(entry: SessionLog) => void>();
+  render(view(date, { go, onLog, ...over }));
+  const logged = () => {
+    const [entry] = onLog.mock.calls[0] ?? [];
+    if (!entry) throw new Error('expected a log');
+    return entry;
+  };
+  return { go, onLog, logged };
 };
 
 const dayPanel = () => screen.getByRole('heading', { level: 2 });
@@ -209,13 +214,11 @@ describe('Today rows under the panel', () => {
     ['today', RUN_DAY],
     ['missed', '2026-11-27'],
   ])('logs a run %s through the log sheet', (_state, today) => {
-    const { saveLog } = show(RUN_DAY, { today });
+    const { logged } = show(RUN_DAY, { today });
     fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     expect(pressed('Where you ran', 'Outdoors')).toBe('true');
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [plan, id] = saveLog.mock.calls[0] as [Plan, string];
-    expect(id).toBe(cruise.id);
-    expect(logFor(plan, cruise.id)?.status).toBe('done');
+    expect(logged()).toMatchObject({ sessionId: cruise.id, status: 'done' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -238,7 +241,7 @@ describe('Today rows under the panel', () => {
   });
 
   it('asks for the speeds of a recorded treadmill run and links the run on Save', () => {
-    const { saveLog } = show(RUN_DAY, {
+    const { logged } = show(RUN_DAY, {
       today: '2026-11-27',
       runs: [{ ...summarize(record), id: 'w1' }],
       pendingTreadmill: [
@@ -257,23 +260,26 @@ describe('Today rows under the panel', () => {
     expect(pressed('Where you ran', 'Treadmill')).toBe('true');
     expect(pressed('Effort', '8')).toBe('true');
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [plan] = saveLog.mock.calls[0] as [Plan];
-    expect(logFor(plan, cruise.id)).toMatchObject({ runId: 'w1', effort: 8, where: 'treadmill' });
+    expect(logged()).toMatchObject({
+      sessionId: cruise.id,
+      runId: 'w1',
+      effort: 8,
+      where: 'treadmill',
+    });
   });
 
   it('logs the main run of a day with two, and leaves the other', () => {
     const { plan, second } = withTwoRuns();
-    const { saveLog } = show(RUN_DAY, { plan });
+    const { onLog, logged } = show(RUN_DAY, { plan });
     fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [saved, id] = saveLog.mock.calls[0] as [Plan, string];
-    expect(id).toBe(cruise.id);
-    expect(logFor(saved, cruise.id)?.status).toBe('done');
-    expect(logFor(saved, second.id)).toBeUndefined();
+    expect(onLog).toHaveBeenCalledOnce();
+    expect(logged()).toMatchObject({ sessionId: cruise.id, status: 'done' });
+    expect(logged().sessionId).not.toBe(second.id);
   });
 
   it('logs a waiting treadmill run without a link when its record is not stored', () => {
-    const { saveLog } = show(RUN_DAY, {
+    const { logged } = show(RUN_DAY, {
       runs: [{ ...summarize(record), id: 'other' }],
       pendingTreadmill: [
         {
@@ -288,13 +294,12 @@ describe('Today rows under the panel', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [saved] = saveLog.mock.calls[0] as [Plan];
-    expect(logFor(saved, cruise.id)).toMatchObject({ status: 'done', where: 'treadmill' });
-    expect(logFor(saved, cruise.id)).not.toHaveProperty('runId');
+    expect(logged()).toMatchObject({ sessionId: cruise.id, status: 'done', where: 'treadmill' });
+    expect(logged()).not.toHaveProperty('runId');
   });
 
   it('asks how a done run felt while its log has no effort, and keeps the linked run', () => {
-    const { saveLog } = show(RUN_DAY, { plan: logged({ where: 'outdoors', runId: 'w1' }) });
+    const shown = show(RUN_DAY, { plan: logged({ where: 'outdoors', runId: 'w1' }) });
     fireEvent.click(screen.getByRole('button', { name: 'How did it feel?' }));
     fireEvent.click(
       within(within(sheet()).getByRole('group', { name: 'Effort' })).getByRole('button', {
@@ -302,11 +307,10 @@ describe('Today rows under the panel', () => {
       }),
     );
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [plan] = saveLog.mock.calls[0] as [Plan];
-    expect(logFor(plan, cruise.id)).toMatchObject({ effort: 4, runId: 'w1' });
+    expect(shown.logged()).toMatchObject({ sessionId: cruise.id, effort: 4, runId: 'w1' });
   });
 
-  it('saves a log into the whole plan when a follower cuts the shown one short', () => {
+  it('logs a run of a plan a follower cuts short', () => {
     const base = fixturePlans.baseOpenEnded;
     const req = benchmark.request;
     if (req.kind !== 'race') throw new Error('benchmark is a race request');
@@ -317,11 +321,10 @@ describe('Today rows under the panel', () => {
     });
     const run = base.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
     if (!run) throw new Error('expected a run');
-    const { saveLog } = show(run.date, { plan: base, next });
+    const { logged } = show(run.date, { plan: base, next });
     fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
-    const [plan] = saveLog.mock.calls[0] as [Plan];
-    expect(plan.weeks).toEqual(base.weeks);
+    expect(logged()).toMatchObject({ sessionId: run.id, date: run.date, status: 'done' });
   });
 
   it('closes the log sheet when the day changes', () => {

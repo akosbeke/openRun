@@ -12,6 +12,7 @@ import {
 import type {
   IsoDate,
   Plan,
+  Proposal,
   RunRecord,
   RunSession,
   RunSummary,
@@ -26,9 +27,11 @@ import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
+import type { Propose } from '../lib/planStore';
 import { purposeText, sessionSize, strengthItemText } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
+import { proposing } from '../test/propose';
 import {
   customRacePlan,
   fixturePlans,
@@ -53,7 +56,7 @@ const props = {
   today: TODAY,
   propose: vi.fn(),
   go: vi.fn(),
-  update: vi.fn(),
+  onLog: vi.fn(),
   indoor: [],
   setTreadmill: vi.fn(),
   pendingTreadmill: [],
@@ -456,15 +459,14 @@ describe('Workout logging', () => {
     expect(pressed('Effort', '8')).toBe('true');
   });
 
-  it('saves the log through update', () => {
-    const update = vi.fn();
-    render(<Workout plan={benchmark} date="2026-12-01" id={CRUISE} {...props} update={update} />);
+  it('saves the log through onLog', () => {
+    const onLog = vi.fn<(entry: SessionLog) => void>();
+    render(<Workout plan={benchmark} date="2026-12-01" id={CRUISE} {...props} onLog={onLog} />);
     fireEvent.click(screen.getByRole('button', { name: 'Log run' }));
     const dialog = screen.getByRole('dialog', { name: 'Log run' });
     fireEvent.click(within(dialog).getByRole('button', { name: '6' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const [plan] = update.mock.calls[0] as [Plan];
-    expect(logFor(plan, CRUISE)?.effort).toBe(6);
+    expect(onLog.mock.calls[0]?.[0]).toMatchObject({ sessionId: CRUISE, effort: 6 });
     expect(screen.queryByRole('dialog', { name: 'Log run' })).toBeNull();
   });
 
@@ -523,14 +525,14 @@ describe('Workout logging', () => {
   });
 
   it('logs a pending treadmill run with the watch run’s id', () => {
-    const update = vi.fn();
+    const onLog = vi.fn<(entry: SessionLog) => void>();
     render(
       <Workout
         plan={benchmark}
         date="2026-12-01"
         id={CRUISE}
         {...props}
-        update={update}
+        onLog={onLog}
         pendingTreadmill={[
           {
             planId: 'p1',
@@ -546,19 +548,18 @@ describe('Workout logging', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const [plan] = update.mock.calls[0] as [Plan];
-    expect(logFor(plan, CRUISE)?.runId).toBe('w1');
+    expect(onLog.mock.calls[0]?.[0]).toMatchObject({ sessionId: CRUISE, runId: 'w1' });
   });
 
   it('logs a pending treadmill run without a run id when its record was not kept', () => {
-    const update = vi.fn();
+    const onLog = vi.fn<(entry: SessionLog) => void>();
     render(
       <Workout
         plan={benchmark}
         date="2026-12-01"
         id={CRUISE}
         {...props}
-        update={update}
+        onLog={onLog}
         pendingTreadmill={[
           {
             planId: 'p1',
@@ -574,8 +575,8 @@ describe('Workout logging', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const [plan] = update.mock.calls[0] as [Plan];
-    expect(logFor(plan, CRUISE)).not.toHaveProperty('runId');
+    expect(onLog.mock.calls[0]?.[0]).toMatchObject({ sessionId: CRUISE });
+    expect(onLog.mock.calls[0]?.[0]).not.toHaveProperty('runId');
   });
 
   it('a logged run offers no Move', () => {
@@ -645,7 +646,7 @@ describe('Workout for a tune-up', () => {
   });
 
   it('records a tune-up result as a tune-up', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(tuned(5000), '2026-12-19');
     render(
       <Workout
         plan={tuned(5000)}
@@ -659,7 +660,7 @@ describe('Workout for a tune-up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '23:40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
-    const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
+    const [proposal] = proposed.mock.calls[0] as [Proposal, string];
     const req = proposal.proposed.request;
     expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('tuneUp');
   });
@@ -781,7 +782,7 @@ describe('Workout for a time trial', () => {
     .flatMap((w) => w.sessions)
     .find((s): s is RunSession => s.kind === 'run' && s.templateId === 'time-trial-5k');
   if (!trial) throw new Error('expected a time trial');
-  const showTrial = (today: IsoDate, propose = vi.fn()) =>
+  const showTrial = (today: IsoDate, propose: Propose = vi.fn()) =>
     render(
       <Workout
         plan={plan}
@@ -814,12 +815,12 @@ describe('Workout for a time trial', () => {
   });
 
   it('records the result as a time trial', () => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(plan, trial.date);
     showTrial(trial.date, propose);
     fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '23:40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
-    const [proposal] = propose.mock.calls[0] as [{ proposed: Plan }];
+    const [proposal] = proposed.mock.calls[0] as [Proposal, string];
     const req = proposal.proposed.request;
     expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('timeTrial');
   });
@@ -1196,7 +1197,7 @@ describe('Workout for a planned activity', () => {
   const hike = sessionsOn(plan, DAY).find((s) => s.kind === 'activity');
   if (!hike) throw new Error('expected a planned hike');
   const page = (over: Partial<ComponentProps<typeof Workout>> = {}) => {
-    const propose = vi.fn();
+    const { propose, proposed } = proposing(plan, over.today ?? TODAY);
     const go = vi.fn();
     render(
       <Workout
@@ -1209,7 +1210,7 @@ describe('Workout for a planned activity', () => {
         {...over}
       />,
     );
-    return { propose, go };
+    return { propose: proposed, go };
   };
   const remove = () => screen.queryByRole('button', { name: /^Remove hike/ });
 

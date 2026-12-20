@@ -28,7 +28,7 @@ import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
-import { importPass } from './runImport';
+import { importPass } from '../../test/importPass';
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -720,6 +720,13 @@ describe('importPass', () => {
     });
     await t.pass();
     expect(t.plugin.efforts).toHaveBeenLastCalledWith({ workoutIds: ['w1', 'w2'] });
+  });
+
+  it('reads no efforts for runs started in the Workout app', async () => {
+    const t = setup();
+    t.findsUnplanned('w1', endOn(first.date));
+    await t.pass();
+    expect(t.plugin.efforts).not.toHaveBeenCalled();
   });
 
   it('a run with an invalid end is acked and reported as not logged', async () => {

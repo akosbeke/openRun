@@ -6,7 +6,6 @@ import {
   ALTITUDE_MIN_M,
   ALTITUDE_PACE_CUTOFF_M,
   FEET_PER_METRE,
-  atAltitude,
   daysBetween,
 } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
@@ -56,15 +55,14 @@ export const AltitudeSheet: FC<{
 
   const submit = () => {
     try {
-      const proposal = atAltitude(
-        plan,
-        {
-          window: { start, days: daysBetween(start, end) + 1 },
-          metres: feet ? toM(elevation) : elevation,
-        },
-        today,
+      const stay = {
+        window: { start, days: daysBetween(start, end) + 1 },
+        metres: feet ? toM(elevation) : elevation,
+      };
+      propose(
+        { op: 'atAltitude', args: { stay } },
+        `At ${grouped(elevation)} ${symbol} ${formatDateRange(start, end)}`,
       );
-      propose(proposal, `At ${grouped(elevation)} ${symbol} ${formatDateRange(start, end)}`);
       onClose();
     } catch (e) {
       setError(

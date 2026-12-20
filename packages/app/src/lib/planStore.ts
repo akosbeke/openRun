@@ -10,9 +10,15 @@ import {
   withConditions,
   validateRequest,
 } from '@openrun/engine';
-import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
+import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import { MAX_HISTORY, newChainState } from '@openrun/training';
-import type { ChainState, HistoryEntry, PlanState } from '@openrun/training';
+import type {
+  ChainState,
+  HistoryEntry,
+  OperationBody,
+  PlanChangeBody,
+  PlanState,
+} from '@openrun/training';
 import { generateFromJson } from './planSource';
 import { invalidMessage } from './setup/errors';
 
@@ -20,12 +26,15 @@ export const PLAN_KEY = 'openrun.plan';
 export const LEGACY_KEY = 'openrun.request';
 export const REJECTED_KEY = 'openrun.plan.rejected';
 
-// Opens the change preview; afterApply runs once the change is saved
+// Opens the change preview, or throws the engine's refusal; afterApply runs once the change is
+// applied
 export type Propose = (
-  proposal: Proposal,
+  body: PlanChangeBody,
   label: string,
   afterApply?: (plan: Plan) => void,
 ) => void;
+
+export type DismissArgs = Extract<OperationBody, { op: 'dismissSuggestion' }>['args'];
 
 // setItem reports whether the value was stored
 export type PlanStorage = {

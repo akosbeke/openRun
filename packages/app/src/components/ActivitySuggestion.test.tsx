@@ -1,12 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import {
-  activitySuggestion,
-  dismissActivitySuggestion,
-  easeForActivity,
-  shortenForActivity,
-} from '@openrun/engine';
+import { activitySuggestion, easeForActivity, shortenForActivity } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, Plan } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { ActivitySuggestion } from './ActivitySuggestion';
 
@@ -32,8 +28,8 @@ const show = (
   plan: Plan = benchmark,
   pendingIds: readonly string[] = [],
 ) => {
-  const propose = vi.fn();
-  const update = vi.fn();
+  const { propose, proposed } = proposing(plan, today, pendingIds);
+  const onDismiss = vi.fn();
   const view = render(
     <ActivitySuggestion
       plan={plan}
@@ -42,10 +38,10 @@ const show = (
       today={today}
       pendingIds={pendingIds}
       propose={propose}
-      update={update}
+      onDismiss={onDismiss}
     />,
   );
-  return { propose, update, ...view };
+  return { propose: proposed, onDismiss, ...view };
 };
 
 describe('ActivitySuggestion', () => {
@@ -149,8 +145,8 @@ describe('ActivitySuggestion', () => {
   it('Not now dismisses the run and saves the plan', () => {
     const long = activitySuggestion(benchmark, [hike(SUN)], HR, MON)?.sessionId;
     if (!long) throw new Error('expected a suggestion');
-    const { update } = show([hike(SUN)]);
+    const { onDismiss } = show([hike(SUN)]);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(update).toHaveBeenCalledWith(dismissActivitySuggestion(benchmark, long));
+    expect(onDismiss).toHaveBeenCalledWith({ kind: 'activity', sessionId: long });
   });
 });

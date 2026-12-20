@@ -1,5 +1,5 @@
 import type { ActivityRecord, FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
-import { applyOperation, nextFitnessLog, rebuildNext, seedFitnessLog } from '@openrun/training';
+import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@openrun/training';
 import type {
   ChainState,
   ImportState,
@@ -20,6 +20,7 @@ import { loadDraft, saveDraft } from './setup/storage';
 import type { TrackStore } from './trackStore';
 import { loadUnit, saveUnit } from './unit';
 
+// saved: every key but the fitness log is on disk
 // archiveFailed: a past plan could not be written, so neither could the chain nor the log
 // logUnsaved: the fitness log is not on disk, or never may be
 export type Saved = {
@@ -261,7 +262,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       dirty.removedTracks.size > 0 ||
       dirty.runs.size > 0 ||
       dirty.removedRuns.size > 0;
-    const chainLeft = dirty.importState !== undefined || dirty.chain || dirty.fitness;
+    const chainLeft = dirty.importState !== undefined || dirty.chain;
     const left =
       (!waiting && (runsLeft || chainLeft)) ||
       dirty.activities.size > 0 ||
@@ -388,7 +389,13 @@ function loadFitness(
   if (loaded.kind === 'ok') {
     if (chain === undefined)
       return { log: loaded.log, stored: true, writable: true, rebuilt: false };
-    const log = nextFitnessLog(loaded.log, undefined, chain, today);
+    const { plan } = chain.current;
+    const log = fitnessAfter(
+      loaded.log,
+      plan,
+      { kind: 'plan', planKind: plan.request.kind },
+      today,
+    );
     return { log, stored: sameLog(log, loaded.log), writable: true, rebuilt: false };
   }
   return {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { changeDays, runDaysOn, sameRunDays } from '@openrun/engine';
+import { runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
@@ -78,7 +78,7 @@ export const DaysSheet: FC<{
     if (days === undefined) throw new Error('Preview change needs a long run day');
     try {
       propose(
-        changeDays(plan, { from, days }, today, pendingIds),
+        { op: 'changeDays', args: { change: { from, days } } },
         `Change running days: from ${formatDate(from, 'short')}`,
       );
       onClose();

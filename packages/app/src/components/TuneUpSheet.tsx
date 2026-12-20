@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { InvalidRequestError, addTuneUp } from '@openrun/engine';
+import { InvalidRequestError } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
 import { formatDate, formatRaceDistance } from '../lib/format';
@@ -51,10 +51,9 @@ const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
 export const TuneUpSheet: FC<{
   plan: Plan;
   today: IsoDate;
-  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, pendingIds, propose, onClose }) => {
+}> = ({ plan, today, propose, onClose }) => {
   const unit = useUnit();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
@@ -97,7 +96,7 @@ export const TuneUpSheet: FC<{
     };
     try {
       propose(
-        addTuneUp(plan, race, today, pendingIds),
+        { op: 'addTuneUp', args: { race } },
         `Tune-up race: ${race.name}, ${formatDate(date, 'short')}`,
       );
       onClose();

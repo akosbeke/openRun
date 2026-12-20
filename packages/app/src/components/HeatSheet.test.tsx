@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, hotDay } from '@openrun/engine';
-import type { Plan, Proposal } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -24,12 +25,12 @@ const show = (
 ) => {
   const session = findSession(plan, RUN);
   if (session?.kind !== 'run') throw new Error(`expected a run ${RUN}`);
-  const propose = vi.fn<(proposal: Proposal, label: string) => void>();
+  const { propose, proposed } = proposing(plan, today);
   const onClose = vi.fn();
   render_(
     <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={onClose} />,
   );
-  return { propose, onClose };
+  return { propose: proposed, onClose };
 };
 
 const input = () => screen.getByLabelText(/^Temperature in /) as HTMLInputElement;

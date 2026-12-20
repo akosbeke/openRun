@@ -1,56 +1,28 @@
 import { countsForPaceCheck, isInstant, logFor, paceCheck } from '@openrun/engine';
-import type { IsoDate, Plan, RunRecord, RunSummary } from '@openrun/engine';
-import {
-  ImportInvariantError,
-  applyOperation,
-  emptyDocument,
-  makeOperation,
-  runAt,
-} from '@openrun/training';
-import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@openrun/training';
+import type { IsoDate, Plan } from '@openrun/engine';
+import { ImportInvariantError, runAt } from '@openrun/training';
+import type { ImportInput, ImportOutcome, TrainingDocument } from '@openrun/training';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
 import { localToday } from '../dates';
-import { newId } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';
 import { readSent } from '../watch/sync';
 import { loadImportState } from './importState';
 
-export type Chain = { current: Plan; next?: Plan };
-
-// The archive ids of the plans of a chain
-export type ChainIds = { current: string; next?: string };
-
-export type PassResult = {
-  plan: Plan;
-  // The follower, when the pass changed it
-  next?: Plan;
-  // Moves in the current plan; a move in the follower has no undo, as the follower has no history
-  moved: readonly { sessionId: string }[];
-  notices: Notice[];
-  handledWorkoutIds: readonly string[];
-  handledPlanIds: readonly string[];
-  // At most one per acknowledged run; none when the core fields are invalid.
-  records: readonly RunRecord[];
-  // The sent record is unreadable and found runs were held back for it
-  waiting: boolean;
-  // Workouts the watch could not read; they come back on a later pass
-  failed: number;
-  state: ImportState;
-};
 type Deps = {
   plugin: Pick<RunImportPlugin, 'foundRuns' | 'efforts'>;
   storage: Pick<PlanStorage, 'getItem' | 'setItem'>;
 };
 
 // What an import needs from Health and the phone: the found runs with the day each ended, the sent
-// record, the import state and the Watch ratings. The ratings are read for every found run and
-// every workout the state names, except in record-only mode, which changes no log.
+// record, the import state and the Watch ratings. The ratings are read for every found run of a
+// plan and every workout the state names, except in record-only mode, which changes no log.
+// The move's undo entry id is left to the sender, made when it sends the import.
 export async function gatherImport(
   deps: Deps,
   today: IsoDate,
   recordOnly: boolean,
-): Promise<{ input: ImportInput; failed: number }> {
+): Promise<{ input: Omit<ImportInput, 'moveEntryId'>; failed: number }> {
   const { sent, readable } = readSent(deps.storage);
   if (!readable) {
     console.warn(
@@ -61,7 +33,7 @@ export async function gatherImport(
   const { runs, failed, unreadable } = await deps.plugin.foundRuns();
   const workoutIds = [
     ...new Set([
-      ...runs.map((r) => r.workoutId),
+      ...runs.flatMap((r) => (r.planId === undefined ? [] : [r.workoutId])),
       ...fromWatch.map((f) => f.workoutId),
       ...treadmill.flatMap((t) => (t.workoutId === undefined ? [] : [t.workoutId])),
     ]),
@@ -85,7 +57,6 @@ export async function gatherImport(
       fromWatch,
       treadmill,
       efforts,
-      moveEntryId: newId(new Date()),
     },
     failed,
   };
@@ -154,65 +125,4 @@ export function noticesOf(
     );
   }
   return [...notices.values()];
-}
-
-// A document built from the chain and the stored run ids, so the pass runs through the training
-// operation. The follower counts as lined up so a rebuild keeps it.
-function documentOf(start: Chain, ids: ChainIds, storedIds: ReadonlySet<string>): TrainingDocument {
-  const { current, next } = start;
-  if (next !== undefined && ids.next === undefined) {
-    throw new ImportInvariantError('No id of the next plan');
-  }
-  return {
-    ...emptyDocument,
-    chain: {
-      current: { plan: current, history: [] },
-      currentId: ids.current,
-      fallback: false,
-      goalDismissed: false,
-      ...(next !== undefined &&
-        ids.next !== undefined && {
-          next: { plan: next, lined: true, id: ids.next },
-          lined: next.request,
-        }),
-    },
-    unit: current.request.unit ?? 'km',
-    runs: [...storedIds].map((id) => ({ id }) as RunSummary),
-  };
-}
-
-// Logs the finished runs the watch found, refreshes Watch efforts and picks a notice per session.
-// Saves nothing: the caller saves the result before it acknowledges the handled runs.
-export async function importPass(
-  deps: Deps,
-  start: Chain,
-  ids: ChainIds,
-  today: IsoDate,
-  options: { recordOnly?: boolean; storedIds?: ReadonlySet<string> } = {},
-): Promise<PassResult> {
-  const { input, failed } = await gatherImport(deps, today, options.recordOnly === true);
-  const before = documentOf(start, ids, options.storedIds ?? new Set());
-  const op = makeOperation(
-    { op: 'importRuns', args: input },
-    { today, at: new Date().toISOString() },
-    [],
-  );
-  const { doc: after, outcome } = applyOperation(before, op);
-  if (outcome.kind !== 'import' || after.chain === undefined) {
-    throw new ImportInvariantError('The import gave no import outcome');
-  }
-  for (const warning of outcome.warnings) console.warn(warning);
-  const { chain } = after;
-  return {
-    plan: chain.current.plan,
-    ...(outcome.followerChanged && chain.next && { next: chain.next.plan }),
-    moved: outcome.moved,
-    notices: noticesOf(before, after, outcome, today),
-    handledWorkoutIds: outcome.handledWorkoutIds,
-    handledPlanIds: outcome.handledPlanIds,
-    records: outcome.records,
-    waiting: outcome.waiting,
-    failed,
-    state: outcome.state,
-  };
 }

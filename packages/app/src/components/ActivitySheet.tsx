@@ -6,9 +6,8 @@ import {
   MAX_ACTIVITIES_PER_DAY,
   MAX_ACTIVITY_S,
   MIN_PLANNED_ACTIVITY_MIN,
-  addActivity,
 } from '@openrun/engine';
-import type { ActivityType, Effort, IsoDate, Plan } from '@openrun/engine';
+import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
 import { activityLabel, activityName } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
@@ -43,14 +42,12 @@ const DATE_MESSAGES: [string, string][] = [
 // date: the day it opens on, else none is picked; until: the plan's last day before its follower
 // takes over
 export const ActivitySheet: FC<{
-  plan: Plan;
   today: IsoDate;
   date?: IsoDate;
   until: IsoDate;
-  pendingIds: readonly string[];
   propose: Propose;
   onClose: () => void;
-}> = ({ plan, today, date: initial = '', until, pendingIds, propose, onClose }) => {
+}> = ({ today, date: initial = '', until, propose, onClose }) => {
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
@@ -74,20 +71,13 @@ export const ActivitySheet: FC<{
       return;
     }
     try {
-      propose(
-        addActivity(
-          plan,
-          {
-            date,
-            type,
-            minutes: whole,
-            ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
-          },
-          today,
-          pendingIds,
-        ),
-        activityLabel('Add', type),
-      );
+      const activity = {
+        date,
+        type,
+        minutes: whole,
+        ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
+      };
+      propose({ op: 'addActivity', args: { activity } }, activityLabel('Add', type));
       onClose();
     } catch (e) {
       const dateMessage =

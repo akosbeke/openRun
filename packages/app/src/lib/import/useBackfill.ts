@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RunImport } from '@openrun/capacitor-watch';
-import type { RunRecord } from '@openrun/engine';
+import { makeOperation } from '@openrun/training';
+import { localToday } from '../dates';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
+import type { TrainingStore } from '../trainingStore';
 import { BACKFILL_KEY, backfillPage, loadBackfill, saveBackfill } from './backfill';
 import type { BackfillState } from './backfill';
 import { isLockedError } from './importStatus';
@@ -12,13 +14,12 @@ type Options = {
   active: boolean;
   // The ids of the stored run records
   storedIds: readonly string[];
-  // Reports whether all the records were kept
-  saveRuns: (records: readonly RunRecord[]) => Promise<boolean>;
+  dispatchRuns: TrainingStore['dispatchRuns'];
 };
 
 // Reads the runs in Health from before openRun, a page at a time, on start and on resume until
 // all are read. A failure stops it until the next start or resume.
-export function useBackfill({ active, storedIds, saveRuns }: Options): {
+export function useBackfill({ active, storedIds, dispatchRuns }: Options): {
   progress: { read: number; total: number; at?: string } | undefined;
   done: boolean;
   failed: boolean;
@@ -28,8 +29,8 @@ export function useBackfill({ active, storedIds, saveRuns }: Options): {
   const current = useRef<BackfillState | undefined>(state);
   const storedIdsRef = useRef(storedIds);
   storedIdsRef.current = storedIds;
-  const saveRunsRef = useRef(saveRuns);
-  saveRunsRef.current = saveRuns;
+  const dispatchRunsRef = useRef(dispatchRuns);
+  dispatchRunsRef.current = dispatchRuns;
   // Records saved by pages the app may not have re-rendered with yet
   const saved = useRef(new Set<string>());
 
@@ -53,7 +54,15 @@ export function useBackfill({ active, storedIds, saveRuns }: Options): {
       return false;
     }
     if (records.length > 0) {
-      if (!(await saveRunsRef.current(records))) throw new Error('The past runs were not saved');
+      const now = new Date();
+      const op = makeOperation(
+        { op: 'recordRuns', args: { records } },
+        { today: localToday(now), at: now.toISOString() },
+        [],
+      );
+      if (!(await dispatchRunsRef.current(op)).saved) {
+        throw new Error('The past runs were not saved');
+      }
       for (const r of records) saved.current.add(r.id);
       await flushStorage([RUN_SUMMARIES_KEY]);
     }

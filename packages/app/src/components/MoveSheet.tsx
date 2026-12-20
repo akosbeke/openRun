@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import {
-  EngineError,
-  InvalidRequestError,
-  PlanInvariantError,
-  logFor,
-  moveSession,
-} from '@openrun/engine';
+import { EngineError, InvalidRequestError, PlanInvariantError, logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
@@ -66,9 +60,9 @@ export const MoveSheet: FC<{
 
   const move = (toDate: IsoDate) => {
     try {
-      const proposal = moveSession(plan, session.id, toDate, until);
       const name = session.kind === 'run' ? session.name : 'strength';
-      propose(proposal, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
+      const body = { op: 'moveSession' as const, args: { sessionId: session.id, toDate } };
+      propose(body, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
         const moved = next.weeks
           .flatMap((w) => w.sessions)
           .find((s) => s.date === toDate && s.kind === session.kind);

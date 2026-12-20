@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { DistanceUnit, IsoDate, Plan, Proposal } from '@openrun/engine';
 import { InvalidRequestError, changeUnit, logSession } from '@openrun/engine';
 import { vi } from 'vitest';
+import { proposing } from '../test/propose';
 import { fixturePlans, milesPlan } from '../test/plans';
 import { UnitSheet } from './UnitSheet';
 
@@ -17,7 +18,8 @@ const show = (
   unit: DistanceUnit = 'mi',
   today: IsoDate = TODAY,
 ) => {
-  const propose = vi.fn();
+  let newest = plan;
+  const { propose, proposed } = proposing(() => newest, today);
   const onClose = vi.fn();
   const sheet = (shown: Plan) => (
     <UnitSheet
@@ -30,7 +32,15 @@ const show = (
     />
   );
   const { rerender, container } = render(sheet(plan));
-  return { propose, onClose, container, setPlan: (next: Plan) => rerender(sheet(next)) };
+  return {
+    propose: proposed,
+    onClose,
+    container,
+    setPlan: (next: Plan) => {
+      newest = next;
+      rerender(sheet(next));
+    },
+  };
 };
 
 // The benchmark with the run planned on that day logged
