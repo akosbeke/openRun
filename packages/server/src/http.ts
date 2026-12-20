@@ -8,6 +8,9 @@ import { performance } from 'node:perf_hooks';
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const LINGER_MS = 1000;
+// A fast client sends far more than 64 KiB before it reads the answer; a smaller cap loses the answer.
+const LINGER_BYTES = MAX_BODY_BYTES;
 
 const CSP = "default-src 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -118,31 +121,45 @@ export class Router {
       this.#dispatch(req)
         .catch((e: unknown) => {
           if (e instanceof HttpError) return json(e.status, e.answer, e.headers);
-          error = e instanceof Error ? e.name : typeof e;
+          error = errorName(e);
           return json(500, { status: 'error' });
         })
         .then((reply) => {
-          send(res, reply);
+          let status = reply.status;
+          try {
+            send(res, reply);
+          } catch (e) {
+            error = errorName(e);
+            status = 500;
+            if (res.headersSent) res.destroy();
+            else send(res, json(500, { status: 'error' }));
+          }
           const line: LogLine = {
             method,
             path,
-            status: reply.status,
+            status,
             ms: Math.round(performance.now() - started),
           };
           if (req.account !== undefined) line.account = req.account;
           if (error !== undefined) line.error = error;
           log(line);
+        })
+        .catch((e: unknown) => {
+          console.error(`Could not answer or log ${method} ${path}: ${errorName(e)}`);
+          res.destroy();
         });
     };
   }
 
   async #dispatch(req: Request & { params: Record<string, string> }): Promise<Reply> {
     const segments = req.path.split('/').slice(1);
+    // Node leaves the body out of an answer to HEAD.
+    const method = req.method === 'HEAD' ? 'GET' : req.method;
     const allowed: string[] = [];
     for (const route of this.#routes) {
       const params = match(route.segments, segments);
       if (!params) continue;
-      if (route.method !== req.method) {
+      if (route.method !== method) {
         allowed.push(route.method);
         continue;
       }
@@ -153,6 +170,10 @@ export class Router {
       return json(405, { status: 'methodNotAllowed' }, { Allow: allowed.join(', ') });
     return json(404, { status: 'notFound' });
   }
+}
+
+function errorName(e: unknown): string {
+  return e instanceof Error ? e.name : typeof e;
 }
 
 function match(pattern: string[], segments: string[]): Record<string, string> | undefined {
@@ -178,6 +199,12 @@ function makeRequest(
   path: string,
   query: string,
 ): Request & { params: Record<string, string> } {
+  let bodyRead = false;
+  const readOnce = (type: string) => {
+    if (bodyRead) throw new Error('The request body was already read');
+    bodyRead = true;
+    return readBody(raw, type);
+  };
   return {
     method,
     path,
@@ -186,7 +213,7 @@ function makeRequest(
     headers: raw.headers,
     raw,
     async json() {
-      const text = await readBody(raw, 'application/json');
+      const text = await readOnce('application/json');
       try {
         return JSON.parse(text) as unknown;
       } catch {
@@ -194,7 +221,7 @@ function makeRequest(
       }
     },
     async form() {
-      return new URLSearchParams(await readBody(raw, 'application/x-www-form-urlencoded'));
+      return new URLSearchParams(await readOnce('application/x-www-form-urlencoded'));
     },
   };
 }
@@ -207,25 +234,41 @@ function readBody(raw: IncomingMessage, type: string): Promise<string> {
   if (mediaType(raw.headers) !== type) {
     return Promise.reject(new HttpError(415, { status: 'unsupportedType' }));
   }
+  if (Number(raw.headers['content-length'] ?? 0) > MAX_BODY_BYTES) {
+    return Promise.reject(tooLarge(raw));
+  }
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    // An oversized body is read to its end and thrown away, so the client gets the answer.
-    let tooLarge = Number(raw.headers['content-length'] ?? 0) > MAX_BODY_BYTES;
     raw.on('data', (chunk: Buffer) => {
-      if (tooLarge) return;
+      if (size > MAX_BODY_BYTES) return;
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        tooLarge = true;
         chunks.length = 0;
+        reject(tooLarge(raw));
       } else chunks.push(chunk);
     });
-    raw.on('end', () => {
-      if (tooLarge) reject(new HttpError(413, { status: 'tooLarge' }));
-      else resolve(Buffer.concat(chunks).toString('utf8'));
-    });
+    raw.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     raw.on('error', reject);
   });
+}
+
+/** Answers at once and closes the connection, without reading the rest of the body. */
+function tooLarge(raw: IncomingMessage): HttpError {
+  const socket = raw.socket;
+  // Node destroys a `Connection: close` socket as soon as the answer is written; a client still
+  // sending would get a reset before reading the answer. Keep reading briefly, then destroy.
+  socket.destroySoon = () => {
+    socket.end();
+    let drained = 0;
+    const timer = setTimeout(() => socket.destroy(), LINGER_MS);
+    socket.on('data', (chunk: Buffer) => {
+      drained += chunk.length;
+      if (drained > LINGER_BYTES) socket.destroy();
+    });
+    socket.once('close', () => clearTimeout(timer));
+  };
+  return new HttpError(413, { status: 'tooLarge' }, { Connection: 'close' });
 }
 
 function send(res: ServerResponse, reply: Reply): void {

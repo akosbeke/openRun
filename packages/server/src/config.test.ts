@@ -37,6 +37,17 @@ describe('loadConfig', () => {
     });
   });
 
+  it('treats empty settings as unset', () => {
+    expect(
+      loadConfig({
+        PUBLIC_URL: 'https://run.example.com',
+        DATA_DIR: '',
+        PORT: '',
+        TRUST_PROXY: '',
+      }),
+    ).toMatchObject({ dataDir: 'data', port: 8080, trustProxy: false });
+  });
+
   it('reads DATA_DIR, PORT and TRUST_PROXY', () => {
     expect(
       loadConfig({
@@ -50,7 +61,7 @@ describe('loadConfig', () => {
 
   it('refuses a bad PORT or TRUST_PROXY', () => {
     const base = { PUBLIC_URL: 'https://run.example.com' };
-    for (const PORT of ['abc', '-1', '65536', '80.5', '']) {
+    for (const PORT of ['abc', '-1', '65536', '80.5', ' 80']) {
       expect(() => loadConfig({ ...base, PORT })).toThrow(ConfigError);
     }
     expect(() => loadConfig({ ...base, TRUST_PROXY: 'yes' })).toThrow(ConfigError);

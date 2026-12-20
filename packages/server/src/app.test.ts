@@ -1,3 +1,5 @@
+import { createApp } from './app.js';
+import { loadConfig } from './config.js';
 import { startTestServer, type TestServer } from './test-helpers.js';
 
 let server: TestServer;
@@ -35,5 +37,17 @@ describe('the app', () => {
   it('runs on a fresh database at a localhost address', async () => {
     expect(server.url).toMatch(/^http:\/\/localhost:\d+$/);
     expect(server.db.prepare('SELECT COUNT(*) AS n FROM accounts').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('createApp', () => {
+  it('limits how long one request may take to 60 seconds', () => {
+    const app = createApp({
+      config: loadConfig({ PUBLIC_URL: 'http://localhost:8080' }),
+      db: server.db,
+      clock: () => new Date(),
+      log: () => undefined,
+    });
+    expect(app.requestTimeout).toBe(60_000);
   });
 });

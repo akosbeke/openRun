@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { html } from './html.js';
 import { MAX_BODY_BYTES, Router, htmlReply, json, type LogLine } from './http.js';
 
@@ -18,6 +18,12 @@ beforeEach(async () => {
     req.account = 7;
     return json(200, {});
   });
+  router.post('/twice', async (req) => {
+    await req.json();
+    await req.json();
+    return json(200, {});
+  });
+  router.get('/bad-header', () => json(200, {}, { Location: '/a\nSet-Cookie: x=1' }));
   router.get('/boom', () => {
     throw new TypeError('secret detail');
   });
@@ -61,6 +67,29 @@ describe('routing', () => {
   });
 });
 
+/**
+ * Sends a raw request head, then `body.chunk` up to `body.count` times (as fast as the socket
+ * takes it), and resolves with what came back once the server closes the socket.
+ */
+function rawExchange(head: string, body?: { chunk: string; count: number }) {
+  return new Promise<{ response: string; sentChunks: number }>((resolve) => {
+    const socket = connect(Number(new URL(base).port), '127.0.0.1');
+    let response = '';
+    let sentChunks = 0;
+    socket.on('data', (d) => (response += d.toString()));
+    // The server may reset the connection while the client is still sending.
+    socket.on('error', () => undefined);
+    socket.on('close', () => resolve({ response, sentChunks }));
+    const sendMore = () => {
+      while (body && sentChunks < body.count && !socket.destroyed) {
+        sentChunks++;
+        if (!socket.write(body.chunk)) return socket.once('drain', sendMore);
+      }
+    };
+    socket.write(head, sendMore);
+  });
+}
+
 describe('request bodies', () => {
   it('reads a JSON body', async () => {
     const res = await postJson('/echo', '{"a":1}', 'application/json; charset=utf-8');
@@ -85,40 +114,43 @@ describe('request bodies', () => {
     expect((await postJson('/form', '{}')).status).toBe(415);
   });
 
-  it('answers a body over 8 MB with 413 tooLarge and keeps serving', async () => {
-    const res = await postJson('/echo', 'x'.repeat(MAX_BODY_BYTES + 1));
-    expect(res.status).toBe(413);
-    expect(await res.json()).toEqual({ status: 'tooLarge' });
-    const next = await postJson('/echo', '{"a":1}');
-    expect(await next.json()).toEqual({ got: { a: 1 } });
-  });
-
   it('accepts a body of exactly 8 MB', async () => {
     const body = JSON.stringify('x'.repeat(MAX_BODY_BYTES - 2));
     const res = await postJson('/echo', body);
     expect(res.status).toBe(200);
   });
 
-  it('answers a streamed body over 8 MB with 413 and keeps serving', async () => {
-    const chunk = new Uint8Array(1024 * 1024).fill(32);
-    let sent = 0;
-    const stream = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (sent > MAX_BODY_BYTES) controller.close();
-        else {
-          sent += chunk.length;
-          controller.enqueue(chunk);
-        }
-      },
-    });
-    const res = await fetch(`${base}/echo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: stream,
-      duplex: 'half',
-    } as RequestInit);
-    expect(res.status).toBe(413);
+  it('answers a declared length over 8 MB with 413 at once and closes the connection', async () => {
+    const started = Date.now();
+    const { response } = await rawExchange(
+      'POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n' +
+        `Content-Length: ${MAX_BODY_BYTES + 1}\r\n\r\n`,
+    );
+    expect(response).toMatch(/^HTTP\/1\.1 413 /);
+    expect(response).toMatch(/connection: close/i);
+    expect(response).toContain('{"status":"tooLarge"}');
+    expect(Date.now() - started).toBeLessThan(3000);
     expect((await postJson('/echo', '1')).status).toBe(200);
+  });
+
+  it('answers a streamed body crossing 8 MB with 413 and closes the connection', async () => {
+    const chunk = `100000\r\n${' '.repeat(0x100000)}\r\n`;
+    // 64 MiB offered: the server must close long before the client gets through it.
+    const { response, sentChunks } = await rawExchange(
+      'POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n' +
+        'Transfer-Encoding: chunked\r\n\r\n',
+      { chunk, count: 64 },
+    );
+    expect(response).toMatch(/^HTTP\/1\.1 413 /);
+    expect(response).toContain('{"status":"tooLarge"}');
+    expect(sentChunks).toBeLessThan(64);
+    expect((await postJson('/echo', '1')).status).toBe(200);
+  });
+
+  it('refuses reading one body twice instead of waiting forever', async () => {
+    const res = await postJson('/twice', '{}');
+    expect(res.status).toBe(500);
+    expect(logs[0]).toMatchObject({ status: 500, error: 'Error' });
   });
 });
 
@@ -144,6 +176,21 @@ describe('responses', () => {
       "default-src 'self'; form-action 'self'; frame-ancestors 'none'",
     );
     expect(await res.text()).toBe('<p>hi</p>');
+  });
+
+  it('answers a header Node refuses with 500 and keeps serving', async () => {
+    const res = await fetch(`${base}/bad-header`);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ status: 'error' });
+    expect(logs[0]).toMatchObject({ path: '/bad-header', status: 500, error: 'TypeError' });
+    expect((await fetch(`${base}/page`)).status).toBe(200);
+  });
+
+  it('answers HEAD like GET without a body', async () => {
+    const res = await fetch(`${base}/page`, { method: 'HEAD' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toBeTruthy();
+    expect(await res.text()).toBe('');
   });
 
   it('answers an unexpected error with 500 without its message', async () => {

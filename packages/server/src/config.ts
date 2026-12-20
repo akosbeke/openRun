@@ -39,7 +39,7 @@ function readPublicUrl(value: string | undefined): URL {
 }
 
 function readPort(value: string | undefined): number {
-  if (value === undefined) return 8080;
+  if (value === undefined || value === '') return 8080;
   const port = Number(value);
   if (!/^\d+$/.test(value) || port > 65535) {
     throw new ConfigError(`PORT must be a whole number from 0 to 65535: ${value}`);

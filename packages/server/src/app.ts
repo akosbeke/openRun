@@ -21,5 +21,7 @@ export function createApp(deps: AppDeps): Server {
     contentType: 'text/css; charset=utf-8',
     body: STYLESHEET,
   }));
-  return createServer(router.listener(deps.log));
+  const server = createServer(router.listener(deps.log));
+  server.requestTimeout = 60_000;
+  return server;
 }
