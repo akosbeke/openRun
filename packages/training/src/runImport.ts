@@ -39,21 +39,21 @@ export type FoundTrackPoint = { t: number; d: number; hr?: number };
 // name is the source's name, which for Apple sources is the device's name
 export type FoundSource = { bundleId: string; name: string };
 export type FoundRun = {
-  workoutId: string;
+  readonly workoutId: string;
   // Absent for a run started in the Workout app
-  planId?: string;
-  start: string;
-  end: string;
-  indoor: boolean;
-  distanceM: number;
-  movingS: number;
-  elapsedS: number;
-  steps: { durationS: number; distanceM: number }[];
-  effort?: number;
-  track: FoundTrackPoint[];
-  source: FoundSource;
-  ascentM?: number;
-  descentM?: number;
+  readonly planId?: string;
+  readonly start: string;
+  readonly end: string;
+  readonly indoor: boolean;
+  readonly distanceM: number;
+  readonly movingS: number;
+  readonly elapsedS: number;
+  readonly steps: readonly { durationS: number; distanceM: number }[];
+  readonly effort?: number;
+  readonly track: readonly FoundTrackPoint[];
+  readonly source: FoundSource;
+  readonly ascentM?: number;
+  readonly descentM?: number;
 };
 export type HistoryRun = Omit<FoundRun, 'planId' | 'steps'>;
 
@@ -64,10 +64,15 @@ export type SentEntry = SentWorkout;
 export type ImportState = {
   // Imported logs whose effort the Watch rating still sets, while the log equals `entry`,
   // the entry the import last wrote, apart from its session id and date
-  fromWatch: { plannedId: string; workoutId: string; date: IsoDate; entry: SessionLog }[];
+  readonly fromWatch: readonly {
+    plannedId: string;
+    workoutId: string;
+    date: IsoDate;
+    entry: SessionLog;
+  }[];
   // Treadmill runs waiting for the speeds the runner typed. planId is the archive id of the plan the
   // run is in, as the plan after it can have a session with the same planned id
-  treadmill: {
+  readonly treadmill: readonly {
     planId: string;
     plannedId: string;
     date: IsoDate;
@@ -79,44 +84,44 @@ export type ImportState = {
 // What the phone reads before an import. date: the local day the run ended, or today when its end
 // is not an instant
 export type ImportInput = {
-  runs: readonly (FoundRun & { date: IsoDate })[];
+  readonly runs: readonly (FoundRun & { date: IsoDate })[];
   // Workouts whose plan stayed unreadable, recorded without a plan
-  unreadable: readonly (HistoryRun & { date: IsoDate })[];
-  sent: Readonly<Record<string, SentEntry>> | 'unreadable';
+  readonly unreadable: readonly (HistoryRun & { date: IsoDate })[];
+  readonly sent: Readonly<Record<string, SentEntry>> | 'unreadable';
   // Records the runs without logging them in the plan
-  recordOnly: boolean;
-  fromWatch: ImportState['fromWatch'];
-  treadmill: ImportState['treadmill'];
+  readonly recordOnly: boolean;
+  readonly fromWatch: ImportState['fromWatch'];
+  readonly treadmill: ImportState['treadmill'];
   // Health's ratings of the found runs and of the fromWatch and treadmill workouts; empty when
   // recordOnly
-  efforts: readonly { workoutId: string; effort?: number }[];
+  readonly efforts: readonly { workoutId: string; effort?: number }[];
   // The undo entry of a move the import makes in the current plan
-  moveEntryId: string;
+  readonly moveEntryId: string;
 };
 
 type Key = 'current' | 'next';
 
 export type ImportOutcome = {
-  kind: 'import';
+  readonly kind: 'import';
   // Moves in the current plan; a move in the follower has no undo, as the follower has no history
-  moved: { sessionId: string }[];
-  imported: { key: Key; sessionId: string; date: IsoDate }[];
-  newTreadmill: { key: Key; sessionId: string; date: IsoDate }[];
+  readonly moved: readonly { sessionId: string }[];
+  readonly imported: readonly { key: Key; sessionId: string; date: IsoDate }[];
+  readonly newTreadmill: readonly { key: Key; sessionId: string; date: IsoDate }[];
   // Runs the import could not log, by workout id, with the day they were run
-  unlogged: { workoutId: string; date: IsoDate }[];
+  readonly unlogged: readonly { workoutId: string; date: IsoDate }[];
   // Sessions logged or re-logged, in order
-  logged: string[];
-  handledWorkoutIds: string[];
-  handledPlanIds: string[];
+  readonly logged: readonly string[];
+  readonly handledWorkoutIds: readonly string[];
+  readonly handledPlanIds: readonly string[];
   // At most one per acknowledged run, with its track; none when the core fields are invalid
-  records: RunRecord[];
+  readonly records: readonly RunRecord[];
   // The sent record is unreadable and found runs were held back for it
-  waiting: boolean;
+  readonly waiting: boolean;
   // The import changed the follower in place
-  followerChanged: boolean;
-  state: ImportState;
+  readonly followerChanged: boolean;
+  readonly state: ImportState;
   // Data the import dropped or could not use, for the phone's log
-  warnings: string[];
+  readonly warnings: readonly string[];
 };
 
 // The import logged these sessions itself, so a missing one means its contract broke
@@ -166,11 +171,10 @@ function normalised<T extends HistoryRun>(run: T, warn: Warn): T {
   const implausible = (p: FoundTrackPoint) => p.hr !== undefined && !inRange(p.hr, HR_SAMPLE_RANGE);
   const dropped = run.track.filter(implausible).length;
   if (dropped > 0) warn(`Dropping ${dropped} heart rates of the run ${run.workoutId}`);
-  return {
-    ...rest,
-    ...(effort !== undefined && { effort }),
-    track: run.track.map((p) => (implausible(p) ? { t: p.t, d: p.d } : p)),
-  } as T;
+  const track: readonly FoundTrackPoint[] = run.track.map((p) =>
+    implausible(p) ? { t: p.t, d: p.d } : p,
+  );
+  return { ...rest, ...(effort !== undefined && { effort }), track } as T;
 }
 
 const isIn = (field: string, key: string) =>
@@ -298,7 +302,7 @@ export function importRuns(
   };
   const warnings: string[] = [];
   const warn: Warn = (message) => warnings.push(message);
-  const moved: ImportOutcome['moved'] = [];
+  const moved: ImportOutcome['moved'][number][] = [];
   const handledWorkoutIds: string[] = [];
   const handledPlanIds = new Set<string>();
   const records: RunRecord[] = [];
@@ -308,9 +312,9 @@ export function importRuns(
     if (made !== undefined) records.push(made);
     return made !== undefined;
   };
-  const imported: ImportOutcome['imported'] = [];
-  const newTreadmill: ImportOutcome['newTreadmill'] = [];
-  const unlogged: ImportOutcome['unlogged'] = [];
+  const imported: ImportOutcome['imported'][number][] = [];
+  const newTreadmill: ImportOutcome['newTreadmill'][number][] = [];
+  const unlogged: ImportOutcome['unlogged'][number][] = [];
   const logged: string[] = [];
   let waiting = false;
 

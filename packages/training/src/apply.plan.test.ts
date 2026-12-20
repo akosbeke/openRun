@@ -158,6 +158,43 @@ const changes: [string, PlanChangeBody, TrainingDocument?][] = [
   ],
 ];
 
+const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');
+const paced = runs.filter(countsForPaceCheck).slice(0, 3);
+const paceDay = paced.at(-1)?.date as IsoDate;
+const fast = paced.reduce(
+  (p, s, i) =>
+    logSession(
+      p,
+      {
+        sessionId: s.id,
+        date: s.date,
+        status: 'done',
+        where: 'treadmill',
+        effort: [4, 4, 6][i] as number,
+        repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
+      },
+      paceDay,
+    ),
+  plan,
+);
+const first = runs[0] as RunSession;
+const skipped = logSession(
+  plan,
+  { sessionId: first.id, date: first.date, status: 'skipped', skipReason: 'ill' },
+  first.date,
+);
+// Ran the first run, then missed every run up to TODAY
+const missed = logSession(
+  plan,
+  { sessionId: first.id, date: first.date, status: 'done' },
+  first.date,
+);
+const dismissCases = [
+  ['pace', fast, paceDay, (p: Plan, d: IsoDate) => paceCheck(p, d)?.suggestion],
+  ['skip', skipped, first.date, skipSuggestion],
+  ['missed', missed, TODAY, (p: Plan, d: IsoDate) => missedSuggestion(p, d)],
+] as const;
+
 const currentOf = (d: TrainingDocument) => {
   if (d.chain === undefined) throw new Error('expected a plan');
   return d.chain.current;
@@ -182,7 +219,44 @@ describe('applyOperation: plan changes', () => {
     const op = change(body);
     const once = applyOperation(start, op);
     expect(once).toEqual(applyOperation(start, op));
+    expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
     expect(currentOf(once.doc).history).toHaveLength(1);
+  });
+
+  const others: [string, TrainingDocument, Operation][] = [
+    [
+      'undo',
+      applyOperation(doc, change({ op: 'recalibrate', args: { result: raceResult } })).doc,
+      make({ op: 'undo', args: { entryId: 'e1' } }),
+    ],
+    ...dismissCases.map(
+      ([kind, start, today]) =>
+        [
+          `dismissSuggestion ${kind}`,
+          docOf(start),
+          makeOperation({ op: 'dismissSuggestion', args: { kind } }, { today, at: AT }, []),
+        ] as [string, TrainingDocument, Operation],
+    ),
+    [
+      'dismissSuggestion activity',
+      doc,
+      make({ op: 'dismissSuggestion', args: { kind: 'activity', sessionId: run.id } }),
+    ],
+    [
+      'logSession',
+      doc,
+      make({
+        op: 'logSession',
+        args: { entry: { sessionId: first.id, date: first.date, status: 'done' } },
+      }),
+    ],
+  ];
+
+  it.each(others)('gives the same document twice for %s', (_name, start, op) => {
+    const once = applyOperation(start, op);
+    expect(once.doc).not.toEqual(start);
+    expect(once).toEqual(applyOperation(start, op));
+    expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
   });
 
   it('keeps a run logged after the preview', () => {
@@ -237,43 +311,7 @@ describe('applyOperation: plan changes', () => {
   });
 
   it('dismisses the pace, skip and missed-run suggestions without an undo entry', () => {
-    const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');
-    const paced = runs.filter(countsForPaceCheck).slice(0, 3);
-    const paceDay = paced.at(-1)?.date as IsoDate;
-    const fast = paced.reduce(
-      (p, s, i) =>
-        logSession(
-          p,
-          {
-            sessionId: s.id,
-            date: s.date,
-            status: 'done',
-            where: 'treadmill',
-            effort: [4, 4, 6][i] as number,
-            repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
-          },
-          paceDay,
-        ),
-      plan,
-    );
-    const first = runs[0] as RunSession;
-    const skipped = logSession(
-      plan,
-      { sessionId: first.id, date: first.date, status: 'skipped', skipReason: 'ill' },
-      first.date,
-    );
-    // Ran the first run, then missed every run up to TODAY
-    const missed = logSession(
-      plan,
-      { sessionId: first.id, date: first.date, status: 'done' },
-      first.date,
-    );
-    const cases = [
-      ['pace', fast, paceDay, (p: Plan, d: IsoDate) => paceCheck(p, d)?.suggestion],
-      ['skip', skipped, first.date, skipSuggestion],
-      ['missed', missed, TODAY, (p: Plan, d: IsoDate) => missedSuggestion(p, d)],
-    ] as const;
-    for (const [kind, start, today, suggested] of cases) {
+    for (const [kind, start, today, suggested] of dismissCases) {
       expect(suggested(start, today), kind).toBeDefined();
       const op = makeOperation({ op: 'dismissSuggestion', args: { kind } }, { today, at: AT }, []);
       const after = applyOperation(docOf(start), op).doc;

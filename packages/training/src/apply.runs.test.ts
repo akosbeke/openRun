@@ -493,5 +493,6 @@ describe('applyOperation: runs and activities', () => {
     const once = applyOperation(start, op);
     expect(once.doc).not.toEqual(start);
     expect(once).toEqual(applyOperation(start, op));
+    expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
   });
 });

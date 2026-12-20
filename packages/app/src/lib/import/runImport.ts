@@ -26,12 +26,12 @@ export type PassResult = {
   // The follower, when the pass changed it
   next?: Plan;
   // Moves in the current plan; a move in the follower has no undo, as the follower has no history
-  moved: { sessionId: string }[];
+  moved: readonly { sessionId: string }[];
   notices: Notice[];
-  handledWorkoutIds: string[];
-  handledPlanIds: string[];
+  handledWorkoutIds: readonly string[];
+  handledPlanIds: readonly string[];
   // At most one per acknowledged run; none when the core fields are invalid.
-  records: RunRecord[];
+  records: readonly RunRecord[];
   // The sent record is unreadable and found runs were held back for it
   waiting: boolean;
   // Workouts the watch could not read; they come back on a later pass
@@ -156,8 +156,8 @@ export function noticesOf(
   return [...notices.values()];
 }
 
-// The document the pass imports into, until the app holds one. The follower counts as lined up so
-// a rebuild keeps it; only the ids of the stored runs are known.
+// A document built from the chain and the stored run ids, so the pass runs through the training
+// operation. The follower counts as lined up so a rebuild keeps it.
 function documentOf(start: Chain, ids: ChainIds, storedIds: ReadonlySet<string>): TrainingDocument {
   const { current, next } = start;
   if (next !== undefined && ids.next === undefined) {

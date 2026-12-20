@@ -227,5 +227,6 @@ describe('applyOperation: lifecycle', () => {
     const once = applyOperation(start, op);
     expect(once).not.toEqual({ doc: start, outcome: { kind: 'none' } });
     expect(once).toEqual(applyOperation(start, op));
+    expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
   });
 });

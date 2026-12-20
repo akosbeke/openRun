@@ -385,7 +385,7 @@ describe('importPass', () => {
       repKph: pacedReps(first, 'km').map((r) => r.plannedKph),
     });
     expect(result.handledWorkoutIds).toEqual(['w1']);
-    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+    expect([...result.handledPlanIds].sort()).toEqual(['p1', 'p2']);
     expect(result.moved).toEqual([]);
     expect(result.state.fromWatch).toEqual([
       {
@@ -1005,7 +1005,7 @@ describe('importPass', () => {
     expect(result.plan).toBe(plan);
     expect(result.notices).toEqual([unlogged('w1', first.date)]);
     expect(result.handledWorkoutIds).toEqual(['w1']);
-    expect(result.handledPlanIds.sort()).toEqual(['p1', 'p2']);
+    expect([...result.handledPlanIds].sort()).toEqual(['p1', 'p2']);
   });
 
   it('logs a run on its planned day when the day it was run is in another week', async () => {
@@ -1250,7 +1250,7 @@ describe('importPass run records', () => {
     warn.mockRestore();
     expect(result.plan).toBe(start);
     expect(result.notices).toEqual([]);
-    expect(result.handledWorkoutIds.sort()).toEqual(['w2', 'w3']);
+    expect([...result.handledWorkoutIds].sort()).toEqual(['w2', 'w3']);
   });
 
   it("makes a record for a run it couldn't log", async () => {
