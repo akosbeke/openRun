@@ -5,17 +5,34 @@ import {
   dismissMissedSuggestion,
   dismissPaceSuggestion,
   dismissSkipSuggestion,
+  generatePlan,
   logFor,
   logSession,
   withRepKph,
 } from '@openrun/engine';
-import type { FitnessCause, Plan, RunSummary, SessionLog } from '@openrun/engine';
-import { withCurrent } from './chain.js';
+import type {
+  DistanceUnit,
+  FitnessCause,
+  IsoDate,
+  Plan,
+  RunSummary,
+  SessionLog,
+} from '@openrun/engine';
+import {
+  advance,
+  dismissGoal,
+  lineUp,
+  rebuildNext,
+  removeLined,
+  replaceCurrent,
+  setRaceResult,
+  withCurrent,
+} from './chain.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, proposalOf } from './operation.js';
 import type { Operation } from './operation.js';
-import { applyProposal, undoTo, updatePlan } from './plan.js';
+import { applyProposal, newChainState, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
 
 export type Outcome = { readonly kind: 'none' };
@@ -62,22 +79,52 @@ const planCause = (chain: ChainState): FitnessCause => ({
   planKind: chain.current.plan.request.kind,
 });
 
-export function applyOperation(
+export class MissingUnitError extends Error {
+  override readonly name = 'MissingUnitError';
+  constructor() {
+    super('A document with a plan has no unit');
+  }
+}
+
+function unitOf(doc: TrainingDocument): DistanceUnit {
+  if (doc.unit === undefined) throw new MissingUnitError();
+  return doc.unit;
+}
+
+function written(
   doc: TrainingDocument,
-  op: Operation,
-): { doc: TrainingDocument; outcome: Outcome } {
-  const chain = chainOf(doc);
-  const { unit } = doc;
-  if (unit === undefined) throw new Error('A document with a plan has no unit');
-  const written = (
-    after: ChainState,
-    cause: FitnessCause,
-    undone: readonly string[] = [],
-  ): TrainingDocument => ({
+  after: ChainState,
+  today: IsoDate,
+  cause: FitnessCause = planCause(after),
+  undone: readonly string[] = [],
+): TrainingDocument {
+  return {
     ...doc,
     chain: after,
-    fitness: fitnessAfter(doc.fitness, after.current.plan, cause, op.today, undone),
-  });
+    fitness: fitnessAfter(doc.fitness, after.current.plan, cause, today, undone),
+  };
+}
+
+// The first plan, or a plan replacing the current one, which is archived
+function started(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'startPlan' }>,
+): TrainingDocument {
+  const plan = generatePlan(op.args.request);
+  const { id } = op.args;
+  if (doc.chain === undefined) {
+    const { unit } = op.args;
+    return { ...written(doc, rebuildNext(newChainState(plan, id), unit), op.today), unit };
+  }
+  const { state, archived } = replaceCurrent(doc.chain, plan, id, op.at, unitOf(doc));
+  return { ...written(doc, state, op.today), pastPlans: [archived, ...doc.pastPlans] };
+}
+
+type ChainOperation = Exclude<Operation, { op: 'startPlan' | 'setUnit' | 'setHr' }>;
+
+function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
+  const chain = chainOf(doc);
+  const unit = unitOf(doc);
   const rewritten = (plan: Plan): ChainState =>
     withCurrent(chain, updatePlan(chain.current, plan), unit);
 
@@ -88,24 +135,66 @@ export function applyOperation(
       if (i < 0) throw new InvalidRequestError('entryId', 'no change with this id');
       const after = withCurrent(chain, undoTo(chain.current, op.args.entryId, op.waiting), unit);
       const undone = history.slice(0, i + 1).map((e) => e.id);
-      return { doc: written(after, planCause(after), undone), outcome: NONE };
+      return written(doc, after, op.today, planCause(after), undone);
     }
-    case 'dismissSuggestion': {
-      const after = rewritten(dismissed(chain.current.plan, op));
-      return { doc: written(after, planCause(after)), outcome: NONE };
-    }
+    case 'dismissSuggestion':
+      return written(doc, rewritten(dismissed(chain.current.plan, op)), op.today);
     case 'logSession': {
       const plan = logSession(chain.current.plan, op.args.entry, op.today);
-      const after = rewritten(plan);
       const runs = withTypedSpeeds(doc.runs, logFor(plan, op.args.entry.sessionId));
-      return { doc: { ...written(after, planCause(after)), runs }, outcome: NONE };
+      return { ...written(doc, rewritten(plan), op.today), runs };
+    }
+    case 'lineUp':
+      return written(doc, lineUp(chain, op.args.request, op.today, unit), op.today);
+    case 'removeLined':
+      return written(doc, removeLined(chain, unit), op.today);
+    case 'dismissGoal':
+      return written(doc, dismissGoal(chain), op.today);
+    case 'setRaceResult': {
+      const { result } = op.args;
+      const after = setRaceResult(chain, result, op.today, op.waiting, unit);
+      // During the recovery the race plan is archived already, so its entry takes the result too
+      const { raceId } = chain;
+      const onRace = chain.current.plan.request.kind === 'recovery' && raceId !== undefined;
+      const pastPlans = onRace
+        ? doc.pastPlans.map((e) => (e.id === raceId ? { ...e, raceResult: result } : e))
+        : doc.pastPlans;
+      return { ...written(doc, after, op.today, { kind: 'raceResult' }), pastPlans };
+    }
+    case 'advance': {
+      const { state, archived } = advance(chain, op.today, op.at, unit);
+      if (state === chain) return doc;
+      return {
+        ...written(doc, state, op.today),
+        pastPlans: [...archived.reverse(), ...doc.pastPlans],
+      };
     }
     default: {
-      const proposal = proposalOf(doc, op, op, op.waiting);
+      const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
-      const after = withCurrent(chain, current, unit);
       const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };
-      return { doc: written(after, cause), outcome: NONE };
+      return written(doc, withCurrent(chain, current, unit), op.today, cause);
     }
+  }
+}
+
+export function applyOperation(
+  doc: TrainingDocument,
+  op: Operation,
+): { doc: TrainingDocument; outcome: Outcome } {
+  switch (op.op) {
+    case 'startPlan':
+      return { doc: started(doc, op), outcome: NONE };
+    case 'setUnit': {
+      const { unit } = op.args;
+      const { chain } = doc;
+      if (chain === undefined) return { doc: { ...doc, unit }, outcome: NONE };
+      const after = withCurrent(chain, chain.current, unit);
+      return { doc: { ...written(doc, after, op.today), unit }, outcome: NONE };
+    }
+    case 'setHr':
+      return { doc: { ...doc, hr: op.args.setting }, outcome: NONE };
+    default:
+      return { doc: changed(doc, op), outcome: NONE };
   }
 }

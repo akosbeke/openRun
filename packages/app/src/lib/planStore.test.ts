@@ -475,10 +475,11 @@ describe('a stored chain', () => {
   it.each(starts)('every plan stays readable as the chain moves on: %s', (_, start) => {
     const now = new Date(2027, 0, 1);
     const past: ArchivedPlan[] = [];
-    const archive = (entry: ArchivedPlan) => past.push(entry) > 0;
     let chain = rebuildNext(start, 'km');
     for (let day = chain.current.plan.request.startDate; day < '2028-12-31';) {
-      chain = advance(chain, day, archive, now.toISOString(), 'km');
+      const step = advance(chain, day, now.toISOString(), 'km');
+      past.push(...step.archived);
+      chain = step.state;
       expect(roundTrip(chain)).toEqual({ status: 'ok', ...chain });
       day = addDays(day, 28);
     }

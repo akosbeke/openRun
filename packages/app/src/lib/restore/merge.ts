@@ -89,14 +89,14 @@ function bringUpToDate(
   const past = new Map(snapshot.pastPlans.map((entry) => [entry.id, entry]));
   const displaced: ArchivedPlan[] = [];
   if (snapshot.training === null) return { past, displaced };
-  const archive = (entry: ArchivedPlan) => {
+  const start = rebuildNext(chainOf(snapshot.training), unit);
+  const { state, archived } = advance(start, today, now.toISOString(), unit);
+  for (const entry of archived) {
     const old = past.get(entry.id);
     if (old && !sameContent(old, entry)) displaced.push(old);
     past.set(entry.id, entry);
-    return true;
-  };
-  const start = rebuildNext(chainOf(snapshot.training), unit);
-  return { chain: advance(start, today, archive, now.toISOString(), unit), past, displaced };
+  }
+  return { chain: state, past, displaced };
 }
 
 // The plans of a chain by the id each has or gets in the archive

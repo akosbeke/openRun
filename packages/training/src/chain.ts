@@ -17,16 +17,13 @@ import {
 } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
-import { newPlanState, updatePlan } from './plan.js';
+import { newChainState, newPlanState, updatePlan } from './plan.js';
 import type { ChainState, PlanState } from './plan.js';
 
 // A goal-race result was given while no race or recovery plan is current
 export class NoGoalRaceError extends Error {
   override readonly name = 'NoGoalRaceError';
 }
-
-// Reports whether the entry was stored
-export type Archive = (entry: ArchivedPlan) => boolean;
 
 const NO_WEEK_LEFT = 'leaves no week of the plan to recalibrate';
 
@@ -101,23 +98,21 @@ export function archived(
   return raceResult && current.plan.request.kind === 'race' ? { ...entry, raceResult } : entry;
 }
 
-// Archives the current plan as completed and makes the follower current; undefined when the archive
-// write fails. A base the follower replaces before its first day leaves nothing to archive
+// Makes the follower current, with the current plan archived as completed. A base the follower
+// replaces before its first day leaves nothing to archive
 function switchTo(
   state: ChainState,
   next: NonNullable<ChainState['next']>,
-  archive: Archive,
   at: string,
   unit: DistanceUnit,
-): ChainState | undefined {
+): { state: ChainState; archived?: ArchivedPlan } {
   const { plan, lined, id } = next;
   const current = state.current.plan;
   const part = chainPart(current, plan);
   const end = part !== current && part !== undefined ? chainEnd(current, plan) : undefined;
-  if (part !== undefined && !archive(archived(state, 'completed', at, end))) return undefined;
   // The result and the race plan's id stay until the recovery after the race has been archived too
   const fromRace = current.request.kind === 'race';
-  return rebuildNext(
+  const switched = rebuildNext(
     {
       current: newPlanState(plan),
       currentId: id,
@@ -129,28 +124,33 @@ function switchTo(
     },
     unit,
   );
+  if (part === undefined) return { state: switched };
+  return { state: switched, archived: archived(state, 'completed', at, end) };
 }
 
 // The same state when the reason is already there, so an advance that fails again stores nothing
 const withNextError = (s: ChainState, reason: string): ChainState =>
   s.nextError === reason ? s : { ...s, nextError: reason };
 
-// Walks every plan boundary passed by `today` and keeps an open-ended base ahead of it. Stops at
-// the first failed archive write, keeping the boundaries already passed
+// Walks every plan boundary passed by `today` and keeps an open-ended base ahead of it. archived:
+// the plans it finished, oldest first
 export function advance(
   state: ChainState,
   today: IsoDate,
-  archive: Archive,
   at: string,
   unit: DistanceUnit,
-): ChainState {
+): { state: ChainState; archived: ArchivedPlan[] } {
   let s = state;
+  const done: ArchivedPlan[] = [];
+  const moveTo = (next: NonNullable<ChainState['next']>) => {
+    const switched = switchTo(s, next, at, unit);
+    if (switched.archived) done.push(switched.archived);
+    s = switched.state;
+  };
   for (;;) {
     const { current, next } = s;
     if (next && today > chainEnd(current.plan, next.plan)) {
-      const switched = switchTo(s, next, archive, at, unit);
-      if (!switched) return s;
-      s = switched;
+      moveTo(next);
       continue;
     }
     let due: ReturnType<typeof extendIfDue>;
@@ -158,7 +158,8 @@ export function advance(
       due = extendIfDue(current.plan, today, next?.plan);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      return s.extendError === e.message ? s : { ...s, extendError: e.message };
+      const failed = s.extendError === e.message ? s : { ...s, extendError: e.message };
+      return { state: failed, archived: done };
     }
     // The extend no longer fails, so its reason goes
     if (s.extendError !== undefined) {
@@ -178,15 +179,12 @@ export function advance(
         plan = generatePlan(withUnit(followOn(current.plan), unit));
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        return withNextError(s, e.message);
+        return { state: withNextError(s, e.message), archived: done };
       }
-      const fresh = { plan, lined: false, id: followerId(s.currentId, plan) };
-      const switched = switchTo(s, fresh, archive, at, unit);
-      if (!switched) return s;
-      s = switched;
+      moveTo({ plan, lined: false, id: followerId(s.currentId, plan) });
       continue;
     }
-    return s;
+    return { state: s, archived: done };
   }
 }
 
@@ -195,20 +193,13 @@ export function replaceCurrent(
   state: ChainState,
   plan: Plan,
   id: string,
-  archive: Archive,
   at: string,
   unit: DistanceUnit,
-): ChainState {
-  if (!archive(archived(state, state.fallback ? 'completed' : 'abandoned', at))) return state;
-  return rebuildNext(
-    {
-      current: newPlanState(plan),
-      currentId: id,
-      fallback: false,
-      goalDismissed: false,
-    },
-    unit,
-  );
+): { state: ChainState; archived: ArchivedPlan } {
+  return {
+    state: rebuildNext(newChainState(plan, id), unit),
+    archived: archived(state, state.fallback ? 'completed' : 'abandoned', at),
+  };
 }
 
 // A lined-up plan starting today or earlier behind an open-ended base

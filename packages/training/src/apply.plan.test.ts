@@ -1,4 +1,16 @@
-import { addActivity, hotDay, logSession, plannedSnapshot, shortenLimits } from '@openrun/engine';
+import {
+  InvalidRequestError,
+  addActivity,
+  countsForPaceCheck,
+  hotDay,
+  logSession,
+  missedSuggestion,
+  pacedReps,
+  paceCheck,
+  plannedSnapshot,
+  shortenLimits,
+  skipSuggestion,
+} from '@openrun/engine';
 import type {
   ActivitySuggestion,
   IsoDate,
@@ -116,7 +128,11 @@ const changes: [string, PlanChangeBody, TrainingDocument?][] = [
   ['recalibrate', { op: 'recalibrate', args: { result: raceResult } }],
   ['shortenForActivity', { op: 'shortenForActivity', args: { suggestion } }],
   ['easeForActivity', { op: 'easeForActivity', args: { suggestion } }],
-  ['changeUnit', { op: 'changeUnit', args: { from: '2026-12-14', unit: 'mi' } }],
+  [
+    'changeUnit',
+    { op: 'changeUnit', args: { from: '2026-12-14', unit: 'mi' } },
+    applyOperation(doc, make({ op: 'setUnit', args: { unit: 'mi' } })).doc,
+  ],
 ];
 
 const currentOf = (d: TrainingDocument) => {
@@ -197,6 +213,58 @@ describe('applyOperation: plan changes', () => {
     expect(after.fitness).toEqual(doc.fitness);
   });
 
+  it('dismisses the pace, skip and missed-run suggestions without an undo entry', () => {
+    const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');
+    const paced = runs.filter(countsForPaceCheck).slice(0, 3);
+    const paceDay = paced.at(-1)?.date as IsoDate;
+    const fast = paced.reduce(
+      (p, s, i) =>
+        logSession(
+          p,
+          {
+            sessionId: s.id,
+            date: s.date,
+            status: 'done',
+            where: 'treadmill',
+            effort: [4, 4, 6][i] as number,
+            repKph: pacedReps(s, 'km').map((r) => r.plannedKph),
+          },
+          paceDay,
+        ),
+      plan,
+    );
+    const first = runs[0] as RunSession;
+    const skipped = logSession(
+      plan,
+      { sessionId: first.id, date: first.date, status: 'skipped', skipReason: 'ill' },
+      first.date,
+    );
+    // Ran the first run, then missed every run up to TODAY
+    const missed = logSession(
+      plan,
+      { sessionId: first.id, date: first.date, status: 'done' },
+      first.date,
+    );
+    const cases = [
+      ['pace', fast, paceDay, (p: Plan, d: IsoDate) => paceCheck(p, d)?.suggestion],
+      ['skip', skipped, first.date, skipSuggestion],
+      ['missed', missed, TODAY, (p: Plan, d: IsoDate) => missedSuggestion(p, d)],
+    ] as const;
+    for (const [kind, start, today, suggested] of cases) {
+      expect(suggested(start, today), kind).toBeDefined();
+      const op = makeOperation({ op: 'dismissSuggestion', args: { kind } }, { today, at: AT }, []);
+      const after = applyOperation(docOf(start), op).doc;
+      expect(suggested(currentOf(after).plan, today), kind).toBeUndefined();
+      expect(currentOf(after).history).toEqual([]);
+    }
+  });
+
+  it('refuses to undo a change that is not in the history', () => {
+    expect(() => applyOperation(doc, make({ op: 'undo', args: { entryId: 'nope' } }))).toThrow(
+      InvalidRequestError,
+    );
+  });
+
   it('rewrites the run’s treadmill speeds on a treadmill log', () => {
     const speed = sessions(plan).find(
       (s): s is RunSession =>
@@ -250,6 +318,13 @@ describe('applyOperation: plan changes', () => {
     expect(() => proposalOf(emptyDocument, body, { today: TODAY }, [])).toThrow(NoPlanError);
     expect(() =>
       applyOperation(emptyDocument, make({ op: 'undo', args: { entryId: 'e1' } })),
+    ).toThrow(NoPlanError);
+    expect(() =>
+      applyOperation(emptyDocument, make({ op: 'dismissSuggestion', args: { kind: 'pace' } })),
+    ).toThrow(NoPlanError);
+    const entry = { sessionId: run.id, date: run.date, status: 'done' as const };
+    expect(() =>
+      applyOperation(emptyDocument, make({ op: 'logSession', args: { entry } })),
     ).toThrow(NoPlanError);
   });
 });

@@ -28,7 +28,9 @@ import type {
   DistanceUnit,
   EaseWindow,
   HotDay,
+  HrSetting,
   IsoDate,
+  PlanRequest,
   PlannedActivity,
   Proposal,
   RaceResult,
@@ -70,7 +72,15 @@ export type OperationBody =
       op: 'dismissSuggestion';
       args: { kind: 'pace' | 'skip' | 'missed' } | { kind: 'activity'; sessionId: string };
     }
-  | { op: 'logSession'; args: { entry: SessionLog } };
+  | { op: 'logSession'; args: { entry: SessionLog } }
+  | { op: 'startPlan'; args: { request: PlanRequest; id: string; unit: DistanceUnit } }
+  | { op: 'lineUp'; args: { request: PlanRequest } }
+  | { op: 'removeLined'; args: Record<string, never> }
+  | { op: 'dismissGoal'; args: Record<string, never> }
+  | { op: 'setRaceResult'; args: { result: RaceResult } }
+  | { op: 'advance'; args: Record<string, never> }
+  | { op: 'setUnit'; args: { unit: DistanceUnit } }
+  | { op: 'setHr'; args: { setting: HrSetting } };
 
 // Plain JSON: a host stores it and replays it later, getting the same document
 export type Operation = OperationBody & {

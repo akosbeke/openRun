@@ -25,20 +25,23 @@ describe('advance with the archive store', () => {
   it('a switch retried after a lost plan write archives the plan once', () => {
     const state = chainOf(fixturePlans.benchmark);
     const storage = memoryStorage();
-    const archive = (e: ArchivedPlan) => archivePlan(storage, e);
+    const archive = (entries: readonly ArchivedPlan[]) =>
+      entries.forEach((e) => archivePlan(storage, e));
     // The archive entry was written but the plan document was not, so the switch runs again
-    advance(state, '2027-01-25', archive, NOW, 'km');
-    const retried = advance(state, '2027-01-25', archive, NOW, 'km');
-    expect(retried.current.plan.request.kind).toBe('recovery');
+    archive(advance(state, '2027-01-25', NOW, 'km').archived);
+    const retried = advance(state, '2027-01-25', NOW, 'km');
+    archive(retried.archived);
+    expect(retried.state.current.plan.request.kind).toBe('recovery');
     expect(loadArchive(storage).entries.map((e) => e.id)).toEqual([state.currentId]);
   });
 
   it('a walk retried after a lost plan write archives each plan once', () => {
     const state = chainOf(fixturePlans.benchmark);
     const storage = memoryStorage();
-    const archive = (e: ArchivedPlan) => archivePlan(storage, e);
-    advance(state, '2027-02-03', archive, NOW, 'km');
-    advance(state, '2027-02-03', archive, '2027-02-03T09:00:00.000Z', 'km');
+    const archive = (entries: readonly ArchivedPlan[]) =>
+      entries.forEach((e) => archivePlan(storage, e));
+    archive(advance(state, '2027-02-03', NOW, 'km').archived);
+    archive(advance(state, '2027-02-03', '2027-02-03T09:00:00.000Z', 'km').archived);
     expect(
       loadArchive(storage)
         .entries.map((e) => e.plan.request.kind)
@@ -55,9 +58,7 @@ describe('advance with the archive store', () => {
       '2026-12-01',
       'km',
     );
-    const entries: ArchivedPlan[] = [];
-    advance(state, '2027-01-06', (e) => entries.push(e) > 0, NOW, 'km');
-    const [entry] = entries;
+    const [entry] = advance(state, '2027-01-06', NOW, 'km').archived;
     if (!entry) throw new Error('expected an archived base');
     const storage = memoryStorage();
     archivePlan(storage, entry);
