@@ -533,6 +533,27 @@ describe('createTrainingStore', () => {
     expect(loadTrainingDocument(storage, AFTER_RACE).doc.chain).toBeUndefined();
   });
 
+  it('replace removes a past plan and the unit only after the plan', async () => {
+    const { storage, store } = started();
+    store.dispatch(advance);
+    await store.dispatchRuns(
+      runsOp({ op: 'recordRuns', args: { records: [runRecord('r1', AT)] } }),
+    );
+    // The run list can't be written, so neither can the plan be removed
+    storage.failing.add(RUN_SUMMARIES_KEY);
+    const result = await store.replace(emptyDocument, new Map());
+    expect(result.saved).toBe(false);
+    expect(storage.data.has(PLAN_KEY)).toBe(true);
+    expect(storage.data.has(UNIT_KEY)).toBe(true);
+    expect(storage.data.has(archiveKey('c1'))).toBe(true);
+    expect(JSON.parse(storage.data.get(ARCHIVE_KEY) ?? '')).toEqual(['c1']);
+    storage.failing.delete(RUN_SUMMARIES_KEY);
+    expect(store.saveDirty().saved).toBe(true);
+    expect(storage.data.has(PLAN_KEY)).toBe(false);
+    expect(storage.data.has(UNIT_KEY)).toBe(false);
+    expect(storage.data.has(archiveKey('c1'))).toBe(false);
+  });
+
   it('replace with the same document writes nothing', async () => {
     const { storage, store } = started();
     const result = await store.replace({ ...store.doc() }, new Map());

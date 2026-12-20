@@ -295,6 +295,10 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       if (!written) return;
       dirty.archive.delete(entry.id);
     }
+  }
+
+  // After the chain, as a stored chain can point at a past plan through its race
+  function removePastPlans(): void {
     for (const id of [...dirty.removedPastPlans]) {
       if (deps.held() || !unarchivePlan(storage, id)) return;
       dirty.removedPastPlans.delete(id);
@@ -318,12 +322,15 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       if (!(doc.chain === undefined ? remove(PLAN_KEY) : saveChain(storage, doc.chain))) return;
       dirty.chain = false;
     }
+    removePastPlans();
     if (dirty.fitness && saveFitnessLog(storage, doc.fitness)) dirty.fitness = false;
   }
 
   function saveSettings(): void {
-    if (dirty.unit && (doc.unit === undefined ? remove(UNIT_KEY) : saveUnit(storage, doc.unit)))
-      dirty.unit = false;
+    // A stored chain needs its unit, so the unit is removed only after the chain
+    const saveUnitKey = () =>
+      doc.unit === undefined ? !dirty.chain && remove(UNIT_KEY) : saveUnit(storage, doc.unit);
+    if (dirty.unit && saveUnitKey()) dirty.unit = false;
     if (dirty.hr && saveHrSetting(storage, doc.hr)) dirty.hr = false;
   }
 
