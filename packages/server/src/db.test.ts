@@ -81,7 +81,7 @@ describe('openDatabase', () => {
       `INSERT INTO documents (account_id, generation, document, version, updated_at) VALUES (?, 'g', '{}', 0, ?)`,
     ).run(id, now);
     db.prepare(
-      `INSERT INTO operations (account_id, version, op_id, operation, received_at) VALUES (?, 1, 'o', '{}', ?)`,
+      `INSERT INTO operations (account_id, version, op_id, operation, received_at, request_hash, answer) VALUES (?, 1, 'o', '{}', ?, 'h', '{}')`,
     ).run(id, now);
     db.prepare(`INSERT INTO tracks (account_id, run_id, track) VALUES (?, 'r', '[]')`).run(id);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
@@ -94,7 +94,7 @@ describe('openDatabase', () => {
     const a = addAccount('ada');
     const b = addAccount('bob');
     const insert = db.prepare(
-      `INSERT INTO operations (account_id, version, op_id, operation, received_at) VALUES (?, ?, 'same', '{}', 'now')`,
+      `INSERT INTO operations (account_id, version, op_id, operation, received_at, request_hash, answer) VALUES (?, ?, 'same', '{}', 'now', 'h', '{}')`,
     );
     insert.run(a, 1);
     insert.run(b, 1);

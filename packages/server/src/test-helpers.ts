@@ -9,6 +9,7 @@ import { openDatabase, type Database } from './db.js';
 import type { LogLine } from './http.js';
 import { issueSetupCode } from './invites.js';
 import type { PasswordHasher } from './passwords.js';
+import { MIN_CLIENT_VERSION } from './sync.js';
 
 export interface TestServer {
   url: string;
@@ -265,6 +266,12 @@ export async function connectDevice(
   return answer.access_token;
 }
 
+/** A GET from an up-to-date app, with the device key when given. */
 export function apiGet(server: TestServer, path: string, key?: string): Promise<Response> {
-  return fetch(server.url + path, key ? { headers: { Authorization: `Bearer ${key}` } } : {});
+  return fetch(server.url + path, {
+    headers: {
+      'OpenRun-Client-Version': MIN_CLIENT_VERSION,
+      ...(key && { Authorization: `Bearer ${key}` }),
+    },
+  });
 }

@@ -1,0 +1,340 @@
+import { createHash } from 'node:crypto';
+import { ENGINE_VERSION, EngineError } from '@openrun/engine';
+import {
+  InvalidDocumentError,
+  InvalidOperationError,
+  LinedStartError,
+  MissingUnitError,
+  NoGoalRaceError,
+  NoPlanError,
+  applyOperation,
+  checkDocument,
+  checkTracks,
+  emptyDocument,
+  fingerprint,
+  isRecord,
+  needsExpect,
+  parseOperation,
+  type Operation,
+  type Outcome,
+} from '@openrun/training';
+import type { AppDeps } from './app.js';
+import { requireDevice, type Device } from './devices.js';
+import {
+  clearTraining,
+  createDocument,
+  loadDocument,
+  readPosition,
+  readTrack,
+  recordTracks,
+  removeTracks,
+  updateDocument,
+  writeTrack,
+} from './documents.js';
+import { errorName, json, type Handler, type Reply, type Request, type Router } from './http.js';
+
+export const SERVER_VERSION = '0.1.0';
+export const MIN_CLIENT_VERSION = '0.1.0';
+
+const PAGE_OPERATIONS = 500;
+const PAGE_BYTES = 4 * 1024 * 1024;
+const MAX_ID = 200;
+const MAX_TOKEN = 100;
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+
+/** Compares two `x.y.z` versions numerically; undefined when either is not one. */
+function compareVersions(a: string, b: string): number | undefined {
+  const x = VERSION.exec(a);
+  const y = VERSION.exec(b);
+  if (!x || !y) return undefined;
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(x[i]) - Number(y[i]);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+type ApiHandler = (req: Request, accountId: number, device: Device) => Reply | Promise<Reply>;
+
+/** A route for a device: its key gives the account, and its app must be new enough. */
+function api(deps: AppDeps, handler: ApiHandler): Handler {
+  return (req) => {
+    const found = requireDevice(deps, req);
+    if (!found) return json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
+    const client = req.headers['openrun-client-version'];
+    const order =
+      typeof client === 'string' ? compareVersions(client, MIN_CLIENT_VERSION) : undefined;
+    if (order === undefined || order < 0) {
+      return json(426, { status: 'updateApp', minimum: MIN_CLIENT_VERSION });
+    }
+    return handler(req, found.account.id, found.device);
+  };
+}
+
+function invalid(req: Request, message: string, error?: Error): Reply {
+  if (error) req.error = errorName(error);
+  return json(400, { status: 'invalid', message });
+}
+
+const rawJson = (status: number, body: string): Reply => ({
+  status,
+  contentType: 'application/json; charset=utf-8',
+  body,
+});
+
+// JSON with every object's keys sorted, so a resent operation compares equal however it was written
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (typeof v === 'object' && v !== null) {
+    const fields = Object.keys(v)
+      .sort()
+      .flatMap((k) => {
+        const x = (v as Record<string, unknown>)[k];
+        return x === undefined ? [] : [`${JSON.stringify(k)}:${canonical(x)}`];
+      });
+    return `{${fields.join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+const isRefusal = (e: unknown): e is Error =>
+  e instanceof EngineError ||
+  e instanceof NoPlanError ||
+  e instanceof LinedStartError ||
+  e instanceof NoGoalRaceError ||
+  e instanceof MissingUnitError;
+
+interface Send {
+  id: string;
+  generation?: string;
+  base: number;
+  operation: Operation;
+  expect?: string;
+}
+
+const isToken = (v: unknown, max: number): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** The send's fields, or why they are not one; the operation is parsed separately. */
+function sendFields(body: unknown): Omit<Send, 'operation'> | string {
+  if (!isRecord(body)) return 'The body is not an object';
+  const { id, generation, base, expect } = body;
+  if (!isToken(id, MAX_ID)) return `id is not a string of 1 to ${MAX_ID} characters`;
+  if (generation !== undefined && !isToken(generation, MAX_TOKEN))
+    return 'generation is not a string';
+  if (!Number.isSafeInteger(base) || (base as number) < 0) return 'base is not a version';
+  if (expect !== undefined && !isToken(expect, MAX_TOKEN)) return 'expect is not a fingerprint';
+  return {
+    id,
+    base: base as number,
+    ...(generation !== undefined && { generation }),
+    ...(expect !== undefined && { expect }),
+  };
+}
+
+const newerEngine = (v: unknown): boolean =>
+  isRecord(v) &&
+  typeof v.engineVersion === 'string' &&
+  (compareVersions(v.engineVersion, ENGINE_VERSION) ?? 0) > 0;
+
+function sendOperation(
+  deps: AppDeps,
+  req: Request,
+  accountId: number,
+  deviceId: number,
+  send: Send,
+): Reply {
+  const { db } = deps;
+  const { operation: op } = send;
+  const hash = createHash('sha256')
+    .update(canonical({ ...send, id: undefined }))
+    .digest('hex');
+  return db.transaction((): Reply => {
+    const logged = db
+      .prepare('SELECT request_hash, answer FROM operations WHERE account_id = ? AND op_id = ?')
+      .get(accountId, send.id) as { request_hash: string; answer: string } | undefined;
+    if (logged) {
+      return logged.request_hash === hash
+        ? rawJson(200, logged.answer)
+        : json(409, { status: 'idReused' });
+    }
+    const stored = loadDocument(db, accountId);
+    if (stored ? stored.generation !== send.generation : send.generation !== undefined) {
+      return json(409, { status: 'download' });
+    }
+    const version = stored?.version ?? 0;
+    if (send.base > version) return invalid(req, 'base is after the current version');
+
+    let result: ReturnType<typeof applyOperation>;
+    try {
+      result = applyOperation(stored?.document ?? emptyDocument, op);
+    } catch (e) {
+      if (!isRefusal(e)) throw e;
+      req.error = e.name;
+      return json(422, { status: 'refused', error: { name: e.name, message: e.message } });
+    }
+    const after = result.doc;
+    const print = fingerprint(after);
+    if (needsExpect(op) && send.base < version && print !== send.expect) {
+      return json(409, { status: 'recheck', version, document: after });
+    }
+    // A change the engine made that the next load would refuse fails here, not on every later call
+    checkDocument(after);
+
+    const now = deps.clock();
+    const next = version + 1;
+    if (!stored) createDocument(db, accountId, emptyDocument, now);
+    updateDocument(db, accountId, after, next, now);
+    const answer = JSON.stringify({
+      status: 'applied',
+      version: next,
+      outcome: result.outcome satisfies Outcome,
+      fingerprint: print,
+    });
+    db.prepare(
+      `INSERT INTO operations (account_id, version, op_id, operation, received_at, device_id, request_hash, answer)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(accountId, next, send.id, JSON.stringify(op), now.toISOString(), deviceId, hash, answer);
+    if (op.op === 'recordRuns') recordTracks(db, accountId, after, op.args.records);
+    if (result.outcome.kind === 'import') {
+      recordTracks(db, accountId, after, result.outcome.records);
+    }
+    if (op.op === 'deleteRuns') removeTracks(db, accountId, op.args.ids);
+    return rawJson(200, answer);
+  });
+}
+
+export function registerSync(router: Router, deps: AppDeps): void {
+  const { db } = deps;
+
+  router.get(
+    '/api/status',
+    api(deps, (_req, accountId) =>
+      json(200, {
+        server: SERVER_VERSION,
+        engine: ENGINE_VERSION,
+        minimumClient: MIN_CLIENT_VERSION,
+        ...readPosition(db, accountId),
+      }),
+    ),
+  );
+
+  router.get(
+    '/api/document',
+    api(deps, (_req, accountId) => {
+      const stored = loadDocument(db, accountId);
+      return stored ? json(200, stored) : json(404, { status: 'empty' });
+    }),
+  );
+
+  router.post(
+    '/api/document',
+    api(deps, async (req, accountId) => {
+      const body = await req.json();
+      if (!isRecord(body)) return invalid(req, 'The body is not an object');
+      let checked: {
+        document: ReturnType<typeof checkDocument>;
+        tracks: ReturnType<typeof checkTracks>;
+      };
+      try {
+        const document = checkDocument(body.document);
+        const tracked = new Set(document.runs.filter((r) => r.hasTrack).map((r) => r.id));
+        checked = { document, tracks: checkTracks(body.tracks, tracked) };
+      } catch (e) {
+        if (!(e instanceof InvalidDocumentError)) throw e;
+        return invalid(req, e.message, e);
+      }
+      return db.transaction(() => {
+        if (readPosition(db, accountId)) return json(409, { status: 'notEmpty' });
+        const generation = createDocument(db, accountId, checked.document, deps.clock());
+        for (const [runId, track] of checked.tracks) writeTrack(db, accountId, runId, track);
+        return json(201, { generation, version: 0 });
+      });
+    }),
+  );
+
+  router.delete(
+    '/api/document',
+    api(deps, async (req, accountId) => {
+      const body = await req.json();
+      if (!isRecord(body) || body.confirm !== 'delete') {
+        return invalid(req, 'confirm is not "delete"');
+      }
+      db.transaction(() => clearTraining(db, accountId));
+      return { status: 204, contentType: 'text/plain; charset=utf-8', body: '' };
+    }),
+  );
+
+  router.get(
+    '/api/tracks/:runId',
+    api(deps, (req, accountId) => {
+      const track = readTrack(db, accountId, req.params['runId'] ?? '');
+      return track === undefined
+        ? json(404, { status: 'notFound' })
+        : rawJson(200, `{"track":${track}}`);
+    }),
+  );
+
+  router.get(
+    '/api/operations',
+    api(deps, (req, accountId) => {
+      const generation = req.query.get('generation');
+      const afterText = req.query.get('after') ?? '';
+      if (!generation) return invalid(req, 'generation is missing');
+      if (!/^\d{1,15}$/.test(afterText)) return invalid(req, 'after is not a version');
+      const after = Number(afterText);
+      const position = readPosition(db, accountId);
+      if (position?.generation !== generation) return json(409, { status: 'download' });
+      if (after > position.version) return invalid(req, 'after is past the current version');
+
+      const rows = db
+        .prepare(
+          'SELECT version, operation FROM operations WHERE account_id = ? AND version > ? ORDER BY version LIMIT ?',
+        )
+        .iterate(accountId, after, PAGE_OPERATIONS) as Iterable<{
+        version: number;
+        operation: string;
+      }>;
+      // Stored text is the JSON the server wrote; it goes out as is
+      const entries: string[] = [];
+      let bytes = 0;
+      let last = after;
+      for (const row of rows) {
+        const entry = `{"version":${row.version},"operation":${row.operation}}`;
+        const size = Buffer.byteLength(entry) + 1;
+        if (entries.length > 0 && bytes + size > PAGE_BYTES) break;
+        entries.push(entry);
+        bytes += size;
+        last = row.version;
+      }
+      const more = last < position.version;
+      return rawJson(
+        200,
+        `{"generation":${JSON.stringify(generation)},"version":${position.version},"operations":[${entries.join(',')}],"more":${more}}`,
+      );
+    }),
+  );
+
+  router.post(
+    '/api/operations',
+    api(deps, async (req, accountId, device) => {
+      const body = await req.json();
+      const fields = sendFields(body);
+      if (typeof fields === 'string') return invalid(req, fields);
+      const raw = (body as Record<string, unknown>).operation;
+      // Before the parse: a newer engine may send kinds and fields this one does not know
+      if (newerEngine(raw)) return json(422, { status: 'updateServer', engine: ENGINE_VERSION });
+      let operation: Operation;
+      try {
+        operation = parseOperation(raw, deps.clock().toISOString().slice(0, 10));
+      } catch (e) {
+        if (!(e instanceof InvalidOperationError)) throw e;
+        return invalid(req, e.message, e);
+      }
+      if (needsExpect(operation) && fields.expect === undefined) {
+        return invalid(req, `expect is required for ${operation.op}`);
+      }
+      return sendOperation(deps, req, accountId, device.id, { ...fields, operation });
+    }),
+  );
+}

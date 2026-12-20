@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS operations (
   operation TEXT NOT NULL,
   received_at TEXT NOT NULL,
   device_id INTEGER REFERENCES devices (id) ON DELETE SET NULL,
+  request_hash TEXT NOT NULL,
+  answer TEXT NOT NULL,
   PRIMARY KEY (account_id, version),
   UNIQUE (account_id, op_id)
 ) STRICT;

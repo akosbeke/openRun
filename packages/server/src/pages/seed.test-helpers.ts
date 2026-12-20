@@ -23,8 +23,8 @@ export function seedTraining(db: Database, accountId: number): number {
      VALUES (?, 'g1', ?, 1, '2026-12-20T08:00:00Z')`,
   ).run(accountId, document);
   db.prepare(
-    `INSERT INTO operations (account_id, version, op_id, operation, received_at, device_id)
-     VALUES (?, 1, 'op1', ?, '2026-12-20T08:00:00Z', ?)`,
+    `INSERT INTO operations (account_id, version, op_id, operation, received_at, device_id, request_hash, answer)
+     VALUES (?, 1, 'op1', ?, '2026-12-20T08:00:00Z', ?, 'h', '{}')`,
   ).run(
     accountId,
     JSON.stringify({ kind: 'recordRuns', runId: TRAINING.runId }),

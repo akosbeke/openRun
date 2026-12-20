@@ -5,6 +5,7 @@ import type {
   ServerResponse,
 } from 'node:http';
 import { performance } from 'node:perf_hooks';
+import { InvalidDocumentError, InvalidOperationError } from '@openrun/training';
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -39,6 +40,8 @@ export interface Request {
   readonly raw: IncomingMessage;
   /** The account served, for the log line. */
   account?: number;
+  /** Why a handled request failed, for the log line: an error's name and path, never its message. */
+  error?: string;
   json(): Promise<unknown>;
   form(): Promise<URLSearchParams>;
 }
@@ -142,6 +145,7 @@ export class Router {
             ms: Math.round(performance.now() - started),
           };
           if (req.account !== undefined) line.account = req.account;
+          error ??= req.error;
           if (error !== undefined) line.error = error;
           log(line);
         })
@@ -173,7 +177,11 @@ export class Router {
   }
 }
 
-function errorName(e: unknown): string {
+/** The error's name, and where in the data it failed for a document or operation check. */
+export function errorName(e: unknown): string {
+  if (e instanceof InvalidDocumentError || e instanceof InvalidOperationError) {
+    return `${e.name} at ${e.path}`;
+  }
   return e instanceof Error ? e.name : typeof e;
 }
 
