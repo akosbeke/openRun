@@ -12,6 +12,8 @@ export interface Limits {
   token: RateLimiter;
   /** Client registrations, kept or refused: 10 an hour per address. */
   register: RateLimiter;
+  /** Authorise requests for any client but the app's, which may fetch its document: 30 in 15 minutes. */
+  clientLookup: RateLimiter;
 }
 
 export interface PageDeps extends AppDeps {
@@ -26,6 +28,7 @@ export function newLimits(): Limits {
     invite: new RateLimiter(),
     token: new RateLimiter(),
     register: new RateLimiter(10, 60 * 60_000),
+    clientLookup: new RateLimiter(30),
   };
 }
 

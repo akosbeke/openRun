@@ -4,11 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
+import type { FetchDocument } from './clients.js';
 import type { Config } from './config.js';
 import { openDatabase, type Database } from './db.js';
 import type { LogLine } from './http.js';
 import { issueSetupCode } from './invites.js';
 import { PasswordHasher, type Derive } from './passwords.js';
+import { FetchRefusedError } from './safeFetch.js';
 import { MIN_CLIENT_VERSION } from './sync.js';
 
 export interface TestServer {
@@ -22,7 +24,12 @@ export interface TestServer {
 
 /** The real server on a free port with a fresh database in a temporary folder. */
 export async function startTestServer(
-  opts: { now?: Date; trustProxy?: boolean; hasher?: PasswordHasher } = {},
+  opts: {
+    now?: Date;
+    trustProxy?: boolean;
+    hasher?: PasswordHasher;
+    fetchDocument?: FetchDocument;
+  } = {},
 ): Promise<TestServer> {
   const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
   const db = openDatabase(join(dataDir, 'openrun.db'));
@@ -40,6 +47,10 @@ export async function startTestServer(
     db,
     clock: () => now,
     log: (line) => logs.push(line),
+    // Tests never reach the internet: a client metadata document is refused unless one is given.
+    fetchDocument:
+      opts.fetchDocument ??
+      (() => Promise.reject(new FetchRefusedError('The client metadata is not fetched in tests'))),
     ...(opts.hasher && { hasher: opts.hasher }),
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -249,6 +260,57 @@ export async function pressConnect(browser: Browser, path: string): Promise<URL>
   const location = res.headers.get('location');
   if (res.status !== 303 || !location) throw new Error(`Connect answered ${res.status}`);
   return new URL(location);
+}
+
+/**
+ * Opens an assistant's `/authorize` and answers the consent page: the preset categories with
+ * `choices` over them, then Connect or Cancel. Returns the redirect address.
+ */
+export async function pressConsent(
+  browser: Browser,
+  path: string,
+  choices: Record<string, string> = {},
+  answer: 'connect' | 'cancel' = 'connect',
+): Promise<URL> {
+  const page = await browser.get(path);
+  if (page.status !== 200) throw new Error(`Authorize answered ${page.status}`);
+  const res = await browser.post('/authorize', {
+    ...consentFields(browser.lastPage),
+    ...choices,
+    answer,
+  });
+  const location = res.headers.get('location');
+  if (res.status !== 303 || !location) throw new Error(`Consent answered ${res.status}`);
+  return new URL(location);
+}
+
+/** The hidden fields and the preset category choices of a consent page. */
+export function consentFields(page: string): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const [, name, value] of page.matchAll(
+    /<input type="hidden" name="([^"]+)" value="([^"]*)"/g,
+  )) {
+    if (name && name !== 'token') fields[name] = unescapeHtml(value ?? '');
+  }
+  for (const [category, choice] of Object.entries(consentRows(page))) {
+    fields[category] = choice.selected;
+  }
+  return fields;
+}
+
+/** Each category row of a consent page: the choices it offers and the one preset. */
+export function consentRows(page: string): Record<string, { offered: string[]; selected: string }> {
+  const rows: Record<string, { offered: string[]; selected: string }> = {};
+  for (const [, name, options] of page.matchAll(
+    /<select[^>]* name="([^"]+)"[^>]*>(.*?)<\/select>/gs,
+  )) {
+    const values = [...(options ?? '').matchAll(/<option value="([^"]+)"( selected)?/g)];
+    rows[name ?? ''] = {
+      offered: values.map((m) => m[1] ?? ''),
+      selected: values.find((m) => m[2])?.[1] ?? '',
+    };
+  }
+  return rows;
 }
 
 function unescapeHtml(text: string): string {

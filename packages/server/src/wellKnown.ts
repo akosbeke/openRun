@@ -1,19 +1,24 @@
 import type { AppDeps } from './app.js';
 import { SCOPES } from './clients.js';
+import type { Config } from './config.js';
 import { json, type Reply, type Router } from './http.js';
 
 // Public, unchanging documents any client (browser-based ones too) may read and keep for an hour.
 const HEADERS = { 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' };
 
+export const issuer = (config: Config) => config.publicUrl.origin;
+
+/** The only resource (RFC 8707) tokens are given for. */
+export const mcpResource = (config: Config) => `${issuer(config)}/mcp`;
+
 /** OAuth discovery: protected resource metadata (RFC 9728) and server metadata (RFC 8414). */
 export function registerWellKnown(router: Router, deps: AppDeps): void {
   const protectedResource = (): Reply => {
-    const origin = deps.config.publicUrl.origin;
     return json(
       200,
       {
-        resource: `${origin}/mcp`,
-        authorization_servers: [origin],
+        resource: mcpResource(deps.config),
+        authorization_servers: [issuer(deps.config)],
         scopes_supported: SCOPES,
         bearer_methods_supported: ['header'],
       },
@@ -24,7 +29,7 @@ export function registerWellKnown(router: Router, deps: AppDeps): void {
   router.get('/.well-known/oauth-protected-resource/mcp', protectedResource);
 
   router.get('/.well-known/oauth-authorization-server', () => {
-    const origin = deps.config.publicUrl.origin;
+    const origin = issuer(deps.config);
     return json(
       200,
       {

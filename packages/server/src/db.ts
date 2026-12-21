@@ -99,6 +99,9 @@ CREATE TABLE oauth_clients (
   fetched_at TEXT,
   created_at TEXT NOT NULL
 ) STRICT;
+
+ALTER TABLE auth_codes ADD COLUMN grants TEXT;
+ALTER TABLE auth_codes ADD COLUMN resource TEXT;
 `,
 ];
 

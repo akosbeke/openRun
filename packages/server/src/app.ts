@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
-import { registerClients } from './clients.js';
+import { registerClients, type FetchDocument } from './clients.js';
 import { STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
 import { registerToken } from './oauth.js';
@@ -25,6 +25,8 @@ export interface AppDeps {
   log: (line: LogLine) => void;
   /** Defaults to scrypt, 2 hashes at once. */
   hasher?: PasswordHasher;
+  /** Fetches client metadata documents; defaults to the checked internet fetch. */
+  fetchDocument?: FetchDocument;
 }
 
 export function createApp(deps: AppDeps): Server {

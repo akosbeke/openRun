@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cleanName } from './accounts.js';
+import type { Grants } from '@openrun/coach';
+import { findClient, redirectAllowed, type Client, type FetchDocument } from './clients.js';
 import type { Database } from './db.js';
 import { createDevice } from './devices.js';
 import { json, type Reply, type Request, type Router } from './http.js';
@@ -7,7 +9,7 @@ import type { PageDeps } from './pages/common.js';
 import { ipKey } from './pages/common.js';
 import { hashSecret, newSecret, sameSecret } from './secrets.js';
 
-/** The only client in 3b and its only redirect address. */
+/** The app's own client and its only redirect address. */
 export const CLIENT_ID = 'openrun-app';
 export const CLIENT_NAME = 'openRun app';
 export const REDIRECT_URI = 'openrun://connected';
@@ -23,14 +25,30 @@ const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 // Printable ASCII without space.
 const STATE = new RegExp(`^[\\x21-\\x7e]{1,${MAX_STATE_LENGTH}}$`);
 
-export interface AuthorizeRequest {
+interface RequestBase {
+  redirectUri: string;
   state: string;
   codeChallenge: string;
+}
+
+export interface AppRequest extends RequestBase {
+  kind: 'app';
   deviceName: string;
 }
 
+export interface AssistantRequest extends RequestBase {
+  kind: 'assistant';
+  client: Client;
+  resource: string;
+}
+
+export type AuthorizeRequest = AppRequest | AssistantRequest;
+
+/** A request the runner agreed to: an assistant's carries the access chosen. */
+export type CodeRequest = AppRequest | (AssistantRequest & { grants: Grants });
+
 /** The single value of a field, or undefined when it is missing or given more than once. */
-function single(fields: URLSearchParams, name: string): string | undefined {
+export function single(fields: URLSearchParams, name: string): string | undefined {
   const values = fields.getAll(name);
   return values.length === 1 ? values[0] : undefined;
 }
@@ -46,47 +64,94 @@ function cleanDeviceName(raw: string | undefined): string | undefined {
   return name;
 }
 
-/** The authorise fields (from the query or the Connect form), if every one is valid. */
-export function parseAuthorize(fields: URLSearchParams): AuthorizeRequest | undefined {
-  if (single(fields, 'client_id') !== CLIENT_ID) return undefined;
-  if (single(fields, 'redirect_uri') !== REDIRECT_URI) return undefined;
+export interface AuthorizeContext {
+  db: Database;
+  now: Date;
+  /** The resource an assistant must ask for. */
+  resource: string;
+  fetchDocument?: FetchDocument | undefined;
+}
+
+/**
+ * The authorise fields (from the query or the consent form), if the client is known, the redirect
+ * address is one of its own and every field is valid. The app needs a device name, an assistant
+ * this server's resource.
+ */
+export async function parseAuthorize(
+  fields: URLSearchParams,
+  context: AuthorizeContext,
+): Promise<AuthorizeRequest | undefined> {
+  const clientId = single(fields, 'client_id');
+  const redirectUri = single(fields, 'redirect_uri');
+  if (clientId === undefined || redirectUri === undefined) return undefined;
   if (single(fields, 'code_challenge_method') !== 'S256') return undefined;
   if (fields.has('response_type') && single(fields, 'response_type') !== 'code') return undefined;
   const state = single(fields, 'state');
   const codeChallenge = single(fields, 'code_challenge');
-  const deviceName = cleanDeviceName(single(fields, 'device_name'));
   if (!state || !STATE.test(state)) return undefined;
   if (!codeChallenge || !CHALLENGE.test(codeChallenge)) return undefined;
-  if (!deviceName) return undefined;
-  return { state, codeChallenge, deviceName };
+  // Last: it may fetch the client's document.
+  const client = await findClient(context.db, clientId, context.now, context.fetchDocument);
+  if (!client || !redirectAllowed(client, redirectUri)) return undefined;
+  const base = { redirectUri, state, codeChallenge };
+  if (client.firstParty) {
+    const deviceName = cleanDeviceName(single(fields, 'device_name'));
+    return deviceName ? { kind: 'app', ...base, deviceName } : undefined;
+  }
+  if (single(fields, 'resource') !== context.resource) return undefined;
+  return { kind: 'assistant', ...base, client, resource: context.resource };
 }
 
-/** A new authorisation code for the account; returns the app's address carrying it. */
+/**
+ * The client's redirect address carrying `params` and the state. An assistant's also carries the
+ * issuer (RFC 9207), so it knows which server answered.
+ */
+export function redirectBack(
+  request: AuthorizeRequest,
+  params: Record<string, string>,
+  issuer: string,
+): string {
+  const query = new URLSearchParams({
+    ...params,
+    state: request.state,
+    ...(request.kind === 'assistant' && { iss: issuer }),
+  });
+  // Redirect addresses never hold a fragment, so the query goes last.
+  return `${request.redirectUri}${request.redirectUri.includes('?') ? '&' : '?'}${query.toString()}`;
+}
+
+/** A new authorisation code for the account and the request. */
 export function issueCode(
   db: Database,
   accountId: number,
-  request: AuthorizeRequest,
+  request: CodeRequest,
   now: Date,
 ): string {
   const code = newSecret();
   db.prepare('DELETE FROM auth_codes WHERE used_at IS NOT NULL OR expires_at < ?').run(
     now.toISOString(),
   );
+  const [clientId, deviceName, grants, resource] =
+    request.kind === 'assistant'
+      ? [request.client.id, request.client.name, JSON.stringify(request.grants), request.resource]
+      : [CLIENT_ID, request.deviceName, null, null];
   db.prepare(
     `INSERT INTO auth_codes (code_hash, account_id, client_id, redirect_uri, code_challenge,
-       device_name, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       device_name, grants, resource, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     hashSecret(code),
     accountId,
-    CLIENT_ID,
-    REDIRECT_URI,
+    clientId,
+    request.redirectUri,
     request.codeChallenge,
-    request.deviceName,
+    deviceName,
+    grants,
+    resource,
     now.toISOString(),
     new Date(now.getTime() + CODE_SECONDS * 1000).toISOString(),
   );
-  return `${REDIRECT_URI}?${new URLSearchParams({ code, state: request.state }).toString()}`;
+  return code;
 }
 
 /** Inside a transaction: the account's codes stop working, used or not. */
@@ -130,7 +195,9 @@ function redeemCode(db: Database, grant: Grant, now: Date): string | undefined {
       hash,
     );
     const challenge = createHash('sha256').update(grant.verifier, 'ascii').digest('base64url');
+    // Device keys are for the app only.
     const right =
+      row.client_id === CLIENT_ID &&
       sameSecret(challenge, row.code_challenge) &&
       grant.clientId === row.client_id &&
       grant.redirectUri === row.redirect_uri;
