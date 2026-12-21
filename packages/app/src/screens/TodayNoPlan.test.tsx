@@ -1,0 +1,88 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { summarize } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import runFixture from '../test/fixtures/run.json';
+import { TodayNoPlan } from './TodayNoPlan';
+
+const base = summarize(runFixture as RunRecord);
+const runOn = (date: IsoDate): RunSummary => ({
+  ...base,
+  id: `run-${date}`,
+  date,
+  start: `${date}T07:00:00.000Z`,
+  end: `${date}T07:40:00.000Z`,
+});
+const yoga = (date: IsoDate): ActivityRecord => ({
+  id: `yoga-${date}`,
+  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  start: `${date}T18:00:00.000Z`,
+  end: `${date}T18:30:00.000Z`,
+  date,
+  type: 'yoga',
+  durationS: 1800,
+});
+
+const show = (props: Partial<Parameters<typeof TodayNoPlan>[0]> = {}) =>
+  render(
+    <TodayNoPlan
+      date="2026-12-21"
+      today="2026-12-21"
+      runs={[]}
+      activities={[]}
+      onStart={() => undefined}
+      {...props}
+    />,
+  );
+
+describe('TodayNoPlan', () => {
+  it('leads with Start a plan', () => {
+    const onStart = vi.fn();
+    show({ onStart });
+    const headings = screen.getAllByRole('heading');
+    expect(headings[0]?.textContent).toBe('Today');
+    expect(headings[1]?.textContent).toBe('What’s next?');
+    fireEvent.click(screen.getByRole('button', { name: 'Start a plan' }));
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+
+  it('cannot be dismissed', () => {
+    show();
+    expect(screen.queryByRole('button', { name: /dismiss|close/i })).toBeNull();
+  });
+
+  it('shows the runs and activities of today under Done today', () => {
+    show({
+      runs: [runOn('2026-12-21'), runOn('2026-12-20')],
+      activities: [yoga('2026-12-21'), yoga('2026-12-20')],
+    });
+    const group = screen.getByRole('region', { name: 'Done today' });
+    expect(within(group).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('shows the runs of today whatever day is in the hash', () => {
+    show({ date: '2026-12-20', runs: [runOn('2026-12-21')] });
+    expect(
+      within(screen.getByRole('region', { name: 'Done today' })).getAllByRole('listitem'),
+    ).toHaveLength(1);
+  });
+
+  it('has no Done today group without a run or activity today', () => {
+    show({ runs: [runOn('2026-12-20')], activities: [yoga('2026-12-20')] });
+    expect(screen.queryByText('Done today')).toBeNull();
+  });
+
+  it('shows a notice above the card', () => {
+    show({ notice: 'Your data is deleted from this iPhone.' });
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toBe('Your data is deleted from this iPhone.');
+    const card = screen.getByRole('heading', { name: 'What’s next?' });
+    expect(notice.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('has a Settings button', () => {
+    show();
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toMatch(
+      /^#\/settings/,
+    );
+  });
+});
