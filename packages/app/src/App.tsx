@@ -694,6 +694,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             runs={runs}
             activities={activities}
+            {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             onStart={startPlan}
           />
         )}

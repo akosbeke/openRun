@@ -39,6 +39,7 @@ import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
 import { HR_KEY } from './lib/hrSetting';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
+import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
 import { documentKeys } from './lib/sync/documentKeys';
@@ -624,6 +625,21 @@ describe('App', () => {
     expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
     await act(async () => undefined);
     expect(window.location.hash).toBe('#/today?date=2026-12-11');
+  });
+
+  // Without a plan no pass runs, so the failure is the one stored before the plan was lost
+  it('with no plan Today says when the last Health import failed', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-11T09:30:00.000Z' }));
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText(/^Runs couldn't be imported \(last tried/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
   });
 
   it('Start a plan opens setup at its first step', async () => {

@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import type { ActivityRecord, IsoDate, RunSummary } from '@openrun/engine';
 import { ActivityRow } from '../components/ActivityRow';
+import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import { RunRow } from '../components/RunRow';
 import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
@@ -16,8 +17,11 @@ export const TodayNoPlan: FC<{
   today: IsoDate;
   runs: readonly RunSummary[];
   activities: readonly ActivityRecord[];
+  importFailedAt?: string;
+  // The runs were imported; only the activities were not
+  importFailedActivitiesOnly?: boolean;
   onStart: () => void;
-}> = ({ date, today, runs, activities, onStart }) => {
+}> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -35,6 +39,9 @@ export const TodayNoPlan: FC<{
           <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
         }
       />
+      {importFailedAt !== undefined && (
+        <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
+      )}
       <section className="effort-panel" aria-label="No plan yet">
         <div className="hero-kicker">
           No plan yet

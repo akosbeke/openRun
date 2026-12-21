@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { summarize } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
 import runFixture from '../test/fixtures/run.json';
@@ -69,6 +69,21 @@ describe('TodayNoPlan', () => {
   it('has no Done today group without a run or activity today', () => {
     show({ runs: [runOn('2026-12-20')], activities: [yoga('2026-12-20')] });
     expect(screen.queryByText('Done today')).toBeNull();
+  });
+
+  it('says when runs or activities could not be imported, above the card', () => {
+    const at = '2026-12-21T13:02:00Z';
+    const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    show({ importFailedAt: at });
+    const failed = screen.getByRole('status');
+    expect(failed.textContent).toBe(`Runs couldn't be imported (last tried ${time})`);
+    const card = screen.getByRole('heading', { name: 'What’s next?' });
+    expect(failed.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    show({ importFailedAt: at, importFailedActivitiesOnly: true });
+    expect(screen.getByRole('status').textContent).toBe(
+      `Activities couldn't be imported (last tried ${time})`,
+    );
   });
 
   it('has a Settings button', () => {
