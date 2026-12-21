@@ -8,9 +8,11 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { monthTitle } from '../lib/progressText';
 
+type Month = { month: string; rows: PastRow[] };
+
 // Newest month first; the rows come newest first already
-function byMonth(rows: readonly PastRow[]): { month: string; rows: PastRow[] }[] {
-  const months: { month: string; rows: PastRow[] }[] = [];
+function byMonth(rows: readonly PastRow[]): Month[] {
+  const months: Month[] = [];
   for (const row of rows) {
     const month = row.date.slice(0, 7);
     const last = months.at(-1);
