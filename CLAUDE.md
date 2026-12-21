@@ -118,6 +118,14 @@ Every change goes through the same loop. Scale it to the size of the work, but n
 - Do **not** commit specs or plans unless the user asks. They are working documents, not repo documentation.
 - The plan's checkboxes are the task tracker. Update them as tasks complete. No separate TODO.md.
 
+### Issues
+
+- GitHub issues hold the roadmap; memory files only point to them. Medium and large work starts from an issue; create one if none exists.
+- Work in several parts gets a parent issue with one sub-issue per part (REST `issues/{n}/sub_issues`, which takes the child's `id`, not its number).
+- Label every issue by area: `engine`, `app`, `ios`, `watch`, `server`, `design`; add `device-check` when only a real phone or watch can verify it, `security` for secrets and privacy.
+- The `v1` milestone holds the agreed v1 scope. Adding an issue to it or taking one out is the user's call; suggest, don't assign.
+- A PR closes its issue with `Closes #n` in the description. A follow-up found during work becomes a new issue, labelled, not a note in memory.
+
 ### Workspace
 
 - Branches: `<type>/<short-description>`, kebab-case, types `feat`, `fix`, `chore`, `docs`, `refactor`, `test` (e.g. `feat/plan-engine-vdot`). With a GitHub issue, put its number first: `feat/12-plan-engine-vdot`.
