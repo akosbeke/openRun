@@ -59,15 +59,15 @@ assistant may see and change, then presses Connect.
 
 ### Categories
 
-| Category | Gives                                                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Plan     | The plan, its weeks and sessions, past plans and the log of changes. Change: move or shorten sessions, ease off, plan a trip, change days or goal time, accept suggestions, undo a change. |
-| Runs     | Recorded runs with splits and heart rate, and other workouts.                                                                                                                              |
-| Fitness  | Current VDOT, race time estimates, VDOT history and best efforts.                                                                                                                          |
-| Profile  | Level, runs per week, age, heart rate and injury history.                                                                                                                                  |
-| Strength | The strength sessions and their exercise checklists. Change: move them.                                                                                                                    |
+| Category | Gives                                                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan     | The plan, its weeks and sessions, and the log of changes. Change, for example: move or shorten sessions, ease off, plan a trip, change days or goal time, accept suggestions, undo a change. |
+| Runs     | Recorded runs with splits and heart rate, and other workouts.                                                                                                                                |
+| Fitness  | Current VDOT, race time estimates, VDOT history and best efforts.                                                                                                                            |
+| Profile  | Level, runs per week, age, heart rate and injury history.                                                                                                                                    |
+| Strength | The strength sessions and their exercise checklists. Change: move them.                                                                                                                      |
 
-A category set to none hides its tools from the assistant.
+A category set to none hides its tools from the assistant. Moving strength sessions works with Strength set to change alone.
 
 ### Changes
 
