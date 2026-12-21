@@ -98,6 +98,39 @@ test.describe('Activity', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
   });
 
+  test('Back from a run returns to its row in all activities', async ({ page }) => {
+    await createRacePlan(page);
+    const runs = Array.from({ length: 300 }, (_, i) => {
+      const date = isoDaysFromToday(-1 - 2 * i);
+      return {
+        ...run,
+        track: undefined,
+        id: `run-${i}`,
+        date,
+        start: `${date}T07:00:00.000Z`,
+        end: `${date}T07:40:00.000Z`,
+        hasTrack: false,
+        bests: [],
+      };
+    });
+    await page.evaluate(
+      (text) => localStorage.setItem('openrun.runSummaries', text),
+      JSON.stringify(runs),
+    );
+    await page.goto('/#/activities');
+    await page.reload();
+
+    const row = page.locator('a[href^="#/run/run-250?"]');
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expectStill(page);
+    const before = await row.boundingBox();
+    await row.click();
+    await page.getByRole('link', { name: 'Back to All activities' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'All activities' })).toBeVisible();
+    await expectStill(page);
+    expect((await row.boundingBox())?.y).toBeCloseTo(before?.y ?? NaN, 0);
+  });
+
   test('a hike from Health shows on its day and with the runs', async ({ page }) => {
     await createRacePlan(page);
     const date = isoDaysFromToday(0);

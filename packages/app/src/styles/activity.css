@@ -128,12 +128,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* Thousands of runs: a month off screen is laid out only once it scrolls near */
-.all-activities .panel {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 480px;
-}
-
 .past-run-row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
