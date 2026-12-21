@@ -103,8 +103,7 @@ type Pending = {
   refused?: true;
 };
 
-const INVALID_NOTICE =
-  "Your saved plan couldn't be read. You can export it in Settings, or start a new plan.";
+const INVALID_NOTICE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
 const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
 const WATCH_LEFT_NOTICE =
   'Workouts may still be on your Watch. openRun will keep trying to remove them.';

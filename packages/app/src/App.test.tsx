@@ -123,8 +123,7 @@ import type { FixtureId } from './lib/planSource';
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
-const SETUP_NOTICE =
-  "Your saved plan couldn't be read. You can export it in Settings, or start a new plan.";
+const SETUP_NOTICE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
 
 const fixture = (id: string) => {
   const f = FIXTURES.find((x) => x.id === id);
