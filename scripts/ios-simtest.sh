@@ -185,7 +185,9 @@ start_server() {
   server_tmp="$(mktemp -d)"
   mkdir "$server_tmp/data"
   chmod 777 "$server_tmp/data"
-  printf 'services:\n  server:\n    volumes:\n      - %s/data:/data\n' "$server_tmp" >"$server_tmp/compose.override.yml"
+  # Published on this Mac's loopback only, not on the network
+  printf 'services:\n  server:\n    ports: !override\n      - "127.0.0.1:%s:%s"\n    volumes:\n      - %s/data:/data\n' \
+    "$server_port" "$server_port" "$server_tmp" >"$server_tmp/compose.override.yml"
   echo "Starting the openRun server on $server_url"
   server_compose up -d --build
   local ok=false setup_url="" code status
@@ -215,15 +217,18 @@ start_server() {
 
 stop_server() {
   [ -n "$server_tmp" ] || return 0
-  server_compose down --volumes >/dev/null 2>&1 || echo "Warning: could not stop the openRun server (Compose project openrun-simtest)" >&2
-  rm -rf "$server_tmp"
+  local problem
+  problem="$(server_compose down --volumes 2>&1 >/dev/null)" || echo "Warning: could not stop the openRun server (Compose project openrun-simtest): $problem" >&2
+  rm -rf "$server_tmp" || echo "Warning: could not remove $server_tmp" >&2
 }
 
 # The server's log holds the skip the test made. Read with a key of its own, through the sign-in
 # session start_server kept; the key goes to curl from a private file.
 check_server() {
-  local jar="$server_tmp/cookies" auth="$server_tmp/auth" verifier challenge query token location auth_code answer generation
+  local jar="$server_tmp/cookies" auth="$server_tmp/auth" access_token verifier challenge query token location auth_code answer generation
   verifier="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+  # The verifier and the code go to curl from private files, not its command line
+  (umask 077 && printf '%s' "$verifier" >"$server_tmp/verifier")
   challenge="$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\n')"
   query="client_id=openrun-app&redirect_uri=openrun%3A%2F%2Fconnected&state=check&code_challenge=$challenge&code_challenge_method=S256&device_name=Simtest"
   token="$(curl -s -c "$jar" -b "$jar" "$server_url/authorize?$query" | sed -n 's/.*name="token" value="\([^"]*\)".*/\1/p' | head -1)"
@@ -235,11 +240,14 @@ check_server() {
     --data-urlencode "device_name=Simtest" "$server_url/authorize" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
   auth_code="$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")"
   [ -n "$auth_code" ] || { echo "The server gave no authorisation code" >&2; exit 1; }
+  (umask 077 && printf '%s' "$auth_code" >"$server_tmp/code")
   answer="$(curl -sf --data-urlencode "grant_type=authorization_code" \
-    --data-urlencode "code=$auth_code" --data-urlencode "code_verifier=$verifier" \
+    --data-urlencode "code@$server_tmp/code" --data-urlencode "code_verifier@$server_tmp/verifier" \
     --data-urlencode "client_id=openrun-app" --data-urlencode "redirect_uri=openrun://connected" \
     "$server_url/api/token")" || { echo "The server refused the token exchange" >&2; exit 1; }
-  (umask 077 && printf 'Authorization: Bearer %s\n' "$(json_field access_token <<<"$answer")" >"$auth")
+  access_token="$(json_field access_token <<<"$answer" 2>/dev/null)" || access_token=""
+  [ -n "$access_token" ] && [ "$access_token" != None ] || { echo "The server's token answer has no access_token" >&2; exit 1; }
+  (umask 077 && printf 'Authorization: Bearer %s\n' "$access_token" >"$auth")
   generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/status" | json_field generation)" \
     || { echo "The server has no training for the runner" >&2; exit 1; }
   curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/operations?generation=$generation&after=0" |
@@ -251,7 +259,7 @@ sys.exit(0 if len(skips) == 1 else "The server should hold one skipped log, foun
 '
 }
 
-# Never changes the exit status.
+# Each step warns instead of failing, so the exit status stays the test's
 cleanup() {
   clear_seed
   stop_server
