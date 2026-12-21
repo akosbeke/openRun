@@ -629,8 +629,8 @@ Not built yet.
 ### Welcome
 
 Two pages on the first launch on iPhone, before Today (mockups O1, O2, O3, O8). The web and Android
-open on Today. They show again after Delete my data. Built like the setup pages, with the progress
-line but no close button.
+open on Today. After Delete my data they show again from page 1. Built like the setup pages, with
+the progress line but no close button.
 
 - **Page 1, "How openRun works":** three rows with a coloured icon each: your plan, on your Apple
   Watch, back from Apple Health. Under them the privacy line: "Your runs stay on this phone, or on
@@ -641,7 +641,9 @@ line but no close button.
     **Allow access** (as Continue) or **Not now**, which asks nothing, turns the watch off and opens
     page 2.
   - Without WorkoutKit the Watch row, the Watch ask and the Watch line of the sheet are left out.
-  - Left out when both were asked before, as after Delete my data.
+  - Left out only when the Watch was asked before (or there is no WorkoutKit) and Health read-back
+    was asked and not reset since (or Health is unavailable). Delete my data resets the Health
+    read-back, so page 1 shows again and its Continue turns it back on.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when
