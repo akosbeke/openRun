@@ -31,7 +31,7 @@ import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
-import { LEGACY_KEY, PLAN_KEY, newId, saveChain } from './lib/planStore';
+import { LEGACY_KEY, PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
@@ -642,6 +642,21 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
   });
 
+  it("with no plan Today lists today's runs under Done today whatever day is in the address", async () => {
+    localStorage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([
+        summarize({ ...runFixture, id: 'w1', date: '2026-12-11' } as RunRecord),
+        summarize({ ...runFixture, id: 'w0', date: '2026-12-10' } as RunRecord),
+      ]),
+    );
+    window.location.hash = '#/today?date=2026-12-10';
+    render(<App />);
+    const done = await screen.findByRole('region', { name: 'Done today' });
+    expect(within(done).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(done).getByRole('link').getAttribute('href')).toMatch(/^#\/run\/w1/);
+  });
+
   it('Start a plan opens setup at its first step', async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Start a plan' }));
@@ -820,6 +835,48 @@ describe('App', () => {
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(window.location.hash).toBe('#/today?date=2026-12-11');
+  });
+
+  // The export has no place for a plan it cannot read: it lists it as missing. The plan stays on
+  // the device, kept aside, also once a new plan replaces it
+  it('with an unreadable plan Export everything keeps the runs and lists the plan as missing', async () => {
+    localStorage.setItem(PLAN_KEY, '{broken');
+    localStorage.setItem(
+      RUN_SUMMARIES_KEY,
+      JSON.stringify([summarize({ ...runFixture, id: 'w1' } as RunRecord)]),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob);
+      return 'blob:export';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Export everything/ }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const [blob] = blobs;
+    if (blob === undefined) throw new Error('expected the export');
+    const exported = JSON.parse(await blob.text()) as {
+      training: unknown;
+      runs: { id: string }[];
+      missing: { kind: string }[];
+    };
+    expect(exported.runs.map((r) => r.id)).toEqual(['w1']);
+    expect(exported.training).toBeNull();
+    expect(exported.missing).toContainEqual({ kind: 'plan' });
+    expect(localStorage.getItem(REJECTED_KEY)).toBe('{broken');
+
+    cleanup();
+    storeDraft(completeDraft('first'));
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/today/));
+    expect(storedRequest()).toBeDefined();
+    expect(localStorage.getItem(REJECTED_KEY)).toBe('{broken');
   });
 
   it('prefills setup from a stored plan that fails the engine checks', async () => {
@@ -2812,6 +2869,20 @@ describe('App run screen', () => {
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
+  it('without a plan shows a stored run, and Delete run returns to Activity', async () => {
+    storeRun(record(false));
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Run' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/activity?date=2026-12-11'));
+    expect(storedSummaries()).toEqual([]);
+    expect(localStorage.getItem(trackKey('w1'))).toBeNull();
+    expect(localStorage.getItem(PLAN_KEY)).toBeNull();
+    expect(screen.getByText('No runs yet.')).toBeTruthy();
+  });
+
   it('deletes a run and its track', async () => {
     storeFixture('benchmark');
     storeRun(record(true));
@@ -3423,6 +3494,60 @@ describe('App units', () => {
   };
   const language = (value: string) => vi.spyOn(navigator, 'language', 'get').mockReturnValue(value);
 
+  const createFirstPlan = async () => {
+    storeDraft(completeDraft('first'));
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    // The region arrives in an effect
+    await act(() => Promise.resolve());
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/today/));
+  };
+  const onPhoneWithRegion = (region: Promise<{ region: string }>) => {
+    native.on = true;
+    appSettings.region.mockReturnValue(region);
+    watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'denied' });
+    runImport.status.mockResolvedValue({ available: false, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+  };
+
+  it('makes the first plan in the unit of the region and keeps it', async () => {
+    language('en-US');
+    await createFirstPlan();
+    expect(storedRequest()?.unit).toBe('mi');
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+  });
+
+  it('makes the first plan in the unit picked in Settings, whatever the region', async () => {
+    language('de-DE');
+    localStorage.setItem(UNIT_KEY, 'mi');
+    await createFirstPlan();
+    expect(storedRequest()?.unit).toBe('mi');
+  });
+
+  it('makes the first plan in km while the region of the phone is still to come, and keeps it', async () => {
+    let arrive: (r: { region: string }) => void = () => undefined;
+    onPhoneWithRegion(new Promise((resolve) => (arrive = resolve)));
+    await createFirstPlan();
+    // A request in km has no unit
+    expect(storedRequest()?.unit).toBeUndefined();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+    await act(async () => arrive({ region: 'US' }));
+    expect(storedRequest()?.unit).toBeUndefined();
+    expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+  });
+
+  it('keeps a unit picked without a plan when the region of the phone arrives later', async () => {
+    let arrive: (r: { region: string }) => void = () => undefined;
+    onPhoneWithRegion(new Promise((resolve) => (arrive = resolve)));
+    openSettings();
+    fireEvent.click(unit('miles'));
+    await act(async () => arrive({ region: 'DE' }));
+    expect(chosen('miles')).toBe(true);
+    expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+  });
+
   it('opens a stored plan without a stored unit in km, whatever the region', async () => {
     language('en-US');
     storeFixture('benchmark');
@@ -4001,6 +4126,39 @@ describe('App sync', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
     expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(localStorage.getItem(PLAN_KEY)).toBeNull();
+  });
+
+  it('a plan pulled from the server replaces Start a plan and the unreadable-plan notice on Today', async () => {
+    const { chain, ...rest } = confirmedDoc();
+    expect(chain).toBeDefined();
+    const state: SyncState = {
+      connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+      confirmed: { version: 3, doc: rest },
+      queue: [],
+    };
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    localStorage.setItem(PLAN_KEY, 'garbage');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fromOtherDevice = makeOperation(
+      {
+        op: 'startPlan',
+        args: { request: fixturePlans.benchmark.request, id: 'other-plan', unit: 'km' },
+      },
+      { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
+      [],
+    );
+    let pulled = false;
+    answer = () => {
+      const operations = pulled ? [] : [{ version: 4, id: 'other-1', operation: fromOtherDevice }];
+      pulled = true;
+      return { status: 200, body: { operations, more: false } };
+    };
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('group', { name: 'Week' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start a plan' })).toBeNull();
+    expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
+    expect(storedChain().currentId).toBe('other-plan');
   });
 
   it('connected, opening the app catches up', async () => {
