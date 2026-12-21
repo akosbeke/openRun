@@ -14,6 +14,7 @@ import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import runFixture from './test/fixtures/run.json';
+import exampleExport from './lib/export/example-export.json';
 import { ACTIVITIES_KEY } from './lib/activityStore';
 import { ARCHIVE_KEY, archivePlan, loadArchive } from './lib/archiveStore';
 import {
@@ -50,6 +51,7 @@ import { UNIT_KEY } from './lib/unit';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { SENT_KEY } from './lib/watch/sync';
 import { OFF_KEY } from './lib/watch/useWatchSync';
+import { WELCOME_KEY } from './lib/welcome';
 
 const trackKey = (id: string) => `openrun.track.${id}`;
 const storedSummaries = () =>
@@ -60,10 +62,17 @@ const writeErrorListeners = vi.hoisted(() => new Set<() => void>());
 const flushFails = vi.hoisted(() => ({ on: false }));
 // Set: every flush waits for it, as a slow disk would
 const flushGate = vi.hoisted(() => ({ wait: undefined as Promise<void> | undefined }));
+// The hold of a restore that worked, released after the test as the restart would
+const restoreHold = vi.hoisted(() => ({ last: undefined as { release(): void } | undefined }));
 vi.mock('./lib/storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./lib/storage')>();
   return {
     ...actual,
+    holdStorage: () => {
+      const hold = actual.holdStorage();
+      restoreHold.last = hold;
+      return hold;
+    },
     flushStorage: async (keys?: readonly string[]) => {
       await flushGate.wait;
       if (flushFails.on) throw new Error('Could not save the stored files');
@@ -104,11 +113,20 @@ vi.mock('@openrun/capacitor-watch', () => ({
   RunImport: runImport,
   AppSettings: appSettings,
 }));
-const native = vi.hoisted(() => ({ on: false }));
+const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
-  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };
+  return {
+    ...actual,
+    Capacitor: {
+      ...actual.Capacitor,
+      isNativePlatform: () => native.on,
+      getPlatform: () => (native.on ? native.platform : 'web'),
+    },
+  };
 });
+const restart = vi.hoisted(() => ({ restartApp: vi.fn() }));
+vi.mock('./lib/restart', () => restart);
 const serverConnect = vi.hoisted(() => ({
   signIn: vi.fn(),
   getKey: vi.fn(),
@@ -233,6 +251,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-11T12:00:00'));
   localStorage.clear();
   window.location.hash = '';
+  // As the iOS UI tests do; the welcome's own tests turn it off
+  window.openrunSkipWelcome = true;
   runImport.birthDate.mockResolvedValue({});
   runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   runImport.confirmDeleted.mockResolvedValue(undefined);
@@ -243,6 +263,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   native.on = false;
+  native.platform = 'ios';
+  delete window.openrunSkipWelcome;
+  restoreHold.last?.release();
+  restoreHold.last = undefined;
   flushFails.on = false;
   splash.over = true;
   vi.resetAllMocks();
@@ -4298,5 +4322,176 @@ describe('App sync', () => {
       expect(card()).toBeNull();
       expect(sent()).toEqual([]);
     });
+  });
+});
+
+describe('App welcome', () => {
+  const HOW = 'How openRun works';
+  const WHERE = 'Where should your training live?';
+  const WATCH_SHEET = 'Runs on your Apple Watch';
+  const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+
+  // An iPhone without the welcome done. watchAsked and healthAsked: what iOS was asked before
+  const onIPhone = ({ watchAsked = false, healthAsked = false } = {}) => {
+    native.on = true;
+    delete window.openrunSkipWelcome;
+    watchPlugin.status.mockResolvedValue({
+      supported: true,
+      authorization: watchAsked ? 'authorized' : 'notDetermined',
+    });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    runImport.status.mockResolvedValue({
+      available: true,
+      asked: healthAsked,
+      historyAsked: healthAsked,
+    });
+    runImport.setEnabled.mockResolvedValue(undefined);
+    runImport.markHandled.mockResolvedValue(undefined);
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'IE' });
+  };
+  const thisPhoneOnly = async () => {
+    await heading(WHERE);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('button', { name: 'Start a plan' });
+  };
+
+  it('a fresh iPhone install opens on the welcome', async () => {
+    onIPhone();
+    render(<App />);
+    expect(await heading(HOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start a plan' })).toBeNull();
+  });
+
+  it('the web opens on Today', async () => {
+    delete window.openrunSkipWelcome;
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+  });
+
+  it('Android opens on Today', async () => {
+    onIPhone();
+    native.platform = 'android';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+  });
+
+  it('shows nothing until it is known whether Watch and Health were asked', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    watchPlugin.status.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    await waitFor(() => expect(runImport.status).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+    expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start a plan' })).toBeNull();
+  });
+
+  it('Continue on page 1 asks for the Watch, then Health, then shows page 2', async () => {
+    onIPhone();
+    const asked: string[] = [];
+    watchPlugin.requestAuthorization.mockImplementation(async () => {
+      asked.push('watch');
+      return { supported: true, authorization: 'authorized' };
+    });
+    runImport.requestAuthorization.mockImplementation(async () => {
+      asked.push('health');
+      return { available: true, asked: true, historyAsked: true };
+    });
+    render(<App />);
+    await heading(HOW);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await heading(WHERE)).toBeTruthy();
+    expect(asked).toEqual(['watch', 'health']);
+  });
+
+  it('Not now asks nothing and turns the watch off, so no Watch sheet follows', async () => {
+    onIPhone();
+    storeFixture('benchmark');
+    render(<App />);
+    await heading(HOW);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
+    await heading(WHERE);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await dateLabel('Friday 11 December');
+    expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(runImport.requestAuthorization).not.toHaveBeenCalled();
+    expect(localStorage.getItem(OFF_KEY)).toBe('1');
+    expect(screen.queryByText(WATCH_SHEET)).toBeNull();
+  });
+
+  it('page 1 is skipped when Watch and Health were already asked', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    render(<App />);
+    expect(await heading(WHERE)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+  });
+
+  it('page 1 shows when Health was not asked yet, even with the Watch asked', async () => {
+    onIPhone({ watchAsked: true });
+    render(<App />);
+    expect(await heading(HOW)).toBeTruthy();
+  });
+
+  it('the Health backfill and run import wait until the welcome ends', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    render(<App />);
+    await heading(WHERE);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalled());
+    expect(runImport.historyCount).not.toHaveBeenCalled();
+    // Each import run ends with finished, also without a plan to log runs in
+    expect(runImport.finished).not.toHaveBeenCalled();
+    await thisPhoneOnly();
+    await waitFor(() => expect(runImport.historyCount).toHaveBeenCalled());
+    await waitFor(() => expect(runImport.finished).toHaveBeenCalled());
+  });
+
+  it('the Watch sheet never shows over the welcome', async () => {
+    onIPhone();
+    storeFixture('benchmark');
+    render(<App />);
+    await heading(HOW);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.queryByText(WATCH_SHEET)).toBeNull();
+  });
+
+  it('after the welcome a second launch opens on Today', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    render(<App />);
+    await thisPhoneOnly();
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
+    cleanup();
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+  });
+
+  it('after a restore from the welcome the relaunched app opens without it', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    render(<App />);
+    await heading(WHERE);
+    fireEvent.click(screen.getByRole('radio', { name: /A file from before/ }));
+    fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
+      target: {
+        files: [
+          new File([JSON.stringify(exampleExport)], 'openrun.json', { type: 'application/json' }),
+        ],
+      },
+    });
+    fireEvent.click(
+      await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Restore' }),
+    );
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+    cleanup();
+    render(<App />);
+    await waitFor(() => expect(runImport.status).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+    expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy();
   });
 });

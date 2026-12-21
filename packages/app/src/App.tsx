@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { WatchScheduler } from '@openrun/capacitor-watch';
+import type { WatchStatus } from '@openrun/capacitor-watch';
 import {
   InvalidRequestError,
   chainEnd,
@@ -75,6 +77,7 @@ import { useHealthBirthDate } from './lib/useHealthBirthDate';
 import { useToday } from './lib/useToday';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
+import { isWelcomed, markWelcomed } from './lib/welcome';
 import type { Wiped } from './lib/wipe/launch';
 import { Activity } from './screens/Activity';
 import { Fitness } from './screens/Fitness';
@@ -88,6 +91,7 @@ import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
 import { TodayNoPlan } from './screens/TodayNoPlan';
+import { Welcome } from './screens/Welcome';
 import { Workout } from './screens/Workout';
 import { useHashRoute } from './useHashRoute';
 
@@ -203,6 +207,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A write that failed after a save reported success; stays until relaunch
   const [writeFailed, setWriteFailed] = useState(false);
   const [indoor, setIndoor] = useState<readonly string[]>(() => loadIndoor(readStorage));
+  // iPhone only, once per install. A restore from the welcome marks it done and restarts, so it
+  // stays until then
+  const [welcoming, setWelcoming] = useState(
+    () => Capacitor.getPlatform() === 'ios' && !isWelcomed(readStorage),
+  );
+  // What the welcome needs to know of the Watch; undefined while it is read
+  const [watchStatus, setWatchStatus] = useState<WatchStatus>();
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
   const today = useToday();
@@ -304,7 +315,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     settled: importSettled,
   } = useRunImport({
     chain: loadedPlan,
-    enabled: importOn,
+    enabled: importOn && !welcoming,
     recordOnly: isWatchOff(),
     doc: store.doc,
     dispatch: dispatchOp,
@@ -362,7 +373,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     unit,
   );
   const backfill = useBackfill({
-    active: historyAccess === 'asked',
+    active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
     dispatchRuns,
     runsUnwritten: store.runsUnwritten,
@@ -382,6 +393,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const recordsPending = historyAccess === 'asked' && !backfill.done && !backfill.failed;
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
+
+  // A failed read shows page 1, whose ask reports what iOS answers
+  useEffect(() => {
+    if (!welcoming) return;
+    WatchScheduler.status().then(setWatchStatus, (e: unknown) => {
+      console.error('Could not read the Watch permission for the welcome', e);
+      setWatchStatus({ supported: true, authorization: 'notDetermined' });
+    });
+  }, [welcoming]);
 
   // Writes a seeded or reconciled log; an empty one is not written. It runs before the launch
   // advance
@@ -466,6 +486,33 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   };
 
   if (planMissing) return null;
+
+  if (welcoming) {
+    // Nothing until both answers are known, so page 1 does not flash before it is skipped
+    if (watchStatus === undefined || historyAccess === undefined) return null;
+    const watchSupported = watchStatus.supported;
+    const permissionsAsked =
+      (!watchSupported || watchStatus.authorization !== 'notDetermined') &&
+      (readBackAsked === true || historyAccess === 'unavailable');
+    return (
+      <UnitContext.Provider value={unit}>
+        <main className="shell">
+          <Welcome
+            watchSupported={watchSupported}
+            permissionsAsked={permissionsAsked}
+            // As the Watch sheet asks; without WorkoutKit only Health is asked
+            onAllow={watchSupported ? () => askPermission().then(refreshHistory) : askReadBack}
+            onNotNow={notNow}
+            server={{ ...server, flow: connectFlow }}
+            onDone={() => {
+              markWelcomed(writeStorage);
+              setWelcoming(false);
+            }}
+          />
+        </main>
+      </UnitContext.Provider>
+    );
+  }
 
   // Setup starts from the current plan's answers when there is one, otherwise it resumes the stored
   // draft
