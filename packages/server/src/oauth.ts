@@ -190,15 +190,20 @@ interface Grant {
   resource: string | undefined;
 }
 
-type Redeemed = { kind: 'app'; key: string } | { kind: 'assistant'; tokens: IssuedTokens };
+type Redeemed =
+  | { kind: 'app'; key: string }
+  | { kind: 'assistant'; tokens: IssuedTokens }
+  | { kind: 'refused'; error: 'invalid_grant' | 'invalid_target' };
+
+const REFUSED = { kind: 'refused', error: 'invalid_grant' } as const;
 
 /**
  * Trades a code for a new device key (the app) or a connection with tokens (an assistant, for
  * `resource`). A code works once: any try with a live code uses it up, right or wrong, so a wrong
- * verifier can't be retried.
+ * verifier can't be retried. A resource other than `resource` is refused as invalid_target.
  */
-function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Redeemed | undefined {
-  if (!SECRET.test(grant.code) || !VERIFIER.test(grant.verifier)) return undefined;
+function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Redeemed {
+  if (!SECRET.test(grant.code) || !VERIFIER.test(grant.verifier)) return REFUSED;
   return db.transaction(() => {
     const hash = hashSecret(grant.code);
     const row = db
@@ -209,18 +214,21 @@ function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Re
          WHERE c.code_hash = ? AND c.used_at IS NULL AND c.expires_at > ? AND a.disabled = 0`,
       )
       .get(hash, now.toISOString()) as CodeRow | undefined;
-    if (!row) return undefined;
+    if (!row) return REFUSED;
     db.prepare('UPDATE auth_codes SET used_at = ? WHERE code_hash = ?').run(
       now.toISOString(),
       hash,
     );
+    if (grant.resource !== undefined && grant.resource !== resource) {
+      return { kind: 'refused', error: 'invalid_target' };
+    }
     const challenge = createHash('sha256').update(grant.verifier, 'ascii').digest('base64url');
     const right =
       sameSecret(challenge, row.code_challenge) &&
       grant.clientId === row.client_id &&
       grant.redirectUri === row.redirect_uri &&
       (grant.resource === undefined || grant.resource === row.resource);
-    if (!right) return undefined;
+    if (!right) return REFUSED;
     if (row.client_id === CLIENT_ID) {
       const key = createDevice(db, {
         accountId: row.account_id,
@@ -230,7 +238,7 @@ function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Re
       });
       return { kind: 'app', key };
     }
-    if (row.resource !== resource || row.grants === null) return undefined;
+    if (row.resource !== resource || row.grants === null) return REFUSED;
     const tokens = createAssistant(
       db,
       {
@@ -296,10 +304,9 @@ export function registerToken(router: Router, deps: PageDeps): void {
       ) {
         return tokenError('invalid_request');
       }
-      if (resource !== undefined && resource !== expected) return refuse('invalid_target');
       const grant = { code, verifier, clientId, redirectUri, resource };
       const redeemed = redeemCode(deps.db, grant, expected, now);
-      if (!redeemed) return refuse('invalid_grant');
+      if (redeemed.kind === 'refused') return refuse(redeemed.error);
       if (redeemed.kind === 'assistant') return tokensReply(redeemed.tokens, now);
       return json(200, { access_token: redeemed.key, token_type: 'Bearer' }, NO_STORE);
     }

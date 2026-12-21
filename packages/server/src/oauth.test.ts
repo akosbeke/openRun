@@ -842,6 +842,56 @@ describe('an assistant’s tokens', () => {
     expect(count(server.db, 'devices')).toBe(0);
   });
 
+  it('refuses a code used once already', async () => {
+    const c = await assistantCode();
+    expect((await postToken(server, codeFields(c))).status).toBe(200);
+    const again = await postToken(server, codeFields(c));
+    expect(again.status).toBe(400);
+    expect(await errorOf(again)).toBe('invalid_grant');
+    expect(count(server.db, 'devices')).toBe(1);
+  });
+
+  it('burns a code sent with another resource', async () => {
+    const c = await assistantCode();
+    const wrong = await postToken(server, {
+      ...codeFields(c),
+      resource: 'https://other.example/mcp',
+    });
+    expect(await errorOf(wrong)).toBe('invalid_target');
+    expect((await postToken(server, codeFields(c))).status).toBe(400);
+    expect(count(server.db, 'devices')).toBe(0);
+  });
+
+  it('keeps a registered client for 29 days without use', async () => {
+    const clientId = await registerClient('Claude');
+    server.clock.set(secondsLater(29 * DAY));
+    await registerClient('Other');
+    const browser = new Browser(server);
+    expect((await browser.post('/signin', RUNNER)).status).toBe(303);
+    const { verifier, challenge } = pkcePair();
+    const back = await pressConsent(browser, assistantPath(clientId, challenge));
+    const res = await postToken(server, {
+      ...codeFields({ code: back.searchParams.get('code') ?? '', verifier, clientId }),
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('records a client’s use when it signs in and refreshes', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const lastUsed = () =>
+      (
+        server.db
+          .prepare('SELECT last_used_at FROM oauth_clients WHERE id = ?')
+          .get(first.clientId) as {
+          last_used_at: string;
+        }
+      ).last_used_at;
+    expect(lastUsed()).toBe(START.toISOString());
+    server.clock.set(secondsLater(DAY));
+    expect((await refresh(first.refresh_token, first.clientId)).status).toBe(200);
+    expect(lastUsed()).toBe(secondsLater(DAY).toISOString());
+  });
+
   it('accepts the code’s resource and refuses another one', async () => {
     const right = await postToken(server, {
       ...codeFields(await assistantCode()),

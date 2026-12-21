@@ -97,7 +97,8 @@ CREATE TABLE oauth_clients (
   redirect_uris TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('registered', 'metadata')),
   fetched_at TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  last_used_at TEXT
 ) STRICT;
 
 ALTER TABLE auth_codes ADD COLUMN grants TEXT;

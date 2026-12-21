@@ -1,5 +1,5 @@
 import { DEFAULT_GRANTS, type Grants } from '@openrun/coach';
-import { grantedScope } from './clients.js';
+import { grantedScope, touchClient } from './clients.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { recordDeviceUse } from './devices.js';
@@ -83,6 +83,7 @@ export function createAssistant(
   db.prepare(
     'INSERT INTO assistants (device_id, client_id, grants, resource) VALUES (?, ?, ?, ?)',
   ).run(deviceId, connection.clientId, JSON.stringify(connection.grants), connection.resource);
+  touchClient(db, connection.clientId, now);
   return issueTokens(db, deviceId, connection.grants, now);
 }
 
@@ -136,6 +137,7 @@ export function refreshAssistant(
     return recent.get(hash)?.tokens;
   }
   const tokens = issueTokens(db, row.device_id, JSON.parse(row.grants) as Grants, now);
+  touchClient(db, row.client_id, now);
   db.prepare('UPDATE assistant_tokens SET rotated_at = ?, replaced_by = ? WHERE hash = ?').run(
     now.toISOString(),
     hashSecret(tokens.refreshToken),

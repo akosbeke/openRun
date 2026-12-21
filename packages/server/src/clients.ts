@@ -33,7 +33,10 @@ const MAX_REDIRECT_URIS = 10;
 const MAX_URL_LENGTH = 2048;
 const MAX_REGISTRATION_BYTES = 16 * 1024;
 const UNNAMED = 'Unnamed assistant';
-const UNUSED_CLIENT_MS = 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+// A fetched document can be fetched again; a registered client id may be kept by its assistant.
+const UNUSED_DOCUMENT_MS = DAY_MS;
+const UNUSED_REGISTERED_MS = 30 * DAY_MS;
 const MAX_UNUSED_CLIENTS = 1000;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -162,14 +165,26 @@ const UNUSED = `NOT EXISTS (
   SELECT 1 FROM assistants s JOIN devices d ON d.id = s.device_id
   WHERE s.client_id = oauth_clients.id AND d.revoked_at IS NULL)`;
 
+/** Records that an assistant used a registered client, which keeps it for another 30 days. */
+export function touchClient(db: Database, clientId: string, now: Date): void {
+  db.prepare("UPDATE oauth_clients SET last_used_at = ? WHERE id = ? AND kind = 'registered'").run(
+    now.toISOString(),
+    clientId,
+  );
+}
+
 /**
- * Forgets clients a day old that no connected assistant uses; whether another client may be kept,
- * so registrations and fetched documents can't fill the database.
+ * Forgets clients no connected assistant uses: fetched documents a day old, registered clients 30
+ * days after their last use. Whether another client may be kept, so registrations and fetched
+ * documents can't fill the database.
  */
 function roomForClient(db: Database, now: Date): boolean {
-  db.prepare(`DELETE FROM oauth_clients WHERE created_at <= ? AND ${UNUSED}`).run(
-    new Date(now.getTime() - UNUSED_CLIENT_MS).toISOString(),
-  );
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  db.prepare(
+    `DELETE FROM oauth_clients WHERE ${UNUSED} AND (
+       (kind = 'metadata' AND created_at <= ?) OR
+       (kind = 'registered' AND COALESCE(last_used_at, created_at) <= ?))`,
+  ).run(before(UNUSED_DOCUMENT_MS), before(UNUSED_REGISTERED_MS));
   const { n } = db.prepare(`SELECT COUNT(*) AS n FROM oauth_clients WHERE ${UNUSED}`).get() as {
     n: number;
   };
@@ -191,7 +206,9 @@ export async function findClient(
   }
   if (!clientId.startsWith('https:')) {
     const row = clientRow(db, clientId, 'registered');
-    return row && fromRow(clientId, row);
+    if (!row) return undefined;
+    touchClient(db, clientId, now);
+    return fromRow(clientId, row);
   }
   if (!documentUrl(clientId)) return undefined;
   const cached = clientRow(db, clientId, 'metadata');
