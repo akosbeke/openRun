@@ -89,6 +89,7 @@ import { WELCOME_KEY, isWelcomed, markWelcomed } from './lib/welcome';
 import { errorName } from './lib/wipe/launch';
 import type { Wiped } from './lib/wipe/launch';
 import { Activity } from './screens/Activity';
+import { AllActivities } from './screens/AllActivities';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
@@ -915,6 +916,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onView={setProgressView}
             recordsPending={recordsPending}
           />
+        )}
+        {route.name === 'activities' && (
+          <AllActivities counted={counted} activities={activities} date={date} />
         )}
         {route.name === 'fitness' && (
           <Fitness log={fitness} date={date} today={today} rebuilt={loaded.fitnessRebuilt} />

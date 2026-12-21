@@ -65,6 +65,39 @@ test.describe('Activity', () => {
     await expect(page.getByText('No runs yet.')).toBeVisible();
   });
 
+  test('Recent shows 5, and See all lists every run by month', async ({ page }) => {
+    await createRacePlan(page);
+    const runs = Array.from({ length: 7 }, (_, i) => {
+      const date = isoDaysFromToday(-1 - 10 * i);
+      return {
+        ...run,
+        track: undefined,
+        id: `run-${i}`,
+        date,
+        start: `${date}T07:00:00.000Z`,
+        end: `${date}T07:40:00.000Z`,
+        hasTrack: false,
+        bests: [],
+      };
+    });
+    await page.evaluate(
+      (text) => localStorage.setItem('openrun.runSummaries', text),
+      JSON.stringify(runs),
+    );
+    await page.reload();
+
+    await page.getByRole('link', { name: 'Activity' }).click();
+    const recent = page.getByRole('region', { name: 'Recent' });
+    await expect(recent.getByRole('listitem')).toHaveCount(5);
+    await recent.getByRole('link', { name: 'See all activities' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'All activities' })).toBeVisible();
+    await expect(page.locator('.past-run-list').getByRole('listitem')).toHaveCount(7);
+    await expectNoSidewaysScroll(page);
+    await page.getByRole('link', { name: 'Back to Activity' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
+  });
+
   test('a hike from Health shows on its day and with the runs', async ({ page }) => {
     await createRacePlan(page);
     const date = isoDaysFromToday(0);

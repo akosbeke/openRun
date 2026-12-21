@@ -545,7 +545,7 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 
 ### Activity (history and progress)
 
-From top to bottom: header, Health history, volume, records, fitness, all time, runs.
+From top to bottom: header, Health history, volume, records, fitness, all time, recent.
 
 - **Header:** "Activity", with the distance of this month under it ("42.3 km in December") once there is
   a run this month. The round button opens Settings.
@@ -564,13 +564,17 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
 - **If you raced today:** 5K, 10K, half and marathon from the plan's fitness, a small 10K trend and its
   change. The panel title opens Fitness. It is hidden until the plan has recorded a fitness.
 - **All time:** runs, distance and time, with the date of the first run.
-- **Runs:** every run, newest first: its shape, name, weekday and date, distance, time and pace. A run
-  from another app has the app's name after the date, then the climb when there is one ("120 m climb",
-  feet in miles), and a run without a plan reads "Run".
+- **Recent:** the 5 newest runs and activities: a run's shape, name, weekday and date, distance, time
+  and pace. A run from another app has the app's name after the date, then the climb when there is one
+  ("120 m climb", feet in miles), and a run without a plan reads "Run". With more than 5, a last row
+  "See all activities" opens the page of all of them.
 - **No runs yet** shows in a panel; the volume, records and all time are hidden until there is a run.
 - **Records page:** a row per distance (1K, 1 mile, 5K, 10K, half marathon, marathon) and the longest
   run, with the time, the run and its date. A row opens that run. Treadmill runs don't count. Until
   every run has been read it says so instead of the rows.
+- **All activities page:** every run and activity, newest first, in a panel per month titled with
+  the month and year ("December 2026"). A month off screen is laid out only once it scrolls near, so
+  thousands of runs stay fast.
 - **Fitness page:** the same four estimates with a note on where they come from, the 10K trend as a line
   chart ("Faster is higher") with its change, and "What changed it": a row for each time the fitness
   moved, newest first, with its cause, date and basis, and the 10K it gave.

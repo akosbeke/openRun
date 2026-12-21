@@ -41,6 +41,13 @@ describe('parseHash', () => {
     });
     expect(toHash({ name: 'fitness' }, '2026-12-15')).toBe('#/fitness?date=2026-12-15');
   });
+  it('parses and builds the route of all activities', () => {
+    expect(parseHash('#/activities?date=2026-12-15')).toEqual({
+      route: { name: 'activities' },
+      date: '2026-12-15',
+    });
+    expect(toHash({ name: 'activities' }, '2026-12-15')).toBe('#/activities?date=2026-12-15');
+  });
   it('parses and builds the records route', () => {
     expect(parseHash('#/records?date=2026-12-15')).toEqual({
       route: { name: 'records' },

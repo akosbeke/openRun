@@ -8,22 +8,25 @@ import type {
   PersonalRecords,
   RunSummary,
 } from '@openrun/engine';
-import { ActivityRow } from '../components/ActivityRow';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
+import { pastRows } from '../components/PastRows';
 import { RecordsSummary } from '../components/RecordsSummary';
-import { RunRow } from '../components/RunRow';
 import { VolumeSection } from '../components/VolumeSection';
 import { IconButton } from '../components/ui/Button';
 import { Figures } from '../components/ui/Figures';
 import { Notice } from '../components/ui/Notice';
 import { Panel } from '../components/ui/Panel';
+import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ProgressView } from '../components/VolumeSection';
 import { formatDate } from '../lib/format';
 import { formatHours, formatVolume, monthLine } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useUnit } from '../lib/unit';
+
+// The rest is on the page of all activities
+const RECENT = 5;
 
 const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
 
@@ -79,17 +82,7 @@ export const Activity: FC<{
 }) => {
   const unit = useUnit();
   const hasRuns = counted.length > 0;
-  const recent = useMemo(
-    () =>
-      [
-        ...counted.map((run) => ({
-          end: run.end,
-          row: <RunRow key={run.id} run={run} date={date} />,
-        })),
-        ...activities.map((a) => ({ end: a.end, row: <ActivityRow key={a.id} activity={a} /> })),
-      ].sort((a, b) => Date.parse(b.end) - Date.parse(a.end)),
-    [counted, activities, date],
-  );
+  const past = useMemo(() => pastRows(counted, activities, date), [counted, activities, date]);
   return (
     <div className="activity">
       <ScreenHeader
@@ -122,9 +115,14 @@ export const Activity: FC<{
           <p className="activity-text">No runs yet.</p>
         </Panel>
       )}
-      {recent.length > 0 && (
+      {past.length > 0 && (
         <Panel title="Recent" label="Recent">
-          <ul className="past-run-list">{recent.map((item) => item.row)}</ul>
+          <ul className="past-run-list">{past.slice(0, RECENT).map((item) => item.row)}</ul>
+          {past.length > RECENT && (
+            <div className="see-all">
+              <Row title="See all activities" href={toHash({ name: 'activities' }, date)} />
+            </div>
+          )}
         </Panel>
       )}
     </div>

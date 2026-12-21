@@ -31,6 +31,13 @@ const easy: RunSummary = {
   movingS: 2400,
 };
 delete (easy as { planned?: unknown }).planned;
+const runOn = (date: IsoDate): RunSummary => ({
+  ...structuredClone(easy),
+  id: `run-${date}`,
+  date,
+  start: `${date}T07:00:00.000Z`,
+  end: `${date}T07:40:00.000Z`,
+});
 const fitness: FitnessEntry[] = [
   {
     date: '2026-12-01',
@@ -121,6 +128,26 @@ describe('Activity', () => {
     expect(names).toEqual(['Yoga', 'Tempo 2-1-1', 'Hike', 'Run']);
     expect(list().getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('13.0 km in December')).toBeTruthy();
+  });
+
+  it('shows the 5 newest of 6 and links to all activities', () => {
+    const runs = Array.from({ length: 6 }, (_, i) => runOn(`2026-12-0${i + 1}`));
+    show({ runs });
+    const recent = within(section('Recent'));
+    const dates = recent
+      .getAllByRole('listitem')
+      .map((r) => r.querySelector('.past-run-date')?.textContent);
+    expect(dates).toEqual(['Sun 6 Dec', 'Sat 5 Dec', 'Fri 4 Dec', 'Thu 3 Dec', 'Wed 2 Dec']);
+    expect(recent.getByRole('link', { name: 'See all activities' }).getAttribute('href')).toBe(
+      '#/activities?date=2026-12-13',
+    );
+  });
+
+  it('shows 5 without a link to all activities', () => {
+    const runs = Array.from({ length: 5 }, (_, i) => runOn(`2026-12-0${i + 1}`));
+    show({ runs });
+    expect(within(section('Recent')).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByRole('link', { name: 'See all activities' })).toBeNull();
   });
 
   it('lists activities without runs', () => {
