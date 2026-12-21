@@ -111,6 +111,13 @@ both.
 
 Our own flow, informed by Runna's.
 
+On the first iPhone launch, two welcome pages come before Today. Page 1 explains the plan, the
+Apple Watch and Apple Health, and why openRun needs them; its Continue is the only place iOS asks for
+both, and Not now confirms what is missed and asks nothing. Page 2 asks where the training lives:
+this phone, the runner's own server, or a file from before. The web and Android open on Today. The
+welcome shows once per install, and again after Delete my data, then without page 1 as both were
+asked already.
+
 The app works without a plan. It opens on Today, where "Start a plan" opens step 1; the Plan tab
 has the same action. Activity (with its progress pages) and Settings work as with a plan. There is
 no plan on first launch, after Delete my data, or when a server's training has none; setup never
