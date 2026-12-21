@@ -87,8 +87,6 @@ export const appConnectFlow =
     flowOf(
       createConnectDeps(store, {
         exportPhone: () => exportPhoneTraining(appVersion),
-        async exportServer(doc, tracks) {
-          return exportServerTraining(doc, tracks, new Date(), onGaps);
-        },
+        exportServer: (doc, tracks) => exportServerTraining(doc, tracks, new Date(), onGaps),
       }),
     );

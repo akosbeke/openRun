@@ -8,7 +8,8 @@ import { saveFile } from '../export/saveFile';
 import { documentKeys } from './documentKeys';
 
 // The server's training, downloaded and not stored, as an export file. Resolves when the share
-// sheet closes: true when the runner completed the share. onMissing: a track the server did not have, as the export reports one
+// sheet closes: true when the runner completed the share. onMissing: a track the server did not
+// have, as the export reports one
 export async function exportServerTraining(
   doc: TrainingDocument,
   tracks: ReadonlyMap<string, TrackPoint[]>,
