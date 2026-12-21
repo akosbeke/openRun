@@ -3,7 +3,8 @@ import { createRacePlan, seedRun, storedData } from './helpers';
 import { expect, test } from './test';
 
 const DELETED = 'Your data is deleted from this browser.';
-const UNREADABLE = "Your saved plan couldn't be read, so let's set up a new one.";
+const UNREADABLE =
+  "Your saved plan couldn't be read. You can export it in Settings, or start a new plan.";
 const TRAINING_KEY = /^openrun\.(plan|runSummaries|track\.|fitness|archive)/;
 
 const startPlan = (page: Page) => page.getByRole('button', { name: 'Start a plan' });
