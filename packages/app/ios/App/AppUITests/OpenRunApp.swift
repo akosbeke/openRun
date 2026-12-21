@@ -3,7 +3,7 @@ import XCTest
 // Fresh state comes from scripts/ios-simtest.sh, which reinstalls App before
 // each test method. Keep to one launchFresh() per test.
 enum OpenRunApp {
-    // The region decides the unit setup starts in, and the tests expect km whatever the simulator's region.
+    // The region decides the unit the app starts in, and the tests expect km whatever the simulator's region.
     // The tests tap right after the launch, and a tap would only end the loading screen.
     static func arguments(locale: String = "en_IE", skipSplash: Bool = true) -> [String] {
         ["-AppleLocale", locale, "-skipSplash", skipSplash ? "YES" : "NO"]
@@ -68,8 +68,9 @@ extension XCTestCase {
         return app
     }
 
-    // packages/app/scripts/simtestPlan.ts writes the same plan
+    // From Today without a plan. packages/app/scripts/simtestPlan.ts writes the same plan
     func createBasePlan(_ app: XCUIApplication) {
+        tap(app, "Start a plan")
         tap(app, "Build a base")
         tap(app, "Continue")
         tap(app, "8 weeks")

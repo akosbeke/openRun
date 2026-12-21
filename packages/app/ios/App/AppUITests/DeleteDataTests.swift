@@ -26,9 +26,9 @@ final class DeleteDataTests: XCTestCase {
         let deleted = NSPredicate(format: "label BEGINSWITH %@", "Your data is deleted from this iPhone.")
         XCTAssertTrue(
             app.webViews.staticTexts.matching(deleted).firstMatch.waitForExistence(timeout: 30),
-            "Setup does not say the data is deleted")
-        XCTAssertFalse(app.webViews.buttons["Delete my data"].exists, "Setup offers a delete with nothing left")
-        screenshot("Setup after the delete")
+            "Today does not say the data is deleted")
+        XCTAssertTrue(app.webViews.buttons["Start a plan"].exists, "Today does not offer to start a plan")
+        screenshot("Today after the delete")
 
         createBasePlan(app)
         XCTAssertTrue(
