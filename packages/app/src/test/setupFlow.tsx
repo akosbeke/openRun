@@ -18,12 +18,10 @@ export function renderStep(
     confirmReplace = false,
     fixedStart,
     unit = 'km',
-    notice,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     unit?: DistanceUnit;
-    notice?: string;
   } = {},
 ) {
   const clear = vi.fn();
@@ -42,7 +40,6 @@ export function renderStep(
         confirmReplace={confirmReplace}
         fixedStart={fixedStart}
         onCreate={onCreate}
-        notice={notice}
       />
     );
   };

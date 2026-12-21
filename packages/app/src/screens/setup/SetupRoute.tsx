@@ -23,8 +23,7 @@ export const SetupRoute: FC<{
   onCreate: (loaded: Loaded) => void;
   // false when the plan was not lined up, which keeps the draft
   onLineUp?: (loaded: Loaded) => boolean;
-  notice?: string | undefined;
-}> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp, notice }) => {
+}> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp }) => {
   const [draft, update, clear] = useSetupDraft(() =>
     resumeDraft(
       loadDraft(readStorage),
@@ -60,7 +59,6 @@ export const SetupRoute: FC<{
       confirmReplace={draft.mode === 'new' && confirmReplace}
       fixedStart={next ? fixedStart : undefined}
       onCreate={create}
-      notice={notice}
     />
   );
 };

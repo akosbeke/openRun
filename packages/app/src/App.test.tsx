@@ -41,6 +41,7 @@ import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
+import { documentKeys } from './lib/sync/documentKeys';
 import { SYNC_KEY } from './lib/sync/state';
 import type { SyncState } from './lib/sync/types';
 import { loadTrainingDocument } from './lib/trainingStore';
@@ -214,6 +215,15 @@ const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
   strength: { mode: 'off' },
   style: { volume: 'progressive', difficulty: 'balanced' },
 });
+
+const storePastPlan = () =>
+  archivePlan(readWriteStorage, {
+    id: 'old',
+    plan: fixturePlans.benchmark,
+    history: [],
+    outcome: 'abandoned',
+    archivedAt: '2026-12-01T08:00:00.000Z',
+  });
 
 const storeDraft = (d: SetupDraft) => localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
 
@@ -487,6 +497,20 @@ describe('App', () => {
     expect(screen.getByRole('dialog', title)).toBeTruthy();
   });
 
+  it('asks about the Apple Watch only once there is a plan', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    render(<App />);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Runs on your Apple Watch' })).toBeNull();
+  });
+
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {
     storeFixture('benchmark');
     const runs = fixturePlans.benchmark.weeks
@@ -531,41 +555,105 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Plan' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('saves a picked fixture and opens Today on its default date', async () => {
-    window.location.hash = '#/plans';
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
-    expect(storedRequest()).toEqual(fixture('marathon315').request);
-    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
-    expect(await dateLabel('Monday 14 December')).toBeTruthy();
-    window.location.hash = '#/plans';
-    const row = await screen.findByRole('button', { name: /Marathon, 3:15/ });
-    expect(row.getAttribute('aria-current')).toBe('true');
-  });
-
-  it('still switches the plan when the choice cannot be saved', async () => {
+  it('still starts the first plan when it cannot be saved', async () => {
+    const draft = JSON.stringify(completeDraft('first'));
     vi.stubGlobal('localStorage', {
-      getItem: () => null,
+      getItem: (key: string) => (key === DRAFT_KEY ? draft : null),
       setItem: () => {
         throw new DOMException('full', 'QuotaExceededError');
       },
+      removeItem: () => undefined,
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    window.location.hash = '#/plans';
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/setup/preview';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Marathon, 3:15/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Monday 14 December')).toBeTruthy();
-    // Once for the plan, once for the unit it starts in
-    expect(warn).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the kind step without a tab bar when no plan is stored', async () => {
+  it('with no plan the app opens on Today with Start a plan', async () => {
+    window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
-    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('What’s next?');
-    expect(window.location.hash).toBe('#/setup/kind');
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Today');
+    expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Train for a race/ })).toBeNull();
     expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
+    await act(async () => undefined);
+    expect(window.location.hash).toBe('#/today?date=2026-12-11');
+  });
+
+  it('Start a plan opens setup at its first step', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a plan' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    expect(await screen.findByRole('button', { name: /Train for a race/ })).toBeTruthy();
+  });
+
+  it('Start a plan on the empty Plan tab opens setup', async () => {
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a plan' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+  });
+
+  it('lists past plans on the empty Plan tab', async () => {
+    storePastPlan();
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    const past = await screen.findByRole('region', { name: 'Past plans' });
+    expect(within(past).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it.each([
+    ['#/activity?date=2026-12-11', 'Activity'],
+    ['#/fitness?date=2026-12-11', 'Fitness'],
+    ['#/settings?date=2026-12-11', 'Settings'],
+  ])('with no plan, %s opens', async (hash, heading) => {
+    window.location.hash = hash;
+    render(<App />);
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(heading);
+    await act(async () => undefined);
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it.each(['#/workout/x', '#/insights', '#/next', '#/plans', '#/past/next/workout/x'])(
+    'a link that needs a plan opens Today without one (%s)',
+    async (path) => {
+      window.location.hash = `${path}?date=2026-12-11`;
+      render(<App />);
+      await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
+      expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    },
+  );
+
+  it('opens a past plan without a current plan', async () => {
+    storePastPlan();
+    window.location.hash = '#/past/old?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('group', { name: 'Weeks' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/past/old?date=2026-12-11');
+  });
+
+  it('a training document without a chain from the server shows Today without a plan', async () => {
+    storeFixture('benchmark');
+    const { chain, ...rest } = loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
+    expect(chain).toBeDefined();
+    localStorage.clear();
+    // As the server's replace writes it before the app restarts
+    for (const [key, value] of documentKeys({
+      ...rest,
+      runs: [summarize(runFixture as RunRecord)],
+    })) {
+      localStorage.setItem(key, value);
+    }
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/plan?date=2026-12-11');
+    fireEvent.click(screen.getByRole('link', { name: 'Activity' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy();
   });
 
   it.each([
@@ -577,7 +665,7 @@ describe('App', () => {
       'Your data is deleted from this iPhone. Workouts may still be on your Watch. openRun will keep trying to remove them.',
     ],
   ] as const)(
-    'says on the first setup step what is deleted (native: %s, %s)',
+    'after Delete my data Today says the data is deleted (native: %s, %s)',
     async (on, wiped, text) => {
       native.on = on;
       watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
@@ -587,7 +675,8 @@ describe('App', () => {
       appSettings.region.mockResolvedValue({ region: 'DE' });
       render(<App wiped={wiped} />);
       expect(await screen.findByText(text)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
+      expect(window.location.hash).toBe('');
     },
   );
 
@@ -619,20 +708,6 @@ describe('App', () => {
     }
   });
 
-  it('redirects #/today to the kind step when no plan is stored', async () => {
-    window.location.hash = '#/today?date=2026-12-01';
-    render(<App />);
-    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
-  });
-
-  it('keeps the developer picker reachable when no plan is stored', () => {
-    window.location.hash = '#/plans';
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Choose a plan' })).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(window.location.hash).toBe('#/plans');
-  });
-
   it.each([
     ['corrupt', PLAN_KEY, 'garbage'],
     [
@@ -654,15 +729,14 @@ describe('App', () => {
     ],
     ['not an object', PLAN_KEY, 'null'],
     ['a legacy request rejected by the engine', LEGACY_KEY, '{"kind":"race"}'],
-  ])('says so on the kind step when the saved plan is %s', async (_case, key, stored) => {
+  ])('an unreadable plan shows its notice on Today (%s)', async (_case, key, stored) => {
     localStorage.setItem(key, stored);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
-    expect(window.location.hash).toBe('#/setup/kind');
-    expect(
-      screen.getByRole('button', { name: /Train for a race/ }).getAttribute('aria-pressed'),
-    ).toBe('false');
+    expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/today?date=2026-12-11');
   });
 
   it('prefills setup from a stored plan that fails the engine checks', async () => {
@@ -670,6 +744,7 @@ describe('App', () => {
     storeBrokenPlan();
     render(<App />);
     expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a plan' }));
     // Setup saves its mode in an effect that can run after the notice appears
     await waitFor(() =>
       expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({
@@ -1406,7 +1481,7 @@ describe('App', () => {
     );
   });
 
-  it('opens setup when storage cannot be read', async () => {
+  it('shows Plan without a plan when storage cannot be read', async () => {
     const blocked = () => {
       throw new DOMException('blocked', 'SecurityError');
     };
@@ -1414,7 +1489,8 @@ describe('App', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     window.location.hash = '#/plan?date=2026-12-01';
     render(<App />);
-    await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/plan?date=2026-12-01');
   });
 
   it('uses the default date when the date is malformed', async () => {
@@ -3510,18 +3586,6 @@ describe('App units', () => {
     fireEvent.click(unit('miles'));
     await waitFor(() => expect(sent()).toContain('mph'));
     expect(sent()).not.toContain('km/h');
-  });
-
-  describe('first setup', () => {
-    it('does not ask when a plan exists', () => {
-      storeFixture('benchmark');
-      localStorage.setItem(UNIT_KEY, 'mi');
-      storeDraft(completeDraft('new'));
-      window.location.hash = '#/setup/kind';
-      render(<App />);
-      screen.getByRole('button', { name: /Train for a race/ });
-      expect(screen.queryByRole('group', { name: 'Units' })).toBeNull();
-    });
   });
 });
 

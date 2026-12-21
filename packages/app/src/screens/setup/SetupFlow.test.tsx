@@ -129,20 +129,4 @@ describe('SetupFlow', () => {
     fireEvent.click(continueButton());
     expect(window.location.hash).toBe('#/setup/you');
   });
-
-  it('shows the notice above the plan kinds', () => {
-    renderStep('kind', {}, { notice: 'Your data is deleted.' });
-    const notice = screen.getByRole('status');
-    expect(notice.textContent).toBe('Your data is deleted.');
-    expect(notice.classList).toContain('panel');
-    const order = notice.compareDocumentPosition(
-      screen.getByRole('button', { name: /^Train for a race/ }),
-    );
-    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('shows the notice on the first step only', () => {
-    renderStep('race', { kind: 'race' }, { notice: 'Your data is deleted.' });
-    expect(screen.queryByText('Your data is deleted.')).toBeNull();
-  });
 });
