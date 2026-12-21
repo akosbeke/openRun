@@ -117,8 +117,9 @@ export const SetupFlow: FC<{
   const prev = prevStep(draft, step);
   const next = nextStep(draft, step);
   const home = draft.mode === 'first' ? '#/today' : '#/plan';
+  // The first step goes back to the page that opened setup
   const back =
-    prev === undefined ? () => pushHash(home) : () => goBack(setupHash(prev), { only: true });
+    prev === undefined ? () => goBack(home) : () => goBack(setupHash(prev), { only: true });
   const close = () => {
     clear();
     pushHash(home);

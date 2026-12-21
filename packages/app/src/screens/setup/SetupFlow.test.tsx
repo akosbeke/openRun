@@ -20,6 +20,26 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/today');
   });
 
+  it("goes back in the history to the page that opened the first setup from the first step's Back", async () => {
+    act(() => pushHash('#/today?date=2026-12-11'));
+    act(() => pushHash('#/setup/kind'));
+    const { length } = history;
+    renderStep('kind');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
+    expect(history.length).toBe(length);
+  });
+
+  it("goes back in the history to the plan from the first step's Back of a new plan", async () => {
+    act(() => pushHash('#/plan?date=2026-12-11'));
+    act(() => pushHash('#/setup/kind'));
+    const { length } = history;
+    renderStep('kind', { mode: 'new' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/plan?date=2026-12-11'));
+    expect(history.length).toBe(length);
+  });
+
   it('discards the draft and goes to Today on Close in the first setup', () => {
     const { clear } = renderStep('kind');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
