@@ -8,6 +8,7 @@ import {
   isTab,
   keepHere,
   keptHere,
+  leaveSetup,
   navKind,
   openPlace,
   placeName,
@@ -408,7 +409,76 @@ describe('going back to a parent', () => {
     goBack('#/setup/kind', { only: true });
     await vi.waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
     // A replace would have kept the index and where the page came from
+    expect(history.state).toEqual({ index: 0, setupStart: 0 });
+  });
+});
+
+describe('leaving setup', () => {
+  let place: Place;
+  let stop: () => void;
+  // Opens a page with the given pages behind it, each pushed from the one before
+  const openOn = (...hashes: [string, ...string[]]) => {
+    history.replaceState(null, '', hashes[0]);
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+    for (const hash of hashes.slice(1)) pushHash(hash);
+  };
+  afterEach(() => stop());
+  const settled = (index: number) => vi.waitFor(() => expect(history.state.index).toBe(index));
+
+  it('shows the page at once and leaves no step behind', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race', '#/setup/you');
+    leaveSetup('#/today');
+    expect(place).toMatchObject({ hash: '#/today', animated: false });
+    await settled(2);
+    expect(window.location.hash).toBe('#/today');
+    expect(history.state).toEqual({ index: 2, from: '#/settings' });
+    // The next page follows it
+    pushHash('#/workout/a');
+    expect(history.state).toEqual({ index: 3, from: '#/today' });
+  });
+
+  it('to the page that opened it, goes back to that page', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+    leaveSetup('#/settings');
+    await settled(1);
+    expect(window.location.hash).toBe('#/settings');
+    expect(history.state).toEqual({ index: 1, from: '#/today' });
+  });
+
+  it('to another tab than the one that opened it, takes its place', async () => {
+    openOn('#/settings', '#/plan', '#/setup/kind', '#/setup/race');
+    leaveSetup('#/today?date=2026-12-21');
+    await settled(1);
+    expect(window.location.hash).toBe('#/today?date=2026-12-21');
+    expect(history.state).toEqual({ index: 1, from: '#/settings' });
+  });
+
+  it('with nothing before it, leaves the page as the first', async () => {
+    openOn('');
+    replaceHash('#/setup/kind');
+    pushHash('#/setup/race');
+    leaveSetup('#/today');
+    await settled(0);
+    expect(window.location.hash).toBe('#/today');
     expect(history.state).toEqual({ index: 0 });
+  });
+
+  it('after a reload, still knows where setup began', async () => {
+    openOn('#/plan', '#/setup/kind', '#/setup/race');
+    stop();
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+    pushHash('#/setup/you');
+    leaveSetup('#/plan');
+    await settled(0);
+    expect(window.location.hash).toBe('#/plan');
+  });
+
+  it('from a page that is not in setup, goes there as any other change', () => {
+    openOn('#/past/a');
+    leaveSetup('#/today');
+    expect(history.state).toEqual({ index: 1, from: '#/past/a' });
   });
 });
 

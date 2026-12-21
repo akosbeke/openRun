@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
 import { formatDate } from '../../lib/format';
-import { goBack, onFirstClick, pushHash } from '../../lib/navigation';
+import { goBack, leaveSetup, onFirstClick, pushHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -122,7 +122,7 @@ export const SetupFlow: FC<{
     prev === undefined ? () => goBack(home) : () => goBack(setupHash(prev), { only: true });
   const close = () => {
     clear();
-    pushHash(home);
+    leaveSetup(home);
   };
   const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];

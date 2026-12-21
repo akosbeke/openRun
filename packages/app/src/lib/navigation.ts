@@ -4,10 +4,12 @@ import type { Route } from './route';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 
-// Kept in history.state; from: the hash before a push
+// Kept in history.state; from: the hash before a push. setupStart: on a setup step, the index of
+// setup's first step
 export interface Entry {
   index: number;
   from?: string;
+  setupStart?: number;
 }
 
 // The page on screen. scrollY: where it opens; left out, the scroll stays where it is. animated:
@@ -108,9 +110,12 @@ function readEntry(): Entry | undefined {
   const state: unknown = window.history.state;
   if (typeof state !== 'object' || state === null) return undefined;
   if (!('index' in state) || typeof state.index !== 'number') return undefined;
-  return 'from' in state && typeof state.from === 'string'
-    ? { index: state.index, from: state.from }
-    : { index: state.index };
+  const entry: Entry = { index: state.index };
+  if ('from' in state && typeof state.from === 'string') entry.from = state.from;
+  if ('setupStart' in state && typeof state.setupStart === 'number') {
+    entry.setupStart = state.setupStart;
+  }
+  return entry;
 }
 
 // The hash this page was pushed from
@@ -120,6 +125,8 @@ let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
 // True from goBack until the app has gone back
 let goingBack = false;
+// True from leaveSetup until the browser has gone back past the steps
+let unwinding = false;
 const scrolls = new Map<number, number>();
 // Names a page keeps for the way back, by entry
 const kept = new Map<number, ReadonlySet<string>>();
@@ -140,6 +147,13 @@ const ownEntry = (): Entry =>
 const nextEntry = (): Entry => ({ index: here.index + 1, from: here.hash || '#/' });
 
 const stamp = (entry: Entry) => window.history.replaceState(entry, '');
+
+// A step continues the setup that was on screen; any other way in starts it
+function inSetup(entry: Entry, to: Route, before?: Place): Entry {
+  if (to.name !== 'setup' || entry.setupStart !== undefined) return entry;
+  const continues = before !== undefined && parseHash(before.hash).route.name === 'setup';
+  return { ...entry, setupStart: (continues ? before.setupStart : undefined) ?? entry.index };
+}
 
 const isOtherStep = (from: Route, to: Route): boolean =>
   from.name === 'setup' && to.name === 'setup' && from.step !== to.step;
@@ -164,6 +178,11 @@ function arrive({ bySystem = false, byTabBar = false } = {}) {
   if (entry === undefined || (entry.index === next.index && entry.from !== next.from)) {
     stamp(next);
     entry = next;
+  }
+  const started = inSetup(entry, to, here);
+  if (started !== entry) {
+    stamp(started);
+    entry = started;
   }
   // A page that never came on screen would have opened at its own scroll
   scrolls.set(here.index, (isChangingPage() ? here.scrollY : undefined) ?? window.scrollY);
@@ -191,6 +210,10 @@ function arrive({ bySystem = false, byTabBar = false } = {}) {
 
 // Fires for links, Back and Forward; one change can fire both popstate and hashchange
 function onBrowserChange() {
+  if (unwinding) {
+    settleLeftSetup();
+    return;
+  }
   const entry = readEntry();
   if (window.location.hash === here.hash) {
     if (entry?.index === here.index) return;
@@ -202,6 +225,57 @@ function onBrowserChange() {
   }
   // A link makes an entry without a state
   arrive({ bySystem: entry !== undefined && !goingBack });
+}
+
+// The browser has gone back past setup's steps, to the entry behind them or to the first step when
+// nothing was behind. The page shown on leaving goes back there as if opened from that entry
+function settleLeftSetup() {
+  unwinding = false;
+  const landed = readEntry();
+  if (landed === undefined) throw new Error('Setup was left to an entry the app did not write');
+  const at = parseHash(window.location.hash).route;
+  const shown = parseHash(here.hash).route;
+  let entry: Entry = {
+    index: landed.index,
+    ...(landed.from !== undefined && { from: landed.from }),
+  };
+  if (window.location.hash !== here.hash) {
+    if (at.name === 'setup' || (isTab(at) && isTab(shown))) {
+      window.history.replaceState(entry, '', here.hash);
+    } else {
+      entry = { index: landed.index + 1, from: window.location.hash || '#/' };
+      window.history.pushState(entry, '', here.hash);
+    }
+  }
+  const names = kept.get(here.index);
+  kept.delete(here.index);
+  if (names === undefined) kept.delete(entry.index);
+  else kept.set(entry.index, names);
+  const { hash, nav, animated, scrollY, left, byTabBar } = here;
+  here = {
+    ...entry,
+    hash,
+    nav,
+    animated,
+    ...(scrollY !== undefined && { scrollY }),
+    ...(left !== undefined && { left }),
+    ...(byTabBar && { byTabBar }),
+  };
+}
+
+// Goes to hash. From setup, the page behind hash is the one that was behind setup's first step: the
+// page shows at once, and the browser drops the steps a moment later
+export function leaveSetup(hash: string) {
+  if (parseHash(here.hash).route.name !== 'setup') {
+    goToHash(hash);
+    return;
+  }
+  const start = here.setupStart ?? here.index;
+  const behind = Math.max(start - 1, 0);
+  replaceHash(hash);
+  if (here.index === behind) return;
+  unwinding = true;
+  window.history.go(behind - here.index);
 }
 
 export function pushHash(hash: string) {
@@ -260,7 +334,7 @@ function onClick(e: MouseEvent) {
 
 // The page the app opens on
 export function openPlace(): Place {
-  const entry = readEntry() ?? { index: 0 };
+  const entry = inSetup(readEntry() ?? { index: 0 }, parseHash(window.location.hash).route);
   stamp(entry);
   goingBack = false;
   kept.clear();
