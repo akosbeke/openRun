@@ -14,6 +14,8 @@ export type Route =
   | { name: 'fitness' }
   | { name: 'records' }
   | { name: 'settings' }
+  | { name: 'settingsServer' }
+  | { name: 'settingsData' }
   | { name: 'run'; id: string }
   | { name: 'workout'; id: string }
   | { name: 'next' }
@@ -58,6 +60,8 @@ function parseRoute(path: string): Route {
   if (path === '/fitness') return { name: 'fitness' };
   if (path === '/records') return { name: 'records' };
   if (path === '/settings') return { name: 'settings' };
+  if (path === '/settings/server') return { name: 'settingsServer' };
+  if (path === '/settings/data') return { name: 'settingsData' };
   if (path === '/next') return { name: 'next' };
   if (path.startsWith(PAST_PREFIX)) return parsePast(path) ?? { name: 'today' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
@@ -93,6 +97,10 @@ function routePath(route: Exclude<Route, { name: 'setup' }>): string {
       return `/${route.name}/${encodeURIComponent(route.id)}`;
     case 'pastWorkout':
       return `${PAST_PREFIX}${encodeURIComponent(route.plan)}${WORKOUT_PREFIX}${encodeURIComponent(route.id)}`;
+    case 'settingsServer':
+      return '/settings/server';
+    case 'settingsData':
+      return '/settings/data';
     default:
       return `/${route.name}`;
   }

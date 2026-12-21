@@ -62,6 +62,16 @@ describe('parseHash', () => {
     });
     expect(toHash({ name: 'settings' }, '2026-12-15')).toBe('#/settings?date=2026-12-15');
   });
+  it.each([
+    ['settingsServer', '/settings/server'],
+    ['settingsData', '/settings/data'],
+  ] as const)('parses and builds the %s route', (name, path) => {
+    expect(parseHash(`#${path}?date=2026-12-15`)).toEqual({
+      route: { name },
+      date: '2026-12-15',
+    });
+    expect(toHash({ name }, '2026-12-15')).toBe(`#${path}?date=2026-12-15`);
+  });
   it('a malformed run id falls back to today', () => {
     expect(parseHash('#/run/%E0%A4%A').route).toEqual({ name: 'today' });
   });
