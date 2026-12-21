@@ -15,7 +15,7 @@
       "y": 0,
       "w": 402,
       "h": 874,
-      "title": "B \u00b7 Today",
+      "title": "B · Today",
       "radius": 44
     },
     "B-Plan.dc.html": {
@@ -23,7 +23,7 @@
       "y": 0,
       "w": 402,
       "h": 874,
-      "title": "B \u00b7 Plan",
+      "title": "B · Plan",
       "radius": 44
     },
     "B-Today-Light.dc.html": {
@@ -31,7 +31,7 @@
       "y": 0,
       "w": 402,
       "h": 874,
-      "title": "B \u00b7 Today (light)",
+      "title": "B · Today (light)",
       "radius": 44
     },
     "B2-Easy.dc.html": {
@@ -177,6 +177,62 @@
       "h": 874,
       "title": "Planned activity: remove",
       "radius": 44
+    },
+    "O1-Welcome-How.dc.html": {
+      "x": 0,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Welcome: how openRun works",
+      "radius": 44
+    },
+    "O2-Welcome-Server.dc.html": {
+      "x": 482,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Welcome: your server",
+      "radius": 44
+    },
+    "O3-Welcome-How-Light.dc.html": {
+      "x": 964,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Welcome: how it works (light)",
+      "radius": 44
+    },
+    "O4-Today-No-Plan.dc.html": {
+      "x": 1446,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Today: no plan, a run from Health",
+      "radius": 44
+    },
+    "O5-Today-No-Plan-Deleted.dc.html": {
+      "x": 1928,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Today: no plan, after a delete",
+      "radius": 44
+    },
+    "O6-Plan-Empty.dc.html": {
+      "x": 2410,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Plan: no plan, past plans",
+      "radius": 44
+    },
+    "O7-Setup-First-Step.dc.html": {
+      "x": 2892,
+      "y": 9882,
+      "w": 402,
+      "h": 874,
+      "title": "Setup: first step, no units or data",
+      "radius": 44
     }
   },
   "order": [
@@ -200,7 +256,14 @@
     "B4-Today-Planned-Done.dc.html",
     "B4-Plan-Planned.dc.html",
     "B4-Add-Activity.dc.html",
-    "B4-Activity-Sheet.dc.html"
+    "B4-Activity-Sheet.dc.html",
+    "O1-Welcome-How.dc.html",
+    "O2-Welcome-Server.dc.html",
+    "O3-Welcome-How-Light.dc.html",
+    "O4-Today-No-Plan.dc.html",
+    "O5-Today-No-Plan-Deleted.dc.html",
+    "O6-Plan-Empty.dc.html",
+    "O7-Setup-First-Step.dc.html"
   ],
   "notes": {
     "tB": {
@@ -237,6 +300,13 @@
       "text": "Planned activities",
       "kind": "title1",
       "maxW": 2330
+    },
+    "tOnboard": {
+      "x": 0,
+      "y": 9642,
+      "text": "Onboarding and no plan",
+      "kind": "title1",
+      "maxW": 3296
     }
   },
   "designSystems": []
