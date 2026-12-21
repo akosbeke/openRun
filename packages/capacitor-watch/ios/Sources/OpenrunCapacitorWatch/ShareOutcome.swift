@@ -1,13 +1,13 @@
 import Foundation
 import UIKit
 
-// UIKit may call the share sheet's completion handler several times before the sheet is gone, so
-// the call settles only once the sheet has closed, and only once
 // Activities that save no file; every export is a file to keep, so a Copy must not count as shared
 let exportExcludedActivities: [UIActivity.ActivityType] = [
     .copyToPasteboard, .print, .assignToContact, .addToReadingList
 ]
 
+// UIKit may call the share sheet's completion handler several times before the sheet is gone, so
+// the call settles only once the sheet has closed, and only once
 final class ShareOutcome {
     enum Result {
         case resolved(completed: Bool)
