@@ -1,6 +1,8 @@
 import { isChangingPage } from './pageTransition';
 import { parseHash } from './route';
+import { followSheets, isSheetOpen } from './sheets';
 import type { Route } from './route';
+import type { SetupStep } from './setup/draft';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 
@@ -206,6 +208,7 @@ function arrive({ bySystem = false, byTabBar = false, leavesSetup = false } = {}
     ...(byTabBar && { byTabBar }),
   };
   onChange?.(here);
+  tellSwipe();
 }
 
 // Fires for links, Back and Forward; one change can fire both popstate and hashchange
@@ -261,6 +264,7 @@ function settleLeftSetup() {
     ...(left !== undefined && { left }),
     ...(byTabBar && { byTabBar }),
   };
+  tellSwipe();
 }
 
 // Goes to hash. From setup, the page behind hash is the one that was behind setup's first step: the
@@ -300,13 +304,22 @@ export function goToHash(hash: string) {
   else pushHash(hash);
 }
 
+interface BackOptions {
+  only?: boolean;
+}
+
+// Whether goBack(parent, options) goes back in the history, not replacing this page
+function backIsHistory(parent: string, { only = false }: BackOptions = {}): boolean {
+  const from = cameFromHash();
+  return from !== undefined && (!only || from === parent);
+}
+
 // Goes to the page this one was opened from, or to parent with nothing before it. only: to parent,
 // whatever opened this page. The browser goes back later, and the old page stays a moment longer, so
 // a double click would go back twice
-export function goBack(parent: string, { only = false }: { only?: boolean } = {}) {
+export function goBack(parent: string, options: BackOptions = {}) {
   if (goingBack || isChangingPage()) return;
-  const from = cameFromHash();
-  const replaces = from === undefined || (only && from !== parent);
+  const replaces = !backIsHistory(parent, options);
   if (replaces && parent === window.location.hash) return;
   goingBack = true;
   if (replaces) replaceHash(parent);
@@ -356,5 +369,55 @@ export function followPlace(listener: (place: Place) => void): () => void {
     window.removeEventListener('popstate', onBrowserChange);
     window.removeEventListener('hashchange', onBrowserChange);
     document.removeEventListener('click', onClick);
+  };
+}
+
+// The Back of the setup step on screen, which depends on its answers. Every other page with a Back
+// goes to the page it came from
+let setupBack: { step: SetupStep; parent: string; options: BackOptions } | undefined;
+let onSwipe: ((allowed: boolean) => void) | undefined;
+let told: boolean | undefined;
+
+// The swipe does what the page's Back does, so only where that goes back in the history: never on a
+// tab, which has no Back, and never under a sheet
+export function swipeGoesBack(): boolean {
+  if (isSheetOpen()) return false;
+  const { route } = parseHash(here.hash);
+  if (isTab(route)) return false;
+  if (route.name !== 'setup') return cameFromHash() !== undefined;
+  return setupBack?.step === route.step && backIsHistory(setupBack.parent, setupBack.options);
+}
+
+function tellSwipe() {
+  const allowed = swipeGoesBack();
+  if (allowed === told) return;
+  told = allowed;
+  onSwipe?.(allowed);
+}
+
+// The Back of a setup step calls goBack(parent, options), until the returned function is called
+export function showSetupBack(
+  step: SetupStep,
+  parent: string,
+  options: BackOptions = {},
+): () => void {
+  const shown = { step, parent, options };
+  setupBack = shown;
+  tellSwipe();
+  return () => {
+    if (setupBack !== shown) return;
+    setupBack = undefined;
+    tellSwipe();
+  };
+}
+
+export function followSwipeBack(listener: (allowed: boolean) => void): () => void {
+  onSwipe = listener;
+  const unfollowSheets = followSheets(tellSwipe);
+  told = swipeGoesBack();
+  listener(told);
+  return () => {
+    onSwipe = undefined;
+    unfollowSheets();
   };
 }

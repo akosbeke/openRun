@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
+import { openPlace, pushHash, swipeGoesBack } from '../lib/navigation';
 import { Sheet } from './Sheet';
 
 const open = (onClose = vi.fn()) => {
@@ -70,6 +71,16 @@ describe('Sheet', () => {
     open();
     expect(dialog().getAttribute('aria-modal')).toBe('true');
     expect(dialog().contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps the swipe back from leaving the page while it is open', () => {
+    history.replaceState(null, '', '#/today');
+    openPlace();
+    pushHash('#/settings');
+    const { unmount } = open();
+    expect(swipeGoesBack()).toBe(false);
+    unmount();
+    expect(swipeGoesBack()).toBe(true);
   });
 
   it('closes on Escape', () => {

@@ -4,6 +4,7 @@ import { useHashRoute } from '../useHashRoute';
 import {
   cameFromHash,
   followPlace,
+  followSwipeBack,
   goBack,
   isTab,
   keepHere,
@@ -15,7 +16,10 @@ import {
   pushHash,
   replaceHash,
   scrollAfter,
+  showSetupBack,
+  swipeGoesBack,
 } from './navigation';
+import { showSheet } from './sheets';
 import type { Place } from './navigation';
 import type { Route } from './route';
 
@@ -560,5 +564,111 @@ describe('links to a tab', () => {
     const { a, taken } = link(to);
     fireEvent.click(a);
     expect(taken).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('the swipe back', () => {
+  let stop: () => void;
+  // Opens a page with the given pages behind it, each pushed from the one before
+  const openOn = (...hashes: [string, ...string[]]) => {
+    history.replaceState(null, '', hashes[0]);
+    openPlace();
+    stop = followPlace(() => undefined);
+    for (const hash of hashes.slice(1)) pushHash(hash);
+  };
+  afterEach(() => stop());
+
+  it('goes back on a pushed page', () => {
+    openOn('#/today', '#/settings');
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('does nothing on a tab, even one pushed from another page', () => {
+    openOn('#/settings', '#/plan');
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('does nothing on a page opened with nothing behind it', () => {
+    openOn('#/workout/a');
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('goes back from the first setup step to the page that opened setup', () => {
+    openOn('#/plan', '#/setup/kind');
+    const hide = showSetupBack('kind', '#/plan');
+    expect(swipeGoesBack()).toBe(true);
+    hide();
+  });
+
+  it('goes back from a setup step to the step before it, when that step opened it', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    const hide = showSetupBack('race', '#/setup/kind', { only: true });
+    expect(swipeGoesBack()).toBe(true);
+    hide();
+  });
+
+  it('does nothing in setup after a jump from the preview', () => {
+    openOn('#/setup/kind', '#/setup/preview', '#/setup/race');
+    const hide = showSetupBack('race', '#/setup/kind', { only: true });
+    expect(swipeGoesBack()).toBe(false);
+    hide();
+  });
+
+  it('does nothing in setup before the step has shown its Back, or with the Back of another step', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    expect(swipeGoesBack()).toBe(false);
+    const hide = showSetupBack('kind', '#/today');
+    expect(swipeGoesBack()).toBe(false);
+    hide();
+  });
+
+  it('does nothing while a sheet is open, also with two open', () => {
+    openOn('#/today', '#/settings');
+    const hideFirst = showSheet();
+    const hideSecond = showSheet();
+    expect(swipeGoesBack()).toBe(false);
+    hideFirst();
+    expect(swipeGoesBack()).toBe(false);
+    hideSecond();
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('tells its follower at once and on every change, once per change', async () => {
+    openOn('#/today');
+    const told: boolean[] = [];
+    const unfollow = followSwipeBack((allowed) => told.push(allowed));
+    pushHash('#/settings');
+    pushHash('#/settings/data');
+    const hide = showSheet();
+    hide();
+    goBack('#/settings');
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/settings'));
+    goBack('#/today');
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/today'));
+    unfollow();
+    pushHash('#/records');
+    expect(told).toEqual([false, true, false, true, false]);
+  });
+
+  it('tells its follower when a setup step shows its Back', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    const told: boolean[] = [];
+    const unfollow = followSwipeBack((allowed) => told.push(allowed));
+    const hide = showSetupBack('race', '#/setup/kind', { only: true });
+    hide();
+    unfollow();
+    expect(told).toEqual([false, true, false]);
+  });
+
+  it('is off once setup is left for a tab', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+    const hide = showSetupBack('race', '#/setup/kind', { only: true });
+    const told: boolean[] = [];
+    const unfollow = followSwipeBack((allowed) => told.push(allowed));
+    leaveSetup('#/today');
+    hide();
+    await vi.waitFor(() => expect(history.state.index).toBe(2));
+    unfollow();
+    expect(told).toEqual([true, false]);
   });
 });
