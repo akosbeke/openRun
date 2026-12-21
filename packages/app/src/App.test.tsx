@@ -118,7 +118,6 @@ const splash = vi.hoisted(() => ({ over: true }));
 vi.mock('./lib/splash', () => ({ useSplashOver: () => splash.over }));
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
-import exampleExport from './lib/export/example-export.json';
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
@@ -567,70 +566,6 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/setup/kind');
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
     expect(screen.queryByText(SETUP_NOTICE)).toBeNull();
-  });
-
-  it('offers the export in setup when the plan is unreadable but runs are stored', async () => {
-    localStorage.setItem(PLAN_KEY, '{broken');
-    localStorage.setItem(
-      RUN_SUMMARIES_KEY,
-      JSON.stringify([summarize({ ...runFixture, id: 'w1' } as RunRecord)]),
-    );
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    render(<App />);
-    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Export your data' })).toBeTruthy();
-  });
-
-  it('does not offer the export in setup on a clean first launch', async () => {
-    render(<App />);
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
-  });
-
-  it('offers the restore on the kind step of the first setup, and on no other step', async () => {
-    window.location.hash = '#/setup/kind';
-    render(<App />);
-    expect(await screen.findByRole('button', { name: 'Restore from a file' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Train for a race/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await waitFor(() => expect(window.location.hash).toBe('#/setup/race'));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull(),
-    );
-  });
-
-  it('opens the preview when a file is picked on the first setup step', async () => {
-    window.location.hash = '#/setup/kind';
-    render(<App />);
-    const input = await screen.findByLabelText('Restore from a file');
-    const file = new File([JSON.stringify(exampleExport)], 'openrun.json', {
-      type: 'application/json',
-    });
-    fireEvent.change(input, { target: { files: [file] } });
-    const sheet = await screen.findByRole('dialog', { name: 'Restore from a file' });
-    expect(within(sheet).getByRole('button', { name: 'Restore' })).toBeTruthy();
-  });
-
-  it('does not offer the restore in setup when a plan exists', async () => {
-    storeFixture('benchmark');
-    window.location.hash = '#/setup/kind';
-    render(<App />);
-    await screen.findByRole('button', { name: /Train for a race/ });
-    expect(screen.queryByRole('button', { name: 'Restore from a file' })).toBeNull();
-  });
-
-  it('offers the delete on the first setup step only when something is stored', async () => {
-    window.location.hash = '#/setup/kind';
-    const { unmount } = render(<App />);
-    await screen.findByRole('button', { name: 'Restore from a file' });
-    expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
-    unmount();
-    localStorage.setItem(PLAN_KEY, 'garbage');
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    render(<App />);
-    expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete my data' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 
   it.each([
@@ -1414,12 +1349,12 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
-  it('offers no Close on a stored new-plan draft when no plan exists', async () => {
+  it('offers Close on a stored new-plan draft when no plan exists', async () => {
     storeDraft({ v: 1, mode: 'new', kind: 'base' });
     window.location.hash = '#/setup/base';
     render(<App />);
     expect(await screen.findByRole('group', { name: 'Length' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
   it('advances from the kind step and saves the draft', async () => {
@@ -3578,57 +3513,6 @@ describe('App units', () => {
   });
 
   describe('first setup', () => {
-    const openSetup = () => {
-      storeDraft(completeDraft('first'));
-      window.location.hash = '#/setup/kind';
-      render(<App />);
-    };
-    const create = async () => {
-      act(() => {
-        window.location.hash = '#/setup/preview';
-      });
-      fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
-    };
-
-    it('starts in the unit of the region and keeps it with the first plan', async () => {
-      language('en-US');
-      openSetup();
-      await waitFor(() => expect(chosen('miles')).toBe(true));
-      expect(localStorage.getItem(UNIT_KEY)).toBeNull();
-      await create();
-      expect(storedRequest()?.unit).toBe('mi');
-      expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
-    });
-
-    it('makes the plan in the unit picked', async () => {
-      openSetup();
-      fireEvent.click(unit('miles'));
-      expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
-      await create();
-      expect(storedRequest()?.unit).toBe('mi');
-      expect(storedChain().next?.plan.request.unit).toBe('mi');
-    });
-
-    it('keeps a unit picked before the region of the phone arrives', async () => {
-      native.on = true;
-      let arrive: (r: { region: string }) => void = () => undefined;
-      appSettings.region.mockReturnValue(
-        new Promise((resolve) => {
-          arrive = resolve;
-        }),
-      );
-      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'denied' });
-      runImport.status.mockResolvedValue({ available: false, asked: false, historyAsked: false });
-      runImport.finished.mockResolvedValue(undefined);
-      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
-      openSetup();
-      fireEvent.click(unit('miles'));
-      fireEvent.click(unit('km'));
-      await act(async () => arrive({ region: 'US' }));
-      expect(chosen('km')).toBe(true);
-      expect(localStorage.getItem(UNIT_KEY)).toBe('km');
-    });
-
     it('does not ask when a plan exists', () => {
       storeFixture('benchmark');
       localStorage.setItem(UNIT_KEY, 'mi');

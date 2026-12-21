@@ -21,7 +21,6 @@ import type {
 } from '@openrun/engine';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
-import { SetupData } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { RecheckPreview } from './components/RecheckCard';
@@ -43,7 +42,6 @@ import type {
   TrainingDocument,
 } from '@openrun/training';
 import { defaultDate, localToday } from './lib/dates';
-import { collectExport, hasOtherData } from './lib/export/collect';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
@@ -78,7 +76,6 @@ import { useToday } from './lib/useToday';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import type { Wiped } from './lib/wipe/launch';
-import { hasLeftovers } from './lib/wipe/leftovers';
 import { Activity } from './screens/Activity';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
@@ -224,13 +221,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
   const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
-  const noPlan = loadedPlan === undefined;
-  // With no plan, stored runs or past plans can still be saved before starting over
-  const offerExport = useMemo(
-    () => noPlan && hasOtherData(collectExport(readStorage, localToday(new Date()))),
-    [noPlan],
-  );
-  const offerDelete = useMemo(() => noPlan && hasLeftovers(readStorage), [noPlan]);
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
@@ -480,16 +470,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               step={route.step}
               hasPlan={false}
               onCreate={selectRequest}
-              onUnit={chooseUnit}
               notice={notice}
-              dataActions={
-                <SetupData
-                  version={__APP_VERSION__}
-                  exportable={offerExport}
-                  deletable={offerDelete}
-                  serverAddress={sync?.connection()?.address}
-                />
-              }
             />
           )}
         </main>

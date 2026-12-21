@@ -21,7 +21,6 @@ const SETTINGS_EXPORTS: readonly ExportOption[] = [
   { kind: 'json', title: 'Export everything', format: 'JSON' },
   { kind: 'csv', title: 'Export runs', format: 'CSV' },
 ];
-const SETUP_EXPORTS: readonly ExportOption[] = [{ kind: 'json', title: 'Export your data' }];
 
 const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
   reading: 'Reading…',
@@ -146,26 +145,5 @@ export const ExportRows = ({
     deletable
     serverAddress={serverAddress}
     note="The files include your heart rate and training history. They go only where you save them."
-  />
-);
-
-// The first setup step, when there is no plan. exportable: the plan can't be read but other data is
-// stored
-export const SetupData = ({
-  version,
-  exportable,
-  deletable,
-  serverAddress,
-}: {
-  version: string;
-  exportable: boolean;
-  deletable: boolean;
-  serverAddress?: string | undefined;
-}): ReactNode => (
-  <DataGroup
-    version={version}
-    exports={exportable ? SETUP_EXPORTS : []}
-    deletable={deletable}
-    serverAddress={serverAddress}
   />
 );

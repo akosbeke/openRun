@@ -16,7 +16,7 @@ import { useWipe } from '../lib/wipe/useWipe';
 import { useExport } from '../lib/export/useExport';
 import runJson from '../test/fixtures/run.json';
 import { fixturePlans } from '../test/plans';
-import { ExportRows, SetupData } from './ExportRows';
+import { ExportRows } from './ExportRows';
 
 vi.mock('../lib/export/useExport', () => ({ useExport: vi.fn() }));
 vi.mock('../lib/restore/useRestore', () => ({ useRestore: vi.fn() }));
@@ -343,98 +343,5 @@ describe('the delete from Settings', () => {
     expect(sheet().getByRole('status').textContent).toBe(
       "Couldn't delete your data. Nothing was changed.",
     );
-  });
-});
-
-describe('SetupData', () => {
-  it('exports everything from a button, with the same busy text and notes', () => {
-    state();
-    const { rerender } = render(<SetupData version="1.0.0" exportable deletable />);
-    fireEvent.click(screen.getByRole('button', { name: 'Export your data' }));
-    expect(run).toHaveBeenCalledWith('json');
-    state('json');
-    rerender(<SetupData version="1.0.0" exportable deletable />);
-    const button = screen.getByRole('button', {
-      name: 'Export your data Preparing…',
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    state(undefined, 'failed');
-    rerender(<SetupData version="1.0.0" exportable deletable />);
-    expect(screen.getByText(/Couldn't make the file\./)).toBeTruthy();
-  });
-
-  it.each(['delete', 'restore'] as const)(
-    'shows an export note only in the %s sheet while it is open',
-    (sheet) => {
-      state(undefined, 'failed');
-      saveFitnessLog(readWriteStorage, fitness);
-      if (sheet === 'delete') wipeState('open');
-      else restoreState('preview', undefined, nothing);
-      render(<SetupData version="1.0.0" exportable deletable />);
-      expect(screen.queryAllByText(/Couldn't make the file/)).toHaveLength(0);
-      const dialog = within(screen.getByRole('dialog'));
-      fireEvent.click(dialog.getByRole('button', { name: /^Export/ }));
-      expect(screen.getAllByText(/Couldn't make the file/)).toHaveLength(1);
-      expect(dialog.getByText(/Couldn't make the file/)).toBeTruthy();
-    },
-  );
-
-  it('offers the restore as a tappable row, and only offers the export when asked', () => {
-    state();
-    render(<SetupData version="1.0.0" exportable={false} deletable={false} />);
-    const restore = screen.getByRole('button', { name: 'Restore from a file' });
-    expect(restore.querySelector('.row-chevron')).toBeTruthy();
-    expect(dataRows()).toEqual([restore]);
-    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
-  });
-
-  it('offers the delete as the last row, only when asked', () => {
-    state();
-    const { rerender } = render(<SetupData version="1.0.0" exportable deletable />);
-    const names = dataRows().map((b) => b.textContent?.trim());
-    expect(names).toEqual(['Export your data', 'Restore from a file', 'Delete my data']);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete my data' }));
-    expect(openDelete).toHaveBeenCalledOnce();
-    rerender(<SetupData version="1.0.0" exportable deletable={false} />);
-    expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
-  });
-
-  it('disables the export and the restore while deleting', () => {
-    state();
-    wipeState('deleting');
-    render(<SetupData version="1.0.0" exportable deletable />);
-    expect(dataRows().map((r) => r.disabled)).toEqual([true, true, true]);
-  });
-
-  it('disables the restore and the delete while an export runs', () => {
-    state('json');
-    render(<SetupData version="1.0.0" exportable deletable />);
-    const buttons = screen.getAllByRole('button') as HTMLButtonElement[];
-    expect(buttons.map((b) => b.disabled)).toEqual([true, true, true]);
-  });
-
-  it.each(['reading', 'restoring'] as const)(
-    'disables every row while a restore is %s',
-    (phase) => {
-      state();
-      restoreState(phase);
-      render(<SetupData version="1.0.0" exportable deletable />);
-      const buttons = screen.getAllByRole('button') as HTMLButtonElement[];
-      expect(buttons.map((b) => b.disabled)).toEqual([true, true, true]);
-    },
-  );
-
-  it('shows what the restore is busy with and its problems in a status that stays mounted', () => {
-    state();
-    const { rerender } = render(<SetupData version="1.0.0" exportable={false} deletable={false} />);
-    const status = screen.getByRole('status');
-    expect(status.textContent).toBe('');
-    restoreState('reading');
-    rerender(<SetupData version="1.0.0" exportable={false} deletable={false} />);
-    screen.getByRole('button', { name: 'Restore from a file Reading…' });
-    restoreState('idle', 'newer');
-    rerender(<SetupData version="1.0.0" exportable={false} deletable={false} />);
-    expect(screen.getByRole('status')).toBe(status);
-    expect(status.textContent).toBe('This file is from a newer openRun. Update the app first.');
   });
 });
