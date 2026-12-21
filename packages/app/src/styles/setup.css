@@ -466,3 +466,59 @@ legend.setup-label {
   font-size: calc(16 * var(--u));
   font-weight: 400;
 }
+
+/* Welcome: each part of openRun keeps its colour, on page 1 and in its Not now sheet */
+:is(.welcome-icon, .welcome-without) {
+  &[data-part='plan'] {
+    --part: var(--effort-2);
+  }
+
+  &[data-part='watch'] {
+    --part: var(--effort-3);
+  }
+
+  &[data-part='health'] {
+    --part: var(--effort-4);
+  }
+}
+
+.welcome-icon {
+  color: var(--on-fill);
+  background: var(--part);
+}
+
+.welcome-without {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.welcome-without::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  background: var(--part);
+  border-radius: 50%;
+  content: '';
+}
+
+.welcome-note {
+  padding: 0 18px;
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
+  color: var(--ink-2);
+}
+
+.welcome-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  & .welcome-note {
+    text-align: center;
+  }
+
+  & .button-quiet {
+    background: none;
+  }
+}

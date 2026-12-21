@@ -626,6 +626,31 @@ Not built yet.
 - **For MCP users:** a "Connect Claude or ChatGPT" card with the server URL and a token button
   (server mode only).
 
+### Welcome
+
+Two pages on the first launch on iPhone, before Today (mockups O1, O2, O3, O8). The web and Android
+open on Today. After Delete my data they show again from page 1. Built like the setup pages, with
+the progress line but no close button.
+
+- **Page 1, "How openRun works":** three rows with a coloured icon each: your plan, on your Apple
+  Watch, back from Apple Health. Under them the privacy line: "Your runs stay on this phone, or on
+  your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
+  and a quiet "Not now".
+  - **Continue** asks iOS for the Watch, then for Health, then opens page 2.
+  - **Not now** opens a sheet, "Continue without access?", with what is missed without each, and
+    **Allow access** (as Continue) or **Not now**, which asks nothing, turns the watch off and opens
+    page 2.
+  - Without WorkoutKit the Watch row, the Watch ask and the Watch line of the sheet are left out.
+  - Left out only when the Watch was asked before (or there is no WorkoutKit) and Health read-back
+    was asked and not reset since (or Health is unavailable). Delete my data resets the Health
+    read-back, so page 1 shows again and its Continue turns it back on.
+- **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
+  "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
+  Continue. "You can change this later in Settings." A round back button returns to page 1 when
+  page 1 was shown.
+- Health import and reading past runs wait until the welcome ends, and the Apple Watch sheet never
+  shows over it.
+
 ### Plan setup (onboarding)
 
 Pages without a tab bar, one topic each: plan kind, the race (or base, or the race you ran), you, your

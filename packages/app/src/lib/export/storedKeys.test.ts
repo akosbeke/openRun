@@ -38,6 +38,7 @@ const LEFT_OUT = [
   'openrun.import.failed',
   'openrun.sync',
   'openrun.restore.',
+  'openrun.welcomed',
 ];
 
 const sources = import.meta.glob<string>(

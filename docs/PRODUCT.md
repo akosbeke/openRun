@@ -111,11 +111,20 @@ both.
 
 Our own flow, informed by Runna's.
 
-The app works without a plan. It opens on Today, where "Start a plan" opens step 1; the Plan tab
-has the same action. Activity (with its progress pages) and Settings work as with a plan. There is
-no plan on first launch, after Delete my data, or when a server's training has none; setup never
-opens by itself and always closes back to the app. Units come from the phone's region until chosen
-in Settings, which also holds restore, export and delete.
+On the first iPhone launch, two welcome pages come before Today. Page 1 explains the plan, the
+Apple Watch and Apple Health, and why openRun needs them; its Continue asks iOS for both (Settings
+can ask later too), and Not now confirms what is missed and asks nothing. Page 2 asks where the
+training lives: this phone, the runner's own server, or a file from before. The web and Android
+open on Today. The welcome shows once per install, and again from page 1 after Delete my data.
+Page 1 is left out only when the Watch was asked before (or there is no WorkoutKit) and Health
+read-back was asked and not reset since (or Health is unavailable).
+
+The app works without a plan. After the welcome on a first iPhone launch, or at once on the web and
+Android, it opens on Today, where "Start a plan" opens step 1; the Plan tab has the same action.
+Activity (with its progress pages) and Settings work as with a plan. There is no plan on first
+launch, after Delete my data, or when a server's training has none; setup never opens by itself and
+always closes back to the app. Units come from the phone's region until chosen in Settings, which
+also holds restore, export and delete.
 
 1. **What next?** Train for a race or distance / build a base without a race / recover.
 2. **The race.** Name, date, distance (5K, 10K, half, marathon, custom), elevation profile (flat,
