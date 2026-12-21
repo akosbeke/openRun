@@ -11,17 +11,14 @@ export type Preview = {
   summary: string;
   operation: Operation;
   label: string;
-  proposal: Proposal;
   // The grants apply_change needs: the tool's own and what the proposal changes
   categories: readonly Category[];
   base: ChainState; // the chain the operation was made on
-  // The document the summary describes, for the preview only: a host replays operation on its
-  // current document, which may have gained runs since, and never stores this one
-  doc: TrainingDocument;
   createdAt: Date;
 };
 
 const EXPIRES_AFTER_MS = 30 * 60 * 1000;
+const MAX_PREVIEWS = 20;
 
 // What a session is run to: the main step's target, or a race's goal or target time
 function keyTarget(s: Session, unit: DistanceUnit): { name: string; text: string } | undefined {
@@ -103,8 +100,23 @@ export class PreviewBook {
   // newId makes the preview ids, which are also the ids of the undo entries the changes get
   constructor(readonly newId: () => string) {}
 
+  has(id: string): boolean {
+    return this.previews.has(id);
+  }
+
+  get size(): number {
+    return this.previews.size;
+  }
+
+  // Drops expired previews and then the oldest, so an assistant that never applies stays bounded
   add(preview: Preview): Preview {
+    this.sweep(preview.createdAt);
     this.previews.set(preview.id, preview);
+    // A Map iterates in insertion order, so the first keys are the oldest
+    for (const id of this.previews.keys()) {
+      if (this.previews.size <= MAX_PREVIEWS) break;
+      this.previews.delete(id);
+    }
     return preview;
   }
 
@@ -113,6 +125,7 @@ export class PreviewBook {
     if (!preview)
       throw new InvalidRequestError('preview_id', 'is unknown; preview the change again');
     this.previews.delete(id);
+    this.sweep(now);
     if (now.getTime() - preview.createdAt.getTime() > EXPIRES_AFTER_MS) {
       throw new InvalidRequestError('preview_id', 'has expired; preview the change again');
     }
@@ -123,5 +136,11 @@ export class PreviewBook {
       );
     }
     return preview;
+  }
+
+  private sweep(now: Date): void {
+    for (const [id, p] of this.previews) {
+      if (now.getTime() - p.createdAt.getTime() > EXPIRES_AFTER_MS) this.previews.delete(id);
+    }
   }
 }

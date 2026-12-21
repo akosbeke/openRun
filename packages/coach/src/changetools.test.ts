@@ -25,7 +25,8 @@ import {
   FEET_PER_METRE,
 } from '@openrun/engine';
 import type { ActivityRecord, Plan, Proposal, RunSession } from '@openrun/engine';
-import { applyOperation } from '@openrun/training';
+import { applyOperation, proposalOf as replayProposal } from '@openrun/training';
+import type { Operation, PlanChangeBody } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { CHANGE_TOOLS } from './changetools.js';
 import { DEFAULT_GRANTS, planOf } from './data.js';
@@ -53,8 +54,12 @@ const context = (
 const call = (ctx: CoachContext, name: string, args: unknown = {}) =>
   callTool(CHANGE_TOOLS, ctx, name, args);
 
-const proposalOf = (ctx: CoachContext, id: string): Proposal =>
-  ctx.previews.take(id, ctx.data.doc.chain, NOW).proposal;
+// The proposal the preview's operation makes on the document it was previewed on
+const proposalOf = (ctx: CoachContext, id: string): Proposal => {
+  const operation = ctx.previews.take(id, ctx.data.doc.chain, NOW).operation as Operation &
+    PlanChangeBody;
+  return replayProposal(ctx.data.doc, operation, operation, operation.waiting);
+};
 
 const bigHike: ActivityRecord = {
   ...(ACTIVITIES[0] as ActivityRecord),
@@ -556,7 +561,7 @@ describe('apply_change', () => {
       call(ctx, 'apply_change', { preview_id: 'id-1' });
       if (!applied) throw new Error(`${name}: apply was not called`);
       const replayed = applyOperation(d.doc, JSON.parse(JSON.stringify(applied.operation))).doc;
-      expect(replayed, name).toEqual(applied.doc);
+      expect(replayed, name).toEqual(applyOperation(d.doc, applied.operation).doc);
     }
   });
 
@@ -573,6 +578,30 @@ describe('apply_change', () => {
       text: 'preview_id: was made on a plan that has changed since; preview the change again',
       isError: true,
     });
+  });
+
+  it('answers Already applied for an unknown id the host says it saved', () => {
+    const ctx = context(data);
+    const asked: string[] = [];
+    const saved: Record<string, { label?: string }> = {
+      saved: { label: 'Move Continuous tempo to Friday' },
+      undo: {},
+    };
+    ctx.alreadyApplied = (id) => {
+      asked.push(id);
+      return saved[id];
+    };
+    expect(call(ctx, 'apply_change', { preview_id: 'saved' })).toEqual({
+      text: 'Already applied: Move Continuous tempo to Friday.',
+      data: { label: 'Move Continuous tempo to Friday' },
+    });
+    expect(call(ctx, 'apply_change', { preview_id: 'other' }).text).toBe(
+      'preview_id: is unknown; preview the change again',
+    );
+    expect(call(ctx, 'apply_change', { preview_id: 'undo' }).text).toBe('Already applied.');
+    call(ctx, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' });
+    expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe('applied');
+    expect(asked).toEqual(['saved', 'other', 'undo']);
   });
 
   it('needs plan change at apply for a plan change that moves no session', () => {

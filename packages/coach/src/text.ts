@@ -27,6 +27,9 @@ export function dateText(iso: IsoDate, style: 'short' | 'day'): string {
   return style === 'day' ? `${WEEKDAYS[d.getUTCDay()]} ${short}` : short;
 }
 
+export const NO_MAX_HR =
+  "No max heart rate in openRun yet: set one in openRun's settings to see zones in bpm.";
+
 export const todayText = (iso: IsoDate): string =>
   `Today is ${dateText(iso, 'day')} ${iso.slice(0, 4)}.`;
 

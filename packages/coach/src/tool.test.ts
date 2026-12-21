@@ -6,8 +6,14 @@ import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
 import type { CoachContext, Tool } from './tool.js';
 import { raceData } from './fixtures.test-helpers.js';
+import { COACH_TOOLS } from './index.js';
 
-const base = { title: '', description: '', inputSchema: { type: 'object' } } as const;
+const base = {
+  title: '',
+  description: '',
+  inputSchema: { type: 'object' },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+} as const;
 const seeTool: Tool = {
   ...base,
   name: 'see_runs',
@@ -31,6 +37,23 @@ const ctx = (g: Grants = DEFAULT_GRANTS): CoachContext => ({
   now: new Date('2026-12-09T10:00:00Z'),
   previews: new PreviewBook(() => 'id'),
   apply: () => 'applied',
+});
+
+describe('tool annotations', () => {
+  it('every tool lists a title and closed-world annotations; only apply_change is not read-only, and nothing is destructive', () => {
+    for (const tool of COACH_TOOLS) {
+      expect(tool.title, tool.name).not.toBe('');
+      expect(tool.annotations, tool.name).toEqual({
+        readOnlyHint: tool.name !== 'apply_change',
+        destructiveHint: false,
+        openWorldHint: false,
+      });
+    }
+    expect(COACH_TOOLS.find((t) => t.name === 'accept_suggestion')?.annotations.readOnlyHint).toBe(
+      true,
+    );
+    expect(COACH_TOOLS.some((t) => t.name === 'apply_change')).toBe(true);
+  });
 });
 
 describe('listTools', () => {

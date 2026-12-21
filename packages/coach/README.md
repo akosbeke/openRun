@@ -2,6 +2,8 @@
 
 The coach tools: what an AI assistant can read and change in an openRun plan. This package also has a local test connector. It is a stdio MCP server that serves the tools over an openRun export file, so you can try the tools in Claude Code or Claude Desktop.
 
+The openRun server serves the same tools at its `/mcp` address, over the runner's real plan, with sign-in and saved changes. See the server README (`packages/server/README.md`), Assistants. The stdio connector here is only for trying the tools without a server.
+
 The connector reads the export file once. It previews changes but never saves anything: `apply_change` answers "Not saved" and later answers still see the old plan. It never writes a file.
 
 ## Build

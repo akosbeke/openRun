@@ -26,8 +26,10 @@ import type {
 } from '@openrun/engine';
 import { historyOf, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
+import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
+  NO_MAX_HR,
   dateRangeText,
   dateText,
   distanceText,
@@ -92,7 +94,7 @@ const noPlan = (): ToolResult => ({ text: NO_PLAN });
 // Weeks are numbered by the engine index, which can start at 0 with a lead-in
 const lastWeek = (plan: Plan): number | undefined => plan.weeks.at(-1)?.index;
 
-function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
+export function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
   const { request } = plan;
   if (request.kind !== 'race') {
     return { text: KIND_NAMES[request.kind], data: { kind: request.kind } };
@@ -398,6 +400,16 @@ function sectionLines(sections: ReturnType<typeof sectionsOf>): string[] {
   ]);
 }
 
+// A step whose text names an HR zone: targetText shows a pace first
+const hasZoneStep = (steps: RunSteps): boolean =>
+  [steps.warmup, ...steps.blocks.flatMap((b) => b.steps), steps.cooldown].some(
+    (step) =>
+      step !== undefined &&
+      !step.target.pace &&
+      step.target.paceCeiling === undefined &&
+      step.target.hrZone !== undefined,
+  );
+
 function detailOf(data: CoachData, plan: Plan, s: Session) {
   const unit = unitOf(data);
   const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
@@ -471,8 +483,15 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
     );
   }
   const details = found.map((s) => detailOf(data, plan, s));
+  const unresolved =
+    !resolveZones(data.doc.hr, data.healthBirthDate, data.today) &&
+    found.some(
+      (s) =>
+        s.kind === 'run' &&
+        (hasZoneStep(s) || (s.baseSteps !== undefined && hasZoneStep(s.baseSteps))),
+    );
   return {
-    text: details.map((d) => d.text).join('\n\n'),
+    text: [...details.map((d) => d.text), ...(unresolved ? [NO_MAX_HR] : [])].join('\n\n'),
     data: { sessions: details.map((d) => d.data) },
   };
 }
@@ -501,6 +520,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       "Start here: call it first, it also gives today's date, which is the date to use instead of your own clock. Gives the runner's goal, the current phase and week number, VDOT and the five training paces, the run days, this week's sessions and any next plan lined up. Use it before advising on training.",
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: ({ data }) => overview(data),
   },
@@ -511,6 +531,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       "Shows one week of the plan: phase, cutback flag, planned distance and time, each session with its id and whether it is done or skipped, and the week's adjustments (heat, altitude, away, eased). Give a week number or a date; with neither it shows this week.",
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: {
@@ -532,6 +553,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       'Shows one planned session step by step: warm-up, main blocks with repeats, cool-down, each with its goal and target (pace range, treadmill speed or heart-rate zone in bpm), and why the session is there. Give a session id or a date. Every pace, speed and zone it gives comes from the plan; never compute your own.',
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: {
@@ -552,6 +574,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       'Lists the changes made to the plan that can still be undone, with their ids and when they were applied. Use it to see what changed lately or to find the id to pass to undo_change.',
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: ({ data }) => recentChanges(data),
   },

@@ -4,6 +4,7 @@ import type { Database } from './db.js';
 import { registerClients, type FetchDocument } from './clients.js';
 import { STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
+import { registerMcp } from './mcp.js';
 import { registerToken } from './oauth.js';
 import { registerAccount } from './pages/account.js';
 import { registerAdmin } from './pages/admin.js';
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps): Server {
   registerClients(router, pageDeps);
   registerWellKnown(router, deps);
   registerSync(router, deps);
+  registerMcp(router, deps);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;
   return server;

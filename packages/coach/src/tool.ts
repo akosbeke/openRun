@@ -12,13 +12,34 @@ export type CoachContext = {
   now: Date;
   previews: PreviewBook;
   apply: (p: Preview) => string;
+  // For a preview id the book no longer holds: the change the host saved under it, if any
+  alreadyApplied?: (previewId: string) => { label?: string } | undefined;
   onError?: (e: unknown) => void;
+};
+
+// MCP hints for clients: a preview changes nothing; an applied change can be undone; every tool
+// acts only on the runner's own openRun data
+export type ToolAnnotations = {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  openWorldHint: boolean;
+};
+export const READ_ONLY: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+};
+export const CHANGES_PLAN: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
 };
 
 export type Tool = {
   name: string;
   title: string;
   description: string;
+  annotations: ToolAnnotations;
   category: Category;
   access: 'see' | 'change';
   // A second category whose grant also unlocks the tool

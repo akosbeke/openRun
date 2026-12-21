@@ -80,21 +80,20 @@ describe('PreviewBook', () => {
   const base = data.doc.chain as ChainState;
   const changed = moved.chain;
   const createdAt = new Date('2026-12-09T10:00:00Z');
-  const book = () => {
-    let n = 0;
-    const b = new PreviewBook(() => `p${++n}`);
-    const p = b.add({
+  const preview = (b: PreviewBook, at: Date = createdAt) =>
+    b.add({
       id: b.newId(),
       summary: 's',
       operation: op,
       label: 'Move',
-      proposal: move,
       categories: ['plan'],
       base,
-      doc: moved,
-      createdAt,
+      createdAt: at,
     });
-    return { b, p };
+  const book = () => {
+    let n = 0;
+    const b = new PreviewBook(() => `p${++n}`);
+    return { b, p: preview(b) };
   };
   const minutesLater = (m: number) => new Date(createdAt.getTime() + m * 60 * 1000);
   const message = (fn: () => unknown) => {
@@ -120,6 +119,15 @@ describe('PreviewBook', () => {
     );
   });
 
+  it('taking a preview drops expired ones', () => {
+    const { b, p: old } = book();
+    const kept = preview(b, minutesLater(1));
+    expect(b.take(kept.id, base, minutesLater(31))).toBe(kept);
+    expect(message(() => b.take(old.id, base, minutesLater(31)))).toBe(
+      'is unknown; preview the change again',
+    );
+  });
+
   it('accepts a preview exactly 30 minutes old', () => {
     const { b, p } = book();
     expect(b.take(p.id, base, minutesLater(30))).toBe(p);
@@ -131,5 +139,22 @@ describe('PreviewBook', () => {
     expect(message(() => b.take(p.id, base, createdAt))).toBe(
       'is unknown; preview the change again',
     );
+  });
+
+  it('adding a preview drops expired ones and keeps at most 20', () => {
+    const { b, p: old } = book();
+    const kept = preview(b, minutesLater(30));
+    preview(b, minutesLater(31));
+    expect(message(() => b.take(old.id, base, minutesLater(31)))).toBe(
+      'is unknown; preview the change again',
+    );
+    expect(b.take(kept.id, base, minutesLater(31))).toBe(kept);
+
+    const full = book();
+    const later = Array.from({ length: 20 }, (_, i) => preview(full.b, minutesLater(i + 1)));
+    expect(message(() => full.b.take(full.p.id, base, minutesLater(20)))).toBe(
+      'is unknown; preview the change again',
+    );
+    for (const p of later) expect(full.b.take(p.id, base, minutesLater(20))).toBe(p);
   });
 });

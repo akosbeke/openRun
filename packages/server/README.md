@@ -40,11 +40,45 @@ them.
 
 ## Assistants
 
-An AI assistant can sign in to the server the way a device does. The runner opens the server's sign-in
-page from the assistant, and chooses per category (plan, runs, fitness, profile, strength) what it may
-see and change. The Assistants group on `/account` lists every connected assistant with its categories,
-when it connected and when it was last used, and Disconnect ends its access at once. The endpoint the
-assistant talks to comes in a later version.
+An AI assistant can connect to the server and read and change a runner's training. The server's
+connector address is `<PUBLIC_URL>/mcp`. Each runner connects their own assistant and signs in with
+their own account; the assistant never sees another runner's data.
+
+### Add the connector
+
+- **Claude Code:** `claude mcp add --transport http openrun <PUBLIC_URL>/mcp`, then sign in when it
+  asks.
+- **Claude Desktop and claude.ai:** in Settings, Connectors, add a custom connector and paste the URL.
+  The server must be reachable from the internet on port 443 (see below).
+- **ChatGPT:** add an MCP server by URL in the custom connector setting (developer mode may be needed),
+  and sign in when asked. The server must be reachable from the internet.
+- **Gemini CLI:** add an entry with `httpUrl` set to the URL under `mcpServers` in its `settings.json`.
+
+So far only Claude Code has been tried against this endpoint; other clients that follow the MCP
+2025-11-25 spec should work.
+
+Every client opens the server's sign-in page. The runner signs in and chooses, per category, what the
+assistant may see and change, then presses Connect.
+
+### Categories
+
+| Category | Gives                                                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan     | The plan, its weeks and sessions, and the log of changes. Change, for example: move or shorten sessions, ease off, plan a trip, change days or goal time, accept suggestions, undo a change. |
+| Runs     | Recorded runs with splits and heart rate, and other workouts.                                                                                                                                |
+| Fitness  | Current VDOT, race time estimates, VDOT history, best efforts and past plans.                                                                                                                |
+| Profile  | Level, runs per week, age, heart rate and injury history.                                                                                                                                    |
+| Strength | The strength sessions and their exercise checklists. Change: move them.                                                                                                                      |
+
+A category set to none hides its tools from the assistant. Moving strength sessions works with Strength set to change alone.
+
+### Changes
+
+The assistant previews a change first, and nothing is saved until the runner agrees in the chat. A
+confirmed change is saved on the server and lands on the phone at its next sync.
+
+The Assistants group on `/account` lists every connected assistant with its categories, when it
+connected and when it was last used. Disconnect ends its access at once.
 
 ### Reaching the server from the internet
 

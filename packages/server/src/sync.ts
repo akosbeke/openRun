@@ -17,6 +17,7 @@ import {
   parseOperation,
   type Operation,
   type Outcome,
+  type TrainingDocument,
 } from '@openrun/training';
 import type { Account } from './accounts.js';
 import type { AppDeps } from './app.js';
@@ -142,7 +143,7 @@ const isRefusal = (e: unknown): e is Error =>
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
-interface Send {
+export interface Send {
   id: string;
   generation?: string;
   base: number;
@@ -175,55 +176,65 @@ const newerEngine = (v: unknown): boolean =>
   typeof v.engineVersion === 'string' &&
   (compareVersions(v.engineVersion, ENGINE_VERSION) ?? 0) > 0;
 
-function sendOperation(
+/** What saving an operation gave; the sync route and MCP each answer it their own way. */
+export type SendResult =
+  | { status: 'applied'; answer: string }
+  | { status: 'unauthorized' }
+  | { status: 'idReused' }
+  | { status: 'download' }
+  | { status: 'invalid'; message: string }
+  | { status: 'refused'; error: Error }
+  | { status: 'recheck'; version: number; document: TrainingDocument };
+
+/** Applies an operation to the account's document and logs it, at most once per id. */
+export function applyForAccount(
   deps: AppDeps,
-  req: Request,
   accountId: number,
   deviceId: number,
   send: Send,
-): Reply {
+): SendResult {
   const { db } = deps;
   const { operation: op } = send;
   // Over the operation alone: a retry after catching up comes on a newer base with another expect
   const hash = createHash('sha256').update(canonical(op)).digest('hex');
-  return db.transaction((): Reply => {
+  return db.transaction((): SendResult => {
     // The key may have stopped working while the body arrived
-    if (!deviceIsLive(db, deviceId)) return unauthorized();
+    if (!deviceIsLive(db, deviceId)) return { status: 'unauthorized' };
     const logged = db
       .prepare('SELECT request_hash, answer FROM operations WHERE account_id = ? AND op_id = ?')
       .get(accountId, send.id) as { request_hash: string; answer: string } | undefined;
     if (logged) {
       return logged.request_hash === hash
-        ? rawJson(200, logged.answer)
-        : json(409, { status: 'idReused' });
+        ? { status: 'applied', answer: logged.answer }
+        : { status: 'idReused' };
     }
     const stored = loadDocument(db, accountId);
     if (stored ? stored.generation !== send.generation : send.generation !== undefined) {
-      return json(409, { status: 'download' });
+      return { status: 'download' };
     }
     const version = stored?.version ?? 0;
-    if (send.base > version) return invalid(req, 'base is after the current version');
+    if (send.base > version) {
+      return { status: 'invalid', message: 'base is after the current version' };
+    }
 
     let result: ReturnType<typeof applyOperation>;
     try {
       result = applyOperation(stored?.document ?? emptyDocument, op);
     } catch (e) {
       if (!isRefusal(e)) throw e;
-      req.error = e.name;
-      return json(422, { status: 'refused', error: { name: e.name, message: e.message } });
+      return { status: 'refused', error: e };
     }
     const after = result.doc;
     const print = fingerprint(after);
     if (needsExpect(op) && send.base < version && print !== send.expect) {
-      return json(409, { status: 'recheck', version, document: after });
+      return { status: 'recheck', version, document: after };
     }
     // A change the engine made that the next load would refuse is refused here, not on every later call
     try {
       checkDocument(after);
     } catch (e) {
       if (!(e instanceof InvalidDocumentError)) throw e;
-      req.error = errorName(e);
-      return json(422, { status: 'refused', error: { name: e.name } });
+      return { status: 'refused', error: e };
     }
 
     const now = deps.clock();
@@ -246,8 +257,33 @@ function sendOperation(
       recordTracks(db, accountId, after, result.outcome.records);
     }
     if (op.op === 'deleteRuns') removeTracks(db, accountId, op.args.ids);
-    return rawJson(200, answer);
+    return { status: 'applied', answer };
   });
+}
+
+function sendReply(req: Request, result: SendResult): Reply {
+  switch (result.status) {
+    case 'applied':
+      return rawJson(200, result.answer);
+    case 'unauthorized':
+      return unauthorized();
+    case 'idReused':
+    case 'download':
+      return json(409, { status: result.status });
+    case 'invalid':
+      return invalid(req, result.message);
+    case 'recheck':
+      return json(409, result);
+    case 'refused': {
+      const { error } = result;
+      if (error instanceof InvalidDocumentError) {
+        req.error = errorName(error);
+        return json(422, { status: 'refused', error: { name: error.name } });
+      }
+      req.error = error.name;
+      return json(422, { status: 'refused', error: { name: error.name, message: error.message } });
+    }
+  }
 }
 
 /** The phone fetches the checked tracks of imported runs with GET /api/tracks/:runId. */
@@ -394,7 +430,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
       if (needsExpect(operation) && fields.expect === undefined) {
         return invalid(req, `expect is required for ${operation.op}`);
       }
-      return sendOperation(deps, req, accountId, device.id, { ...fields, operation });
+      return sendReply(req, applyForAccount(deps, accountId, device.id, { ...fields, operation }));
     }),
   );
 }

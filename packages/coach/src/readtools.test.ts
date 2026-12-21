@@ -23,7 +23,7 @@ import { ACTIVITIES, RUNS, noPlanData, raceData } from './fixtures.test-helpers.
 import { READ_TOOLS } from './readtools.js';
 import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
-import { paceText, timeText } from './text.js';
+import { NO_MAX_HR, paceText, timeText } from './text.js';
 
 const call = (data: CoachData, name: string, args: unknown = {}, grants: Grants = DEFAULT_GRANTS) =>
   callTool(
@@ -313,6 +313,11 @@ describe('fitness, profile and strength tools', () => {
     expect(d.age).toBe(35);
     expect(d.maxHr).toBe(resolveZones(data.doc.hr, undefined, data.today)?.maxHr);
     expect(r.text).toContain(`Max heart rate ${d.maxHr} bpm`);
+  });
+
+  it('says to set a max heart rate in openRun when the profile has none', () => {
+    expect(call(raceData(), 'profile').text).toContain(NO_MAX_HR);
+    expect(call(raceData({ hr: { maxHr: 188 } }), 'profile').text).not.toContain(NO_MAX_HR);
   });
 
   it('says so when there is no plan for the profile', () => {
