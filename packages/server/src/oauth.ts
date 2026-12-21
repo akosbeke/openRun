@@ -1,13 +1,26 @@
 import { createHash } from 'node:crypto';
 import { cleanName } from './accounts.js';
 import type { Grants } from '@openrun/coach';
-import { findClient, redirectAllowed, type Client, type FetchDocument } from './clients.js';
+import {
+  createAssistant,
+  refreshAssistant,
+  type IssuedTokens,
+  type RecentRotations,
+} from './assistants.js';
+import {
+  findClient,
+  grantedScope,
+  redirectAllowed,
+  type Client,
+  type FetchDocument,
+} from './clients.js';
 import type { Database } from './db.js';
 import { createDevice } from './devices.js';
 import { json, type Reply, type Request, type Router } from './http.js';
 import type { PageDeps } from './pages/common.js';
 import { ipKey } from './pages/common.js';
 import { hashSecret, newSecret, sameSecret } from './secrets.js';
+import { mcpResource } from './wellKnown.js';
 
 /** The app's own client and its only redirect address. */
 export const CLIENT_ID = 'openrun-app';
@@ -165,6 +178,8 @@ interface CodeRow {
   redirect_uri: string;
   code_challenge: string;
   device_name: string;
+  grants: string | null;
+  resource: string | null;
 }
 
 interface Grant {
@@ -172,19 +187,24 @@ interface Grant {
   verifier: string;
   clientId: string;
   redirectUri: string;
+  resource: string | undefined;
 }
 
+type Redeemed = { kind: 'app'; key: string } | { kind: 'assistant'; tokens: IssuedTokens };
+
 /**
- * Trades a code for a new device key. A code works once: any try with a live code uses it up,
- * right or wrong, so a wrong verifier can't be retried.
+ * Trades a code for a new device key (the app) or a connection with tokens (an assistant, for
+ * `resource`). A code works once: any try with a live code uses it up, right or wrong, so a wrong
+ * verifier can't be retried.
  */
-function redeemCode(db: Database, grant: Grant, now: Date): string | undefined {
+function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Redeemed | undefined {
   if (!SECRET.test(grant.code) || !VERIFIER.test(grant.verifier)) return undefined;
   return db.transaction(() => {
     const hash = hashSecret(grant.code);
     const row = db
       .prepare(
-        `SELECT c.account_id, c.client_id, c.redirect_uri, c.code_challenge, c.device_name
+        `SELECT c.account_id, c.client_id, c.redirect_uri, c.code_challenge, c.device_name,
+                c.grants, c.resource
          FROM auth_codes c JOIN accounts a ON a.id = c.account_id
          WHERE c.code_hash = ? AND c.used_at IS NULL AND c.expires_at > ? AND a.disabled = 0`,
       )
@@ -195,26 +215,57 @@ function redeemCode(db: Database, grant: Grant, now: Date): string | undefined {
       hash,
     );
     const challenge = createHash('sha256').update(grant.verifier, 'ascii').digest('base64url');
-    // Device keys are for the app only.
     const right =
-      row.client_id === CLIENT_ID &&
       sameSecret(challenge, row.code_challenge) &&
       grant.clientId === row.client_id &&
-      grant.redirectUri === row.redirect_uri;
+      grant.redirectUri === row.redirect_uri &&
+      (grant.resource === undefined || grant.resource === row.resource);
     if (!right) return undefined;
-    return createDevice(db, {
-      accountId: row.account_id,
-      name: row.device_name,
-      client: row.client_id,
+    if (row.client_id === CLIENT_ID) {
+      const key = createDevice(db, {
+        accountId: row.account_id,
+        name: row.device_name,
+        client: row.client_id,
+        now,
+      });
+      return { kind: 'app', key };
+    }
+    if (row.resource !== resource || row.grants === null) return undefined;
+    const tokens = createAssistant(
+      db,
+      {
+        accountId: row.account_id,
+        clientId: row.client_id,
+        name: row.device_name,
+        grants: JSON.parse(row.grants) as Grants,
+        resource,
+      },
       now,
-    });
+    );
+    return { kind: 'assistant', tokens };
   });
 }
 
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
 const tokenError = (error: string, status = 400): Reply => json(status, { error });
+
+const tokensReply = (tokens: IssuedTokens, now: Date): Reply =>
+  json(
+    200,
+    {
+      access_token: tokens.accessToken,
+      token_type: 'Bearer',
+      expires_in: Math.round((tokens.accessExpiresAt.getTime() - now.getTime()) / 1000),
+      refresh_token: tokens.refreshToken,
+      scope: grantedScope(tokens.grants),
+    },
+    NO_STORE,
+  );
 
 export function registerToken(router: Router, deps: PageDeps): void {
   const limiter = deps.limits.token;
+  const recent: RecentRotations = new Map();
 
   router.post('/api/token', async (req: Request) => {
     const fields = await req.form();
@@ -222,26 +273,49 @@ export function registerToken(router: Router, deps: PageDeps): void {
     const keys = [ipKey(deps, req)];
     const now = deps.clock();
     if (!limiter.check(keys, now)) return tokenError('too_many_requests', 429);
-    const grantType = single(fields, 'grant_type');
-    const code = single(fields, 'code');
-    const verifier = single(fields, 'code_verifier');
-    const clientId = single(fields, 'client_id');
-    const redirectUri = single(fields, 'redirect_uri');
-    if (grantType === undefined) return tokenError('invalid_request');
-    if (grantType !== 'authorization_code') return tokenError('unsupported_grant_type');
-    if (
-      code === undefined ||
-      verifier === undefined ||
-      clientId === undefined ||
-      redirectUri === undefined
-    ) {
-      return tokenError('invalid_request');
-    }
-    const key = redeemCode(deps.db, { code, verifier, clientId, redirectUri }, now);
-    if (!key) {
+    const refuse = (error: string) => {
       limiter.fail(keys, now);
-      return tokenError('invalid_grant');
+      return tokenError(error);
+    };
+    const grantType = single(fields, 'grant_type');
+    const clientId = single(fields, 'client_id');
+    const resources = fields.getAll('resource');
+    if (grantType === undefined || resources.length > 1) return tokenError('invalid_request');
+    const resource = resources[0];
+    const expected = mcpResource(deps.config);
+
+    if (grantType === 'authorization_code') {
+      const code = single(fields, 'code');
+      const verifier = single(fields, 'code_verifier');
+      const redirectUri = single(fields, 'redirect_uri');
+      if (
+        code === undefined ||
+        verifier === undefined ||
+        clientId === undefined ||
+        redirectUri === undefined
+      ) {
+        return tokenError('invalid_request');
+      }
+      if (resource !== undefined && resource !== expected) return refuse('invalid_target');
+      const grant = { code, verifier, clientId, redirectUri, resource };
+      const redeemed = redeemCode(deps.db, grant, expected, now);
+      if (!redeemed) return refuse('invalid_grant');
+      if (redeemed.kind === 'assistant') return tokensReply(redeemed.tokens, now);
+      return json(200, { access_token: redeemed.key, token_type: 'Bearer' }, NO_STORE);
     }
-    return json(200, { access_token: key, token_type: 'Bearer' }, { 'Cache-Control': 'no-store' });
+
+    if (grantType === 'refresh_token') {
+      const refreshToken = single(fields, 'refresh_token');
+      if (refreshToken === undefined || clientId === undefined)
+        return tokenError('invalid_request');
+      if (resource !== undefined && resource !== expected) return refuse('invalid_target');
+      if (!SECRET.test(refreshToken)) return refuse('invalid_grant');
+      const tokens = deps.db.transaction(() =>
+        refreshAssistant(deps.db, recent, { refreshToken, clientId, resource: expected }, now),
+      );
+      return tokens ? tokensReply(tokens, now) : refuse('invalid_grant');
+    }
+
+    return tokenError('unsupported_grant_type');
   });
 }

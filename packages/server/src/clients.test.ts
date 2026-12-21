@@ -11,9 +11,12 @@ import {
   type Client,
   type FetchDocument,
 } from './clients.js';
+import { createAssistant } from './assistants.js';
 import { openDatabase, type Database } from './db.js';
 import { FetchRefusedError } from './safeFetch.js';
 import { count, startTestServer, type TestServer } from './test-helpers.js';
+
+const DAY_MINUTES = 24 * 60;
 
 const START = new Date('2026-12-21T08:00:00Z');
 const minutesLater = (m: number) => new Date(START.getTime() + m * 60_000);
@@ -23,6 +26,37 @@ const DOC = {
   client_name: 'Example Assistant',
   redirect_uris: ['https://assistant.example.com/callback'],
 };
+
+/** Unused registered clients, created at `at`. */
+function addClients(db: Database, n: number, at: Date, prefix = 'old') {
+  db.transaction(() => {
+    const insert = db.prepare(
+      `INSERT INTO oauth_clients (id, name, redirect_uris, kind, created_at)
+       VALUES (?, 'Old', '["https://a.example/cb"]', 'registered', ?)`,
+    );
+    for (let i = 0; i < n; i++) insert.run(`${prefix}-${i}`, at.toISOString());
+  });
+}
+
+/** An assistant connected with the client, on a new account. */
+function connectWith(db: Database, clientId: string, at: Date) {
+  db.transaction(() => {
+    const accountId = db
+      .prepare("INSERT INTO accounts (name, password_hash, created_at) VALUES (?, 'x', ?)")
+      .run(`Runner ${clientId}`, at.toISOString()).lastInsertRowid;
+    createAssistant(
+      db,
+      {
+        accountId: Number(accountId),
+        clientId,
+        name: 'Claude',
+        grants: DEFAULT_GRANTS,
+        resource: 'r',
+      },
+      at,
+    );
+  });
+}
 
 describe('scopes', () => {
   it('lists one scope per category and access', () => {
@@ -127,6 +161,16 @@ describe('findClient', () => {
   });
 
   const fetchOnce = (doc: unknown) => vi.fn<FetchDocument>(() => Promise.resolve(doc));
+
+  it('does not fetch a new document while 1000 unused clients are kept', async () => {
+    addClients(db, 1000, START);
+    const fetchDocument = fetchOnce(DOC);
+    await expect(findClient(db, DOC_URL, START, fetchDocument)).resolves.toBeUndefined();
+    expect(fetchDocument).not.toHaveBeenCalled();
+    await expect(
+      findClient(db, DOC_URL, minutesLater(DAY_MINUTES), fetchDocument),
+    ).resolves.toMatchObject({ name: 'Example Assistant' });
+  });
 
   it('knows the app as the first-party client', async () => {
     await expect(findClient(db, 'openrun-app', START)).resolves.toEqual({
@@ -349,6 +393,42 @@ describe('dynamic client registration', () => {
     expect(((await res.json()) as { client_name: string }).client_name).toBe(
       `Bad ${'n'.repeat(96)}`,
     );
+  });
+
+  it('forgets clients a day old unless a connected assistant uses them', async () => {
+    addClients(server.db, 3, START);
+    connectWith(server.db, 'old-0', START);
+    connectWith(server.db, 'old-1', START);
+    server.db
+      .prepare(
+        "UPDATE devices SET revoked_at = ? WHERE id = (SELECT device_id FROM assistants WHERE client_id = 'old-1')",
+      )
+      .run(START.toISOString());
+    server.clock.set(minutesLater(DAY_MINUTES - 1));
+    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
+    expect(count(server.db, 'oauth_clients')).toBe(4);
+    server.clock.set(minutesLater(DAY_MINUTES));
+    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
+    const ids = (server.db.prepare('SELECT id FROM oauth_clients').all() as { id: string }[]).map(
+      (r) => r.id,
+    );
+    expect(ids).toContain('old-0');
+    expect(ids).not.toContain('old-1');
+    expect(ids).not.toContain('old-2');
+    expect(ids).toHaveLength(3);
+  });
+
+  it('refuses a registration while 1000 unused clients are kept', async () => {
+    addClients(server.db, 999, START);
+    addClients(server.db, 5, START, 'used');
+    for (let i = 0; i < 5; i++) connectWith(server.db, `used-${i}`, START);
+    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
+    const full = await register({ redirect_uris: ['https://a.example/cb'] });
+    expect(full.status).toBe(503);
+    expect(await full.json()).toHaveProperty('error', 'temporarily_unavailable');
+    expect(count(server.db, 'oauth_clients')).toBe(1005);
+    server.clock.set(minutesLater(DAY_MINUTES));
+    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
   });
 
   it('rate limits registrations per address', async () => {

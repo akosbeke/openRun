@@ -33,6 +33,8 @@ const MAX_REDIRECT_URIS = 10;
 const MAX_URL_LENGTH = 2048;
 const MAX_REGISTRATION_BYTES = 16 * 1024;
 const UNNAMED = 'Unnamed assistant';
+const UNUSED_CLIENT_MS = 24 * 60 * 60_000;
+const MAX_UNUSED_CLIENTS = 1000;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
@@ -156,6 +158,24 @@ function clientRow(db: Database, id: string, kind: 'registered' | 'metadata') {
     .get(id, kind) as ClientRow | undefined;
 }
 
+const UNUSED = `NOT EXISTS (
+  SELECT 1 FROM assistants s JOIN devices d ON d.id = s.device_id
+  WHERE s.client_id = oauth_clients.id AND d.revoked_at IS NULL)`;
+
+/**
+ * Forgets clients a day old that no connected assistant uses; whether another client may be kept,
+ * so registrations and fetched documents can't fill the database.
+ */
+function roomForClient(db: Database, now: Date): boolean {
+  db.prepare(`DELETE FROM oauth_clients WHERE created_at <= ? AND ${UNUSED}`).run(
+    new Date(now.getTime() - UNUSED_CLIENT_MS).toISOString(),
+  );
+  const { n } = db.prepare(`SELECT COUNT(*) AS n FROM oauth_clients WHERE ${UNUSED}`).get() as {
+    n: number;
+  };
+  return n < MAX_UNUSED_CLIENTS;
+}
+
 /**
  * The client behind a `client_id`: the app, a client id metadata document (fetched, then kept for
  * an hour), or a registered client. Undefined when nobody is known by that id.
@@ -178,6 +198,7 @@ export async function findClient(
   if (cached?.fetched_at && now.getTime() - Date.parse(cached.fetched_at) < DOCUMENT_CACHE_MS) {
     return fromRow(clientId, cached);
   }
+  if (!cached && !roomForClient(db, now)) return undefined;
   let doc: unknown;
   try {
     doc = await fetchDocument(clientId);
@@ -259,6 +280,12 @@ export function registerClients(router: Router, deps: PageDeps): void {
       return registrationError('invalid_client_metadata', 'client_name must be text.');
     }
     const name = (rawName !== undefined && cleanClientName(rawName)) || UNNAMED;
+    if (!roomForClient(deps.db, now)) {
+      return json(503, {
+        error: 'temporarily_unavailable',
+        error_description: 'The server holds too many unused clients. Try again tomorrow.',
+      });
+    }
     const clientId = newSecret();
     deps.db
       .prepare(

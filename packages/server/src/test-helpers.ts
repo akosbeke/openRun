@@ -354,6 +354,55 @@ export async function connectDevice(
   return answer.access_token;
 }
 
+export const ASSISTANT_CALLBACK = 'https://assistant.example/callback';
+
+export interface AssistantTokens {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
+}
+
+/** Registers an assistant, which a runner then connects with the preset choices; its tokens. */
+export async function connectAssistant(
+  server: TestServer,
+  opts: { name: string; password: string; clientName?: string },
+): Promise<AssistantTokens & { clientId: string }> {
+  const registered = await fetch(`${server.url}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_name: opts.clientName ?? 'Claude',
+      redirect_uris: [ASSISTANT_CALLBACK],
+    }),
+  });
+  if (registered.status !== 201) throw new Error(`Register answered ${registered.status}`);
+  const clientId = ((await registered.json()) as { client_id: string }).client_id;
+  const browser = new Browser(server);
+  const signIn = await browser.post('/signin', { name: opts.name, password: opts.password });
+  if (signIn.status !== 303) throw new Error(`Sign-in answered ${signIn.status}`);
+  const { verifier, challenge } = pkcePair();
+  const back = await pressConsent(
+    browser,
+    authorizePath(challenge, {
+      client_id: clientId,
+      redirect_uri: ASSISTANT_CALLBACK,
+      device_name: null,
+      resource: `${server.url}/mcp`,
+    }),
+  );
+  const res = await postToken(server, {
+    grant_type: 'authorization_code',
+    code: back.searchParams.get('code') ?? '',
+    code_verifier: verifier,
+    client_id: clientId,
+    redirect_uri: ASSISTANT_CALLBACK,
+  });
+  if (res.status !== 200) throw new Error(`Token answered ${res.status}`);
+  return { ...((await res.json()) as AssistantTokens), clientId };
+}
+
 /** A GET from an up-to-date app, with the device key when given. */
 export function apiGet(server: TestServer, path: string, key?: string): Promise<Response> {
   return fetch(server.url + path, {

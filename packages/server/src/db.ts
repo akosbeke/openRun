@@ -102,6 +102,25 @@ CREATE TABLE oauth_clients (
 
 ALTER TABLE auth_codes ADD COLUMN grants TEXT;
 ALTER TABLE auth_codes ADD COLUMN resource TEXT;
+
+CREATE TABLE assistants (
+  device_id INTEGER PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  grants TEXT NOT NULL,
+  resource TEXT NOT NULL
+) STRICT;
+CREATE INDEX assistants_client ON assistants (client_id);
+
+CREATE TABLE assistant_tokens (
+  hash TEXT PRIMARY KEY,
+  device_id INTEGER NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
+  expires_at TEXT NOT NULL,
+  rotated_at TEXT,
+  replaced_by TEXT
+) STRICT;
+CREATE INDEX assistant_tokens_device ON assistant_tokens (device_id);
+CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
 `,
 ];
 

@@ -16,7 +16,9 @@ import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
 import { SERVER_VERSION } from './sync.js';
+import { createDevice } from './devices.js';
 import {
+  connectAssistant,
   connectDevice,
   count,
   setUpAdmin,
@@ -448,6 +450,29 @@ describe('the status', () => {
     const status = (await call('GET', '/api/status', ada)).body;
     expect(status.account).toBe('Ada');
     expect(status.updatedAt).toBe('2026-12-10T09:30:00.000Z');
+  });
+});
+
+describe('an assistant', () => {
+  it('an assistant access token on /api/operations is 401', async () => {
+    const tokens = await connectAssistant(server, ADA);
+    expect((await call('GET', '/api/operations', tokens.access_token)).status).toBe(401);
+    expect((await call('GET', '/api/status', tokens.refresh_token)).status).toBe(401);
+  });
+
+  it('can’t use its device row’s key on the sync API', async () => {
+    const accountId = (
+      server.db.prepare("SELECT id FROM accounts WHERE name = 'Ada'").get() as { id: number }
+    ).id;
+    const key = server.db.transaction(() =>
+      createDevice(server.db, {
+        accountId,
+        name: 'Claude',
+        client: 'assistant',
+        now: new Date(AT),
+      }),
+    );
+    expect((await call('GET', '/api/status', key)).status).toBe(401);
   });
 });
 

@@ -36,6 +36,8 @@ describe('openDatabase', () => {
   it('creates every table of the spec', () => {
     expect(tables()).toEqual([
       'accounts',
+      'assistant_tokens',
+      'assistants',
       'auth_codes',
       'devices',
       'documents',

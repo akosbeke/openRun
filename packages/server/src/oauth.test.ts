@@ -4,6 +4,7 @@ import {
   CLIENT,
   apiGet,
   authorizePath,
+  connectAssistant,
   connectDevice,
   consentFields,
   consentRows,
@@ -16,6 +17,7 @@ import {
   signUpRunner,
   startTestServer,
   tokenFields,
+  type AssistantTokens,
   type TestServer,
 } from './test-helpers.js';
 import { FetchRefusedError } from './safeFetch.js';
@@ -667,20 +669,6 @@ describe('an assistant’s authorise page', () => {
     expect(count(server.db, 'auth_codes')).toBe(0);
   });
 
-  it('does not trade an assistant’s code for a device key', async () => {
-    const { verifier, challenge } = pkcePair();
-    const back = await pressConsent(runner, assistantPath(clientId, challenge));
-    const res = await postToken(server, {
-      grant_type: 'authorization_code',
-      code: back.searchParams.get('code') ?? '',
-      code_verifier: verifier,
-      client_id: clientId,
-      redirect_uri: CALLBACK,
-    });
-    expect(res.status).toBe(400);
-    expect(count(server.db, 'devices')).toBe(0);
-  });
-
   it('refuses the 31st client lookup from one address in 15 minutes', async () => {
     const path = assistantPath(clientId, pkcePair().challenge);
     for (let i = 0; i < 30; i++) expect((await runner.get(path)).status).toBe(200);
@@ -747,6 +735,265 @@ describe('an assistant with a client metadata document', () => {
     const res = await docRunner.get(docPath());
     expect(res.status).toBe(400);
     expect(res.headers.get('location')).toBeNull();
+  });
+});
+
+describe('an assistant’s tokens', () => {
+  const DAY = 24 * 60 * 60;
+  const resource = () => `${server.url}/mcp`;
+
+  async function assistantCode(choices: Record<string, string> = {}) {
+    const clientId = await registerClient('Claude');
+    const { verifier, challenge } = pkcePair();
+    const back = await pressConsent(runner, assistantPath(clientId, challenge), choices);
+    return { code: back.searchParams.get('code') ?? '', verifier, clientId };
+  }
+
+  const codeFields = (c: { code: string; verifier: string; clientId: string }) => ({
+    grant_type: 'authorization_code',
+    code: c.code,
+    code_verifier: c.verifier,
+    client_id: c.clientId,
+    redirect_uri: CALLBACK,
+  });
+
+  const refresh = (refreshToken: string, clientId: string, fields: Record<string, string> = {}) =>
+    postToken(server, {
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+      ...fields,
+    });
+
+  const tokenRows = () =>
+    server.db.prepare('SELECT * FROM assistant_tokens ORDER BY rowid').all() as {
+      hash: string;
+      kind: string;
+      expires_at: string;
+      rotated_at: string | null;
+    }[];
+
+  const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error;
+
+  it('redeeming an assistant’s code returns access and refresh tokens with expires_in 3600', async () => {
+    const res = await postToken(server, codeFields(await assistantCode({ runs: 'none' })));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const answer = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(answer).sort()).toEqual([
+      'access_token',
+      'expires_in',
+      'refresh_token',
+      'scope',
+      'token_type',
+    ]);
+    expect(answer).toMatchObject({
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: 'plan:change fitness:see profile:see strength:change',
+    });
+    expect(answer['access_token']).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(answer['refresh_token']).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(answer['access_token']).not.toBe(answer['refresh_token']);
+  });
+
+  it('the assistant’s device row is named after the client, client ‘assistant’', async () => {
+    const c = await assistantCode({ runs: 'none' });
+    const tokens = (await (await postToken(server, codeFields(c))).json()) as Record<
+      string,
+      string
+    >;
+    const devices = server.db.prepare('SELECT * FROM devices').all() as Record<string, unknown>[];
+    expect(devices).toEqual([
+      expect.objectContaining({ name: 'Claude', client: 'assistant', revoked_at: null }),
+    ]);
+    const connection = server.db.prepare('SELECT * FROM assistants').get() as Record<
+      string,
+      unknown
+    >;
+    expect(connection).toMatchObject({
+      device_id: devices[0]?.['id'],
+      client_id: c.clientId,
+      resource: resource(),
+    });
+    expect(JSON.parse(connection['grants'] as string)).toMatchObject({ runs: 'none' });
+    expect(tokenRows()).toEqual([
+      expect.objectContaining({ kind: 'access', expires_at: secondsLater(3600).toISOString() }),
+      expect.objectContaining({
+        kind: 'refresh',
+        expires_at: secondsLater(30 * DAY).toISOString(),
+      }),
+    ]);
+    const stored = JSON.stringify([devices, tokenRows()]);
+    expect(stored).not.toContain(tokens['access_token']);
+    expect(stored).not.toContain(tokens['refresh_token']);
+  });
+
+  it.each([
+    ['another redirect address', { redirect_uri: 'https://assistant.example/other' }],
+    ['another client', { client_id: 'openrun-app' }],
+    ['a wrong verifier', { code_verifier: pkcePair().verifier }],
+  ])('refuses %s and burns the code', async (_, fields) => {
+    const c = await assistantCode();
+    const wrong = await postToken(server, { ...codeFields(c), ...fields });
+    expect(wrong.status).toBe(400);
+    expect(await errorOf(wrong)).toBe('invalid_grant');
+    expect((await postToken(server, codeFields(c))).status).toBe(400);
+    expect(count(server.db, 'devices')).toBe(0);
+  });
+
+  it('accepts the code’s resource and refuses another one', async () => {
+    const right = await postToken(server, {
+      ...codeFields(await assistantCode()),
+      resource: resource(),
+    });
+    expect(right.status).toBe(200);
+    const other = await postToken(server, {
+      ...codeFields(await assistantCode()),
+      resource: 'https://other.example/mcp',
+    });
+    expect(other.status).toBe(400);
+    expect(await errorOf(other)).toBe('invalid_target');
+  });
+
+  it('refuses an app code sent with a resource', async () => {
+    const { verifier, challenge } = pkcePair();
+    const code = await codeFor(runner, challenge);
+    const res = await postToken(server, { ...tokenFields(code, verifier), resource: resource() });
+    expect(await errorOf(res)).toBe('invalid_grant');
+    expect(count(server.db, 'devices')).toBe(0);
+  });
+
+  it('a refresh rotates both tokens and extends 30 days from now', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    server.clock.set(secondsLater(10 * DAY));
+    const res = await refresh(first.refresh_token, first.clientId);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const second = (await res.json()) as AssistantTokens;
+    expect(second).toMatchObject({
+      token_type: 'Bearer',
+      expires_in: 3600,
+      scope: first.scope,
+    });
+    expect(second.access_token).not.toBe(first.access_token);
+    expect(second.refresh_token).not.toBe(first.refresh_token);
+    const newest = tokenRows().at(-1);
+    expect(newest).toMatchObject({
+      kind: 'refresh',
+      expires_at: secondsLater(40 * DAY).toISOString(),
+    });
+    server.clock.set(secondsLater(39 * DAY));
+    expect((await refresh(second.refresh_token, first.clientId)).status).toBe(200);
+  });
+
+  it('the old refresh token within 2 minutes returns the same new pair', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const [a, b] = await Promise.all([
+      refresh(first.refresh_token, first.clientId),
+      refresh(first.refresh_token, first.clientId),
+    ]);
+    const pair = await a.json();
+    expect(await b.json()).toEqual(pair);
+    server.clock.set(secondsLater(119));
+    const retry = await refresh(first.refresh_token, first.clientId);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ ...pair, expires_in: 3600 - 119 });
+    expect(count(server.db, 'devices', 'revoked_at IS NULL')).toBe(1);
+  });
+
+  it('the old refresh token after 2 minutes revokes the connection', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const second = (await (await refresh(first.refresh_token, first.clientId)).json()) as {
+      refresh_token: string;
+    };
+    server.clock.set(secondsLater(120));
+    const reuse = await refresh(first.refresh_token, first.clientId);
+    expect(reuse.status).toBe(400);
+    expect(await errorOf(reuse)).toBe('invalid_grant');
+    expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(1);
+    expect(count(server.db, 'assistant_tokens')).toBe(0);
+    expect(await errorOf(await refresh(second.refresh_token, first.clientId))).toBe(
+      'invalid_grant',
+    );
+  });
+
+  it('an older refresh token than the last rotated one revokes the connection at once', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const second = (await (await refresh(first.refresh_token, first.clientId)).json()) as {
+      refresh_token: string;
+    };
+    expect((await refresh(second.refresh_token, first.clientId)).status).toBe(200);
+    expect(await errorOf(await refresh(first.refresh_token, first.clientId))).toBe('invalid_grant');
+    expect(count(server.db, 'devices', 'revoked_at IS NOT NULL')).toBe(1);
+  });
+
+  it('refuses a refresh token after 30 days and clears expired tokens', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    server.clock.set(secondsLater(30 * DAY));
+    expect(await errorOf(await refresh(first.refresh_token, first.clientId))).toBe('invalid_grant');
+    expect(count(server.db, 'assistant_tokens')).toBe(0);
+  });
+
+  it('refuses a refresh for another client or resource without revoking', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const other = await registerClient('Other');
+    expect(await errorOf(await refresh(first.refresh_token, other))).toBe('invalid_grant');
+    const otherResource = await refresh(first.refresh_token, first.clientId, {
+      resource: 'https://other.example/mcp',
+    });
+    expect(await errorOf(otherResource)).toBe('invalid_target');
+    const noClient = await postToken(server, {
+      grant_type: 'refresh_token',
+      refresh_token: first.refresh_token,
+    });
+    expect(await errorOf(noClient)).toBe('invalid_request');
+    const right = await refresh(first.refresh_token, first.clientId, { resource: resource() });
+    expect(right.status).toBe(200);
+  });
+
+  it('refuses an access token or an unknown token as a refresh token', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    expect(await errorOf(await refresh(first.access_token, first.clientId))).toBe('invalid_grant');
+    expect(await errorOf(await refresh('A'.repeat(43), first.clientId))).toBe('invalid_grant');
+    expect(count(server.db, 'devices', 'revoked_at IS NULL')).toBe(1);
+  });
+
+  it('a disabled account’s assistants stop refreshing', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const runnerId = (
+      server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(RUNNER.name) as {
+        id: number;
+      }
+    ).id;
+    await admin.get('/admin');
+    expect((await admin.post(`/admin/accounts/${runnerId}/disable`)).status).toBe(303);
+    expect(await errorOf(await refresh(first.refresh_token, first.clientId))).toBe('invalid_grant');
+  });
+
+  it('counts failed refreshes toward the token limit', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    for (let i = 0; i < 5; i++) {
+      expect((await refresh('A'.repeat(43), first.clientId)).status).toBe(400);
+    }
+    expect((await refresh(first.refresh_token, first.clientId)).status).toBe(429);
+  });
+
+  it('never logs a token', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const second = (await (await refresh(first.refresh_token, first.clientId)).json()) as Record<
+      string,
+      string
+    >;
+    const logs = JSON.stringify(server.logs);
+    for (const secret of [
+      first.access_token,
+      first.refresh_token,
+      second['access_token'] ?? '',
+      second['refresh_token'] ?? '',
+    ]) {
+      expect(logs).not.toContain(secret);
+    }
   });
 });
 
