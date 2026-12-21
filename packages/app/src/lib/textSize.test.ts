@@ -35,6 +35,20 @@ it('marks the page as large from 1.1 times the normal text size', () => {
   expect(text()).toBe('large');
 });
 
+it('stacks the rows with a picture only from 1.15 times', () => {
+  const rows = () => document.documentElement.dataset['rows'];
+  stop = watchTextSize();
+  resize(1.12);
+  expect(text()).toBe('large');
+  expect(rows()).toBeUndefined();
+  resize(1.14);
+  expect(rows()).toBeUndefined();
+  resize(1.15);
+  expect(rows()).toBe('stacked');
+  resize(1);
+  expect(rows()).toBeUndefined();
+});
+
 it('follows a change while the app is open', () => {
   stop = watchTextSize();
   resize(2);
@@ -50,5 +64,6 @@ it('leaves nothing behind when it ends', () => {
   stop();
   expect(disconnect).toHaveBeenCalled();
   expect(text()).toBeUndefined();
+  expect(document.documentElement.dataset['rows']).toBeUndefined();
   expect(document.body.childElementCount).toBe(before);
 });

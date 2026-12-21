@@ -265,7 +265,7 @@ A drawing of a run's structure, used everywhere a run appears.
 | Hero                   | 88 pt  | workout detail                                                  |
 | Overlay, not built yet | 120 pt | activity detail: the planned shape behind the actual pace trace |
 
-With large text, Plan's day rows and the list of runs have no shape.
+From 1.15 times the normal text size, Plan's day rows and the list of runs have no shape.
 
 Shapes are generated from the same structured workout that goes to WorkoutKit, so the picture
 always matches what the watch will do.
@@ -787,8 +787,9 @@ filling the screen per step, and tabular numbers.
   - **Rows:** a value, segments or a button go under the title.
   - **Figures** stand one under the other.
   - **Steps:** the target goes under the name.
-  - **Plan's days and the list of runs** lose their shape, and the size or the figures go under the
-    name.
+  - **Plan's days and the list of runs** keep their shape one step of iOS longer (1.12 times) and
+    from 1.15 times lose it, with the size or the figures under the name. A step further, Plan's day
+    names break on a 375 pt wide phone.
   - **Tables:** cells wrap. A rep has its target and result on a second line, a heart rate zone its
     range, and on the run page each zone has a line.
   - **Change preview:** the date, the old day, and the new one under it behind the arrow.

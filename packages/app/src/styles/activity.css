@@ -202,32 +202,32 @@
 }
 
 /* With large text: without the shape, and distance, time and pace under the name */
-:root[data-text='large'] .past-run-row {
+:root[data-rows='stacked'] .past-run-row {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 
-:root[data-text='large'] .past-run-row > :is(.shape, .block-shape, .activity-glyph) {
+:root[data-rows='stacked'] .past-run-row > :is(.shape, .block-shape, .activity-glyph) {
   display: none;
 }
 
-:root[data-text='large'] .past-run-stats {
+:root[data-rows='stacked'] .past-run-stats {
   align-items: flex-start;
 }
 
-:root[data-text='large'] .past-run-pace {
+:root[data-rows='stacked'] .past-run-pace {
   white-space: normal;
 }
 
-:root[data-text='large'] .planned-row {
+:root[data-rows='stacked'] .planned-row {
   grid-template-columns: minmax(0, 1fr) 18px;
 }
 
-:root[data-text='large'] .planned-row > .past-run-stats {
+:root[data-rows='stacked'] .planned-row > .past-run-stats {
   grid-column: 1;
 }
 
-:root[data-text='large'] .planned-row > .plan-day-mark {
+:root[data-rows='stacked'] .planned-row > .plan-day-mark {
   grid-row: 1 / 3;
   grid-column: 2;
 }
