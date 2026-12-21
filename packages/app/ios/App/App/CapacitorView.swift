@@ -27,6 +27,10 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
         guard let content = webView?.configuration.userContentController
         else { fatalError("Capacitor loaded without a web view") }
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "skipWelcome") {
+            content.addUserScript(WKUserScript(
+                source: "window.openrunSkipWelcome = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         if UserDefaults.standard.bool(forKey: "skipSplash") {
             content.addUserScript(WKUserScript(
                 source: "window.openrunSkipSplash = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
