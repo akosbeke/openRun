@@ -13,6 +13,14 @@ describe('RateLimiter', () => {
     expect(limiter.check(['ip:1'], at(5))).toBe(false);
   });
 
+  it('takes another limit and window', () => {
+    const limiter = new RateLimiter(2, 60 * 60_000);
+    limiter.fail(['ip:1'], at(0));
+    limiter.fail(['ip:1'], at(1));
+    expect(limiter.check(['ip:1'], at(59))).toBe(false);
+    expect(limiter.check(['ip:1'], at(60))).toBe(true);
+  });
+
   it('allows again once the oldest failure is 15 minutes old', () => {
     const limiter = new RateLimiter();
     for (let i = 0; i < 5; i++) limiter.fail(['ip:1'], at(i));

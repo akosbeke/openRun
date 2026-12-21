@@ -1,7 +1,5 @@
 import type { Request } from './http.js';
 
-const LIMIT = 5;
-const WINDOW_MS = 15 * 60_000;
 // Above this many keys, a failure also clears every key with no failure left in the window.
 const SWEEP_AT = 10_000;
 
@@ -9,9 +7,14 @@ const SWEEP_AT = 10_000;
 export class RateLimiter {
   readonly #failures = new Map<string, number[]>();
 
-  /** Whether another attempt is allowed: every key has fewer than 5 failures in 15 minutes. */
+  constructor(
+    readonly limit = 5,
+    readonly windowMs = 15 * 60_000,
+  ) {}
+
+  /** Whether another attempt is allowed: every key has fewer than `limit` failures in the window. */
   check(keys: readonly string[], now: Date): boolean {
-    return keys.every((key) => this.#recent(key, now.getTime()).length < LIMIT);
+    return keys.every((key) => this.#recent(key, now.getTime()).length < this.limit);
   }
 
   fail(keys: readonly string[], now: Date): void {
@@ -39,7 +42,7 @@ export class RateLimiter {
   }
 
   #recent(key: string, at: number): number[] {
-    const recent = (this.#failures.get(key) ?? []).filter((t) => at - t < WINDOW_MS);
+    const recent = (this.#failures.get(key) ?? []).filter((t) => at - t < this.windowMs);
     if (recent.length) this.#failures.set(key, recent);
     else this.#failures.delete(key);
     return recent;

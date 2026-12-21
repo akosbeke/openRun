@@ -10,6 +10,8 @@ export interface Limits {
   setup: RateLimiter;
   invite: RateLimiter;
   token: RateLimiter;
+  /** Client registrations, kept or refused: 10 an hour per address. */
+  register: RateLimiter;
 }
 
 export interface PageDeps extends AppDeps {
@@ -23,6 +25,7 @@ export function newLimits(): Limits {
     setup: new RateLimiter(),
     invite: new RateLimiter(),
     token: new RateLimiter(),
+    register: new RateLimiter(10, 60 * 60_000),
   };
 }
 

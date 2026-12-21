@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS tracks (
   `
 ALTER TABLE accounts ADD COLUMN time_zone TEXT;
 ALTER TABLE accounts ADD COLUMN waiting TEXT NOT NULL DEFAULT '[]';
+
+CREATE TABLE oauth_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  redirect_uris TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('registered', 'metadata')),
+  fetched_at TEXT,
+  created_at TEXT NOT NULL
+) STRICT;
 `,
 ];
 

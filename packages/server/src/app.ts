@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
+import { registerClients } from './clients.js';
 import { STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
 import { registerToken } from './oauth.js';
@@ -13,6 +14,7 @@ import { registerSetup } from './pages/setup.js';
 import { registerSignIn } from './pages/signin.js';
 import { PasswordHasher } from './passwords.js';
 import { SERVER_VERSION, registerSync } from './sync.js';
+import { registerWellKnown } from './wellKnown.js';
 
 export type Clock = () => Date;
 
@@ -41,6 +43,8 @@ export function createApp(deps: AppDeps): Server {
   registerAdmin(router, pageDeps);
   registerAuthorize(router, pageDeps);
   registerToken(router, pageDeps);
+  registerClients(router, pageDeps);
+  registerWellKnown(router, deps);
   registerSync(router, deps);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;

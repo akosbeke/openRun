@@ -40,6 +40,7 @@ describe('openDatabase', () => {
       'devices',
       'documents',
       'invites',
+      'oauth_clients',
       'operations',
       'sessions',
       'tracks',
