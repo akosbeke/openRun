@@ -54,6 +54,9 @@ their own account; the assistant never sees another runner's data.
   and sign in when asked. The server must be reachable from the internet.
 - **Gemini CLI:** add an entry with `httpUrl` set to the URL under `mcpServers` in its `settings.json`.
 
+So far only Claude Code has been tried against this endpoint; other clients that follow the MCP
+2025-11-25 spec should work.
+
 Every client opens the server's sign-in page. The runner signs in and chooses, per category, what the
 assistant may see and change, then presses Connect.
 
@@ -63,7 +66,7 @@ assistant may see and change, then presses Connect.
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plan     | The plan, its weeks and sessions, and the log of changes. Change, for example: move or shorten sessions, ease off, plan a trip, change days or goal time, accept suggestions, undo a change. |
 | Runs     | Recorded runs with splits and heart rate, and other workouts.                                                                                                                                |
-| Fitness  | Current VDOT, race time estimates, VDOT history and best efforts.                                                                                                                            |
+| Fitness  | Current VDOT, race time estimates, VDOT history, best efforts and past plans.                                                                                                                |
 | Profile  | Level, runs per week, age, heart rate and injury history.                                                                                                                                    |
 | Strength | The strength sessions and their exercise checklists. Change: move them.                                                                                                                      |
 
