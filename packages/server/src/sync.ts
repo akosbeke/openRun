@@ -213,8 +213,9 @@ export function applyForAccount(
       return { status: 'download' };
     }
     const version = stored?.version ?? 0;
-    if (send.base > version)
+    if (send.base > version) {
       return { status: 'invalid', message: 'base is after the current version' };
+    }
 
     let result: ReturnType<typeof applyOperation>;
     try {

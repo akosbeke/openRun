@@ -28,8 +28,8 @@ import type {
   Week,
 } from '@openrun/engine';
 import { loadHr, planOf, unitOf } from './data.js';
-import { PAST_PLANS_TOOL } from './history.js';
 import type { CoachData } from './data.js';
+import { PAST_PLANS_TOOL } from './history.js';
 import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
