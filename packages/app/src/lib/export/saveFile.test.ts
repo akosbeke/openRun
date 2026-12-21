@@ -126,6 +126,12 @@ describe('saving an export', () => {
     expect(fs.rmdir).toHaveBeenCalledTimes(2);
   });
 
+  it.each([{}, { completed: 'yes' }])('rejects when the share sheet answers %j', async (answer) => {
+    settings.shareFile.mockResolvedValue(answer);
+    await expect(saveFile(FILE, chunks('x'))).rejects.toThrow('no answer');
+    expect(fs.rmdir).toHaveBeenCalledTimes(2);
+  });
+
   it('removes the file when sharing fails, and rejects with the same error', async () => {
     const failure = new Error('no view controller');
     settings.shareFile.mockRejectedValue(failure);

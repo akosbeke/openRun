@@ -53,7 +53,6 @@ export function planStart(today: string, daysBack: number): string {
   return start.toISOString().slice(0, 10);
 }
 
-// daysBack: how many days before today the plan starts
 function main(folder: string | undefined, daysBack = '0'): void {
   if (folder === undefined || !/^\d+$/.test(daysBack)) {
     throw new Error('Usage: node simtestPlan.ts <folder> [daysBack]');

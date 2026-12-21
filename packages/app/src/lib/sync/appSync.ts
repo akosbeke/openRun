@@ -79,8 +79,7 @@ export async function exportPhoneTraining(appVersion: string): Promise<boolean> 
   return shared;
 }
 
-// onGaps: the export of the server's training misses a track. Either export resolves false when
-// the runner closes the share sheet without sharing
+// onGaps: the export of the server's training misses a track
 export const appConnectFlow =
   (store: Pick<TrainingStore, 'doc'>, appVersion: string) =>
   (onGaps: () => void): ConnectFlow =>

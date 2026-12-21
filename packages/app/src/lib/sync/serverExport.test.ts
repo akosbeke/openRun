@@ -1,6 +1,6 @@
 import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
 import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -15,6 +15,10 @@ vi.mock('../export/saveFile', () => ({
     return saved.completed;
   },
 }));
+
+beforeEach(() => {
+  saved.completed = true;
+});
 
 const today = '2026-12-16' as IsoDate;
 const track: TrackPoint[] = [
@@ -67,11 +71,9 @@ describe('exporting the server’s training', () => {
 
   it('resolves whether the runner completed the share', async () => {
     const now = new Date('2026-12-16T12:00:00Z');
-    saved.completed = true;
     await expect(exportServerTraining(doc, new Map(), now)).resolves.toBe(true);
     saved.completed = false;
     await expect(exportServerTraining(doc, new Map(), now)).resolves.toBe(false);
-    saved.completed = true;
   });
 
   it('reports a track the server did not have', async () => {

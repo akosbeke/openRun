@@ -57,7 +57,9 @@ async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): P
       first = false;
     }
     const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
-    return (await AppSettings.shareFile({ path: uri })).completed;
+    const { completed } = await AppSettings.shareFile({ path: uri });
+    if (typeof completed !== 'boolean') throw new Error('The share sheet gave no answer');
+    return completed;
   } finally {
     await removeFolder();
   }
@@ -77,7 +79,8 @@ async function download(file: ExportFile, chunks: AsyncIterable<string>): Promis
 
 // Native: the share sheet, where the runner picks where the file goes. Web: a download.
 // Resolves when the sheet closes: true when the runner completed the share, false when they closed
-// it without; rejects when it cannot open or fails.
+// it without; rejects when it cannot open or fails. The web download has no cancel signal: it
+// always resolves true.
 export function saveFile(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
   return Capacitor.isNativePlatform() ? shareNatively(file, chunks) : download(file, chunks);
 }
