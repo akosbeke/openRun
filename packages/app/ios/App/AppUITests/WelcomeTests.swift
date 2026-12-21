@@ -8,8 +8,9 @@ final class WelcomeTests: XCTestCase {
 
     func testContinueAsksThenOpensTodayOnce() {
         let app = launchWelcome()
-        // Its Continue is page 1's
+        // Taps page 1's Continue and answers what iOS asks next: the Watch, Health and notifications
         allowHealthAndNotifications(app)
+        // Today opens only once the app has saved that the welcome was seen, so the relaunch finds it
         thisPhoneOnly(app)
         screenshot("welcome-today")
 
@@ -28,8 +29,14 @@ final class WelcomeTests: XCTestCase {
         let title = app.webViews.staticTexts["Continue without access?"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The Not now sheet did not open")
         _ = restingY(of: title)
-        // The sheet hides the page from accessibility, so this is the sheet's Not now
-        app.webViews.buttons["Not now"].tap()
+        // Scoped to the sheet, so page 1's Not now can never match
+        let sheet = app.webViews.otherElements
+            .matching(NSPredicate(format: "label == %@", "Continue without access?"))
+            .containing(NSPredicate(
+                format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Not now"))
+            .firstMatch
+        XCTAssertTrue(sheet.exists, "The Not now sheet has no Not now")
+        sheet.buttons["Not now"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The Not now sheet did not close")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "iOS asked for a permission after Not now")

@@ -139,6 +139,7 @@ check_files() {
       grep -q '"type":"hike"' "$data/Library/openrun/openrun.activities.json" || { echo "openrun.activities.json should hold the hike" >&2; exit 1; }
       ;;
     ServerConnectUITests/*) check_server ;;
+    WelcomeTests/*) check_file "$data/Library/openrun/openrun.welcomed.json" ;;
     SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
