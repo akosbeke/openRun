@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDatabase, type Database } from './db.js';
+import { DatabaseSync } from 'node:sqlite';
+import { MIGRATIONS, openDatabase, type Database } from './db.js';
 
 let dir: string;
 let db: Database;
@@ -99,6 +100,49 @@ describe('openDatabase', () => {
     insert.run(a, 1);
     insert.run(b, 1);
     expect(() => insert.run(a, 2)).toThrow(/UNIQUE/);
+  });
+});
+
+describe('migrations', () => {
+  const version = (d: Database) => d.prepare('PRAGMA user_version').get();
+
+  it('ends a new database at the latest version', () => {
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
+  });
+
+  it('stamps a 3b database without a version and migrates it, keeping its rows', () => {
+    db.close();
+    const file = join(dir, 'old.db');
+    const old = new DatabaseSync(file);
+    old.exec(MIGRATIONS[0] as string);
+    old.exec(
+      `INSERT INTO accounts (name, password_hash, is_admin, created_at) VALUES ('ada', 'x', 0, 'now')`,
+    );
+    expect(old.prepare('PRAGMA user_version').get()).toEqual({ user_version: 0 });
+    old.close();
+    db = openDatabase(file);
+    expect(db.prepare('SELECT name FROM accounts').all()).toEqual([{ name: 'ada' }]);
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
+  });
+
+  it('runs only the migrations above the stored version', () => {
+    db.close();
+    const file = join(dir, 'twice.db');
+    openDatabase(file).close();
+    db = openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']);
+    expect(tables()).toContain('extra');
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length + 1 });
+  });
+
+  it('leaves the version and tables unchanged when a migration fails', () => {
+    db.close();
+    const file = join(dir, 'broken.db');
+    openDatabase(file).close();
+    const broken = [...MIGRATIONS, 'CREATE TABLE half (x INTEGER); NOT SQL'];
+    expect(() => openDatabase(file, broken)).toThrow();
+    db = openDatabase(file);
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
+    expect(tables()).not.toContain('half');
   });
 });
 

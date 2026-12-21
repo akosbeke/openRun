@@ -1,6 +1,8 @@
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-const SCHEMA = `
+// Index = version - 1. Append only; never edit an entry that has shipped.
+export const MIGRATIONS: readonly string[] = [
+  `
 CREATE TABLE IF NOT EXISTS accounts (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -84,17 +86,25 @@ CREATE TABLE IF NOT EXISTS tracks (
   track TEXT NOT NULL,
   PRIMARY KEY (account_id, run_id)
 ) STRICT;
-`;
+`,
+];
 
 export class Database {
   readonly #db: DatabaseSync;
 
-  constructor(file: string) {
+  constructor(file: string, migrations: readonly string[] = MIGRATIONS) {
     this.#db = new DatabaseSync(file);
     this.#db.exec(
       'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
     );
-    this.#db.exec(SCHEMA);
+    const current = Number(this.#db.prepare('PRAGMA user_version').get()?.['user_version']);
+    // A 3b database has tables but version 0; its schema is entry 0, written with IF NOT EXISTS
+    for (let version = current + 1; version <= migrations.length; version++) {
+      this.transaction(() => {
+        this.#db.exec(migrations[version - 1] as string);
+        this.#db.exec(`PRAGMA user_version = ${version}`);
+      });
+    }
   }
 
   prepare(sql: string): StatementSync {
@@ -124,6 +134,6 @@ export class Database {
   }
 }
 
-export function openDatabase(file: string): Database {
-  return new Database(file);
+export function openDatabase(file: string, migrations: readonly string[] = MIGRATIONS): Database {
+  return new Database(file, migrations);
 }
