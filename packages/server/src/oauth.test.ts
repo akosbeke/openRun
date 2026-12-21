@@ -572,16 +572,15 @@ describe('an assistant’s authorise page', () => {
   it.each([
     ['an unknown scope', 'plan:see runs:change'],
     ['a scope given twice', null],
-  ])('sends %s back as invalid_scope', async (_, scope) => {
+  ])('refuses %s with an error page and no redirect', async (_, scope) => {
     const path =
       scope === null
         ? `${assistantPath(clientId, pkcePair().challenge, { scope: 'plan:see' })}&scope=runs:see`
         : assistantPath(clientId, pkcePair().challenge, { scope });
     const res = await runner.get(path);
-    expect(res.status).toBe(303);
-    const back = new URL(res.headers.get('location') ?? '');
-    expect(`${back.origin}${back.pathname}`).toBe(CALLBACK);
-    expect(queryOf(back)).toEqual({ error: 'invalid_scope', state: 'state-1', iss: server.url });
+    expect(res.status).toBe(400);
+    expect(res.headers.get('location')).toBeNull();
+    expect(await res.text()).toContain('asks for access this server doesn’t offer');
     const stranger = await new Browser(server).get(path);
     expect(stranger.headers.get('location')).toMatch(/^\/signin\?next=/);
   });
@@ -681,6 +680,12 @@ describe('an assistant’s authorise page', () => {
     ).toBe(200);
     server.clock.set(secondsLater(15 * 60));
     expect((await runner.get(path)).status).toBe(200);
+  });
+
+  it('counts a lookup whose client_id is given twice, the app’s first', async () => {
+    const path = `${authorizePath(pkcePair().challenge)}&client_id=${clientId}`;
+    for (let i = 0; i < 30; i++) expect((await runner.get(path)).status).toBe(400);
+    expect((await runner.get(path)).status).toBe(429);
   });
 
   it('never logs the code, the state or the client', async () => {

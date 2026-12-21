@@ -7,6 +7,7 @@ import {
   setPasswordHash,
 } from '../accounts.js';
 import { listAssistants, revokeAssistant } from '../assistants.js';
+import { CATEGORIES } from '../clients.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
@@ -42,11 +43,11 @@ const NOTICES: Record<string, string> = {
   assistant: 'The assistant is disconnected.',
 };
 
-/** "Plan: see and change · Runs: see", leaving out what the assistant can't reach. */
+/** "Plan: see and change · Runs: see", leaving out what the assistant can't reach; "Nothing" if all. */
 const categories = (grants: Grants) =>
-  ROWS.filter(([category]) => grants[category] !== 'none')
-    .map(([category, label]) => `${label}: ${CHOICES[grants[category]].toLowerCase()}`)
-    .join(' · ');
+  CATEGORIES.filter((category) => grants[category] !== 'none')
+    .map((category) => `${ROWS[category].label}: ${CHOICES[grants[category]].toLowerCase()}`)
+    .join(' · ') || CHOICES.none;
 
 export function registerAccount(router: Router, deps: PageDeps): void {
   function accountPage(status: number, session: Session, notice?: string, error?: string): Reply {

@@ -15,7 +15,7 @@ export interface Client {
 
 export type FetchDocument = (url: string) => Promise<unknown>;
 
-const CATEGORIES: readonly Category[] = ['plan', 'runs', 'fitness', 'profile', 'strength'];
+export const CATEGORIES: readonly Category[] = ['plan', 'runs', 'fitness', 'profile', 'strength'];
 
 export const SCOPES = [
   'plan:see',

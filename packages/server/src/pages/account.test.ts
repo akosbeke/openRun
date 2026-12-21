@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS } from '@openrun/coach';
+import { DEFAULT_GRANTS, type Grants } from '@openrun/coach';
 import { createAssistant } from '../assistants.js';
 import {
   ADMIN,
@@ -31,6 +31,21 @@ beforeEach(async () => {
 afterEach(async () => {
   await server.close();
 });
+
+function connectAssistant(
+  accountId: number,
+  name: string,
+  grants: Grants = { ...DEFAULT_GRANTS, plan: 'change', runs: 'see', fitness: 'none' },
+): number {
+  return server.db.transaction(
+    () =>
+      createAssistant(
+        server.db,
+        { accountId, clientId: 'client-1', name, grants, resource: 'https://openrun.example/mcp' },
+        START,
+      ).deviceId,
+  );
+}
 
 describe('the account page', () => {
   it('sends a signed-out visitor to sign-in', async () => {
@@ -65,23 +80,6 @@ describe('the account page', () => {
     expect(page).not.toContain('Admin iPad');
   });
 
-  function connectAssistant(accountId: number, name: string): number {
-    return server.db.transaction(
-      () =>
-        createAssistant(
-          server.db,
-          {
-            accountId,
-            clientId: 'client-1',
-            name,
-            grants: { ...DEFAULT_GRANTS, plan: 'change', runs: 'see', fitness: 'none' },
-            resource: 'https://openrun.example/mcp',
-          },
-          START,
-        ).deviceId,
-    );
-  }
-
   it('lists assistants with their categories, connected and last used dates', async () => {
     const own = connectAssistant(runnerId, '<i>Claude</i>');
     server.db
@@ -100,6 +98,19 @@ describe('the account page', () => {
     expect(page).toContain('last used 2026-12-21 09:30 UTC');
     expect(page).not.toContain('Other assistant');
     expect(page.match(/<h2>Devices<\/h2>\s*<p>No devices are connected\./)).not.toBeNull();
+  });
+
+  it('says Nothing for an assistant granted nothing', async () => {
+    const none: Grants = {
+      plan: 'none',
+      runs: 'none',
+      fitness: 'none',
+      profile: 'none',
+      strength: 'none',
+    };
+    connectAssistant(runnerId, 'Claude', none);
+    const page = await (await runner.get('/account')).text();
+    expect(page).toMatch(/Claude\. Nothing\. Connected/);
   });
 
   it('says when no assistants are connected', async () => {
@@ -194,6 +205,8 @@ describe('the account page', () => {
       }
     ).id;
     seedTraining(server.db, adminId);
+    connectAssistant(runnerId, 'Claude');
+    connectAssistant(adminId, 'Other assistant');
     await runner.get('/account');
     expect((await runner.post('/account/delete', { password: 'wrong password' })).status).toBe(400);
     await runner.get('/account');
@@ -204,6 +217,11 @@ describe('the account page', () => {
     for (const table of TRAINING_TABLES) {
       expect(count(server.db, table, `account_id = ${runnerId}`), table).toBe(0);
       expect(count(server.db, table, `account_id = ${adminId}`), table).toBeGreaterThan(0);
+    }
+    const adminDevice = `device_id IN (SELECT id FROM devices WHERE account_id = ${adminId})`;
+    for (const table of ['assistants', 'assistant_tokens']) {
+      expect(count(server.db, table, `NOT ${adminDevice}`), table).toBe(0);
+      expect(count(server.db, table, adminDevice), table).toBeGreaterThan(0);
     }
   });
 

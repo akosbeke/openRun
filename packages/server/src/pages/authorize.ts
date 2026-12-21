@@ -1,5 +1,5 @@
 import type { Access, Category, Grants } from '@openrun/coach';
-import { parseScopes } from '../clients.js';
+import { CATEGORIES, parseScopes } from '../clients.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import {
@@ -33,13 +33,14 @@ import {
 const connectCsp = (redirectOrigin: string) =>
   `default-src 'self'; form-action 'self' ${redirectOrigin}; frame-ancestors 'none'`;
 
-export const ROWS: readonly (readonly [Category, string, readonly Access[]])[] = [
-  ['plan', 'Plan', ['none', 'see', 'change']],
-  ['runs', 'Runs', ['none', 'see']],
-  ['fitness', 'Fitness', ['none', 'see']],
-  ['profile', 'Profile', ['none', 'see']],
-  ['strength', 'Strength', ['none', 'see', 'change']],
-];
+/** Each category's label and the access the consent page offers for it. */
+export const ROWS = {
+  plan: { label: 'Plan', offered: ['none', 'see', 'change'] },
+  runs: { label: 'Runs', offered: ['none', 'see'] },
+  fitness: { label: 'Fitness', offered: ['none', 'see'] },
+  profile: { label: 'Profile', offered: ['none', 'see'] },
+  strength: { label: 'Strength', offered: ['none', 'see', 'change'] },
+} as const satisfies Record<Category, { label: string; offered: readonly Access[] }>;
 
 export const CHOICES: Record<Access, string> = {
   none: 'Nothing',
@@ -52,6 +53,14 @@ const refused = (fromApp: boolean) =>
     400,
     'Can’t connect',
     `This connect link is not valid. Start connecting again from the ${fromApp ? 'app' : 'assistant'}.`,
+  );
+
+// A page, not a redirect: a link can't use this server to bounce someone to a registered address.
+const unknownScope = () =>
+  messagePage(
+    400,
+    'Can’t connect',
+    'The assistant asks for access this server doesn’t offer. Start connecting again from the assistant.',
   );
 
 function connectPage(session: Session, request: AppRequest): Reply {
@@ -100,11 +109,11 @@ function consentPage(session: Session, request: AssistantRequest, grants: Grants
           ${hidden('code_challenge_method', 'S256')} ${hidden('resource', request.resource)}
           <fieldset>
             <legend>What it may use</legend>
-            ${ROWS.map(
-              ([category, label, offered]) =>
-                html`<label for="${category}">${label}</label>
+            ${CATEGORIES.map(
+              (category) =>
+                html`<label for="${category}">${ROWS[category].label}</label>
                   <select id="${category}" name="${category}">
-                    ${offered.map((access) =>
+                    ${ROWS[category].offered.map((access) =>
                       access === grants[category]
                         ? html`<option value="${access}" selected>${CHOICES[access]}</option>`
                         : html`<option value="${access}">${CHOICES[access]}</option>`,
@@ -123,13 +132,17 @@ function consentPage(session: Session, request: AssistantRequest, grants: Grants
 
 /** The access chosen on the consent page, if every category has one it offers. */
 function chosenGrants(form: URLSearchParams): Grants | undefined {
-  const grants: Partial<Record<Category, Access>> = {};
-  for (const [category, , offered] of ROWS) {
-    const access = offered.find((a) => a === single(form, category));
-    if (!access) return undefined;
-    grants[category] = access;
-  }
-  return grants as Grants;
+  const pick = (category: Category): Access | undefined =>
+    ROWS[category].offered.find((a) => a === single(form, category));
+  const [plan, runs, fitness, profile, strength] = [
+    pick('plan'),
+    pick('runs'),
+    pick('fitness'),
+    pick('profile'),
+    pick('strength'),
+  ];
+  if (!plan || !runs || !fitness || !profile || !strength) return undefined;
+  return { plan, runs, fitness, profile, strength };
 }
 
 export function registerAuthorize(router: Router, deps: PageDeps): void {
@@ -138,7 +151,7 @@ export function registerAuthorize(router: Router, deps: PageDeps): void {
   /** The request, or a stop with an error page: nothing goes back to an address not yet checked. */
   async function checked(req: Request, fields: URLSearchParams): Promise<AuthorizeRequest> {
     const now = deps.clock();
-    const fromApp = fields.get('client_id') === CLIENT_ID;
+    const fromApp = single(fields, 'client_id') === CLIENT_ID;
     if (!fromApp) {
       const keys = [ipKey(deps, req)];
       if (!limiter.check(keys, now)) stop(tooManyTries());
@@ -165,8 +178,7 @@ export function registerAuthorize(router: Router, deps: PageDeps): void {
       if (request.kind === 'app') return connectPage(session, request);
       const scopes = req.query.getAll('scope');
       const grants = scopes.length > 1 ? undefined : parseScopes(scopes[0]);
-      // After sign-in, so a link can't use this server to bounce a stranger to a registered address.
-      if (!grants) return back(request, { error: 'invalid_scope' });
+      if (!grants) return unknownScope();
       return consentPage(session, request, grants);
     }),
   );
