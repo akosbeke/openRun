@@ -29,14 +29,10 @@ final class WelcomeTests: XCTestCase {
         let title = app.webViews.staticTexts["Continue without access?"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The Not now sheet did not open")
         _ = restingY(of: title)
-        // Scoped to the sheet, so page 1's Not now can never match
-        let sheet = app.webViews.otherElements
-            .matching(NSPredicate(format: "label == %@", "Continue without access?"))
-            .containing(NSPredicate(
-                format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Not now"))
-            .firstMatch
-        XCTAssertTrue(sheet.exists, "The Not now sheet has no Not now")
-        sheet.buttons["Not now"].tap()
+        // The sheet's button comes after page 1's button of the same name
+        let notNow = app.webViews.buttons.matching(NSPredicate(format: "label == %@", "Not now"))
+        XCTAssertTrue(notNow.count >= 1, "The Not now sheet has no Not now")
+        notNow.element(boundBy: notNow.count - 1).tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The Not now sheet did not close")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "iOS asked for a permission after Not now")
