@@ -23,7 +23,8 @@ export type IconName =
   | 'share'
   | 'close'
   | 'plus'
-  | 'trash';
+  | 'trash'
+  | 'lock';
 
 const SHAPES: Record<IconName, ReactNode> = {
   today: (
@@ -94,6 +95,12 @@ const SHAPES: Record<IconName, ReactNode> = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
   trash: <path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 13h9l1-13M9.5 7V4h5v3" />,
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
 };
 
 // The line style every icon is drawn in

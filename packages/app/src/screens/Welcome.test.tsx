@@ -98,9 +98,11 @@ describe('Welcome, how openRun works', () => {
       expect.stringContaining('On your Apple Watch'),
       expect.stringContaining('Back from Apple Health'),
     ]);
-    screen.getByText(
+    const privacy = screen.getByText(
       'Your runs stay on this phone, or on your own server. Nothing goes anywhere else.',
     );
+    expect(privacy.closest('.welcome-privacy')?.querySelector('svg')).toBeInstanceOf(SVGElement);
+    screen.getByRole('progressbar', { name: 'Step 1 of 2' });
     screen.getByText('iOS asks next: first for the Watch, then for Health.');
     screen.getByRole('button', { name: 'Continue' });
     screen.getByRole('button', { name: 'Not now' });
@@ -202,6 +204,18 @@ describe('Welcome, how openRun works', () => {
     show({ permissionsAsked: true });
     screen.getByRole('heading', { level: 1, name: serverPage });
     expect(screen.queryByText('How openRun works')).toBeNull();
+  });
+
+  it('with permissions already asked the one page shows no progress line', () => {
+    show({ permissionsAsked: true });
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('after page 1 the server page shows step 2 of 2', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { level: 1, name: serverPage });
+    screen.getByRole('progressbar', { name: 'Step 2 of 2' });
   });
 });
 
