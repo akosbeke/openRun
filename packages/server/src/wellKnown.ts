@@ -1,5 +1,5 @@
 import type { AppDeps } from './app.js';
-import { SCOPES } from './clients.js';
+import { GRANT_TYPES, SCOPES } from './clients.js';
 import type { Config } from './config.js';
 import { json, type Reply, type Router } from './http.js';
 
@@ -13,8 +13,8 @@ export const mcpResource = (config: Config) => `${issuer(config)}/mcp`;
 
 /** OAuth discovery: protected resource metadata (RFC 9728) and server metadata (RFC 8414). */
 export function registerWellKnown(router: Router, deps: AppDeps): void {
-  const protectedResource = (): Reply => {
-    return json(
+  const protectedResource = (): Reply =>
+    json(
       200,
       {
         resource: mcpResource(deps.config),
@@ -24,7 +24,6 @@ export function registerWellKnown(router: Router, deps: AppDeps): void {
       },
       HEADERS,
     );
-  };
   router.get('/.well-known/oauth-protected-resource', protectedResource);
   router.get('/.well-known/oauth-protected-resource/mcp', protectedResource);
 
@@ -39,7 +38,7 @@ export function registerWellKnown(router: Router, deps: AppDeps): void {
         registration_endpoint: `${origin}/register`,
         scopes_supported: SCOPES,
         response_types_supported: ['code'],
-        grant_types_supported: ['authorization_code', 'refresh_token'],
+        grant_types_supported: GRANT_TYPES,
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none'],
         client_id_metadata_document_supported: true,

@@ -313,8 +313,9 @@ export function registerToken(router: Router, deps: PageDeps): void {
 
     if (grantType === 'refresh_token') {
       const refreshToken = single(fields, 'refresh_token');
-      if (refreshToken === undefined || clientId === undefined)
+      if (refreshToken === undefined || clientId === undefined) {
         return tokenError('invalid_request');
+      }
       if (resource !== undefined && resource !== expected) return refuse('invalid_target');
       if (!SECRET.test(refreshToken)) return refuse('invalid_grant');
       const tokens = deps.db.transaction(() =>

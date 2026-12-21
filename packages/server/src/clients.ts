@@ -27,6 +27,8 @@ export const SCOPES = [
   'strength:change',
 ] as const;
 
+export const GRANT_TYPES = ['authorization_code', 'refresh_token'] as const;
+
 const DOCUMENT_CACHE_MS = 60 * 60_000;
 const MAX_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 10;
@@ -283,7 +285,7 @@ export function registerClients(router: Router, deps: PageDeps): void {
         'Only public clients can register: token_endpoint_auth_method must be "none".',
       );
     }
-    if (!subsetOf(body['grant_types'], ['authorization_code', 'refresh_token'])) {
+    if (!subsetOf(body['grant_types'], GRANT_TYPES)) {
       return registrationError(
         'invalid_client_metadata',
         'grant_types may hold only authorization_code and refresh_token.',
@@ -315,7 +317,7 @@ export function registerClients(router: Router, deps: PageDeps): void {
       client_id_issued_at: Math.floor(now.getTime() / 1000),
       client_name: name,
       redirect_uris: redirectUris,
-      grant_types: ['authorization_code', 'refresh_token'],
+      grant_types: GRANT_TYPES,
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
     });
