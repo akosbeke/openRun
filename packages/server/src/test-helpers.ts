@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
+import type { SQLInputValue } from 'node:sqlite';
 import { join } from 'node:path';
 import { createApp } from './app.js';
 import type { FetchDocument } from './clients.js';
@@ -178,8 +179,15 @@ export async function signUpRunner(
   return browser;
 }
 
-export function count(db: Database, table: string, where = '1'): number {
-  return (db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get() as { n: number }).n;
+export function count(
+  db: Database,
+  table: string,
+  where = '1',
+  ...params: SQLInputValue[]
+): number {
+  return (
+    db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get(...params) as { n: number }
+  ).n;
 }
 
 /** A derive step the test releases by hand. */

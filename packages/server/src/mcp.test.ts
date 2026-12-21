@@ -108,10 +108,16 @@ const rpc = (method: string, params?: object) => ({
 });
 
 /** A 2025-11-25 tool call; the text and whether it is an error. */
-async function tool(name: string, args: object = {}): Promise<{ text: string; isError: boolean }> {
-  const res = await post(rpc('tools/call', { name, arguments: args }), {
-    'MCP-Protocol-Version': '2025-11-25',
-  });
+async function tool(
+  name: string,
+  args: object = {},
+  key: string = token,
+): Promise<{ text: string; isError: boolean }> {
+  const res = await post(
+    rpc('tools/call', { name, arguments: args }),
+    { 'MCP-Protocol-Version': '2025-11-25' },
+    key,
+  );
   expect(res.status).toBe(200);
   const [content] = res.body.result.content as { text: string }[];
   return { text: content?.text ?? '', isError: res.body.result.isError };
@@ -177,12 +183,12 @@ function movable(): { sessionId: string; toDate: IsoDate } {
 }
 
 /** Previews moving a session; the preview id. */
-async function previewMove(): Promise<{
+async function previewMove(key: string = token): Promise<{
   id: string;
   move: { sessionId: string; toDate: IsoDate };
 }> {
   const move = movable();
-  const preview = await tool('move_session', move);
+  const preview = await tool('move_session', move, key);
   expect(preview.isError).toBe(false);
   const id = /Preview id: (\S+)$/.exec(preview.text)?.[1];
   if (!id) throw new Error(`No preview id in ${preview.text}`);
@@ -427,9 +433,31 @@ describe('the coach tools on /mcp', () => {
     const { id } = await previewMove();
     expect((await tool('apply_change', { preview_id: id })).isError).toBe(false);
     const again = await tool('apply_change', { preview_id: id });
-    expect(again.isError).toBe(true);
+    expect(again.isError).toBe(false);
+    expect(again.text).toMatch(/^Already applied: Move .+\.$/);
     expect(version()).toBe(before + 1);
-    expect(count(server.db, 'operations', `op_id = '${id}'`)).toBe(1);
+    expect(count(server.db, 'operations', 'op_id = ?', id)).toBe(1);
+  });
+
+  it("another assistant of the account retrying an applied preview gets 'is unknown'", async () => {
+    await startPlan();
+    const { id } = await previewMove();
+    expect((await tool('apply_change', { preview_id: id })).isError).toBe(false);
+    const other = (await connectAssistant(server, ADA)).access_token;
+    const res = await tool('apply_change', { preview_id: id }, other);
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('is unknown');
+  });
+
+  it("keeps one assistant's previews from another on the same account", async () => {
+    await startPlan();
+    const { id } = await previewMove();
+    const other = (await connectAssistant(server, ADA)).access_token;
+    for (let i = 0; i < 20; i++) await previewMove(other);
+    const res = await tool('apply_change', { preview_id: id }, other);
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('is unknown');
+    expect((await tool('apply_change', { preview_id: id })).isError).toBe(false);
   });
 
   it("keeps one account's previews from another", async () => {

@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import {
   COACH_TOOLS,
+  LEGACY_VERSION,
   PreviewBook,
   SUPPORTED_VERSIONS,
+  VERSION_KEY,
   handleMessage,
   type CoachContext,
   type CoachData,
   type Preview,
 } from '@openrun/coach';
 import { InvalidRequestError, type TrackPoint } from '@openrun/engine';
-import { InvalidDocumentError, emptyDocument, isRecord } from '@openrun/training';
+import { InvalidDocumentError, emptyDocument, isRecord, type Operation } from '@openrun/training';
 import type { AppDeps } from './app.js';
 import { requireAssistant } from './assistants.js';
 import type { Database } from './db.js';
@@ -23,8 +25,6 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const PER_MINUTE = 120;
 const MINUTE_MS = 60_000;
 const SWEEP_AT = 1000;
-const LEGACY_VERSION = '2025-11-25';
-const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
 const METHODS = ['initialize', 'ping', 'server/discover', 'tools/list', 'tools/call'];
 const SENTINEL = /^=\?base64\?([A-Za-z0-9+/]*={0,2})\?=$/;
 const STALE = 'was made on a plan that has changed since; preview the change again';
@@ -124,6 +124,22 @@ function accountData(db: Database, accountId: number, now: Date) {
   return { stored, data };
 }
 
+/** The change this assistant saved under a preview id, for a retried apply. */
+function savedChange(
+  db: Database,
+  assistant: { accountId: number; deviceId: number },
+  previewId: string,
+): { label?: string } | undefined {
+  const row = db
+    .prepare(
+      'SELECT operation FROM operations WHERE account_id = ? AND op_id = ? AND device_id = ?',
+    )
+    .get(assistant.accountId, previewId, assistant.deviceId) as { operation: string } | undefined;
+  if (!row) return undefined;
+  const operation = JSON.parse(row.operation) as Operation;
+  return 'entry' in operation ? { label: operation.entry.label } : {};
+}
+
 /** Saves a preview through the sync path; a refusal is the tool's error text. */
 function applyPreview(
   deps: AppDeps,
@@ -165,12 +181,12 @@ function applyPreview(
 
 export function registerMcp(router: Router, deps: AppDeps): void {
   const { db } = deps;
-  // In memory: a restart loses open previews, and the assistant previews again
+  // Per assistant, in memory: a restart loses open previews, and the assistant previews again
   const books = new Map<number, PreviewBook>();
   const limit = new RequestLimit();
-  const bookFor = (accountId: number): PreviewBook => {
-    let book = books.get(accountId);
-    if (!book) books.set(accountId, (book = new PreviewBook(randomUUID)));
+  const bookFor = (deviceId: number): PreviewBook => {
+    let book = books.get(deviceId);
+    if (!book) books.set(deviceId, (book = new PreviewBook(randomUUID)));
     return book;
   };
 
@@ -222,20 +238,23 @@ export function registerMcp(router: Router, deps: AppDeps): void {
 
     let loaded: ReturnType<typeof accountData> | undefined;
     const account = () => (loaded ??= accountData(db, assistant.accountId, now));
+    const previews = bookFor(assistant.deviceId);
     const ctx: CoachContext = {
       get data() {
         return account().data;
       },
       grants: assistant.grants,
       now,
-      previews: bookFor(assistant.accountId),
+      previews,
       apply: (preview) => applyPreview(deps, assistant, account().stored, preview),
+      alreadyApplied: (previewId) => savedChange(db, assistant, previewId),
       onError: (e) => {
         req.error = errorName(e);
       },
     };
     const reply = handleMessage(ctx, message, { serverName: 'openrun' }) as
       { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
+    if (previews.size === 0) books.delete(assistant.deviceId);
     if (!reply) throw new Error('A request got no reply');
     const code = reply.error?.code;
     if (code !== undefined) req.error ??= `rpc ${code}`;
