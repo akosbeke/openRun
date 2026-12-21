@@ -5,7 +5,6 @@ import {
   cont,
   createPlan,
   createRacePlan,
-  expectStep,
   expectToday,
   fitness,
   seedRun,
@@ -69,11 +68,11 @@ async function clearAndReload(page: Page) {
   await page.evaluate(() => localStorage.clear());
   await page.goto('/');
   await page.reload();
-  await expectStep(page, 'kind');
+  await expect(page.getByRole('button', { name: 'Start a plan' })).toBeVisible();
 }
 
 test.describe('restore', () => {
-  test('an export restored from the first setup step brings everything back', async ({ page }) => {
+  test('an export restored without a plan brings everything back', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/settings');
     await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
@@ -81,6 +80,7 @@ test.describe('restore', () => {
     const saved = await exportText(page);
 
     await clearAndReload(page);
+    await page.goto('/#/settings');
     await pickFile(page, saved);
     await expect(preview(page)).toContainText('Spring 10K');
     await expect(preview(page)).toContainText('1 added');

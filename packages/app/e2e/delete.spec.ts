@@ -1,13 +1,12 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStep, seedRun, storedData } from './helpers';
+import { createRacePlan, seedRun, storedData } from './helpers';
 import { expect, test } from './test';
 
 const DELETED = 'Your data is deleted from this browser.';
 const UNREADABLE = "Your saved plan couldn't be read, so let's set up a new one.";
-// Setup saves these by itself, also right after a delete
-const SETUP_KEYS = ['openrun.setupDraft', 'openrun.unit'];
 const TRAINING_KEY = /^openrun\.(plan|runSummaries|track\.|fitness|archive)/;
 
+const startPlan = (page: Page) => page.getByRole('button', { name: 'Start a plan' });
 const deleteRow = (page: Page) => page.getByRole('button', { name: 'Delete my data' });
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Delete my data' });
 const storedKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage));
@@ -18,13 +17,14 @@ async function deleteEverything(page: Page) {
   const reloaded = page.waitForEvent('load');
   await sheet(page).getByRole('button', { name: 'Delete everything' }).click();
   await reloaded;
-  await expectStep(page, 'kind');
+  await expect(page).toHaveURL(/#\/today$/);
+  await expect(startPlan(page)).toBeVisible();
 }
 
 async function expectOnlyOtherKeys(page: Page) {
   const keys = await storedKeys(page);
   expect(keys.filter((key) => TRAINING_KEY.test(key))).toEqual([]);
-  expect(keys.filter((key) => !SETUP_KEYS.includes(key))).toEqual(['other.app']);
+  expect(keys).toEqual(['other.app']);
 }
 
 test.describe('delete', () => {
@@ -45,23 +45,23 @@ test.describe('delete', () => {
     await expectOnlyOtherKeys(page);
 
     await page.goBack();
-    await expectStep(page, 'kind');
+    await expect(startPlan(page)).toBeVisible();
     await expect(deleteRow(page)).toHaveCount(0);
 
     await page.reload();
-    await expectStep(page, 'kind');
-    await expect(page.getByRole('button', { name: /^Train for a race/ })).toBeVisible();
+    await expect(startPlan(page)).toBeVisible();
     await expect(page.getByText(DELETED)).toHaveCount(0);
     await expect(deleteRow(page)).toHaveCount(0);
     await expectOnlyOtherKeys(page);
   });
 
-  test('a plan that cannot be read can be deleted from setup', async ({ page }) => {
+  test('a plan that cannot be read can be deleted from Settings', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.setItem('openrun.plan', 'garbage'));
     await page.reload();
     await expect(page.getByText(UNREADABLE)).toBeVisible();
 
+    await page.goto('/#/settings');
     await deleteEverything(page);
 
     await expect(page.getByText(DELETED)).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('delete', () => {
     await expect(deleteRow(page)).toHaveCount(0);
     expect((await storedKeys(page)).filter((key) => TRAINING_KEY.test(key))).toEqual([]);
     await page.reload();
-    await expect(page.getByRole('button', { name: /^Train for a race/ })).toBeVisible();
+    await expect(startPlan(page)).toBeVisible();
     await expect(page.getByText(UNREADABLE)).toHaveCount(0);
   });
 
