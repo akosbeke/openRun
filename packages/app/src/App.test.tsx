@@ -511,6 +511,42 @@ describe('App', () => {
     expect(screen.queryByRole('dialog', { name: 'Runs on your Apple Watch' })).toBeNull();
   });
 
+  it('without a plan, asks about the Apple Watch once it is turned on in Settings', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    runImport.setEnabled.mockResolvedValue(undefined);
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const title = { name: 'Runs on your Apple Watch' };
+    expect(screen.queryByRole('dialog', title)).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Workouts on your Watch' }));
+    expect(await screen.findByRole('dialog', title)).toBeTruthy();
+  });
+
+  it('asks about the Apple Watch after the first plan is created', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    storeDraft(completeDraft('first'));
+    window.location.hash = '#/setup/preview';
+    render(<App />);
+    await waitFor(() => expect(watchPlugin.status).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const title = { name: 'Runs on your Apple Watch' };
+    expect(screen.queryByRole('dialog', title)).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    expect(await screen.findByRole('dialog', title)).toBeTruthy();
+  });
+
   it('keeps the treadmill choice of a past run and drops it once another changes', async () => {
     storeFixture('benchmark');
     const runs = fixturePlans.benchmark.weeks

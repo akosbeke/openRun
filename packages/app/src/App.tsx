@@ -196,6 +196,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [linedDropped, setLinedDropped] = useState(loaded.linedDropped);
   // Changed to start setup again from the stored draft
   const [setupKey, setSetupKey] = useState(0);
+  // Without a plan the watch is asked about only once the runner turns it on in Settings
+  const [watchTurnedOn, setWatchTurnedOn] = useState(false);
   // A past plan is not on disk, so neither are the plans after it
   const [archiveFailed, setArchiveFailed] = useState(false);
   // A write that failed after a save reported success; stays until relaunch
@@ -851,7 +853,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             watch={watch}
             clearFailed={clearFailed}
-            onWatchOn={turnOn}
+            onWatchOn={() => {
+              setWatchTurnedOn(true);
+              turnOn();
+            }}
             onWatchOff={turnOff}
             health={{
               access: historyAccess,
@@ -915,8 +920,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         )}
       </main>
       {tabbed && <TabBar active={route.name} date={date} />}
-      {/* Asked once there is a plan to put on the watch */}
-      {watch.kind === 'needsPermission' && splashOver && plan && (
+      {/* Asked once there is a plan to put on the watch, or the watch is turned on without one */}
+      {watch.kind === 'needsPermission' && splashOver && (plan || watchTurnedOn) && (
         <WatchPermissionSheet
           watchDenied={watch.watchDenied === true}
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
