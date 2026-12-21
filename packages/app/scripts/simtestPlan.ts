@@ -8,10 +8,10 @@ import { generatePlan } from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 
 // The plan createBasePlan() in AppUITests makes, as the app saves it
-export function planDocument(today: string): string {
+export function planDocument(startDate: string): string {
   const request: PlanRequest = {
     kind: 'base',
-    startDate: today,
+    startDate,
     base: { weeks: 8, ceilingKm: 40 },
     runner: {
       level: 3,
@@ -47,13 +47,22 @@ function localDate(now: Date): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-function main(folder: string | undefined): void {
-  if (folder === undefined) throw new Error('Usage: node simtestPlan.ts <folder>');
+export function planStart(today: string, daysBack: number): string {
+  const start = new Date(`${today}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - daysBack);
+  return start.toISOString().slice(0, 10);
+}
+
+function main(folder: string | undefined, daysBack = '0'): void {
+  if (folder === undefined || !/^\d+$/.test(daysBack)) {
+    throw new Error('Usage: node simtestPlan.ts <folder> [daysBack]');
+  }
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, 'openrun.plan.json'), planDocument(localDate(new Date())));
+  const start = planStart(localDate(new Date()), Number(daysBack));
+  writeFileSync(join(folder, 'openrun.plan.json'), planDocument(start));
   writeFileSync(join(folder, 'openrun.unit.json'), 'km');
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv[2]);
+  main(process.argv[2], process.argv[3]);
 }

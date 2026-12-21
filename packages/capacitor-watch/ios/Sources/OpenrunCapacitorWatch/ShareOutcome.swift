@@ -1,14 +1,24 @@
 import Foundation
+import UIKit
+
+// Activities that save no file; every export is a file to keep, so a Copy must not count as shared
+let exportExcludedActivities: [UIActivity.ActivityType] = [
+    .copyToPasteboard, .print, .assignToContact, .addToReadingList
+]
 
 // UIKit may call the share sheet's completion handler several times before the sheet is gone, so
 // the call settles only once the sheet has closed, and only once
 final class ShareOutcome {
     enum Result {
-        case resolved
+        case resolved(completed: Bool)
         case failed(Error)
     }
 
+    // The shareFile answer; the app reads completed
+    static func payload(completed: Bool) -> [String: Bool] { ["completed": completed] }
+
     private var error: Error?
+    private var completed = false
     private var settled = false
     private var checking = false
 
@@ -16,11 +26,14 @@ final class ShareOutcome {
     // An error is kept until the sheet closes, unless a later activity completed.
     func report(error: Error?, completed: Bool, sheetGone: Bool) -> Result? {
         guard !settled else { return nil }
-        if completed { self.error = nil }
+        if completed {
+            self.error = nil
+            self.completed = true
+        }
         if let error { self.error = error }
         guard sheetGone else { return nil }
         settled = true
-        return self.error.map(Result.failed) ?? .resolved
+        return self.error.map(Result.failed) ?? .resolved(completed: self.completed)
     }
 
     // Reports a handler call. UIKit's last call can come while the sheet is still up, so from then

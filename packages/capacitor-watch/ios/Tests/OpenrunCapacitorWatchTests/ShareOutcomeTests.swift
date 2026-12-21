@@ -1,8 +1,20 @@
+import UIKit
 import XCTest
 @testable import OpenrunCapacitorWatch
 
 final class ShareOutcomeTests: XCTestCase {
     private struct Failure: Error {}
+
+    func testTheAnswerHoldsCompletedUnderThatKey() {
+        XCTAssertEqual(ShareOutcome.payload(completed: true), ["completed": true])
+        XCTAssertEqual(ShareOutcome.payload(completed: false), ["completed": false])
+    }
+
+    func testTheSheetExcludesActivitiesThatSaveNoFile() {
+        XCTAssertEqual(
+            Set(exportExcludedActivities),
+            [.copyToPasteboard, .print, .assignToContact, .addToReadingList])
+    }
 
     func testNothingSettlesWhileTheSheetIsOpen() {
         let outcome = ShareOutcome()
@@ -16,6 +28,23 @@ final class ShareOutcomeTests: XCTestCase {
         guard case .resolved? = outcome.report(error: nil, completed: false, sheetGone: true) else {
             return XCTFail("did not resolve")
         }
+    }
+
+    func testResolvesNotCompletedWhenTheRunnerClosedTheSheetWithoutSharing() {
+        let outcome = ShareOutcome()
+        guard case .resolved(let completed)? = outcome.report(error: nil, completed: false, sheetGone: true) else {
+            return XCTFail("did not resolve")
+        }
+        XCTAssertFalse(completed)
+    }
+
+    func testResolvesCompletedWhenAnyHandlerCallCompleted() {
+        let outcome = ShareOutcome()
+        XCTAssertNil(outcome.report(error: nil, completed: true, sheetGone: false))
+        guard case .resolved(let completed)? = outcome.report(error: nil, completed: false, sheetGone: true) else {
+            return XCTFail("did not resolve")
+        }
+        XCTAssertTrue(completed)
     }
 
     func testRejectsWithAnErrorReportedWhileOpenOnceTheSheetIsGone() {

@@ -48,10 +48,13 @@ function subscribe(listener: () => void): () => void {
 // For tests, which share this module
 export const resetExport = (): void => setState(IDLE);
 
-async function runExport(kind: ExportKind, appVersion: string): Promise<ExportNote | undefined> {
-  if (state.busy !== undefined) return undefined;
+type ExportResult = { readonly note: ExportNote | undefined; readonly shared: boolean };
+
+async function runExport(kind: ExportKind, appVersion: string): Promise<ExportResult> {
+  if (state.busy !== undefined) return { note: undefined, shared: false };
   setState({ busy: kind, note: undefined });
   let note: ExportNote | undefined;
+  let shared = false;
   try {
     const now = new Date();
     const today = localToday(now);
@@ -68,7 +71,7 @@ async function runExport(kind: ExportKind, appVersion: string): Promise<ExportNo
             jsonChunks({ ...context, now, appVersion }),
           ]
         : [{ name: `openrun-runs-${today}.csv`, type: 'text/csv' }, csvChunks(context)];
-    await saveFile(file, chunks);
+    shared = await saveFile(file, chunks);
   } catch (e) {
     // Only the message: an error must never carry the export's contents into the log
     console.error('The export failed.', e instanceof Error ? e.message : String(e));
@@ -76,12 +79,12 @@ async function runExport(kind: ExportKind, appVersion: string): Promise<ExportNo
   } finally {
     setState({ busy: undefined, note });
   }
-  return note;
+  return { note, shared };
 }
 
 // The JSON export for a flow that goes on only once it is saved, such as a connect: resolves with
-// its note when the share sheet has closed
-export async function exportEverything(appVersion: string): Promise<ExportNote | undefined> {
+// its note and whether the runner shared the file, when the share sheet has closed
+export async function exportEverything(appVersion: string): Promise<ExportResult> {
   if (state.busy !== undefined) throw new Error('An export is already running');
   return runExport('json', appVersion);
 }

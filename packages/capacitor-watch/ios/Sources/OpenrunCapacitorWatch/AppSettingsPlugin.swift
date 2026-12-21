@@ -65,7 +65,7 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["region": region])
     }
 
-    // Resolves once the share sheet has closed, whether or not the runner saved
+    // Resolves once the share sheet has closed; completed is whether the runner shared or saved
     @objc func shareFile(_ call: CAPPluginCall) {
         guard let path = call.getString("path"),
               let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
@@ -79,6 +79,7 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
                 return call.reject("The screen is already showing something else", "failed")
             }
             let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.excludedActivityTypes = exportExcludedActivities
             sheet.popoverPresentationController?.sourceView = viewController.view
             sheet.popoverPresentationController?.sourceRect = CGRect(
                 x: viewController.view.bounds.midX, y: viewController.view.bounds.midY,
@@ -91,7 +92,7 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 outcome.settle(error: error, completed: completed, sheetGone: sheetGone) { result in
                     switch result {
-                    case .resolved: call.resolve()
+                    case .resolved(let completed): call.resolve(ShareOutcome.payload(completed: completed))
                     case .failed(let error): call.reject(error.localizedDescription, "failed", error)
                     }
                 }

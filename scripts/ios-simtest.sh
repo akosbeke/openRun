@@ -2,8 +2,9 @@
 # Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass | TestClass/testMethod]
 # Each test method runs in its own xcodebuild invocation on a freshly
 # reinstalled App that already holds a plan, except in the tests of setup; then its file checks
-# run. HealthSeeder is built and installed first.
-# Needs Node 24 and a booted iPhone simulator.
+# run. HealthSeeder is built and installed first. ServerConnectUITests gets an openRun server in
+# Docker on a fresh data folder (port SIMTEST_SERVER_PORT, default 18081), stopped on exit.
+# Needs Node 24 and a booted iPhone simulator; Docker too for ServerConnectUITests.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +12,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests)
+classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests ServerConnectUITests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -61,6 +62,13 @@ if [ ${#tests[@]} -eq 0 ]; then
 fi
 [ ${#tests[@]} -gt 0 ] || { echo "No tests found" >&2; exit 1; }
 
+needs_server=false
+case " ${tests[*]} " in *" ServerConnectUITests/"*) needs_server=true ;; esac
+if $needs_server && ! docker info >/dev/null 2>&1; then
+  echo "ServerConnectUITests needs Docker running" >&2
+  exit 1
+fi
+
 cd "$root"
 npm run ios:sync
 xcodebuild build-for-testing -project "$ios/App/App.xcodeproj" -scheme AppUITests \
@@ -90,11 +98,13 @@ starts_without_plan() {
   esac
 }
 
-# Written before each test, so the plan starts on the day the test runs.
+# Written before each test, so the plan starts on the day the test runs. ServerConnectUITests skips
+# a missed run, so its plan started a week earlier.
 write_plan() {
-  local data
+  local data days_back=0
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
-  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/openrun"
+  case "$1" in ServerConnectUITests/*) days_back=7 ;; esac
+  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/openrun" "$days_back"
 }
 
 check_file() {
@@ -128,6 +138,7 @@ check_files() {
       check_file "$data/Library/openrun/openrun.activities.json"
       grep -q '"type":"hike"' "$data/Library/openrun/openrun.activities.json" || { echo "openrun.activities.json should hold the hike" >&2; exit 1; }
       ;;
+    ServerConnectUITests/*) check_server ;;
     SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
@@ -151,13 +162,116 @@ clear_seed() {
   xcrun simctl launch --terminate-running-process "$udid" "$seeder_id" -clear >/dev/null 2>&1 && sleep 5 \
     || echo "Warning: could not clear the seeded Health data" >&2
 }
-trap clear_seed EXIT
+
+server_port="${SIMTEST_SERVER_PORT:-18081}"
+# The app accepts http only for localhost, which the simulator shares with this Mac
+server_url="http://localhost:$server_port"
+server_tmp=""
+runner_name="Runner"
+runner_password="simulator test password"
+server_compose() {
+  PORT="$server_port" PUBLIC_URL="$server_url" TRUST_PROXY=false docker compose -p openrun-simtest \
+    -f "$root/packages/server/docker-compose.yml" -f "$server_tmp/compose.override.yml" "$@"
+}
+
+json_field() {
+  python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
+}
+
+# Its own Compose project and data folder, as in packages/server/scripts/smoke.sh. The runner
+# account is created through the setup link, and its sign-in goes to the test through
+# TEST_RUNNER_ variables, which xcodebuild hands to the test runner without the prefix.
+start_server() {
+  server_tmp="$(mktemp -d)"
+  mkdir "$server_tmp/data"
+  chmod 777 "$server_tmp/data"
+  # Published on this Mac's loopback only, not on the network
+  printf 'services:\n  server:\n    ports: !override\n      - "127.0.0.1:%s:%s"\n    volumes:\n      - %s/data:/data\n' \
+    "$server_port" "$server_port" "$server_tmp" >"$server_tmp/compose.override.yml"
+  echo "Starting the openRun server on $server_url"
+  server_compose up -d --build
+  local ok=false setup_url="" code status
+  for _ in $(seq 1 30); do
+    curl -sf "$server_url/health" >/dev/null && { ok=true; break; }
+    sleep 1
+  done
+  $ok || { echo "The openRun server did not answer on $server_url/health" >&2; exit 1; }
+  for _ in $(seq 1 10); do
+    setup_url="$(server_compose logs server | grep -o "$server_url/setup?code=[A-Za-z0-9_-]*" | tail -1 || true)"
+    [ -n "$setup_url" ] && break
+    sleep 1
+  done
+  [ -n "$setup_url" ] || { echo "No setup link in the openRun server's log" >&2; exit 1; }
+  code="${setup_url##*code=}"
+  local jar="$server_tmp/cookies"
+  status="$(curl -s -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" "$setup_url")"
+  [ "$status" = 200 ] || { echo "The server's setup page answered $status" >&2; exit 1; }
+  status="$(curl -s -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" -H "Origin: $server_url" \
+    --data-urlencode "code=$code" --data-urlencode "name=$runner_name" \
+    --data-urlencode "password=$runner_password" "$server_url/setup")"
+  [ "$status" = 303 ] || { echo "Creating the runner on the server answered $status" >&2; exit 1; }
+  export TEST_RUNNER_OPENRUN_TEST_SERVER="$server_url"
+  export TEST_RUNNER_OPENRUN_TEST_RUNNER="$runner_name"
+  export TEST_RUNNER_OPENRUN_TEST_PASSWORD="$runner_password"
+}
+
+stop_server() {
+  [ -n "$server_tmp" ] || return 0
+  local problem
+  problem="$(server_compose down --volumes 2>&1 >/dev/null)" || echo "Warning: could not stop the openRun server (Compose project openrun-simtest): $problem" >&2
+  rm -rf "$server_tmp" || echo "Warning: could not remove $server_tmp" >&2
+}
+
+# The server's log holds the skip the test made. Read with a key of its own, through the sign-in
+# session start_server kept; the key goes to curl from a private file.
+check_server() {
+  local jar="$server_tmp/cookies" auth="$server_tmp/auth" access_token verifier challenge query token location auth_code answer generation
+  verifier="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+  # The verifier and the code go to curl from private files, not its command line
+  (umask 077 && printf '%s' "$verifier" >"$server_tmp/verifier")
+  challenge="$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\n')"
+  query="client_id=openrun-app&redirect_uri=openrun%3A%2F%2Fconnected&state=check&code_challenge=$challenge&code_challenge_method=S256&device_name=Simtest"
+  token="$(curl -s -c "$jar" -b "$jar" "$server_url/authorize?$query" | sed -n 's/.*name="token" value="\([^"]*\)".*/\1/p' | head -1)"
+  [ -n "$token" ] || { echo "The server's authorize page has no form token" >&2; exit 1; }
+  location="$(curl -s -o /dev/null -D - -c "$jar" -b "$jar" -H "Origin: $server_url" \
+    --data-urlencode "token=$token" --data-urlencode "client_id=openrun-app" \
+    --data-urlencode "redirect_uri=openrun://connected" --data-urlencode "state=check" \
+    --data-urlencode "code_challenge=$challenge" --data-urlencode "code_challenge_method=S256" \
+    --data-urlencode "device_name=Simtest" "$server_url/authorize" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
+  auth_code="$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")"
+  [ -n "$auth_code" ] || { echo "The server gave no authorisation code" >&2; exit 1; }
+  (umask 077 && printf '%s' "$auth_code" >"$server_tmp/code")
+  answer="$(curl -sf --data-urlencode "grant_type=authorization_code" \
+    --data-urlencode "code@$server_tmp/code" --data-urlencode "code_verifier@$server_tmp/verifier" \
+    --data-urlencode "client_id=openrun-app" --data-urlencode "redirect_uri=openrun://connected" \
+    "$server_url/api/token")" || { echo "The server refused the token exchange" >&2; exit 1; }
+  access_token="$(json_field access_token <<<"$answer" 2>/dev/null)" || access_token=""
+  [ -n "$access_token" ] && [ "$access_token" != None ] || { echo "The server's token answer has no access_token" >&2; exit 1; }
+  (umask 077 && printf 'Authorization: Bearer %s\n' "$access_token" >"$auth")
+  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/status" | json_field generation)" \
+    || { echo "The server has no training for the runner" >&2; exit 1; }
+  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/operations?generation=$generation&after=0" |
+    python3 -c '
+import json, sys
+log = json.load(sys.stdin)["operations"]
+skips = [e for e in log if e["operation"].get("op") == "logSession" and e["operation"]["args"]["entry"].get("status") == "skipped"]
+sys.exit(0 if len(skips) == 1 else "The server should hold one skipped log, found %d in %d operations" % (len(skips), len(log)))
+'
+}
+
+# Each step warns instead of failing, so the exit status stays the test's
+cleanup() {
+  clear_seed
+  stop_server
+}
+trap cleanup EXIT
+if $needs_server; then start_server; fi
 
 for test in "${tests[@]}"; do
   name="${test/\//-}"
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app_path"
-  if ! starts_without_plan "$test"; then write_plan; fi
+  if ! starts_without_plan "$test"; then write_plan "$test"; fi
   bundle="$ios/build/simtest/$stamp-$name.xcresult"
   status=0
   xcodebuild test-without-building -project "$ios/App/App.xcodeproj" -scheme AppUITests \

@@ -28,6 +28,7 @@
 		5F0A1D00000000000000A5F2 /* ExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F1 /* ExportTests.swift */; };
 		5F0A1D00000000000000A5F4 /* RestoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F3 /* RestoreTests.swift */; };
 		5F0A1D00000000000000A5F6 /* DeleteDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */; };
+		5F0A1D00000000000000A5F8 /* ServerConnectUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */; };
 		5F0A1D00000000000000A7F2 /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000A7F1 /* ActivityTests.swift */; };
 		5F0A1D00000000000000B010 /* HealthSeederApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000B004 /* HealthSeederApp.swift */; };
 		5F0A1D00000000000000B011 /* Scenarios.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0A1D00000000000000B005 /* Scenarios.swift */; };
@@ -68,6 +69,7 @@
 		5F0A1D00000000000000A5F1 /* ExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F3 /* RestoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteDataTests.swift; sourceTree = "<group>"; };
+		5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectUITests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A7F1 /* ActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000A1F1 /* RunScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunScreenTests.swift; sourceTree = "<group>"; };
 		5F0A1D00000000000000B002 /* HealthSeeder.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HealthSeeder.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -156,6 +158,7 @@
 				5F0A1D00000000000000A5F1 /* ExportTests.swift */,
 				5F0A1D00000000000000A5F3 /* RestoreTests.swift */,
 				5F0A1D00000000000000A5F5 /* DeleteDataTests.swift */,
+				5F0A1D00000000000000A5F7 /* ServerConnectUITests.swift */,
 				5F0A1D00000000000000A7F1 /* ActivityTests.swift */,
 			);
 			path = AppUITests;
@@ -331,6 +334,7 @@
 				5F0A1D00000000000000A5F2 /* ExportTests.swift in Sources */,
 				5F0A1D00000000000000A5F4 /* RestoreTests.swift in Sources */,
 				5F0A1D00000000000000A5F6 /* DeleteDataTests.swift in Sources */,
+				5F0A1D00000000000000A5F8 /* ServerConnectUITests.swift in Sources */,
 				5F0A1D00000000000000A7F2 /* ActivityTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -69,22 +69,23 @@ export const flowOf = (deps: ConnectDeps): ConnectFlow => ({
   resumeChoice: (connection) => resumeChoice(connection, deps),
 });
 
-// onGaps: the export of the server's training misses a track. The phone's export notes its own gaps
-// under Your data, as every export does. Both resolve true until the share sheet reports a cancel
+// Resolves false when the runner closes the share sheet without sharing. The export notes its own
+// gaps under Your data, as every export does
+export async function exportPhoneTraining(appVersion: string): Promise<boolean> {
+  const { note, shared } = await exportEverything(appVersion);
+  if (note === 'failed') {
+    throw new ExportFailedError("The export of the phone's training failed");
+  }
+  return shared;
+}
+
+// onGaps: the export of the server's training misses a track
 export const appConnectFlow =
   (store: Pick<TrainingStore, 'doc'>, appVersion: string) =>
   (onGaps: () => void): ConnectFlow =>
     flowOf(
       createConnectDeps(store, {
-        async exportPhone() {
-          if ((await exportEverything(appVersion)) === 'failed') {
-            throw new ExportFailedError("The export of the phone's training failed");
-          }
-          return true;
-        },
-        async exportServer(doc, tracks) {
-          await exportServerTraining(doc, tracks, new Date(), onGaps);
-          return true;
-        },
+        exportPhone: () => exportPhoneTraining(appVersion),
+        exportServer: (doc, tracks) => exportServerTraining(doc, tracks, new Date(), onGaps),
       }),
     );

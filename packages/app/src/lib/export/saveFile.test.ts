@@ -44,7 +44,7 @@ beforeEach(() => {
   fs.appendFile.mockResolvedValue(undefined);
   fs.getUri.mockResolvedValue({ uri: 'file:///caches/openrun-export/openrun.json' });
   fs.rmdir.mockResolvedValue(undefined);
-  settings.shareFile.mockResolvedValue(undefined);
+  settings.shareFile.mockResolvedValue({ completed: true });
 });
 
 afterEach(() => {
@@ -116,6 +116,22 @@ describe('saving an export', () => {
     expect(settings.shareFile).toHaveBeenCalledTimes(1);
   });
 
+  it('resolves true when the runner completed the share', async () => {
+    await expect(saveFile(FILE, chunks('x'))).resolves.toBe(true);
+  });
+
+  it('resolves false when the runner closed the share sheet without sharing', async () => {
+    settings.shareFile.mockResolvedValue({ completed: false });
+    await expect(saveFile(FILE, chunks('x'))).resolves.toBe(false);
+    expect(fs.rmdir).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([{}, { completed: 'yes' }])('rejects when the share sheet answers %j', async (answer) => {
+    settings.shareFile.mockResolvedValue(answer);
+    await expect(saveFile(FILE, chunks('x'))).rejects.toThrow('no answer');
+    expect(fs.rmdir).toHaveBeenCalledTimes(2);
+  });
+
   it('removes the file when sharing fails, and rejects with the same error', async () => {
     const failure = new Error('no view controller');
     settings.shareFile.mockRejectedValue(failure);
@@ -137,7 +153,7 @@ describe('saving an export', () => {
   it('only warns when the folder cannot be removed afterwards', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fs.rmdir.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('busy'));
-    await expect(saveFile(FILE, chunks('x'))).resolves.toBeUndefined();
+    await expect(saveFile(FILE, chunks('x'))).resolves.toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
@@ -150,7 +166,7 @@ describe('saving an export', () => {
       .mockImplementation(() => undefined);
     vi.useFakeTimers();
     try {
-      await saveFile(FILE, chunks('{"a":', '1}'));
+      await expect(saveFile(FILE, chunks('{"a":', '1}'))).resolves.toBe(true);
       const anchor = click.mock.contexts[0] as HTMLAnchorElement;
       expect(anchor.download).toBe('openrun.json');
       expect(anchor.href).toBe('blob:export');

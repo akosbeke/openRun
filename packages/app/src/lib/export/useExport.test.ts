@@ -15,6 +15,7 @@ vi.mock('./saveFile', () => ({ saveFile: vi.fn() }));
 const save = vi.mocked(saveFile);
 const drain = async (_file: ExportFile, chunks: AsyncIterable<string>) => {
   for await (const chunk of chunks) void chunk;
+  return true;
 };
 
 beforeEach(() => {
@@ -52,6 +53,7 @@ describe('useExport', () => {
     save.mockImplementation(async (file, chunks) => {
       await drain(file, chunks);
       await sheet.closed;
+      return true;
     });
     const { result } = renderHook(() => useExport('1.0.0'));
     let first: Promise<void> = Promise.resolve();
@@ -75,6 +77,7 @@ describe('useExport', () => {
     save.mockImplementation(async (file, chunks) => {
       await drain(file, chunks);
       await sheet.closed;
+      return true;
     });
     const left = renderHook(() => useExport('1.0.0'));
     let first: Promise<void> = Promise.resolve();
@@ -163,16 +166,27 @@ describe('useExport', () => {
 
   it('exporting everything for a flow resolves with its note', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(await act(() => exportEverything('1.0.0'))).toBeUndefined();
+    expect(await act(() => exportEverything('1.0.0'))).toEqual({ note: undefined, shared: true });
     localStorage.setItem(PLAN_KEY, '{broken');
-    expect(await act(() => exportEverything('1.0.0'))).toBe('gaps');
+    expect(await act(() => exportEverything('1.0.0'))).toEqual({ note: 'gaps', shared: true });
     save.mockRejectedValueOnce(new Error('disk full'));
-    expect(await act(() => exportEverything('1.0.0'))).toBe('failed');
+    expect(await act(() => exportEverything('1.0.0'))).toEqual({ note: 'failed', shared: false });
+  });
+
+  it('exporting everything for a flow reports a share sheet closed without sharing', async () => {
+    save.mockImplementationOnce(async (file, chunks) => {
+      await drain(file, chunks);
+      return false;
+    });
+    expect(await act(() => exportEverything('1.0.0'))).toEqual({
+      note: undefined,
+      shared: false,
+    });
   });
 
   it('exporting everything for a flow refuses while another export runs', async () => {
     const { closed, open } = gate();
-    save.mockImplementationOnce(() => closed);
+    save.mockImplementationOnce(() => closed.then(() => true));
     const { result } = renderHook(() => useExport('1.0.0'));
     let first: Promise<void> | undefined;
     act(() => {
