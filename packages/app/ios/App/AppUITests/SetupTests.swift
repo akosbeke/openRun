@@ -34,6 +34,31 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Pulling the sheet down did not close it")
     }
 
+    // A synthetic drag can't complete an edge swipe, so this reads the switches instead; the swipe
+    // itself is checked on the phone
+    func testTheSwipeBackIsOnOnlyWhereBackGoesBack() {
+        let app = XCUIApplication()
+        app.launchArguments = OpenRunApp.arguments() + ["-showSwipeBack", "YES"]
+        app.launch()
+        let swipe = app.otherElements["swipeBack"]
+        XCTAssertTrue(swipe.waitForExistence(timeout: 20), "The app shows no swipe state")
+        // The Apple Watch sheet is up over Today
+        expectSwipe(swipe, "back off, forward off")
+        closeWatchSheet(app)
+        expectSwipe(swipe, "back off, forward off")
+
+        app.webViews.links["Settings"].tap()
+        expectSwipe(swipe, "back on, forward off")
+        app.webViews.links["Back to Today"].tap()
+        expectSwipe(swipe, "back off, forward off")
+    }
+
+    private func expectSwipe(_ swipe: XCUIElement, _ state: String, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = expectation(for: NSPredicate(format: "value == %@", state), evaluatedWith: swipe)
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed,
+                       "The swipe is \(swipe.value ?? "unknown"), not \(state)", file: file, line: line)
+    }
+
     // The sheet slides in, so its place counts only once it stays the same
     // Rests before it lifts, so it is never a flick
     private func pull(_ element: XCUIElement, by dy: CGFloat) {

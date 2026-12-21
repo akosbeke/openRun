@@ -24,8 +24,9 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
 
     // Capacitor replaces the content controller of webViewConfiguration(for:), so this is the first place for a handler
     override func capacitorDidLoad() {
-        guard let content = webView?.configuration.userContentController
-        else { fatalError("Capacitor loaded without a web view") }
+        guard let webView else { fatalError("Capacitor loaded without a web view") }
+        let content = webView.configuration.userContentController
+        content.add(SwipeBack(on: webView), contentWorld: .page, name: "swipeBack")
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipWelcome") {
             content.addUserScript(WKUserScript(
@@ -143,4 +144,59 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
         replies.forEach { $0(nil, nil) }
         replies = []
     }
+}
+
+// The swipe from the left edge goes back, but only where the page says its Back goes back in the
+// history. The app has no Forward, so the swipe from the right edge stays off.
+// The content controller keeps its handler, so this must not keep the web view
+final class SwipeBack: NSObject, WKScriptMessageHandler {
+    private let backs: [UIScreenEdgePanGestureRecognizer]
+    private let forwards: [UIScreenEdgePanGestureRecognizer]
+    #if DEBUG
+    // The UI tests can't complete an edge swipe, so they read the switches here
+    private var shown: UIView?
+    #endif
+
+    init(on webView: WKWebView) {
+        webView.allowsBackForwardNavigationGestures = true
+        // Each edge also has a swipe from anywhere on the page, which iOS adds turned off; it stays off
+        let edgePans = webView.gestureRecognizers?
+            .compactMap { $0 as? UIScreenEdgePanGestureRecognizer }.filter(\.isEnabled) ?? []
+        backs = edgePans.filter { $0.edges == .left }
+        forwards = edgePans.filter { $0.edges == .right }
+        if backs.count != 1 || forwards.count != 1 {
+            assertionFailure("Expected one edge swipe per side, found \(backs.count) left and \(forwards.count) right")
+        }
+        // Off until the page has said where it is
+        for recognizer in backs + forwards { recognizer.isEnabled = false }
+        super.init()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "showSwipeBack") {
+            let shown = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+            shown.isAccessibilityElement = true
+            shown.accessibilityIdentifier = "swipeBack"
+            webView.addSubview(shown)
+            self.shown = shown
+            show()
+        }
+        #endif
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let allowed = message.body as? Bool else {
+            assertionFailure("swipeBack expects a Bool, got \(message.body)")
+            return
+        }
+        for recognizer in backs { recognizer.isEnabled = allowed }
+        #if DEBUG
+        show()
+        #endif
+    }
+
+    #if DEBUG
+    private func show() {
+        let state = { (recognizers: [UIGestureRecognizer]) in recognizers.allSatisfy(\.isEnabled) ? "on" : "off" }
+        shown?.accessibilityValue = "back \(state(backs)), forward \(state(forwards))"
+    }
+    #endif
 }
