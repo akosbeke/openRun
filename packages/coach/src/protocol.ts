@@ -9,9 +9,9 @@ export const COACH_TOOLS = [...PLAN_TOOLS, ...READ_TOOLS, ...CHANGE_TOOLS];
 
 const SERVER_VERSION = '0.1.0';
 const TEST_SERVER_NAME = 'openrun-coach-test';
-const LEGACY_VERSION = '2025-11-25';
+export const LEGACY_VERSION = '2025-11-25';
 export const SUPPORTED_VERSIONS: readonly string[] = ['2026-07-28', LEGACY_VERSION];
-const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
+export const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
 const INFO_KEY = 'io.modelcontextprotocol/serverInfo';
 const TTL_MS = 3_600_000;
 

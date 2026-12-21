@@ -86,10 +86,8 @@ describe('PreviewBook', () => {
       summary: 's',
       operation: op,
       label: 'Move',
-      proposal: move,
       categories: ['plan'],
       base,
-      doc: moved,
       createdAt: at,
     });
   const book = () => {
@@ -118,6 +116,15 @@ describe('PreviewBook', () => {
     const second = book();
     expect(message(() => second.b.take(second.p.id, changed, createdAt))).toBe(
       'was made on a plan that has changed since; preview the change again',
+    );
+  });
+
+  it('taking a preview drops expired ones', () => {
+    const { b, p: old } = book();
+    const kept = preview(b, minutesLater(1));
+    expect(b.take(kept.id, base, minutesLater(31))).toBe(kept);
+    expect(message(() => b.take(old.id, base, minutesLater(31)))).toBe(
+      'is unknown; preview the change again',
     );
   });
 

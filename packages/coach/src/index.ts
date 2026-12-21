@@ -12,5 +12,12 @@ export { CHANGE_TOOLS } from './changetools.js';
 export { COACH_INSTRUCTIONS } from './instructions.js';
 export { callTool, listTools } from './tool.js';
 export type { CoachContext, Tool, ToolAnnotations, ToolResult } from './tool.js';
-export { COACH_TOOLS, SUPPORTED_VERSIONS, handleMessage, serveLine } from './protocol.js';
+export {
+  COACH_TOOLS,
+  LEGACY_VERSION,
+  SUPPORTED_VERSIONS,
+  VERSION_KEY,
+  handleMessage,
+  serveLine,
+} from './protocol.js';
 export type { ProtocolOptions } from './protocol.js';

@@ -125,10 +125,8 @@ function previewChange(
     summary,
     operation,
     label: name,
-    proposal,
     categories,
     base,
-    doc: after,
     createdAt: ctx.now,
   });
   return {
@@ -364,7 +362,16 @@ function acceptSuggestion(
 }
 
 function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
-  const preview = ctx.previews.take(args.preview_id as string, ctx.data.doc.chain, ctx.now);
+  const id = args.preview_id as string;
+  // A retried apply whose first answer was lost
+  const saved = ctx.previews.has(id) ? undefined : ctx.alreadyApplied?.(id);
+  if (saved) {
+    const { label } = saved;
+    return label === undefined
+      ? { text: 'Already applied.' }
+      : { text: `Already applied: ${label}.`, data: { label } };
+  }
+  const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
   const { label, operation } = preview;

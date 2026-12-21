@@ -12,6 +12,8 @@ export type CoachContext = {
   now: Date;
   previews: PreviewBook;
   apply: (p: Preview) => string;
+  // For a preview id the book no longer holds: the change the host saved under it, if any
+  alreadyApplied?: (previewId: string) => { label?: string } | undefined;
   onError?: (e: unknown) => void;
 };
 
