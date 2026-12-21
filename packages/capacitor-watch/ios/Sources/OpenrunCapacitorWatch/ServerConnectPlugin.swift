@@ -15,32 +15,44 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let keys = KeyStore()
     private var session: ASWebAuthenticationSession?
-    private let anchor = KeyWindowAnchor()
+    private var anchor: KeyWindowAnchor?
 
     // Opens the server's sign-in page in the system sheet and resolves with the URL the server
-    // redirects to. Messages never carry a URL: its query holds the sign-in code
+    // redirects to. Error messages never include the URL: its query holds the sign-in code
     @objc func signIn(_ call: CAPPluginCall) {
         guard let address = call.getString("url").flatMap(URL.init(string:)),
               ["http", "https"].contains(address.scheme?.lowercased()),
+              address.host?.isEmpty == false,
               let scheme = call.getString("callbackScheme"), !scheme.isEmpty
         else { return call.reject("url must be an http(s) address and callbackScheme a scheme", "invalidUrl") }
         DispatchQueue.main.async {
             guard self.session == nil else {
                 return call.reject("A sign-in is already open", "failed")
             }
-            let session = ASWebAuthenticationSession(url: address, callback: .customScheme(scheme)) { url, error in
-                self.session = nil
-                if let url { return call.resolve(["url": url.absoluteString]) }
-                if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                    return call.reject("The sign-in sheet was closed", "cancelled")
-                }
-                call.reject("The sign-in did not finish", "failed")
+            guard let window = keyWindow() else {
+                return call.reject("There is no screen to sign in from", "failed")
             }
-            session.presentationContextProvider = self.anchor
+            let session = ASWebAuthenticationSession(url: address, callback: .customScheme(scheme)) { url, error in
+                // Read and written on the main thread only
+                DispatchQueue.main.async {
+                    self.session = nil
+                    self.anchor = nil
+                    if let url { return call.resolve(["url": url.absoluteString]) }
+                    if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
+                        return call.reject("The sign-in sheet was closed", "cancelled")
+                    }
+                    let cause = (error as NSError?).map { " (\($0.domain) \($0.code))" } ?? ""
+                    call.reject("The sign-in did not finish" + cause, "failed")
+                }
+            }
+            let anchor = KeyWindowAnchor(window)
+            self.anchor = anchor
+            session.presentationContextProvider = anchor
             session.prefersEphemeralWebBrowserSession = false
             self.session = session
             if !session.start() {
                 self.session = nil
+                self.anchor = nil
                 call.reject("The sign-in sheet could not open", "failed")
             }
         }
@@ -81,9 +93,17 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+private func keyWindow() -> UIWindow? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    return scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+}
+
 private final class KeyWindowAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+    private let window: UIWindow
+
+    init(_ window: UIWindow) {
+        self.window = window
     }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
 }

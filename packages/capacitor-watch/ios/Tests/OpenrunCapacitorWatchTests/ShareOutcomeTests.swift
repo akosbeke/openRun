@@ -1,8 +1,20 @@
+import UIKit
 import XCTest
 @testable import OpenrunCapacitorWatch
 
 final class ShareOutcomeTests: XCTestCase {
     private struct Failure: Error {}
+
+    func testTheAnswerHoldsCompletedUnderThatKey() {
+        XCTAssertEqual(ShareOutcome.payload(completed: true), ["completed": true])
+        XCTAssertEqual(ShareOutcome.payload(completed: false), ["completed": false])
+    }
+
+    func testTheSheetExcludesActivitiesThatSaveNoFile() {
+        XCTAssertEqual(
+            Set(exportExcludedActivities),
+            [.copyToPasteboard, .print, .assignToContact, .addToReadingList])
+    }
 
     func testNothingSettlesWhileTheSheetIsOpen() {
         let outcome = ShareOutcome()

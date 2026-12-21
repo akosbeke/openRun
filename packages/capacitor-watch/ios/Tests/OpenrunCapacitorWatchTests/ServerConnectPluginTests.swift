@@ -15,9 +15,11 @@ final class ServerConnectPluginTests: XCTestCase {
         return code
     }
 
-    func testSignInRejectsAnAddressThatIsNotHttp() throws {
-        let code = try rejectCode("signIn", ["url": "file:///etc/hosts", "callbackScheme": "openrun"]) { $0.signIn($1) }
-        XCTAssertEqual(code, "invalidUrl")
+    func testSignInRejectsAnAddressItCannotUse() throws {
+        for url in ["file:///etc/hosts", "ftp://example.com/connect", "javascript:alert(1)", "https:///connect"] {
+            let code = try rejectCode("signIn", ["url": url, "callbackScheme": "openrun"]) { $0.signIn($1) }
+            XCTAssertEqual(code, "invalidUrl", url)
+        }
     }
 
     func testSignInRejectsAMissingScheme() throws {
@@ -25,8 +27,27 @@ final class ServerConnectPluginTests: XCTestCase {
         XCTAssertEqual(code, "invalidUrl")
     }
 
-    func testSetKeyRejectsAnEmptyKey() throws {
-        let code = try rejectCode("setKey", ["key": ""]) { $0.setKey($1) }
-        XCTAssertEqual(code, "invalidKey")
+    func testSignInAcceptsAnUppercaseScheme() throws {
+        // Past the address checks it fails for lack of a screen, with a message free of the URL
+        let rejected = expectation(description: "rejected")
+        let plugin = ServerConnectPlugin()
+        let call = try XCTUnwrap(CAPPluginCall(
+            callbackId: "signIn", methodName: "signIn",
+            options: ["url": "HTTPS://example.com/connect?code=secret", "callbackScheme": "openrun"],
+            success: { _, _ in XCTFail("signIn resolved") },
+            error: {
+                XCTAssertEqual($0?.code, "failed")
+                XCTAssertFalse($0?.message.contains("secret") ?? true)
+                rejected.fulfill()
+            }))
+        plugin.signIn(call)
+        wait(for: [rejected], timeout: 5)
+    }
+
+    func testSetKeyRejectsAMissingOrEmptyKey() throws {
+        for options in [[:], ["key": ""]] as [[String: Any]] {
+            let code = try rejectCode("setKey", options) { $0.setKey($1) }
+            XCTAssertEqual(code, "invalidKey")
+        }
     }
 }
