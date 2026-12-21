@@ -389,7 +389,8 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
   behind it, in setup after a jump back from the preview, and while a sheet is open. A swipe from
   the right edge (forward) or from the middle of the page does nothing. Android and browsers keep
   their own Back.
-- Finishing or closing setup leaves no setup steps in the history.
+- Finishing or closing setup leaves no setup steps in the history. When setup was the first page,
+  the page it goes to takes the place of its first step.
 
 **The focus** of VoiceOver and the keyboard moves along, without a scroll:
 

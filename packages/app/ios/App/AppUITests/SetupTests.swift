@@ -42,12 +42,24 @@ final class SetupTests: XCTestCase {
         app.launch()
         let swipe = app.otherElements["swipeBack"]
         XCTAssertTrue(swipe.waitForExistence(timeout: 20), "The app shows no swipe state")
-        // The Apple Watch sheet is up over Today
+        // The Apple Watch sheet is up over Today. With no edge swipe found the state reads on, which fails here
         expectSwipe(swipe, "back off, forward off")
         closeWatchSheet(app)
         expectSwipe(swipe, "back off, forward off")
 
         app.webViews.links["Settings"].tap()
+        expectSwipe(swipe, "back on, forward off")
+        openSubpage(app, "Your data")
+        expectSwipe(swipe, "back on, forward off")
+        tap(app, "Delete my data")
+        let cancel = app.webViews.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "The delete sheet did not open")
+        expectSwipe(swipe, "back off, forward off")
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "The delete sheet did not close")
+        expectSwipe(swipe, "back on, forward off")
+
+        app.webViews.links["Back to Settings"].tap()
         expectSwipe(swipe, "back on, forward off")
         app.webViews.links["Back to Today"].tap()
         expectSwipe(swipe, "back off, forward off")

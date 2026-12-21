@@ -1822,6 +1822,8 @@ describe('App', () => {
       startDate: start,
     });
     cleanup();
+    // As between tests (setup.ts): happy-dom would copy this entry's state to the next one
+    history.replaceState(null, '');
 
     // A draft finished with another start date still starts after the recovery
     const draft: SetupDraft = {

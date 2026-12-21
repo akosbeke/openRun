@@ -127,8 +127,10 @@ let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
 // True from goBack until the app has gone back
 let goingBack = false;
-// True from leaveSetup until the browser has gone back past the steps
-let unwinding = false;
+// From leaveSetup until the browser has gone back past the steps: the entry it goes back to, and
+// the timer that gives up on it
+let unwinding: { to: number; timer: number } | undefined;
+const UNWIND_LIMIT_MS = 1000;
 const scrolls = new Map<number, number>();
 // Names a page keeps for the way back, by entry
 const kept = new Map<number, ReadonlySet<string>>();
@@ -214,8 +216,14 @@ function arrive({ bySystem = false, byTabBar = false, leavesSetup = false } = {}
 // Fires for links, Back and Forward; one change can fire both popstate and hashchange
 function onBrowserChange() {
   if (unwinding) {
-    settleLeftSetup();
-    return;
+    const { to } = unwinding;
+    stopUnwinding();
+    const landed = readEntry();
+    if (landed?.index === to) {
+      settleLeftSetup(landed);
+      return;
+    }
+    console.error(`Setup was left to entry ${landed?.index ?? 'without a state'}, not ${to}`);
   }
   const entry = readEntry();
   if (window.location.hash === here.hash) {
@@ -232,10 +240,7 @@ function onBrowserChange() {
 
 // The browser has gone back past setup's steps, to the entry behind them or to the first step when
 // nothing was behind. The page shown on leaving goes back there as if opened from that entry
-function settleLeftSetup() {
-  unwinding = false;
-  const landed = readEntry();
-  if (landed === undefined) throw new Error('Setup was left to an entry the app did not write');
+function settleLeftSetup(landed: Entry) {
   const at = parseHash(window.location.hash).route;
   const shown = parseHash(here.hash).route;
   let entry: Entry = {
@@ -267,30 +272,43 @@ function settleLeftSetup() {
   tellSwipe();
 }
 
+function stopUnwinding() {
+  window.clearTimeout(unwinding?.timer);
+  unwinding = undefined;
+}
+
 // Goes to hash. From setup, the page behind hash is the one that was behind setup's first step: the
-// page shows at once, and the browser drops the steps a moment later
+// page shows at once, and the browser drops the steps a moment later. With setup's first step as
+// the first entry, the page takes that step's place, and nothing goes back when that step is on
+// screen
 export function leaveSetup(hash: string) {
   if (parseHash(here.hash).route.name !== 'setup') {
     goToHash(hash);
     return;
   }
   const start = here.setupStart ?? here.index;
-  const behind = Math.max(start - 1, 0);
+  // Never further back than the history goes
+  const behind = Math.max(start - 1, 0, here.index - (window.history.length - 1));
   window.history.replaceState(ownEntry(), '', hash);
   arrive({ leavesSetup: true });
-  if (here.index === behind) return;
-  unwinding = true;
+  if (here.index <= behind) return;
+  const timer = window.setTimeout(() => {
+    stopUnwinding();
+    console.error('The browser did not go back past the setup steps');
+  }, UNWIND_LIMIT_MS);
+  unwinding = { to: behind, timer };
   window.history.go(behind - here.index);
 }
 
+// While setup's steps are dropped, a change would land on the wrong entry
 export function pushHash(hash: string) {
-  if (hash === window.location.hash) return;
+  if (unwinding || hash === window.location.hash) return;
   window.history.pushState(nextEntry(), '', hash);
   arrive();
 }
 
 export function replaceHash(hash: string, { byTabBar = false } = {}) {
-  if (hash === window.location.hash) return;
+  if (unwinding || hash === window.location.hash) return;
   window.history.replaceState(ownEntry(), '', hash);
   arrive({ byTabBar });
 }
@@ -318,7 +336,7 @@ function backIsHistory(parent: string, { only = false }: BackOptions = {}): bool
 // whatever opened this page. The browser goes back later, and the old page stays a moment longer, so
 // a double click would go back twice
 export function goBack(parent: string, options: BackOptions = {}) {
-  if (goingBack || isChangingPage()) return;
+  if (goingBack || unwinding || isChangingPage()) return;
   const replaces = !backIsHistory(parent, options);
   if (replaces && parent === window.location.hash) return;
   goingBack = true;
@@ -351,6 +369,7 @@ export function openPlace(): Place {
   const entry = inSetup(readEntry() ?? { index: 0 }, parseHash(window.location.hash).route);
   stamp(entry);
   goingBack = false;
+  stopUnwinding();
   kept.clear();
   here = { ...entry, hash: window.location.hash, nav: 'replace', animated: false };
   return here;

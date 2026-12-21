@@ -1,4 +1,4 @@
-// The sheets on screen, which the swipe back waits for
+// The sheets on screen; the swipe back is off while one is open
 let open = 0;
 let onChange: (() => void) | undefined;
 

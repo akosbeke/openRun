@@ -1,6 +1,7 @@
 import SwiftUI
 import Capacitor
 import WebKit
+import os
 
 // SwiftUI's preferredColorScheme would also take the status bar's style away from Capacitor
 struct CapacitorView: UIViewControllerRepresentable {
@@ -150,6 +151,7 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
 // history. The app has no Forward, so the swipe from the right edge stays off.
 // The content controller keeps its handler, so this must not keep the web view
 final class SwipeBack: NSObject, WKScriptMessageHandler {
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "openRun", category: "SwipeBack")
     private let backs: [UIScreenEdgePanGestureRecognizer]
     private let forwards: [UIScreenEdgePanGestureRecognizer]
     #if DEBUG
@@ -159,14 +161,25 @@ final class SwipeBack: NSObject, WKScriptMessageHandler {
 
     init(on webView: WKWebView) {
         webView.allowsBackForwardNavigationGestures = true
-        // Each edge also has a swipe from anywhere on the page, which iOS adds turned off; it stays off
+        // Today iOS also adds a swipe from anywhere on the page for each edge, turned off (seen, not
+        // documented); it stays off
         let edgePans = webView.gestureRecognizers?
             .compactMap { $0 as? UIScreenEdgePanGestureRecognizer }.filter(\.isEnabled) ?? []
-        backs = edgePans.filter { $0.edges == .left }
-        forwards = edgePans.filter { $0.edges == .right }
-        if backs.count != 1 || forwards.count != 1 {
-            assertionFailure("Expected one edge swipe per side, found \(backs.count) left and \(forwards.count) right")
+        let backs = edgePans.filter { $0.edges == .left }
+        let forwards = edgePans.filter { $0.edges == .right }
+        guard backs.count == 1, forwards.count == 1 else {
+            let found = "found \(backs.count) left and \(forwards.count) right"
+            Self.log.fault("Expected one edge swipe per side, \(found, privacy: .public); the swipe stays off")
+            assertionFailure("Expected one edge swipe per side, \(found)")
+            // Without the switches the page can't turn, no swipe at all
+            webView.allowsBackForwardNavigationGestures = false
+            self.backs = []
+            self.forwards = []
+            super.init()
+            return
         }
+        self.backs = backs
+        self.forwards = forwards
         // Off until the page has said where it is
         for recognizer in backs + forwards { recognizer.isEnabled = false }
         super.init()
@@ -184,6 +197,7 @@ final class SwipeBack: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let allowed = message.body as? Bool else {
+            Self.log.fault("swipeBack expects a Bool, got \(String(describing: message.body), privacy: .public)")
             assertionFailure("swipeBack expects a Bool, got \(message.body)")
             return
         }
