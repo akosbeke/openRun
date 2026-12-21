@@ -2,7 +2,7 @@ import { DEFAULT_GRANTS, type Access, type Category, type Grants } from '@openru
 import type { Database } from './db.js';
 import { HttpError, json, type Reply, type Request, type Router } from './http.js';
 import { CLIENT_ID, CLIENT_NAME, REDIRECT_URI } from './oauth.js';
-import { ipKey, type PageDeps } from './pages/common.js';
+import { networkKey, type PageDeps } from './pages/common.js';
 import { FetchRefusedError, fetchJson } from './safeFetch.js';
 import { newSecret } from './secrets.js';
 
@@ -167,7 +167,10 @@ const UNUSED = `NOT EXISTS (
   SELECT 1 FROM assistants s JOIN devices d ON d.id = s.device_id
   WHERE s.client_id = oauth_clients.id AND d.revoked_at IS NULL)`;
 
-/** Records that an assistant used a registered client, which keeps it for another 30 days. */
+/**
+ * Records that an assistant connected with or refreshed through a registered client, which keeps it
+ * for another 30 days.
+ */
 export function touchClient(db: Database, clientId: string, now: Date): void {
   db.prepare("UPDATE oauth_clients SET last_used_at = ? WHERE id = ? AND kind = 'registered'").run(
     now.toISOString(),
@@ -176,11 +179,11 @@ export function touchClient(db: Database, clientId: string, now: Date): void {
 }
 
 /**
- * Forgets clients no connected assistant uses: fetched documents a day old, registered clients 30
- * days after their last use. Whether another client may be kept, so registrations and fetched
- * documents can't fill the database.
+ * Makes room for another client: forgets those no connected assistant uses (fetched documents a day
+ * old, registered clients 30 days after their last use), then, while 1000 such are still kept, the
+ * least recently used of them, so registrations and fetched documents can't fill the database.
  */
-function roomForClient(db: Database, now: Date): boolean {
+function makeRoomForClient(db: Database, now: Date): void {
   const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
   db.prepare(
     `DELETE FROM oauth_clients WHERE ${UNUSED} AND (
@@ -190,7 +193,12 @@ function roomForClient(db: Database, now: Date): boolean {
   const { n } = db.prepare(`SELECT COUNT(*) AS n FROM oauth_clients WHERE ${UNUSED}`).get() as {
     n: number;
   };
-  return n < MAX_UNUSED_CLIENTS;
+  if (n < MAX_UNUSED_CLIENTS) return;
+  db.prepare(
+    `DELETE FROM oauth_clients WHERE id IN (
+       SELECT id FROM oauth_clients WHERE ${UNUSED}
+       ORDER BY COALESCE(last_used_at, fetched_at, created_at), id LIMIT ?)`,
+  ).run(n - MAX_UNUSED_CLIENTS + 1);
 }
 
 /**
@@ -208,16 +216,13 @@ export async function findClient(
   }
   if (!clientId.startsWith('https:')) {
     const row = clientRow(db, clientId, 'registered');
-    if (!row) return undefined;
-    touchClient(db, clientId, now);
-    return fromRow(clientId, row);
+    return row && fromRow(clientId, row);
   }
   if (!documentUrl(clientId)) return undefined;
   const cached = clientRow(db, clientId, 'metadata');
   if (cached?.fetched_at && now.getTime() - Date.parse(cached.fetched_at) < DOCUMENT_CACHE_MS) {
     return fromRow(clientId, cached);
   }
-  if (!cached && !roomForClient(db, now)) return undefined;
   let doc: unknown;
   try {
     doc = await fetchDocument(clientId);
@@ -227,6 +232,7 @@ export async function findClient(
   }
   const client = readDocument(clientId, doc);
   if (!client) return undefined;
+  if (!cached) makeRoomForClient(db, now);
   db.prepare(
     `INSERT INTO oauth_clients (id, name, redirect_uris, kind, fetched_at, created_at)
      VALUES (?, ?, ?, 'metadata', ?, ?)
@@ -264,7 +270,7 @@ export function registerClients(router: Router, deps: PageDeps): void {
       throw e;
     }
     // Every registration counts, kept or refused, so one address can't fill the database.
-    const keys = [ipKey(deps, req)];
+    const keys = [networkKey(deps, req)];
     const now = deps.clock();
     if (!limiter.check(keys, now)) return json(429, { error: 'too_many_requests' });
     limiter.fail(keys, now);
@@ -299,12 +305,7 @@ export function registerClients(router: Router, deps: PageDeps): void {
       return registrationError('invalid_client_metadata', 'client_name must be text.');
     }
     const name = (rawName !== undefined && cleanClientName(rawName)) || UNNAMED;
-    if (!roomForClient(deps.db, now)) {
-      return json(503, {
-        error: 'temporarily_unavailable',
-        error_description: 'The server holds too many unused clients. Try again tomorrow.',
-      });
-    }
+    makeRoomForClient(deps.db, now);
     const clientId = newSecret();
     deps.db
       .prepare(

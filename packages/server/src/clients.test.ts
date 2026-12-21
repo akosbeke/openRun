@@ -162,14 +162,24 @@ describe('findClient', () => {
 
   const fetchOnce = (doc: unknown) => vi.fn<FetchDocument>(() => Promise.resolve(doc));
 
-  it('does not fetch a new document while 1000 unused clients are kept', async () => {
-    addClients(db, 1000, START);
-    const fetchDocument = fetchOnce(DOC);
-    await expect(findClient(db, DOC_URL, START, fetchDocument)).resolves.toBeUndefined();
-    expect(fetchDocument).not.toHaveBeenCalled();
-    await expect(
-      findClient(db, DOC_URL, minutesLater(30 * DAY_MINUTES), fetchDocument),
-    ).resolves.toMatchObject({ name: 'Example Assistant' });
+  it('forgets the oldest unused client to keep a new document over 1000', async () => {
+    addClients(db, 1, minutesLater(-1), 'oldest');
+    addClients(db, 999, START);
+    const refused = vi.fn<FetchDocument>(() => Promise.reject(new FetchRefusedError('down')));
+    await expect(findClient(db, DOC_URL, START, refused)).resolves.toBeUndefined();
+    expect(count(db, 'oauth_clients')).toBe(1000);
+    await expect(findClient(db, DOC_URL, START, fetchOnce(DOC))).resolves.toMatchObject({
+      name: 'Example Assistant',
+    });
+    expect(count(db, 'oauth_clients')).toBe(1000);
+    expect(count(db, 'oauth_clients', "id = 'oldest-0'")).toBe(0);
+  });
+
+  it('does not keep a registered client longer for being looked up', async () => {
+    addClients(db, 1, START);
+    await findClient(db, 'old-0', minutesLater(10 * DAY_MINUTES));
+    const row = db.prepare('SELECT last_used_at FROM oauth_clients').get();
+    expect(row).toEqual({ last_used_at: null });
   });
 
   it('knows the app as the first-party client', async () => {
@@ -409,7 +419,14 @@ describe('dynamic client registration', () => {
         "UPDATE devices SET revoked_at = ? WHERE id = (SELECT device_id FROM assistants WHERE client_id = 'old-1')",
       )
       .run(START.toISOString());
-    await findClient(server.db, 'old-2', minutesLater(10 * DAY_MINUTES));
+    // A connection made at day 10 and since disconnected: its use keeps the client 30 days more.
+    connectWith(server.db, 'old-2', minutesLater(10 * DAY_MINUTES));
+    server.db
+      .prepare(
+        "UPDATE devices SET revoked_at = ? WHERE id = (SELECT device_id FROM assistants WHERE client_id = 'old-2')",
+      )
+      .run(minutesLater(10 * DAY_MINUTES).toISOString());
+    await findClient(server.db, 'old-3', minutesLater(10 * DAY_MINUTES));
     server.clock.set(minutesLater(30 * DAY_MINUTES - 1));
     await registerOne();
     expect(ids()).toEqual(expect.arrayContaining(['old-0', 'old-1', 'old-2', 'old-3']));
@@ -439,17 +456,17 @@ describe('dynamic client registration', () => {
     expect(ids()).not.toContain(DOC_URL);
   });
 
-  it('refuses a registration while 1000 unused clients are kept', async () => {
+  it('forgets the oldest unused client to register one over 1000, never a connected one', async () => {
+    addClients(server.db, 5, minutesLater(-2), 'used');
+    for (let i = 0; i < 5; i++) connectWith(server.db, `used-${i}`, minutesLater(-2));
+    addClients(server.db, 1, minutesLater(-1), 'oldest');
     addClients(server.db, 999, START);
-    addClients(server.db, 5, START, 'used');
-    for (let i = 0; i < 5; i++) connectWith(server.db, `used-${i}`, START);
-    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
-    const full = await register({ redirect_uris: ['https://a.example/cb'] });
-    expect(full.status).toBe(503);
-    expect(await full.json()).toHaveProperty('error', 'temporarily_unavailable');
-    expect(count(server.db, 'oauth_clients')).toBe(1005);
-    server.clock.set(minutesLater(30 * DAY_MINUTES));
-    expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
+    for (let i = 0; i < 2; i++) {
+      expect((await register({ redirect_uris: ['https://a.example/cb'] })).status).toBe(201);
+      expect(count(server.db, 'oauth_clients')).toBe(1005);
+    }
+    expect(ids()).not.toContain('oldest-0');
+    expect(count(server.db, 'oauth_clients', "id LIKE 'used-%'")).toBe(5);
   });
 
   it('rate limits registrations per address', async () => {
@@ -469,6 +486,23 @@ describe('dynamic client registration', () => {
       limited.clock.set(minutesLater(60));
       expect((await from('203.0.113.1')).status).toBe(201);
       expect(count(limited.db, 'oauth_clients')).toBe(12);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('rate limits registrations per IPv6 /64', async () => {
+    const limited = await startTestServer({ now: START, trustProxy: true });
+    try {
+      const from = (address: string) =>
+        fetch(`${limited.url}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address },
+          body: JSON.stringify({ redirect_uris: ['https://a.example/cb'] }),
+        });
+      for (let i = 0; i < 10; i++) expect((await from(`2001:db8:1:2::${i}`)).status).toBe(201);
+      expect((await from('2001:db8:1:2:ffff:ffff:ffff:ffff')).status).toBe(429);
+      expect((await from('2001:db8:1:3::1')).status).toBe(201);
     } finally {
       await limited.close();
     }

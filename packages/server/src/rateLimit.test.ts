@@ -1,5 +1,5 @@
 import { rateLimitName } from './accounts.js';
-import { RateLimiter } from './rateLimit.js';
+import { RateLimiter, networkOf } from './rateLimit.js';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 20, 8, minutes));
 
@@ -62,5 +62,21 @@ describe('rateLimitName', () => {
     expect(rateLimitName(' ADA ')).toBe(rateLimitName('ada'));
     expect(rateLimitName('ada')).not.toBe(rateLimitName('bo'));
     expect(rateLimitName('x'.repeat(100_000))).toMatch(/^name:[0-9a-f]{64}$/);
+  });
+});
+
+describe('networkOf', () => {
+  it('gives an IPv6 address’s /64, however it is written', () => {
+    expect(networkOf('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(networkOf('2001:0DB8:0001:0002::9')).toBe('2001:db8:1:2::/64');
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(networkOf('::1')).toBe('0:0:0:0::/64');
+    expect(networkOf('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+  });
+
+  it('leaves an IPv4 address, mapped or not, and anything else unchanged', () => {
+    expect(networkOf('203.0.113.1')).toBe('203.0.113.1');
+    expect(networkOf('::ffff:203.0.113.1')).toBe('::ffff:203.0.113.1');
+    expect(networkOf('unknown')).toBe('unknown');
   });
 });

@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import type { Request } from './http.js';
 
 // Above this many keys, a failure also clears every key with no failure left in the window.
@@ -56,4 +57,21 @@ export function clientAddress(req: Request, trustProxy: boolean): string {
   const last = header?.split(',').at(-1)?.trim();
   if (trustProxy && last) return last;
   return req.raw.socket.remoteAddress ?? 'unknown';
+}
+
+/**
+ * An IPv6 address's /64, which one subscriber usually holds whole; any other address unchanged,
+ * IPv4-mapped ones included.
+ */
+export function networkOf(address: string): string {
+  const bare = address.split('%')[0] ?? address;
+  if (!isIPv6(bare) || bare.includes('.')) return address;
+  const [head = '', tail] = bare.split('::');
+  const groups = (part: string | undefined) => (part ? part.split(':') : []);
+  const zeros = Array<string>(8 - groups(head).length - groups(tail).length).fill('0');
+  const full = tail === undefined ? groups(head) : [...groups(head), ...zeros, ...groups(tail)];
+  return `${full
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
 }

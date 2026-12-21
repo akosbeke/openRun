@@ -18,8 +18,8 @@ import type { Session } from '../sessions.js';
 import { issuer, mcpResource } from '../wellKnown.js';
 import {
   hidden,
-  ipKey,
   messagePage,
+  networkKey,
   pageHandler,
   sessionForm,
   signedIn,
@@ -153,7 +153,7 @@ export function registerAuthorize(router: Router, deps: PageDeps): void {
     const now = deps.clock();
     const fromApp = single(fields, 'client_id') === CLIENT_ID;
     if (!fromApp) {
-      const keys = [ipKey(deps, req)];
+      const keys = [networkKey(deps, req)];
       if (!limiter.check(keys, now)) stop(tooManyTries());
       limiter.fail(keys, now);
     }
