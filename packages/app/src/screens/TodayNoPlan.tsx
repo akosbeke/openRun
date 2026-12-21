@@ -10,8 +10,8 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 
-// What Today shows without a plan. date is the day in the address; the runs shown are always those
-// of today
+// What Today shows without a plan. date is the day in the address; the runs shown are always
+// those of today
 export const TodayNoPlan: FC<{
   date: IsoDate;
   today: IsoDate;
