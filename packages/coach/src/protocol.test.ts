@@ -100,12 +100,14 @@ describe('legacy era (initialize)', () => {
       title: 'Apply a change',
       readOnlyHint: false,
       destructiveHint: false,
+      openWorldHint: false,
     });
     const week = tools.find((t: { name: string }) => t.name === 'plan_week');
     expect(week.annotations).toEqual({
       title: 'Plan week',
       readOnlyHint: true,
       destructiveHint: false,
+      openWorldHint: false,
     });
   });
 
@@ -201,6 +203,14 @@ describe('modern era (_meta protocol version)', () => {
     expect(res.cacheScope).toBe('private');
     expect(res._meta[INFO_KEY]).toEqual(SERVER_INFO);
     expect(res.tools.length).toBeGreaterThan(0);
+    expect(
+      res.tools.find((t: { name: string }) => t.name === 'accept_suggestion').annotations,
+    ).toEqual({
+      title: 'Accept a suggestion',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
   });
 
   it('calls a tool with modern result fields', () => {

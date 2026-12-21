@@ -752,7 +752,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       'Previews the change a suggestion card offers. The activity card needs a choice: shorten or ease, as suggestions lists. Returns a preview; nothing changes until apply_change.',
     category: 'plan',
     access: 'change',
-    annotations: CHANGES_PLAN,
+    annotations: READ_ONLY,
     inputSchema: schema(
       {
         id: { type: 'string', enum: ['activity', 'missed', 'pace'] },

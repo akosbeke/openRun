@@ -12,7 +12,7 @@ const base = {
   title: '',
   description: '',
   inputSchema: { type: 'object' },
-  annotations: { readOnlyHint: true, destructiveHint: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 const seeTool: Tool = {
   ...base,
@@ -40,16 +40,19 @@ const ctx = (g: Grants = DEFAULT_GRANTS): CoachContext => ({
 });
 
 describe('tool annotations', () => {
-  it('every tool lists a title and annotations; reads and previews are read-only, apply_change and accept_suggestion are not and are not destructive', () => {
-    const writes = ['apply_change', 'accept_suggestion'];
+  it('every tool lists a title and closed-world annotations; only apply_change is not read-only, and nothing is destructive', () => {
     for (const tool of COACH_TOOLS) {
       expect(tool.title, tool.name).not.toBe('');
       expect(tool.annotations, tool.name).toEqual({
-        readOnlyHint: !writes.includes(tool.name),
+        readOnlyHint: tool.name !== 'apply_change',
         destructiveHint: false,
+        openWorldHint: false,
       });
     }
-    expect(COACH_TOOLS.filter((t) => writes.includes(t.name))).toHaveLength(2);
+    expect(COACH_TOOLS.find((t) => t.name === 'accept_suggestion')?.annotations.readOnlyHint).toBe(
+      true,
+    );
+    expect(COACH_TOOLS.some((t) => t.name === 'apply_change')).toBe(true);
   });
 });
 

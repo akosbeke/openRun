@@ -15,10 +15,23 @@ export type CoachContext = {
   onError?: (e: unknown) => void;
 };
 
-// MCP hints for clients: a preview changes nothing; an applied change can be undone
-export type ToolAnnotations = { readOnlyHint: boolean; destructiveHint: boolean };
-export const READ_ONLY: ToolAnnotations = { readOnlyHint: true, destructiveHint: false };
-export const CHANGES_PLAN: ToolAnnotations = { readOnlyHint: false, destructiveHint: false };
+// MCP hints for clients: a preview changes nothing; an applied change can be undone; every tool
+// acts only on the runner's own openRun data
+export type ToolAnnotations = {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  openWorldHint: boolean;
+};
+export const READ_ONLY: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+};
+export const CHANGES_PLAN: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+};
 
 export type Tool = {
   name: string;
