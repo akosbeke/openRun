@@ -83,9 +83,13 @@ export type ClientOptions = {
   key: () => Promise<string | undefined>;
   fetch?: typeof fetch;
   version?: string;
-  // The ids of the treadmill runs waiting for their speeds, read at each request
+  // The ids of the treadmill runs waiting for their speeds, in the order they were imported, read at
+  // each request
   waiting?: () => readonly string[];
 };
+
+// The server refuses a longer list, so only the most recently imported runs are sent
+const MAX_WAITING = 100;
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
@@ -160,7 +164,7 @@ export function createClient(opts: ClientOptions): Client {
       if (key === undefined) return 'unauthorized';
       headers.Authorization = `Bearer ${key}`;
       headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().join(',');
+      if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
     }
     let body: string | undefined;
     if (init.body !== undefined) {
