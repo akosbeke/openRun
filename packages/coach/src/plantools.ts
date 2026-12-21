@@ -29,6 +29,7 @@ import type { CoachData } from './data.js';
 import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
+  NO_MAX_HR,
   dateRangeText,
   dateText,
   distanceText,
@@ -399,6 +400,16 @@ function sectionLines(sections: ReturnType<typeof sectionsOf>): string[] {
   ]);
 }
 
+// A step whose text names an HR zone: targetText shows a pace first
+const hasZoneStep = (steps: RunSteps): boolean =>
+  [steps.warmup, ...steps.blocks.flatMap((b) => b.steps), steps.cooldown].some(
+    (step) =>
+      step !== undefined &&
+      !step.target.pace &&
+      step.target.paceCeiling === undefined &&
+      step.target.hrZone !== undefined,
+  );
+
 function detailOf(data: CoachData, plan: Plan, s: Session) {
   const unit = unitOf(data);
   const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
@@ -472,8 +483,15 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
     );
   }
   const details = found.map((s) => detailOf(data, plan, s));
+  const unresolved =
+    !resolveZones(data.doc.hr, data.healthBirthDate, data.today) &&
+    found.some(
+      (s) =>
+        s.kind === 'run' &&
+        (hasZoneStep(s) || (s.baseSteps !== undefined && hasZoneStep(s.baseSteps))),
+    );
   return {
-    text: details.map((d) => d.text).join('\n\n'),
+    text: [...details.map((d) => d.text), ...(unresolved ? [NO_MAX_HR] : [])].join('\n\n'),
     data: { sessions: details.map((d) => d.data) },
   };
 }

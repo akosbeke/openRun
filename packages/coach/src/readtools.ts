@@ -33,6 +33,7 @@ import { PAST_PLANS_TOOL } from './history.js';
 import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
+  NO_MAX_HR,
   activityText,
   dateText,
   distanceText,
@@ -348,7 +349,7 @@ function profile(data: CoachData): ToolResult {
       ? [
           `Max heart rate ${zones.maxHr} bpm (${zones.maxHrFrom === 'set' ? 'set by the runner' : 'from age'})`,
         ]
-      : ['No max heart rate set']),
+      : [NO_MAX_HR]),
     ...(hr.restHr !== undefined ? [`Resting heart rate ${hr.restHr} bpm`] : []),
     ...(zones ? [`Zone limits (upper bpm of zones 1-4): ${zones.limits.join(', ')}`] : []),
     `Injury history: ${runner.injuryHistory ? 'yes' : 'no'}`,

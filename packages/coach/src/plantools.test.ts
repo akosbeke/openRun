@@ -17,7 +17,7 @@ import { noPlanData, raceData } from './fixtures.test-helpers.js';
 import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
-import { paceRangeText, speedText } from './text.js';
+import { NO_MAX_HR, paceRangeText, speedText } from './text.js';
 
 const call = (data: CoachData, name: string, args: unknown = {}) =>
   callTool(
@@ -257,9 +257,8 @@ describe('plan read tools', () => {
       expect(mi.text).not.toContain('/km');
     });
 
-    it('gives heart-rate limits in bpm for a step whose target is a zone', () => {
-      const data = raceData({ hr: { maxHr: 190 } });
-      const plan = planOf(data) as Plan;
+    // The first run with one step per heart-rate zone in place of its own steps
+    const zoneRun = (plan: Plan): { id: string; plan: Plan } => {
       const run = runs(plan)[0] as RunSession;
       const { warmup, cooldown, ...rest } = run;
       void warmup;
@@ -273,16 +272,24 @@ describe('plan read tools', () => {
         ...rest,
         blocks: [{ repeat: 1, steps: zoneSteps }],
       };
-      const patched = {
-        ...plan,
-        weeks: plan.weeks.map((w) => ({
-          ...w,
-          sessions: w.sessions.map((s) => (s.id === run.id ? hrRun : s)),
-        })),
+      return {
+        id: run.id,
+        plan: {
+          ...plan,
+          weeks: plan.weeks.map((w) => ({
+            ...w,
+            sessions: w.sessions.map((s) => (s.id === run.id ? hrRun : s)),
+          })),
+        },
       };
+    };
+
+    it('gives heart-rate limits in bpm for a step whose target is a zone', () => {
+      const data = raceData({ hr: { maxHr: 190 } });
+      const run = zoneRun(planOf(data) as Plan);
       const limits = resolveZones(data.doc.hr, undefined, data.today)?.limits as readonly number[];
       const [l1, l2, l3, l4] = limits as [number, number, number, number];
-      const result = call(raceData({ hr: { maxHr: 190 }, plan: patched }), 'session_detail', {
+      const result = call(raceData({ hr: { maxHr: 190 }, plan: run.plan }), 'session_detail', {
         sessionId: run.id,
       });
       expect(result.text).toContain(`HR zone 1: up to ${l1} bpm`);
@@ -290,6 +297,23 @@ describe('plan read tools', () => {
       expect(result.text).toContain(`HR zone 3: ${l2 + 1}–${l3} bpm`);
       expect(result.text).toContain(`HR zone 4: ${l3 + 1}–${l4} bpm`);
       expect(result.text).toContain(`HR zone 5: above ${l4} bpm`);
+    });
+
+    it('says once to set a max heart rate when a zone step has no limits', () => {
+      const run = zoneRun(planOf(raceData()) as Plan);
+      const text = call(raceData({ plan: run.plan }), 'session_detail', { sessionId: run.id }).text;
+      expect(text).toContain('HR zone 3\n');
+      expect(text.split(NO_MAX_HR)).toHaveLength(2);
+      expect(text.endsWith(NO_MAX_HR)).toBe(true);
+    });
+
+    it('leaves the max heart rate hint out without a zone step or with limits', () => {
+      const data = raceData();
+      const plain = runs(planOf(data) as Plan)[0] as RunSession;
+      expect(call(data, 'session_detail', { sessionId: plain.id }).text).not.toContain(NO_MAX_HR);
+      const run = zoneRun(planOf(data) as Plan);
+      const withMax = raceData({ hr: { maxHr: 190 }, plan: run.plan });
+      expect(call(withMax, 'session_detail', { sessionId: run.id }).text).not.toContain(NO_MAX_HR);
     });
 
     it('lists the why lines as the engine explains them', () => {
