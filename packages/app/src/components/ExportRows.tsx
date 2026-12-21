@@ -54,7 +54,7 @@ function ExportRow({
 }
 
 // The preview of a restore, with the export that keeps what is here
-function RestorePreview({
+export function RestorePreview({
   summary,
   restore,
   exporter,
