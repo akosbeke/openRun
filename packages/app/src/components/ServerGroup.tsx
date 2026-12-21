@@ -121,8 +121,15 @@ const ACTION_LABELS = {
 
 const hostOf = (address: string) => new URL(address).host;
 
-// iPhone only. An unreadable sync state leaves sync off, so it shows as not connected
-export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
+// iPhone only. An unreadable sync state leaves sync off, so it shows as not connected.
+// titled: false when a page title already says "Your server"
+export function ServerGroup({
+  server,
+  titled = true,
+}: {
+  server: ServerSync;
+  titled?: boolean;
+}): ReactNode {
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -205,7 +212,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
     <div>
       {row === undefined || address === undefined ? (
         <Group
-          label="Your server"
+          label={titled ? 'Your server' : undefined}
           note="A server you run keeps your training, so your AI assistant and a browser can use it too."
         >
           <Row
@@ -216,7 +223,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
         </Group>
       ) : (
         <Group
-          label="Your server"
+          label={titled ? 'Your server' : undefined}
           note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone."
         >
           <Row
