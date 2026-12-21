@@ -884,7 +884,7 @@ describe('App', () => {
     });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    window.location.hash = '#/settings?date=2026-12-11';
+    window.location.hash = '#/settings/data?date=2026-12-11';
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /^Export everything/ }));
     await waitFor(() => expect(blobs).toHaveLength(1));

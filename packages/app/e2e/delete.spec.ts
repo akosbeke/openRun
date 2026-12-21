@@ -39,15 +39,18 @@ test.describe('delete', () => {
     expect(before).toContain('openrun.runSummaries');
     expect(before).toContain('openrun.theme');
 
+    await page.getByRole('link', { name: /^Your data/ }).click();
     await deleteEverything(page);
     await expect(page.getByText(DELETED)).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
     await expectOnlyOtherKeys(page);
 
+    // Today took the place of Your data, so Back lands on Settings
     await page.goBack();
-    await expect(startPlan(page)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(deleteRow(page)).toHaveCount(0);
 
+    await page.goto('/#/today');
     await page.reload();
     await expect(startPlan(page)).toBeVisible();
     await expect(page.getByText(DELETED)).toHaveCount(0);
@@ -61,7 +64,7 @@ test.describe('delete', () => {
     await page.reload();
     await expect(page.getByText(UNREADABLE)).toBeVisible();
 
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
     await deleteEverything(page);
 
     await expect(page.getByText(DELETED)).toBeVisible();
@@ -75,7 +78,7 @@ test.describe('delete', () => {
 
   test('Cancel deletes nothing', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
     const before = await storedData(page);
 
     await deleteRow(page).click();
