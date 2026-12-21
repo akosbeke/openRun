@@ -42,6 +42,7 @@ import {
   type Request,
   type Router,
 } from './http.js';
+import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
 export const SERVER_VERSION = '0.1.0';
 export const MIN_CLIENT_VERSION = '0.1.0';
@@ -85,8 +86,27 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
     if (order === undefined || order < 0) {
       return json(426, { status: 'updateApp', minimum: MIN_CLIENT_VERSION });
     }
+    const problem = recordPhoneContext(deps, req, found.account.id);
+    if (problem) return invalid(req, problem);
     return handler(req, found.account.id, found.device, found.account);
   };
+}
+
+/** Stores what the phone reports about itself; a problem is the message for a 400. */
+function recordPhoneContext(deps: AppDeps, req: Request, accountId: number): string | undefined {
+  const zone = validTimeZone(req.headers['openrun-time-zone']);
+  const header = req.headers['openrun-waiting'];
+  const waiting = typeof header === 'string' ? parseWaiting(header) : undefined;
+  if (typeof header === 'string' && !waiting) {
+    return 'OpenRun-Waiting is not a list of at most 100 run ids';
+  }
+  if (zone) deps.db.prepare('UPDATE accounts SET time_zone = ? WHERE id = ?').run(zone, accountId);
+  if (waiting) {
+    deps.db
+      .prepare('UPDATE accounts SET waiting = ? WHERE id = ?')
+      .run(JSON.stringify(waiting), accountId);
+  }
+  return undefined;
 }
 
 function invalid(req: Request, message: string, error?: Error): Reply {
@@ -366,7 +386,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
       if (newerEngine(raw)) return json(422, { status: 'updateServer', engine: ENGINE_VERSION });
       let operation: Operation;
       try {
-        operation = parseOperation(raw, deps.clock().toISOString().slice(0, 10));
+        operation = parseOperation(raw, accountToday(deps.db, accountId, deps.clock()));
       } catch (e) {
         if (!(e instanceof InvalidOperationError)) throw e;
         return invalid(req, e.message, e);

@@ -7,7 +7,13 @@ export * from './fitness.js';
 export { fingerprint } from './fingerprint.js';
 export { NoPlanError, makeOperation, proposalOf } from './operation.js';
 export type { Operation, OperationBody, PlanChange, PlanChangeBody } from './operation.js';
-export { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
+export {
+  InvalidOperationError,
+  OPERATION_KINDS,
+  isId,
+  needsExpect,
+  parseOperation,
+} from './parse.js';
 export * from './plan.js';
 export * from './read.js';
 export * from './runImport.js';

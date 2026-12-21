@@ -83,6 +83,8 @@ export type ClientOptions = {
   key: () => Promise<string | undefined>;
   fetch?: typeof fetch;
   version?: string;
+  // The ids of the treadmill runs waiting for their speeds, read at each request
+  waiting?: () => readonly string[];
 };
 
 // Only the error's name: its message may carry the address, the key or a body
@@ -157,6 +159,8 @@ export function createClient(opts: ClientOptions): Client {
       const key = await opts.key();
       if (key === undefined) return 'unauthorized';
       headers.Authorization = `Bearer ${key}`;
+      headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().join(',');
     }
     let body: string | undefined;
     if (init.body !== undefined) {

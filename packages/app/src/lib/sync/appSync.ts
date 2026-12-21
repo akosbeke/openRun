@@ -15,11 +15,13 @@ import type { Connection, SyncState } from './types';
 export function createAppSync(
   state: SyncState,
   store: Pick<TrainingStore, 'doc' | 'replace'>,
+  waiting: () => readonly string[],
 ): Sync {
   return createSync(state, {
     client: createClient({
       address: state.connection.address,
       key: async () => (await ServerConnect.getKey()).key,
+      waiting,
     }),
     storage: readWriteStorage,
     store,

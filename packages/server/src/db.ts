@@ -87,6 +87,10 @@ CREATE TABLE IF NOT EXISTS tracks (
   PRIMARY KEY (account_id, run_id)
 ) STRICT;
 `,
+  `
+ALTER TABLE accounts ADD COLUMN time_zone TEXT;
+ALTER TABLE accounts ADD COLUMN waiting TEXT NOT NULL DEFAULT '[]';
+`,
 ];
 
 export class Database {

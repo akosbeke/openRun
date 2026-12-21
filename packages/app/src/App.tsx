@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
@@ -277,10 +285,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return result;
   };
   // What the server changed is saved and reported as a change made here
-  const server = useSync({
-    doc: store.doc,
-    replace: (next, tracks) => reported(store.replace(next, tracks)),
-  });
+  const waitingRef = useRef<readonly string[]>([]);
+  const server = useSync(
+    {
+      doc: store.doc,
+      replace: (next, tracks) => reported(store.replace(next, tracks)),
+    },
+    useCallback(() => waitingRef.current, []),
+  );
   const { sync, status: syncStatus } = server;
   // The changes left behind it, as the card said when the re-check preview opened
   const [rechecking, setRechecking] = useState<number>();
@@ -332,6 +344,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   });
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
+  waitingRef.current = pendingIds;
 
   // An operation made now; a change's entry id is made at the same instant
   const operation = <B extends OperationBody>(body: B, now = new Date()) =>
