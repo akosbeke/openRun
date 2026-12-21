@@ -166,8 +166,8 @@ function isAnimated(nav: NavKind, from: Route, to: Route): boolean {
 }
 
 // Every route change, by the app or the browser, ends here. bySystem: a swipe or a browser button,
-// which the system has animated already
-function arrive({ bySystem = false, byTabBar = false } = {}) {
+// which the system has animated already. leavesSetup: the way out of setup, never a redirect
+function arrive({ bySystem = false, byTabBar = false, leavesSetup = false } = {}) {
   const { hash } = window.location;
   let entry = readEntry();
   const from = parseHash(here.hash).route;
@@ -191,7 +191,7 @@ function arrive({ bySystem = false, byTabBar = false } = {}) {
   // As with the scroll, only the way back and a change within the screen keep them
   if (nav !== 'pop' && scrollY !== undefined) kept.delete(entry.index);
   const animated = !bySystem && isAnimated(nav, from, to);
-  const redirected = nav === 'replace' && !sameScreen && !goingBack;
+  const redirected = nav === 'replace' && !sameScreen && !goingBack && !leavesSetup;
   // A redirect before the first page was left is still the first page
   const stillFirst = here.left === undefined && redirected;
   const left = isChangingPage() || stillFirst ? here.left : here.hash;
@@ -272,7 +272,8 @@ export function leaveSetup(hash: string) {
   }
   const start = here.setupStart ?? here.index;
   const behind = Math.max(start - 1, 0);
-  replaceHash(hash);
+  window.history.replaceState(ownEntry(), '', hash);
+  arrive({ leavesSetup: true });
   if (here.index === behind) return;
   unwinding = true;
   window.history.go(behind - here.index);

@@ -464,6 +464,13 @@ describe('leaving setup', () => {
     expect(history.state).toEqual({ index: 0 });
   });
 
+  it('from a setup opened at launch, the page left is setup, not a launch redirect', () => {
+    openOn('');
+    replaceHash('#/setup/kind');
+    leaveSetup('#/today');
+    expect(place).toMatchObject({ hash: '#/today', left: '#/setup/kind' });
+  });
+
   it('after a reload, still knows where setup began', async () => {
     openOn('#/plan', '#/setup/kind', '#/setup/race');
     stop();
