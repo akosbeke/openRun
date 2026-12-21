@@ -121,7 +121,7 @@ const ACTION_LABELS = {
 
 const hostOf = (address: string) => new URL(address).host;
 
-// iPhone only. An unreadable sync state leaves sync off, so it shows as not connected.
+// iPhone only. An unreadable sync state leaves sync off, so it shows as not connected
 export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
