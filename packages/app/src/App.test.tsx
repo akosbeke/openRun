@@ -43,6 +43,8 @@ import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
+import { appConnectFlow } from './lib/sync/appSync';
+import type { ConnectFlow } from './lib/sync/appSync';
 import { documentKeys } from './lib/sync/documentKeys';
 import { SYNC_KEY } from './lib/sync/state';
 import type { SyncState } from './lib/sync/types';
@@ -136,6 +138,11 @@ const serverConnect = vi.hoisted(() => ({
 vi.mock('./lib/sync/serverConnect', () => ({ ServerConnect: serverConnect }));
 const splash = vi.hoisted(() => ({ over: true }));
 vi.mock('./lib/splash', () => ({ useSplashOver: () => splash.over }));
+// The real flow unless a test gives its own
+vi.mock('./lib/sync/appSync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lib/sync/appSync')>();
+  return { ...actual, appConnectFlow: vi.fn(actual.appConnectFlow) };
+});
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
@@ -268,6 +275,7 @@ afterEach(() => {
   restoreHold.last?.release();
   restoreHold.last = undefined;
   flushFails.on = false;
+  flushGate.wait = undefined;
   splash.over = true;
   vi.resetAllMocks();
   vi.restoreAllMocks();
@@ -4436,13 +4444,49 @@ describe('App welcome', () => {
     expect(await heading(HOW)).toBeTruthy();
   });
 
-  it('page 1 shows when the Health permission cannot be read', async () => {
+  it('page 1 shows when the Health permission cannot be read, and only the error name is logged', async () => {
     onIPhone({ watchAsked: true, healthAsked: true });
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    runImport.status.mockRejectedValue(new Error('no'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runImport.status.mockRejectedValue(new TypeError('no'));
     render(<App />);
     expect(await heading(HOW)).toBeTruthy();
+    expect(error).toHaveBeenCalledWith(
+      'Could not read the Health permission for the welcome: TypeError',
+    );
   });
+
+  it('page 1 shows when the Watch permission cannot be read, and only the error name is logged', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    watchPlugin.status.mockRejectedValue(new TypeError('no'));
+    render(<App />);
+    expect(await heading(HOW)).toBeTruthy();
+    expect(screen.getByText('On your Apple Watch')).toBeTruthy();
+    expect(error).toHaveBeenCalledWith(
+      'Could not read the Watch permission for the welcome: TypeError',
+    );
+  });
+
+  it.each([
+    ['Watch', () => watchPlugin.status],
+    ['Health', () => runImport.status],
+  ])(
+    'page 1 shows after 10 seconds when the %s permission read never answers',
+    async (what, read) => {
+      onIPhone({ watchAsked: true, healthAsked: true });
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      read().mockReturnValue(new Promise(() => undefined));
+      render(<App />);
+      await act(() => vi.advanceTimersByTimeAsync(9_999));
+      expect(screen.queryByRole('heading', { name: HOW })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByRole('heading', { level: 1, name: HOW })).toBeTruthy();
+      expect(error).toHaveBeenCalledWith(
+        `Could not read the ${what} permission for the welcome: TimeoutError`,
+      );
+    },
+  );
 
   it('the Health backfill and run import wait until the welcome ends', async () => {
     onIPhone({ watchAsked: true, healthAsked: true });
@@ -4476,6 +4520,87 @@ describe('App welcome', () => {
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+  });
+
+  it('without WorkoutKit, Continue on page 1 asks only Health, then shows page 2', async () => {
+    onIPhone();
+    watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    runImport.requestAuthorization.mockResolvedValue({
+      available: true,
+      asked: true,
+      historyAsked: true,
+    });
+    render(<App />);
+    await heading(HOW);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await heading(WHERE)).toBeTruthy();
+    expect(runImport.requestAuthorization).toHaveBeenCalledOnce();
+    expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('a server connected from page 2 ends the welcome, and the next launch skips it', async () => {
+    const ADDRESS = 'https://run.example.com';
+    onIPhone({ watchAsked: true, healthAsked: true });
+    serverConnect.getKey.mockResolvedValue({ key: 'device-key' });
+    const fetch = vi.fn(
+      async () => new Response(JSON.stringify({ operations: [], more: false }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const state: SyncState = {
+      connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+      confirmed: {
+        version: 1,
+        doc: loadTrainingDocument(readWriteStorage, '2026-12-11').doc,
+      },
+      queue: [],
+    };
+    const connect = vi.fn<ConnectFlow['connect']>(async () => ({ kind: 'connected', state }));
+    vi.mocked(appConnectFlow).mockReturnValue(() => ({
+      connect,
+      finishChoice: vi.fn(),
+      abandonChoice: vi.fn(),
+      resumeChoice: vi.fn(),
+    }));
+    render(<App />);
+    await heading(WHERE);
+    fireEvent.click(screen.getByRole('radio', { name: /My openRun server/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const sheet = within(screen.getByRole('dialog'));
+    fireEvent.change(sheet.getByLabelText('Server address'), { target: { value: ADDRESS } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('button', { name: 'Start a plan' });
+    expect(connect).toHaveBeenCalledWith(ADDRESS);
+    // The connected server syncs
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
+    cleanup();
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: WHERE })).toBeNull();
+  });
+
+  it('Today opens only once the welcome being seen is saved', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    let release: () => void = () => undefined;
+    render(<App />);
+    await heading(WHERE);
+    flushGate.wait = new Promise((resolve) => (release = resolve));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await act(async () => {});
+    expect(screen.getByRole('heading', { level: 1, name: WHERE })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start a plan' })).toBeNull();
+    release();
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+  });
+
+  it('Today opens even when the welcome being seen cannot be saved, and the failure is logged', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<App />);
+    await heading(WHERE);
+    flushFails.on = true;
+    await thisPhoneOnly();
+    expect(error).toHaveBeenCalledWith('Could not save that the welcome was seen: Error');
   });
 
   it('after a restore from the welcome the relaunched app opens without it', async () => {
