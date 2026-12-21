@@ -17,7 +17,7 @@ import { onFirstClick } from '../lib/navigation';
 import { useRestore } from '../lib/restore/useRestore';
 import { writeStorage } from '../lib/storage';
 import type { Summary, SyncState } from '../lib/sync/types';
-import { markWelcomed } from '../lib/welcome';
+import { WELCOME_KEY, markWelcomed } from '../lib/welcome';
 import { SetupFrame } from './setup/SetupFrame';
 
 type Part = 'plan' | 'watch' | 'health';
@@ -42,8 +42,6 @@ const PARTS: readonly { part: Part; icon: IconName; title: string; text: string 
     text: 'Finished runs come back from Health, and your plan adjusts to how they went.',
   },
 ];
-
-const ASK_FAILED = "Couldn't ask for access. Try again, or allow it later in Settings.";
 
 type Place = 'phone' | 'server' | 'file';
 
@@ -92,7 +90,6 @@ export const Welcome: FC<Props> = ({
 }) => {
   const [page, setPage] = useState<'how' | 'where'>(permissionsAsked ? 'where' : 'how');
   const [asking, setAsking] = useState(false);
-  const [askFailed, setAskFailed] = useState(false);
   const [place, setPlace] = useState<Place>('phone');
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -100,12 +97,13 @@ export const Welcome: FC<Props> = ({
   const exporter = useExport(__APP_VERSION__);
   const restore = useRestore(restart);
   // Marked before the restore starts: once it worked, storage is held until the restart and
-  // refuses the flag
+  // refuses the flag. A failed restore releases storage, so the mark is taken back
   const restoreHere = {
     ...restore,
-    confirm: () => {
+    confirm: async () => {
       markWelcomed(writeStorage);
-      return restore.confirm();
+      await restore.confirm();
+      writeStorage.removeItem(WELCOME_KEY);
     },
   };
   const file = useRef<HTMLInputElement>(null);
@@ -115,16 +113,9 @@ export const Welcome: FC<Props> = ({
   const allow = async () => {
     close();
     setAsking(true);
-    setAskFailed(false);
-    try {
-      await onAllow();
-      setPage('where');
-    } catch (e) {
-      console.error('The ask for access failed', e instanceof Error ? e.name : typeof e);
-      setAskFailed(true);
-    } finally {
-      setAsking(false);
-    }
+    await onAllow();
+    setAsking(false);
+    setPage('where');
   };
 
   const connected = (state: SyncState) => {
@@ -184,7 +175,6 @@ export const Welcome: FC<Props> = ({
         <p className="welcome-note">
           Your runs stay on this phone, or on your own server. Nothing goes anywhere else.
         </p>
-        <StatusNotes notes={[askFailed ? ASK_FAILED : undefined]} />
         {open?.kind === 'notNow' && (
           <SheetForm
             title="Continue without access?"

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerSync } from '../components/ServerGroup';
 import exampleJson from '../lib/export/example-export.json';
@@ -179,20 +179,6 @@ describe('Welcome, how openRun works', () => {
     expect(onAllow).toHaveBeenCalledOnce();
   });
 
-  it('a failed ask stays on page 1 and says so; Continue asks again', async () => {
-    const onAllow = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('denied'));
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    show({ onAllow });
-    click('Continue');
-    await screen.findByText("Couldn't ask for access. Try again, or allow it later in Settings.");
-    screen.getByRole('heading', { level: 1, name: 'How openRun works' });
-    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', false);
-    onAllow.mockResolvedValueOnce(undefined);
-    click('Continue');
-    await heading(serverPage);
-    expect(onAllow).toHaveBeenCalledTimes(2);
-  });
-
   it('closing the confirm stays on page 1', () => {
     const { onNotNow, onAllow } = show();
     click('Not now');
@@ -315,6 +301,31 @@ describe('Welcome, where your training lives', () => {
     );
     await waitFor(() => expect(restart).toHaveBeenCalledOnce());
     expect(restart).toHaveReturnedWith('1');
+    await act(async () => {});
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('a failed restore leaves the welcome not done, and the server page still ends it', async () => {
+    vi.mocked(runRestore).mockResolvedValue('failed');
+    const restart = vi.fn();
+    const { onDone } = show({ permissionsAsked: true, restart });
+    fireEvent.click(screen.getByRole('radio', { name: /A file from before/ }));
+    fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
+      target: {
+        files: [
+          new File([JSON.stringify(exampleJson)], 'openrun.json', { type: 'application/json' }),
+        ],
+      },
+    });
+    fireEvent.click(
+      await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Restore' }),
+    );
+    await screen.findByText("Couldn't restore. Nothing was changed.");
+    expect(localStorage.getItem(WELCOME_KEY)).toBeNull();
+    expect(restart).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('radio', { name: /This phone only/ }));
+    click('Continue');
+    expect(onDone).toHaveBeenCalledOnce();
   });
 });
