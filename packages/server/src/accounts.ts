@@ -23,9 +23,9 @@ export function cleanName(name: string): string {
   return name.normalize('NFC').trim();
 }
 
-/** Why a sign-in name can't be used, if it can't. */
+/** Why a username can't be used, if it can't. */
 export function nameProblem(name: string): string | undefined {
-  if (!name) return 'Choose a sign-in name.';
+  if (!name) return 'Choose a username.';
   if ([...name].length > MAX_NAME_LENGTH) return `Use at most ${MAX_NAME_LENGTH} characters.`;
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) return 'Use letters, digits and spaces.';

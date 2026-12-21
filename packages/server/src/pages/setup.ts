@@ -27,7 +27,7 @@ function setupPage(status: number, code: string, name = '', error?: string): Rep
         <p>Create the first account. It becomes the admin, who invites the other runners.</p>
         ${errorText(error)}
         <form method="post" action="/setup">
-          ${hidden('code', code)} ${nameField(name)}
+          ${hidden('code', code)} ${nameField(name, { new: true })}
           ${passwordField('Password (at least 10 characters)', 'password', 'new-password')}
           <button type="submit">Create the admin account</button>
         </form>

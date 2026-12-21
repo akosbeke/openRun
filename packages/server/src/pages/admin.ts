@@ -102,7 +102,7 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
             <table>
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th>Username</th>
                   <th>Created</th>
                   <th>Last active</th>
                   <th>Status</th>

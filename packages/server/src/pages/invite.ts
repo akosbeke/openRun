@@ -36,10 +36,10 @@ function invitePage(
   const body =
     link.kind === 'invite'
       ? html`<h1>Join this openRun server</h1>
-          <p>Choose a sign-in name and a password.</p>
+          <p>Choose a username and a password.</p>
           ${errorText(error)}
           <form method="post" action="/invite">
-            ${hidden('code', code)} ${nameField(name)}
+            ${hidden('code', code)} ${nameField(name, { new: true })}
             ${passwordField('Password (at least 10 characters)', 'password', 'new-password')}
             <button type="submit">Create my account</button>
           </form>`
@@ -113,7 +113,7 @@ export function registerInvite(router: Router, deps: PageDeps): void {
       });
       if (result === 'gone') return notFound();
       if (result === 'taken') {
-        return invitePage(400, link, code, name, 'This name is taken. Choose another one.');
+        return invitePage(400, link, code, name, 'This username is taken. Choose another one.');
       }
       return redirect('/account', { 'Set-Cookie': startSession(deps, req, result) });
     }),

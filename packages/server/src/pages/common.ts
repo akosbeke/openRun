@@ -183,9 +183,24 @@ export function button(session: Session, action: string, label: string): Html {
   </form>`;
 }
 
-export function nameField(value = ''): Html {
-  return html`<label for="name">Sign-in name</label>
-    <input id="name" name="name" type="text" value="${value}" autocomplete="username" required />`;
+// new: on the pages that create an account, which also say the name is unique
+export function nameField(value = '', { new: creating = false } = {}): Html {
+  return html`<label for="name">Username</label>
+    <input
+      id="name"
+      name="name"
+      type="text"
+      value="${value}"
+      autocomplete="username"
+      ${creating && html`aria-describedby="name-hint"`}
+      required
+    />
+    ${
+      creating &&
+      html`<p id="name-hint" class="hint">
+        You sign in with this. It can't be the same as another runner's.
+      </p>`
+    }`;
 }
 
 export function passwordField(

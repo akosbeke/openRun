@@ -25,7 +25,7 @@ On Linux, create `./data` before the first start and make it writable for the co
 ## Invite a runner
 
 On the admin page (`/admin`), create an invite link and send it to the runner. It works once, for 48
-hours. The runner opens it and picks a name and password.
+hours. The runner opens it and picks a username and password.
 
 ## Connect a device
 
@@ -136,14 +136,14 @@ server allows (CORS). A browser page on another origin gets no CORS headers.
 
 ## Rate limits
 
-- Sign-in allows 5 failed tries per 15 minutes per address and per name. Anyone can therefore lock a
-  name out for 15 minutes by guessing wrong; it unlocks by itself. The setup link, invite links and the
+- Sign-in allows 5 failed tries per 15 minutes per address and per username. Anyone can therefore lock a
+  username out for 15 minutes by guessing wrong; it unlocks by itself. The setup link, invite links and the
   token exchange allow 5 failed tries per 15 minutes per address.
 - At most 2 password checks run at once. Others get a "busy" page and can try again a moment later.
 
 ## What the admin can and cannot see
 
-- The admin pages list accounts (name, created, last active, disabled) and invites. They never show
+- The admin pages list accounts (username, created, last active, disabled) and invites. They never show
   training: no plans, runs or other data from the app.
 - The admin can create a password-reset link for any runner. Using it sets a new password, ends all of
   that runner's sessions and disconnects every one of their devices. So taking an account over through a

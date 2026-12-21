@@ -69,7 +69,7 @@ final class ServerConnectUITests: XCTestCase {
         screenshot("Sign-in prompt")
         allow.tap()
 
-        let first = sheetElement(app, [(.textField, "Sign-in name"), (.button, "Connect")], timeout: 30)
+        let first = sheetElement(app, [(.textField, "Username"), (.button, "Connect")], timeout: 30)
         guard var page = first else { return XCTFail("The sign-in sheet did not show the server's page") }
         if page.elementType == .textField {
             screenshot("Sign-in page")
