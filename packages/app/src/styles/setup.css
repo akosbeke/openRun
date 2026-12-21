@@ -468,16 +468,18 @@ legend.setup-label {
 }
 
 /* Welcome: each part of openRun keeps its colour, on page 1 and in its Not now sheet */
-[data-part='plan'] {
-  --part: var(--effort-2);
-}
+:is(.welcome-icon, .welcome-without) {
+  &[data-part='plan'] {
+    --part: var(--effort-2);
+  }
 
-[data-part='watch'] {
-  --part: var(--effort-3);
-}
+  &[data-part='watch'] {
+    --part: var(--effort-3);
+  }
 
-[data-part='health'] {
-  --part: var(--effort-4);
+  &[data-part='health'] {
+    --part: var(--effort-4);
+  }
 }
 
 .welcome-icon {

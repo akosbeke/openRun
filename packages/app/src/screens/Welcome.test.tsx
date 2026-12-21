@@ -169,6 +169,30 @@ describe('Welcome, how openRun works', () => {
     expect(onNotNow).not.toHaveBeenCalled();
   });
 
+  it("a double tap on the confirm's Allow access asks once", async () => {
+    const { onAllow } = show();
+    click('Not now');
+    const allow = sheet().getByRole('button', { name: 'Allow access' });
+    fireEvent.click(allow, { detail: 1 });
+    fireEvent.click(allow, { detail: 2 });
+    await heading(serverPage);
+    expect(onAllow).toHaveBeenCalledOnce();
+  });
+
+  it('a failed ask stays on page 1 and says so; Continue asks again', async () => {
+    const onAllow = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('denied'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    show({ onAllow });
+    click('Continue');
+    await screen.findByText("Couldn't ask for access. Try again, or allow it later in Settings.");
+    screen.getByRole('heading', { level: 1, name: 'How openRun works' });
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', false);
+    onAllow.mockResolvedValueOnce(undefined);
+    click('Continue');
+    await heading(serverPage);
+    expect(onAllow).toHaveBeenCalledTimes(2);
+  });
+
   it('closing the confirm stays on page 1', () => {
     const { onNotNow, onAllow } = show();
     click('Not now');

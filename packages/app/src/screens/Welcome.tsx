@@ -43,6 +43,8 @@ const PARTS: readonly { part: Part; icon: IconName; title: string; text: string 
   },
 ];
 
+const ASK_FAILED = "Couldn't ask for access. Try again, or allow it later in Settings.";
+
 type Place = 'phone' | 'server' | 'file';
 
 const PLACES: readonly { place: Place; label: string; detail: string }[] = [
@@ -90,6 +92,7 @@ export const Welcome: FC<Props> = ({
 }) => {
   const [page, setPage] = useState<'how' | 'where'>(permissionsAsked ? 'where' : 'how');
   const [asking, setAsking] = useState(false);
+  const [askFailed, setAskFailed] = useState(false);
   const [place, setPlace] = useState<Place>('phone');
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -112,11 +115,15 @@ export const Welcome: FC<Props> = ({
   const allow = async () => {
     close();
     setAsking(true);
+    setAskFailed(false);
     try {
       await onAllow();
+      setPage('where');
+    } catch (e) {
+      console.error('The ask for access failed', e instanceof Error ? e.name : typeof e);
+      setAskFailed(true);
     } finally {
       setAsking(false);
-      setPage('where');
     }
   };
 
@@ -177,13 +184,16 @@ export const Welcome: FC<Props> = ({
         <p className="welcome-note">
           Your runs stay on this phone, or on your own server. Nothing goes anywhere else.
         </p>
+        <StatusNotes notes={[askFailed ? ASK_FAILED : undefined]} />
         {open?.kind === 'notNow' && (
           <SheetForm
             title="Continue without access?"
             onClose={close}
             actions={
               <>
-                <Button onClick={() => void allow()}>Allow access</Button>
+                <Button disabled={asking} onClick={onFirstClick(() => void allow())}>
+                  Allow access
+                </Button>
                 <Button
                   kind="quiet"
                   onClick={() => {
