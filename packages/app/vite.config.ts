@@ -8,6 +8,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: {
     alias: {
+      '@openrun/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
       '@openrun/engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)),
       '@openrun/training': fileURLToPath(new URL('../training/src/index.ts', import.meta.url)),
     },
