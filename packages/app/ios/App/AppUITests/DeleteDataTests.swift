@@ -16,6 +16,7 @@ final class DeleteDataTests: XCTestCase {
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "Today has no Settings link")
         settings.tap()
+        openSubpage(app, "Your data")
         tap(app, "Delete my data")
         let delete = app.webViews.buttons["Delete everything"]
         XCTAssertTrue(delete.waitForExistence(timeout: 10), "The delete sheet did not open")

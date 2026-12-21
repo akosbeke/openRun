@@ -10,15 +10,19 @@ final class RestoreTests: XCTestCase {
     }
 
     func testAFileSavedToFilesRestoresTheTheme() {
-        let app = openSettings()
+        let app = openSettingsPage("Your data")
         let name = "openrun-restore-\(Int(Date().timeIntervalSince1970))"
         saveExport(app, as: name)
 
         // Changed after the export, so only a restore brings the light page back
         app.swipeDown()
+        let back = app.webViews.links["Back to Settings"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Your data has no link back to Settings")
+        back.tap()
         chooseTheme(app, "Dark")
         XCTAssertLessThan(backgroundLuminance(), 0.2)
 
+        openSubpage(app, "Your data")
         tap(app, "Restore from a file")
         pickFile(app, named: name)
         let restore = app.webViews.buttons["Restore"]
@@ -32,7 +36,7 @@ final class RestoreTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "Today did not open with a plan after the restore")
         screenshot("Today after the restore")
         settings.tap()
-        XCTAssertTrue(app.webViews.buttons["Restore from a file"].waitForExistence(timeout: 10), "Settings did not open")
+        XCTAssertTrue(app.webViews.staticTexts["Appearance"].waitForExistence(timeout: 10), "Settings did not open")
         XCTAssertGreaterThan(backgroundLuminance(), 0.8)
     }
 
