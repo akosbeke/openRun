@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import OpenrunCapacitorWatch
 
@@ -5,11 +6,15 @@ final class KeyStoreTests: XCTestCase {
     private let store = KeyStore(service: "org.openrun.server.tests", account: "device-key")
 
     override func setUpWithError() throws {
-        try store.delete()
+        do {
+            try store.delete()
+        } catch let error as KeychainError where error.status == errSecMissingEntitlement {
+            throw XCTSkip("The Keychain needs an entitlement this test host does not have (-34018)")
+        }
     }
 
     override func tearDownWithError() throws {
-        try store.delete()
+        try? store.delete()
     }
 
     func testSetThenGetReturnsKey() throws {
