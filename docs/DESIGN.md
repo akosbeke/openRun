@@ -265,7 +265,7 @@ A drawing of a run's structure, used everywhere a run appears.
 | Hero | 88 pt | workout detail |
 | Overlay, not built yet | 120 pt | activity detail: the planned shape behind the actual pace trace |
 
-With large text, Plan's day rows and the list of runs have no shape.
+From 1.15 times the normal text size, Plan's day rows and the list of runs have no shape.
 
 Shapes are generated from the same structured workout that goes to WorkoutKit, so the picture
 always matches what the watch will do.
@@ -542,7 +542,7 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 
 ### Activity (history and progress)
 
-From top to bottom: header, Health history, volume, records, fitness, all time, runs.
+From top to bottom: header, Health history, volume, records, fitness, all time, recent.
 
 - **Header:** "Activity", with the distance of this month under it ("42.3 km in December") once there is
   a run this month. The round button opens Settings.
@@ -561,13 +561,16 @@ From top to bottom: header, Health history, volume, records, fitness, all time, 
 - **If you raced today:** 5K, 10K, half and marathon from the plan's fitness, a small 10K trend and its
   change. The panel title opens Fitness. It is hidden until the plan has recorded a fitness.
 - **All time:** runs, distance and time, with the date of the first run.
-- **Runs:** every run, newest first: its shape, name, weekday and date, distance, time and pace. A run
-  from another app has the app's name after the date, then the climb when there is one ("120 m climb",
-  feet in miles), and a run without a plan reads "Run".
+- **Recent:** the 5 newest runs and activities: a run's shape, name, weekday and date, distance, time
+  and pace. A run from another app has the app's name after the date, then the climb when there is one
+  ("120 m climb", feet in miles), and a run without a plan reads "Run". With more than 5, a last row
+  "See all activities" opens the page of all of them.
 - **No runs yet** shows in a panel; the volume, records and all time are hidden until there is a run.
 - **Records page:** a row per distance (1K, 1 mile, 5K, 10K, half marathon, marathon) and the longest
   run, with the time, the run and its date. A row opens that run. Treadmill runs don't count. Until
   every run has been read it says so instead of the rows.
+- **All activities page:** every run and activity, newest first, in a panel per month titled with
+  the month and year ("December 2026").
 - **Fitness page:** the same four estimates with a note on where they come from, the 10K trend as a line
   chart ("Faster is higher") with its change, and "What changed it": a row for each time the fitness
   moved, newest first, with its cause, date and basis, and the 10K it gave.
@@ -633,8 +636,8 @@ open on Today. After Delete my data they show again from page 1. Built like the 
 the progress line but no close button.
 
 - **Page 1, "How openRun works":** three rows with a coloured icon each: your plan, on your Apple
-  Watch, back from Apple Health. Under them the privacy line: "Your runs stay on this phone, or on
-  your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
+  Watch, back from Apple Health. Under them the privacy line, behind a lock icon: "Your runs stay on
+  this phone, or on your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
   and a quiet "Not now".
   - **Continue** asks iOS for the Watch, then for Health, then opens page 2.
   - **Not now** opens a sheet, "Continue without access?", with what is missed without each, and
@@ -647,7 +650,7 @@ the progress line but no close button.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when
-  page 1 was shown.
+  page 1 was shown. Without page 1 it is the only page, and shows no progress line.
 - Health import and reading past runs wait until the welcome ends, and the Apple Watch sheet never
   shows over it.
 
@@ -779,8 +782,9 @@ filling the screen per step, and tabular numbers.
   - **Rows:** a value, segments or a button go under the title.
   - **Figures** stand one under the other.
   - **Steps:** the target goes under the name.
-  - **Plan's days and the list of runs** lose their shape, and the size or the figures go under the
-    name.
+  - **Plan's days and the list of runs** keep their shape one step of iOS longer (1.12 times) and
+    from 1.15 times lose it, with the size or the figures under the name. A step further, Plan's day
+    names break on a 375 pt wide phone.
   - **Tables:** cells wrap. A rep has its target and result on a second line, a heart rate zone its
     range, and on the run page each zone has a line.
   - **Change preview:** the date, the old day, and the new one under it behind the arrow.

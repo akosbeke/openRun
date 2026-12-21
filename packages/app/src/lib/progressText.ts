@@ -31,6 +31,9 @@ function monthName(iso: string): string {
   return name;
 }
 
+// "December 2026"
+export const monthTitle = (iso: string): string => `${monthName(iso)} ${iso.slice(0, 4)}`;
+
 export function formatVolume(metres: number, unit: DistanceUnit): string {
   const tenths = Math.round(metres / (metresPer(unit) / 10));
   return tenths < 1000
@@ -64,7 +67,7 @@ export function periodTitle(period: VolumePeriod, v: PeriodVolume): string {
     case 'week':
       return formatDateRange(v.start, v.end);
     case 'month':
-      return `${monthName(v.start)} ${v.start.slice(0, 4)}`;
+      return monthTitle(v.start);
     case 'year':
       return v.start.slice(0, 4);
     case 'all':

@@ -172,8 +172,11 @@ export const Welcome: FC<Props> = ({
             ))}
           </ul>
         </Panel>
-        <p className="welcome-note">
-          Your runs stay on this phone, or on your own server. Nothing goes anywhere else.
+        <p className="welcome-note welcome-privacy">
+          <Icon name="lock" size={18} />
+          <span>
+            Your runs stay on this phone, or on your own server. Nothing goes anywhere else.
+          </span>
         </p>
         {open?.kind === 'notNow' && (
           <SheetForm
@@ -222,8 +225,8 @@ export const Welcome: FC<Props> = ({
       eyebrow="Your training"
       title="Where should your training live?"
       why="You can change this later in Settings."
-      position={2}
-      total={2}
+      position={permissionsAsked ? 1 : 2}
+      total={permissionsAsked ? 1 : 2}
       onBack={permissionsAsked ? undefined : () => setPage('how')}
       footer={
         <Button disabled={restore.phase !== 'idle'} onClick={onFirstClick(next)}>

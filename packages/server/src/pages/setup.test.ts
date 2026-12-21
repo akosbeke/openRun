@@ -108,7 +108,14 @@ describe('the setup link', () => {
       password: 'long enough password',
     });
     expect(res.status).toBe(400);
+    expect(await res.text()).toContain('Choose a username.');
     expect(count(server.db, 'accounts')).toBe(0);
+  });
+
+  it('asks for a username and says it is unique', async () => {
+    const page = await (await new Browser(server).get(`/setup?code=${server.setupCode}`)).text();
+    expect(page).toContain('<label for="name">Username</label>');
+    expect(page).toContain("You sign in with this. It can't be the same as another runner's.");
   });
 
   it('refuses a post from another site', async () => {

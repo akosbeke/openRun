@@ -89,6 +89,7 @@ const PLACE_NAMES: Partial<Record<Route['name'], string>> = {
   today: 'Today',
   plan: 'Plan',
   activity: 'Activity',
+  activities: 'All activities',
   records: 'Records',
   fitness: 'Fitness',
   settings: 'Settings',

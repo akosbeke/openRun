@@ -63,6 +63,9 @@ describe('invites', () => {
     const browser = new Browser(server);
     const form = await browser.get(`/invite?code=${code}`);
     expect(form.status).toBe(200);
+    const page = await form.text();
+    expect(page).toContain('Choose a username and a password.');
+    expect(page).toContain("You sign in with this. It can't be the same as another runner's.");
     const res = await browser.post('/invite', { code, ...RUNNER });
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/account');
@@ -123,7 +126,7 @@ describe('invites', () => {
     );
     const refused = answers.find((r) => r.status === 400);
     expect(answers.map((r) => r.status).sort()).toEqual([303, 400]);
-    expect(await refused?.text()).toContain('This name is taken.');
+    expect(await refused?.text()).toContain('This username is taken.');
     expect(count(server.db, 'accounts')).toBe(2);
     expect(count(server.db, 'invites', "kind = 'invite' AND used_at IS NULL")).toBe(1);
   });

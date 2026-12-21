@@ -28,7 +28,9 @@ describe('sign-in', () => {
 
   it('starts a session cookie with the right password', async () => {
     const browser = new Browser(server);
-    expect((await browser.get('/signin')).status).toBe(200);
+    const form = await browser.get('/signin');
+    expect(form.status).toBe(200);
+    expect(await form.text()).toContain('<label for="name">Username</label>');
     const res = await browser.post('/signin', ADMIN);
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/account');
@@ -60,7 +62,9 @@ describe('sign-in', () => {
     });
     expect(wrongName.status).toBe(401);
     expect(wrongPassword.status).toBe(401);
-    expect(await wrongName.text()).toBe(await wrongPassword.text());
+    const answer = await wrongPassword.text();
+    expect(answer).toContain('Wrong username or password.');
+    expect(await wrongName.text()).toBe(answer);
     expect(wrongName.headers.getSetCookie()).toEqual([]);
   });
 

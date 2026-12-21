@@ -135,6 +135,11 @@ td {
 .error {
   color: #c4302b;
 }
+.hint {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
 a {
   color: inherit;
 }

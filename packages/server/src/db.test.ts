@@ -67,7 +67,7 @@ describe('openDatabase', () => {
     ).toThrow(/FOREIGN KEY/);
   });
 
-  it('treats sign-in names as unique regardless of case', () => {
+  it('treats usernames as unique regardless of case', () => {
     addAccount('Ada');
     expect(() => addAccount('ada')).toThrow(/UNIQUE/);
   });

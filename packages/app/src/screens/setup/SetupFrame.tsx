@@ -26,16 +26,18 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
   <div className="setup">
     <div className="setup-bar">
       {onBack && <IconButton icon="back" label="Back" onClick={onFirstClick(onBack)} />}
-      <div
-        className="setup-progress"
-        role="progressbar"
-        aria-label={`Step ${position} of ${total}`}
-        aria-valuemin={1}
-        aria-valuemax={total}
-        aria-valuenow={position}
-      >
-        <div style={{ width: `${(position / total) * 100}%` }} />
-      </div>
+      {total > 1 && (
+        <div
+          className="setup-progress"
+          role="progressbar"
+          aria-label={`Step ${position} of ${total}`}
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={position}
+        >
+          <div style={{ width: `${(position / total) * 100}%` }} />
+        </div>
+      )}
       {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
     </div>
     <div className="setup-head">

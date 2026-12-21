@@ -9,6 +9,7 @@ export type Route =
   | { name: 'plans' }
   | { name: 'insights' }
   | { name: 'activity' }
+  | { name: 'activities' }
   | { name: 'zones' }
   | { name: 'fitness' }
   | { name: 'records' }
@@ -52,6 +53,7 @@ function parseRoute(path: string): Route {
   if (path === '/plans') return { name: 'plans' };
   if (path === '/insights') return { name: 'insights' };
   if (path === '/activity') return { name: 'activity' };
+  if (path === '/activities') return { name: 'activities' };
   if (path === '/zones') return { name: 'zones' };
   if (path === '/fitness') return { name: 'fitness' };
   if (path === '/records') return { name: 'records' };

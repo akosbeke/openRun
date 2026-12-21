@@ -37,6 +37,7 @@ describe('the admin page', () => {
     server.clock.set(new Date('2026-12-22T10:05:00Z'));
     await runner.get('/account');
     const page = await (await admin.get('/admin')).text();
+    expect(page).toContain('<th>Username</th>');
     expect(page).toContain('&lt;i&gt;Runner&lt;/i&gt;');
     expect(page).not.toContain('<i>Runner</i>');
     expect(page).toContain('2026-12-20 08:00');

@@ -16,7 +16,7 @@ import {
   type PageDeps,
 } from './common.js';
 
-const WRONG = 'Wrong name or password.';
+const WRONG = 'Wrong username or password.';
 
 // The same answer for a wrong name and a wrong password: the name is not echoed.
 function signInPage(status: number, next: string, error?: string): Reply {

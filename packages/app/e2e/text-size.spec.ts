@@ -193,8 +193,9 @@ const badTexts = (page: Page) =>
     return bad;
   });
 
-// Just under the layouts of large text, the steps of iOS above the normal size, and the largest
-const SIZES = [17.5, 19, 21, 24, 32];
+// Just under the layouts of large text, the step of iOS whose rows keep their picture, the steps above,
+// and the largest
+const SIZES = [17.5, 18, 19, 21, 24, 32];
 
 async function expectFits(page: Page) {
   await expectStill(page);
@@ -303,6 +304,20 @@ for (const unit of ['km', 'mi'] as const)
           });
       });
   });
+
+test('rows keep their picture one step of iOS above the normal size', async ({ page }) => {
+  await seed(page, DATA);
+  for (const [hash, picture] of [
+    ['/activity', '.past-run-row > :is(.shape, .block-shape)'],
+    ['/plan', '.plan-day > :is(.shape, .block-shape)'],
+  ] as const) {
+    await open(page, hash, 16 * 1.12);
+    await expect(page.locator(picture).first()).toBeVisible();
+    await setTextSize(page, 16 * 1.24);
+    await expect(page.locator('html')).toHaveAttribute('data-rows', 'stacked');
+    await expect(page.locator(picture).first()).toBeHidden();
+  }
+});
 
 test('a rest day stands in the middle of its row', async ({ page }) => {
   await seed(page, DATA);
