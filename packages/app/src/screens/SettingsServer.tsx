@@ -21,7 +21,7 @@ export function SettingsServer({ date, server }: { date: IsoDate; server: Server
         }
         title="Your server"
       />
-      <ServerGroup server={server} titled={false} />
+      <ServerGroup server={server} />
     </div>
   );
 }

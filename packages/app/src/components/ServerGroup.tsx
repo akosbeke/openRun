@@ -40,7 +40,7 @@ type Open =
 
 const changes = (n: number) => (n === 0 ? 'No changes' : `${n} ${n === 1 ? 'change' : 'changes'}`);
 
-function statusRow(status: SyncStatus, now: Date): StatusRow {
+export function statusRow(status: SyncStatus, now: Date): StatusRow {
   switch (status.kind) {
     case 'upToDate':
       return {
@@ -122,14 +122,7 @@ const ACTION_LABELS = {
 const hostOf = (address: string) => new URL(address).host;
 
 // iPhone only. An unreadable sync state leaves sync off, so it shows as not connected.
-// titled: false when a page title already says "Your server"
-export function ServerGroup({
-  server,
-  titled = true,
-}: {
-  server: ServerSync;
-  titled?: boolean;
-}): ReactNode {
+export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -211,10 +204,7 @@ export function ServerGroup({
   return (
     <div>
       {row === undefined || address === undefined ? (
-        <Group
-          label={titled ? 'Your server' : undefined}
-          note="A server you run keeps your training, so your AI assistant and a browser can use it too."
-        >
+        <Group note="A server you run keeps your training, so your AI assistant and a browser can use it too.">
           <Row
             title="Connect a server"
             sub="Optional. Without one, everything stays on this phone."
@@ -222,10 +212,7 @@ export function ServerGroup({
           />
         </Group>
       ) : (
-        <Group
-          label={titled ? 'Your server' : undefined}
-          note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone."
-        >
+        <Group note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.">
           <Row
             title={hostOf(address)}
             {...(account !== undefined && { sub: `Signed in as ${account}` })}

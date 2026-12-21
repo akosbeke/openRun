@@ -57,6 +57,8 @@ describe('SettingsServer', () => {
   it('opens a sheet from the page', () => {
     render(<SettingsServer date="2026-12-15" server={serverSync(undefined)} />);
     fireEvent.click(screen.getByText('Connect a server'));
-    within(screen.getByRole('dialog'));
+    within(screen.getByRole('dialog', { name: 'Connect a server' })).getByText(
+      'The address of your own openRun server.',
+    );
   });
 });

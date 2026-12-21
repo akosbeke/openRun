@@ -38,7 +38,11 @@ function show(status: SyncStatus | undefined, waiting = 0) {
   return { props, flow, rerender, gaps: () => reportGaps() };
 }
 
-const group = () => within(screen.getByRole('region', { name: 'Your server' }));
+const group = () => {
+  const panel = document.querySelector<HTMLElement>('.group');
+  if (panel === null) throw new Error('No group is shown');
+  return within(panel);
+};
 const rowText = (title: string) => group().getByText(title).closest('.row')?.textContent;
 const sheet = () => within(screen.getByRole('dialog'));
 

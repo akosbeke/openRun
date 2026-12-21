@@ -804,3 +804,9 @@ label.row-title {
   text-align: center;
   color: var(--ink-2);
 }
+
+.row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}

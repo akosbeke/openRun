@@ -54,10 +54,13 @@ const restoreState = (
   });
 
 // The sheets have buttons of their own, so only those of the group's rows
-const dataRows = () =>
-  within(screen.getByRole('region', { name: 'Your data' }))
+const dataRows = () => {
+  const panel = document.querySelector<HTMLElement>('.group');
+  if (panel === null) throw new Error('No group is shown');
+  return within(panel)
     .getAllByRole('button')
     .filter((b): b is HTMLButtonElement => b.closest('[role="dialog"]') === null);
+};
 
 const openDelete = vi.fn();
 const wipeState = (phase: 'closed' | 'open' | 'deleting' = 'closed', failed = false) =>
@@ -83,7 +86,6 @@ describe('ExportRows', () => {
   it('lists both exports with their format, the restore, the delete and where the files go', () => {
     state();
     render(<ExportRows version="1.0.0" />);
-    screen.getByRole('region', { name: 'Your data' });
     expect(screen.getByRole('button', { name: 'Export everything JSON' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Export runs CSV' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Restore from a file' })).toBeTruthy();

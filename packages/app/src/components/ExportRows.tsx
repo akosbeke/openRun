@@ -75,16 +75,13 @@ export function RestorePreview({
 }
 
 // Export, restore and delete share their busy state, so each waits for the others.
-// serverAddress: the server this phone is connected to, if any. titled: false when a page title
-// already says "Your data"
+// serverAddress: the server this phone is connected to, if any
 export function ExportRows({
   version,
   serverAddress,
-  titled = true,
 }: {
   version: string;
   serverAddress?: string | undefined;
-  titled?: boolean;
 }): ReactNode {
   const exporter = useExport(version);
   const restore = useRestore();
@@ -96,10 +93,7 @@ export function ExportRows({
   const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <div>
-      <Group
-        label={titled ? 'Your data' : undefined}
-        note="The files include your heart rate and training history. They go only where you save them."
-      >
+      <Group note="The files include your heart rate and training history. They go only where you save them.">
         {SETTINGS_EXPORTS.map((option) => (
           <ExportRow key={option.kind} option={option} exporter={exporter} disabled={disabled} />
         ))}

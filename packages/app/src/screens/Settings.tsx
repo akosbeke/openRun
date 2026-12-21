@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
 import { BackLink } from '../components/BackLink';
-import { ExportRows } from '../components/ExportRows';
-import { ServerGroup } from '../components/ServerGroup';
+import { statusRow } from '../components/ServerGroup';
 import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
 import { UnitControl } from '../components/UnitControl';
@@ -113,6 +112,20 @@ function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): vo
   );
 }
 
+// Not connected without a server or a status to show, as in ServerGroup
+function ServerValue({ server }: { server: ServerSync }) {
+  const { sync, status } = server;
+  const hasServer = status?.kind === 'disconnected' || sync?.connection() !== undefined;
+  if (status === undefined || !hasServer) return 'Not connected';
+  const { title, tone } = statusRow(status, new Date());
+  return (
+    <span className="row-status">
+      {tone !== 'off' && <span className="status-dot" data-tone={tone} aria-hidden="true" />}
+      {title}
+    </span>
+  );
+}
+
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
@@ -218,14 +231,24 @@ export function Settings({
           )}
         </Group>
       )}
-      {native && <ServerGroup server={server} />}
+      {native && (
+        <Group>
+          <Row
+            title="Your server"
+            value={<ServerValue server={server} />}
+            href={toHash({ name: 'settingsServer' }, date)}
+          />
+        </Group>
+      )}
       <Group label="Appearance">
         <Row
           title="Theme"
           end={<Segmented label="Theme" options={THEMES} value={theme} onChange={onTheme} />}
         />
       </Group>
-      <ExportRows version={version} serverAddress={server.sync?.connection()?.address} />
+      <Group>
+        <Row title="Your data" href={toHash({ name: 'settingsData' }, date)} />
+      </Group>
       <Group label="About">
         <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />
       </Group>

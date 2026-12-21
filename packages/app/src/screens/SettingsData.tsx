@@ -28,7 +28,7 @@ export function SettingsData({
         }
         title="Your data"
       />
-      <ExportRows version={version} serverAddress={serverAddress} titled={false} />
+      <ExportRows version={version} serverAddress={serverAddress} />
     </div>
   );
 }
