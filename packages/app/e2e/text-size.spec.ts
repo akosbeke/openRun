@@ -233,6 +233,8 @@ for (const unit of ['km', 'mi'] as const)
         '/insights',
         '/zones',
         '/settings',
+        '/settings/server',
+        '/settings/data',
         '/plans',
         workout(hard),
         workout(done),

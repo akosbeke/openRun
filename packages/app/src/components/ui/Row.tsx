@@ -6,7 +6,7 @@ type RowContent = {
   icon?: IconName;
   title: string;
   sub?: ReactNode;
-  value?: string | undefined;
+  value?: ReactNode;
   end?: ReactNode;
 };
 

@@ -40,7 +40,7 @@ type Open =
 
 const changes = (n: number) => (n === 0 ? 'No changes' : `${n} ${n === 1 ? 'change' : 'changes'}`);
 
-function statusRow(status: SyncStatus, now: Date): StatusRow {
+export function statusRow(status: SyncStatus, now: Date): StatusRow {
   switch (status.kind) {
     case 'upToDate':
       return {
@@ -204,10 +204,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   return (
     <div>
       {row === undefined || address === undefined ? (
-        <Group
-          label="Your server"
-          note="A server you run keeps your training, so your AI assistant and a browser can use it too."
-        >
+        <Group note="A server you run keeps your training, so your AI assistant and a browser can use it too.">
           <Row
             title="Connect a server"
             sub="Optional. Without one, everything stays on this phone."
@@ -215,10 +212,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
           />
         </Group>
       ) : (
-        <Group
-          label="Your server"
-          note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone."
-        >
+        <Group note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.">
           <Row
             title={hostOf(address)}
             {...(account !== undefined && { sub: `Signed in as ${account}` })}

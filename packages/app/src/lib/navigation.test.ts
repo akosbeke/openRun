@@ -63,6 +63,8 @@ it('knows the tabs', () => {
 it('names the places Back can lead to', () => {
   expect(placeName({ name: 'past', id: 'x' })).toBe('Past plan');
   expect(placeName({ name: 'pastWorkout', plan: 'x', id: 'y' })).toBe('Workout');
+  expect(placeName({ name: 'settingsServer' })).toBe('Your server');
+  expect(placeName({ name: 'settingsData' })).toBe('Your data');
   expect(placeName({ name: 'setup', step: 'kind' })).toBeUndefined();
 });
 

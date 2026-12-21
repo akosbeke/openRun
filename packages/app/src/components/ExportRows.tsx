@@ -93,10 +93,7 @@ export function ExportRows({
   const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <div>
-      <Group
-        label="Your data"
-        note="The files include your heart rate and training history. They go only where you save them."
-      >
+      <Group note="The files include your heart rate and training history. They go only where you save them.">
         {SETTINGS_EXPORTS.map((option) => (
           <ExportRow key={option.kind} option={option} exporter={exporter} disabled={disabled} />
         ))}

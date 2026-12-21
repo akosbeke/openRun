@@ -6,7 +6,7 @@ import { expect, test } from './test';
 test.describe('export', () => {
   test('Export everything downloads the plan as JSON', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
 
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: /^Export everything/ }).click();
@@ -21,7 +21,7 @@ test.describe('export', () => {
 
   test('Export runs downloads the runs as CSV', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
 
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: /^Export runs/ }).click();
@@ -45,7 +45,7 @@ test.describe('export', () => {
       );
     }, run);
     await page.goto('/');
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
 
     const exported = async (name: RegExp) => {
       const download = page.waitForEvent('download');

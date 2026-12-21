@@ -176,6 +176,24 @@ extension XCTestCase {
         return app
     }
 
+    // Opens a Settings subpage ("Your data", "Your server") from Settings. The row's name includes its value,
+    // after a space, or after line breaks when the value has a status dot.
+    func openSubpage(_ app: XCUIApplication, _ name: String) {
+        let row = app.webViews.links.matching(NSPredicate(
+            format: "label == %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", name, name + " ", name + "\n")).firstMatch
+        XCTAssertTrue(
+            row.waitForExistence(timeout: 10),
+            "Settings has no \"\(name)\" row; links: \(app.webViews.links.allElementsBoundByIndex.map(\.label))")
+        if !row.isHittable { app.swipeUp() }
+        row.tap()
+    }
+
+    func openSettingsPage(_ name: String) -> XCUIApplication {
+        let app = openSettings()
+        openSubpage(app, name)
+        return app
+    }
+
     func chooseSaveToFiles(_ app: XCUIApplication) {
         let saveToFiles = app.cells["Save to Files"].firstMatch
         XCTAssertTrue(saveToFiles.waitForExistence(timeout: 10), "The sheet has no Save to Files")

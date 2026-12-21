@@ -15,7 +15,7 @@ final class ServerConnectUITests: XCTestCase {
         let password = try XCTUnwrap(env["OPENRUN_TEST_PASSWORD"])
         let host = try XCTUnwrap(URLComponents(string: server).flatMap { c in c.host.map { "\($0):\(c.port ?? 80)" } })
 
-        let app = openSettings()
+        let app = openSettingsPage("Your server")
         tap(app, "Connect a server")
         let address = app.webViews.textFields["Server address"]
         XCTAssertTrue(address.waitForExistence(timeout: 10), "The connect sheet did not open")
@@ -28,9 +28,11 @@ final class ServerConnectUITests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts["Signed in as \(runner)"].exists, "Settings does not name the account")
         screenshot("Settings connected")
 
-        scrollUpAndFollow(app, "Back to Today", leaving: "Your server")
+        scrollUpAndFollow(app, "Back to Settings", leaving: "Back to Settings")
+        scrollUpAndFollow(app, "Back to Today", leaving: "Appearance")
         skipAMissedRun(app)
         scrollUpAndFollow(app, "Settings", leaving: "Week")
+        openSubpage(app, "Your server")
         expectUpToDate(app)
         screenshot("Settings after the skip")
 
@@ -40,6 +42,7 @@ final class ServerConnectUITests: XCTestCase {
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "Today did not open after the relaunch")
         settings.tap()
+        openSubpage(app, "Your server")
         let syncNow = app.webViews.buttons["Sync now"]
         XCTAssertTrue(syncNow.waitForExistence(timeout: 20), "Settings shows no Sync now after the relaunch")
         reveal(app, syncNow)

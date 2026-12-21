@@ -4,6 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { openPlace } from '../lib/navigation';
 import { fixturePlans, milesPlan, repeatedWeekPlan } from '../test/plans';
 import { proposing } from '../test/propose';
+import type { SyncStatus } from '../lib/sync/controller';
 import { Settings } from './Settings';
 
 type Props = ComponentProps<typeof Settings>;
@@ -53,17 +54,32 @@ const pressed = (group: string) =>
 describe('Settings', () => {
   afterEach(() => openedFrom({ index: 0 }));
 
-  it('has the server group between Watch and Health and Your data on the iPhone', () => {
+  it('lists a server row after Watch and Health and Your data after Appearance on the iPhone', () => {
     show();
     const labels = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(labels.indexOf('Your server')).toBe(labels.indexOf('Watch and Health') + 1);
-    expect(labels.indexOf('Your data')).toBeGreaterThan(labels.indexOf('Your server'));
+    expect(labels).toEqual(['You', 'Watch and Health', 'Appearance', 'About']);
+    const rows = screen.getAllByRole('link').map((a) => a.textContent?.replace(/\s+/g, ' ').trim());
+    expect(rows.indexOf('Your server Not connected')).toBeGreaterThan(
+      rows.findIndex((t) => t?.startsWith('Heart rate zones')),
+    );
+    expect(rows.indexOf('Your data')).toBeGreaterThan(rows.indexOf('Your server Not connected'));
   });
 
-  it('the group is absent on the web build', () => {
+  it('leaves out the server row on the web build but keeps Your data', () => {
     show({ native: false });
-    expect(screen.queryByRole('region', { name: 'Your server' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Your server/ })).toBeNull();
     expect(screen.queryByText('Connect a server')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Your data' }).getAttribute('href')).toBe(
+      '#/settings/data?date=2026-12-15',
+    );
+  });
+
+  it('puts the server and the data in panels without a group label', () => {
+    show();
+    for (const name of [/^Your server/, 'Your data']) {
+      const group = screen.getByRole('link', { name }).closest('.group');
+      expect(group?.querySelector('h2')).toBeNull();
+    }
   });
 
   it('goes back to Today', () => {
@@ -274,24 +290,87 @@ describe('Settings', () => {
   });
 });
 
-describe('Settings data export', () => {
-  const labels = () =>
-    screen
-      .getAllByRole('region')
-      .map((region) => within(region).getByRole('heading', { level: 2 }).textContent);
+describe('Settings server row', () => {
+  const connected = (status: SyncStatus | undefined, address = 'https://run.example.com') =>
+    ({
+      sync: {
+        connection: () => ({ address, account: 'Ana' }),
+        syncNow: vi.fn(),
+        waiting: () => 0,
+        retire: vi.fn(),
+      },
+      status,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      flow: vi.fn(),
+    }) as unknown as Props['server'];
+  const row = () => screen.getByRole('link', { name: /^Your server/ });
 
-  it('puts Your data between Appearance and About, on the web too', () => {
-    show({ native: false });
-    expect(labels()).toEqual(['You', 'Appearance', 'Your data', 'About']);
+  it('links to the server page and says Not connected without a dot', () => {
+    show();
+    expect(row().getAttribute('href')).toBe('#/settings/server?date=2026-12-15');
+    screen.getByRole('link', { name: 'Your server Not connected' });
+    expect(row().querySelector('.status-dot')).toBeNull();
+  });
+
+  it('says Up to date with a green dot hidden from screen readers', () => {
+    show({ server: connected({ kind: 'upToDate', at: '2026-12-15T08:00:00Z' }) });
+    screen.getByRole('link', { name: 'Your server Up to date' });
+    const dot = row().querySelector('.status-dot');
+    expect(dot?.getAttribute('data-tone')).toBe('good');
+    expect(dot?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows a waiting state with an amber dot and its title', () => {
+    show({ server: connected({ kind: 'waiting', count: 2, offline: false }) });
+    screen.getByRole('link', { name: 'Your server 2 changes waiting' });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
     cleanup();
-    show({ native: true });
-    expect(labels()).toEqual([
-      'You',
-      'Watch and Health',
-      'Your server',
-      'Appearance',
-      'Your data',
-      'About',
-    ]);
+    show({ server: connected({ kind: 'updateApp' }) });
+    screen.getByRole('link', { name: 'Your server Update openRun' });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
+  });
+
+  it.each<[SyncStatus, string]>([
+    [{ kind: 'recheck', label: 'Long run', behind: 1 }, 'Your server 2 changes waiting'],
+    [{ kind: 'updateServer', count: 1 }, 'Your server Update your openRun server'],
+    [{ kind: 'tooLarge' }, "Your server Can't sync a change"],
+    [{ kind: 'broken', reason: 'invalid' }, "Your server Can't sync"],
+    [{ kind: 'stopped' }, "Your server Can't sync"],
+    [
+      {
+        kind: 'choose',
+        phone: {} as Extract<SyncStatus, { kind: 'choose' }>['phone'],
+        server: {} as Extract<SyncStatus, { kind: 'choose' }>['server'],
+      },
+      'Your server Which training to keep?',
+    ],
+  ])('shows %j with an amber dot', (status, name) => {
+    show({ server: connected(status) });
+    screen.getByRole('link', { name });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
+  });
+
+  it('shows an offline wait with an amber dot', () => {
+    show({ server: connected({ kind: 'waiting', count: 0, offline: true }) });
+    screen.getByRole('link', { name: 'Your server No changes waiting' });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
+  });
+
+  it('shows a disconnected server as such, without a dot', () => {
+    show({
+      server: connected({ kind: 'disconnected', address: 'https://run.example.com' }),
+    });
+    screen.getByRole('link', { name: 'Your server Disconnected' });
+    expect(row().querySelector('.status-dot')).toBeNull();
+  });
+});
+
+describe('Settings data row', () => {
+  it('links to the data page', () => {
+    show();
+    expect(screen.getByRole('link', { name: 'Your data' }).getAttribute('href')).toBe(
+      '#/settings/data?date=2026-12-15',
+    );
   });
 });

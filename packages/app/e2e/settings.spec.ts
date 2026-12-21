@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import { chooseUnit, createRacePlan, expectNoSidewaysScroll } from './helpers';
+import {
+  chooseUnit,
+  createRacePlan,
+  expectNoSidewaysScroll,
+  expectStill,
+  scrollY,
+} from './helpers';
 import { expect, test } from './test';
 
 // The title, value and control of a row stand beside each other, inside the panel's padding
@@ -85,7 +91,7 @@ test.describe('settings', () => {
   test('a note about your data comes on screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await createRacePlan(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
     await page
       .getByLabel('Restore from a file')
       .and(page.locator('input'))
@@ -112,6 +118,13 @@ test.describe('settings', () => {
     await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('button', { name: /^Your plan is still in km/ })).toBeVisible();
     await fits();
+  });
+
+  test('Your data fits at 375 px while an export is prepared', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await createRacePlan(page);
+    await page.goto('/#/settings/data');
+    await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
 
     // The file is put together from an async generator, which now never gives its first part
     await page.evaluate(() => {
@@ -120,6 +133,33 @@ test.describe('settings', () => {
     });
     await page.getByRole('button', { name: /^Export everything/ }).click();
     await expect(page.getByRole('button', { name: 'Export everything Preparing…' })).toBeVisible();
-    await fits();
+    await expectNoSidewaysScroll(page);
+    await expectRowsFit(page);
+  });
+
+  test('Your data opens from Settings and Back keeps the place in Settings', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 400 });
+    await createRacePlan(page);
+    await page.goto('/#/settings');
+    const row = page.getByRole('link', { name: /^Your data/ });
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const before = await scrollY(page);
+    expect(before).toBeGreaterThan(0);
+
+    await row.click();
+    await expect(page).toHaveURL(/#\/settings\/data/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Back to Settings' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expectStill(page);
+    expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
+  });
+
+  test('Your server in the browser shows Settings', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('/#/settings/server');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/settings(\?|$)/);
   });
 });

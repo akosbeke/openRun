@@ -97,6 +97,8 @@ import { PaceInsights } from './screens/PaceInsights';
 import { PlanEmpty, PlanScreen } from './screens/PlanScreen';
 import { RunRoute } from './screens/RunScreen';
 import { Settings } from './screens/Settings';
+import { SettingsData } from './screens/SettingsData';
+import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
@@ -257,6 +259,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [regionUnit, setRegionUnit] = useState<DistanceUnit>('km');
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
+  const native = Capacitor.isNativePlatform();
   const planMissing = loadedPlan === undefined && needsPlan(route);
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
@@ -464,6 +467,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   useEffect(() => {
     if (planMissing) replaceHash(toHash({ name: 'today' }, date));
   }, [planMissing, date]);
+
+  // Your server is an iPhone page; the browser has Settings
+  useEffect(() => {
+    if (route.name === 'settingsServer' && !native) replaceHash(toHash({ name: 'settings' }, date));
+  }, [route.name, native, date]);
 
   useEffect(() => {
     if (store.doc().unit === undefined) void deviceUnit().then(setRegionUnit);
@@ -946,10 +954,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             date={date}
           />
         )}
-        {route.name === 'settings' && (
+        {(route.name === 'settings' || (route.name === 'settingsServer' && !native)) && (
           <Settings
             date={date}
-            native={Capacitor.isNativePlatform()}
+            native={native}
             plan={plan}
             today={today}
             pendingIds={pendingIds}
@@ -976,6 +984,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }}
             version={__APP_VERSION__}
             server={{ ...server, flow: connectFlow }}
+          />
+        )}
+        {route.name === 'settingsServer' && native && (
+          <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />
+        )}
+        {route.name === 'settingsData' && (
+          <SettingsData
+            date={date}
+            version={__APP_VERSION__}
+            serverAddress={server.sync?.connection()?.address}
           />
         )}
         {route.name === 'plans' && plan && (

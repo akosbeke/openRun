@@ -36,7 +36,7 @@ async function createBasePlan(page: Page) {
 }
 
 async function exportText(page: Page): Promise<string> {
-  await page.goto('/#/settings');
+  await page.goto('/#/settings/data');
   await storedData(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Export everything/ }).click();
@@ -80,7 +80,7 @@ test.describe('restore', () => {
     const saved = await exportText(page);
 
     await clearAndReload(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
     await pickFile(page, saved);
     await expect(preview(page)).toContainText('Spring 10K');
     await expect(preview(page)).toContainText('1 added');
@@ -102,7 +102,7 @@ test.describe('restore', () => {
     await clearAndReload(page);
     await createBasePlan(page);
 
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
     await pickFile(page, saved);
     await expect(preview(page)).toContainText('Spring 10K');
     await expect(preview(page)).toContainText(/Base plan.* moves to Past plans/);
@@ -118,7 +118,7 @@ test.describe('restore', () => {
   test('a file that is not an export is refused and changes nothing', async ({ page }) => {
     await createRacePlan(page);
     const before = await storedData(page);
-    await page.goto('/#/settings');
+    await page.goto('/#/settings/data');
 
     await pickFile(page, '{"name":"something else"}');
 
@@ -167,11 +167,13 @@ test.describe('restore', () => {
     const saved = await exportText(page);
     await page.goto('/#/today');
     await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: /^Your data/ }).click();
     await pickFile(page, saved);
     await restore(page);
 
+    // Today took the place of Your data, so Back lands on Settings
     await page.goBack();
-    await expect(page).not.toHaveURL(/settings/);
-    await expectToday(page);
+    await expect(page).toHaveURL(/#\/settings\?/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
 });

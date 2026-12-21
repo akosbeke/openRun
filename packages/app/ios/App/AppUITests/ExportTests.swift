@@ -10,14 +10,14 @@ final class ExportTests: XCTestCase {
     }
 
     func testClosingTheSheetOrThePickerEnablesTheRowAgain() {
-        let app = openSettings()
+        let app = openSettingsPage("Your data")
         tap(app, "Export everything")
         waitForSheet(app)
         screenshot("Share sheet")
         closeSheet(app)
         expectRowBack(app, after: "sheet")
 
-        app.webViews.links["Settings"].tap()
+        openSubpage(app, "Your data")
         tap(app, "Export everything")
         waitForSheet(app)
         chooseSaveToFiles(app)
@@ -48,9 +48,9 @@ final class ExportTests: XCTestCase {
         app.swipeUp()
         screenshot("Settings Your data after the \(closed) closed")
         app.swipeDown()
-        let back = app.webViews.links["Back to Today"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "Settings has no link back to Today")
+        let back = app.webViews.links["Back to Settings"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Your data has no link back to Settings")
         back.tap()
-        XCTAssertTrue(app.webViews.links["Settings"].waitForExistence(timeout: 10), "The page did not respond to a tap")
+        XCTAssertTrue(app.webViews.links["Back to Today"].waitForExistence(timeout: 10), "The page did not respond to a tap")
     }
 }
