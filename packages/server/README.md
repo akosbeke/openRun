@@ -50,8 +50,7 @@ assistant talks to comes in a later version.
 
 Claude Desktop, claude.ai and the Claude mobile apps call the server from Anthropic's cloud, so the
 server must be reachable on the internet over HTTPS on port 443, through a reverse proxy or a tunnel
-(see Behind a reverse proxy), and `PUBLIC_URL` must be that address. Claude Code calls from the
-machine it runs on.
+(see Behind a reverse proxy), and `PUBLIC_URL` must be that address.
 
 To allow only Claude, allow Anthropic's address ranges `160.79.104.0/21` and `153.61.208.0/20`. All
 Anthropic customers share them, so they are not enough as the only protection.

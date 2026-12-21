@@ -179,7 +179,13 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     pageHandler(async (req) => {
       const { session } = await sessionForm(deps, req);
       const id = idParam(req);
-      if (!listAssistants(deps.db, session.account.id).some((a) => a.id === id)) return notFound();
+      const own = deps.db
+        .prepare(
+          `SELECT 1 FROM devices
+           WHERE id = ? AND account_id = ? AND client = 'assistant' AND revoked_at IS NULL`,
+        )
+        .get(id, session.account.id);
+      if (!own) return notFound();
       deps.db.transaction(() => revokeAssistant(deps.db, id, deps.clock()));
       return redirect('/account?done=assistant');
     }),
