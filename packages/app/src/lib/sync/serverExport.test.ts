@@ -6,12 +6,13 @@ import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
 import { exportServerTraining } from './serverExport';
 
-const saved = vi.hoisted(() => ({ name: '', text: '' }));
+const saved = vi.hoisted(() => ({ name: '', text: '', completed: true }));
 vi.mock('../export/saveFile', () => ({
   async saveFile(file: { name: string }, chunks: AsyncIterable<string>) {
     saved.name = file.name;
     saved.text = '';
     for await (const chunk of chunks) saved.text += chunk;
+    return saved.completed;
   },
 }));
 
@@ -62,6 +63,15 @@ describe('exporting the server’s training', () => {
     expect(file.training.id).toBe(training.id);
     expect(file.runs.map((r) => [r.id, r.track])).toEqual([['server-run', track]]);
     expect(file.missing).toEqual([]);
+  });
+
+  it('resolves whether the runner completed the share', async () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    saved.completed = true;
+    await expect(exportServerTraining(doc, new Map(), now)).resolves.toBe(true);
+    saved.completed = false;
+    await expect(exportServerTraining(doc, new Map(), now)).resolves.toBe(false);
+    saved.completed = true;
   });
 
   it('reports a track the server did not have', async () => {

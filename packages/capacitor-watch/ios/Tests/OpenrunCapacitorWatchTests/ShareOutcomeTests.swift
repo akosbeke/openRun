@@ -18,6 +18,23 @@ final class ShareOutcomeTests: XCTestCase {
         }
     }
 
+    func testResolvesNotCompletedWhenTheRunnerClosedTheSheetWithoutSharing() {
+        let outcome = ShareOutcome()
+        guard case .resolved(let completed)? = outcome.report(error: nil, completed: false, sheetGone: true) else {
+            return XCTFail("did not resolve")
+        }
+        XCTAssertFalse(completed)
+    }
+
+    func testResolvesCompletedWhenAnyHandlerCallCompleted() {
+        let outcome = ShareOutcome()
+        XCTAssertNil(outcome.report(error: nil, completed: true, sheetGone: false))
+        guard case .resolved(let completed)? = outcome.report(error: nil, completed: false, sheetGone: true) else {
+            return XCTFail("did not resolve")
+        }
+        XCTAssertTrue(completed)
+    }
+
     func testRejectsWithAnErrorReportedWhileOpenOnceTheSheetIsGone() {
         let outcome = ShareOutcome()
         XCTAssertNil(outcome.report(error: Failure(), completed: false, sheetGone: false))

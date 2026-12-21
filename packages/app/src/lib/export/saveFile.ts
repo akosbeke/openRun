@@ -45,7 +45,7 @@ export async function clearExports(): Promise<void> {
   if (Capacitor.isNativePlatform()) await removeFolder();
 }
 
-async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
   await removeFolder();
   try {
     const path = `${EXPORT_FOLDER}/${file.name}`;
@@ -57,13 +57,13 @@ async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): P
       first = false;
     }
     const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
-    await AppSettings.shareFile({ path: uri });
+    return (await AppSettings.shareFile({ path: uri })).completed;
   } finally {
     await removeFolder();
   }
 }
 
-async function download(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+async function download(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
   const parts: string[] = [];
   for await (const chunk of chunks) parts.push(chunk);
   const url = URL.createObjectURL(new Blob(parts, { type: file.type }));
@@ -72,10 +72,12 @@ async function download(file: ExportFile, chunks: AsyncIterable<string>): Promis
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
+  return true;
 }
 
 // Native: the share sheet, where the runner picks where the file goes. Web: a download.
-// Resolves when the sheet closes, saved or not; rejects when it cannot open or fails.
-export function saveFile(file: ExportFile, chunks: AsyncIterable<string>): Promise<void> {
+// Resolves when the sheet closes: true when the runner completed the share, false when they closed
+// it without; rejects when it cannot open or fails.
+export function saveFile(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {
   return Capacitor.isNativePlatform() ? shareNatively(file, chunks) : download(file, chunks);
 }

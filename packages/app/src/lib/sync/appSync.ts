@@ -70,7 +70,8 @@ export const flowOf = (deps: ConnectDeps): ConnectFlow => ({
 });
 
 // onGaps: the export of the server's training misses a track. The phone's export notes its own gaps
-// under Your data, as every export does. Both resolve true until the share sheet reports a cancel
+// under Your data, as every export does. The server's export resolves false when the runner closes
+// the share sheet without sharing; the phone's resolves true
 export const appConnectFlow =
   (store: Pick<TrainingStore, 'doc'>, appVersion: string) =>
   (onGaps: () => void): ConnectFlow =>
@@ -83,8 +84,7 @@ export const appConnectFlow =
           return true;
         },
         async exportServer(doc, tracks) {
-          await exportServerTraining(doc, tracks, new Date(), onGaps);
-          return true;
+          return exportServerTraining(doc, tracks, new Date(), onGaps);
         },
       }),
     );

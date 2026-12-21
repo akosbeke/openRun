@@ -8,13 +8,13 @@ import { saveFile } from '../export/saveFile';
 import { documentKeys } from './documentKeys';
 
 // The server's training, downloaded and not stored, as an export file. Resolves when the share
-// sheet closes. onMissing: a track the server did not have, as the export reports one
+// sheet closes: true when the runner completed the share. onMissing: a track the server did not have, as the export reports one
 export async function exportServerTraining(
   doc: TrainingDocument,
   tracks: ReadonlyMap<string, TrackPoint[]>,
   now = new Date(),
   onMissing: (missing: Missing) => void = () => undefined,
-): Promise<void> {
+): Promise<boolean> {
   const keys = documentKeys(doc);
   const storage = { getItem: (key: string) => keys.get(key) ?? null, loaded: () => true };
   const today = localToday(now);
@@ -25,7 +25,7 @@ export async function exportServerTraining(
       return Promise.resolve(track && JSON.stringify(track));
     },
   };
-  await saveFile(
+  return saveFile(
     { name: `openrun-server-${today}.json`, type: 'application/json' },
     jsonChunks({
       snapshot,

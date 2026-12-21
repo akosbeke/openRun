@@ -138,9 +138,9 @@ export interface AppSettingsPlugin {
   // The phone's region setting, such as US; absent when it has none
   region(): Promise<{ region?: string }>;
   // Opens the share sheet for a file in the app's caches (path: a file:// URI); resolves once the
-  // sheet has closed, whether or not the runner saved. Rejects with 'invalidFile' for any other
+  // sheet has closed; completed is whether the runner shared or saved it. Rejects with 'invalidFile' for any other
   // path and 'failed' when the sheet cannot open or reports an error
-  shareFile(options: { path: string }): Promise<void>;
+  shareFile(options: { path: string }): Promise<{ completed: boolean }>;
 }
 
 export const AppSettings = registerPlugin<AppSettingsPlugin>('AppSettings');
