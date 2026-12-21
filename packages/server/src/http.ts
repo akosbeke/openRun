@@ -27,6 +27,8 @@ export interface LogLine {
   ms: number;
   account?: number;
   error?: string;
+  /** The MCP method, and the tool for a tool call. */
+  rpc?: string;
 }
 
 export interface Reply {
@@ -47,6 +49,8 @@ export interface Request {
   account?: number;
   /** Why a handled request failed, for the log line: an error's name and path, never its message. */
   error?: string;
+  /** The MCP method served, for the log line. */
+  rpc?: string;
   json(max?: number): Promise<unknown>;
   form(): Promise<URLSearchParams>;
 }
@@ -153,6 +157,7 @@ export class Router {
             ms: Math.round(performance.now() - started),
           };
           if (req.account !== undefined) line.account = req.account;
+          if (req.rpc !== undefined) line.rpc = req.rpc;
           error ??= req.error;
           if (error !== undefined) line.error = error;
           log(line);

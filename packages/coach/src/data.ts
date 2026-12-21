@@ -19,8 +19,8 @@ export type CoachData = {
   readonly doc: TrainingDocument;
   readonly today: IsoDate;
   readonly waiting: readonly string[];
-  // Run tracks live outside the document, by run id
-  readonly tracks: ReadonlyMap<string, readonly TrackPoint[]>;
+  // Run tracks live outside the document, by run id; a host may read them only when asked
+  readonly tracks: Pick<ReadonlyMap<string, readonly TrackPoint[]>, 'get'>;
   readonly healthBirthDate?: IsoDate;
 };
 
