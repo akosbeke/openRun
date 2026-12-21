@@ -4,17 +4,22 @@ import { useHashRoute } from '../useHashRoute';
 import {
   cameFromHash,
   followPlace,
+  followSwipeBack,
   goBack,
   isTab,
   keepHere,
   keptHere,
+  leaveSetup,
   navKind,
   openPlace,
   placeName,
   pushHash,
   replaceHash,
   scrollAfter,
+  showSetupBack,
+  swipeGoesBack,
 } from './navigation';
+import { showSheet } from './sheets';
 import type { Place } from './navigation';
 import type { Route } from './route';
 
@@ -408,7 +413,165 @@ describe('going back to a parent', () => {
     goBack('#/setup/kind', { only: true });
     await vi.waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
     // A replace would have kept the index and where the page came from
+    expect(history.state).toEqual({ index: 0, setupStart: 0 });
+  });
+});
+
+describe('leaving setup', () => {
+  let place: Place;
+  let stop: () => void;
+  // Opens a page with the given pages behind it, each pushed from the one before
+  const openOn = (...hashes: [string, ...string[]]) => {
+    history.replaceState(null, '', hashes[0]);
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+    for (const hash of hashes.slice(1)) pushHash(hash);
+  };
+  afterEach(() => stop());
+  const settled = (index: number) => vi.waitFor(() => expect(history.state.index).toBe(index));
+
+  it('shows the page at once and leaves no step behind', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race', '#/setup/you');
+    leaveSetup('#/today');
+    expect(place).toMatchObject({ hash: '#/today', animated: false });
+    await settled(2);
+    expect(window.location.hash).toBe('#/today');
+    expect(history.state).toEqual({ index: 2, from: '#/settings' });
+    // The next page follows it
+    pushHash('#/workout/a');
+    expect(history.state).toEqual({ index: 3, from: '#/today' });
+  });
+
+  it('to the page that opened it, goes back to that page', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+    leaveSetup('#/settings');
+    await settled(1);
+    expect(window.location.hash).toBe('#/settings');
+    expect(history.state).toEqual({ index: 1, from: '#/today' });
+  });
+
+  it('to another tab than the one that opened it, takes its place', async () => {
+    openOn('#/settings', '#/plan', '#/setup/kind', '#/setup/race');
+    leaveSetup('#/today?date=2026-12-21');
+    await settled(1);
+    expect(window.location.hash).toBe('#/today?date=2026-12-21');
+    expect(history.state).toEqual({ index: 1, from: '#/settings' });
+  });
+
+  it('with nothing before it, leaves the page as the first', async () => {
+    openOn('');
+    replaceHash('#/setup/kind');
+    pushHash('#/setup/race');
+    leaveSetup('#/today');
+    await settled(0);
+    expect(window.location.hash).toBe('#/today');
     expect(history.state).toEqual({ index: 0 });
+  });
+
+  it('from a setup opened at launch, the page left is setup, not a launch redirect', () => {
+    openOn('');
+    replaceHash('#/setup/kind');
+    leaveSetup('#/today');
+    expect(place).toMatchObject({ hash: '#/today', left: '#/setup/kind' });
+  });
+
+  it('after a reload, still knows where setup began', async () => {
+    openOn('#/plan', '#/setup/kind', '#/setup/race');
+    stop();
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+    pushHash('#/setup/you');
+    leaveSetup('#/plan');
+    await settled(0);
+    expect(window.location.hash).toBe('#/plan');
+  });
+
+  it('from a page that is not in setup, goes there as any other change', () => {
+    openOn('#/past/a');
+    leaveSetup('#/today');
+    expect(history.state).toEqual({ index: 1, from: '#/past/a' });
+  });
+
+  describe('until the browser has gone back past the steps', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('ignores the app going to another page', async () => {
+      // The browser goes back a moment later
+      const go = history.go.bind(history);
+      let goneBack: () => void = () => undefined;
+      vi.spyOn(history, 'go').mockImplementation((delta) => (goneBack = () => go(delta)));
+      openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+      leaveSetup('#/today');
+      for (const change of [
+        () => pushHash('#/workout/a'),
+        () => replaceHash('#/plan'),
+        () => goBack('#/settings'),
+      ]) {
+        change();
+        expect(window.location.hash).toBe('#/today');
+      }
+      goneBack();
+      await settled(2);
+      expect(window.location.hash).toBe('#/today');
+      expect(history.state).toEqual({ index: 2, from: '#/settings' });
+      expect(place.hash).toBe('#/today');
+    });
+
+    it.each([
+      ['an entry other than the one behind setup', () => history.back()],
+      [
+        'an entry the app did not write',
+        () => {
+          history.replaceState(null, '', '#/plan');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        },
+      ],
+    ])('logs and shows where the browser went, when it lands on %s', async (_, land) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(history, 'go').mockImplementation(land);
+      openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+      leaveSetup('#/today');
+      await vi.waitFor(() => expect(place.hash).toBe(window.location.hash));
+      expect(place.hash).not.toBe('#/today');
+      expect(error).toHaveBeenCalledOnce();
+      pushHash('#/workout/a');
+      expect(window.location.hash).toBe('#/workout/a');
+    });
+
+    it('logs and gives up when the browser does not go back within a second', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(history, 'go').mockImplementation(() => undefined);
+      vi.useFakeTimers();
+      openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+      leaveSetup('#/today');
+      vi.advanceTimersByTime(999);
+      expect(error).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(error).toHaveBeenCalledOnce();
+      pushHash('#/workout/a');
+      expect(window.location.hash).toBe('#/workout/a');
+    });
+
+    it('goes back no further than the history goes', () => {
+      const go = vi.spyOn(history, 'go').mockImplementation(() => undefined);
+      openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+      vi.spyOn(history, 'length', 'get').mockReturnValue(2);
+      leaveSetup('#/today');
+      expect(go).toHaveBeenCalledWith(-1);
+    });
+
+    it('never goes forward', () => {
+      const go = vi.spyOn(history, 'go');
+      history.replaceState({ index: 0, setupStart: 3 }, '', '#/setup/kind');
+      place = openPlace();
+      stop = followPlace((next) => (place = next));
+      leaveSetup('#/today');
+      expect(go).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('#/today');
+    });
   });
 });
 
@@ -483,5 +646,123 @@ describe('links to a tab', () => {
     const { a, taken } = link(to);
     fireEvent.click(a);
     expect(taken).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('the swipe back', () => {
+  let stop: () => void;
+  // Opens a page with the given pages behind it, each pushed from the one before
+  const openOn = (...hashes: [string, ...string[]]) => {
+    history.replaceState(null, '', hashes[0]);
+    openPlace();
+    stop = followPlace(() => undefined);
+    for (const hash of hashes.slice(1)) pushHash(hash);
+  };
+  let undos: (() => void)[] = [];
+  // Undone after the test, also when it fails; returns a function that undoes it sooner
+  const undoAfter = (undo: () => void): (() => void) => {
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      undo();
+    };
+    undos.push(once);
+    return once;
+  };
+  afterEach(() => {
+    for (const undo of undos.reverse()) undo();
+    undos = [];
+    stop();
+  });
+
+  it('goes back on a pushed page', () => {
+    openOn('#/today', '#/settings');
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('does nothing on a tab, even one pushed from another page', () => {
+    openOn('#/settings', '#/plan');
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('does nothing on a page opened with nothing behind it', () => {
+    openOn('#/workout/a');
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('goes back from the first setup step to the page that opened setup', () => {
+    openOn('#/plan', '#/setup/kind');
+    undoAfter(showSetupBack('kind', '#/plan'));
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('goes back from a setup step to the step before it, when that step opened it', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    undoAfter(showSetupBack('race', '#/setup/kind', { only: true }));
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('does nothing in setup after a jump from the preview', () => {
+    openOn('#/setup/kind', '#/setup/preview', '#/setup/race');
+    undoAfter(showSetupBack('race', '#/setup/kind', { only: true }));
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('does nothing in setup before the step has shown its Back, or with the Back of another step', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    expect(swipeGoesBack()).toBe(false);
+    undoAfter(showSetupBack('kind', '#/today'));
+    expect(swipeGoesBack()).toBe(false);
+  });
+
+  it('does nothing while a sheet is open, also with two open', () => {
+    openOn('#/today', '#/settings');
+    const hideFirst = undoAfter(showSheet());
+    const hideSecond = undoAfter(showSheet());
+    expect(swipeGoesBack()).toBe(false);
+    hideFirst();
+    expect(swipeGoesBack()).toBe(false);
+    hideSecond();
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('tells its follower at once and on every change, once per change', async () => {
+    openOn('#/today');
+    const told: boolean[] = [];
+    const unfollow = undoAfter(followSwipeBack((allowed) => told.push(allowed)));
+    pushHash('#/settings');
+    pushHash('#/settings/data');
+    const hide = undoAfter(showSheet());
+    hide();
+    goBack('#/settings');
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/settings'));
+    goBack('#/today');
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/today'));
+    unfollow();
+    pushHash('#/records');
+    expect(told).toEqual([false, true, false, true, false]);
+  });
+
+  it('tells its follower when a setup step shows its Back', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    const told: boolean[] = [];
+    const unfollow = undoAfter(followSwipeBack((allowed) => told.push(allowed)));
+    const hide = undoAfter(showSetupBack('race', '#/setup/kind', { only: true }));
+    hide();
+    unfollow();
+    expect(told).toEqual([false, true, false]);
+  });
+
+  it('is off once setup is left for a tab', async () => {
+    openOn('#/today', '#/settings', '#/setup/kind', '#/setup/race');
+    const hide = undoAfter(showSetupBack('race', '#/setup/kind', { only: true }));
+    const told: boolean[] = [];
+    const unfollow = undoAfter(followSwipeBack((allowed) => told.push(allowed)));
+    leaveSetup('#/today');
+    hide();
+    await vi.waitFor(() => expect(history.state.index).toBe(2));
+    unfollow();
+    expect(told).toEqual([true, false]);
   });
 });

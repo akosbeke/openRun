@@ -1,12 +1,22 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach } from 'vitest';
-import { pushHash } from '../../lib/navigation';
+import { afterEach, beforeEach } from 'vitest';
+import { followPlace, openPlace, pushHash, swipeGoesBack } from '../../lib/navigation';
 import { stepsFor } from '../../lib/setup/steps';
 import { continueButton, renderStep } from '../../test/setupFlow';
 
 beforeEach(() => {
   window.location.hash = '';
 });
+
+// Setup opened on the given pages, each pushed from the one before; the app follows the history
+let stop: (() => void) | undefined;
+const openOn = (...hashes: [string, ...string[]]) => {
+  history.replaceState(null, '', hashes[0]);
+  openPlace();
+  stop = followPlace(() => undefined);
+  for (const hash of hashes.slice(1)) pushHash(hash);
+};
+afterEach(() => stop?.());
 
 const race = {
   kind: 'race',
@@ -41,6 +51,7 @@ describe('SetupFlow', () => {
   });
 
   it('discards the draft and goes to Today on Close in the first setup', () => {
+    openOn('#/setup/kind');
     const { clear } = renderStep('kind');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(clear).toHaveBeenCalledOnce();
@@ -53,18 +64,22 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/plan');
   });
 
-  it('discards the draft and returns to the plan on Close', () => {
+  it('discards the draft and returns to the plan on Close, leaving no step behind', async () => {
+    openOn('#/today', '#/plan', '#/setup/kind', '#/setup/race');
     const { clear } = renderStep('race', { mode: 'new', kind: 'race' });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(clear).toHaveBeenCalledOnce();
     expect(window.location.hash).toBe('#/plan');
+    await waitFor(() => expect(history.state).toEqual({ index: 1, from: '#/today' }));
   });
 
   it('goes back to the stored plan from the first step of a next plan, and Close leaves', () => {
+    openOn('#/setup/kind');
     renderStep('kind', { mode: 'next' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(window.location.hash).toBe('#/plan');
-    window.location.hash = '';
+    stop?.();
+    openOn('#/setup/kind');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(window.location.hash).toBe('#/plan');
   });
@@ -111,6 +126,24 @@ describe('SetupFlow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
     expect(history.length).toBe(length);
+  });
+
+  it('lets the swipe go back where Back goes back in the history', () => {
+    openOn('#/setup/kind', '#/setup/race');
+    renderStep('race', { kind: 'race' });
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('lets the swipe go back from the first step to the page that opened setup', () => {
+    openOn('#/plan', '#/setup/kind');
+    renderStep('kind', { mode: 'new' });
+    expect(swipeGoesBack()).toBe(true);
+  });
+
+  it('keeps the swipe off when Back goes to a step that did not open this one', () => {
+    openOn('#/setup/kind', '#/setup/preview', '#/setup/race');
+    renderStep('race', { kind: 'race' });
+    expect(swipeGoesBack()).toBe(false);
   });
 
   it.each(['Continue', 'Back'])('ignores the second click of a double one on %s', (name) => {

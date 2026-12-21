@@ -56,7 +56,7 @@ import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
 import { useRunImport } from './lib/import/useRunImport';
-import { goBack, replaceHash } from './lib/navigation';
+import { goBack, leaveSetup, replaceHash } from './lib/navigation';
 import type { Loaded } from './lib/planSource';
 import { newId } from './lib/planStore';
 import type { DismissArgs, Propose } from './lib/planStore';
@@ -541,7 +541,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const selectRequest = (next: Loaded) => {
     const now = new Date();
     dispatch({ op: 'startPlan', args: { request: next.request, id: newId(now), unit } }, now);
-    go({ name: 'today' }, defaultDate(next.plan, localToday(now)));
+    leaveSetup(toHash({ name: 'today' }, defaultDate(next.plan, localToday(now))));
   };
 
   if (planMissing) return null;
@@ -618,7 +618,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (!saveIndoor(writeStorage, kept)) setUnsaved(true);
       setIndoor(kept);
     }
-    go({ name: 'plan' }, date);
+    leaveSetup(toHash({ name: 'plan' }, date));
     return true;
   };
   // During the recovery the race plan is archived already, so the result also goes onto its entry

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FC, ReactNode } from 'react';
 import { focusOn, focusTitle } from '../lib/pageFocus';
 import { watchPullDown } from '../lib/pullDown';
+import { showSheet } from '../lib/sheets';
 
 // As long as the way out in sheet.css
 const CLOSING_MS = 250;
@@ -23,6 +24,8 @@ export const Sheet: FC<{
   };
   const latest = useRef({ onClose, dismiss });
   latest.current = { onClose, dismiss };
+
+  useEffect(showSheet, []);
 
   useEffect(() => {
     const opener = document.activeElement;

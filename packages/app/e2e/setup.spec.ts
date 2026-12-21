@@ -90,6 +90,12 @@ test.describe('plan setup from empty storage', () => {
 });
 
 test.describe('navigation', () => {
+  test('Back from the new plan does not return to setup', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/#\/setup/);
+  });
+
   test('reload on the week step keeps the step and the answers', async ({ page }) => {
     await chooseKind(page, 'Train for a race');
     await raceStep(page);
@@ -334,6 +340,9 @@ test.describe('New plan over an existing plan', () => {
     await page.getByRole('button', { name: 'Start new plan' }).click();
 
     await expectToday(page);
+    // Setup leaves no steps behind
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/today/);
     await page.goto('/#/plan');
     await expect(page.getByText(/^Base plan, \d+ weeks/)).toBeVisible();
   });
@@ -437,5 +446,8 @@ test.describe('New plan over an existing plan', () => {
 
     await expect(page).toHaveURL(/#\/plan/);
     await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
+    // Back goes where it went from Plan before setup opened, past the steps
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/today/);
   });
 });

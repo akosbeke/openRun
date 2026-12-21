@@ -384,7 +384,13 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
   Activity. A reload keeps where you came from.
 - Tabs and days leave no trail, so Back never walks through them.
 - A moved session takes the place of the old one, so Back never lands on a session that is gone.
-- Swipe back from the screen edge is not in the app yet.
+- On iPhone a swipe from the left edge does what the back button does, with the page behind it
+  showing underneath. It is off on the tabs (Today, Plan, Activity), on a page opened with nothing
+  behind it, in setup after a jump back from the preview, and while a sheet is open. A swipe from
+  the right edge (forward) or from the middle of the page does nothing. Android and browsers keep
+  their own Back.
+- Finishing or closing setup leaves no setup steps in the history. When setup was the first page,
+  the page it goes to takes the place of its first step.
 
 **The focus** of VoiceOver and the keyboard moves along, without a scroll:
 

@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import type { FC } from 'react';
 import type { IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
 import { formatDate } from '../../lib/format';
-import { goBack, onFirstClick, pushHash } from '../../lib/navigation';
+import { goBack, leaveSetup, onFirstClick, pushHash, showSetupBack } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
@@ -118,11 +119,13 @@ export const SetupFlow: FC<{
   const next = nextStep(draft, step);
   const home = draft.mode === 'first' ? '#/today' : '#/plan';
   // The first step goes back to the page that opened setup
-  const back =
-    prev === undefined ? () => goBack(home) : () => goBack(setupHash(prev), { only: true });
+  const parent = prev === undefined ? home : setupHash(prev);
+  const only = prev !== undefined;
+  const back = () => goBack(parent, { only });
+  useEffect(() => showSetupBack(step, parent, { only }), [step, parent, only]);
   const close = () => {
     clear();
-    pushHash(home);
+    leaveSetup(home);
   };
   const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];
