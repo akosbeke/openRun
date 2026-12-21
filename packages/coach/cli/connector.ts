@@ -2,10 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import { DEFAULT_GRANTS, PreviewBook } from '../src/index.js';
+import { DEFAULT_GRANTS, PreviewBook, serveLine } from '../src/index.js';
 import type { Access, Category, CoachContext, Grants } from '../src/index.js';
 import { readExport } from './readExport.js';
-import { createServer } from './protocol.js';
 
 const USAGE =
   'Usage: connector <export.json> [--today YYYY-MM-DD] [--grant plan=change,runs=see,...]\n' +
@@ -103,10 +102,9 @@ function main(): void {
     if (e.code !== 'EPIPE') throw e;
     process.exit(0);
   });
-  const serve = createServer(ctx);
   createInterface({ input: process.stdin }).on('line', (line) => {
     if (line.trim() === '') return;
-    const out = serve(line);
+    const out = serveLine(ctx, line);
     if (out !== undefined) process.stdout.write(`${out}\n`);
   });
 }

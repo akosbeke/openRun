@@ -22,6 +22,7 @@ export type Preview = {
 };
 
 const EXPIRES_AFTER_MS = 30 * 60 * 1000;
+const MAX_PREVIEWS = 20;
 
 // What a session is run to: the main step's target, or a race's goal or target time
 function keyTarget(s: Session, unit: DistanceUnit): { name: string; text: string } | undefined {
@@ -103,8 +104,18 @@ export class PreviewBook {
   // newId makes the preview ids, which are also the ids of the undo entries the changes get
   constructor(readonly newId: () => string) {}
 
+  // Drops expired previews and then the oldest, so an assistant that never applies stays bounded
   add(preview: Preview): Preview {
+    const now = preview.createdAt.getTime();
+    for (const [id, p] of this.previews) {
+      if (now - p.createdAt.getTime() > EXPIRES_AFTER_MS) this.previews.delete(id);
+    }
     this.previews.set(preview.id, preview);
+    // A Map iterates in insertion order, so the first keys are the oldest
+    for (const id of this.previews.keys()) {
+      if (this.previews.size <= MAX_PREVIEWS) break;
+      this.previews.delete(id);
+    }
     return preview;
   }
 

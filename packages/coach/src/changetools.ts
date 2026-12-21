@@ -41,6 +41,7 @@ import {
   raceDistanceLabel,
   sessionLine,
 } from './text.js';
+import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
 
@@ -417,6 +418,7 @@ const change = (
   description: `${description} Returns a preview; nothing changes until apply_change.`,
   category: 'plan',
   access: 'change',
+  annotations: READ_ONLY,
   ...(alsoFor && { alsoFor }),
   inputSchema,
   // A tool open to two grants needs only the grants of what its change touches
@@ -739,6 +741,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       'Lists the suggestion cards the app shows today: a big activity before a hard run, missed runs, paces that look off, a skipped run. Each has an id for accept_suggestion; a skipped run points at ease_off or go_away instead.',
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: schema({}),
     run: withPlan((ctx, _args, plan) => suggestions(ctx, plan)),
   },
@@ -749,6 +752,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
       'Previews the change a suggestion card offers. The activity card needs a choice: shorten or ease, as suggestions lists. Returns a preview; nothing changes until apply_change.',
     category: 'plan',
     access: 'change',
+    annotations: CHANGES_PLAN,
     inputSchema: schema(
       {
         id: { type: 'string', enum: ['activity', 'missed', 'pace'] },
@@ -766,6 +770,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     category: 'plan',
     access: 'change',
     alsoFor: 'strength',
+    annotations: CHANGES_PLAN,
     inputSchema: schema({ preview_id: { type: 'string', description: 'Id from the preview' } }, [
       'preview_id',
     ]),

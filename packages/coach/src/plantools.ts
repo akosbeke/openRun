@@ -26,6 +26,7 @@ import type {
 } from '@openrun/engine';
 import { historyOf, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
+import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
   dateRangeText,
@@ -92,7 +93,7 @@ const noPlan = (): ToolResult => ({ text: NO_PLAN });
 // Weeks are numbered by the engine index, which can start at 0 with a lead-in
 const lastWeek = (plan: Plan): number | undefined => plan.weeks.at(-1)?.index;
 
-function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
+export function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
   const { request } = plan;
   if (request.kind !== 'race') {
     return { text: KIND_NAMES[request.kind], data: { kind: request.kind } };
@@ -501,6 +502,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       "Start here: call it first, it also gives today's date, which is the date to use instead of your own clock. Gives the runner's goal, the current phase and week number, VDOT and the five training paces, the run days, this week's sessions and any next plan lined up. Use it before advising on training.",
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: ({ data }) => overview(data),
   },
@@ -511,6 +513,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       "Shows one week of the plan: phase, cutback flag, planned distance and time, each session with its id and whether it is done or skipped, and the week's adjustments (heat, altitude, away, eased). Give a week number or a date; with neither it shows this week.",
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: {
@@ -532,6 +535,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       'Shows one planned session step by step: warm-up, main blocks with repeats, cool-down, each with its goal and target (pace range, treadmill speed or heart-rate zone in bpm), and why the session is there. Give a session id or a date. Every pace, speed and zone it gives comes from the plan; never compute your own.',
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: {
@@ -552,6 +556,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       'Lists the changes made to the plan that can still be undone, with their ids and when they were applied. Use it to see what changed lately or to find the id to pass to undo_change.',
     category: 'plan',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: ({ data }) => recentChanges(data),
   },

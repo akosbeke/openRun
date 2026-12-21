@@ -28,7 +28,9 @@ import type {
   Week,
 } from '@openrun/engine';
 import { loadHr, planOf, unitOf } from './data.js';
+import { PAST_PLANS_TOOL } from './history.js';
 import type { CoachData } from './data.js';
+import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
   activityText,
@@ -438,6 +440,7 @@ export const READ_TOOLS: readonly Tool[] = [
       "Lists the runner's recorded runs, newest first: date, distance, moving time, average pace, source app and the planned session it matched. Give from and to dates (inclusive) and a limit to narrow it. Use run_detail with a run id for one run.",
     category: 'runs',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: LIST_SCHEMA,
     run: ({ data }, args) => listRuns(data, args),
   },
@@ -448,6 +451,7 @@ export const READ_TOOLS: readonly Tool[] = [
       'Shows one recorded run: splits, heart rate and time in each zone, climb, rep-by-rep results against the planned paces with the session verdict, best efforts and the effort the runner logged. Use it to answer whether a session was on target. Give a run id from list_runs.',
     category: 'runs',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: { runId: { type: 'string', description: 'Run id from list_runs' } },
@@ -463,6 +467,7 @@ export const READ_TOOLS: readonly Tool[] = [
       "Lists the runner's other workouts (rides, walks, strength and so on), newest first: date, type, duration, distance, average heart rate and training load. Give from and to dates (inclusive) and a limit to narrow it.",
     category: 'runs',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: LIST_SCHEMA,
     run: ({ data }, args) => listActivities(data, args),
   },
@@ -473,6 +478,7 @@ export const READ_TOOLS: readonly Tool[] = [
       "Gives the runner's current VDOT, the estimated race times at that fitness, the log of VDOT changes with their causes, and the best effort per distance across all recorded runs. Use it to answer whether the runner is on track or what a trial result means.",
     category: 'fitness',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: NO_ARGS,
     run: ({ data }) => fitness(data),
   },
@@ -483,6 +489,7 @@ export const READ_TOOLS: readonly Tool[] = [
       "Gives the runner's level, runs per week, age, max and resting heart rate, heart-rate zone limits and injury history with the runner's own injury notes. Use it before advising on heart-rate zones or injury risk.",
     category: 'profile',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: NO_ARGS,
     run: ({ data }) => profile(data),
   },
@@ -493,6 +500,7 @@ export const READ_TOOLS: readonly Tool[] = [
       'Shows the strength sessions of one week with their date, type, intensity and the exercise checklist (sets, reps or seconds). Give a week number as the plan shows it; with none it shows this week.',
     category: 'strength',
     access: 'see',
+    annotations: READ_ONLY,
     inputSchema: {
       type: 'object',
       properties: {
@@ -502,4 +510,5 @@ export const READ_TOOLS: readonly Tool[] = [
     },
     run: ({ data }, args) => strengthWeek(data, args),
   },
+  PAST_PLANS_TOOL,
 ];

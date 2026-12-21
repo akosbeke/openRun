@@ -6,8 +6,14 @@ import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
 import type { CoachContext, Tool } from './tool.js';
 import { raceData } from './fixtures.test-helpers.js';
+import { COACH_TOOLS } from './index.js';
 
-const base = { title: '', description: '', inputSchema: { type: 'object' } } as const;
+const base = {
+  title: '',
+  description: '',
+  inputSchema: { type: 'object' },
+  annotations: { readOnlyHint: true, destructiveHint: false },
+} as const;
 const seeTool: Tool = {
   ...base,
   name: 'see_runs',
@@ -31,6 +37,20 @@ const ctx = (g: Grants = DEFAULT_GRANTS): CoachContext => ({
   now: new Date('2026-12-09T10:00:00Z'),
   previews: new PreviewBook(() => 'id'),
   apply: () => 'applied',
+});
+
+describe('tool annotations', () => {
+  it('every tool lists a title and annotations; reads and previews are read-only, apply_change and accept_suggestion are not and are not destructive', () => {
+    const writes = ['apply_change', 'accept_suggestion'];
+    for (const tool of COACH_TOOLS) {
+      expect(tool.title, tool.name).not.toBe('');
+      expect(tool.annotations, tool.name).toEqual({
+        readOnlyHint: !writes.includes(tool.name),
+        destructiveHint: false,
+      });
+    }
+    expect(COACH_TOOLS.filter((t) => writes.includes(t.name))).toHaveLength(2);
+  });
 });
 
 describe('listTools', () => {

@@ -15,10 +15,16 @@ export type CoachContext = {
   onError?: (e: unknown) => void;
 };
 
+// MCP hints for clients: a preview changes nothing; an applied change can be undone
+export type ToolAnnotations = { readOnlyHint: boolean; destructiveHint: boolean };
+export const READ_ONLY: ToolAnnotations = { readOnlyHint: true, destructiveHint: false };
+export const CHANGES_PLAN: ToolAnnotations = { readOnlyHint: false, destructiveHint: false };
+
 export type Tool = {
   name: string;
   title: string;
   description: string;
+  annotations: ToolAnnotations;
   category: Category;
   access: 'see' | 'change';
   // A second category whose grant also unlocks the tool
