@@ -9,7 +9,8 @@ import type { HistoryEntry } from '@openrun/training';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, raceChain } from '../test/plans';
-import { PlanScreen } from './PlanScreen';
+import type { ArchivedPlan } from '@openrun/training';
+import { PlanEmpty, PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 
@@ -501,5 +502,45 @@ describe('PlanScreen in miles', () => {
     );
     expect(screen.getByRole('link', { name: /^Sun.*9\.3 mi race/ })).toBeTruthy();
     expectNoKm();
+  });
+});
+
+describe('PlanEmpty', () => {
+  const archived = (id: string, plan: Plan): ArchivedPlan => ({
+    id,
+    plan,
+    history: [],
+    outcome: 'completed',
+    archivedAt: '2027-01-27T10:00:00.000Z',
+  });
+  const empty = (entries: ArchivedPlan[] = [], onStart = vi.fn()) =>
+    render(
+      <PlanEmpty
+        date="2027-01-10"
+        archive={{ entries, dropped: 0, indexReadable: true }}
+        onStart={onStart}
+      />,
+    );
+
+  it('offers to start a plan', () => {
+    const onStart = vi.fn();
+    empty([], onStart);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Plan');
+    screen.getByText('No plan right now');
+    fireEvent.click(screen.getByRole('button', { name: 'Start a plan' }));
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+
+  it('lists past plans when there are some', () => {
+    empty([archived('a1', benchmark)]);
+    const past = within(screen.getByRole('region', { name: 'Past plans' }));
+    expect(past.getByRole('link').getAttribute('href')).toBe(
+      toHash({ name: 'past', id: 'a1' }, '2027-01-10'),
+    );
+  });
+
+  it('shows no past plans heading without any', () => {
+    empty();
+    expect(screen.queryByRole('region', { name: 'Past plans' })).toBeNull();
   });
 });

@@ -116,7 +116,7 @@ function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): vo
 export type SettingsProps = {
   date: IsoDate;
   native: boolean;
-  plan: Plan;
+  plan: Plan | undefined;
   today: IsoDate;
   // The sessions of treadmill runs waiting for their speeds
   pendingIds: readonly string[];
@@ -162,7 +162,7 @@ export function Settings({
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   const canFollow = useMemo(
-    () => planCanFollow(plan, unit, today, pendingIds),
+    () => plan !== undefined && planCanFollow(plan, unit, today, pendingIds),
     [plan, unit, today, pendingIds],
   );
   const { access, readBackAsked } = health;
@@ -184,7 +184,7 @@ export function Settings({
           unit={unit}
           onUnit={(next) => {
             onUnit(next);
-            setUnitOpen(planCanFollow(plan, next, today, pendingIds));
+            setUnitOpen(plan !== undefined && planCanFollow(plan, next, today, pendingIds));
           }}
         />
         {canFollow && (
@@ -230,7 +230,7 @@ export function Settings({
         <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />
       </Group>
       <p className="settings-footer">openRun {version} · open source · no tracking</p>
-      {unitOpen && canFollow && (
+      {unitOpen && canFollow && plan !== undefined && (
         <UnitSheet
           plan={plan}
           unit={unit}

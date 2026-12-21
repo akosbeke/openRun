@@ -123,7 +123,10 @@ function pastText({ plan, outcome, raceResult, end }: ArchivedPlan, unit: Distan
   ].join(' · ');
 }
 
-function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
+export const hasPastPlans = ({ entries, dropped, indexReadable }: ArchiveList) =>
+  entries.length > 0 || dropped > 0 || !indexReadable;
+
+export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
   const unit = useUnit();
   const { entries, dropped, indexReadable } = archive;
   const notice = !indexReadable
@@ -131,9 +134,8 @@ function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
     : dropped > 0
       ? "Some past plans couldn't be read."
       : undefined;
-  if (entries.length === 0 && notice === undefined) return null;
   return (
-    <Group title="Past plans">
+    <>
       {notice !== undefined && <Status text={notice} />}
       <ul className="rows">
         {entries.map((entry) => (
@@ -146,6 +148,15 @@ function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
+  if (!hasPastPlans(archive)) return null;
+  return (
+    <Group title="Past plans">
+      <PastPlanRows archive={archive} date={date} />
     </Group>
   );
 }

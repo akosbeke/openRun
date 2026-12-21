@@ -230,6 +230,14 @@ describe('Settings', () => {
     expect(props.onUnit).toHaveBeenCalledExactlyOnceWith('mi');
   });
 
+  it('without a plan, changing units opens no sheet and shows no still-in-km row', () => {
+    const props = show({ plan: undefined });
+    expect(screen.queryByRole('button', { name: /Your plan is still in/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'miles' }));
+    expect(props.onUnit).toHaveBeenCalledExactlyOnceWith('mi');
+    expect(screen.queryByRole('dialog', { name: 'Plan in miles too?' })).toBeNull();
+  });
+
   it('says when the plan is still in the other unit', () => {
     show({ unit: 'mi' });
     fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in km Change' }));
