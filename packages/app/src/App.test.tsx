@@ -570,6 +570,11 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-14'));
     expect(await dateLabel('Monday 14 December')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Couldn't save on this device. This change will be lost when you close the app.",
+      ),
+    ).toBeTruthy();
   });
 
   it('with no plan the app opens on Today with Start a plan', async () => {
@@ -636,7 +641,7 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/past/old?date=2026-12-11');
   });
 
-  it('a training document without a chain from the server shows Today without a plan', async () => {
+  it('a training document without a chain from the server opens on the empty Plan tab', async () => {
     storeFixture('benchmark');
     const { chain, ...rest } = loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
     expect(chain).toBeDefined();
@@ -3902,6 +3907,22 @@ describe('App sync', () => {
       'setUnit',
     ]);
     await waitFor(() => expect(storedSync().confirmed.version).toBe(5));
+  });
+
+  it('a confirmed document without a chain replaces the plan under an open page', async () => {
+    const { chain, ...rest } = confirmedDoc();
+    expect(chain).toBeDefined();
+    const state: SyncState = {
+      connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+      confirmed: { version: 3, doc: rest },
+      queue: [],
+    };
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    window.location.hash = '#/insights?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
+    expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
+    expect(localStorage.getItem(PLAN_KEY)).toBeNull();
   });
 
   it('connected, opening the app catches up', async () => {
