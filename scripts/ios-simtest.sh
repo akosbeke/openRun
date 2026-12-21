@@ -12,7 +12,7 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests ServerConnectUITests)
+classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests ServerConnectUITests WelcomeTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -93,7 +93,7 @@ mkdir -p "$out"
 # Tests that start without a plan. The others get a plan first, as tapping through setup takes 35 s.
 starts_without_plan() {
   case "$1" in
-    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitTheAppStartsIn) return 0 ;;
+    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitTheAppStartsIn | WelcomeTests/*) return 0 ;;
     *) return 1 ;;
   esac
 }
