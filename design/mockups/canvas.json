@@ -241,6 +241,46 @@
       "h": 874,
       "title": "Welcome: Not now, confirm",
       "radius": 44
+    },
+    "T1-Settings-Top.dc.html": {
+      "x": 0,
+      "y": 11116,
+      "w": 402,
+      "h": 874,
+      "title": "Settings: top level",
+      "radius": 44
+    },
+    "T2-Settings-Top-Light.dc.html": {
+      "x": 482,
+      "y": 11116,
+      "w": 402,
+      "h": 874,
+      "title": "Settings: top level (light)",
+      "radius": 44
+    },
+    "T3-Settings-Server.dc.html": {
+      "x": 964,
+      "y": 11116,
+      "w": 402,
+      "h": 874,
+      "title": "Your server: connected",
+      "radius": 44
+    },
+    "T4-Settings-Server-Not-Connected.dc.html": {
+      "x": 1446,
+      "y": 11116,
+      "w": 402,
+      "h": 874,
+      "title": "Your server: not connected",
+      "radius": 44
+    },
+    "T5-Settings-Data.dc.html": {
+      "x": 1928,
+      "y": 11116,
+      "w": 402,
+      "h": 874,
+      "title": "Your data",
+      "radius": 44
     }
   },
   "order": [
@@ -272,7 +312,12 @@
     "O5-Today-No-Plan-Deleted.dc.html",
     "O6-Plan-Empty.dc.html",
     "O7-Setup-First-Step.dc.html",
-    "O8-Welcome-Not-Now.dc.html"
+    "O8-Welcome-Not-Now.dc.html",
+    "T1-Settings-Top.dc.html",
+    "T2-Settings-Top-Light.dc.html",
+    "T3-Settings-Server.dc.html",
+    "T4-Settings-Server-Not-Connected.dc.html",
+    "T5-Settings-Data.dc.html"
   ],
   "notes": {
     "tB": {
@@ -316,6 +361,13 @@
       "text": "Onboarding and no plan",
       "kind": "title1",
       "maxW": 3776
+    },
+    "tSubpages": {
+      "x": 0,
+      "y": 10876,
+      "text": "Settings subpages (#73)",
+      "kind": "title1",
+      "maxW": 2330
     }
   },
   "designSystems": []
