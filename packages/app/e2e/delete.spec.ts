@@ -48,7 +48,7 @@ test.describe('delete', () => {
     // Today took the place of Your data, so Back lands on Settings
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(deleteRow(page)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^Your data/ })).toBeVisible();
 
     await page.goto('/#/today');
     await page.reload();

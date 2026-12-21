@@ -160,5 +160,6 @@ test.describe('settings', () => {
     await createRacePlan(page);
     await page.goto('/#/settings/server');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page).toHaveURL(/#\/settings(\?|$)/);
   });
 });

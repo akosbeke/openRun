@@ -562,6 +562,27 @@ describe('App', () => {
     expect(await screen.findByRole('dialog', title)).toBeTruthy();
   });
 
+  it('opens Your server on the phone app', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    window.location.hash = '#/settings/server?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your server' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/settings/server?date=2026-12-11');
+  });
+
+  it('shows Settings for Your server in the browser and moves the address to Settings', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/settings/server?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
+  });
+
   it('asks about the Apple Watch after the first plan is created', async () => {
     native.on = true;
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'notDetermined' });

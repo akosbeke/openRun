@@ -468,6 +468,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (planMissing) replaceHash(toHash({ name: 'today' }, date));
   }, [planMissing, date]);
 
+  // Your server is an iPhone page; the browser has Settings
+  useEffect(() => {
+    if (route.name === 'settingsServer' && !native) replaceHash(toHash({ name: 'settings' }, date));
+  }, [route.name, native, date]);
+
   useEffect(() => {
     if (store.doc().unit === undefined) void deviceUnit().then(setRegionUnit);
   }, [store]);

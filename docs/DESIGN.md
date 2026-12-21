@@ -699,7 +699,8 @@ light for the top level, T3 to T5 for the pages).
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
-  the waiting or blocked wording, or "Not connected" with no dot. It opens the Your server page.
+  the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
+  connected", both with no dot. It opens the Your server page.
 - **Appearance:** the theme, as System, Light or Dark.
 - **Your data:** one row in a panel of its own, with no group label. It opens the Your data page.
 - **About:** source code and licence, with the version under it.

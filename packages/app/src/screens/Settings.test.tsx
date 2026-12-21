@@ -331,6 +331,32 @@ describe('Settings server row', () => {
     expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
   });
 
+  it.each<[SyncStatus, string]>([
+    [{ kind: 'recheck', label: 'Long run', behind: 1 }, 'Your server 2 changes waiting'],
+    [{ kind: 'updateServer', count: 1 }, 'Your server Update your openRun server'],
+    [{ kind: 'tooLarge' }, "Your server Can't sync a change"],
+    [{ kind: 'broken', reason: 'invalid' }, "Your server Can't sync"],
+    [{ kind: 'stopped' }, "Your server Can't sync"],
+    [
+      {
+        kind: 'choose',
+        phone: {} as Extract<SyncStatus, { kind: 'choose' }>['phone'],
+        server: {} as Extract<SyncStatus, { kind: 'choose' }>['server'],
+      },
+      'Your server Which training to keep?',
+    ],
+  ])('shows %j with an amber dot', (status, name) => {
+    show({ server: connected(status) });
+    screen.getByRole('link', { name });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
+  });
+
+  it('shows an offline wait with an amber dot', () => {
+    show({ server: connected({ kind: 'waiting', count: 0, offline: true }) });
+    screen.getByRole('link', { name: 'Your server No changes waiting' });
+    expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
+  });
+
   it('shows a disconnected server as such, without a dot', () => {
     show({
       server: connected({ kind: 'disconnected', address: 'https://run.example.com' }),
