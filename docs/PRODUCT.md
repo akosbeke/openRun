@@ -12,7 +12,7 @@ product and its own look. No points, no shop, no marketing.
 2. **Explainable plan.** Every session has a "why it's here" line (phase, purpose, what it builds).
    Adaptations say what changed and why, and you can undo them.
 3. **Readiness-aware.** It reads sleep, HRV and resting HR from Apple Health, which Runna doesn't.
-   It *suggests* easing a session and never silently rewrites the plan.
+   It _suggests_ easing a session and never silently rewrites the plan.
 4. **Your data, open formats.** Local-first, with an optional self-hosted server. Everything you have
    in openRun exports to JSON and your runs to CSV, from Settings, and the JSON file restores it
    (format in [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)). Settings can also delete it all; openRun then
@@ -25,34 +25,34 @@ product and its own look. No points, no shop, no marketing.
 
 ### Keep (core)
 
-| Area | What | Notes |
-| --- | --- | --- |
-| Plan setup | See "Plan setup (onboarding)" | |
-| Plan engine | Daniels VDOT pace zones, phases (base/build/peak/taper), 3:1 build/cutback, quality sessions alternating 2/1 per week, a time trial in a cutback week to recalibrate, easy pace as a ceiling only, ±10 s windows on hard steps, a session library with purposes | Pure, unit-tested, shared by phone and server. Benchmark: `docs/BENCHMARK_PLAN.md` |
-| Workout types | Easy, recovery, long, long with fast finish, tempo, threshold, intervals, hills, strides, fartlek, race, time trial | |
-| Workout detail | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h or mph)** toggle; "why this session"; private notes | The treadmill toggle is a nice touch |
-| Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses), **Shorten** (a shorter version of the same session when time is short, as a proposal), **Hot day** (the runner sets the temperature for a day; paces ease by Daniels' heat table, and from 32 °C the run goes by effort and heart rate) | Runna's "add route", music button and phone "Start workout" are left out for now |
-| Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS) | All map cleanly onto WorkoutKit |
-| Adapt | B-race, holiday, **At altitude** (the runner sets dates and elevation; paces ease by Daniels' altitude rule, rep speed stays, and above 2,500 m the run goes by effort and heart rate), "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag | Always as a proposal with a diff and undo |
-| Plan lifecycle | Queue: current → post-race recovery → next plan; plan history (completed / abandoned) | |
-| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used | Data from HealthKit |
-| Progress | Volume over W/M/Y/All, PRs, estimated race times, all-time totals | |
-| Shoes | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe | Cheap and loved by runners |
-| HR zones | Age-based default, editable, or set from lactate-threshold HR | |
-| Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
-| Settings | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
-| Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
-| Calendar feed | ICS subscription for your calendar | |
+| Area            | What                                                                                                                                                                                                                                                                                                                                                        | Notes                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Plan setup      | See "Plan setup (onboarding)"                                                                                                                                                                                                                                                                                                                               |                                                                                    |
+| Plan engine     | Daniels VDOT pace zones, phases (base/build/peak/taper), 3:1 build/cutback, quality sessions alternating 2/1 per week, a time trial in a cutback week to recalibrate, easy pace as a ceiling only, ±10 s windows on hard steps, a session library with purposes                                                                                             | Pure, unit-tested, shared by phone and server. Benchmark: `docs/BENCHMARK_PLAN.md` |
+| Workout types   | Easy, recovery, long, long with fast finish, tempo, threshold, intervals, hills, strides, fartlek, race, time trial                                                                                                                                                                                                                                         |                                                                                    |
+| Workout detail  | Warm-up / main set / cool-down steps; outdoor pace vs **treadmill speed (km/h or mph)** toggle; "why this session"; private notes                                                                                                                                                                                                                           | The treadmill toggle is a nice touch                                               |
+| Workout actions | **Skip** (with a reason, feeds adaptation), **link activity** (match a run by hand when automatic matching misses), **Shorten** (a shorter version of the same session when time is short, as a proposal), **Hot day** (the runner sets the temperature for a day; paces ease by Daniels' heat table, and from 32 °C the run goes by effort and heart rate) | Runna's "add route", music button and phone "Start workout" are left out for now   |
+| Workout options | Pace targets on/off, pace targets on easy runs on/off, **open warm-up** (press to continue), **track mode** (open-distance reps for bad GPS)                                                                                                                                                                                                                | All map cleanly onto WorkoutKit                                                    |
+| Adapt           | B-race, holiday, **At altitude** (the runner sets dates and elevation; paces ease by Daniels' altitude rule, rep speed stays, and above 2,500 m the run goes by effort and heart rate), "not feeling 100%", missed-week realignment, pace update suggestion, move sessions by drag                                                                          | Always as a proposal with a diff and undo                                          |
+| Plan lifecycle  | Queue: current → post-race recovery → next plan; plan history (completed / abandoned)                                                                                                                                                                                                                                                                       |                                                                                    |
+| Activity detail | Summary, laps vs target, km or mile splits, pace/speed chart, elevation, HR chart, time in HR zones, best efforts in that run, shoe used                                                                                                                                                                                                                    | Data from HealthKit                                                                |
+| Progress        | Volume over W/M/Y/All, PRs, estimated race times, all-time totals                                                                                                                                                                                                                                                                                           |                                                                                    |
+| Shoes           | Mileage per shoe with a retirement threshold; default shoe; per-activity shoe                                                                                                                                                                                                                                                                               | Cheap and loved by runners                                                         |
+| HR zones        | Age-based default, editable, or set from lactate-threshold HR                                                                                                                                                                                                                                                                                               |                                                                                    |
+| Quick session   | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan                                                                                                                                                                                                                                                                        | Runna's "Choose a workout" grid                                                    |
+| Settings        | Units (km or miles; the plan can follow), theme, haptics, reminder time, data export, restore and delete, your server (sync between your devices)                                                                                                                                                                                                           | Only what's needed                                                                 |
+| Watch           | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit                                                                                                                                                                                                                                                                               | Own watch app later                                                                |
+| Calendar feed   | ICS subscription for your calendar                                                                                                                                                                                                                                                                                                                          |                                                                                    |
 
 ### Change
 
-| Runna | openRun |
-| --- | --- |
-| Thumbs up/down "to unlock Workout Insights" | Quick **effort (RPE 1–10) + how it felt** after each run, with no gating. Feeds adaptation |
-| Named "Founding Coach" briefing (a persona) | A plain session briefing generated from the engine (and the AI, if enabled). No fake human |
-| Five tabs (Today, Plan, Calendar, Progress, Support) | Four: **Today, Plan, Activity, Coach**. Calendar is a view inside Plan |
-| Colour per workout type, hexagon badges, navy cards | See "Look and feel" |
-| PDF export | Later, as print-friendly HTML |
+| Runna                                                | openRun                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Thumbs up/down "to unlock Workout Insights"          | Quick **effort (RPE 1–10) + how it felt** after each run, with no gating. Feeds adaptation |
+| Named "Founding Coach" briefing (a persona)          | A plain session briefing generated from the engine (and the AI, if enabled). No fake human |
+| Five tabs (Today, Plan, Calendar, Progress, Support) | Four: **Today, Plan, Activity, Coach**. Calendar is a view inside Plan                     |
+| Colour per workout type, hexagon badges, navy cards  | See "Look and feel"                                                                        |
+| PDF export                                           | Later, as print-friendly HTML                                                              |
 
 ### Leave out
 
@@ -72,7 +72,8 @@ The engine plans strength days with the same rules a coach would use, so that re
 both.
 
 **Rules (engine, unit-tested)**
-- **Hard days hard, easy days easy.** Lower-body or heavy strength goes on the *same day* as a
+
+- **Hard days hard, easy days easy.** Lower-body or heavy strength goes on the _same day_ as a
   quality run (tempo, intervals, hills), ideally after the run or at least ~6 h apart. Recovery
   days stay truly easy. This is the user's own pattern: legs on tempo day.
 - **No heavy legs within 48 h before** the long run or the next quality session. No lower-body
@@ -88,6 +89,7 @@ both.
   moving leg day with it, and warns you if the move breaks the 48 h rule.
 
 **The two ways to do a strength day**
+
 - **Checklist (built in):** a list of exercises with sets and reps or times, such as "Back squat
   4 × 5, Romanian deadlift 4 × 5, calf raise 3 × 8, Pallof press 3 × 12", with tick boxes and a
   done button. No weights or timers; that's openGym's job.
@@ -148,7 +150,7 @@ also holds restore, export and delete.
    leg-day preference ("with my hard runs", the recommended default). Focus (overall / for
    running), equipment (gym / dumbbells / none) and session length (20 to 75 min).
 7. **Training style.** Volume (steady / progressive) and difficulty (comfortable / balanced /
-   challenging). Prefilled with a recommendation that explains *why*.
+   challenging). Prefilled with a recommendation that explains _why_.
 8. **Preview, then create.**
    - The plan's whole timeline: phases, weekly volume, race at the end.
    - "Built from: …" in plain sentences, each one tappable to edit.
@@ -184,10 +186,14 @@ openRun's direction:
 - Strength: a simple checklist in openRun plus an optional openGym link. The plan schedules
   strength around runs ("Strength and running together").
 - Visual design: see DESIGN.md.
+- Assistants (Claude and others) connect to the runner's own server through the server's sign-in page.
+  The runner picks, per category (plan, runs, fitness, profile, strength), nothing, see, or see and
+  change. The server's account page lists connected assistants and disconnects them at once.
 
 ## Plan engine decisions
 
 **Safety at the edges**
+
 - The MCP server loads plans by id from storage. It never accepts a whole plan from an AI, since
   the engine trusts the sessions of a stored plan.
 - Plan and session text (race names, injury notes, checklists, explanations) is escaped
@@ -196,6 +202,7 @@ openRun's direction:
   given, and extending a base plan returns a proposal to confirm, like the other operations.
 
 **Rule changes made while building the engine**
+
 - Quality sessions shrink to fit the week's time per run; long runs in the first 3 weeks are
   plain; after run/walk weeks, volume starts from the last run/walk week, and a longest run stated
   before those weeks no longer caps the first long run; easy runs are at least 15 min at levels

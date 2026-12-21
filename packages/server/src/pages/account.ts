@@ -1,3 +1,4 @@
+import type { Grants } from '@openrun/coach';
 import {
   checkPassword,
   deleteAccount,
@@ -5,9 +6,11 @@ import {
   rateLimitName,
   setPasswordHash,
 } from '../accounts.js';
+import { listAssistants, revokeAssistant } from '../assistants.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
+import { CHOICES, ROWS } from './authorize.js';
 import {
   attempt,
   button,
@@ -36,16 +39,24 @@ interface DeviceRow {
 const NOTICES: Record<string, string> = {
   password: 'Your password is changed. Other browsers are signed out.',
   revoked: 'The device is disconnected.',
+  assistant: 'The assistant is disconnected.',
 };
+
+/** "Plan: see and change · Runs: see", leaving out what the assistant can't reach. */
+const categories = (grants: Grants) =>
+  ROWS.filter(([category]) => grants[category] !== 'none')
+    .map(([category, label]) => `${label}: ${CHOICES[grants[category]].toLowerCase()}`)
+    .join(' · ');
 
 export function registerAccount(router: Router, deps: PageDeps): void {
   function accountPage(status: number, session: Session, notice?: string, error?: string): Reply {
     const devices = deps.db
       .prepare(
         `SELECT id, name, last_used_at FROM devices
-         WHERE account_id = ? AND revoked_at IS NULL ORDER BY created_at, id`,
+         WHERE account_id = ? AND client <> 'assistant' AND revoked_at IS NULL ORDER BY created_at, id`,
       )
       .all(session.account.id) as unknown as DeviceRow[];
+    const assistants = listAssistants(deps.db, session.account.id);
     const { account } = session;
     return htmlReply(
       status,
@@ -68,6 +79,21 @@ export function registerAccount(router: Router, deps: PageDeps): void {
                   )}
                 </ul>`
               : html`<p>No devices are connected.</p>`
+          }
+          <h2>Assistants</h2>
+          ${
+            assistants.length
+              ? html`<ul>
+                  ${assistants.map(
+                    (a) =>
+                      html`<li>
+                        ${a.name}. ${categories(a.grants)}. Connected ${formatTime(a.createdAt)},
+                        last used ${formatTime(a.lastUsedAt)}
+                        ${button(session, `/account/assistants/${a.id}/revoke`, 'Disconnect')}
+                      </li>`,
+                  )}
+                </ul>`
+              : html`<p>No assistants connected.</p>`
           }
           <h2>Change password</h2>
           <form method="post" action="/account/password">
@@ -141,10 +167,21 @@ export function registerAccount(router: Router, deps: PageDeps): void {
       const revoked = deps.db
         .prepare(
           `UPDATE devices SET revoked_at = ?
-           WHERE id = ? AND account_id = ? AND revoked_at IS NULL`,
+           WHERE id = ? AND account_id = ? AND client <> 'assistant' AND revoked_at IS NULL`,
         )
         .run(deps.clock().toISOString(), idParam(req), session.account.id);
       return revoked.changes ? redirect('/account?done=revoked') : notFound();
+    }),
+  );
+
+  router.post(
+    '/account/assistants/:id/revoke',
+    pageHandler(async (req) => {
+      const { session } = await sessionForm(deps, req);
+      const id = idParam(req);
+      if (!listAssistants(deps.db, session.account.id).some((a) => a.id === id)) return notFound();
+      deps.db.transaction(() => revokeAssistant(deps.db, id, deps.clock()));
+      return redirect('/account?done=assistant');
     }),
   );
 

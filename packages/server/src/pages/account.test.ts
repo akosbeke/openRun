@@ -1,3 +1,5 @@
+import { DEFAULT_GRANTS } from '@openrun/coach';
+import { createAssistant } from '../assistants.js';
 import {
   ADMIN,
   Browser,
@@ -61,6 +63,78 @@ describe('the account page', () => {
     expect(page).toContain('&lt;b&gt;Watch&lt;/b&gt;');
     expect(page).toContain('2026-12-21 09:30');
     expect(page).not.toContain('Admin iPad');
+  });
+
+  function connectAssistant(accountId: number, name: string): number {
+    return server.db.transaction(
+      () =>
+        createAssistant(
+          server.db,
+          {
+            accountId,
+            clientId: 'client-1',
+            name,
+            grants: { ...DEFAULT_GRANTS, plan: 'change', runs: 'see', fitness: 'none' },
+            resource: 'https://openrun.example/mcp',
+          },
+          START,
+        ).deviceId,
+    );
+  }
+
+  it('lists assistants with their categories, connected and last used dates', async () => {
+    const own = connectAssistant(runnerId, '<i>Claude</i>');
+    server.db
+      .prepare('UPDATE devices SET last_used_at = ? WHERE id = ?')
+      .run('2026-12-21T09:30:00.000Z', own);
+    const adminId = (
+      server.db.prepare('SELECT id FROM accounts WHERE is_admin = 1').get() as { id: number }
+    ).id;
+    connectAssistant(adminId, 'Other assistant');
+    const page = await (await runner.get('/account')).text();
+    expect(page).toContain('&lt;i&gt;Claude&lt;/i&gt;');
+    expect(page).toContain('Plan: see and change');
+    expect(page).toContain('Runs: see');
+    expect(page).not.toContain('Fitness');
+    expect(page).toContain('Connected 2026-12-20 08:00 UTC');
+    expect(page).toContain('last used 2026-12-21 09:30 UTC');
+    expect(page).not.toContain('Other assistant');
+    expect(page.match(/<h2>Devices<\/h2>\s*<p>No devices are connected\./)).not.toBeNull();
+  });
+
+  it('says when no assistants are connected', async () => {
+    expect(await (await runner.get('/account')).text()).toContain('No assistants connected.');
+  });
+
+  it('disconnects all of an assistant’s tokens at once', async () => {
+    const id = connectAssistant(runnerId, 'Claude');
+    await runner.get('/account');
+    expect((await runner.post(`/account/assistants/${id}/revoke`)).status).toBe(303);
+    expect(count(server.db, 'assistant_tokens')).toBe(0);
+    expect(server.db.prepare('SELECT revoked_at FROM devices WHERE id = ?').get(id)).toEqual({
+      revoked_at: START.toISOString(),
+    });
+    expect(await (await runner.get('/account')).text()).toContain('No assistants connected.');
+  });
+
+  it('refuses to disconnect another account’s assistant', async () => {
+    const adminId = (
+      server.db.prepare('SELECT id FROM accounts WHERE is_admin = 1').get() as { id: number }
+    ).id;
+    const others = connectAssistant(adminId, 'Other assistant');
+    await runner.get('/account');
+    expect((await runner.post(`/account/assistants/${others}/revoke`)).status).toBe(404);
+    expect(count(server.db, 'assistant_tokens')).toBe(2);
+  });
+
+  it('refuses to disconnect a device key through the assistants route and the reverse', async () => {
+    const device = seedTraining(server.db, runnerId);
+    const assistant = connectAssistant(runnerId, 'Claude');
+    await runner.get('/account');
+    expect((await runner.post(`/account/assistants/${device}/revoke`)).status).toBe(404);
+    await runner.get('/account');
+    expect((await runner.post(`/account/devices/${assistant}/revoke`)).status).toBe(404);
+    expect(count(server.db, 'assistant_tokens')).toBe(2);
   });
 
   it('changes the password with the current one and ends the other sessions', async () => {

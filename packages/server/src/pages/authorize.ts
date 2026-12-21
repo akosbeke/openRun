@@ -33,7 +33,7 @@ import {
 const connectCsp = (redirectOrigin: string) =>
   `default-src 'self'; form-action 'self' ${redirectOrigin}; frame-ancestors 'none'`;
 
-const ROWS: readonly (readonly [Category, string, readonly Access[]])[] = [
+export const ROWS: readonly (readonly [Category, string, readonly Access[]])[] = [
   ['plan', 'Plan', ['none', 'see', 'change']],
   ['runs', 'Runs', ['none', 'see']],
   ['fitness', 'Fitness', ['none', 'see']],
@@ -41,7 +41,11 @@ const ROWS: readonly (readonly [Category, string, readonly Access[]])[] = [
   ['strength', 'Strength', ['none', 'see', 'change']],
 ];
 
-const CHOICES: Record<Access, string> = { none: 'Nothing', see: 'See', change: 'See and change' };
+export const CHOICES: Record<Access, string> = {
+  none: 'Nothing',
+  see: 'See',
+  change: 'See and change',
+};
 
 const refused = (fromApp: boolean) =>
   messagePage(
