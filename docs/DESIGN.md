@@ -403,7 +403,8 @@ link it stands inside, in the dark ink of the fill. A focus the app moves after 
 has no ring.
 
 **App-wide warnings** (a change, result or plan that couldn't be saved or restored) are notices at the
-top of every page; on a workout they sit under the hero.
+top of every page; on a workout they sit under the hero. Without a plan, they include that the data
+was just deleted or that a stored plan couldn't be read.
 
 ## 5. Screens
 
@@ -445,9 +446,9 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
-- **Without a plan:** the header, a notice when the data was just deleted or a stored plan couldn't
-  be read, then a panel, "No plan yet", "What’s next?", one line on what a plan gives and **Start a
-  plan**, which opens setup. Under it, "Done today" lists the day's runs and activities.
+- **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
+  yet", "What’s next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
+  it, "Done today" lists the day's runs and activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
@@ -631,7 +632,7 @@ Pages without a tab bar, one topic each: plan kind, the race (or base, or the ra
 week, fitness, start date, strength, style, then the preview.
 
 - **Top:** a round back button, a progress line and a round close button, back to Plan, or to Today
-  for the first plan.
+  when there is no plan. Back on the first step returns to the page that opened setup.
 - **Heading:** a small word for the topic ("About you"), the question, and one sentence on why it is
   asked.
 - **Answers** are rows with a ring in a panel, or chips, weekdays, steppers and fields on the page. A
@@ -697,9 +698,9 @@ A page that opens from Today and Activity. Each group is a label above a panel o
   - Reminders and their time, and a switch for haptics.
   - Connections: openGym, AI.
 
-**When the Watch is asked for:** once there is a plan, a sheet explains it before iOS asks. When
-the Watch permission is refused, it asks only to read back runs, and says where to allow workouts on
-the Watch.
+**When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
+Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to
+read back runs, and says where to allow workouts on the Watch.
 
 ### Plans and error pages
 

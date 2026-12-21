@@ -468,7 +468,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   if (planMissing) return null;
 
-  // Without a plan setup resumes or starts the stored draft; a new plan starts from the current one
+  // Setup starts from the current plan's answers when there is one, otherwise it resumes the stored
+  // draft
   const startPlan = () => {
     if (request) saveDraft(writeStorage, requestToDraft(request));
     go({ name: 'setup', step: 'kind' }, date);
