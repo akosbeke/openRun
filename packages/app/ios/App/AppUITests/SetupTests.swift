@@ -45,7 +45,7 @@ final class SetupTests: XCTestCase {
     }
 
     // Also shows that the locale launchFresh() sets reaches the app's region
-    func testTheRegionPicksTheUnitSetupStartsIn() {
+    func testTheRegionPicksTheUnitTheAppStartsIn() {
         let app = OpenRunApp.launchFresh(locale: "en_US")
         expectUnit(app, "miles")
 
@@ -54,10 +54,14 @@ final class SetupTests: XCTestCase {
         expectUnit(app, "km")
     }
 
+    // Opens Settings from Today without a plan, where the units are
     private func expectUnit(_ app: XCUIApplication, _ name: String) {
+        let settings = app.webViews.links["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "Today has no Settings link")
+        settings.tap()
         // A button that is pressed or not is exposed as a switch, with the value "1" when pressed
         let chosen = app.webViews.switches
             .matching(NSPredicate(format: "label == %@ AND value == '1'", name)).firstMatch
-        XCTAssertTrue(chosen.waitForExistence(timeout: 20), "Setup did not start in \(name)")
+        XCTAssertTrue(chosen.waitForExistence(timeout: 20), "Settings did not start in \(name)")
     }
 }

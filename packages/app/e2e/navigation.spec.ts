@@ -375,8 +375,10 @@ test.describe('navigation', () => {
 
   test('each setup step has the focus on its question', async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('button', { name: 'Start a plan' }).click();
     await expect(heading(page)).toHaveText('What’s next?');
-    await expect(heading(page)).not.toBeFocused();
+    await expect(heading(page)).toBeFocused();
+    await expectStill(page);
     await page.getByRole('button', { name: /^Build a base/ }).click();
     await page.getByRole('button', { name: 'Continue' }).press('Enter');
     await expect(heading(page)).toHaveText('How much, for how long?');
@@ -406,9 +408,10 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/#\/plan/);
   });
 
-  test('the first open goes to setup without adding an entry', async ({ page }) => {
+  test('the first open stays on Today without adding an entry', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/#\/setup\/kind$/);
+    await expect(page.getByRole('button', { name: 'Start a plan' })).toBeVisible();
+    await expect(page).not.toHaveURL(/#\/setup/);
     expect(await page.evaluate(() => history.state)).toEqual({ index: 0 });
   });
 

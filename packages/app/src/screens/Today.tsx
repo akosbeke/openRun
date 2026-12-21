@@ -14,6 +14,7 @@ import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
+import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RecheckCard } from '../components/RecheckCard';
@@ -165,12 +166,7 @@ export const Today: FC<{
       />
       <WeekStrip ref={week} ctx={ctx} date={date} onPick={goTo} />
       {importFailedAt !== undefined && (
-        <Notice
-          role="status"
-          text={`${importFailedActivitiesOnly ? 'Activities' : 'Runs'} couldn't be imported (last tried ${new Date(
-            importFailedAt,
-          ).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`}
-        />
+        <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
       {recheck && <RecheckCard {...recheck} />}
       <PaceSuggestion

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, vi } from 'vitest';
+import { beforeEach } from 'vitest';
 import { pushHash } from '../../lib/navigation';
 import { stepsFor } from '../../lib/setup/steps';
 import { continueButton, renderStep } from '../../test/setupFlow';
@@ -14,10 +14,37 @@ const race = {
 } as const;
 
 describe('SetupFlow', () => {
-  it('hides Back and Close on the first step of a first plan', () => {
+  it("goes to Today from the first step's Back in the first setup", () => {
     renderStep('kind');
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.location.hash).toBe('#/today');
+  });
+
+  it("goes back in the history to the page that opened the first setup from the first step's Back", async () => {
+    act(() => pushHash('#/today?date=2026-12-11'));
+    act(() => pushHash('#/setup/kind'));
+    const { length } = history;
+    renderStep('kind');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
+    expect(history.length).toBe(length);
+  });
+
+  it("goes back in the history to the plan from the first step's Back of a new plan", async () => {
+    act(() => pushHash('#/plan?date=2026-12-11'));
+    act(() => pushHash('#/setup/kind'));
+    const { length } = history;
+    renderStep('kind', { mode: 'new' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/plan?date=2026-12-11'));
+    expect(history.length).toBe(length);
+  });
+
+  it('discards the draft and goes to Today on Close in the first setup', () => {
+    const { clear } = renderStep('kind');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(clear).toHaveBeenCalledOnce();
+    expect(window.location.hash).toBe('#/today');
   });
 
   it('goes back to the stored plan from the first step of a new plan', () => {
@@ -121,30 +148,5 @@ describe('SetupFlow', () => {
     renderStep('race', race);
     fireEvent.click(continueButton());
     expect(window.location.hash).toBe('#/setup/you');
-  });
-
-  it('shows the notice, the units, the plan kinds and the data actions in that order', () => {
-    const dataActions = <button type="button">Export your data</button>;
-    renderStep('kind', {}, { notice: 'Your data is deleted.', onUnit: vi.fn(), dataActions });
-    const parts = [
-      screen.getByRole('status'),
-      screen.getByRole('group', { name: 'Units' }),
-      screen.getByRole('button', { name: /^Train for a race/ }),
-      screen.getByRole('button', { name: /^Recover/ }),
-      screen.getByRole('button', { name: 'Export your data' }),
-    ];
-    expect(parts[0]?.textContent).toBe('Your data is deleted.');
-    expect(parts[0]?.classList).toContain('panel');
-    parts.slice(1).forEach((part, i) => {
-      const order = parts[i]?.compareDocumentPosition(part) ?? 0;
-      expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-  });
-
-  it('shows the notice and the data actions on the first step only', () => {
-    const dataActions = <button type="button">Export your data</button>;
-    renderStep('race', { kind: 'race' }, { notice: 'Your data is deleted.', dataActions });
-    expect(screen.queryByText('Your data is deleted.')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Export your data' })).toBeNull();
   });
 });

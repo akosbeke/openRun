@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup: first step, no units or data</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#A5A5AE}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="position: relative; width: 402px; height: 874px; box-sizing: border-box; overflow: hidden; padding: 56px 16px 0; background: #0E0E10; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 14px; min-height: 44px"><button type="button" aria-label="Back to Today" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #1B1B1F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0; flex: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button><div style="flex: 1; background: #29292E; border-radius: 2px"><div style="width: 11%; height: 4px; background: #FFFFFF; border-radius: 2px"></div></div><button type="button" aria-label="Close" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #1B1B1F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0; flex: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 6px 4px 0"><span style="font-size: 15px; line-height: 20px; font-weight: 600; color: #A5A5AE">New plan</span><h1 style="margin: 0; font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -0.025em">What’s next?</h1><p style="margin: 4px 0 0; font-size: 16px; line-height: 22px; color: #A5A5AE">Pick what the coming weeks should be about.</p></div>
+<section style="background: #1B1B1F; border-radius: 28px; padding: 4px 18px; display: flex; flex-direction: column"><button type="button" style="display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; font: inherit; text-align: left"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #48484F; box-sizing: border-box; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">Train for a race</span><span style="font-size: 14px; line-height: 19px; color: #A5A5AE">A date and a distance to aim for.</span></div></button><div style="height: 1px; background: #303036"></div><button type="button" style="display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; font: inherit; text-align: left"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #48484F; box-sizing: border-box; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">Start running</span><span style="font-size: 14px; line-height: 19px; color: #A5A5AE">Run/walk intervals until you can run 30 minutes.</span></div></button><div style="height: 1px; background: #303036"></div><button type="button" style="display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; font: inherit; text-align: left"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #48484F; box-sizing: border-box; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">Build a base</span><span style="font-size: 14px; line-height: 19px; color: #A5A5AE">Mostly easy running, no race. Good between goals.</span></div></button><div style="height: 1px; background: #303036"></div><button type="button" style="display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; font: inherit; text-align: left"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #48484F; box-sizing: border-box; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">Recover</span><span style="font-size: 14px; line-height: 19px; color: #A5A5AE">Calm, easy weeks after a race.</span></div></button></section>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 34px; display: flex; flex-direction: column; gap: 10px">
+<button type="button" style="min-height: 52px; border: 0; border-radius: 26px; background: #FFFFFF; color: #0E0E10; opacity: 0.4; font: inherit; font-size: 17px; font-weight: 600" disabled>Continue</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":874}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

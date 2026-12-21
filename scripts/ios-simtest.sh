@@ -90,10 +90,10 @@ app_path="$dd/Build/Products/Debug-iphonesimulator/App.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
 mkdir -p "$out"
 
-# Tests that start in setup. The others get a plan first, as tapping through setup takes 35 s.
+# Tests that start without a plan. The others get a plan first, as tapping through setup takes 35 s.
 starts_without_plan() {
   case "$1" in
-    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitSetupStartsIn) return 0 ;;
+    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitTheAppStartsIn) return 0 ;;
     *) return 1 ;;
   esac
 }

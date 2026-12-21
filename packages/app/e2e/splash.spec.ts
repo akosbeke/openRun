@@ -109,7 +109,7 @@ test('Try again loads the page again', async ({ page }) => {
   await expect(tryAgain(page)).toBeVisible();
   await page.unroute(ENTRY);
   await tryAgain(page).click();
-  await expect(page.getByRole('button', { name: /^Train for a race/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start a plan' })).toBeVisible();
   await expect(splash(page)).toHaveCount(0);
 });
 

@@ -192,11 +192,18 @@ export async function chooseUnit(page: Page, unit: Unit) {
   await page.getByRole('group', { name: 'Units' }).getByRole('button', { name: unit }).click();
 }
 
-// Without a unit, setup keeps the km of the test's region
+// Starts the first plan from Today. Without a unit the km of the test's region stays; a unit is
+// chosen in Settings first
 export async function chooseKind(page: Page, label: string, unit?: Unit) {
   await page.goto('/');
+  if (unit) {
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await chooseUnit(page, unit);
+    await page.goBack();
+    await expectStill(page);
+  }
+  await page.getByRole('button', { name: 'Start a plan' }).click();
   await expectStep(page, 'kind');
-  if (unit) await chooseUnit(page, unit);
   await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
   await cont(page);
 }

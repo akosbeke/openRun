@@ -21,7 +21,6 @@ import type {
 } from '@openrun/engine';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
-import { SetupData } from './components/ExportRows';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import { RecheckPreview } from './components/RecheckCard';
@@ -43,7 +42,6 @@ import type {
   TrainingDocument,
 } from '@openrun/training';
 import { defaultDate, localToday } from './lib/dates';
-import { collectExport, hasOtherData } from './lib/export/collect';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
 import { useHealthHistory } from './lib/import/useHealthHistory';
@@ -52,7 +50,7 @@ import { goBack, replaceHash } from './lib/navigation';
 import type { Loaded } from './lib/planSource';
 import { newId } from './lib/planStore';
 import type { DismissArgs, Propose } from './lib/planStore';
-import { parseHash, setupHash, toHash } from './lib/route';
+import { parseHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
 import { planName } from './lib/session';
@@ -78,18 +76,18 @@ import { useToday } from './lib/useToday';
 import { loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './lib/watch/indoor';
 import { isWatchOff, useWatchSync } from './lib/watch/useWatchSync';
 import type { Wiped } from './lib/wipe/launch';
-import { hasLeftovers } from './lib/wipe/leftovers';
 import { Activity } from './screens/Activity';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
-import { PlanScreen } from './screens/PlanScreen';
+import { PlanEmpty, PlanScreen } from './screens/PlanScreen';
 import { RunRoute } from './screens/RunScreen';
 import { Settings } from './screens/Settings';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
 import { Today } from './screens/Today';
+import { TodayNoPlan } from './screens/TodayNoPlan';
 import { Workout } from './screens/Workout';
 import { useHashRoute } from './useHashRoute';
 
@@ -105,7 +103,7 @@ type Pending = {
   refused?: true;
 };
 
-const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
+const INVALID_NOTICE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
 const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
 const WATCH_LEFT_NOTICE =
   'Workouts may still be on your Watch. openRun will keep trying to remove them.';
@@ -117,6 +115,14 @@ const RESULT_UNARCHIVED_NOTICE =
   "Your result is saved on your plan but couldn't be added to Past plans.";
 // The plan id of the follower in a past workout route
 const NEXT = 'next';
+
+// Pages of the current plan or its follower; a past plan opens without a current plan
+const needsPlan = (route: Route): boolean =>
+  route.name === 'workout' ||
+  route.name === 'insights' ||
+  route.name === 'next' ||
+  route.name === 'plans' ||
+  (route.name === 'pastWorkout' && route.plan === NEXT);
 
 // A read-only view never calls what changes a plan
 const refuse = () => {
@@ -190,6 +196,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [linedDropped, setLinedDropped] = useState(loaded.linedDropped);
   // Changed to start setup again from the stored draft
   const [setupKey, setSetupKey] = useState(0);
+  // Without a plan the watch is asked about only once the runner turns it on in Settings
+  const [watchTurnedOn, setWatchTurnedOn] = useState(false);
   // A past plan is not on disk, so neither are the plans after it
   const [archiveFailed, setArchiveFailed] = useState(false);
   // A write that failed after a save reported success; stays until relaunch
@@ -223,18 +231,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [regionUnit, setRegionUnit] = useState<DistanceUnit>('km');
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
-  const needsSetup = loadedPlan === undefined && route.name !== 'setup' && route.name !== 'plans';
-  const noPlan = loadedPlan === undefined;
-  // With no plan, stored runs or past plans can still be saved before starting over
-  const offerExport = useMemo(
-    () => noPlan && hasOtherData(collectExport(readStorage, localToday(new Date()))),
-    [noPlan],
-  );
-  const offerDelete = useMemo(() => noPlan && hasLeftovers(readStorage), [noPlan]);
+  const planMissing = loadedPlan === undefined && needsPlan(route);
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
-      route.name === 'plan' && loadedPlan
+      route.name === 'plan'
         ? loadArchive(readStorage)
         : { entries: [], dropped: 0, indexReadable: true },
     [route.name, loadedPlan],
@@ -337,12 +338,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const advanceRef = useRef(advanceChain);
   advanceRef.current = advanceChain;
 
-  const currentPlan = loadedPlan?.current.plan;
+  const plan = loadedPlan?.current.plan;
+  const request = plan?.request;
   const nextPlan = loadedPlan?.next?.plan;
+  const date = routeDate ?? (plan ? defaultDate(plan, today) : today);
   // The watch week runs on into the follower
   const watchPlans = useMemo(
-    () => currentPlan && (nextPlan ? [currentPlan, nextPlan] : [currentPlan]),
-    [currentPlan, nextPlan],
+    () => plan && (nextPlan ? [plan, nextPlan] : [plan]),
+    [plan, nextPlan],
   );
   const {
     state: watch,
@@ -388,8 +391,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   }, [store]);
 
   useEffect(() => {
-    if (needsSetup) replaceHash(setupHash('kind'));
-  }, [needsSetup]);
+    if (planMissing) replaceHash(toHash({ name: 'today' }, date));
+  }, [planMissing, date]);
 
   useEffect(() => {
     if (store.doc().unit === undefined) void deviceUnit().then(setRegionUnit);
@@ -462,59 +465,26 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     go({ name: 'today' }, defaultDate(next.plan, localToday(now)));
   };
 
-  if (needsSetup) return null;
+  if (planMissing) return null;
 
-  if (loadedPlan === undefined) {
-    let notice: string | undefined;
-    if (deleted) {
-      const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
-      notice = `Your data is deleted from this ${device}.`;
-      if (deleted === 'doneExceptWatch') notice += ` ${WATCH_LEFT_NOTICE}`;
-    } else if (loaded.invalid) notice = INVALID_NOTICE;
-    return (
-      <UnitContext.Provider value={unit}>
-        <main className="shell">
-          {route.name === 'plans' && <Picker onSelect={selectRequest} />}
-          {route.name === 'setup' && (
-            <SetupRoute
-              step={route.step}
-              hasPlan={false}
-              onCreate={selectRequest}
-              onUnit={chooseUnit}
-              notice={notice}
-              dataActions={
-                <SetupData
-                  version={__APP_VERSION__}
-                  exportable={offerExport}
-                  deletable={offerDelete}
-                  serverAddress={sync?.connection()?.address}
-                />
-              }
-            />
-          )}
-        </main>
-      </UnitContext.Provider>
-    );
-  }
-
-  const { plan, history } = loadedPlan.current;
-  const { request } = plan;
-  const date = routeDate ?? defaultDate(plan, today);
-  const newPlan = () => {
-    saveDraft(writeStorage, requestToDraft(request));
+  // Setup starts from the current plan's answers when there is one, otherwise it resumes the stored
+  // draft
+  const startPlan = () => {
+    if (request) saveDraft(writeStorage, requestToDraft(request));
     go({ name: 'setup', step: 'kind' }, date);
   };
   // Replacing the fallback base abandons nothing, so it is not asked
   const pickPlan = (next: Loaded) => {
-    if (loadedPlan.fallback) selectRequest(next);
+    if (currentChain().fallback) selectRequest(next);
     else setReplacing(next);
   };
 
-  const fixedStart = followerStart(plan, loadedPlan.next?.plan);
+  const fixedStart = plan && followerStart(plan, nextPlan);
   // Changing a lined-up plan starts from it, setting one up from the current plan
   const setUpNext = () => {
+    const chain = currentChain();
     saveDraft(writeStorage, {
-      ...requestToDraft(loadedPlan.lined ?? request),
+      ...requestToDraft(chain.lined ?? chain.current.plan.request),
       mode: 'next',
       ...(fixedStart !== undefined && { startDate: fixedStart }),
     });
@@ -563,14 +533,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setResultUnarchived((written.saved && !onArchive) || resultOnly ? chain.currentId : undefined);
   };
   // After the race the stored result is of the plan before this one
-  const goalResult = request.kind === 'race' ? loadedPlan.raceResult : undefined;
+  const goalResult = request?.kind === 'race' ? loadedPlan?.raceResult : undefined;
   const goal =
-    loadedPlan.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
+    loadedPlan?.fallback && !loadedPlan.goalDismissed && loadedPlan.lined === undefined
       ? { onPick: setUpNext, onDismiss: () => dispatch({ op: 'dismissGoal', args: {} }) }
       : undefined;
   // Asked for during the recovery after a race, until it is given
   const recoveryResult =
-    request.kind === 'recovery' && loadedPlan.raceResult === undefined
+    request?.kind === 'recovery' && loadedPlan?.raceResult === undefined
       ? {
           distanceM: distanceMetres(request.recoveringFrom.distance),
           date: request.recoveringFrom.date,
@@ -606,7 +576,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const setTreadmill = (sessionId: string, on: boolean) => {
     const others = pruneIndoor(
       indoor.filter((id) => id !== sessionId),
-      plan,
+      currentChain().current.plan,
       today,
     );
     const next = on ? [...others, sessionId] : others;
@@ -639,7 +609,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       })
     | string => {
     if (id === NEXT) {
-      const { next } = loadedPlan;
+      const next = loadedPlan?.next;
       return next
         ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit) }
         : 'No plan follows this one yet.';
@@ -685,16 +655,26 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (open.name === 'run' && open.id === id) goBack(toHash({ name: 'activity' }, date));
   };
 
+  // What every page says without a plan: the delete before this launch, or a plan that could not
+  // be read
+  const noPlanNotice = ((): string | undefined => {
+    if (!deleted) return loaded.invalid ? INVALID_NOTICE : undefined;
+    const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
+    const notice = `Your data is deleted from this ${device}.`;
+    return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
+  })();
+  const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const notices = [
+    ...(!loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
     ...(unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(logUnsaved && !(unsaved || writeFailed || archiveFailed) ? [LOG_UNSAVED_NOTICE] : []),
-    ...(resultUnarchived === loadedPlan.currentId ? [RESULT_UNARCHIVED_NOTICE] : []),
+    ...(resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
     ...(linedDropped === undefined
       ? []
       : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
     // A race result that misses Past plans has its own notice
-    ...(archiveFailed && resultUnarchived !== loadedPlan.currentId ? [ARCHIVE_FAILED_NOTICE] : []),
+    ...(archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
     ...refused,
   ];
 
@@ -708,10 +688,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     <UnitContext.Provider value={unit}>
       <main className={tabbed ? 'shell shell-tabs' : 'shell'}>
         {!onWorkout && warnings}
-        {route.name === 'today' && (
+        {route.name === 'today' && !plan && (
+          <TodayNoPlan
+            date={date}
+            today={today}
+            runs={runs}
+            activities={activities}
+            {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
+            onStart={startPlan}
+          />
+        )}
+        {route.name === 'today' && plan && (
           <Today
             plan={plan}
-            next={loadedPlan.next?.plan}
+            next={nextPlan}
             date={date}
             today={today}
             go={go}
@@ -742,15 +732,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }
           />
         )}
-        {route.name === 'insights' && <PaceInsights plan={plan} date={date} today={today} />}
-        {route.name === 'plan' && (
+        {route.name === 'insights' && plan && (
+          <PaceInsights plan={plan} date={date} today={today} />
+        )}
+        {route.name === 'plan' && !loadedPlan && (
+          <PlanEmpty date={date} archive={archive} onStart={startPlan} />
+        )}
+        {route.name === 'plan' && loadedPlan && (
           <PlanScreen
             activities={activities}
-            plan={plan}
+            plan={loadedPlan.current.plan}
             date={date}
             today={today}
-            history={history}
-            onNewPlan={newPlan}
+            history={loadedPlan.current.history}
+            onNewPlan={startPlan}
             onUndo={undo}
             pendingIds={pendingIds}
             goalResult={goalResult}
@@ -834,7 +829,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             run={runs.find((r) => r.id === route.id)}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
-            plan={plan}
+            {...(plan && { plan })}
             {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
           />
@@ -861,7 +856,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             watch={watch}
             clearFailed={clearFailed}
-            onWatchOn={turnOn}
+            onWatchOn={() => {
+              setWatchTurnedOn(true);
+              turnOn();
+            }}
             onWatchOff={turnOff}
             health={{
               access: historyAccess,
@@ -877,7 +875,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             server={{ ...server, flow: connectFlow }}
           />
         )}
-        {route.name === 'plans' && (
+        {route.name === 'plans' && plan && (
           <Picker
             back={
               <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)} label="Plan">
@@ -888,15 +886,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onSelect={pickPlan}
           />
         )}
-        {route.name === 'workout' && (
+        {route.name === 'workout' && loadedPlan && (
           <Workout
             // The next plan can have a session of the same id
             key={`${loadedPlan.currentId}/${route.id}`}
-            plan={plan}
+            plan={loadedPlan.current.plan}
             date={date}
             id={route.id}
             today={today}
-            until={chainEnd(plan, loadedPlan.next?.plan)}
+            until={chainEnd(loadedPlan.current.plan, nextPlan)}
             propose={propose}
             go={go}
             onLog={log}
@@ -908,7 +906,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             notices={warnings}
             watch={watch}
             onTurnOn={turnOn}
-            onRaceResult={request.kind === 'race' ? saveRaceResult : undefined}
+            onRaceResult={request?.kind === 'race' ? saveRaceResult : undefined}
             raceResult={goalResult}
           />
         )}
@@ -916,8 +914,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           <SetupRoute
             key={setupKey}
             step={route.step}
-            hasPlan
-            confirmReplace={!loadedPlan.fallback}
+            hasPlan={loadedPlan !== undefined}
+            confirmReplace={loadedPlan !== undefined && !loadedPlan.fallback}
             fixedStart={fixedStart}
             onCreate={selectRequest}
             onLineUp={lineUpNext}
@@ -925,7 +923,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         )}
       </main>
       {tabbed && <TabBar active={route.name} date={date} />}
-      {watch.kind === 'needsPermission' && splashOver && (
+      {/* Asked once there is a plan to put on the watch, or the watch is turned on without one */}
+      {watch.kind === 'needsPermission' && splashOver && (plan || watchTurnedOn) && (
         <WatchPermissionSheet
           watchDenied={watch.watchDenied === true}
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
@@ -960,7 +959,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       {rechecking !== undefined && sync && (
         <RecheckPreview sync={sync} behind={rechecking} onClose={() => setRechecking(undefined)} />
       )}
-      {goalTimeOpen && (
+      {goalTimeOpen && plan && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />
       )}
     </UnitContext.Provider>

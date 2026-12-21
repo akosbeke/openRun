@@ -72,6 +72,9 @@ test.describe('page changes', () => {
 
   test('setup steps slide in, and Back slides them out', async ({ page }) => {
     await page.goto('/');
+    await page.getByRole('button', { name: 'Start a plan' }).click();
+    await expectStep(page, 'kind');
+    await expectStill(page);
     await page.getByRole('button', { name: /^Train for a race/ }).click();
     await recordMoves(page);
     await cont(page);

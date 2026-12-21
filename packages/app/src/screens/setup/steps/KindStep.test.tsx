@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { beforeEach, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { beforeEach } from 'vitest';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
 
 beforeEach(() => {
@@ -42,20 +42,7 @@ describe('KindStep', () => {
     expect(draft().style).toBeUndefined();
   });
 
-  it('shows the unit choice only when it is given one to change', () => {
-    const onUnit = vi.fn();
-    renderStep('kind', {}, { unit: 'mi', onUnit });
-    const units = screen.getByRole('group', { name: 'Units' });
-    const unit = (name: string) => within(units).getByRole('button', { name });
-    expect(units.closest('.panel')).toBeTruthy();
-    expect(unit('miles').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(unit('km'));
-    expect(onUnit).toHaveBeenCalledWith('km');
-    // Above the plan kinds, where the Continue footer cannot cut it
-    expect(
-      units.compareDocumentPosition(kindRow(/Train for a race/)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    cleanup();
+  it('has no units choice among the plan kinds', () => {
     renderStep('kind');
     expect(screen.queryByRole('group', { name: 'Units' })).toBeNull();
   });

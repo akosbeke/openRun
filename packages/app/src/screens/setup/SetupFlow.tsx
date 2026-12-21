@@ -1,7 +1,6 @@
-import type { FC, ReactNode } from 'react';
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import type { FC } from 'react';
+import type { IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
-import { Notice } from '../../components/ui/Notice';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
 import { formatDate } from '../../lib/format';
@@ -109,21 +108,7 @@ export const SetupFlow: FC<{
   fixedStart?: IsoDate | undefined;
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
-  onUnit?: ((unit: DistanceUnit) => void) | undefined;
-  notice?: string | undefined;
-  dataActions?: ReactNode;
-}> = ({
-  draft,
-  update,
-  clear,
-  step,
-  confirmReplace,
-  fixedStart,
-  onCreate,
-  onUnit,
-  notice,
-  dataActions,
-}) => {
+}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate }) => {
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -131,16 +116,14 @@ export const SetupFlow: FC<{
 
   const prev = prevStep(draft, step);
   const next = nextStep(draft, step);
-  const hasPlan = draft.mode !== 'first';
-  let back: (() => void) | undefined;
-  if (prev !== undefined) back = () => goBack(setupHash(prev), { only: true });
-  else if (hasPlan) back = () => pushHash('#/plan');
-  const close = hasPlan
-    ? () => {
-        clear();
-        pushHash('#/plan');
-      }
-    : undefined;
+  const home = draft.mode === 'first' ? '#/today' : '#/plan';
+  // The first step goes back to the page that opened setup
+  const back =
+    prev === undefined ? () => goBack(home) : () => goBack(setupHash(prev), { only: true });
+  const close = () => {
+    clear();
+    pushHash(home);
+  };
   const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why, Body } = SCREENS[step];
   const frame: FrameProps = {
@@ -184,15 +167,13 @@ export const SetupFlow: FC<{
         </Button>
       }
     >
-      {step === 'kind' && notice !== undefined && <Notice role="status" text={notice} />}
       {fixed !== undefined ? (
         <Panel>
           <Row title={formatDate(fixed, 'long')} />
         </Panel>
       ) : (
-        Body && <Body draft={draft} update={update} onUnit={onUnit} />
+        Body && <Body draft={draft} update={update} />
       )}
-      {step === 'kind' && dataActions}
     </SetupFrame>
   );
 };

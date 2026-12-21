@@ -403,7 +403,8 @@ link it stands inside, in the dark ink of the fill. A focus the app moves after 
 has no ring.
 
 **App-wide warnings** (a change, result or plan that couldn't be saved or restored) are notices at the
-top of every page; on a workout they sit under the hero.
+top of every page; on a workout they sit under the hero. Without a plan, they include that the data
+was just deleted or that a stored plan couldn't be read.
 
 ## 5. Screens
 
@@ -445,6 +446,9 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
+- **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
+  yet", "What’s next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
+  it, "Done today" lists the day's runs and activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
@@ -486,6 +490,8 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 - **Details:** pace zones, heart rate zones, VDOT and the plan's warnings.
   - Warnings that differ only in their week share one line: "Weeks 4, 8 and 16–18: …". Three or more
     weeks in a row become a range.
+- **Without a plan:** "Plan" with "No plan right now", the same Start a plan panel as Today, then
+  Past plans when there are any. Pages of the current plan open Today instead.
 - **A past plan and the next plan** open the same page with a back button: the chart, the weeks and the
   details, without actions. Nothing is folded and no row is today's.
 - **Adjust** opens a sheet of rows:
@@ -625,17 +631,15 @@ Not built yet.
 Pages without a tab bar, one topic each: plan kind, the race (or base, or the race you ran), you, your
 week, fitness, start date, strength, style, then the preview.
 
-- **Top:** a round back button, a progress line and, when there is a plan to return to, a round close
-  button. Without a button on a side the line runs to that edge.
+- **Top:** a round back button, a progress line and a round close button, back to Plan, or to Today
+  when there is no plan. Back on the first step returns to the page that opened setup.
 - **Heading:** a small word for the topic ("About you"), the question, and one sentence on why it is
   asked.
 - **Answers** are rows with a ring in a panel, or chips, weekdays, steppers and fields on the page. A
   label that only repeats the question is there for VoiceOver alone.
 - **Bottom:** Continue stays in view, and the page fades out above it. It is off until the step is
   answered. A double tap counts as one, so no step is skipped.
-- **First step:** units (in the first setup only, preselected from the phone's region), then the plan
-  kinds. Without a plan, "Your data" follows with Restore from a file, and Export and Delete while
-  data is still stored. A message, such as that everything is deleted, is a notice at the top.
+- **First step:** the plan kinds. Units, restore, export and delete are in Settings.
 - **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's
   warnings (grouped as in Plan), and "Built from": a row per answer that opens its step. Create plan
   asks first when it replaces a plan.
@@ -653,6 +657,7 @@ A page that opens from Today and Activity. Each group is a label above a panel o
 
 - **You:**
   - **Units:** km or miles. Labels change at once; a plan by distance changes only after a preview.
+    - Without a plan the switch changes the unit at once.
     - When a plan by distance has weeks left to re-plan, the switch opens a sheet, "Plan in miles
       too?": one line of explanation, the Monday to start from, **Preview change** and **Not now**.
     - While the plan is in the other unit, a row under Units reads "Your plan is still in km" with
@@ -693,8 +698,9 @@ A page that opens from Today and Activity. Each group is a label above a panel o
   - Reminders and their time, and a switch for haptics.
   - Connections: openGym, AI.
 
-**When the Watch is asked for:** a sheet explains it before iOS asks. When the Watch permission is
-refused, it asks only to read back runs, and says where to allow workouts on the Watch.
+**When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
+Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to
+read back runs, and says where to allow workouts on the Watch.
 
 ### Plans and error pages
 

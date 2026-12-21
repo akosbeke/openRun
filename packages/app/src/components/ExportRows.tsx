@@ -21,7 +21,6 @@ const SETTINGS_EXPORTS: readonly ExportOption[] = [
   { kind: 'json', title: 'Export everything', format: 'JSON' },
   { kind: 'csv', title: 'Export runs', format: 'CSV' },
 ];
-const SETUP_EXPORTS: readonly ExportOption[] = [{ kind: 'json', title: 'Export your data' }];
 
 const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
   reading: 'Reading…',
@@ -75,19 +74,14 @@ function RestorePreview({
   );
 }
 
-// Export, restore and delete share their busy state, so each waits for the others
-function DataGroup({
+// Export, restore and delete share their busy state, so each waits for the others.
+// serverAddress: the server this phone is connected to, if any
+export function ExportRows({
   version,
-  exports,
-  deletable,
-  note,
   serverAddress,
 }: {
   version: string;
-  exports: readonly ExportOption[];
-  deletable: boolean;
-  note?: string;
-  serverAddress: string | undefined;
+  serverAddress?: string | undefined;
 }): ReactNode {
   const exporter = useExport(version);
   const restore = useRestore();
@@ -99,8 +93,11 @@ function DataGroup({
   const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <div>
-      <Group label="Your data" note={note}>
-        {exports.map((option) => (
+      <Group
+        label="Your data"
+        note="The files include your heart rate and training history. They go only where you save them."
+      >
+        {SETTINGS_EXPORTS.map((option) => (
           <ExportRow key={option.kind} option={option} exporter={exporter} disabled={disabled} />
         ))}
         <RestoreRow
@@ -110,14 +107,12 @@ function DataGroup({
           busy={RESTORE_BUSY[restore.phase]}
           connected={serverAddress !== undefined}
         />
-        {deletable && (
-          <DeleteRow
-            wipe={wipe}
-            exporter={exporter}
-            disabled={exporting || restoring}
-            host={serverAddress && new URL(serverAddress).host}
-          />
-        )}
+        <DeleteRow
+          wipe={wipe}
+          exporter={exporter}
+          disabled={exporting || restoring}
+          host={serverAddress && new URL(serverAddress).host}
+        />
       </Group>
       <StatusNotes
         notes={[
@@ -131,41 +126,3 @@ function DataGroup({
     </div>
   );
 }
-
-// serverAddress: the server this phone is connected to, if any
-export const ExportRows = ({
-  version,
-  serverAddress,
-}: {
-  version: string;
-  serverAddress?: string | undefined;
-}): ReactNode => (
-  <DataGroup
-    version={version}
-    exports={SETTINGS_EXPORTS}
-    deletable
-    serverAddress={serverAddress}
-    note="The files include your heart rate and training history. They go only where you save them."
-  />
-);
-
-// The first setup step, when there is no plan. exportable: the plan can't be read but other data is
-// stored
-export const SetupData = ({
-  version,
-  exportable,
-  deletable,
-  serverAddress,
-}: {
-  version: string;
-  exportable: boolean;
-  deletable: boolean;
-  serverAddress?: string | undefined;
-}): ReactNode => (
-  <DataGroup
-    version={version}
-    exports={exportable ? SETUP_EXPORTS : []}
-    deletable={deletable}
-    serverAddress={serverAddress}
-  />
-);

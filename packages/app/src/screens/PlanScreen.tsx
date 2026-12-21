@@ -6,7 +6,7 @@ import { ActivitySheet } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { History } from '../components/History';
-import { PlanDetails, YourPlans } from '../components/PlanEnd';
+import { PastPlanRows, PlanDetails, YourPlans, hasPastPlans } from '../components/PlanEnd';
 import type { Chain } from '../components/PlanEnd';
 import { PlanOverview } from '../components/PlanOverview';
 import { PlanWeeks } from '../components/PlanWeeks';
@@ -19,7 +19,8 @@ import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { IconButton } from '../components/ui/Button';
+import { Button, IconButton } from '../components/ui/Button';
+import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
@@ -76,6 +77,32 @@ type ReadOnly = {
     goalResult?: RaceResult;
   };
 };
+
+export const PlanEmpty: FC<{ date: IsoDate; archive: ArchiveList; onStart: () => void }> = ({
+  date,
+  archive,
+  onStart,
+}) => (
+  <div className="plan">
+    <ScreenHeader title="Plan" sub="No plan right now" />
+    <section className="effort-panel" aria-label="No plan yet">
+      <div className="hero-kicker">
+        No plan yet
+        <Icon name="plan" />
+      </div>
+      <div className="hero-text">
+        <h2 className="hero-title hero-title-small">What’s next?</h2>
+        <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
+      </div>
+      <Button onClick={onStart}>Start a plan</Button>
+    </section>
+    {hasPastPlans(archive) && (
+      <Group label="Past plans">
+        <PastPlanRows archive={archive} date={date} />
+      </Group>
+    )}
+  </div>
+);
 
 export const PlanScreen: FC<
   { plan: Plan; date: IsoDate; today: IsoDate; activities: readonly ActivityRecord[] } & (

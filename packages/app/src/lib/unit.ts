@@ -24,7 +24,8 @@ export function unitForRegion(region: string | undefined): DistanceUnit {
   return region !== undefined && MILE_REGIONS.includes(region) ? 'mi' : 'km';
 }
 
-// The unit setup starts in: the phone's region setting, or the region of the browser's language
+// The unit the app starts in until one is chosen: the phone's region setting, or the region of the
+// browser's language
 export async function deviceUnit(): Promise<DistanceUnit> {
   try {
     const { region } = Capacitor.isNativePlatform()
