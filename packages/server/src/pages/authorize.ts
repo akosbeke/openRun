@@ -1,4 +1,5 @@
 import type { Access, Category, Grants } from '@openrun/coach';
+import { MAX_ASSISTANTS, assistantsFull } from '../assistants.js';
 import { CATEGORIES, parseScopes } from '../clients.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
@@ -61,6 +62,14 @@ const unknownScope = () =>
     400,
     'Can’t connect',
     'The assistant asks for access this server doesn’t offer. Start connecting again from the assistant.',
+  );
+
+const tooManyAssistants = () =>
+  messagePage(
+    409,
+    'Can’t connect',
+    `You have ${MAX_ASSISTANTS} assistants connected. Disconnect one on your account page first.`,
+    html`<p><a href="/account">Account</a></p>`,
   );
 
 function connectPage(session: Session, request: AppRequest): Reply {
@@ -196,6 +205,7 @@ export function registerAuthorize(router: Router, deps: PageDeps): void {
       if (answer === 'cancel') return back(request, { error: 'access_denied' });
       const grants = answer === 'connect' ? chosenGrants(form) : undefined;
       if (!grants) return refused(false);
+      if (assistantsFull(deps.db, accountId)) return tooManyAssistants();
       const code = issueCode(deps.db, accountId, { ...request, grants }, deps.clock());
       return back(request, { code });
     }),

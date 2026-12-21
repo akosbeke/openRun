@@ -20,6 +20,8 @@ import {
   type AssistantTokens,
   type TestServer,
 } from './test-helpers.js';
+import { DEFAULT_GRANTS } from '@openrun/coach';
+import { createAssistant } from './assistants.js';
 import { FetchRefusedError } from './safeFetch.js';
 
 const START = new Date('2026-12-20T08:00:00Z');
@@ -39,6 +41,28 @@ beforeEach(async () => {
 afterEach(async () => {
   await server.close();
 });
+
+/** Assistants connected straight in the database to the runner's account. */
+function seedAssistants(n: number) {
+  const { id } = server.db.prepare('SELECT id FROM accounts WHERE name = ?').get(RUNNER.name) as {
+    id: number;
+  };
+  server.db.transaction(() => {
+    for (let i = 0; i < n; i++) {
+      createAssistant(
+        server.db,
+        {
+          accountId: id,
+          clientId: 'seeded',
+          name: `Seeded ${i}`,
+          grants: DEFAULT_GRANTS,
+          resource: 'r',
+        },
+        START,
+      );
+    }
+  });
+}
 
 async function codeFor(browser: Browser, challenge: string, state = 'state-1') {
   const back = await pressConnect(browser, authorizePath(challenge, { state }));
@@ -557,6 +581,27 @@ describe('an assistant’s authorise page', () => {
     expect(JSON.parse(row.grants)).toEqual(none);
   });
 
+  it('refuses a 21st assistant on the account with a message and no code', async () => {
+    seedAssistants(19);
+    expect(
+      (await pressConsent(runner, assistantPath(clientId, pkcePair().challenge))).searchParams.has(
+        'code',
+      ),
+    ).toBe(true);
+    seedAssistants(1);
+    await runner.get(assistantPath(clientId, pkcePair().challenge));
+    const res = await runner.post('/authorize', {
+      ...consentFields(runner.lastPage),
+      answer: 'connect',
+    });
+    expect(res.status).toBe(409);
+    expect(res.headers.get('location')).toBeNull();
+    expect(await res.text()).toContain(
+      'You have 20 assistants connected. Disconnect one on your account page first.',
+    );
+    expect(count(server.db, 'auth_codes', 'used_at IS NULL')).toBe(1);
+  });
+
   it('sends Cancel back as access_denied without a code', async () => {
     const back = await pressConsent(
       runner,
@@ -1026,12 +1071,59 @@ describe('an assistant’s tokens', () => {
     expect(await errorOf(await refresh(first.refresh_token, first.clientId))).toBe('invalid_grant');
   });
 
-  it('counts failed refreshes toward the token limit', async () => {
+  it('does not count failed refreshes toward the token limit', async () => {
     const first = await connectAssistant(server, RUNNER);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       expect((await refresh('A'.repeat(43), first.clientId)).status).toBe(400);
     }
-    expect((await refresh(first.refresh_token, first.clientId)).status).toBe(429);
+    expect((await refresh(first.refresh_token, first.clientId)).status).toBe(200);
+    expect((await postToken(server, codeFields(await assistantCode()))).status).toBe(200);
+  });
+
+  it('refuses a 7th rotation of one assistant within a minute, not counting retries', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    let token = first.refresh_token;
+    let previous = token;
+    const rotate = async () => {
+      const res = await refresh(token, first.clientId);
+      expect(res.status).toBe(200);
+      previous = token;
+      token = ((await res.json()) as AssistantTokens).refresh_token;
+    };
+    for (let i = 0; i < 5; i++) await rotate();
+    expect((await refresh(previous, first.clientId)).status, 'a retry').toBe(200);
+    await rotate();
+    const tooFast = await refresh(token, first.clientId);
+    expect(tooFast.status).toBe(429);
+    expect(tooFast.headers.get('retry-after')).toBe('60');
+    expect(await errorOf(tooFast)).toBe('too_many_requests');
+    expect(count(server.db, 'devices', 'revoked_at IS NULL')).toBe(1);
+    const other = await connectAssistant(server, RUNNER);
+    expect((await refresh(other.refresh_token, other.clientId)).status, 'another').toBe(200);
+    server.clock.set(secondsLater(60));
+    await rotate();
+  });
+
+  it('forgets a rotated refresh token a day after, refusing it without revoking', async () => {
+    const first = await connectAssistant(server, RUNNER);
+    const res = await refresh(first.refresh_token, first.clientId);
+    const second = (await res.json()) as AssistantTokens;
+    server.clock.set(secondsLater(DAY - 1));
+    await refresh('A'.repeat(43), first.clientId);
+    expect(count(server.db, 'assistant_tokens', 'rotated_at IS NOT NULL')).toBe(1);
+    server.clock.set(secondsLater(DAY));
+    expect(await errorOf(await refresh(first.refresh_token, first.clientId))).toBe('invalid_grant');
+    expect(count(server.db, 'assistant_tokens', 'rotated_at IS NOT NULL')).toBe(0);
+    expect(count(server.db, 'devices', 'revoked_at IS NULL')).toBe(1);
+    expect((await refresh(second.refresh_token, first.clientId)).status).toBe(200);
+  });
+
+  it('refuses a code when the account has 20 assistants by the time it is redeemed', async () => {
+    const code = await assistantCode();
+    seedAssistants(20);
+    const res = await postToken(server, codeFields(code));
+    expect(await errorOf(res)).toBe('invalid_grant');
+    expect(count(server.db, 'assistants')).toBe(20);
   });
 
   it('never logs a token', async () => {

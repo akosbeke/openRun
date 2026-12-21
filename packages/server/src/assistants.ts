@@ -13,6 +13,10 @@ const ACCESS_MS = 60 * 60_000;
 const REFRESH_MS = 30 * 24 * 60 * 60_000;
 // A lost answer to a refresh may be retried this long with the old token.
 const RETRY_MS = 2 * 60_000;
+// A rotated token is kept this long to spot its reuse; later it is refused like an unknown one.
+const ROTATED_MS = 24 * 60 * 60_000;
+const MAX_ROTATIONS_PER_MINUTE = 6;
+export const MAX_ASSISTANTS = 20;
 const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/i;
 
 export interface IssuedTokens {
@@ -96,19 +100,35 @@ interface RefreshRow {
   resource: string;
 }
 
+/** Whether the account has as many connected assistants as it may. */
+export function assistantsFull(db: Database, accountId: number): boolean {
+  const { n } = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM devices
+       WHERE account_id = ? AND client = ? AND revoked_at IS NULL`,
+    )
+    .get(accountId, ASSISTANT_CLIENT) as { n: number };
+  return n >= MAX_ASSISTANTS;
+}
+
 /**
  * Inside a transaction: a new pair for a live refresh token of the client, for the resource.
  * The token rotated last answers with the same new pair for two minutes, so a lost answer can be
  * retried; after a restart that retry is refused but revokes nothing. Any other reuse of a
- * rotated token revokes the connection. Undefined when refused.
+ * rotated token within a day revokes the connection. Undefined when refused; tooFast, without
+ * rotating, after 6 rotations of the connection in the last minute.
  */
 export function refreshAssistant(
   db: Database,
   recent: RecentRotations,
   grant: { refreshToken: string; clientId: string; resource: string },
   now: Date,
-): IssuedTokens | undefined {
-  db.prepare('DELETE FROM assistant_tokens WHERE expires_at <= ?').run(now.toISOString());
+): IssuedTokens | 'tooFast' | undefined {
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  db.prepare('DELETE FROM assistant_tokens WHERE expires_at <= ? OR rotated_at <= ?').run(
+    now.toISOString(),
+    before(ROTATED_MS),
+  );
   for (const [key, entry] of recent) {
     if (now.getTime() - entry.at >= RETRY_MS) recent.delete(key);
   }
@@ -136,6 +156,10 @@ export function refreshAssistant(
     }
     return recent.get(hash)?.tokens;
   }
+  const { n } = db
+    .prepare('SELECT COUNT(*) AS n FROM assistant_tokens WHERE device_id = ? AND rotated_at > ?')
+    .get(row.device_id, before(60_000)) as { n: number };
+  if (n >= MAX_ROTATIONS_PER_MINUTE) return 'tooFast';
   const tokens = issueTokens(db, row.device_id, JSON.parse(row.grants) as Grants, now);
   touchClient(db, row.client_id, now);
   db.prepare('UPDATE assistant_tokens SET rotated_at = ?, replaced_by = ? WHERE hash = ?').run(

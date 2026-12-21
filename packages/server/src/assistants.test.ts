@@ -186,7 +186,7 @@ describe('refreshAssistant', () => {
     const next = db.transaction(() =>
       refreshAssistant(db, new Map(), grant(tokens.refreshToken), START),
     );
-    if (!next) throw new Error('The refresh was refused');
+    if (!next || next === 'tooFast') throw new Error('The refresh was refused');
     const restarted: RecentRotations = new Map();
     expect(
       db.transaction(() =>
@@ -199,6 +199,15 @@ describe('refreshAssistant', () => {
         refreshAssistant(db, restarted, grant(next.refreshToken), secondsLater(31)),
       ),
     ).toMatchObject({ deviceId: tokens.deviceId, grants: GRANTS });
+  });
+
+  it('keeps no recent pair older than 2 minutes once another is added', () => {
+    const recent: RecentRotations = new Map();
+    const one = connect();
+    const two = connect({ name: 'Other' });
+    db.transaction(() => refreshAssistant(db, recent, grant(one.refreshToken), START));
+    db.transaction(() => refreshAssistant(db, recent, grant(two.refreshToken), secondsLater(120)));
+    expect([...recent.values()].map((e) => e.tokens.deviceId)).toEqual([two.deviceId]);
   });
 });
 

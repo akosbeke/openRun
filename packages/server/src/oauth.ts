@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cleanName } from './accounts.js';
 import type { Grants } from '@openrun/coach';
 import {
+  assistantsFull,
   createAssistant,
   refreshAssistant,
   type IssuedTokens,
@@ -239,6 +240,7 @@ function redeemCode(db: Database, grant: Grant, resource: string, now: Date): Re
       return { kind: 'app', key };
     }
     if (row.resource !== resource || row.grants === null) return REFUSED;
+    if (assistantsFull(db, row.account_id)) return REFUSED;
     const tokens = createAssistant(
       db,
       {
@@ -311,17 +313,28 @@ export function registerToken(router: Router, deps: PageDeps): void {
       return json(200, { access_token: redeemed.key, token_type: 'Bearer' }, NO_STORE);
     }
 
+    // A failed refresh is not counted: assistants share addresses, and a refresh token can't be guessed.
     if (grantType === 'refresh_token') {
       const refreshToken = single(fields, 'refresh_token');
       if (refreshToken === undefined || clientId === undefined) {
         return tokenError('invalid_request');
       }
-      if (resource !== undefined && resource !== expected) return refuse('invalid_target');
-      if (!SECRET.test(refreshToken)) return refuse('invalid_grant');
+      if (resource !== undefined && resource !== expected) return tokenError('invalid_target');
+      if (!SECRET.test(refreshToken)) return tokenError('invalid_grant');
       const tokens = deps.db.transaction(() =>
         refreshAssistant(deps.db, recent, { refreshToken, clientId, resource: expected }, now),
       );
-      return tokens ? tokensReply(tokens, now) : refuse('invalid_grant');
+      if (tokens === 'tooFast') {
+        return json(
+          429,
+          {
+            error: 'too_many_requests',
+            error_description: 'This assistant refreshed its tokens too often. Wait a minute.',
+          },
+          { 'Retry-After': '60' },
+        );
+      }
+      return tokens ? tokensReply(tokens, now) : tokenError('invalid_grant');
     }
 
     return tokenError('unsupported_grant_type');
