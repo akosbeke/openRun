@@ -28,11 +28,9 @@ final class ServerConnectUITests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts["Signed in as \(runner)"].exists, "Settings does not name the account")
         screenshot("Settings connected")
 
-        app.swipeDown()
-        app.webViews.links["Back to Today"].tap()
+        scrollUpAndFollow(app, "Back to Today", leaving: "Your server")
         skipAMissedRun(app)
-        app.swipeDown()
-        app.webViews.links["Settings"].tap()
+        scrollUpAndFollow(app, "Settings", leaving: "Week")
         expectUpToDate(app)
         screenshot("Settings after the skip")
 
@@ -117,11 +115,12 @@ final class ServerConnectUITests: XCTestCase {
         reveal(app, status)
     }
 
-    // The plan started a week ago, so the week before holds runs missed since it started
+    // The plan started a week ago, so the week before holds runs missed since it started. On a phone
+    // the week buttons are hidden, so a swipe on the strip shows the week before
     private func skipAMissedRun(_ app: XCUIApplication) {
-        let previous = app.webViews.buttons["Previous week"]
-        XCTAssertTrue(previous.waitForExistence(timeout: 10), "Today has no Previous week")
-        previous.tap()
+        let week = app.webViews.otherElements["Week"]
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "Today has no week strip")
+        week.swipeRight()
         let missed = app.webViews.switches.matching(NSPredicate(format: "label ENDSWITH %@", ", missed"))
         var day: XCUIElement?
         let deadline = Date().addingTimeInterval(10)
@@ -147,6 +146,17 @@ final class ServerConnectUITests: XCTestCase {
         let element = app.webViews.descendants(matching: .any).matching(match).firstMatch
         XCTAssertTrue(element.waitForExistence(timeout: 10), "The log sheet has no \"\(label)\"")
         return element
+    }
+
+    // A tap while the page still scrolls only stops the scroll, so the link is followed once it rests
+    private func scrollUpAndFollow(_ app: XCUIApplication, _ link: String, leaving marker: String) {
+        app.swipeDown()
+        let element = app.webViews.links[link]
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "There is no \(link) link")
+        _ = restingY(of: element)
+        element.tap()
+        let left = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", marker)).firstMatch
+        XCTAssertTrue(left.waitForNonExistence(timeout: 10), "\(link) did not open")
     }
 
     private func reveal(_ app: XCUIApplication, _ element: XCUIElement) {
