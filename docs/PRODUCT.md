@@ -111,6 +111,12 @@ both.
 
 Our own flow, informed by Runna's.
 
+The app works without a plan. It opens on Today, where "Start a plan" opens step 1; the Plan tab
+has the same action. Activity, Progress and Settings work as with a plan. There is no plan on first
+launch, after Delete my data, or when a server's training has none; setup never opens by itself and
+always closes back to the app. Units come from the phone's region until chosen in Settings, which
+also holds restore, export and delete.
+
 1. **What next?** Train for a race or distance / build a base without a race / recover.
 2. **The race.** Name, date, distance (5K, 10K, half, marathon, custom), elevation profile (flat,
    rolling, hilly). Entered by hand. There's no race database: no good open source, and it isn't
