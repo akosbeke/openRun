@@ -478,14 +478,14 @@ describe('dynamic client registration', () => {
           headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address },
           body: JSON.stringify({ redirect_uris: ['https://a.example/cb'] }),
         });
-      for (let i = 0; i < 10; i++) expect((await from('203.0.113.1')).status).toBe(201);
+      for (let i = 0; i < 60; i++) expect((await from('203.0.113.1')).status).toBe(201);
       const refused = await from('203.0.113.1');
       expect(refused.status).toBe(429);
       expect(await refused.json()).toHaveProperty('error', 'too_many_requests');
       expect((await from('203.0.113.2')).status).toBe(201);
       limited.clock.set(minutesLater(60));
       expect((await from('203.0.113.1')).status).toBe(201);
-      expect(count(limited.db, 'oauth_clients')).toBe(12);
+      expect(count(limited.db, 'oauth_clients')).toBe(62);
     } finally {
       await limited.close();
     }
@@ -500,7 +500,7 @@ describe('dynamic client registration', () => {
           headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address },
           body: JSON.stringify({ redirect_uris: ['https://a.example/cb'] }),
         });
-      for (let i = 0; i < 10; i++) expect((await from(`2001:db8:1:2::${i}`)).status).toBe(201);
+      for (let i = 0; i < 60; i++) expect((await from(`2001:db8:1:2::${i}`)).status).toBe(201);
       expect((await from('2001:db8:1:2:ffff:ffff:ffff:ffff')).status).toBe(429);
       expect((await from('2001:db8:1:3::1')).status).toBe(201);
     } finally {

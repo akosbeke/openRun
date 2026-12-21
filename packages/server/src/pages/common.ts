@@ -30,7 +30,7 @@ export function newLimits(): Limits {
     setup: new RateLimiter(),
     invite: new RateLimiter(),
     token: new RateLimiter(),
-    register: new RateLimiter(10, 60 * 60_000),
+    register: new RateLimiter(60, 60 * 60_000),
     clientLookup: new RateLimiter(30),
   };
 }
