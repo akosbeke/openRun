@@ -125,15 +125,35 @@ CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
 `,
 ];
 
+/** The database was migrated by a newer server, whose schema this one doesn't know. */
+export class DatabaseTooNewError extends Error {
+  override name = 'DatabaseTooNewError';
+  constructor(version: number, known: number) {
+    super(
+      `The database is at version ${version}, newer than this server (version ${known}). Run a newer server.`,
+    );
+  }
+}
+
 export class Database {
   readonly #db: DatabaseSync;
 
   constructor(file: string, migrations: readonly string[] = MIGRATIONS) {
     this.#db = new DatabaseSync(file);
+    try {
+      this.#migrate(migrations);
+    } catch (e) {
+      this.#db.close();
+      throw e;
+    }
+  }
+
+  #migrate(migrations: readonly string[]): void {
     this.#db.exec(
       'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
     );
     const current = Number(this.#db.prepare('PRAGMA user_version').get()?.['user_version']);
+    if (current > migrations.length) throw new DatabaseTooNewError(current, migrations.length);
     // A 3b database has tables but version 0; its schema is entry 0, written with IF NOT EXISTS
     for (let version = current + 1; version <= migrations.length; version++) {
       this.transaction(() => {

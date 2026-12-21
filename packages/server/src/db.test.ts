@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { MIGRATIONS, openDatabase, type Database } from './db.js';
+import { DatabaseTooNewError, MIGRATIONS, openDatabase, type Database } from './db.js';
 
 let dir: string;
 let db: Database;
@@ -146,6 +146,31 @@ describe('migrations', () => {
     db = openDatabase(file);
     expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
     expect(tables()).not.toContain('half');
+  });
+
+  it('refuses a database written by a newer server and leaves it unchanged', () => {
+    db.close();
+    const file = join(dir, 'newer.db');
+    openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']).close();
+    expect(() => openDatabase(file)).toThrow(DatabaseTooNewError);
+    expect(() => openDatabase(file)).toThrow(/newer than this server/);
+    db = openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']);
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length + 1 });
+  });
+
+  it('closes the file when opening fails', () => {
+    db.close();
+    const file = join(dir, 'failing.db');
+    openDatabase(file).close();
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    expect(() => openDatabase(file, [...MIGRATIONS, 'NOT SQL'])).toThrow();
+    expect(close).toHaveBeenCalledTimes(1);
+    openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']).close();
+    close.mockClear();
+    expect(() => openDatabase(file)).toThrow(DatabaseTooNewError);
+    expect(close).toHaveBeenCalledTimes(1);
+    close.mockRestore();
+    db = openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']);
   });
 });
 
