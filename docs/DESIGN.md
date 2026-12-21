@@ -681,7 +681,9 @@ week, fitness, start date, strength, style, then the preview.
 
 ### Settings
 
-A page that opens from Today and Activity. Each group is a label above a panel of rows.
+A page that opens from Today and Activity. Each group is a label above a panel of rows. It stays
+short: Your server and Your data are one row each that open their own pages (mockups T1 dark and T2
+light for the top level, T3 to T5 for the pages).
 
 - **You:**
   - **Units:** km or miles. Labels change at once; a plan by distance changes only after a preview.
@@ -695,36 +697,49 @@ A page that opens from Today and Activity. Each group is a label above a panel o
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
-- **Your server,** on iPhone only, after "Watch and Health". Not connected: "Connect a server"
-  ("Optional. Without one, everything stays on this phone."), which opens a sheet for the server's
-  address and then the server's own sign-in page. Connected: the host with "Signed in as …", a status
-  row, and "Disconnect".
-  - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
-    (`--good`) when up to date, amber (`--warn`) for every waiting or blocked state, and grey when
-    disconnected. It repeats the words and is never the only signal, so it is hidden from VoiceOver.
-    States: Up to date ("Synced 5 min ago", Sync now), "N changes waiting" (Sync now; offline "Can't
-    reach the server", Try again), a change to check again on Today, "Update your openRun server",
-    "Update openRun", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
-    removed on the server, Connect) and "Which training to keep?" (Choose).
-  - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
-    what it replaces. The one you don't keep is saved as an export file first. It opens after a
-    sign-in when both sides have training, and while connected when the server's training was replaced
-    on another device. Cancel leaves the phone disconnected.
-  - **Disconnect from {host}?** Training stays on the phone, changes stay there from now on, the server
-    keeps its copy. It counts changes that haven't reached the server.
+- **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
+  group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
+  the waiting or blocked wording, or "Not connected" with no dot. It opens the Your server page.
 - **Appearance:** the theme, as System, Light or Dark.
-- **Your data:** Export everything (JSON) and Export runs (CSV) through the share sheet, Restore from
-  a file with a preview, and Delete my data. Its sheet lists what is deleted and what isn't, and
-  offers the export first. While one runs, the others are off. A note says what the files hold, and a
-  message how it ended.
-  - **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
-    as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
+- **Your data:** one row in a panel of its own, with no group label. It opens the Your data page.
 - **About:** source code and licence, with the version under it.
 - **Not built yet:**
   - How far ahead to schedule workouts.
   - Workout defaults: pace targets on easy runs, open warm-up, track mode.
   - Reminders and their time, and a switch for haptics.
   - Connections: openGym, AI.
+
+**Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
+title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
+here. Back goes to Settings.
+- Not connected: "Connect a server" ("Optional. Without one, everything stays on this phone."), which
+  opens a sheet for the server's address and then the server's own sign-in page. Connected: the host
+  with "Signed in as …", a status row, and "Disconnect". The group's note is under the panel.
+- **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
+  (`--good`) when up to date, amber (`--warn`) for every waiting or blocked state, and grey when
+  disconnected. It repeats the words and is never the only signal, so it is hidden from VoiceOver.
+  States: Up to date ("Synced 5 min ago", Sync now), "N changes waiting" (Sync now; offline "Can't
+  reach the server", Try again), a change to check again on Today, "Update your openRun server",
+  "Update openRun", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
+  removed on the server, Connect) and "Which training to keep?" (Choose).
+- **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
+  what it replaces. The one you don't keep is saved as an export file first. It opens after a
+  sign-in when both sides have training, and while connected when the server's training was replaced
+  on another device. Cancel leaves the phone disconnected.
+- **Disconnect from {host}?** Training stays on the phone, changes stay there from now on, the server
+  keeps its copy. It counts changes that haven't reached the server.
+
+**Your data page** (T5): the round back button and the title, then Export everything (JSON) and
+Export runs (CSV) through the share sheet, Restore from a file with a preview, and Delete my data.
+Their sheets open from here. Delete's sheet lists what is deleted and what isn't, and offers the export
+first. While one runs, the others are off. A note says what the files hold, and a message how it
+ended. Back goes to Settings. After a restore or a delete the page is replaced by Today, so Back
+from Today lands on Settings.
+- **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
+  as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
+
+**Web build:** Your server is left out, as it needs the iPhone app; Your data is there. A link to
+`#/settings/server` shows Settings.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to
