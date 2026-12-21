@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { WatchScheduler } from '@openrun/capacitor-watch';
+import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import {
   InvalidRequestError,
@@ -212,8 +212,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [welcoming, setWelcoming] = useState(
     () => Capacitor.getPlatform() === 'ios' && !isWelcomed(readStorage),
   );
-  // What the welcome needs to know of the Watch; undefined while it is read
-  const [watchStatus, setWatchStatus] = useState<WatchStatus>();
+  // How the welcome starts; undefined while the Watch and Health permissions are read
+  const [welcomeStart, setWelcomeStart] = useState<{
+    watchSupported: boolean;
+    permissionsAsked: boolean;
+  }>();
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
   const { route, date: routeDate, go } = useHashRoute();
   const today = useToday();
@@ -394,13 +397,26 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   useEffect(() => onStorageWriteError(() => setWriteFailed(true)), []);
 
-  // A failed read shows page 1, whose ask reports what iOS answers
+  // A failed read counts as not asked, so page 1 shows and its ask goes to iOS
   useEffect(() => {
     if (!welcoming) return;
-    WatchScheduler.status().then(setWatchStatus, (e: unknown) => {
+    const watchRead = WatchScheduler.status().catch((e: unknown): WatchStatus => {
       console.error('Could not read the Watch permission for the welcome', e);
-      setWatchStatus({ supported: true, authorization: 'notDetermined' });
+      return { supported: true, authorization: 'notDetermined' };
     });
+    const healthAsked = RunImport.status().then(
+      ({ available, asked }) => !available || asked,
+      (e: unknown) => {
+        console.error('Could not read the Health permission for the welcome', e);
+        return false;
+      },
+    );
+    void Promise.all([watchRead, healthAsked]).then(([{ supported, authorization }, health]) =>
+      setWelcomeStart({
+        watchSupported: supported,
+        permissionsAsked: (!supported || authorization !== 'notDetermined') && health,
+      }),
+    );
   }, [welcoming]);
 
   // Writes a seeded or reconciled log; an empty one is not written. It runs before the launch
@@ -489,11 +505,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   if (welcoming) {
     // Nothing until both answers are known, so page 1 does not flash before it is skipped
-    if (watchStatus === undefined || historyAccess === undefined) return null;
-    const watchSupported = watchStatus.supported;
-    const permissionsAsked =
-      (!watchSupported || watchStatus.authorization !== 'notDetermined') &&
-      (readBackAsked === true || historyAccess === 'unavailable');
+    if (welcomeStart === undefined) return null;
+    const { watchSupported, permissionsAsked } = welcomeStart;
     return (
       <UnitContext.Provider value={unit}>
         <main className="shell">

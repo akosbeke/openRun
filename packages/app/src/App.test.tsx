@@ -4436,6 +4436,14 @@ describe('App welcome', () => {
     expect(await heading(HOW)).toBeTruthy();
   });
 
+  it('page 1 shows when the Health permission cannot be read', async () => {
+    onIPhone({ watchAsked: true, healthAsked: true });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runImport.status.mockRejectedValue(new Error('no'));
+    render(<App />);
+    expect(await heading(HOW)).toBeTruthy();
+  });
+
   it('the Health backfill and run import wait until the welcome ends', async () => {
     onIPhone({ watchAsked: true, healthAsked: true });
     render(<App />);

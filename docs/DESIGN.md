@@ -644,7 +644,8 @@ line but no close button.
   - Left out when both were asked before, as after Delete my data.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
-  Continue. "You can change this later in Settings."
+  Continue. "You can change this later in Settings." A round back button returns to page 1 when
+  page 1 was shown.
 - Health import and reading past runs wait until the welcome ends, and the Apple Watch sheet never
   shows over it.
 
