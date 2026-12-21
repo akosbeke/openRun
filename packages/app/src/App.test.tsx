@@ -260,6 +260,8 @@ beforeEach(() => {
   window.location.hash = '';
   // As the iOS UI tests do; the welcome's own tests turn it off
   window.openrunSkipWelcome = true;
+  // As the iOS app has it
+  window.webkit = { messageHandlers: { swipeBack: { postMessage: vi.fn() } } };
   runImport.birthDate.mockResolvedValue({});
   runImport.deletedRuns.mockResolvedValue({ workoutIds: [], anchor: 'a0' });
   runImport.confirmDeleted.mockResolvedValue(undefined);
@@ -272,6 +274,7 @@ afterEach(() => {
   native.on = false;
   native.platform = 'ios';
   delete window.openrunSkipWelcome;
+  delete window.webkit;
   restoreHold.last?.release();
   restoreHold.last = undefined;
   flushFails.on = false;

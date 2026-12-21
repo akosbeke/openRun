@@ -5,6 +5,7 @@ import type { NavKind } from './lib/navigation';
 import { focusPage, focusPressed } from './lib/pageFocus';
 import { changePage } from './lib/pageTransition';
 import { parseHash, toHash } from './lib/route';
+import { sendSwipeBack } from './lib/swipeBack';
 import type { Route } from './lib/route';
 
 export type Go = (route: Route, date: IsoDate, how?: { replace?: boolean }) => void;
@@ -17,6 +18,7 @@ export function useHashRoute(): {
 } {
   const [place, setPlace] = useState(openPlace);
   useEffect(() => followPlace((next) => changePage(next, () => setPlace(next))), []);
+  useEffect(sendSwipeBack, []);
   useEffect(focusPressed, []);
   // Before paint, so a page never shows at the scroll of the one before it
   useLayoutEffect(() => {
