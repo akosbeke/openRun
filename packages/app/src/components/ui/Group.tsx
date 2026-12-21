@@ -7,16 +7,18 @@ export function Group({
   note,
   children,
 }: {
-  label: string;
+  label?: string | undefined;
   note?: string | undefined;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section className="group" aria-labelledby={id}>
-      <h2 className="group-label" id={id}>
-        {label}
-      </h2>
+    <section className="group" aria-labelledby={label === undefined ? undefined : id}>
+      {label !== undefined && (
+        <h2 className="group-label" id={id}>
+          {label}
+        </h2>
+      )}
       <Panel>{children}</Panel>
       {note !== undefined && <p className="group-note">{note}</p>}
     </section>
