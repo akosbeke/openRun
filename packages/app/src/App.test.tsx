@@ -122,7 +122,8 @@ import type { FixtureId } from './lib/planSource';
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
-const SETUP_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
+const SETUP_NOTICE =
+  "Your saved plan couldn't be read. You can export it in Settings, or start a new plan.";
 
 const fixture = (id: string) => {
   const f = FIXTURES.find((x) => x.id === id);
@@ -720,6 +721,31 @@ describe('App', () => {
       expect(window.location.hash).toBe('');
     },
   );
+
+  it.each(['#/plan?date=2026-12-11', '#/settings?date=2026-12-11', '#/activity?date=2026-12-11'])(
+    'an unreadable plan shows its notice on every page without a plan (%s)',
+    async (hash) => {
+      localStorage.setItem(PLAN_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      window.location.hash = hash;
+      render(<App />);
+      expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+    },
+  );
+
+  it.each(['#/plan?date=2026-12-11', '#/settings?date=2026-12-11'])(
+    'after Delete my data the notice shows once on every page without a plan (%s)',
+    async (hash) => {
+      window.location.hash = hash;
+      render(<App wiped="done" />);
+      expect(await screen.findAllByText('Your data is deleted from this browser.')).toHaveLength(1);
+    },
+  );
+
+  it('shows the deleted notice once on Today', async () => {
+    render(<App wiped="done" />);
+    expect(await screen.findAllByText('Your data is deleted from this browser.')).toHaveLength(1);
+  });
 
   it('says the data is deleted before it says a plan cannot be read', async () => {
     localStorage.setItem(PLAN_KEY, 'garbage');

@@ -103,7 +103,8 @@ type Pending = {
   refused?: true;
 };
 
-const INVALID_NOTICE = "Your saved plan couldn't be read, so let's set up a new one.";
+const INVALID_NOTICE =
+  "Your saved plan couldn't be read. You can export it in Settings, or start a new plan.";
 const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
 const WATCH_LEFT_NOTICE =
   'Workouts may still be on your Watch. openRun will keep trying to remove them.';
@@ -654,8 +655,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (open.name === 'run' && open.id === id) goBack(toHash({ name: 'activity' }, date));
   };
 
+  // What every page says without a plan: the delete before this launch, or a plan that could not
+  // be read
+  const noPlanNotice = ((): string | undefined => {
+    if (!deleted) return loaded.invalid ? INVALID_NOTICE : undefined;
+    const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
+    const notice = `Your data is deleted from this ${device}.`;
+    return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
+  })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const notices = [
+    ...(!loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
     ...(unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(logUnsaved && !(unsaved || writeFailed || archiveFailed) ? [LOG_UNSAVED_NOTICE] : []),
@@ -669,13 +679,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   ];
 
   const warnings = <AppNotices notices={notices} />;
-  // What Today says without a plan: the delete before this launch, or a plan that could not be read
-  const noPlanNotice = ((): string | undefined => {
-    if (!deleted) return loaded.invalid ? INVALID_NOTICE : undefined;
-    const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
-    const notice = `Your data is deleted from this ${device}.`;
-    return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
-  })();
   // A workout shows them itself, under its hero
   const onWorkout =
     route.name === 'workout' || (route.name === 'pastWorkout' && view !== undefined);
@@ -691,7 +694,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             runs={runs}
             activities={activities}
-            {...(noPlanNotice !== undefined && { notice: noPlanNotice })}
             onStart={startPlan}
           />
         )}

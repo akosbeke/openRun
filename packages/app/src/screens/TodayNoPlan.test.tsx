@@ -71,14 +71,6 @@ describe('TodayNoPlan', () => {
     expect(screen.queryByText('Done today')).toBeNull();
   });
 
-  it('shows a notice above the card', () => {
-    show({ notice: 'Your data is deleted from this iPhone.' });
-    const notice = screen.getByRole('status');
-    expect(notice.textContent).toBe('Your data is deleted from this iPhone.');
-    const card = screen.getByRole('heading', { name: 'What’s next?' });
-    expect(notice.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
   it('has a Settings button', () => {
     show();
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toMatch(

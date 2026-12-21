@@ -5,7 +5,6 @@ import { RunRow } from '../components/RunRow';
 import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
-import { Notice } from '../components/ui/Notice';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -17,9 +16,8 @@ export const TodayNoPlan: FC<{
   today: IsoDate;
   runs: readonly RunSummary[];
   activities: readonly ActivityRecord[];
-  notice?: string;
   onStart: () => void;
-}> = ({ date, today, runs, activities, notice, onStart }) => {
+}> = ({ date, today, runs, activities, onStart }) => {
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -37,7 +35,6 @@ export const TodayNoPlan: FC<{
           <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
         }
       />
-      {notice !== undefined && <Notice role="status" text={notice} />}
       <section className="effort-panel" aria-label="No plan yet">
         <div className="hero-kicker">
           No plan yet
