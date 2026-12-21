@@ -3,11 +3,18 @@ import { isId } from '@openrun/training';
 import type { Database } from './db.js';
 
 const MAX_WAITING = 100;
-const ZONES = new Set(Intl.supportedValuesOf('timeZone'));
+const MAX_ZONE = 64;
 
-/** The zone when it is an IANA zone this runtime knows. */
+/** The zone when the runtime knows it; its canonical list lacks names such as UTC and Asia/Kolkata. */
 export function validTimeZone(raw: unknown): string | undefined {
-  return typeof raw === 'string' && ZONES.has(raw) ? raw : undefined;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_ZONE) return undefined;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: raw });
+    return raw;
+  } catch (e) {
+    if (e instanceof RangeError) return undefined;
+    throw e;
+  }
 }
 
 /** The ids of a comma-separated list, empty for none; undefined when too long or an id is not valid. */

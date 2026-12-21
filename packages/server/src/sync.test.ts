@@ -1099,6 +1099,11 @@ describe("the runner's time zone and waiting runs", () => {
     expect(stored('Ada').time_zone).toBeNull();
   });
 
+  it('stores a zone missing from the canonical list, such as Asia/Kolkata', async () => {
+    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Time-Zone': 'Asia/Kolkata' });
+    expect(stored('Ada').time_zone).toBe('Asia/Kolkata');
+  });
+
   it('refuses more than 100 waiting ids or an invalid id with a 400', async () => {
     const many = Array.from({ length: 101 }, (_, i) => `r${i}`).join(',');
     for (const waiting of [many, 'a,,b']) {

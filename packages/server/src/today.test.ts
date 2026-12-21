@@ -41,6 +41,9 @@ describe('validTimeZone', () => {
   it('accepts an IANA zone and refuses anything else', () => {
     expect(validTimeZone('Europe/Budapest')).toBe('Europe/Budapest');
     expect(validTimeZone('Mars/Olympus')).toBeUndefined();
+    expect(validTimeZone('UTC')).toBe('UTC');
+    expect(validTimeZone('Asia/Kolkata')).toBe('Asia/Kolkata');
+    expect(validTimeZone('x'.repeat(65))).toBeUndefined();
     expect(validTimeZone('')).toBeUndefined();
     expect(validTimeZone(undefined)).toBeUndefined();
   });

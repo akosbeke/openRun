@@ -33,6 +33,7 @@ function connected(sync: Sync): Connected {
   return { sync, subscribe: sync.subscribe, status: () => status };
 }
 
+const noWaiting = (): readonly string[] => [];
 const none = () => () => undefined;
 const nothing = () => undefined;
 
@@ -54,7 +55,7 @@ function stored(
 export function useSync(
   store: Pick<TrainingStore, 'doc' | 'replace'>,
   // The ids of the treadmill runs waiting for their speeds, sent with every sync request
-  waiting: () => readonly string[] = () => [],
+  waiting: () => readonly string[] = noWaiting,
 ): {
   sync: Sync | undefined;
   status: SyncStatus | undefined;
