@@ -174,7 +174,8 @@ export class Router {
         headers: {
           ...corsHeaders,
           'Access-Control-Allow-Methods': 'GET, POST, DELETE',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type, OpenRun-Client-Version',
+          'Access-Control-Allow-Headers':
+            'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting',
           'Access-Control-Max-Age': '600',
         },
       };

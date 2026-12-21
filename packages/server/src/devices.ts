@@ -46,6 +46,24 @@ export function deviceIsLive(db: Database, deviceId: number): boolean {
   );
 }
 
+/** Records a device's use, and its account's activity, at most once a minute. */
+export function recordDeviceUse(
+  db: Database,
+  deviceId: number,
+  accountId: number,
+  lastUsedAt: string | null,
+  now: Date,
+): void {
+  if (lastUsedAt !== null && now.getTime() - Date.parse(lastUsedAt) < LAST_USED_STEP_MS) return;
+  db.transaction(() => {
+    db.prepare('UPDATE devices SET last_used_at = ? WHERE id = ?').run(now.toISOString(), deviceId);
+    db.prepare('UPDATE accounts SET last_active_at = ? WHERE id = ?').run(
+      now.toISOString(),
+      accountId,
+    );
+  });
+}
+
 interface DeviceRow {
   device_id: number;
   device_name: string;
@@ -60,6 +78,7 @@ interface DeviceRow {
 /**
  * The device and account of a request's `Authorization: Bearer` key, if the key is live: not
  * revoked, and its account exists and is not disabled. Records the use at most once a minute.
+ * An assistant's row never signs in here: assistants use `/mcp`.
  */
 export function requireDevice(
   deps: AppDeps,
@@ -72,22 +91,12 @@ export function requireDevice(
       `SELECT d.id AS device_id, d.name AS device_name, d.client, d.last_used_at,
               a.id, a.name, a.is_admin, a.disabled
        FROM devices d JOIN accounts a ON a.id = d.account_id
-       WHERE d.key_hash = ? AND d.revoked_at IS NULL AND a.disabled = 0`,
+       WHERE d.key_hash = ? AND d.client <> 'assistant' AND d.revoked_at IS NULL
+         AND a.disabled = 0`,
     )
     .get(hashSecret(key)) as DeviceRow | undefined;
   if (!row) return undefined;
-  const now = deps.clock();
-  const lastUsed = row.last_used_at === null ? undefined : Date.parse(row.last_used_at);
-  if (lastUsed === undefined || now.getTime() - lastUsed >= LAST_USED_STEP_MS) {
-    deps.db.transaction(() => {
-      deps.db
-        .prepare('UPDATE devices SET last_used_at = ? WHERE id = ?')
-        .run(now.toISOString(), row.device_id);
-      deps.db
-        .prepare('UPDATE accounts SET last_active_at = ? WHERE id = ?')
-        .run(now.toISOString(), row.id);
-    });
-  }
+  recordDeviceUse(deps.db, row.device_id, row.id, row.last_used_at, deps.clock());
   req.account = row.id;
   return {
     account: toAccount(row),

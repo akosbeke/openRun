@@ -734,6 +734,19 @@ read back runs, and says where to allow workouts on the Watch.
   the title when it has no other.
 - **When deleting the data could not finish,** the app only says so and asks to be reopened.
 
+### Server pages (assistants)
+
+The server's own pages, plain HTML in its own style, not the app's screens.
+
+- **Connect,** for an assistant: the assistant's name (marked as given by the assistant, not verified),
+  the address it returns to, and one row per category (Plan, Runs, Fitness, Profile, Strength) with
+  Nothing, See, or See and change where changing exists. The rows start from what the assistant asked
+  for, or from the defaults; what the runner picks is the grant.
+- **Account, Assistants:** after Devices. One row per connected assistant: its name, its categories
+  ("Plan: see and change · Runs: see"), when it connected and when it was last used, and
+  "Disconnect", which ends all its access at once. Empty: "No assistants connected." Device keys stay
+  in Devices.
+
 ## 6. On the watch (WorkoutKit)
 
 The Workout app controls the screens, so openRun can only shape:

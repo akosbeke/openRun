@@ -184,6 +184,9 @@ openRun's direction:
 - Strength: a simple checklist in openRun plus an optional openGym link. The plan schedules
   strength around runs ("Strength and running together").
 - Visual design: see DESIGN.md.
+- Assistants (Claude and others) connect to the runner's own server through the server's sign-in page.
+  The runner picks, per category (plan, runs, fitness, profile, strength), nothing, see, or see and
+  change. The server's account page lists connected assistants and disconnects them at once.
 
 ## Plan engine decisions
 

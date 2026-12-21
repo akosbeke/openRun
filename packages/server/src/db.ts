@@ -1,6 +1,8 @@
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-const SCHEMA = `
+// Index = version - 1. Append only; never edit an entry that has shipped.
+export const MIGRATIONS: readonly string[] = [
+  `
 CREATE TABLE IF NOT EXISTS accounts (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -84,17 +86,81 @@ CREATE TABLE IF NOT EXISTS tracks (
   track TEXT NOT NULL,
   PRIMARY KEY (account_id, run_id)
 ) STRICT;
-`;
+`,
+  `
+ALTER TABLE accounts ADD COLUMN time_zone TEXT;
+ALTER TABLE accounts ADD COLUMN waiting TEXT NOT NULL DEFAULT '[]';
+
+CREATE TABLE oauth_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  redirect_uris TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('registered', 'metadata')),
+  fetched_at TEXT,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT
+) STRICT;
+
+ALTER TABLE auth_codes ADD COLUMN grants TEXT;
+ALTER TABLE auth_codes ADD COLUMN resource TEXT;
+
+CREATE TABLE assistants (
+  device_id INTEGER PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  grants TEXT NOT NULL,
+  resource TEXT NOT NULL
+) STRICT;
+CREATE INDEX assistants_client ON assistants (client_id);
+
+CREATE TABLE assistant_tokens (
+  hash TEXT PRIMARY KEY,
+  device_id INTEGER NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
+  expires_at TEXT NOT NULL,
+  rotated_at TEXT,
+  replaced_by TEXT
+) STRICT;
+CREATE INDEX assistant_tokens_device ON assistant_tokens (device_id);
+CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
+`,
+];
+
+/** The database was migrated by a newer server, whose schema this one doesn't know. */
+export class DatabaseTooNewError extends Error {
+  override name = 'DatabaseTooNewError';
+  constructor(version: number, known: number) {
+    super(
+      `The database is at version ${version}, newer than this server (version ${known}). Run a newer server.`,
+    );
+  }
+}
 
 export class Database {
   readonly #db: DatabaseSync;
 
-  constructor(file: string) {
+  constructor(file: string, migrations: readonly string[] = MIGRATIONS) {
     this.#db = new DatabaseSync(file);
+    try {
+      this.#migrate(migrations);
+    } catch (e) {
+      this.#db.close();
+      throw e;
+    }
+  }
+
+  #migrate(migrations: readonly string[]): void {
     this.#db.exec(
       'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
     );
-    this.#db.exec(SCHEMA);
+    const current = Number(this.#db.prepare('PRAGMA user_version').get()?.['user_version']);
+    if (current > migrations.length) throw new DatabaseTooNewError(current, migrations.length);
+    // A 3b database has tables but version 0; its schema is entry 0, written with IF NOT EXISTS
+    for (let version = current + 1; version <= migrations.length; version++) {
+      this.transaction(() => {
+        this.#db.exec(migrations[version - 1] as string);
+        this.#db.exec(`PRAGMA user_version = ${version}`);
+      });
+    }
   }
 
   prepare(sql: string): StatementSync {
@@ -124,6 +190,6 @@ export class Database {
   }
 }
 
-export function openDatabase(file: string): Database {
-  return new Database(file);
+export function openDatabase(file: string, migrations: readonly string[] = MIGRATIONS): Database {
+  return new Database(file, migrations);
 }

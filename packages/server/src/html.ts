@@ -83,7 +83,8 @@ label {
   margin: 12px 0 4px;
   color: var(--ink-2);
 }
-input {
+input,
+select {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 12px;
@@ -93,8 +94,16 @@ input {
   color: var(--ink);
   font: inherit;
 }
+fieldset {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  font-weight: 600;
+}
 button {
-  margin-top: 16px;
+  margin: 16px 8px 0 0;
   padding: 10px 16px;
   border: 0;
   border-radius: 999px;

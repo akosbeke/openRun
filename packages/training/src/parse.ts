@@ -64,6 +64,16 @@ function id(v: unknown, path: string): string {
   return v as string;
 }
 
+/** Whether `v` is valid as the id of a session, run or entry. */
+export function isId(v: unknown): v is string {
+  try {
+    id(v, '');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function num(v: unknown, path: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'is not a finite number');
   return v;

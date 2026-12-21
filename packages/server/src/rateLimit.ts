@@ -1,7 +1,6 @@
+import { isIPv6 } from 'node:net';
 import type { Request } from './http.js';
 
-const LIMIT = 5;
-const WINDOW_MS = 15 * 60_000;
 // Above this many keys, a failure also clears every key with no failure left in the window.
 const SWEEP_AT = 10_000;
 
@@ -9,9 +8,14 @@ const SWEEP_AT = 10_000;
 export class RateLimiter {
   readonly #failures = new Map<string, number[]>();
 
-  /** Whether another attempt is allowed: every key has fewer than 5 failures in 15 minutes. */
+  constructor(
+    readonly limit = 5,
+    readonly windowMs = 15 * 60_000,
+  ) {}
+
+  /** Whether another attempt is allowed: every key has fewer than `limit` failures in the window. */
   check(keys: readonly string[], now: Date): boolean {
-    return keys.every((key) => this.#recent(key, now.getTime()).length < LIMIT);
+    return keys.every((key) => this.#recent(key, now.getTime()).length < this.limit);
   }
 
   fail(keys: readonly string[], now: Date): void {
@@ -39,7 +43,7 @@ export class RateLimiter {
   }
 
   #recent(key: string, at: number): number[] {
-    const recent = (this.#failures.get(key) ?? []).filter((t) => at - t < WINDOW_MS);
+    const recent = (this.#failures.get(key) ?? []).filter((t) => at - t < this.windowMs);
     if (recent.length) this.#failures.set(key, recent);
     else this.#failures.delete(key);
     return recent;
@@ -53,4 +57,21 @@ export function clientAddress(req: Request, trustProxy: boolean): string {
   const last = header?.split(',').at(-1)?.trim();
   if (trustProxy && last) return last;
   return req.raw.socket.remoteAddress ?? 'unknown';
+}
+
+/**
+ * An IPv6 address's /64, which one subscriber usually holds whole; any other address unchanged,
+ * IPv4-mapped ones included.
+ */
+export function networkOf(address: string): string {
+  const bare = address.split('%')[0] ?? address;
+  if (!isIPv6(bare) || bare.includes('.')) return address;
+  const [head = '', tail] = bare.split('::');
+  const groups = (part: string | undefined) => (part ? part.split(':') : []);
+  const zeros = Array<string>(8 - groups(head).length - groups(tail).length).fill('0');
+  const full = tail === undefined ? groups(head) : [...groups(head), ...zeros, ...groups(tail)];
+  return `${full
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
 }

@@ -16,7 +16,9 @@ import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
 import { SERVER_VERSION } from './sync.js';
+import { createDevice } from './devices.js';
 import {
+  connectAssistant,
   connectDevice,
   count,
   setUpAdmin,
@@ -451,6 +453,29 @@ describe('the status', () => {
   });
 });
 
+describe('an assistant', () => {
+  it('an assistant access token on /api/operations is 401', async () => {
+    const tokens = await connectAssistant(server, ADA);
+    expect((await call('GET', '/api/operations', tokens.access_token)).status).toBe(401);
+    expect((await call('GET', '/api/status', tokens.refresh_token)).status).toBe(401);
+  });
+
+  it('can’t use its device row’s key on the sync API', async () => {
+    const accountId = (
+      server.db.prepare("SELECT id FROM accounts WHERE name = 'Ada'").get() as { id: number }
+    ).id;
+    const key = server.db.transaction(() =>
+      createDevice(server.db, {
+        accountId,
+        name: 'Claude',
+        client: 'assistant',
+        now: new Date(AT),
+      }),
+    );
+    expect((await call('GET', '/api/status', key)).status).toBe(401);
+  });
+});
+
 describe('a retry', () => {
   it('gets the first answer for the same operation, and idReused for another', async () => {
     const first = await send(ada, { id: 'same', base: 0, operation: setHr(190) });
@@ -863,7 +888,7 @@ describe('CORS for the app', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe(APP);
     expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, DELETE');
     expect(res.headers.get('access-control-allow-headers')).toBe(
-      'Authorization, Content-Type, OpenRun-Client-Version',
+      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting',
     );
     expect(res.headers.get('access-control-max-age')).toBe('600');
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
@@ -1062,5 +1087,69 @@ describe('a key that stops working', () => {
     expect(del).toEqual({ status: 401, body: { status: 'unauthorized' } });
     expect(count(server.db, 'documents')).toBe(1);
     expect(count(server.db, 'tracks')).toBe(1);
+  });
+});
+
+describe("the runner's time zone and waiting runs", () => {
+  const V = { 'OpenRun-Client-Version': '0.1.0' };
+  const stored = (name: string) =>
+    server.db.prepare('SELECT time_zone, waiting FROM accounts WHERE name = ?').get(name) as {
+      time_zone: string | null;
+      waiting: string;
+    };
+
+  it('stores the zone and the waiting ids from the latest sync', async () => {
+    await call('GET', '/api/status', ada, undefined, {
+      ...V,
+      'OpenRun-Time-Zone': 'Europe/Budapest',
+      'OpenRun-Waiting': 'r1,r2',
+    });
+    expect(stored('Ada')).toEqual({ time_zone: 'Europe/Budapest', waiting: '["r1","r2"]' });
+    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Waiting': '' });
+    expect(stored('Ada')).toEqual({ time_zone: 'Europe/Budapest', waiting: '[]' });
+  });
+
+  it('keeps the stored values when the headers are absent', async () => {
+    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Waiting': 'r1' });
+    await call('GET', '/api/status', ada, undefined, V);
+    expect(stored('Ada').waiting).toBe('["r1"]');
+  });
+
+  it('ignores an unknown zone, without an error', async () => {
+    const res = await call('GET', '/api/status', ada, undefined, {
+      ...V,
+      'OpenRun-Time-Zone': 'Mars/Olympus',
+    });
+    expect(res.status).toBe(200);
+    expect(stored('Ada').time_zone).toBeNull();
+  });
+
+  it('stores a zone missing from the canonical list, such as Asia/Kolkata', async () => {
+    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Time-Zone': 'Asia/Kolkata' });
+    expect(stored('Ada').time_zone).toBe('Asia/Kolkata');
+  });
+
+  it('refuses more than 100 waiting ids or an invalid id with a 400', async () => {
+    const many = Array.from({ length: 101 }, (_, i) => `r${i}`).join(',');
+    for (const waiting of [many, 'a,,b']) {
+      const res = await call('GET', '/api/status', ada, undefined, {
+        ...V,
+        'OpenRun-Waiting': waiting,
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(stored('Ada').waiting).toBe('[]');
+  });
+
+  it("validates a sent operation's date in the runner's zone", async () => {
+    server.clock.set(new Date('2026-12-09T23:30:00Z'));
+    const ahead = { ...setHr(190), today: '2026-12-11' };
+    const body = { id: 'op-tz', base: 0, operation: ahead };
+    expect((await call('POST', '/api/operations', ada, body, V)).status).toBe(400);
+    const res = await call('POST', '/api/operations', ada, body, {
+      ...V,
+      'OpenRun-Time-Zone': 'Europe/Budapest',
+    });
+    expect(res.status).toBe(200);
   });
 });

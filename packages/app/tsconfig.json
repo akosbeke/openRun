@@ -11,6 +11,7 @@
     "resolveJsonModule": true,
     "types": ["vitest/globals", "vite/client"],
     "paths": {
+      "@openrun/coach": ["../coach/src/index.ts"],
       "@openrun/engine": ["../engine/src/index.ts"],
       "@openrun/training": ["../training/src/index.ts"]
     },

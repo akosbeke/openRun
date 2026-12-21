@@ -190,6 +190,49 @@ describe('requests', () => {
     expect(headers.Authorization).toBe('Bearer secret-key');
   });
 
+  it('carry the time zone and the waiting run ids', async () => {
+    const seen: Seen[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve('secret-key'),
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }) as unknown as typeof fetch,
+      version: '0.1.0',
+      waiting: () => ['s1', 's2'],
+    });
+    await client.document();
+    const headers = first(seen).init.headers as Record<string, string>;
+    expect(headers['OpenRun-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(headers['OpenRun-Waiting']).toBe('s1,s2');
+  });
+
+  it('send only the 100 most recently imported waiting run ids', async () => {
+    const seen: Seen[] = [];
+    const ids = Array.from({ length: 130 }, (_, i) => `s${i}`);
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve('secret-key'),
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }) as unknown as typeof fetch,
+      version: '0.1.0',
+      waiting: () => ids,
+    });
+    await client.document();
+    const headers = first(seen).init.headers as Record<string, string>;
+    expect(headers['OpenRun-Waiting']).toBe(ids.slice(30).join(','));
+  });
+
+  it('send no waiting header without a waiting list', async () => {
+    const { client, seen } = setup(reply(404, { status: 'empty' }));
+    await client.document();
+    const headers = first(seen).init.headers as Record<string, string>;
+    expect(headers).not.toHaveProperty('OpenRun-Waiting');
+  });
+
   it('refuse a redirect, so the bearer key goes nowhere else', async () => {
     const { client, seen } = setup(reply(404, { status: 'empty' }));
     await client.document();

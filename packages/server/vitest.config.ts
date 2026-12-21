@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
+      '@openrun/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
       '@openrun/engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)),
       '@openrun/training': fileURLToPath(new URL('../training/src/index.ts', import.meta.url)),
     },

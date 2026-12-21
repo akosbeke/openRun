@@ -4,11 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
+import type { FetchDocument } from './clients.js';
 import type { Config } from './config.js';
 import { openDatabase, type Database } from './db.js';
 import type { LogLine } from './http.js';
 import { issueSetupCode } from './invites.js';
 import { PasswordHasher, type Derive } from './passwords.js';
+import { FetchRefusedError } from './safeFetch.js';
 import { MIN_CLIENT_VERSION } from './sync.js';
 
 export interface TestServer {
@@ -22,7 +24,12 @@ export interface TestServer {
 
 /** The real server on a free port with a fresh database in a temporary folder. */
 export async function startTestServer(
-  opts: { now?: Date; trustProxy?: boolean; hasher?: PasswordHasher } = {},
+  opts: {
+    now?: Date;
+    trustProxy?: boolean;
+    hasher?: PasswordHasher;
+    fetchDocument?: FetchDocument;
+  } = {},
 ): Promise<TestServer> {
   const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
   const db = openDatabase(join(dataDir, 'openrun.db'));
@@ -40,6 +47,10 @@ export async function startTestServer(
     db,
     clock: () => now,
     log: (line) => logs.push(line),
+    // Tests never reach the internet: a client metadata document is refused unless one is given.
+    fetchDocument:
+      opts.fetchDocument ??
+      (() => Promise.reject(new FetchRefusedError('The client metadata is not fetched in tests'))),
     ...(opts.hasher && { hasher: opts.hasher }),
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -251,6 +262,57 @@ export async function pressConnect(browser: Browser, path: string): Promise<URL>
   return new URL(location);
 }
 
+/**
+ * Opens an assistant's `/authorize` and answers the consent page: the preset categories with
+ * `choices` over them, then Connect or Cancel. Returns the redirect address.
+ */
+export async function pressConsent(
+  browser: Browser,
+  path: string,
+  choices: Record<string, string> = {},
+  answer: 'connect' | 'cancel' = 'connect',
+): Promise<URL> {
+  const page = await browser.get(path);
+  if (page.status !== 200) throw new Error(`Authorize answered ${page.status}`);
+  const res = await browser.post('/authorize', {
+    ...consentFields(browser.lastPage),
+    ...choices,
+    answer,
+  });
+  const location = res.headers.get('location');
+  if (res.status !== 303 || !location) throw new Error(`Consent answered ${res.status}`);
+  return new URL(location);
+}
+
+/** The hidden fields and the preset category choices of a consent page. */
+export function consentFields(page: string): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const [, name, value] of page.matchAll(
+    /<input type="hidden" name="([^"]+)" value="([^"]*)"/g,
+  )) {
+    if (name && name !== 'token') fields[name] = unescapeHtml(value ?? '');
+  }
+  for (const [category, choice] of Object.entries(consentRows(page))) {
+    fields[category] = choice.selected;
+  }
+  return fields;
+}
+
+/** Each category row of a consent page: the choices it offers and the one preset. */
+export function consentRows(page: string): Record<string, { offered: string[]; selected: string }> {
+  const rows: Record<string, { offered: string[]; selected: string }> = {};
+  for (const [, name, options] of page.matchAll(
+    /<select[^>]* name="([^"]+)"[^>]*>(.*?)<\/select>/gs,
+  )) {
+    const values = [...(options ?? '').matchAll(/<option value="([^"]+)"( selected)?/g)];
+    rows[name ?? ''] = {
+      offered: values.map((m) => m[1] ?? ''),
+      selected: values.find((m) => m[2])?.[1] ?? '',
+    };
+  }
+  return rows;
+}
+
 function unescapeHtml(text: string): string {
   return text
     .replaceAll('&quot;', '"')
@@ -290,6 +352,55 @@ export async function connectDevice(
   const answer = (await res.json()) as { access_token?: string };
   if (res.status !== 200 || !answer.access_token) throw new Error(`Token answered ${res.status}`);
   return answer.access_token;
+}
+
+export const ASSISTANT_CALLBACK = 'https://assistant.example/callback';
+
+export interface AssistantTokens {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
+}
+
+/** Registers an assistant, which a runner then connects with the preset choices; its tokens. */
+export async function connectAssistant(
+  server: TestServer,
+  opts: { name: string; password: string; clientName?: string },
+): Promise<AssistantTokens & { clientId: string }> {
+  const registered = await fetch(`${server.url}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_name: opts.clientName ?? 'Claude',
+      redirect_uris: [ASSISTANT_CALLBACK],
+    }),
+  });
+  if (registered.status !== 201) throw new Error(`Register answered ${registered.status}`);
+  const clientId = ((await registered.json()) as { client_id: string }).client_id;
+  const browser = new Browser(server);
+  const signIn = await browser.post('/signin', { name: opts.name, password: opts.password });
+  if (signIn.status !== 303) throw new Error(`Sign-in answered ${signIn.status}`);
+  const { verifier, challenge } = pkcePair();
+  const back = await pressConsent(
+    browser,
+    authorizePath(challenge, {
+      client_id: clientId,
+      redirect_uri: ASSISTANT_CALLBACK,
+      device_name: null,
+      resource: `${server.url}/mcp`,
+    }),
+  );
+  const res = await postToken(server, {
+    grant_type: 'authorization_code',
+    code: back.searchParams.get('code') ?? '',
+    code_verifier: verifier,
+    client_id: clientId,
+    redirect_uri: ASSISTANT_CALLBACK,
+  });
+  if (res.status !== 200) throw new Error(`Token answered ${res.status}`);
+  return { ...((await res.json()) as AssistantTokens), clientId };
 }
 
 /** A GET from an up-to-date app, with the device key when given. */

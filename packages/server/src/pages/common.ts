@@ -2,7 +2,7 @@ import type { AppDeps } from '../app.js';
 import { html, page, type Html } from '../html.js';
 import { htmlReply, redirect, type Handler, type Reply, type Request } from '../http.js';
 import { MIN_PASSWORD_LENGTH, PasswordHasherBusyError, type PasswordHasher } from '../passwords.js';
-import { RateLimiter, clientAddress } from '../rateLimit.js';
+import { RateLimiter, clientAddress, networkOf } from '../rateLimit.js';
 import { formTokenMatches, readSession, type Session } from '../sessions.js';
 
 export interface Limits {
@@ -10,6 +10,13 @@ export interface Limits {
   setup: RateLimiter;
   invite: RateLimiter;
   token: RateLimiter;
+  /** Client registrations, kept or refused: 10 an hour per address (IPv6: per /64). */
+  register: RateLimiter;
+  /**
+   * Authorise requests for any client but the app's, which may fetch its document: 30 in 15
+   * minutes per address (IPv6: per /64).
+   */
+  clientLookup: RateLimiter;
 }
 
 export interface PageDeps extends AppDeps {
@@ -23,6 +30,8 @@ export function newLimits(): Limits {
     setup: new RateLimiter(),
     invite: new RateLimiter(),
     token: new RateLimiter(),
+    register: new RateLimiter(60, 60 * 60_000),
+    clientLookup: new RateLimiter(30),
   };
 }
 
@@ -104,6 +113,11 @@ export async function attempt<T>(
 
 export function ipKey(deps: AppDeps, req: Request): string {
   return `ip:${clientAddress(req, deps.config.trustProxy)}`;
+}
+
+/** Like ipKey, but an IPv6 address counts as its /64, so one subscriber can't rotate addresses. */
+export function networkKey(deps: AppDeps, req: Request): string {
+  return `ip:${networkOf(clientAddress(req, deps.config.trustProxy))}`;
 }
 
 /** Refuses a post whose Origin is not this server's own address. */

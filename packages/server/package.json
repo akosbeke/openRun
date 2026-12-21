@@ -17,11 +17,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/engine && npm run build -w @openrun/training && tsc -p tsconfig.build.json",
+    "build": "npm run build -w @openrun/coach && tsc -p tsconfig.build.json",
     "start": "npm run build && node dist/src/main.js",
     "smoke": "bash scripts/smoke.sh"
   },
   "dependencies": {
+    "@openrun/coach": "*",
     "@openrun/engine": "*",
     "@openrun/training": "*"
   },

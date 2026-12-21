@@ -3,9 +3,8 @@
 An optional, self-hosted server for openRun: accounts by invite, and sync of each runner's training
 between their devices. The app works without it.
 
-Not ready for real use before v1. There is no migration between versions yet: after updating, if the
-server refuses to start or answers with errors, stop it and delete `./data` (this deletes every account
-and all training on the server).
+Not ready for real use before v1. The database upgrades itself when the server starts after an update.
+Back up `./data` first (see Back up): an upgrade can't be undone.
 
 ## Start
 
@@ -38,6 +37,23 @@ account page (`/account`).
 Changing the password on `/account` keeps every connected device. After changing a password that
 leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
 them.
+
+## Assistants
+
+An AI assistant can sign in to the server the way a device does. The runner opens the server's sign-in
+page from the assistant, and chooses per category (plan, runs, fitness, profile, strength) what it may
+see and change. The Assistants group on `/account` lists every connected assistant with its categories,
+when it connected and when it was last used, and Disconnect ends its access at once. The endpoint the
+assistant talks to comes in a later version.
+
+### Reaching the server from the internet
+
+Claude Desktop, claude.ai and the Claude mobile apps call the server from Anthropic's cloud, so the
+server must be reachable on the internet over HTTPS on port 443, through a reverse proxy or a tunnel
+(see Behind a reverse proxy), and `PUBLIC_URL` must be that address.
+
+To allow only Claude, allow Anthropic's address ranges `160.79.104.0/21` and `153.61.208.0/20`. All
+Anthropic customers share them, so they are not enough as the only protection.
 
 ## Back up
 
