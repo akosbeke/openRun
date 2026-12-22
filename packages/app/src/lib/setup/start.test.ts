@@ -104,7 +104,7 @@ describe('startOptions', () => {
       expect(o.ok).toBe(false);
       if (!o.ok)
         expect(o.message).toMatch(
-          /^Race is too far away: earliest sensible start is \w{3} \d+ \w{3}\.$/,
+          /^Race is too far away: earliest sensible start is \w{3} \d+ \w{3} \d{4}\.$/,
         );
     }
     if (extra?.ok !== true) throw new Error('expected an ok extra row');

@@ -86,7 +86,7 @@ describe("setup's own sentences for a problem", () => {
       params: { start: '2027-06-14' },
     };
     expect(setup.startProblem['plan-too-long'](problem)).toBe(
-      'Race is too far away: earliest sensible start is Mon 14 Jun.',
+      'Race is too far away: earliest sensible start is Mon 14 Jun 2027.',
     );
   });
 });

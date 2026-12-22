@@ -318,7 +318,7 @@ export function setupText(f: Format, plural: Plural, { nearDayTitle }: Shared) {
           other: `Too close to race day: this race needs at least ${n} weeks. Pick a later race date.`,
         }),
       'plan-too-long': ({ params: { start } }: Of<'plan-too-long'>) =>
-        `Race is too far away: earliest sensible start is ${f.date(start, 'weekdayShort')}.`,
+        `Race is too far away: earliest sensible start is ${f.date(start, 'long')}.`,
       'race-before-start': 'The race is on or before this start date. Pick a later race date.',
     },
     // The plan starts after the current one, so only another race can make it fit

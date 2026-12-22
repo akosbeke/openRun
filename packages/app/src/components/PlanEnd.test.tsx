@@ -89,7 +89,7 @@ describe('YourPlans next plan', () => {
     });
     const next = within(region('Next plan'));
     expect(next.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: Too close to race day: this race needs at least 4 weeks. Pick a later race date.",
+      "Your next plan couldn't be built: Plan needs at least 4 weeks, only 1 available",
     );
     expect(next.getByText(/^Run\/walk plan, starts /)).toBeTruthy();
     expect(next.queryByRole('link')).toBeNull();
@@ -101,7 +101,7 @@ describe('YourPlans next plan', () => {
       chain: { nextError: { code: 'plan-too-long', params: { start: '2026-12-21' } } },
     });
     expect(screen.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: Race is too far away: earliest sensible start is Mon 21 Dec.",
+      "Your next plan couldn't be built: Race is too far away: earliest sensible start is Mon 21 Dec 2026.",
     );
   });
 

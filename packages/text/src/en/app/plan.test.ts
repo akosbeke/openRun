@@ -76,11 +76,11 @@ describe('the plan that follows', () => {
     [{ code: 'general' }, '.'],
     [
       { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } },
-      ': Too close to race day: this race needs at least 4 weeks. Pick a later race date.',
+      ': Plan needs at least 4 weeks, only 1 available',
     ],
     [
       { code: 'plan-too-long', params: { start: '2026-12-21' } },
-      ': Race is too far away: earliest sensible start is Mon 21 Dec.',
+      ': Race is too far away: earliest sensible start is Mon 21 Dec 2026.',
     ],
     [{ code: 'race-before-start' }, ': The race date must be after the start date.'],
     [

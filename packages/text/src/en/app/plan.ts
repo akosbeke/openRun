@@ -62,8 +62,13 @@ export function planText(
   // Why a plan could not be built
   const reason = (problem: Problem, unit: DistanceUnit): string => {
     switch (problem.code) {
-      case 'plan-too-short':
-        return startProblem['plan-too-short'](problem);
+      case 'plan-too-short': {
+        const { minWeeks, availableWeeks } = problem.params;
+        return plural(minWeeks, {
+          one: `Plan needs at least ${minWeeks} weeks, only ${availableWeeks} available`,
+          other: `Plan needs at least ${minWeeks} weeks, only ${availableWeeks} available`,
+        });
+      }
       case 'plan-too-long':
         return startProblem['plan-too-long'](problem);
       default:
