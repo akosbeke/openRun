@@ -1,4 +1,4 @@
-import { doneDays } from '@openrun/engine';
+import { daysBetween, doneDays } from '@openrun/engine';
 import type {
   IsoDate,
   Plan,
@@ -51,9 +51,6 @@ export function changeMondays(
 // Whole minutes since an ISO instant
 export const minutesSince = (at: string, now: Date): number =>
   Math.floor((now.getTime() - Date.parse(at)) / 60_000);
-
-export const daysBetween = (from: IsoDate, to: IsoDate): number =>
-  Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
 
 const NEAR_DAYS: Readonly<Record<number, NearDay>> = {
   [-1]: 'yesterday',

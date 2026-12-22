@@ -322,5 +322,3 @@ export function setupText(f: Format, plural: Plural, list: List, { nearDayTitle 
     },
   };
 }
-
-export type Setup = ReturnType<typeof setupText>;

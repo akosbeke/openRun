@@ -62,6 +62,7 @@ it('describes the trend', () => {
 it.each<[FitnessCause, string]>([
   [{ kind: 'plan', planKind: 'recovery' }, 'Recovery started'],
   [{ kind: 'plan', planKind: 'race' }, 'Plan started'],
+  [{ kind: 'plan', planKind: 'base' }, 'Plan started'],
   [{ kind: 'raceResult' }, 'Race result'],
   [
     { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' },
@@ -83,6 +84,12 @@ describe('the result behind it', () => {
     [{ ...result, distanceM: 8046.72 }, '8 km in 52:51, entered by you'],
   ])('%o', (basis, said) => {
     expect(fitness.basis(basis, 'km')).toBe(said);
+  });
+
+  it('gives an unnamed distance in the unit', () => {
+    expect(fitness.basis({ ...result, distanceM: 8046.72 }, 'mi')).toBe(
+      '5 mi in 52:51, entered by you',
+    );
   });
 });
 

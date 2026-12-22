@@ -11,7 +11,7 @@ export type OwnMessages = {
   readonly [C in ProblemCode]?: string | ((problem: Extract<Problem, { code: C }>) => string);
 };
 
-export function wordProblem(
+function wordProblem(
   problem: Problem,
   text: Text,
   unit: DistanceUnit,
@@ -27,6 +27,13 @@ export const mondayMessages = ({ shared: { pickMonday } }: Text): OwnMessages =>
   'date-year': pickMonday,
   'date-past': pickMonday,
   'date-outside-plan': pickMonday,
+});
+
+// For a sheet that plans the weeks again from a Monday on. Nothing changes when the plan changed
+// under the sheet, or when a week holds only a race
+export const replanMessages = (text: Text, unit: DistanceUnit): OwnMessages => ({
+  ...mondayMessages(text),
+  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
 });
 
 // Why time away or at altitude can't start on a date: before today, or outside the plan

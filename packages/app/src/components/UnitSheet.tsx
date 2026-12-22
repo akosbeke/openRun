@@ -1,21 +1,13 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
-import type { Text } from '@openrun/text';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
+import { replanMessages, useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
-
-const own = (text: Text, unit: DistanceUnit): OwnMessages => ({
-  ...mondayMessages(text),
-  // A week with only a race holds nothing to re-plan
-  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
-});
 
 // Only for a plan that can follow the unit (planCanFollow). pendingIds: the treadmill runs waiting
 // for their speeds
@@ -41,7 +33,7 @@ export const UnitSheet: FC<{
       propose({ op: 'changeUnit', args: { from, unit } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, own(text, unit)));
+      setError(problemMessage(e, replanMessages(text, unit)));
     }
   };
 

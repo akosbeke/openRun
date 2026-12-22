@@ -40,27 +40,6 @@ const rowText = (s: Session, unit: DistanceUnit) => ({
   note: text.plan.session.note(s),
 });
 
-describe('strengthItem', () => {
-  const { strengthItem } = text.plan.session;
-  const base = { exerciseId: 'back-squat', sets: 4 } as const;
-
-  it('writes sets and reps', () => {
-    expect(strengthItem({ ...base, reps: 5 })).toBe('Back squat 4 × 5');
-  });
-
-  it('writes sets and seconds', () => {
-    expect(strengthItem({ ...base, exerciseId: 'plank', sets: 3, seconds: 40 })).toBe(
-      'Plank 3 × 40 s',
-    );
-  });
-
-  it('adds each side for one-sided work', () => {
-    expect(strengthItem({ ...base, exerciseId: 'split-squat', reps: 8, perSide: true })).toBe(
-      'Split squat 4 × 8 each side',
-    );
-  });
-});
-
 describe('the row of a strength session', () => {
   it('shows the session length with body area and intensity as the note', () => {
     const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');

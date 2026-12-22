@@ -1,7 +1,7 @@
-import { logFor } from '@openrun/engine';
+import { daysBetween, logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
 import type { Amount, Text } from '@openrun/text';
-import { daysBetween, raceSession } from '../lib/dates';
+import { raceSession } from '../lib/dates';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';

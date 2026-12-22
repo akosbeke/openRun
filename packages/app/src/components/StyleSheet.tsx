@@ -1,25 +1,17 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { styleOn } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, Style } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
+import { replanMessages, useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
-
-const own = (text: Text, unit: DistanceUnit): OwnMessages => ({
-  ...mondayMessages(text),
-  // The sheet keeps Preview off for an unchanged style, so the plan changed under it
-  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
-});
 
 const sameStyle = (a: Style, b: Style) => a.volume === b.volume && a.difficulty === b.difficulty;
 
@@ -68,7 +60,7 @@ export const StyleSheet: FC<{
       propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, own(text, unit)));
+      setError(problemMessage(e, replanMessages(text, unit)));
     }
   };
 
