@@ -39,6 +39,7 @@
     "@capacitor/ios": "^9.2.0",
     "@fontsource/inter": "^5.3.1",
     "@openrun/capacitor-watch": "*",
+    "@openrun/text": "*",
     "@openrun/training": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

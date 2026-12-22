@@ -1,8 +1,14 @@
-import { InvalidRequestError } from './errors.js';
-import { ACTIVITY_TYPES } from './activityrecord.js';
-import { explain } from './explain.js';
-import { LOADED_WEEKS_BEFORE_CUTBACK } from './tables.js';
-import type { Reason, ReasonCode } from './types.js';
+import {
+  ACTIVITY_TYPES,
+  InvalidRequestError,
+  LOADED_WEEKS_BEFORE_CUTBACK,
+  generatePlan,
+} from '@openrun/engine';
+import type { Reason, ReasonCode } from '@openrun/engine';
+import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
+import { textFor } from '../text.js';
+
+const explain = textFor('en').reason;
 
 const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   PHASE_PURPOSE: { code: 'PHASE_PURPOSE', params: { phase: 'build' } },
@@ -23,7 +29,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     code: 'RUN_WALK_PLAN_SUGGESTED',
     params: { weeksNeeded: 8, weeksAvailable: 2 },
   },
-  QUALITY_REDUCED: { code: 'QUALITY_REDUCED', params: { from: 2, to: 1, week: 7 } },
+  QUALITY_REDUCED: {
+    code: 'QUALITY_REDUCED',
+    params: { from: 2, to: 1, week: 7 },
+  },
   STRENGTH_DOWNGRADED: {
     code: 'STRENGTH_DOWNGRADED',
     params: {
@@ -32,21 +41,30 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
       week: 7,
     },
   },
-  STRENGTH_DROPPED: { code: 'STRENGTH_DROPPED', params: { type: 'upper', week: 7 } },
+  STRENGTH_DROPPED: {
+    code: 'STRENGTH_DROPPED',
+    params: { type: 'upper', week: 7 },
+  },
   STRENGTH_PLACEMENT: {
     code: 'STRENGTH_PLACEMENT',
     params: { type: 'lower', reason: 'withHardRun' },
   },
   INJURY_GROWTH_REDUCED: { code: 'INJURY_GROWTH_REDUCED' },
   RUN_WALK_WEEK: { code: 'RUN_WALK_WEEK', params: { row: 3 } },
-  VOLUME_LIMITED_BY_RUNS: { code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 4 } },
+  VOLUME_LIMITED_BY_RUNS: {
+    code: 'VOLUME_LIMITED_BY_RUNS',
+    params: { runsPerWeek: 4 },
+  },
   RUNS_REDUCED: { code: 'RUNS_REDUCED', params: { from: 4, to: 3, week: 7 } },
   TIME_TRIAL_SKIPPED: { code: 'TIME_TRIAL_SKIPPED', params: { week: 4 } },
   START_VOLUME_RAISED: {
     code: 'START_VOLUME_RAISED',
     params: { fromKm: 4.5, toKm: 7.5, stated: true },
   },
-  QUALITY_FIT_TO_WEEK: { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week: 7 } },
+  QUALITY_FIT_TO_WEEK: {
+    code: 'QUALITY_FIT_TO_WEEK',
+    params: { from: 2, to: 1, week: 7 },
+  },
   MOVED_HARD_ADJACENT: {
     code: 'MOVED_HARD_ADJACENT',
     params: { week: 2, first: '2026-12-10', second: '2026-12-11' },
@@ -59,7 +77,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     code: 'MOVED_STRENGTH_BEFORE_HARD',
     params: { week: 2, date: '2026-12-11' },
   },
-  MOVED_RUN_UNAVAILABLE: { code: 'MOVED_RUN_UNAVAILABLE', params: { week: 2, date: '2026-12-09' } },
+  MOVED_RUN_UNAVAILABLE: {
+    code: 'MOVED_RUN_UNAVAILABLE',
+    params: { week: 2, date: '2026-12-09' },
+  },
   AWAY_EASY: { code: 'AWAY_EASY', params: { week: 3 } },
   EASING: { code: 'EASING', params: { week: 3 } },
   RETURN: { code: 'RETURN', params: { week: 4 } },
@@ -68,7 +89,10 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   TUNE_UP_AFTER: { code: 'TUNE_UP_AFTER', params: { week: 6 } },
   SHORTENED: { code: 'SHORTENED', params: { week: 6, easy: false } },
   EASED_FOR_ACTIVITY: { code: 'EASED_FOR_ACTIVITY', params: { week: 6 } },
-  MOVED_FOR_ACTIVITY: { code: 'MOVED_FOR_ACTIVITY', params: { type: 'hike', date: '2026-12-12' } },
+  MOVED_FOR_ACTIVITY: {
+    code: 'MOVED_FOR_ACTIVITY',
+    params: { type: 'hike', date: '2026-12-12' },
+  },
   SHORTENED_FOR_ACTIVITY: {
     code: 'SHORTENED_FOR_ACTIVITY',
     params: { type: 'hike', date: '2026-12-12' },
@@ -77,12 +101,21 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
     code: 'ACTIVITY_CLASH_KEPT',
     params: { type: 'hike', date: '2026-12-12' },
   },
-  ACTIVITY_NEAR_RACE: { code: 'ACTIVITY_NEAR_RACE', params: { type: 'hike', date: '2026-12-12' } },
+  ACTIVITY_NEAR_RACE: {
+    code: 'ACTIVITY_NEAR_RACE',
+    params: { type: 'hike', date: '2026-12-12' },
+  },
   PLANNED_ACTIVITY: { code: 'PLANNED_ACTIVITY', params: { type: 'hike' } },
-  STYLE_RECOMMENDED: { code: 'STYLE_RECOMMENDED', params: { basis: 'regular' } },
+  STYLE_RECOMMENDED: {
+    code: 'STYLE_RECOMMENDED',
+    params: { basis: 'regular' },
+  },
   REALIGN_LATE: { code: 'REALIGN_LATE', params: { daysOff: 14, goal: true } },
   HOT_DAY: { code: 'HOT_DAY', params: { celsius: 27, pct: 3.1, paces: true } },
-  ALTITUDE: { code: 'ALTITUDE', params: { metres: 2000, pct: 6, paces: true, reps: true } },
+  ALTITUDE: {
+    code: 'ALTITUDE',
+    params: { metres: 2000, pct: 6, paces: true, reps: true },
+  },
 };
 
 describe('explain', () => {
@@ -174,7 +207,10 @@ describe('explain', () => {
     expect(explain(raised, 'mi')).not.toContain('km');
     expect(explain(raised, 'km')).toContain('about 24.1 km a week');
     expect(explain(raised, 'km')).toContain('the 16.1 km you gave');
-    const byLevel: Reason = { ...raised, params: { ...raised.params, stated: false } };
+    const byLevel: Reason = {
+      ...raised,
+      params: { ...raised.params, stated: false },
+    };
     expect(explain(byLevel, 'mi')).toContain('the 10 mi a week your level');
   });
 
@@ -238,7 +274,10 @@ describe('explain', () => {
   it('throws a typed error on a downgrade of an unknown strength type', () => {
     const odd = {
       code: 'STRENGTH_DOWNGRADED',
-      params: { ...SAMPLES.STRENGTH_DOWNGRADED.params, from: { type: 'legs', intensity: 'light' } },
+      params: {
+        ...SAMPLES.STRENGTH_DOWNGRADED.params,
+        from: { type: 'legs', intensity: 'light' },
+      },
     } as unknown as Reason;
     expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
   });
@@ -270,5 +309,60 @@ describe('explain', () => {
         expect(text).not.toMatch(/withHardRun|qualityDay|restDay|easyDay/);
       }
     }
+  });
+});
+
+describe('heat and altitude', () => {
+  const hot = (celsius: number, pct: number, paces: boolean): Reason => ({
+    code: 'HOT_DAY',
+    params: { celsius, pct, paces },
+  });
+  const high = (metres: number, pct: number, paces: boolean, reps = true): Reason => ({
+    code: 'ALTITUDE',
+    params: { metres, pct, paces, reps },
+  });
+
+  it('explains heat and altitude in km', () => {
+    expect(explain(hot(30, 4, true), 'km')).toBe('Paces eased by 4% for 30 °C heat.');
+    expect(explain(hot(33, 4.8, false), 'km')).toBe(
+      'Too hot for pace targets at 33 °C: run by effort and heart rate.',
+    );
+    expect(explain(high(2000, 6, true), 'km')).toBe(
+      'Paces eased by 6% for 2,000 m altitude. Short fast reps keep their speed.',
+    );
+    expect(explain(high(2800, 10.8, false), 'km')).toBe(
+      'At 2,800 m pace targets stop being useful: run by effort and heart rate.',
+    );
+  });
+
+  it('leaves out the rep sentence when no rep kept its speed', () => {
+    expect(explain(high(2000, 6, true, false), 'km')).toBe(
+      'Paces eased by 6% for 2,000 m altitude.',
+    );
+  });
+
+  it('explains heat and altitude in miles', () => {
+    expect(explain(hot(30, 4, true), 'mi')).toBe('Paces eased by 4% for 86 °F heat.');
+    expect(explain(high(2000, 6, true), 'mi')).toBe(
+      'Paces eased by 6% for 6,562 ft altitude. Short fast reps keep their speed.',
+    );
+  });
+});
+
+describe('the reasons of a generated plan', () => {
+  const bench = benchmarkRequest();
+  const reasonsOf = (startDate: string): Reason[] => {
+    const plan = generatePlan({ ...bench, startDate });
+    return [...plan.warnings, ...plan.weeks.flatMap((w) => w.sessions.flatMap((s) => s.why))];
+  };
+
+  it('explains every reason it emits', () => {
+    for (const r of reasonsOf('2026-11-25')) expect(explain(r, 'km').length).toBeGreaterThan(0);
+  });
+
+  it('explains the forecast on the race session', () => {
+    const reason = reasonsOf(bench.startDate).find((r) => r.code === 'RACE_FORECAST');
+    if (reason?.code !== 'RACE_FORECAST') throw new Error('No forecast reason');
+    expect(explain(reason, 'km')).toContain(`${reason.params.weeks} weeks`);
   });
 });

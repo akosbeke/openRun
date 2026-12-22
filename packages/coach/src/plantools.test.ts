@@ -2,13 +2,13 @@ import {
   atAltitude,
   generatePlan,
   easeOff,
-  explain,
   goAway,
   hotDay,
   logFor,
   plannedKph,
   resolveZones,
 } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { Plan, RunSession, Step } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
@@ -18,6 +18,8 @@ import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
 import { NO_MAX_HR, paceRangeText, speedText } from './text.js';
+
+const explain = textFor('en').reason;
 
 const call = (data: CoachData, name: string, args: unknown = {}) =>
   callTool(

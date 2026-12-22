@@ -60,6 +60,7 @@ import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
 import { purposeText, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
@@ -84,9 +85,10 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
 // The reasons the hero does not show already
 function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const unit = useUnit();
-  const texts = [purposeText(session, unit), ...whyTexts(session, unit)]
-    .filter((text) => text !== undefined)
-    .filter((text) => text !== hero.sub);
+  const text = useText();
+  const texts = [purposeText(session, unit, text), ...whyTexts(session, unit, text)]
+    .filter((line) => line !== undefined)
+    .filter((line) => line !== hero.sub);
   return <TextPanel title="Why this session" texts={texts} />;
 }
 

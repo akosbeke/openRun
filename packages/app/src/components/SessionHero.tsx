@@ -37,6 +37,7 @@ import {
   whyTexts,
 } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
@@ -119,6 +120,7 @@ export function useSessionHero(
   mode: Mode = 'outdoor',
 ): SessionHero {
   const unit = useUnit();
+  const text = useText();
   const state = sessionState(session, ctx);
   const recorded = session.kind === 'run' && state === 'done' ? run : undefined;
   const track = useRunTrack(recorded);
@@ -135,7 +137,7 @@ export function useSessionHero(
           figures: [],
         };
       }
-      const purpose = purposeText(session, unit);
+      const purpose = purposeText(session, unit, text);
       const effort = dayEffort(session, profile);
       const ran = state === 'done' || state === 'waiting';
       const word = state === 'done' ? 'Done' : 'Recorded';
@@ -178,7 +180,7 @@ export function useSessionHero(
       };
     case 'activity': {
       const done = state === 'done';
-      const [why] = whyTexts(session, unit);
+      const [why] = whyTexts(session, unit, text);
       return {
         kicker: done ? 'Planned activity · done' : 'Planned activity',
         glyph: <ActivityGlyph type={session.type} size={18} />,

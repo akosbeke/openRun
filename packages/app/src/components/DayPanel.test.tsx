@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { explain, generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
+import { generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type {
   ActivityRecord,
   IsoDate,
@@ -21,6 +22,9 @@ import { ActivityGlyph } from './ActivityRow';
 import { DayPanel } from './DayPanel';
 import { Icon } from './ui/Icon';
 import type { IconName } from './ui/Icon';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn() }));
 vi.mock('../lib/storage', async (original) => ({
@@ -89,7 +93,9 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx(today)} date={RUN_DAY} />);
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(`${cruise.name}\n${sessionSize(cruise, 'km')}`);
-    expect(within(panel() as HTMLElement).getByText(purposeText(cruise, 'km') ?? '')).toBeTruthy();
+    expect(
+      within(panel() as HTMLElement).getByText(purposeText(cruise, 'km', text) ?? ''),
+    ).toBeTruthy();
     expect(screen.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()).toEqual(plannedFigures);
     expect((panel() as HTMLElement).style.background).toBe('var(--fill-4)');

@@ -27,6 +27,7 @@ import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
 import { planName } from '../../../lib/session';
+import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { warningTexts } from '../../../lib/warnings';
 import { SetupFrame } from '../SetupFrame';
@@ -104,6 +105,7 @@ export const PreviewStep: FC<{
   onCreate: (loaded: Loaded) => void;
 }> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
   const unit = useUnit();
+  const text = useText();
   const preview = useMemo(() => generate(draft, fixedStart, unit), [draft, fixedStart, unit]);
   const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
   const [confirming, setConfirming] = useState(false);
@@ -139,9 +141,9 @@ export const PreviewStep: FC<{
           {preview.plan.warnings.length > 0 && (
             <Panel title="Warnings">
               <ul className="rows setup-sentences" aria-label="Warnings">
-                {warningTexts(preview.plan.warnings, unit).map((text, i) => (
+                {warningTexts(preview.plan.warnings, unit, text).map((line, i) => (
                   <li key={i}>
-                    <Row title={text} />
+                    <Row title={line} />
                   </li>
                 ))}
               </ul>

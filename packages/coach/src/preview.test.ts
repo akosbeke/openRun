@@ -1,4 +1,5 @@
-import { chainEnd, explain, moveSession, recalibrate } from '@openrun/engine';
+import { chainEnd, moveSession, recalibrate } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
 import { applyOperation, makeOperation } from '@openrun/training';
 import type { ChainState, PlanChangeBody, TrainingDocument } from '@openrun/training';
@@ -7,6 +8,8 @@ import { planOf, unitOf } from './data.js';
 import { dateText } from './text.js';
 import { PreviewBook, previewSummary } from './preview.js';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
+
+const explain = textFor('en').reason;
 
 const data = raceData();
 const plan = planOf(data) as Plan;

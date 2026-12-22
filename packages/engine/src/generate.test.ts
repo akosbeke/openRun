@@ -1,6 +1,5 @@
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError, PlanTooLongError } from './errors.js';
-import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import {
   fitQuality,
@@ -38,7 +37,6 @@ import type {
   PhaseName,
   Plan,
   PlanRequest,
-  Reason,
   RunSession,
   Session,
   Step,
@@ -275,15 +273,6 @@ describe('generatePlan', () => {
       expect(bench.runner.availableDays).toContain(weekdayOf(s.date));
     }
     expect(lead.sessions.every((s) => s.kind === 'run')).toBe(true);
-  });
-
-  it('explains every reason it emits', () => {
-    const plan = generatePlan({ ...bench, startDate: '2026-11-25' });
-    const reasons: Reason[] = [
-      ...plan.warnings,
-      ...plan.weeks.flatMap((w) => w.sessions.flatMap((s) => s.why)),
-    ];
-    for (const r of reasons) expect(explain(r, 'km').length).toBeGreaterThan(0);
   });
 
   it('tags every week-specific warning with the week it describes', () => {
@@ -991,7 +980,6 @@ describe('generatePlan', () => {
       expect(raised).toMatchObject({
         params: { fromKm: LEVEL_LIMITS[1].defaultStartKm, stated: false },
       });
-      expect(explain(raised as Reason, 'km')).not.toMatch(/you gave/);
     });
 
     it('does not report a raise that stays within the volume the runner gave', () => {

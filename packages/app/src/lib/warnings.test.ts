@@ -1,7 +1,10 @@
-import { explain } from '@openrun/engine';
 import type { Reason } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { fixturePlans } from '../test/plans';
 import { warningTexts } from './warnings';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const downgraded = (
   week: number,
@@ -95,6 +98,7 @@ describe('warningTexts', () => {
     const texts = warningTexts(
       [4, 8, 12, 14, 16, 17, 18].map((w) => downgraded(w, 'light')),
       'km',
+      text,
     );
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatch(/^Weeks 4, 8, 12, 14 and 16–18: a light lower-body/);
@@ -104,6 +108,7 @@ describe('warningTexts', () => {
     const texts = warningTexts(
       [downgraded(6, 'moderate'), downgraded(4, 'light'), downgraded(10, 'moderate')],
       'km',
+      text,
     );
     expect(texts).toHaveLength(2);
     expect(texts[0]).toMatch(/^Weeks 6 and 10: a moderate/);
@@ -111,19 +116,21 @@ describe('warningTexts', () => {
   });
 
   it('joins two weeks in a row with and, three or more with a dash', () => {
-    expect(warningTexts([downgraded(4, 'light'), downgraded(5, 'light')], 'km')[0]).toMatch(
+    expect(warningTexts([downgraded(4, 'light'), downgraded(5, 'light')], 'km', text)[0]).toMatch(
       /^Weeks 4 and 5: /,
     );
     expect(
       warningTexts(
         [4, 5, 6].map((w) => downgraded(w, 'light')),
         'km',
+        text,
       )[0],
     ).toMatch(/^Weeks 4–6: /);
     expect(
       warningTexts(
         [4, 5, 9].map((w) => downgraded(w, 'light')),
         'km',
+        text,
       )[0],
     ).toMatch(/^Weeks 4, 5 and 9: /);
   });
@@ -132,6 +139,7 @@ describe('warningTexts', () => {
     const texts = warningTexts(
       [3, 0, 1, 3].map((w) => downgraded(w, 'light')),
       'km',
+      text,
     );
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatch(/^Weeks 0, 1 and 3: /);
@@ -143,7 +151,7 @@ describe('warningTexts', () => {
     const [second, third] = [reasons(2), reasons(3)];
     const grouped = Object.values(second)
       .filter((reason) => /^Weeks? \d/.test(explain(reason, 'km')))
-      .map(({ code }) => [code, warningTexts([second[code], third[code]], 'km')]);
+      .map(({ code }) => [code, warningTexts([second[code], third[code]], 'km', text)]);
     expect(Object.fromEntries(grouped)).toEqual({
       QUALITY_REDUCED: [
         'Weeks 2 and 3: instead of 2 hard sessions, your available days allow 1, so no two hard days fall back to back.',
@@ -166,7 +174,7 @@ describe('warningTexts', () => {
 
   it('writes a single week and a warning without a week as explain does', () => {
     const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
-    expect(warningTexts([fit(2), plain], 'km')).toEqual([
+    expect(warningTexts([fit(2), plain], 'km', text)).toEqual([
       explain(fit(2), 'km'),
       explain(plain, 'km'),
     ]);
@@ -175,12 +183,15 @@ describe('warningTexts', () => {
   it('does not group a warning with a week whose text has no week', () => {
     const away: Reason = { code: 'AWAY_EASY', params: { week: 2 } };
     const other: Reason = { code: 'AWAY_EASY', params: { week: 3 } };
-    expect(warningTexts([away, other], 'km')).toEqual([explain(away, 'km'), explain(other, 'km')]);
+    expect(warningTexts([away, other], 'km', text)).toEqual([
+      explain(away, 'km'),
+      explain(other, 'km'),
+    ]);
   });
 
   it('puts a group where its first warning stood', () => {
     const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
-    const texts = warningTexts([plain, fit(2), downgraded(1, 'light'), fit(3)], 'km');
+    const texts = warningTexts([plain, fit(2), downgraded(1, 'light'), fit(3)], 'km', text);
     expect(texts[0]).toBe(explain(plain, 'km'));
     expect(texts[1]).toMatch(/^Weeks 2 and 3 are too small/);
     expect(texts[2]).toMatch(/^Week 1: /);
@@ -189,7 +200,7 @@ describe('warningTexts', () => {
   it.each(Object.entries(fixturePlans))(
     'leaves no two texts equal apart from their week in %s',
     (_id, plan) => {
-      const texts = warningTexts(plan.warnings, 'km');
+      const texts = warningTexts(plan.warnings, 'km', text);
       const stripped = texts.map((t) =>
         t
           .replace(/^Weeks? [\d,–and ]+?(?=:| are | is )/, '')

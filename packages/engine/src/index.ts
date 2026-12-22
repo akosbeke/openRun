@@ -10,8 +10,8 @@ export {
   followerStartDate,
   isOpenEndedBase,
 } from './chain.js';
-export { daysBetween, isInstant } from './dates.js';
-export { explain } from './explain.js';
+export { daysBetween, isInstant, weekdayOf } from './dates.js';
+export { runNameId } from './library.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
@@ -130,6 +130,7 @@ export {
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,
   HR_SAMPLE_RANGE,
+  LOADED_WEEKS_BEFORE_CUTBACK,
   MAX_CLIMB_M,
   MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
@@ -140,6 +141,7 @@ export {
   MAX_ACTIVITY_M,
   MAX_ACTIVITY_S,
   MIN_PLANNED_ACTIVITY_MIN,
+  REALIGN_MAX_DAYS_OFF,
   RECORD_DISTANCES_M,
   REST_HR_RANGE,
   STRENGTH_MINUTES,

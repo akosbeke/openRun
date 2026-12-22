@@ -9,6 +9,7 @@
     "types": ["vitest/globals"],
     "paths": {
       "@openrun/engine": ["../engine/src/index.ts"],
+      "@openrun/text": ["../text/src/index.ts"],
       "@openrun/training": ["../training/src/index.ts"]
     },
     "skipLibCheck": true

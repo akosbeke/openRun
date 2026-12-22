@@ -1,12 +1,17 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { weekdayOf } from '../src/dates.js';
-import { EngineError, InvalidRequestError } from '../src/errors.js';
-import { explain } from '../src/explain.js';
-import { generatePlan } from '../src/generate.js';
-import type { DistanceUnit, Plan, Session, Week } from '../src/types.js';
-import { metresPer } from '../src/units.js';
+import {
+  EngineError,
+  InvalidRequestError,
+  generatePlan,
+  metresPer,
+  weekdayOf,
+} from '@openrun/engine';
+import type { DistanceUnit, Plan, Session, Week } from '@openrun/engine';
+import { textFor } from '../src/text.js';
+
+const text = textFor('en');
 
 const distance = (m: number, unit: DistanceUnit): string =>
   `${(m / metresPer(unit)).toFixed(1)} ${unit}`;
@@ -48,12 +53,12 @@ export function formatPlan(plan: Plan, opts: { why: boolean }): string {
       const cells = row(s, unit);
       const line = cells.map((c, i) => (i < 5 ? c.padEnd(widths[i] ?? 0) : c)).join('  ');
       out.push(`  ${line.trimEnd()}`);
-      if (opts.why) for (const r of s.why) out.push(`      Why: ${explain(r, unit)}`);
+      if (opts.why) for (const r of s.why) out.push(`      Why: ${text.reason(r, unit)}`);
     }
   }
   if (plan.warnings.length > 0) {
     out.push('', 'Warnings');
-    for (const r of plan.warnings) out.push(`  ${explain(r, unit)}`);
+    for (const r of plan.warnings) out.push(`  ${text.reason(r, unit)}`);
   }
   return out.join('\n').trimStart();
 }

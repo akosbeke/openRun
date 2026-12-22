@@ -223,6 +223,9 @@ export type Reason = {
     ? { readonly code: C }
     : { readonly code: C; readonly params: ReasonParams[C] };
 }[ReasonCode];
+// A session's name; a few templates are named differently in miles or for one of their sessions
+export type RunNameId =
+  TemplateId | 'cruise-1mi' | 'cruise-1.5mi' | 'intervals-1000m' | 'easy-walk';
 export type TemplateId =
   | 'easy'
   | 'recovery-run'

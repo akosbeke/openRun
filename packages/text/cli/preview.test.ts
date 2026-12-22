@@ -1,9 +1,8 @@
 /// <reference types="node" />
 import { fileURLToPath } from 'node:url';
-import { InvalidRequestError, PlanTooLongError } from '../src/errors.js';
-import { RUNNERS } from '../src/fixtures/runners.js';
-import { generatePlan } from '../src/generate.js';
-import type { PlanRequest } from '../src/types.js';
+import { InvalidRequestError, PlanTooLongError, generatePlan } from '@openrun/engine';
+import type { PlanRequest } from '@openrun/engine';
+import { RUNNERS } from '../../engine/src/fixtures/runners.js';
 import { errorText, formatPlan, main } from './preview.js';
 
 const plan = generatePlan(RUNNERS.benchmark as PlanRequest);
@@ -47,7 +46,10 @@ describe('formatPlan', () => {
   });
 
   it('prints a plan in miles with its distances and reasons in miles', () => {
-    const request = { ...(RUNNERS.half205Hilly as PlanRequest), unit: 'mi' as const };
+    const request = {
+      ...(RUNNERS.half205Hilly as PlanRequest),
+      unit: 'mi' as const,
+    };
     const miles = formatPlan(generatePlan(request), { why: true });
     expect(miles).toMatch(/^Week 1 .* \d+\.\d mi$/m);
     expect(miles).toMatch(/Half marathon\s+13\.1 mi/);
@@ -105,7 +107,7 @@ describe('main', () => {
   });
 
   it('prints the plan of a request file', () => {
-    const file = fileURLToPath(new URL('../fixtures/benchmark.json', import.meta.url));
+    const file = fileURLToPath(new URL('../../engine/fixtures/benchmark.json', import.meta.url));
     const { code, out, err } = capture([file]);
     expect(code).toBe(0);
     expect(err).toBe('');

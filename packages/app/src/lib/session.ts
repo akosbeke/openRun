@@ -1,4 +1,4 @@
-import { chainEnd, distanceMetres, explain, stepDurationS } from '@openrun/engine';
+import { chainEnd, distanceMetres, stepDurationS } from '@openrun/engine';
 import type {
   ActivitySession,
   Block,
@@ -19,6 +19,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
@@ -193,14 +194,14 @@ export function strengthItemText(item: StrengthItem): string {
 
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
 
-export function purposeText(s: Session, unit: DistanceUnit): string | undefined {
+export function purposeText(s: Session, unit: DistanceUnit, text: Text): string | undefined {
   const purpose = s.why.find(isPurpose);
-  return purpose && explain(purpose, unit);
+  return purpose && text.reason(purpose, unit);
 }
 
-export function whyTexts(s: Session, unit: DistanceUnit): string[] {
+export function whyTexts(s: Session, unit: DistanceUnit, text: Text): string[] {
   const purpose = s.why.find(isPurpose);
-  return s.why.filter((r) => r !== purpose).map((r) => explain(r, unit));
+  return s.why.filter((r) => r !== purpose).map((r) => text.reason(r, unit));
 }
 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort

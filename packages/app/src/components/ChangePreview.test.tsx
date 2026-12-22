@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { explain, generatePlan, moveSession, recalibrate } from '@openrun/engine';
+import { generatePlan, moveSession, recalibrate } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { Proposal, Reason } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
@@ -8,6 +9,8 @@ import { sessionRowText } from '../lib/session';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
+
+const explain = textFor('en').reason;
 
 const tapHaptic = vi.hoisted(() => vi.fn());
 vi.mock('../lib/haptics', () => ({ tapHaptic }));

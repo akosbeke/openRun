@@ -1,7 +1,12 @@
-import { weekdayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
-import { getTemplate, inUnit } from './library.js';
-import { LOADED_WEEKS_BEFORE_CUTBACK, REALIGN_MAX_DAYS_OFF } from './tables.js';
+import {
+  FEET_PER_METRE,
+  InvalidRequestError,
+  LOADED_WEEKS_BEFORE_CUTBACK,
+  REALIGN_MAX_DAYS_OFF,
+  metresPer,
+  runNameId,
+  weekdayOf,
+} from '@openrun/engine';
 import type {
   ActivityType,
   DistanceUnit,
@@ -13,8 +18,8 @@ import type {
   StrengthPlacement,
   StrengthSession,
   StyleBasis,
-} from './types.js';
-import { FEET_PER_METRE, metresPer } from './units.js';
+} from '@openrun/engine';
+import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
@@ -110,14 +115,13 @@ function distanceText(km: number, unit: DistanceUnit): string {
   return `${Math.round((km * 10000) / metresPer(unit)) / 10} ${unit}`;
 }
 
-export function explain(reason: Reason, unit: DistanceUnit): string {
+export function reasonText(reason: Reason, unit: DistanceUnit): string {
   switch (reason.code) {
     case 'PHASE_PURPOSE':
       return PHASE_TEXT[reason.params.phase];
     case 'SESSION_PURPOSE': {
       const { templateId, purpose, unit: planUnit } = reason.params;
-      const { name } = inUnit(getTemplate(templateId), planUnit ?? 'km');
-      return `${name} ${PURPOSE_TEXT[purpose]}.`;
+      return `${runName(runNameId(templateId, planUnit ?? 'km'))} ${PURPOSE_TEXT[purpose]}.`;
     }
     case 'CUTBACK_WEEK':
       return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;

@@ -8,6 +8,7 @@ import type {
   PhaseName,
   Purpose,
   Reason,
+  RunNameId,
   StandardDistance,
   TemplateId,
 } from './types.js';
@@ -465,16 +466,31 @@ export function getTemplate(id: TemplateId): Template {
   return template;
 }
 
-// Metric-named templates, restated for a plan in miles; the id never changes
-const MILE_VARIANTS: Partial<Record<TemplateId, Partial<Pick<Template, 'name' | 'params'>>>> = {
-  'cruise-1k': { name: 'Cruise miles', params: reps(MILE_M, undefined, [2, 4], 60) },
-  'cruise-2k': { name: 'Cruise 1.5 miles', params: reps(1.5 * MILE_M, undefined, [2, 3], 90) },
-  'intervals-1000': { name: '1000 m intervals' },
+// Metric-named templates, restated for a plan in miles; the template id never changes
+const MILE_VARIANTS: Partial<
+  Record<TemplateId, { nameId: RunNameId; changes: Partial<Pick<Template, 'name' | 'params'>> }>
+> = {
+  'cruise-1k': {
+    nameId: 'cruise-1mi',
+    changes: { name: 'Cruise miles', params: reps(MILE_M, undefined, [2, 4], 60) },
+  },
+  'cruise-2k': {
+    nameId: 'cruise-1.5mi',
+    changes: { name: 'Cruise 1.5 miles', params: reps(1.5 * MILE_M, undefined, [2, 3], 90) },
+  },
+  'intervals-1000': { nameId: 'intervals-1000m', changes: { name: '1000 m intervals' } },
 };
 
+const mileVariant = (id: TemplateId, unit: DistanceUnit) =>
+  unit === 'mi' ? MILE_VARIANTS[id] : undefined;
+
 export function inUnit(template: Template, unit: DistanceUnit): Template {
-  const variant = unit === 'mi' ? MILE_VARIANTS[template.id] : undefined;
-  return variant ? { ...template, ...variant } : template;
+  const variant = mileVariant(template.id, unit);
+  return variant ? { ...template, ...variant.changes } : template;
+}
+
+export function runNameId(templateId: TemplateId, unit: DistanceUnit): RunNameId {
+  return mileVariant(templateId, unit)?.nameId ?? templateId;
 }
 
 // Carries the unit only when it renames the session, so other reasons are the same in both units

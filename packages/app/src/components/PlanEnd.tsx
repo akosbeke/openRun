@@ -14,6 +14,7 @@ import {
 } from '../lib/format';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { warningTexts } from '../lib/warnings';
 import { Button } from './ui/Button';
@@ -217,6 +218,7 @@ const ZonePanel = ({
 
 export function PlanDetails({ plan }: { plan: Plan }) {
   const unit = useUnit();
+  const text = useText();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
   const pace = (sPerKm: number) => formatPaceWithUnit(sPerKm, unit);
   return (
@@ -250,9 +252,9 @@ export function PlanDetails({ plan }: { plan: Plan }) {
           <>
             <h3 className="plan-group-title">Warnings</h3>
             <ul>
-              {warningTexts(plan.warnings, unit).map((text, i) => (
+              {warningTexts(plan.warnings, unit, text).map((line, i) => (
                 <li key={i} className="plan-text">
-                  {text}
+                  {line}
                 </li>
               ))}
             </ul>

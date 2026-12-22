@@ -1,4 +1,5 @@
-import { explain, generatePlan } from '@openrun/engine';
+import { generatePlan } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { DistanceUnit, Effort, RunSession, Session, Step } from '@openrun/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
@@ -25,6 +26,9 @@ import {
   whyTexts,
 } from './session';
 import type { Mode } from './session';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const sessionsOf = (id: keyof typeof fixturePlans): Session[] =>
   fixturePlans[id].weeks.flatMap((w) => [...w.sessions]);
@@ -248,16 +252,16 @@ describe('mainPaceText', () => {
 describe('purpose and why', () => {
   it('keeps the purpose out of the why list', () => {
     const s = findRun('benchmark', 'intervals-1000');
-    const purpose = purposeText(s, 'km');
+    const purpose = purposeText(s, 'km', text);
     expect(purpose).toBeTruthy();
-    expect(whyTexts(s, 'km').length).toBeGreaterThan(0);
-    expect(whyTexts(s, 'km')).not.toContain(purpose);
+    expect(whyTexts(s, 'km', text).length).toBeGreaterThan(0);
+    expect(whyTexts(s, 'km', text)).not.toContain(purpose);
   });
 
   it('explains every non-purpose reason', () => {
     const s = findRun('benchmark', 'intervals-1000');
     const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
-    expect(whyTexts(s, 'km')).toEqual(rest);
+    expect(whyTexts(s, 'km', text)).toEqual(rest);
   });
 });
 

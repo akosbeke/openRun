@@ -1,5 +1,5 @@
-import { explain } from '@openrun/engine';
 import type { DistanceUnit, Reason } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 
 const WEEK_TEXT = /^Week (\d+)/;
 
@@ -22,18 +22,22 @@ const plural = (rest: string): string =>
   rest.replace(/^ is /, ' are ').replace(', so it has ', ', so they have ');
 
 // One text per warning, except that warnings equal apart from their week share a line
-export function warningTexts(warnings: readonly Reason[], unit: DistanceUnit): string[] {
+export function warningTexts(
+  warnings: readonly Reason[],
+  unit: DistanceUnit,
+  text: Text,
+): string[] {
   type Group = { rest: string; weeks: Set<number> };
   const groups = new Map<string, Group>();
   const lines: (string | Group)[] = [];
   for (const warning of warnings) {
-    const text = explain(warning, unit);
-    const week = WEEK_TEXT.exec(text);
+    const worded = text.reason(warning, unit);
+    const week = WEEK_TEXT.exec(worded);
     if (week === null) {
-      lines.push(text);
+      lines.push(worded);
       continue;
     }
-    const rest = text.slice(week[0].length);
+    const rest = worded.slice(week[0].length);
     const group = groups.get(rest);
     if (group === undefined) {
       const added = { rest, weeks: new Set([Number(week[1])]) };

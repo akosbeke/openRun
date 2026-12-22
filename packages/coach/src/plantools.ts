@@ -2,13 +2,13 @@ import {
   FEET_PER_METRE,
   InvalidRequestError,
   distanceMetres,
-  explain,
   logFor,
   plannedKph,
   resolveZones,
   runDaysOn,
   strengthChecklist,
 } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type {
   Block,
   DistanceUnit,
@@ -414,7 +414,7 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
   const unit = unitOf(data);
   const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
   const log = logFor(plan, s.id);
-  const why = s.why.map((r) => explain(r, unit));
+  const why = s.why.map((r) => textFor('en').reason(r, unit));
   const lines = [`${sessionLine(s, plan, unit)} [${statusText(log)}] (${s.id})`];
   const extra: Record<string, unknown> = {};
   switch (s.kind) {

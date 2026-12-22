@@ -1,5 +1,6 @@
-import { InvalidRequestError, deepEqual, explain } from '@openrun/engine';
+import { InvalidRequestError, deepEqual } from '@openrun/engine';
 import type { DistanceUnit, Proposal, Session } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
 import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
@@ -82,7 +83,7 @@ export function previewSummary(
       ...targetLines(d.before, d.after, unit),
     );
   }
-  lines.push(...proposal.warnings.map((reason) => explain(reason, unit)));
+  lines.push(...proposal.warnings.map((reason) => textFor('en').reason(reason, unit)));
   const { doc } = data;
   if (doc.chain?.next && !deepEqual(doc.chain.next.plan, after.chain?.next?.plan)) {
     lines.push('Your lined-up plan is rebuilt to follow.');

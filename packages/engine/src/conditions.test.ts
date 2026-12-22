@@ -10,7 +10,6 @@ import {
   withConditions,
 } from './conditions.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
-import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
@@ -28,7 +27,7 @@ import {
 import { checkRecords } from './records.js';
 import { shortenSession } from './shorten.js';
 import { skipSuggestion } from './skip.js';
-import type { IsoDate, Plan, PlanRequest, Reason, RunSession, Step, Week } from './types.js';
+import type { IsoDate, Plan, PlanRequest, RunSession, Step, Week } from './types.js';
 import { undoPlan } from './undo.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -396,43 +395,6 @@ describe('stored sea-level steps', () => {
   });
 });
 
-describe('explain', () => {
-  const hot = (celsius: number, pct: number, paces: boolean): Reason => ({
-    code: 'HOT_DAY',
-    params: { celsius, pct, paces },
-  });
-  const high = (metres: number, pct: number, paces: boolean, reps = true): Reason => ({
-    code: 'ALTITUDE',
-    params: { metres, pct, paces, reps },
-  });
-
-  it('explains heat and altitude in km', () => {
-    expect(explain(hot(30, 4, true), 'km')).toBe('Paces eased by 4% for 30 °C heat.');
-    expect(explain(hot(33, 4.8, false), 'km')).toBe(
-      'Too hot for pace targets at 33 °C: run by effort and heart rate.',
-    );
-    expect(explain(high(2000, 6, true), 'km')).toBe(
-      'Paces eased by 6% for 2,000 m altitude. Short fast reps keep their speed.',
-    );
-    expect(explain(high(2800, 10.8, false), 'km')).toBe(
-      'At 2,800 m pace targets stop being useful: run by effort and heart rate.',
-    );
-  });
-
-  it('leaves out the rep sentence when no rep kept its speed', () => {
-    expect(explain(high(2000, 6, true, false), 'km')).toBe(
-      'Paces eased by 6% for 2,000 m altitude.',
-    );
-  });
-
-  it('explains heat and altitude in miles', () => {
-    expect(explain(hot(30, 4, true), 'mi')).toBe('Paces eased by 4% for 86 °F heat.');
-    expect(explain(high(2000, 6, true), 'mi')).toBe(
-      'Paces eased by 6% for 6,562 ft altitude. Short fast reps keep their speed.',
-    );
-  });
-});
-
 describe('operations', () => {
   const { startDate, runner, fitness, style, strength } = benchmarkRequest();
   const common = { startDate, runner, fitness, style, strength };
@@ -741,7 +703,6 @@ describe('heat and altitude past a cut-off together', () => {
       expect(step.target.hrZone).toBe(old.target.hrZone);
     }
   };
-  const texts = (run: RunSession) => run.why.map((r) => explain(r, 'km')).join(' ');
   const conditionReasons = (run: RunSession) =>
     run.why.filter((r) => r.code === 'HOT_DAY' || r.code === 'ALTITUDE');
 
@@ -755,7 +716,6 @@ describe('heat and altitude past a cut-off together', () => {
       { code: 'HOT_DAY', params: { celsius: 33, pct: 4.8, paces: false } },
     ]);
     expect(() => checkPlan(proposed)).not.toThrow();
-    expect(texts(after)).not.toMatch(/Paces eased|reps keep their speed/);
 
     const cleared = runOn(clearHotDay(proposed, REPS_DAY, today).proposed, REPS_DAY);
     expect(cleared).toEqual(runOn(high, REPS_DAY));
@@ -773,7 +733,6 @@ describe('heat and altitude past a cut-off together', () => {
       { code: 'ALTITUDE', params: { metres: 2800, pct: 10.8, paces: false, reps: false } },
     ]);
     expect(() => checkPlan(proposed)).not.toThrow();
-    expect(texts(after)).not.toMatch(/Paces eased|reps keep their speed/);
   });
 });
 

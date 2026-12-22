@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   easeOff,
-  explain,
   removeActivity,
   generatePlan,
   logFor,
@@ -9,6 +8,7 @@ import {
   strengthChecklist,
   summarize,
 } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type {
   IsoDate,
   Plan,
@@ -41,6 +41,9 @@ import {
   withTuneUp,
 } from '../test/plans';
 import { Workout } from './Workout';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const { benchmark } = fixturePlans;
 const sessions: Session[] = benchmark.weeks.flatMap((w) => [...w.sessions]);
@@ -1274,7 +1277,7 @@ describe('Workout hero', () => {
     expect(inHero.getByRole('button', { name: 'More' })).toBeTruthy();
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(name);
-    expect(inHero.getByText(purposeText(cruise, 'km') ?? '')).toBeTruthy();
+    expect(inHero.getByText(purposeText(cruise, 'km', text) ?? '')).toBeTruthy();
     expect(inHero.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()[0]).toMatch(/^Time about \d+ min$/);
     expect(figures()[1]).toMatch(/^Pace .*\/km$/);
@@ -1297,7 +1300,7 @@ describe('Workout hero', () => {
     expect(within(hero()).queryByRole('img')).toBeNull();
     expect(figures()).toEqual([]);
     expect(hero().style.background).toBe('');
-    expect(whyItems()[0]).toBe(purposeText(cruise, 'km'));
+    expect(whyItems()[0]).toBe(purposeText(cruise, 'km', text));
   });
 
   it('says a run that waits for its treadmill speeds is recorded, without a watch line', () => {
