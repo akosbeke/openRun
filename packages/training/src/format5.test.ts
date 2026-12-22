@@ -89,31 +89,55 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
   }
 }
 
-describe('data saved in format 5', () => {
+const NAMES = readdirSync(new URL('./fixtures/format5/', import.meta.url));
+
+// How a file is read, by its prefix or its whole name, so a file added later is read too. The
+// app's tests read every phone, the export and the holds of the sync
+const READERS: Readonly<Record<string, ((name: string) => void) | 'app'>> = {
   // document-warnings.json holds the codes this version shows with a change or a choice and never
   // stores itself, put in the warnings of a small plan by hand
-  it.each(['document.json', 'document-warnings.json'])('reads %s without a loss', (name) => {
+  document: (name) => {
     const document = golden(name);
     expect(checkDocument(document)).toEqual(document);
-  });
-
-  it('reads one operation of every kind of that version without a loss', () => {
-    const operations = golden('operations.json') as Operation[];
+  },
+  operations: (name) => {
+    const operations = golden(name) as Operation[];
+    expect(operations.length).toBeGreaterThan(0);
     for (const op of operations) expect(parseOperation(op, '2026-12-09'), op.op).toEqual(op);
+  },
+  problems: (name) => {
+    const problems = golden(name) as Problem[];
+    expect(problems.length).toBeGreaterThan(0);
+    for (const problem of problems) expect(readProblem(problem)).toEqual(problem);
+  },
+  phone: 'app',
+  'export.json': 'app',
+  'sync-holds.json': 'app',
+};
+
+const readerOf = (name: string) =>
+  Object.entries(READERS).find(
+    ([key]) => name === key || name === `${key}.json` || name.startsWith(`${key}-`),
+  )?.[1];
+
+describe('data saved in format 5', () => {
+  it.each(NAMES)('%s has a test that reads it', (name) => {
+    expect(readerOf(name)).toBeDefined();
   });
 
-  it('reads one problem of every code of that version', () => {
-    for (const problem of golden('problems.json') as Problem[]) {
-      expect(readProblem(problem)).toEqual(problem);
-    }
-  });
+  it.each(NAMES.filter((name) => typeof readerOf(name) === 'function'))(
+    'reads %s without a loss',
+    (name) => {
+      const read = readerOf(name);
+      if (typeof read === 'function') read(name);
+    },
+  );
 });
 
 // Fails for a kind added later until a file of the version that adds it holds one. Add a new file
 // for it beside these; a later version reads the old ones and the new one
 describe('the files of format 5 together', () => {
-  const folder = new URL('./fixtures/format5/', import.meta.url);
-  const objects = readdirSync(folder).flatMap((name) => [...objectsIn(golden(name))]);
+  const objects = NAMES.flatMap((name) => [...objectsIn(golden(name))]);
   const valuesOf = (key: string, from = objects) => new Set(from.map((o) => o[key]));
   const listed = (key: string) =>
     objects.flatMap((o) => (Array.isArray(o[key]) ? (o[key] as Record<string, unknown>[]) : []));
@@ -141,6 +165,7 @@ describe('the files of format 5 together', () => {
     const logs = listed('log');
     const chains = objects.filter((o) => 'currentId' in o);
     const sessions = listed('sessions');
+    const runners = recordsIn('runner');
     const holds = (from: readonly Record<string, unknown>[], key: string) =>
       from.some((o) => o[key] !== undefined);
     expect({
@@ -149,6 +174,11 @@ describe('the files of format 5 together', () => {
       extendError: holds(chains, 'extendError'),
       runAttached: holds(logs, 'runAttached'),
       movedFrom: holds(sessions, 'movedFrom'),
+      skipReason: holds(logs, 'skipReason'),
+      injuryNotes: holds(runners, 'injuryNotes'),
+      maxHr: holds(runners, 'maxHr'),
+      lthr: holds(runners, 'lthr'),
+      hrZones: holds(runners, 'hrZones'),
       treadmillMph: logs.some(
         (l) => l.where === 'treadmill' && l.repUnit === 'mi' && Array.isArray(l.repKph),
       ),
@@ -158,6 +188,11 @@ describe('the files of format 5 together', () => {
       extendError: true,
       runAttached: true,
       movedFrom: true,
+      skipReason: true,
+      injuryNotes: true,
+      maxHr: true,
+      lthr: true,
+      hrZones: true,
       treadmillMph: true,
     });
   });

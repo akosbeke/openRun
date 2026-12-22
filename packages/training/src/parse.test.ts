@@ -214,6 +214,17 @@ describe('parseOperation', () => {
     expect(() => parsed(withMarker(false))).toThrow(/args\.entry\.runAttached/);
   });
 
+  it('reads why a run was skipped', () => {
+    const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
+    const { sessionId, date } = op.args.entry;
+    const skipped = (skipReason: unknown) => ({
+      ...op,
+      args: { entry: { sessionId, date, status: 'skipped', skipReason } },
+    });
+    expect(parsed(skipped('ill'))).toEqual(skipped('ill'));
+    expect(() => parsed(skipped('bored'))).toThrow(/args\.entry\.skipReason/);
+  });
+
   it('refuses a log with an effort out of range, storing nothing', () => {
     const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
     const { doc } = parseFixtures.find((f) => f.op.op === 'logSession') as {

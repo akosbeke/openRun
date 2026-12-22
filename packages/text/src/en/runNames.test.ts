@@ -5,9 +5,45 @@ import { RUN_NAMES } from './runNames.js';
 
 const text = textFor('en');
 
+// Written out again on purpose: swapped names would pass every other test
+const NAMES: Record<RunNameId, string> = {
+  easy: 'Easy run',
+  'recovery-run': 'Recovery run',
+  'easy-strides': 'Easy run with strides',
+  'fartlek-light': 'Light fartlek',
+  'hill-sprints': 'Short hill sprints',
+  'fartlek-structured': 'Structured fartlek',
+  'hill-repeats': 'Hill repeats',
+  'reps-200': '200 m reps',
+  'reps-400': '400 m reps',
+  'intervals-800': '800 m intervals',
+  'intervals-1000': 'Kilometre intervals',
+  'intervals-1000m': '1000 m intervals',
+  'intervals-1200': '1200 m intervals',
+  'intervals-3min': 'Three-minute intervals',
+  pyramid: 'Pyramid',
+  'cruise-1k': 'Cruise kilometres',
+  'cruise-1mi': 'Cruise miles',
+  'cruise-2k': 'Cruise 2 km',
+  'cruise-1.5mi': 'Cruise 1.5 miles',
+  'tempo-continuous': 'Continuous tempo',
+  'tempo-split': 'Split tempo',
+  'threshold-speed': 'Threshold, then speed',
+  progression: 'Progression run',
+  'marathon-pace': 'Marathon-pace run',
+  'long-easy': 'Long run',
+  'long-progressive': 'Progressive long run',
+  'long-fast-finish': 'Long run, fast finish',
+  'long-mp-blocks': 'Long run with marathon-pace blocks',
+  'time-trial-5k': '5K time trial',
+  sharpener: 'Race-week sharpener',
+  'run-walk': 'Run/walk',
+  'easy-walk': 'Easy walk',
+};
+
 describe('session names', () => {
-  it('names every session', () => {
-    for (const name of Object.values(RUN_NAMES)) expect(name).not.toBe('');
+  it.each(Object.entries(NAMES))('names %s "%s"', (id, name) => {
+    expect(text.runName(id as RunNameId)).toBe(name);
   });
 
   it('knows the same sessions as the engine', () => {

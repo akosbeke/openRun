@@ -1,6 +1,7 @@
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { MAX_CUSTOM_DISTANCE_M, MIN_RACE_RUNS_PER_WEEK } from './tables.js';
+import type { PlanKind, PlanRequest } from './types.js';
 import { validateRequest } from './validate.js';
 
 // Loose on purpose: tests mutate valid requests into invalid ones.
@@ -39,6 +40,72 @@ function asKind(r: Json, kind: string, fields: Json = {}): void {
   Object.assign(r, { kind, ...fields });
 }
 
+// Every optional field is there too, so a field added to a request fails the typecheck here first
+type Full<T> = { readonly [K in keyof T]-?: Full<T[K]> };
+type FullRequests = { [K in PlanKind]: Full<Extract<PlanRequest, { kind: K }>> };
+
+function fullRequests(): FullRequests {
+  const common = {
+    startDate: '2026-11-16',
+    runner: {
+      level: 3,
+      runsPerWeek: 4,
+      availableDays: ['mon', 'tue', 'thu', 'sat'],
+      longRunDay: 'sat',
+      injuryHistory: true,
+      injuryNotes: 'Left calf, spring',
+      age: 38,
+      maxHr: 190,
+      lthr: 170,
+      hrZones: [
+        { min: 95, max: 114 },
+        { min: 114, max: 133 },
+        { min: 133, max: 152 },
+        { min: 152, max: 171 },
+        { min: 171, max: 190 },
+      ],
+      canRunContinuouslyMinutes: 45,
+    },
+    fitness: {
+      results: [{ distanceM: 5000, timeS: 1500, date: '2026-10-04', source: 'training' }],
+      weeklyVolumeKm: 30,
+      longestRunKm: 12,
+      conversionPace: 360,
+    },
+    style: { volume: 'steady', difficulty: 'balanced' },
+    strength: {
+      enabled: true,
+      sessionsPerWeek: 2,
+      availableDays: ['mon', 'thu'],
+      legDay: 'withHardRuns',
+      focus: 'running',
+      minutes: 45,
+      equipment: 'gym',
+    },
+    unit: 'mi',
+  } as const;
+  return {
+    race: {
+      ...common,
+      kind: 'race',
+      race: {
+        date: '2027-02-14',
+        distance: { customM: 12000 },
+        elevation: 'rolling',
+        name: 'Lake run',
+        goalTimeS: 3900,
+      },
+    },
+    runWalk: { ...common, kind: 'runWalk' },
+    base: { ...common, kind: 'base', base: { ceilingKm: 40, weeks: 8 } },
+    recovery: {
+      ...common,
+      kind: 'recovery',
+      recoveringFrom: { distance: 'half', date: '2026-11-15' },
+    },
+  };
+}
+
 const toBase = (r: Json, base: Json): void => asKind(r, 'base', { base });
 
 function mutated(fn: (r: Json) => void): unknown {
@@ -51,6 +118,10 @@ describe('validateRequest', () => {
   it('accepts the benchmark request unchanged', () => {
     const req = benchmarkRequest();
     expect(validateRequest(req)).toEqual(req);
+  });
+
+  it.each(Object.entries(fullRequests()))('keeps every field of a %s request', (_, request) => {
+    expect(validateRequest(request)).toEqual(request);
   });
 
   it('rejects non-objects with an empty field', () => {
