@@ -119,7 +119,7 @@ describe('migrations', () => {
     expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
   });
 
-  it('stamps a 3b database without a version and migrates it, keeping its rows', () => {
+  it('stamps a database of the first server, which has no version, and migrates it, keeping its rows', () => {
     db.close();
     const file = join(dir, 'old.db');
     const old = new DatabaseSync(file);
@@ -189,7 +189,7 @@ describe('training of a test version', () => {
     (account_id, version, op_id, operation, received_at, request_hash, answer)
     VALUES (1, 1, 'o', '{}', '${NOW}', 'h', '{}')`;
 
-  // A database as the test version with this many migrations left it; 0: version 3b
+  // A database as the test version with this many migrations left it; 0: the first server, which stamped none
   function oldDatabase(file: string, migrations: number, training: string): DatabaseSync {
     const old = new DatabaseSync(file);
     old.exec('PRAGMA journal_mode = WAL');

@@ -12,7 +12,6 @@ import {
 import { activityNoun, tuneUpName } from './names.js';
 import { runName } from './runNames.js';
 
-// The reader's unit and today
 export type ChangeContext = { readonly unit: DistanceUnit; readonly today: IsoDate };
 
 const UNIT_WORDS: Record<DistanceUnit, string> = { km: 'kilometres', mi: 'miles' };

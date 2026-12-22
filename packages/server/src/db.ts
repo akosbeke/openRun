@@ -192,7 +192,8 @@ export class Database {
     );
     const current = userVersion(this.#db);
     if (current > migrations.length) throw new DatabaseTooNewError(current, migrations.length);
-    // A 3b database has tables but version 0; its schema is entry 0, written with IF NOT EXISTS
+    // The first server left version 0 on a database with tables. They are those of the first
+    // migration, which creates only what is missing
     for (let version = current + 1; version <= migrations.length; version++) {
       this.transaction(() => {
         this.#db.exec(migrations[version - 1] as string);

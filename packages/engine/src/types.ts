@@ -288,7 +288,7 @@ export interface RaceSession {
   readonly distanceM: number;
   readonly targetTimeS: number;
   readonly goalTimeS?: number;
-  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // absent in plans stored before forecasts
+  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // set on every generated race
   readonly effort: 5;
   readonly why: readonly Reason[];
 }
@@ -549,7 +549,7 @@ export interface RunPlanned {
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
   readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
-  readonly shape?: readonly ShapeBar[]; // absent on runs saved before shapes were kept
+  readonly shape?: readonly ShapeBar[]; // set by every run import
 }
 export interface RepResult {
   readonly band: PacedRep['band'];

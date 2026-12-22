@@ -13,7 +13,7 @@ import { reasonText } from './en/reasons.js';
 import { runName } from './en/runNames.js';
 import { watchStep } from './en/watch.js';
 
-// The region will decide number formats; English wording does not depend on it
+// region is for the formats of numbers and dates; nothing uses it yet
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function english(region?: string) {
   return {

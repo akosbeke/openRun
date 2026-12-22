@@ -162,7 +162,7 @@ function checked(plan: Plan): Checked {
   return { ok: true };
 }
 
-// message is shown to the runner; where is logged. Plans from outside are walked by the checks;
+// message is kept with the unreadable plan and never shown; where is logged. Plans from outside are walked by the checks;
 // one of the wrong shape counts as invalid. dropped: the unreadable log entries lost
 export function readChecked(
   plan: Plan,

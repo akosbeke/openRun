@@ -59,8 +59,8 @@ function hasStepLabels({ warmup, blocks, cooldown }: Partial<WatchWorkout>): boo
   });
 }
 
-// An entry without a planned id cannot be matched to its session, and a name or step code the
-// server does not know would have the whole import refused
+// An entry without a planned id cannot be matched to its session, and one with an unknown name or
+// step code would have the whole import refused, on this phone and on the server
 function isUsable(e: unknown): boolean {
   const entry = e as Partial<Record<keyof SentEntry, unknown>> | null;
   const workout = entry?.workout as Partial<WatchWorkout> | null | undefined;

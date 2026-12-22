@@ -11,15 +11,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/engine && npm run build -w @openrun/training && tsc -p tsconfig.build.json",
+    "build": "npm run build -w @openrun/engine && tsc -p tsconfig.build.json",
     "preview": "npm run build && node dist/cli/preview.js"
   },
   "dependencies": {
-    "@openrun/engine": "*",
-    "@openrun/training": "*"
+    "@openrun/engine": "*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@openrun/training": "*",
     "@types/node": "^26.6.12",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",

@@ -6,6 +6,9 @@ between their devices. The app works without it.
 Not ready for real use before v1. The database upgrades itself when the server starts after an update.
 Back up `./data` first (see Back up): an upgrade can't be undone.
 
+Server 0.2.0 and app 0.2.0 need each other: update both. An older app can't sync with this server, and a
+newer app asks for a server update.
+
 Training saved by a server older than 0.2.0 can't be upgraded. The server then changes nothing and
 stops, and Compose starts it again and again. `docker compose logs server` repeats this line:
 

@@ -92,8 +92,8 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
-// An older server words its training in the format of the test versions: it refuses this app's, or
-// stores it where the updated server cannot read it
+// An older server knows only the format of the test versions: it refuses this app's training, or
+// keeps it in a database that a newer server refuses to open
 const MIN_SERVER_VERSION = '0.2.0';
 
 // Only the error's name: its message may carry the address, the key or a body
