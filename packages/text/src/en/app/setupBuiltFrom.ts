@@ -1,4 +1,3 @@
-import { STANDARD_DISTANCES, distanceMetres, metresPer } from '@openrun/engine';
 import type {
   Distance,
   DistanceUnit,
@@ -11,6 +10,7 @@ import type {
   Style,
   Weekday,
 } from '@openrun/engine';
+import { factLine, resultDistance, typedDistance as typedDistanceIn } from '../../answers.js';
 import type { Format } from '../../format.js';
 import type { List } from '../../list.js';
 import type { Plural } from '../../plural.js';
@@ -54,25 +54,15 @@ const DIFFICULTY: Record<Style['difficulty'], string> = {
   challenging: 'challenging sessions',
 };
 
-// "Level 4, age 35, no injuries in the last year."
-function factLine(facts: readonly string[]): string {
-  const line = facts.join(', ');
-  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
-}
-
 // What a plan is built from: a line of facts for the answers of each step
 export function builtFromText(f: Format, plural: Plural, list: List) {
   const day = (date: IsoDate) => f.date(date, 'weekdayShort');
   const days = (on: readonly Weekday[]) => list(on.map((d) => f.weekday(d, 'short')));
   const distance = (d: Distance, unit: DistanceUnit) =>
     typeof d === 'string' ? DISTANCES_IN_SENTENCE[d] : f.distance(d.customM, unit);
-  // As the runner typed it, to two decimals
-  const typedDistance = (km: number, unit: DistanceUnit) =>
-    f.measure(f.trimmed((km * 1000) / metresPer(unit), 2), unit);
-  const result = ({ distanceM, timeS, date }: RaceResult, unit: DistanceUnit) => {
-    const race = STANDARD_DISTANCES.find((d) => distanceMetres(d) === distanceM);
-    return `${distance(race ?? { customM: distanceM }, unit)} in ${f.raceTime(timeS)} on ${f.date(date, 'short')}`;
-  };
+  const typedDistance = typedDistanceIn(f);
+  const result = ({ distanceM, timeS, date }: RaceResult, unit: DistanceUnit) =>
+    `${distance(resultDistance(distanceM), unit)} in ${f.raceTime(timeS)} on ${f.date(date, 'short')}`;
 
   return {
     race: ({ name, distance: d, date, elevation }: Race, unit: DistanceUnit): string => {

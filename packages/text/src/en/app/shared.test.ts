@@ -80,6 +80,10 @@ describe('race distances', () => {
   });
 });
 
+it('names a day in a title', () => {
+  expect(shared.weekdayTitle('2026-12-21')).toBe('Monday');
+});
+
 describe('raceCountdown', () => {
   it.each([
     [84, 'Race in', '12 weeks'],
