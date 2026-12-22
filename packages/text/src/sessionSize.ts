@@ -27,10 +27,11 @@ export const sessionSize =
 export const namedByDistance = (s: Session): boolean => s.kind === 'race' && s.name === undefined;
 
 // Whether a title of the name, and of the size unless the race is named by it, says how long the race
-// is. In miles a standard race is only named: "10K". nameHasLength: whether the language's name does
+// is. In miles a standard race is only named: "10K". nameHasLength: whether the language's name for
+// it does, in this unit
 export const titleHasLength =
-  (f: Format, nameHasLength: (race: RaceSession | TuneUpSession) => boolean) =>
+  (f: Format, nameHasLength: (race: RaceSession | TuneUpSession, unit: DistanceUnit) => boolean) =>
   (race: RaceSession | TuneUpSession, unit: DistanceUnit): boolean =>
     namedByDistance(race)
-      ? nameHasLength(race)
+      ? nameHasLength(race, unit)
       : f.raceDistance(race.distanceM, unit) === f.distance(race.distanceM, unit);

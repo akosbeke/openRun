@@ -1,5 +1,5 @@
-import { InvalidRequestError } from '@openrun/engine';
 import type { RunNameId } from '@openrun/engine';
+import { runNameFor } from '../wordFor.js';
 
 export const RUN_NAMES: Record<RunNameId, string> = {
   easy: 'Easy run',
@@ -36,13 +36,7 @@ export const RUN_NAMES: Record<RunNameId, string> = {
   'easy-walk': 'Easy walk',
 };
 
-export function runName(id: RunNameId): string {
-  // A plan read back from storage may name a session this version does not know
-  if (!Object.hasOwn(RUN_NAMES, id)) {
-    throw new InvalidRequestError('templateId', `Unknown template "${id}"`);
-  }
-  return RUN_NAMES[id];
-}
+export const runName = (id: RunNameId): string => runNameFor(RUN_NAMES, id);
 
 export const lowerFirst = (name: string): string =>
   `${name.charAt(0).toLowerCase()}${name.slice(1)}`;

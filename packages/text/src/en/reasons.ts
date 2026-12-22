@@ -20,6 +20,7 @@ import type { Plural } from '../plural.js';
 import { reasonMeasures } from '../reasonMeasures.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
+import { strengthWordFor } from '../wordFor.js';
 import { INTENSITIES_IN_SENTENCE } from './app/fragments.js';
 import { activityNoun } from './names.js';
 import { runName } from './runNames.js';
@@ -77,24 +78,12 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-// The words for a code, which in a stored plan may be one this version does not know
-function wordsFor<Code extends string>(
-  words: Record<Code, string>,
-  code: Code,
-  what: string,
-): string {
-  if (!Object.hasOwn(words, code)) {
-    throw new InvalidRequestError('reason.params', `names an unknown strength ${what}`);
-  }
-  return words[code];
-}
-
 const strengthInSentence = (type: StrengthKind['type']): string =>
-  wordsFor(STRENGTH_IN_SENTENCE, type, 'type');
+  strengthWordFor(STRENGTH_IN_SENTENCE, type, 'type');
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 const strengthLabel = ({ type, intensity }: StrengthKind): string =>
-  `${wordsFor(INTENSITIES_IN_SENTENCE, intensity, 'intensity')} ${strengthInSentence(type)}`;
+  `${strengthWordFor(INTENSITIES_IN_SENTENCE, intensity, 'intensity')} ${strengthInSentence(type)}`;
 
 export function reasonTexts(f: Format, plural: Plural, list: List) {
   const dayName = (date: IsoDate) => f.date(date, 'dayName');
