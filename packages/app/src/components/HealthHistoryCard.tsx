@@ -1,9 +1,9 @@
 import type { FC } from 'react';
+import { localToday } from '../lib/dates';
+import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 import { Panel } from './ui/Panel';
-
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 
 export const HealthHistoryCard: FC<
   | { kind: 'ask'; onAsk: () => void }
@@ -11,6 +11,7 @@ export const HealthHistoryCard: FC<
   | { kind: 'noneFound' }
   | { kind: 'failed' }
 > = (props) => {
+  const { format } = useText();
   switch (props.kind) {
     case 'ask':
       return (
@@ -45,7 +46,7 @@ export const HealthHistoryCard: FC<
             <div className="reading-fill" style={{ width: `${share}%` }} />
           </div>
           <p className="activity-note">
-            {at !== undefined && `Now at ${MONTH.format(new Date(at))}. `}
+            {at !== undefined && `Now at ${format.date(localToday(new Date(at)), 'monthYear')}. `}
             Runs fill in as they&apos;re read; you can keep using openRun.
           </p>
         </Panel>

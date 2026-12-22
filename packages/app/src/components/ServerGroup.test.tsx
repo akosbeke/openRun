@@ -6,10 +6,11 @@ import { readStorage } from '../lib/storage';
 import type { SyncState } from '../lib/sync/types';
 import { ServerGroup } from './ServerGroup';
 import type { ServerSync } from './ServerGroup';
+import { planNamed } from '../test/plans';
 
 const connection = { address: 'https://run.example.com', account: 'Ana', generation: 'gen-1' };
-const phone = { plan: '10K plan', runs: 12, training: true };
-const server = { plan: 'Half marathon', runs: 3, training: true };
+const phone = { plan: planNamed('10K plan'), runs: 12, training: true };
+const server = { plan: planNamed('Half marathon'), runs: 3, training: true };
 const connectedState = { connection } as SyncState;
 
 function show(status: SyncStatus | undefined, waiting = 0) {

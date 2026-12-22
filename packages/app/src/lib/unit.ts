@@ -1,10 +1,9 @@
 import { createContext, useContext } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { AppSettings } from '@openrun/capacitor-watch';
 import { InvalidRequestError, changeUnit, metresPer, problemOf, unitOn } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import { changeMondays } from './dates';
 import type { PlanStorage } from './planStore';
+import { deviceRegion } from './region';
 
 export const UNIT_KEY = 'openrun.unit';
 
@@ -24,19 +23,8 @@ export function unitForRegion(region: string | undefined): DistanceUnit {
   return region !== undefined && MILE_REGIONS.includes(region) ? 'mi' : 'km';
 }
 
-// The unit the app starts in until one is chosen: the phone's region setting, or the region of the
-// browser's language
-export async function deviceUnit(): Promise<DistanceUnit> {
-  try {
-    const { region } = Capacitor.isNativePlatform()
-      ? await AppSettings.region()
-      : new Intl.Locale(navigator.language);
-    return unitForRegion(region);
-  } catch (e) {
-    console.error('Could not read the region of this device', e);
-    return 'km';
-  }
-}
+// The unit the app starts in until one is chosen
+export const deviceUnit = async (): Promise<DistanceUnit> => unitForRegion(await deviceRegion());
 
 // Whether the plan is still in the other unit and has weeks left to re-plan in this one. Tries the
 // change, as a plan with only its race left has nothing to re-plan. Any other refusal counts as

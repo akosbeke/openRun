@@ -1,0 +1,23 @@
+import { Capacitor } from '@capacitor/core';
+import { AppSettings } from '@openrun/capacitor-watch';
+
+// The phone's region setting, or the region of the browser's language; undefined when there is none
+export async function deviceRegion(): Promise<string | undefined> {
+  try {
+    const { region } = Capacitor.isNativePlatform()
+      ? await AppSettings.region()
+      : new Intl.Locale(navigator.language);
+    return region;
+  } catch (e) {
+    console.error('Could not read the region of this device', e);
+    return undefined;
+  }
+}
+
+// Starts the read and returns what gives the region if it has arrived by then, so nothing waits for
+// a phone that does not answer
+export function readRegion(): () => string | undefined {
+  let arrived: string | undefined;
+  void deviceRegion().then((region) => (arrived = region));
+  return () => arrived;
+}

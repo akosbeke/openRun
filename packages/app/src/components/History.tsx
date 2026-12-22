@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate } from '@openrun/engine';
 import { localToday } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import { focusOn, focusTitle } from '../lib/pageFocus';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -48,7 +47,7 @@ export const History: FC<{
   today: IsoDate;
   onUndo: (id: string) => void;
 }> = ({ history, today, onUndo }) => {
-  const { change } = useText();
+  const { change, format } = useText();
   const unit = useUnit();
   const [asking, setAsking] = useState<string>();
   const undoButton = useRef<HTMLElement>(null);
@@ -65,7 +64,7 @@ export const History: FC<{
           <li key={entry.id}>
             <Row
               title={change(entry.note, { unit, today })}
-              sub={formatDate(localToday(new Date(entry.appliedAt)), 'short')}
+              sub={format.date(localToday(new Date(entry.appliedAt)), 'short')}
               end={
                 <Button
                   kind="quiet"

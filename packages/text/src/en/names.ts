@@ -78,6 +78,13 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
 
+// A name can hold a measure: "200 m reps", or a race the runner named. Keeps each number on one line
+// with its unit, and sets with their reps
+const unbroken = (name: string): string =>
+  name
+    .replace(/(\d) (?=(?:\/?(?:km|mi)|m|min|s|h|bpm|mph)\b|×)/g, '$1\u00a0')
+    .replace(/× (?=\d)/g, '×\u00a0');
+
 // The names that can hold a distance
 export function distanceNames(f: Format) {
   const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
@@ -101,5 +108,7 @@ export function distanceNames(f: Format) {
     }
   };
 
-  return { raceName, tuneUpName, sessionName };
+  const unbrokenSessionName: typeof sessionName = (s, unit) => unbroken(sessionName(s, unit));
+
+  return { raceName, tuneUpName, sessionName, unbrokenSessionName };
 }

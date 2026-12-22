@@ -8,7 +8,6 @@ import type {
   Session,
 } from '@openrun/engine';
 import { addDays, planRange, sessionsOn } from './dates';
-import { formatDate } from './format';
 import type { Text } from '@openrun/text';
 import { dayEffort, sessionRowText } from './session';
 
@@ -34,6 +33,17 @@ export const STATE_WORDS: Record<SessionState, string | undefined> = {
   past: undefined,
   today: 'planned',
   upcoming: 'planned',
+};
+
+// A word as a line of its own
+export const STATE_TITLES: Record<SessionState, string | undefined> = {
+  done: 'Done',
+  skipped: 'Skipped',
+  waiting: 'Recorded',
+  missed: 'Missed',
+  past: undefined,
+  today: 'Planned',
+  upcoming: 'Planned',
 };
 
 const MIN_SCALE_S = 3600;
@@ -99,11 +109,11 @@ export function barHeight(seconds: number, longest: number): number {
   return Math.max(MIN_BAR, Math.round((seconds / Math.max(longest, MIN_SCALE_S)) * MAX_BAR));
 }
 
-export function dayTitle(date: IsoDate, today: IsoDate): string {
+export function dayTitle(date: IsoDate, today: IsoDate, text: Text): string {
   if (date === today) return 'Today';
   if (date === addDays(today, -1)) return 'Yesterday';
   if (date === addDays(today, 1)) return 'Tomorrow';
-  return formatDate(date, 'dayName');
+  return text.format.date(date, 'dayName');
 }
 
 export function dayLabel(
@@ -121,7 +131,7 @@ export function dayLabel(
           const word = STATE_WORDS[sessionState(s, ctx)];
           return [`${name} ${size}`, word].filter(Boolean).join(', ');
         });
-  return [formatDate(date, 'full'), ...parts].join(', ');
+  return [text.format.date(date, 'full'), ...parts].join(', ');
 }
 
 export function restLine(date: IsoDate, ctx: DayContext): string {

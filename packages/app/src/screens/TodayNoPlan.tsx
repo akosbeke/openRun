@@ -7,8 +7,8 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 
 // What Today shows without a plan. date is the day in the address; the runs shown are always
 // those of today
@@ -22,6 +22,7 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly?: boolean;
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
+  const { format } = useText();
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -34,7 +35,7 @@ export const TodayNoPlan: FC<{
     <div className="today">
       <ScreenHeader
         title="Today"
-        sub={formatDate(today, 'full')}
+        sub={format.date(today, 'full')}
         action={
           <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
         }

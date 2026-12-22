@@ -1,7 +1,6 @@
 import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
 import type { DistanceUnit, FitnessEntry, IsoDate } from '@openrun/engine';
 import type { ChangeContext, Text } from '@openrun/text';
-import { formatDate, formatRaceTime } from './format';
 import { distanceName } from './raceStats';
 
 export interface TrendPoint {
@@ -68,13 +67,13 @@ export function trendPath(points: readonly TrendPoint[], width: number): string 
   return `M${first.x} ${first.y}${steps}H${width}`;
 }
 
-export function tenKChange(log: readonly FitnessEntry[]): string | undefined {
+export function tenKChange(log: readonly FitnessEntry[], text: Text): string | undefined {
   const first = log[0];
   const last = log[log.length - 1];
   if (!first || !last) return undefined;
   const delta = Math.round(tenKTime(first)) - Math.round(tenKTime(last));
   if (delta === 0) return undefined;
-  return `10K ${formatRaceTime(Math.abs(delta))} ${delta > 0 ? 'faster' : 'slower'} since ${formatDate(first.date, 'short')}`;
+  return `10K ${text.format.raceTime(Math.abs(delta))} ${delta > 0 ? 'faster' : 'slower'} since ${text.format.date(first.date, 'short')}`;
 }
 
 export function causeTitle(entry: FitnessEntry, text: Text, context: ChangeContext): string {
@@ -94,16 +93,19 @@ const SOURCE_PREFIX = {
   training: 'From your training: ',
 } as const;
 
-export function basisLine(entry: FitnessEntry, unit: DistanceUnit): string {
+export function basisLine(entry: FitnessEntry, unit: DistanceUnit, text: Text): string {
   const { basis } = entry;
   if (!basis) return 'Estimated from your level';
-  const result = `${distanceName(basis.distanceM, unit)} in ${formatRaceTime(basis.timeS)}`;
+  const result = `${distanceName(basis.distanceM, unit, text)} in ${text.format.raceTime(basis.timeS)}`;
   return basis.source ? `${SOURCE_PREFIX[basis.source]}${result}` : `${result}, entered by you`;
 }
 
-export function trendLabel(log: readonly FitnessEntry[]): string {
-  const steps = log.map((e) => `${formatRaceTime(tenKTime(e))} on ${formatDate(e.date, 'short')}`);
+export function trendLabel(log: readonly FitnessEntry[], text: Text): string {
+  const steps = log.map(
+    (e) => `${text.format.raceTime(tenKTime(e))} on ${text.format.date(e.date, 'short')}`,
+  );
   return `Estimated 10K: ${steps.join(', ')}`;
 }
 
-export const tenKEstimate = (entry: FitnessEntry): string => formatRaceTime(tenKTime(entry));
+export const tenKEstimate = (entry: FitnessEntry, text: Text): string =>
+  text.format.raceTime(tenKTime(entry));

@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { STRENGTH_MINUTES } from '@openrun/engine';
 import type { StrengthPrefs, Weekday } from '@openrun/engine';
 import { Hint } from '../../../components/ui/Hint';
+import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DayPicker, toggleDay } from '../DayPicker';
 import { Stepper } from '../Stepper';
@@ -12,6 +13,7 @@ const START_FOCUS = 'running';
 const START_MINUTES = 30;
 
 export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
+  const { format } = useText();
   const strength = draft.strength;
   const checklist = strength?.mode === 'checklist';
   const days = strength?.availableDays ?? [];
@@ -97,7 +99,7 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               <ChoiceRow
                 key={m}
                 variant="chip"
-                label={`${m} min`}
+                label={format.minutes(m)}
                 selected={strength?.minutes === m}
                 onSelect={() => set({ minutes: m })}
               />

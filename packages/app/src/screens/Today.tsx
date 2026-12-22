@@ -30,10 +30,10 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { sessionsOn } from '../lib/dates';
 import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { formatDate } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
@@ -149,6 +149,7 @@ export const Today: FC<{
     activities,
   };
   const { start, end } = shownRange(ctx);
+  const text = useText();
   const week = useRef<WeekHandle>(null);
   const [adding, setAdding] = useState(false);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -157,8 +158,8 @@ export const Today: FC<{
   return (
     <div className="today">
       <ScreenHeader
-        title={dayTitle(date, today)}
-        sub={formatDate(date, 'full')}
+        title={dayTitle(date, today, text)}
+        sub={text.format.date(date, 'full')}
         aside={
           date !== today && (
             // The button leaves with the press, so the focus goes to the day
@@ -210,7 +211,7 @@ export const Today: FC<{
       {raceResult && <RaceResultCard {...raceResult} />}
       {isOutside(date, ctx) ? (
         <Notice
-          text={`Outside this plan (${formatDate(start, 'long')} – ${formatDate(end, 'long')}).`}
+          text={`Outside this plan (${text.format.date(start, 'long')} – ${text.format.date(end, 'long')}).`}
         >
           <Button onClick={() => goTo(start)}>Go to plan start</Button>
         </Notice>

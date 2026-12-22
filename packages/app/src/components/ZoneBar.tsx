@@ -1,4 +1,4 @@
-import { formatRaceTime } from '../lib/format';
+import { useText } from '../lib/text';
 
 type Seconds = readonly [number, number, number, number, number];
 
@@ -16,6 +16,7 @@ function wholePercents(seconds: Seconds, total: number): number[] {
 }
 
 export function ZoneBar({ seconds }: { seconds: Seconds }) {
+  const { format } = useText();
   const total = seconds.reduce((a, b) => a + b, 0);
   if (total <= 0) return null;
   const percent = wholePercents(seconds, total);
@@ -35,7 +36,7 @@ export function ZoneBar({ seconds }: { seconds: Seconds }) {
               <span aria-hidden="true">Z{i + 1}</span>
               <span className="visually-hidden">Zone {i + 1}</span>
             </span>
-            <span>{formatRaceTime(s)}</span>
+            <span>{format.raceTime(s)}</span>
             <span className="zone-percent">{percent[i]}%</span>
           </li>
         ))}

@@ -16,7 +16,23 @@ export interface Numbers {
 
 export type PaceRange = { readonly fast: number; readonly slow: number };
 
-export type DateStyle = 'day' | 'short' | 'long' | 'full' | 'weekday' | 'dayName' | 'dayMonth';
+export type DateStyle =
+  | 'day' // "21"
+  | 'short' // "21 Dec"
+  | 'shortYear' // "21 Dec 2026"
+  | 'long' // "Mon 21 Dec 2026"
+  | 'full' // "Monday 21 December"
+  | 'dayMonth' // "21 December"
+  | 'dayMonthYear' // "21 December 2026"
+  | 'monthYear' // "December 2026"
+  | 'weekday' // "Mon"
+  | 'weekdayDay' // "Mon 21"
+  | 'weekdayShort' // "Mon 21 Dec"
+  | 'dayName' // "Monday"
+  | 'dayNameShort'; // "Monday 21 Dec"
+
+// narrow: a letter, for a chart or a row of buttons
+export type NameLength = 'narrow' | 'short' | 'long';
 
 // Paces are in s/km, distances in metres and times in seconds, whatever unit they are shown in
 export interface Measures<T> {
@@ -25,18 +41,29 @@ export interface Measures<T> {
   readonly paceCeiling: (sPerKm: number, unit: DistanceUnit) => T;
   readonly paceRange: (pace: PaceRange, unit: DistanceUnit) => T;
   readonly speed: (sPerKm: number, unit: DistanceUnit) => T;
+  readonly speedCeiling: (sPerKm: number, unit: DistanceUnit) => T;
   readonly speedRange: (pace: PaceRange, unit: DistanceUnit) => T;
   readonly distance: (metres: number, unit: DistanceUnit) => T;
   readonly runDistance: (metres: number, unit: DistanceUnit) => T;
   readonly raceDistance: (metres: number, unit: DistanceUnit) => T;
+  // What several runs add up to: with a decimal under a hundred, then whole and in groups
+  readonly volume: (metres: number, unit: DistanceUnit) => T;
   readonly climb: (metres: number, unit: DistanceUnit) => T;
   readonly stepGoal: (goal: StepGoal, unit: DistanceUnit) => T;
   readonly duration: (seconds: number) => T;
+  // Minutes that never turn into hours
+  readonly minutes: (minutes: number) => T;
+  // What several runs add up to: "146:20 h"
+  readonly totalTime: (seconds: number) => T;
   readonly activityTime: (seconds: number) => T;
   readonly hoursMinutes: (seconds: number) => T;
   readonly about: (seconds: number) => T;
   readonly raceTime: (seconds: number) => T;
   readonly raceRange: (fastS: number, slowS: number) => T;
+  readonly heartRate: (bpm: number) => T;
+  readonly heartRateRange: (min: number, max: number) => T;
+  // "3 × 40 s"
+  readonly sets: (sets: number, of: { readonly reps: number } | { readonly seconds: number }) => T;
   // A value already in the unit it is shown in
   readonly temperature: (degrees: number, unit: 'C' | 'F') => T;
   readonly elevation: (height: number, unit: 'm' | 'ft') => T;
@@ -56,12 +83,15 @@ export interface Format extends Numbers, Measures<string>, MeasureParts {
   readonly speedNumber: (kph: number, unit: DistanceUnit) => string;
   readonly speedUnit: (unit: DistanceUnit) => string;
   readonly distanceNumber: (metres: number, unit: DistanceUnit) => string;
+  readonly volumeNumber: (metres: number, unit: DistanceUnit) => string;
   readonly vdot: (vdot: number) => string;
+  // Of a clock with 24 hours: "09:05"
+  readonly timeOfDay: (hours: number, minutes: number) => string;
   readonly date: (iso: IsoDate, style: DateStyle) => string;
   readonly dateRange: (start: IsoDate, end: IsoDate) => string;
-  readonly weekday: (day: Weekday, style: 'short' | 'long') => string;
+  readonly weekday: (day: Weekday, style: NameLength) => string;
   // index: 0 is January
-  readonly month: (index: number, style: 'short' | 'long') => string;
+  readonly month: (index: number, style: NameLength) => string;
 }
 
 // A two-letter country or a three-digit UN area; anything else is no region
@@ -129,11 +159,13 @@ export function hoursAndMinutes(seconds: number): { hours: number; minutes: numb
   return { hours: Math.floor(total / 60), minutes: total % 60 };
 }
 
-function joined(parts: Measure, afterNumber: string): string {
+// kept: the space between a number and its unit, and between sets and their reps
+function joined(parts: Measure, kept: string): string {
   return parts
     .map(({ text, num }, i) => {
-      if (i === 0) return text;
-      return `${parts[i - 1]?.num && !num ? afterNumber : ' '}${text}`;
+      const before = parts[i - 1];
+      if (!before) return text;
+      return `${(before.num && !num) || before.text === '×' ? kept : ' '}${text}`;
     })
     .join('');
 }
@@ -143,12 +175,9 @@ export function allForms(
   measures: Measures<Measure>,
 ): Measures<string> & MeasureParts & Pick<Format, 'unbroken'> {
   const entries = Object.entries(measures) as [string, (...args: unknown[]) => Measure][];
-  const texts = (afterNumber: string) =>
+  const texts = (kept: string) =>
     Object.fromEntries(
-      entries.map(([name, parts]) => [
-        name,
-        (...args: unknown[]) => joined(parts(...args), afterNumber),
-      ]),
+      entries.map(([name, parts]) => [name, (...args: unknown[]) => joined(parts(...args), kept)]),
     ) as unknown as Measures<string>;
   return {
     ...texts(' '),

@@ -9,6 +9,7 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { FIXTURES, describeRequest, generateFromJson } from '../lib/planSource';
 import type { FixtureId, Generated, Loaded } from '../lib/planSource';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 const NAMES: Record<FixtureId, string> = {
@@ -47,6 +48,7 @@ export const Picker: FC<{
   onSelect: (loaded: Loaded) => void;
 }> = ({ back, current, onSelect }) => {
   const unit = useUnit();
+  const words = useText();
   const [text, setText] = useState(() => JSON.stringify(current ?? {}, null, 2));
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export const Picker: FC<{
               <li key={f.id}>
                 <Row
                   title={NAMES[f.id]}
-                  sub={describeRequest(f.request, unit)}
+                  sub={describeRequest(f.request, unit, words)}
                   value={isCurrent ? 'Current' : undefined}
                   current={isCurrent}
                   onClick={() => submit(JSON.stringify(f.request))}

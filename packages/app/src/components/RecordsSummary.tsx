@@ -1,8 +1,8 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { formatRaceTime, unbroken } from '../lib/format';
-import { longestText, recordDate, recordName } from '../lib/progressText';
+import { recordDate, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Panel } from './ui/Panel';
 
@@ -18,18 +18,19 @@ interface Props {
 
 export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => {
   const unit = useUnit();
+  const text = useText();
   const rows = [
     ...SHOWN_DISTANCES_M.map((distanceM) => {
       const best = records.distances.find((d) => d.distanceM === distanceM)?.best;
       return {
         name: recordName(distanceM),
-        value: best ? formatRaceTime(best.timeS) : NONE,
+        value: best ? text.format.raceTime(best.timeS) : NONE,
         run: best?.run,
       };
     }),
     {
       name: 'Longest run',
-      value: records.longest ? longestText(records.longest.distanceM, unit) : NONE,
+      value: records.longest ? text.format.unbroken.volume(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },
   ];
@@ -43,8 +44,8 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
             {rows.map((r) => (
               <tr key={r.name}>
                 <th scope="row">{r.name}</th>
-                <td className={r.run ? undefined : 'table-faint'}>{unbroken(r.value)}</td>
-                <td className="table-faint">{r.run ? recordDate(r.run.date, today) : ''}</td>
+                <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
+                <td className="table-faint">{r.run ? recordDate(r.run.date, today, text) : ''}</td>
               </tr>
             ))}
           </tbody>

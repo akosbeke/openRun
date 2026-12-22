@@ -2,10 +2,10 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { PlanChangeBody } from '@openrun/training';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -20,8 +20,9 @@ export const HeatSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
+  const { format } = useText();
   const fahrenheit = useUnit() === 'mi';
-  const symbol = fahrenheit ? '°F' : '°C';
+  const symbol = fahrenheit ? 'F' : 'C';
   const low = fahrenheit ? floorF(HEAT_MIN_C) : HEAT_MIN_C;
   const noPaces = fahrenheit ? floorF(HEAT_PACE_CUTOFF_C) : HEAT_PACE_CUTOFF_C;
   const shown = (c: number) => (fahrenheit ? toF(c) : c);
@@ -31,7 +32,7 @@ export const HeatSheet: FC<{
   const [error, setError] = useState<string>();
   const hintId = useId();
 
-  const day = session.date === today ? 'today' : `on ${formatDate(session.date, 'short')}`;
+  const day = session.date === today ? 'today' : `on ${format.date(session.date, 'short')}`;
   const value = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
 
   const run = (body: PlanChangeBody, typed?: number) => {
@@ -83,7 +84,7 @@ export const HeatSheet: FC<{
       <div className="setup-fields">
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">Temperature in {symbol}</span>
+            <span className="setup-label">Temperature in °{symbol}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -97,7 +98,8 @@ export const HeatSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            From {low} {symbol}. From {noPaces} {symbol} the run goes by effort and heart rate.
+            From {format.temperature(low, symbol)}. From {format.temperature(noPaces, symbol)} the
+            run goes by effort and heart rate.
           </span>
         </div>
       </div>

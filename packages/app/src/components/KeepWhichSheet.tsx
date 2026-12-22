@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
+import type { Text } from '@openrun/text';
 import { ago } from '../lib/dates';
-import { formatDate } from '../lib/format';
+import { planName } from '../lib/session';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Summary, SyncState } from '../lib/sync/types';
+import { useText } from '../lib/text';
 import { FAILED } from './ConnectSheet';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -11,8 +13,13 @@ import { Row } from './ui/Row';
 
 type Side = 'phone' | 'server';
 
-function line(s: Summary, now: Date): string {
-  const plan = [s.plan, s.race && formatDate(s.race, 'long')].filter(Boolean).join(', ');
+function line(s: Summary, now: Date, text: Text): string {
+  const plan = [
+    s.plan && planName(s.plan.request, s.plan.unit, text),
+    s.race && text.format.date(s.race, 'long'),
+  ]
+    .filter(Boolean)
+    .join(', ');
   return [
     plan,
     `${s.runs} ${s.runs === 1 ? 'run' : 'runs'}`,
@@ -37,6 +44,7 @@ export const KeepWhichSheet: FC<{
   const [busy, setBusy] = useState<Side | 'cancel'>();
   const [error, setError] = useState<string>();
   const now = new Date();
+  const text = useText();
 
   const pick = async (keep: Side) => {
     setBusy(keep);
@@ -101,7 +109,7 @@ export const KeepWhichSheet: FC<{
               title={title}
               sub={
                 <>
-                  <span className="row-sub-line">{line(summary, now)}</span>
+                  <span className="row-sub-line">{line(summary, now, text)}</span>
                   <span className="row-sub-line">{replaces}</span>
                 </>
               }

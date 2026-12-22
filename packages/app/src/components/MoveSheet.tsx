@@ -3,7 +3,6 @@ import type { FC } from 'react';
 import { logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -86,7 +85,7 @@ export const MoveSheet: FC<{
           return (
             <li key={date}>
               <Row
-                title={`${formatDate(date, 'dayName')} ${formatDate(date, 'short')}`}
+                title={text.format.date(date, 'dayNameShort')}
                 sub={names.length > 0 ? names.join(', ') : 'Rest'}
                 disabled={!days.includes(date)}
                 onClick={() => move(date)}

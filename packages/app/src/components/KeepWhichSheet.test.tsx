@@ -2,10 +2,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectResult } from '../lib/sync/connect';
 import { KeepWhichSheet } from './KeepWhichSheet';
+import { planNamed } from '../test/plans';
 
-const phone = { plan: '10K plan', race: '2027-04-11' as const, runs: 12, training: true };
+const phone = {
+  plan: planNamed('10K plan'),
+  race: '2027-04-11' as const,
+  runs: 12,
+  training: true,
+};
 const server = {
-  plan: 'Half marathon',
+  plan: planNamed('Half marathon'),
   race: '2027-05-02' as const,
   runs: 1,
   training: true,

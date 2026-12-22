@@ -8,6 +8,7 @@ import { proposing } from '../test/propose';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, milesPlan } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { ShortenSheet } from './ShortenSheet';
 
 const text = textFor('en');
@@ -42,6 +43,24 @@ const show = (plan: Plan, id: string, render_: (ui: ReactElement) => unknown = r
     />,
   );
   return { session, propose: sheet.proposed, onClose };
+};
+
+// With numbers as in Germany
+const opened = (plan: Plan, id: string) => {
+  const session = findSession(plan, id);
+  if (session?.kind !== 'run') throw new Error(`expected a run ${id}`);
+  const propose = vi.fn();
+  renderInRegion(
+    'DE',
+    <ShortenSheet
+      plan={plan}
+      session={session}
+      today={TODAY}
+      propose={propose}
+      onClose={() => undefined}
+    />,
+  );
+  return { propose };
 };
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
@@ -81,6 +100,17 @@ describe('ShortenSheet', () => {
     expect(Math.abs((proposed(propose, MILES_RUN).estimatedDistanceM ?? 0) - 4828)).toBeLessThan(
       200,
     );
+  });
+
+  it('opens with the length in the numbers of the region, which goes back as it is', () => {
+    const { propose } = opened(fixturePlans.benchmark, KM_RUN);
+    expect(input('Length in km').value).toBe('5,5');
+    expect(screen.getByText(/^Between [\d,]+ km and 5,5 km$/)).toBeTruthy();
+    fireEvent.click(preview());
+    expect(propose).toHaveBeenCalledWith({
+      op: 'shortenSession',
+      args: { sessionId: KM_RUN, target: { metres: 5500 } },
+    });
   });
 
   it('takes a decimal comma', () => {

@@ -1,23 +1,14 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { metresPer, shortenLimits } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
-import { distanceNumber, formatDistance } from '../lib/format';
+import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
+import { parseDecimal } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
-
-// Rounded up, so the least length shown is one the engine takes
-const leastDistance = (metres: number, unit: DistanceUnit): string =>
-  `${Math.ceil((metres / metresPer(unit)) * 10) / 10} ${unit}`;
-
-// A comma too, as many keyboards give only that for decimals
-const parseLength = (text: string): number => {
-  const trimmed = text.trim();
-  return /^\d+([.,]\d+)?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
-};
 
 export const ShortenSheet: FC<{
   plan: Plan;
@@ -27,6 +18,7 @@ export const ShortenSheet: FC<{
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
   const unit = useUnit();
+  const { format } = useText();
   // As the sheet opened: a run logged meanwhile gets the engine's refusal on Preview
   const [{ minS, currentS, minM, currentM }] = useState(() => {
     const limits = shortenLimits(plan, session.id, today);
@@ -39,17 +31,20 @@ export const ShortenSheet: FC<{
       ? { min: minM, current: currentM }
       : undefined;
   const [text, setText] = useState(
-    metres ? distanceNumber(metres.current, unit) : String(Math.round(currentS / 60)),
+    metres ? format.distanceNumber(metres.current, unit) : String(Math.round(currentS / 60)),
   );
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
+  // Rounded up, so the least length shown is one the engine takes
+  const least = (metres: number) =>
+    format.measure(format.trimmed(Math.ceil((metres / metresPer(unit)) * 10) / 10, 1), unit);
   const range = metres
-    ? `${leastDistance(metres.min, unit)} and ${formatDistance(metres.current, unit)}`
-    : `${Math.ceil(minS / 60)} and ${Math.round(currentS / 60)} min`;
+    ? `${least(metres.min)} and ${format.distance(metres.current, unit)}`
+    : `${Math.ceil(minS / 60)} and ${format.minutes(Math.round(currentS / 60))}`;
 
-  const value = parseLength(text);
+  const value = parseDecimal(text) ?? NaN;
   const valid = value > 0;
 
   const submit = () => {

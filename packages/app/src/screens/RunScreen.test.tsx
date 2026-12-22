@@ -19,7 +19,6 @@ import type {
   SessionLog,
 } from '@openrun/engine';
 import { vi } from 'vitest';
-import { formatRaceTime } from '../lib/format';
 import type { OnLink } from '../components/LinkSheet';
 import { toHash } from '../lib/route';
 import { sessionSize } from '../lib/session';
@@ -286,7 +285,7 @@ describe('RunScreen', () => {
       '5K',
     ]);
     expect(rows.map((r) => r.querySelector('.row-value')?.textContent)).toEqual(
-      bests.map((b) => formatRaceTime(b.timeS)),
+      bests.map((b) => text.format.raceTime(b.timeS)),
     );
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.indexOf('Best efforts')).toBe(headings.indexOf('Splits') + 1);
@@ -626,7 +625,7 @@ describe('RunScreen linking', () => {
     const rows = offered();
     expect(rows).toHaveLength(weekRuns.length);
     expect(rows[0]?.textContent).toBe(
-      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${sessionSize(session(CRUISE), 'km')}`,
+      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${sessionSize(session(CRUISE), 'km', text.format)}`,
     );
   });
 

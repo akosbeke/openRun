@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import type { MeasurePart } from '../lib/format';
+import type { Measure as MeasureParts } from '@openrun/text';
 
-export function Measure({ parts }: { parts: readonly MeasurePart[] }) {
+export function Measure({ parts }: { parts: MeasureParts }) {
   return parts.map((p, i) => (
     <Fragment key={i}>
       {i > 0 && ' '}

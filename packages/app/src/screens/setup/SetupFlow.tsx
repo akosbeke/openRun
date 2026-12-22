@@ -4,12 +4,12 @@ import type { IsoDate } from '@openrun/engine';
 import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
-import { formatDate } from '../../lib/format';
 import { goBack, leaveSetup, onFirstClick, pushHash, showSetupBack } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft, SetupStep } from '../../lib/setup/draft';
 import { nextStep, prevStep, stepValid, stepsFor } from '../../lib/setup/steps';
 import type { Loaded } from '../../lib/planSource';
+import { useText } from '../../lib/text';
 import type { DraftPatch } from './useSetupDraft';
 import { SetupFrame } from './SetupFrame';
 import type { FrameProps } from './SetupFrame';
@@ -110,6 +110,7 @@ export const SetupFlow: FC<{
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
 }> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate }) => {
+  const { format } = useText();
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -172,7 +173,7 @@ export const SetupFlow: FC<{
     >
       {fixed !== undefined ? (
         <Panel>
-          <Row title={formatDate(fixed, 'long')} />
+          <Row title={format.date(fixed, 'long')} />
         </Panel>
       ) : (
         Body && <Body draft={draft} update={update} />

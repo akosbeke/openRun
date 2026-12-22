@@ -95,3 +95,27 @@ describe('sourceName', () => {
     expect(text.sourceName({ bundleId: 'com.runna.app', app: 'Runna' })).toBe('Runna');
   });
 });
+
+describe('unbroken session names', () => {
+  const run = sessionOf('run');
+  const race = sessionOf('race');
+  if (run.kind !== 'run' || race.kind !== 'race') throw new Error('expected a run and a race');
+  const kept = (words: string) => words.replaceAll('_', '\u00a0');
+
+  it('keeps the numbers of a run name with their units', () => {
+    expect(text.unbrokenSessionName({ ...run, nameId: 'reps-200' }, 'km')).toBe(kept('200_m reps'));
+    expect(text.unbrokenSessionName({ ...run, nameId: 'cruise-2k' }, 'km')).toBe(
+      kept('Cruise 2_km'),
+    );
+    expect(text.unbrokenSessionName({ ...run, nameId: 'easy' }, 'km')).toBe('Easy run');
+  });
+
+  it.each([
+    ['Park 15 km race', 'Park 15_km race'],
+    ['Relay 4 × 5 km', 'Relay 4_×_5_km'],
+    ['Track 3 × 40 s', 'Track 3_×_40_s'],
+    ['Spring 10K 3 months', 'Spring 10K 3 months'],
+  ])('keeps the numbers of the typed name "%s" with their units', (name, unbroken) => {
+    expect(text.unbrokenSessionName({ ...race, name }, 'km')).toBe(kept(unbroken));
+  });
+});

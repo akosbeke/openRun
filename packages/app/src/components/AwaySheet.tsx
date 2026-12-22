@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { FC } from 'react';
 
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
@@ -22,6 +22,7 @@ export const AwaySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, initial, propose, onClose }) => {
+  const { format } = useText();
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
@@ -41,7 +42,7 @@ export const AwaySheet: FC<{
         start < today
           ? 'Pick a start date from today on.'
           : first !== undefined && start < first
-            ? `Your plan starts on ${formatDate(first, 'short')}.`
+            ? `Your plan starts on ${format.date(first, 'short')}.`
             : 'Your plan ends before that date.';
       setError(
         problemMessage(e, {

@@ -12,10 +12,9 @@ import type {
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { capitalized, formatRunDistance, unbroken } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
-import { sessionRowText } from '../lib/session';
+import { noteTitle, sessionRowText } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
@@ -55,12 +54,13 @@ function SessionRow({
   unit: DistanceUnit;
 }) {
   const text = useText();
-  const { name, size, note } = sessionRowText(session, unit, text);
+  const { name, size, note } = sessionRowText(session, unit, text, { unbroken: true });
+  const sub = noteTitle(session, note);
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
-      title={unbroken(`${name}, ${size}`)}
-      {...(note !== undefined && { sub: capitalized(note) })}
+      title={`${name}, ${size}`}
+      {...(sub !== undefined && { sub })}
       href={toHash({ name: 'workout', id: session.id }, date)}
     />
   );
@@ -98,6 +98,7 @@ export function DayRows({
   onTurnOn: () => void;
 }) {
   const unit = useUnit();
+  const text = useText();
   const [open, setOpen] = useState<'log' | 'link'>();
   const close = () => setOpen(undefined);
   const sessions = sessionsOn(ctx.plan, date);
@@ -122,7 +123,7 @@ export function DayRows({
             sub={
               linkable.length > 1
                 ? `${linkable.length} runs on this day`
-                : `${formatRunDistance(first.distanceM, unit)} · ${runDetails(first)}`
+                : `${text.format.runDistance(first.distanceM, unit)} · ${runDetails(first, text)}`
             }
             onClick={() => setOpen('link')}
           />
@@ -154,7 +155,7 @@ export function DayRows({
         <LinkSheet
           title={LINK_RUN}
           plan={plan}
-          rows={runLinkRows(run, linkable, unit)}
+          rows={runLinkRows(run, linkable, unit, text)}
           onLink={onLink}
           onClose={close}
         />

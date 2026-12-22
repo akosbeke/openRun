@@ -1,9 +1,9 @@
 import type { FC } from 'react';
 import type { Missing } from '../lib/export/collect';
 import { localToday } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { PlanLine, RestoreSummary } from '../lib/restore/merge';
 import { planName } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -69,11 +69,12 @@ export const RestoreSheet: FC<{
   onCancel: () => void;
 }> = ({ summary, restoring, exporting, exportNote, canExport, onExport, onRestore, onCancel }) => {
   const unit = useUnit();
+  const text = useText();
   const busy = restoring || exporting;
   const name = ({ request, end }: PlanLine) =>
     end === undefined
-      ? planName(request, unit)
-      : `${planName(request, unit)} · ${formatDate(end, 'long')}`;
+      ? planName(request, unit, text)
+      : `${planName(request, unit, text)} · ${text.format.date(end, 'long')}`;
 
   const { plan, toPastPlans } = summary;
   const planLines: string[] = [];
@@ -106,7 +107,7 @@ export const RestoreSheet: FC<{
     <SheetForm
       title={TITLE}
       {...(summary.savedAt !== undefined && {
-        sub: `Saved ${formatDate(localToday(new Date(summary.savedAt)), 'long')}`,
+        sub: `Saved ${text.format.date(localToday(new Date(summary.savedAt)), 'long')}`,
       })}
       onClose={busy ? undefined : onCancel}
       actions={

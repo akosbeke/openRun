@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { IsoDate, Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
+import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars, sessionRowText } from '../lib/session';
 import { useText } from '../lib/text';
@@ -70,9 +69,10 @@ function Side({
 }
 
 function DayRow({ day, plan }: { day: Day; plan: Plan }) {
+  const { format } = useText();
   return (
     <li className="preview-row">
-      <span className="preview-date">{dayText(day.date)}</span>
+      <span className="preview-date">{format.date(day.date, 'weekdayDay')}</span>
       <Side sessions={day.before} plan={plan} side="before" />
       <span className="preview-arrow" aria-hidden="true">
         →
@@ -82,8 +82,6 @@ function DayRow({ day, plan }: { day: Day; plan: Plan }) {
     </li>
   );
 }
-
-const dayText = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'day')}`;
 
 export const behindText = (n: number) =>
   n === 1

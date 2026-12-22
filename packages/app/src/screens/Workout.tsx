@@ -47,7 +47,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { capitalized, formatDate, formatDistance, formatLog, formatRaceTime } from '../lib/format';
+import { formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
@@ -55,6 +55,7 @@ import { purposeText, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
+import type { Text } from '@openrun/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 import { MAIN } from './setup/steps/FitnessStep';
@@ -149,6 +150,7 @@ function Page({
   children,
   ...move
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
+  const { format } = useText();
   const { plan, date, today, until, propose, go } = move;
   const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
   const close = () => setSheet(undefined);
@@ -166,7 +168,7 @@ function Page({
               <Icon name="back" />
             </BackLink>
           }
-          sub={formatDate(session.date, 'long')}
+          sub={format.date(session.date, 'long')}
           action={
             !readOnly &&
             movable &&
@@ -253,6 +255,7 @@ function RunPage({
   ...page
 }: PageProps & Indoor & Link & Watch & { run: RunSession; onLog: OnLog }) {
   const unit = useUnit();
+  const text = useText();
   const { plan, date, today, propose, readOnly, go } = page;
   const [open, setOpen] = useState<'log' | 'link' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
@@ -340,7 +343,7 @@ function RunPage({
         <LinkSheet
           title={LINK_RUN}
           plan={plan}
-          rows={runLinkRows(run, linkable, unit)}
+          rows={runLinkRows(run, linkable, unit, text)}
           onLink={(link) => {
             const id = onLink(link);
             if (id !== run.id) go({ name: 'workout', id }, date, { replace: true });
@@ -373,13 +376,20 @@ type OnRaceResult = {
 };
 
 // The title can name a race by its distance alone, such as Marathon, so its length is a figure then
-function withDistance(hero: SessionHero, metres: number, unit: DistanceUnit): SessionHero {
-  const distance = formatDistance(metres, unit);
-  if (hero.title.includes(distance)) return hero;
+function withDistance(
+  hero: SessionHero,
+  metres: number,
+  unit: DistanceUnit,
+  text: Text,
+): SessionHero {
+  if (hero.title.includes(text.format.distance(metres, unit))) return hero;
   const last = hero.figures.at(-1) ?? [];
   return {
     ...hero,
-    figures: [...hero.figures.slice(0, -1), [...last, { label: 'Distance', value: distance }]],
+    figures: [
+      ...hero.figures.slice(0, -1),
+      [...last, { label: 'Distance', value: text.format.distanceParts(metres, unit) }],
+    ],
   };
 }
 
@@ -396,7 +406,7 @@ function RacePage({
   const { plan, today, propose, readOnly } = page;
   const [open, setOpen] = useState(false);
   const ctx = { plan, today, pendingIds, goalResult: raceResult };
-  const hero = withDistance(useSessionHero(race, ctx, undefined), race.distanceM, unit);
+  const hero = withDistance(useSessionHero(race, ctx, undefined), race.distanceM, unit, text);
   const goalRace = race.kind === 'race';
   const asksResult =
     !readOnly &&
@@ -409,7 +419,7 @@ function RacePage({
       {goalRace && (
         <TextPanel
           title="Fitness today"
-          texts={fitnessSourceLines(plan, today, unit, text).map(capitalized)}
+          texts={fitnessSourceLines(plan, today, unit, text, 'From')}
         />
       )}
       <Why session={race} hero={hero} />
@@ -418,7 +428,7 @@ function RacePage({
           {goalRace && raceResult ? (
             <Row
               icon="flag"
-              title={`Your result: ${formatRaceTime(raceResult.timeS)}`}
+              title={`Your result: ${text.format.raceTime(raceResult.timeS)}`}
               end={
                 <Button kind="quiet" onClick={() => setOpen(true)}>
                   Edit result

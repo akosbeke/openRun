@@ -1,7 +1,7 @@
 import { logFor } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { raceCountdown, raceSession } from '../lib/dates';
-import { formatDistance, formatDuration, formatRaceRange, formatRaceTime } from '../lib/format';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { PHASE_NAMES } from '../lib/session';
 import { useText } from '../lib/text';
@@ -22,13 +22,13 @@ const PHASE_GAP = 6;
 
 type Volume = { size: number; text: string };
 
-function volumeOf(plan: Plan, unit: DistanceUnit): (w: Week) => Volume {
+function volumeOf(plan: Plan, unit: DistanceUnit, { format }: Text): (w: Week) => Volume {
   // A plan can switch from time to distance (run/walk lead-in), so distance is used only when every week has it.
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   return ({ plannedDistanceM = 0, plannedDurationS }) =>
     byDistance
-      ? { size: plannedDistanceM, text: formatDistance(plannedDistanceM, unit) }
-      : { size: plannedDurationS, text: formatDuration(plannedDurationS) };
+      ? { size: plannedDistanceM, text: format.distance(plannedDistanceM, unit) }
+      : { size: plannedDurationS, text: format.duration(plannedDurationS) };
 }
 
 function doneShare(plan: Plan, week: Week): number {
@@ -78,7 +78,7 @@ function VolumeChart({
   current: number | undefined;
   onWeek: ((index: number) => void) | undefined;
 }) {
-  const volume = volumeOf(plan, useUnit());
+  const volume = volumeOf(plan, useUnit(), useText());
   const max = Math.max(1, ...plan.weeks.map((w) => volume(w).size));
   const barHeight = (w: Week) => Math.max(BAR_MIN, Math.round((volume(w).size / max) * BAR_MAX));
   const hasNumber = numbered(plan.weeks.length, current);
@@ -133,12 +133,18 @@ function VolumeChart({
   );
 }
 
-const raceFigures = ({ date, forecast, goalTimeS }: RaceSession, today: IsoDate) => [
+const raceFigures = (
+  { date, forecast, goalTimeS }: RaceSession,
+  today: IsoDate,
+  { format }: Text,
+) => [
   raceCountdown(today, date),
   ...(forecast
-    ? [{ label: 'Estimated finish', value: formatRaceRange(forecast.fastS, forecast.slowS) }]
+    ? [{ label: 'Estimated finish', value: format.raceRangeParts(forecast.fastS, forecast.slowS) }]
     : []),
-  ...(goalTimeS !== undefined ? [{ label: 'Your goal', value: formatRaceTime(goalTimeS) }] : []),
+  ...(goalTimeS !== undefined
+    ? [{ label: 'Your goal', value: format.raceTimeParts(goalTimeS) }]
+    : []),
 ];
 
 // shown: the part of the plan before its follower takes over; today left out: a read-only plan,
@@ -165,7 +171,7 @@ export function PlanOverview({
   if (today === undefined || !race) return <Panel>{chart}</Panel>;
   return (
     <Panel>
-      <Figures figures={raceFigures(race, today)} />
+      <Figures figures={raceFigures(race, today, text)} />
       {chart}
       <Row
         title="Fitness today"
@@ -174,7 +180,7 @@ export function PlanOverview({
             {line}{' '}
           </span>
         ))}
-        value={formatRaceTime(race.targetTimeS)}
+        value={text.format.raceTime(race.targetTimeS)}
         {...(fitnessHref !== undefined && { href: fitnessHref })}
       />
     </Panel>

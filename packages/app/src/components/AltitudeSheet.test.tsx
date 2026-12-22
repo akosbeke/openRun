@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { AltitudeSheet } from './AltitudeSheet';
 
 vi.mock('@openrun/engine', async (importOriginal) => {
@@ -33,6 +34,11 @@ const stay = (from: string, to: string, elevation: string) => {
 };
 
 describe('AltitudeSheet', () => {
+  it('writes the height without paces in the numbers of the region', () => {
+    show(benchmark, (ui) => renderInRegion('DE', ui));
+    expect(screen.getByText(/^Above 2\.500 m the run goes by effort/)).toBeTruthy();
+  });
+
   it('proposes the stay with its length in days and says so in the preview title', () => {
     const { propose, onClose } = show();
     expect(screen.getByRole('heading', { name: 'At altitude' })).toBeTruthy();

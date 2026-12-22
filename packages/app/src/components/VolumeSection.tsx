@@ -2,13 +2,8 @@ import { useMemo } from 'react';
 import type { FC } from 'react';
 import { periodVolume, shiftPeriod } from '@openrun/engine';
 import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
-import {
-  bucketLabel,
-  formatHours,
-  formatVolume,
-  periodTitle,
-  volumeLabel,
-} from '../lib/progressText';
+import { bucketLabel, periodTitle, volumeLabel } from '../lib/progressText';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
 import { Figures } from './ui/Figures';
@@ -43,6 +38,7 @@ interface Props {
 
 export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   const unit = useUnit();
+  const text = useText();
   const { period, anchor } = view;
   const volume = useMemo(
     () => periodVolume(runs, period, anchor, today),
@@ -90,29 +86,31 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
         <div className="volume-stepper">
           {period !== 'all' && stepper(period, 'back', 'Previous period', -1, !canGoBack)}
           <span className="volume-title" aria-live="polite">
-            {periodTitle(period, volume)}
+            {periodTitle(period, volume, text)}
           </span>
           {period !== 'all' && stepper(period, 'chevron', 'Next period', 1, !canGoForward)}
         </div>
         <Figures
           columns={3}
           figures={[
-            { label: 'Distance', value: `${formatVolume(volume.distanceM, unit)} ${unit}` },
-            { label: 'Time', value: `${formatHours(volume.movingS)} h` },
-            { label: 'Runs', value: String(volume.runs) },
+            { label: 'Distance', value: text.format.volumeParts(volume.distanceM, unit) },
+            { label: 'Time', value: text.format.totalTimeParts(volume.movingS) },
+            { label: 'Runs', value: [{ text: String(volume.runs), num: true }] },
           ]}
         />
         <div className={dense ? 'volume-chart-wrap volume-dense' : 'volume-chart-wrap'}>
           <div
             className="volume-chart"
             role="img"
-            aria-label={volumeLabel(period, volume, unit)}
+            aria-label={volumeLabel(period, volume, unit, text)}
             style={columns}
           >
             {volume.buckets.map((b) => (
               <div key={b.start} className="volume-column">
                 {!dense && b.distanceM > 0 && (
-                  <span className="volume-value">{formatVolume(b.distanceM, unit)}</span>
+                  <span className="volume-value">
+                    {text.format.volumeNumber(b.distanceM, unit)}
+                  </span>
                 )}
                 {b.distanceM > 0 ? (
                   <div
@@ -133,7 +131,7 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
               <span key={b.start} className="volume-label">
                 {count > MAX_LABELLED && (count - 1 - i) % 2 === 1
                   ? ''
-                  : bucketLabel(period, b, count)}
+                  : bucketLabel(period, b, count, text)}
               </span>
             ))}
           </div>

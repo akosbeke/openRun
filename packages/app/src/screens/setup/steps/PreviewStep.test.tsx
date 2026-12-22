@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import type { Reason } from '@openrun/engine';
@@ -8,6 +9,8 @@ import type { SetupDraft } from '../../../lib/setup/draft';
 import { toKm } from '../../../lib/unit';
 import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
+
+const text = textFor('en');
 
 const engine = vi.hoisted(() => ({
   fail: undefined as Error | undefined,
@@ -75,6 +78,19 @@ describe('PreviewStep', () => {
     );
   });
 
+  it('writes the dates and lengths as the region does', () => {
+    renderStep('preview', draft, { region: 'US' });
+    expect(screen.getByText(/^Nov 23 – Jan 24 · /)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^10K on Sun, Jan 24, flat/ })).toBeTruthy();
+    cleanup();
+    renderStep(
+      'preview',
+      { ...draft, race: { ...draft.race, distance: { customM: 12_500 } } },
+      { region: 'DE' },
+    );
+    expect(screen.getByRole('heading', { level: 1, name: '12,5 km race' })).toBeTruthy();
+  });
+
   it('creates no plan on the second click of a double one, which was for Continue', () => {
     const { onCreate } = renderStep('preview', draft);
     fireEvent.click(createButton(), { detail: 2 });
@@ -87,10 +103,10 @@ describe('PreviewStep', () => {
     renderStep('preview', draft);
     const list = screen.getByRole('list', { name: 'Built from' });
     expect(list.closest('.panel')?.contains(heading('Built from'))).toBe(true);
-    const facts = builtFrom(draft, 'km');
+    const facts = builtFrom(draft, 'km', text);
     expect(within(list).getAllByRole('link')).toHaveLength(facts.length);
-    for (const { step, text } of facts) {
-      const link = within(list).getByRole('link', { name: text });
+    for (const { step, text: fact } of facts) {
+      const link = within(list).getByRole('link', { name: fact });
       expect(link.getAttribute('href')).toBe(`#/setup/${step}`);
     }
   });

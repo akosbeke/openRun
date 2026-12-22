@@ -4,7 +4,8 @@ import type { Distance, StandardDistance } from '@openrun/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';
-import { formatTime, parseTime } from '../../../lib/setup/time';
+import { parseTime } from '../../../lib/setup/time';
+import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DistanceField } from '../DistanceField';
 import { setAnswer } from '../StepProps';
@@ -30,6 +31,7 @@ const customFromKm = (km: number | undefined): CustomDistance | undefined =>
   km !== undefined && km > 0 ? { customM: Math.round(km * 1000) } : undefined;
 
 export const RaceStep: FC<StepProps> = ({ draft, update }) => {
+  const { format } = useText();
   const race: Race = draft.race ?? {};
   const stored = race.distance;
   const [custom, setCustom] = useState(typeof stored === 'object');
@@ -38,7 +40,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
     typeof stored === 'object' ? stored : undefined,
   );
   const [goal, setGoal] = useState(
-    race.goalTimeS === undefined || race.goalTimeS === null ? '' : formatTime(race.goalTimeS),
+    race.goalTimeS === undefined || race.goalTimeS === null ? '' : format.raceTime(race.goalTimeS),
   );
   const hintId = useId();
   const set = <K extends keyof Race>(key: K, value: Race[K] | undefined) =>
@@ -93,7 +95,6 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         <DistanceField
           label={{ km: 'Distance in km', mi: 'Distance in miles' }}
           km={customDistance && customDistance.customM / 1000}
-          step="0.1"
           onChange={(km) => {
             const distance = customFromKm(km);
             setCustomDistance(distance);

@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
 import type { IsoDate, Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
+import type { Text } from '@openrun/text';
 import type { Sync } from '../lib/sync/controller';
 import { planName } from '../lib/session';
 import { changeLabel, changeOf, isRefusal } from '../lib/sync/queue';
@@ -37,9 +38,14 @@ export type Held =
 // What Apply would make of the change on the server's plan: before it (the plan the phone caught up
 // to) and after it (the server's answer). Unknown when the phone's engine can't work it out there or
 // gets another plan than the server did
-export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Operation): Held {
+export function heldOn(
+  before: TrainingDocument,
+  after: TrainingDocument,
+  op: Operation,
+  text: Text,
+): Held {
   if (op.op === 'startPlan')
-    return { kind: 'start', plan: planName(op.args.request, op.args.unit) };
+    return { kind: 'start', plan: planName(op.args.request, op.args.unit, text) };
   if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
     if (fingerprint(applyOperation(before, op).doc) !== fingerprint(after)) {
@@ -75,7 +81,7 @@ export const RecheckPreview: FC<{
     const found = sync.recheck();
     if (found === undefined) throw new Error('No change waits for a recheck');
     const op = found.entry.operation;
-    return { change: changeOf(op), held: heldOn(found.before, found.after, op) };
+    return { change: changeOf(op), held: heldOn(found.before, found.after, op, text) };
   });
   const label = changeLabel(change, text, { unit, today });
   const [busy, setBusy] = useState(false);

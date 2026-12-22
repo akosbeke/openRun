@@ -5,7 +5,7 @@ import type { Plan } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
-import { formatTime, parseTime } from '../lib/setup/time';
+import { parseTime } from '../lib/setup/time';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -17,9 +17,9 @@ export const GoalTimeSheet: FC<{
   onClose: () => void;
 }> = ({ plan, propose, onClose }) => {
   const unit = useUnit();
+  const { format, problem } = useText();
   const current = plan.request.kind === 'race' ? plan.request.race.goalTimeS : undefined;
-  const [text, setText] = useState(current === undefined ? '' : formatTime(current));
-  const words = useText();
+  const [text, setText] = useState(current === undefined ? '' : format.raceTime(current));
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
@@ -31,7 +31,7 @@ export const GoalTimeSheet: FC<{
       propose({ op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, { 'no-goal-time': words.problem(GOAL_PACE_PROBLEM, unit) }));
+      setError(problemMessage(e, { 'no-goal-time': problem(GOAL_PACE_PROBLEM, unit) }));
     }
   };
 

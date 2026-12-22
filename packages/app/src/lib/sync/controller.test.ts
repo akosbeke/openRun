@@ -6,7 +6,6 @@ import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
 import type { PlanStorage } from '../planStore';
-import { planName } from '../session';
 import type { Saved } from '../trainingStore';
 import type { Client, LogPage, SendAnswer } from './client';
 import { createSync } from './controller';
@@ -698,11 +697,12 @@ describe('sync controller', () => {
     const chain = doc.chain;
     if (chain === undefined) throw new Error('example has a plan');
     const { request } = chain.current.plan;
+    if (request.kind !== 'race') throw new Error('example is a race plan');
     expect(sync.status()).toEqual({
       kind: 'choose',
       phone: {
-        plan: planName(request, 'mi'),
-        ...(request.kind === 'race' && { race: request.race.date }),
+        plan: { request: { ...request, race: { ...request.race, goalTimeS: 3000 } }, unit: 'mi' },
+        race: request.race.date,
         runs: 0,
         training: true,
       },

@@ -5,7 +5,8 @@ import { Button } from '../../../components/ui/Button';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
 import type { DraftResult } from '../../../lib/setup/draft';
-import { formatTime, parseTime } from '../../../lib/setup/time';
+import { parseTime } from '../../../lib/setup/time';
+import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DistanceField } from '../DistanceField';
 import { setAnswer } from '../StepProps';
@@ -31,8 +32,9 @@ export const ResultFields: FC<{
   value: Partial<DraftResult> | undefined;
   onChange: (result: DraftResult | undefined) => void;
 }> = ({ name, options, value, onChange }) => {
+  const { format } = useText();
   const [distanceM, setDistanceM] = useState(value?.distanceM);
-  const [time, setTime] = useState(value?.timeS === undefined ? '' : formatTime(value.timeS));
+  const [time, setTime] = useState(value?.timeS === undefined ? '' : format.raceTime(value.timeS));
   const [date, setDate] = useState(value?.date ?? '');
   const today = localToday(new Date());
 
@@ -156,13 +158,11 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
         <DistanceField
           label={{ km: 'Weekly km, last 4 wks', mi: 'Weekly miles, last 4 wks' }}
           km={fitness.weeklyVolumeKm}
-          step="any"
           onChange={(km) => set('weeklyVolumeKm', km)}
         />
         <DistanceField
           label={{ km: 'Longest run, km', mi: 'Longest run, miles' }}
           km={fitness.longestRunKm}
-          step="any"
           onChange={(km) => set('longestRunKm', km)}
         />
       </div>

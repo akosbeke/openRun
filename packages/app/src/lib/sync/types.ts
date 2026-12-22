@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 
 export type Connection = {
@@ -34,7 +34,7 @@ export type SyncState = {
 
 // One side of the which-training-to-keep question
 export type Summary = {
-  readonly plan?: string;
+  readonly plan?: { readonly request: PlanRequest; readonly unit: DistanceUnit };
   readonly race?: IsoDate;
   readonly runs: number;
   // A plan, a past plan, a run or an activity

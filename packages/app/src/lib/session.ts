@@ -19,24 +19,10 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { Measure, Measures, Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
-import {
-  capitalized,
-  formatDateRange,
-  formatDistance,
-  formatDuration,
-  formatHoursMinutes,
-  formatPaceCeiling,
-  formatPaceRange,
-  formatRaceDistance,
-  formatRaceTime,
-  formatSpeed,
-  formatSpeedRange,
-  formatStepGoal,
-} from './format';
 
 export type Mode = 'outdoor' | 'treadmill';
 export type StepSection = {
@@ -80,6 +66,13 @@ export const STRENGTH_WORDS = {
   core: 'core',
 } as const;
 
+export const STRENGTH_TITLES: Record<StrengthSession['type'], string> = {
+  lower: 'Lower body',
+  upper: 'Upper body',
+  full: 'Full body',
+  core: 'Core',
+};
+
 const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 
 // How hard a planned activity is, in the three words the runner picks from
@@ -91,14 +84,21 @@ export const ACTIVITY_EFFORT_WORDS: Record<Effort, string> = {
   5: 'hard',
 };
 
+export const ACTIVITY_EFFORT_TITLES: Record<Effort, string> = {
+  1: 'Easy',
+  2: 'Easy',
+  3: 'Moderate',
+  4: 'Hard',
+  5: 'Hard',
+};
+
 // Such as "Planned · hard", or "Done" without an effort. A past one not done says only its effort,
 // as a past session says no state
 export function activityNote(s: ActivitySession, state: SessionState): string | undefined {
-  const effort = s.effort === undefined ? undefined : ACTIVITY_EFFORT_WORDS[s.effort];
-  if (state === 'past') return effort === undefined ? undefined : capitalized(effort);
-  return [state === 'done' ? 'Done' : 'Planned', ...(effort === undefined ? [] : [effort])].join(
-    ' · ',
-  );
+  const { effort } = s;
+  if (state === 'past') return effort === undefined ? undefined : ACTIVITY_EFFORT_TITLES[effort];
+  const said = state === 'done' ? 'Done' : 'Planned';
+  return effort === undefined ? said : `${said} · ${ACTIVITY_EFFORT_WORDS[effort]}`;
 }
 
 type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR_ACTIVITY' }>;
@@ -122,60 +122,79 @@ export function forActivityNote(s: RunSession, plan: Plan, text: Text): string |
   return `${how} for your ${text.activityNoun(type)}`;
 }
 
-export function sessionSize(s: RunSession, unit: DistanceUnit): string {
+// format: text.format, or its unbroken forms
+export function sessionSize(s: RunSession, unit: DistanceUnit, format: Measures<string>): string {
   return s.estimatedDistanceM !== undefined
-    ? formatDistance(s.estimatedDistanceM, unit)
-    : formatDuration(s.estimatedDurationS);
+    ? format.distance(s.estimatedDistanceM, unit)
+    : format.duration(s.estimatedDurationS);
 }
 
-export const tuneUpTarget = (s: TuneUpSession): string =>
-  `${s.goal ? 'Goal' : 'Predicted'} ${formatRaceTime(s.targetTimeS)}`;
+const targetWord = (s: TuneUpSession): string => (s.goal ? 'Goal' : 'Predicted');
+
+export const tuneUpTarget = (s: TuneUpSession, text: Text): string =>
+  `${targetWord(s)} ${text.format.raceTime(s.targetTimeS)}`;
+
+export const tuneUpTargetParts = (s: TuneUpSession, text: Text): Measure => [
+  { text: targetWord(s), num: false },
+  ...text.format.raceTimeParts(s.targetTimeS),
+];
 
 // As the plan header names it: the race's name, else its distance, else the kind of plan
-export function planName(request: PlanRequest, unit: DistanceUnit): string {
+export function planName(request: PlanRequest, unit: DistanceUnit, text: Text): string {
   if (request.kind !== 'race') return KIND_NAMES[request.kind];
   return (
-    request.race.name || `${formatRaceDistance(distanceMetres(request.race.distance), unit)} race`
+    request.race.name ||
+    `${text.format.raceDistance(distanceMetres(request.race.distance), unit)} race`
   );
 }
 
 // From the first session on. end: the day an open-ended base stopped as its follower took over
-export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
+export function planDates(plan: Plan, text: Text, end: IsoDate = chainEnd(plan)): string {
   const first = plan.weeks.flatMap((w) => w.sessions)[0]?.date ?? plan.request.startDate;
-  return formatDateRange(first, end);
+  return text.format.dateRange(first, end);
 }
 
+// unbroken: the name and the size keep each number on one line with its unit
 export function sessionRowText(
   s: Session,
   unit: DistanceUnit,
   text: Text,
+  { unbroken = false }: { unbroken?: boolean } = {},
 ): { name: string; size: string; note?: string } {
-  const name = text.sessionName(s, unit);
+  const name = unbroken ? text.unbrokenSessionName(s, unit) : text.sessionName(s, unit);
+  const format = unbroken ? text.format.unbroken : text.format;
   switch (s.kind) {
     case 'run':
-      return { name, size: sessionSize(s, unit) };
+      return { name, size: sessionSize(s, unit, format) };
     case 'race':
-      return { name, size: formatRaceDistance(s.distanceM, unit) };
+      return { name, size: format.raceDistance(s.distanceM, unit) };
     case 'tuneUp':
       return {
         name,
-        size: formatRaceDistance(s.distanceM, unit),
-        note: `Tune-up · ${tuneUpTarget(s)}`,
+        size: format.raceDistance(s.distanceM, unit),
+        note: `Tune-up · ${tuneUpTarget(s, text)}`,
       };
     case 'strength':
       return {
         name,
-        size: `${s.minutes} min`,
+        size: format.minutes(s.minutes),
         note: `${STRENGTH_WORDS[s.type]}, ${s.intensity}`,
       };
     case 'activity':
-      return { name, size: formatHoursMinutes(s.minutes * 60) };
+      return { name, size: format.hoursMinutes(s.minutes * 60) };
   }
 }
 
-export function strengthItemText(item: StrengthItem, text: Text): string {
-  const amount = 'reps' in item ? `${item.reps}` : `${item.seconds} s`;
-  return `${text.exercise(item.exerciseId)} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
+// The note of sessionRowText as a line of its own
+export const noteTitle = (s: Session, note: string | undefined): string | undefined =>
+  s.kind === 'strength' ? `${STRENGTH_TITLES[s.type]}, ${s.intensity}` : note;
+
+export function strengthItemText(
+  item: StrengthItem,
+  text: Text,
+  format: Measures<string> = text.format,
+): string {
+  return `${text.exercise(item.exerciseId)} ${format.sets(item.sets, item)}${item.perSide ? ' each side' : ''}`;
 }
 
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
@@ -206,21 +225,29 @@ export function dayEffort(
 }
 
 // The pace of the part that gives the day its effort; of several such steps, the longest
-export function mainPaceText(
+export function mainPaceParts(
   s: RunSession,
   profile: Profile,
   mode: Mode,
   unit: DistanceUnit,
-): string | undefined {
+  text: Text,
+): Measure | undefined {
   const effort = dayEffort(s, profile);
   let main: Step | undefined;
   for (const step of [s.warmup, ...s.blocks.flatMap((b) => b.steps), s.cooldown]) {
     if (step?.target.effort !== effort) continue;
     if (!main || stepDurationS(step, profile) > stepDurationS(main, profile)) main = step;
   }
-  if (main?.target.pace || main?.target.paceCeiling !== undefined)
-    return stepTarget(main, mode, unit);
-  return undefined;
+  const { paceRangeParts, paceCeilingParts, speedRangeParts, speedCeilingParts } = text.format;
+  return (
+    main &&
+    stepPace(main, mode, unit, {
+      paceRange: paceRangeParts,
+      paceCeiling: paceCeilingParts,
+      speedRange: speedRangeParts,
+      speedCeiling: speedCeilingParts,
+    })
+  );
 }
 
 const RACE_BARS: readonly ShapeBar[] = [{ weight: 1, effort: 5, rest: false }];
@@ -248,22 +275,38 @@ export function stepSections(s: RunSession): StepSection[] {
 }
 
 // s: the session the step is in. The 5 km of a time trial is named as a race
-export function stepGoal(step: Step, s: RunSession, unit: DistanceUnit): string {
+export function stepGoalParts(step: Step, s: RunSession, unit: DistanceUnit, text: Text): Measure {
   const { goal } = step;
   const trial = s.templateId === 'time-trial-5k' && s.blocks.some((b) => b.steps.includes(step));
   return trial && goal.type === 'distance'
-    ? formatRaceDistance(goal.metres, unit)
-    : formatStepGoal(goal, unit);
+    ? text.format.raceDistanceParts(goal.metres, unit)
+    : text.format.stepGoalParts(goal, unit);
 }
 
-export function stepTarget(step: Step, mode: Mode, unit: DistanceUnit): string {
-  const { pace, paceCeiling, hrZone, effort } = step.target;
-  if (pace) return mode === 'outdoor' ? formatPaceRange(pace, unit) : formatSpeedRange(pace, unit);
-  if (paceCeiling !== undefined) {
-    return mode === 'outdoor'
-      ? formatPaceCeiling(paceCeiling, unit)
-      : `up to ${formatSpeed(paceCeiling, unit)}`;
-  }
+type PaceForms<T> = Pick<Measures<T>, 'paceRange' | 'paceCeiling' | 'speedRange' | 'speedCeiling'>;
+
+function stepPace<T>(
+  { target: { pace, paceCeiling } }: Step,
+  mode: Mode,
+  unit: DistanceUnit,
+  format: PaceForms<T>,
+): T | undefined {
+  const outdoor = mode === 'outdoor';
+  if (pace) return outdoor ? format.paceRange(pace, unit) : format.speedRange(pace, unit);
+  if (paceCeiling === undefined) return undefined;
+  return outdoor ? format.paceCeiling(paceCeiling, unit) : format.speedCeiling(paceCeiling, unit);
+}
+
+// format: text.format, or its unbroken forms
+export function stepTarget(
+  step: Step,
+  mode: Mode,
+  unit: DistanceUnit,
+  format: PaceForms<string>,
+): string {
+  const pace = stepPace(step, mode, unit, format);
+  if (pace !== undefined) return pace;
+  const { hrZone, effort } = step.target;
   if (hrZone !== undefined) return `HR zone ${hrZone}`;
   return EFFORT_NAMES[effort];
 }

@@ -9,7 +9,6 @@ import type {
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
 import { activityNote, dayEffort, sessionRowText } from '../lib/session';
 import { useText } from '../lib/text';
@@ -50,8 +49,10 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   return (
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
-        <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
-        <span className="next-run-name">{unbroken(nameAndSize(next, unit, ', ', text))}</span>
+        <span className="next-run-day">{dayTitle(next.date, ctx.today, text)}</span>{' '}
+        <span className="next-run-name">
+          {nameAndSize(next, unit, ', ', text, { unbroken: true })}
+        </span>
       </span>
       <Icon name="chevron" />
     </a>

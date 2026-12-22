@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
+import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
@@ -26,10 +27,8 @@ const OWN: OwnMessages = {
 };
 
 const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
-  const trimmed = text.trim();
-  if (!/^\d+([.,]\d+)?$/.test(trimmed)) return undefined;
-  const value = Number(trimmed.replace(',', '.'));
-  return value > 0 ? Math.round(toKm(value, unit) * 1000) : undefined;
+  const value = parseDecimal(text);
+  return value !== undefined && value > 0 ? Math.round(toKm(value, unit) * 1000) : undefined;
 };
 
 export const TuneUpSheet: FC<{
@@ -149,7 +148,7 @@ export const TuneUpSheet: FC<{
                 className="setup-input setup-input-num"
                 type="text"
                 inputMode="decimal"
-                placeholder="7.5"
+                placeholder={text.format.trimmed(7.5, 1)}
                 value={other}
                 onChange={(e) => changed(setOther)(e.target.value)}
               />

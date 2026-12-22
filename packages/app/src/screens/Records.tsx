@@ -4,8 +4,7 @@ import { BackToActivity } from '../components/BackToActivity';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
-import { formatRaceTime } from '../lib/format';
-import { longestText, recordDate, recordName, runName } from '../lib/progressText';
+import { recordDate, recordName, runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -24,13 +23,13 @@ export const Records: FC<{
     ...records.distances.map(({ distanceM, best }) => ({
       name: recordName(distanceM),
       none: 'No run this long yet',
-      value: best ? formatRaceTime(best.timeS) : NONE,
+      value: best ? text.format.raceTime(best.timeS) : NONE,
       run: best?.run,
     })),
     {
       name: 'Longest run',
       none: 'No runs yet',
-      value: records.longest ? longestText(records.longest.distanceM, unit) : NONE,
+      value: records.longest ? text.format.volume(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },
   ];
@@ -53,7 +52,9 @@ export const Records: FC<{
                 <li key={name}>
                   <Row
                     title={name}
-                    sub={run ? `${runName(run, text)} · ${recordDate(run.date, today)}` : none}
+                    sub={
+                      run ? `${runName(run, text)} · ${recordDate(run.date, today, text)}` : none
+                    }
                     value={value}
                     {...(run
                       ? { href: toHash({ name: 'run', id: run.id }, date) }

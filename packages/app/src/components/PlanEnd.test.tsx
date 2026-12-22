@@ -1,14 +1,16 @@
+import { textFor } from '@openrun/text';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { followOn, generatePlan, logSession } from '@openrun/engine';
 import type { Plan, Reason, RunSession } from '@openrun/engine';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 import type { ArchivedPlan } from '@openrun/training';
-import { formatDistance, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, raceChain } from '../test/plans';
 import { PlanDetails, YourPlans } from './PlanEnd';
+
+const text = textFor('en');
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 const { race, recovery } = raceChain();
@@ -168,7 +170,7 @@ describe('YourPlans past plans', () => {
     const [abandoned, completed] = rows;
     expect(abandoned?.textContent).toMatch(/^Recovery plan .* · Abandoned · /);
     expect(completed?.textContent?.trim()).toBe(
-      `10 km race 23 Nov–24 Jan · Completed · 19 km of ${formatDistance(plannedM, 'km')} · Race ${formatRaceTime(2980)}`,
+      `10 km race 23 Nov–24 Jan · Completed · 19 km of ${text.format.distance(plannedM, 'km')} · Race ${text.format.raceTime(2980)}`,
     );
   });
 

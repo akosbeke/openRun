@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { TuneUpSheet } from './TuneUpSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
@@ -15,10 +16,12 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = (plan: Plan = fixturePlans.benchmark) => {
+const show = (plan: Plan = fixturePlans.benchmark, region?: string) => {
   const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
-  render(<TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  const sheet = <TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />;
+  if (region === undefined) render(sheet);
+  else renderInRegion(region, sheet);
   return { propose: proposed, onClose };
 };
 
@@ -89,6 +92,16 @@ describe('TuneUpSheet', () => {
     type('Name', 'Tune-up 5K ');
     fireEvent.click(submit());
     expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
+  });
+
+  it('shows and names another distance in the numbers of the region', () => {
+    show(fixturePlans.benchmark, 'DE');
+    pick('Other');
+    expect(screen.getByPlaceholderText('7,5')).toBeTruthy();
+    for (const typed of ['6,2', '6.2']) {
+      type('Other distance in km', typed);
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Tune-up 6,2 km');
+    }
   });
 
   it('Preview change stays disabled until date and distance are valid', () => {

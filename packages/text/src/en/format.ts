@@ -1,10 +1,10 @@
 import {
   FEET_PER_METRE,
   MILE_M,
+  WEEKDAYS,
   distanceMetres,
   kphPer,
   metresPer,
-  weekdayOf,
 } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Weekday } from '@openrun/engine';
 import {
@@ -17,7 +17,7 @@ import {
   pace,
   pad2,
 } from '../format.js';
-import type { DateStyle, Format, Measure, Measures } from '../format.js';
+import type { DateStyle, Format, Measure, Measures, NameLength } from '../format.js';
 
 const MONTHS = [
   'January',
@@ -51,44 +51,62 @@ const RACE_DISTANCES: ReadonlyMap<number, Measure[number]> = new Map([
   [distanceMetres('marathon'), { text: 'Marathon', num: false }],
 ]);
 
-const short = (name: string, style: 'short' | 'long') =>
-  style === 'short' ? name.slice(0, 3) : name;
+const LETTERS: Record<NameLength, number | undefined> = { narrow: 1, short: 3, long: undefined };
 
-const weekday: Format['weekday'] = (day, style) => short(DAY_NAMES[day], style);
+const cut = (name: string, style: NameLength) => name.slice(0, LETTERS[style]);
+
+const weekday: Format['weekday'] = (day, style) => cut(DAY_NAMES[day], style);
 
 const month: Format['month'] = (index, style) => {
   const name = MONTHS[index];
   if (name === undefined) throw new RangeError(`Not a month: ${index}`);
-  return short(name, style);
+  return cut(name, style);
 };
 
 // The US writes the month before the day
 function dates(monthFirst: boolean): Pick<Format, 'date' | 'dateRange'> {
   const date = (iso: IsoDate, style: DateStyle): string => {
-    const day = String(Number(iso.slice(8)));
-    const dayMonth = (length: 'short' | 'long') => {
-      const name = month(Number(iso.slice(5, 7)) - 1, length);
-      return monthFirst ? `${name} ${day}` : `${day} ${name}`;
-    };
+    // A day that does not exist rolls over, not throws: a page can show it next to its problem. A
+    // month alone, such as 2026-12, is its first day
+    const at = new Date(
+      Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8)) || 1),
+    );
+    const [day, year] = [String(at.getUTCDate()), String(at.getUTCFullYear())];
+    const name = (length: NameLength) =>
+      weekday(WEEKDAYS[(at.getUTCDay() + 6) % 7] as Weekday, length);
+    const monthName = (length: NameLength) => month(at.getUTCMonth(), length);
+    const dayMonth = (length: NameLength) =>
+      monthFirst ? `${monthName(length)} ${day}` : `${day} ${monthName(length)}`;
+    const withYear = (text: string) => `${text}${monthFirst ? ',' : ''} ${year}`;
+    const withWeekday = (length: NameLength, text: string) =>
+      `${name(length)}${monthFirst ? ',' : ''} ${text}`;
     switch (style) {
       case 'day':
         return day;
       case 'short':
         return dayMonth('short');
+      case 'shortYear':
+        return withYear(dayMonth('short'));
       case 'dayMonth':
         return dayMonth('long');
+      case 'dayMonthYear':
+        return withYear(dayMonth('long'));
+      case 'monthYear':
+        return `${monthName('long')} ${year}`;
       case 'weekday':
-        return weekday(weekdayOf(iso), 'short');
+        return name('short');
       case 'dayName':
-        return weekday(weekdayOf(iso), 'long');
-      case 'long': {
-        const [name, year] = [weekday(weekdayOf(iso), 'short'), iso.slice(0, 4)];
-        return monthFirst
-          ? `${name}, ${dayMonth('short')}, ${year}`
-          : `${name} ${dayMonth('short')} ${year}`;
-      }
+        return name('long');
+      case 'weekdayDay':
+        return `${name('short')} ${day}`;
+      case 'weekdayShort':
+        return withWeekday('short', dayMonth('short'));
+      case 'dayNameShort':
+        return withWeekday('long', dayMonth('short'));
+      case 'long':
+        return withWeekday('short', withYear(dayMonth('short')));
       case 'full':
-        return `${weekday(weekdayOf(iso), 'long')}${monthFirst ? ',' : ''} ${dayMonth('long')}`;
+        return withWeekday('long', dayMonth('long'));
     }
   };
   // "21–23 Dec", "29 Dec–2 Jan"
@@ -124,10 +142,16 @@ export function englishFormat(regionCode: string | undefined): Format {
   // With one decimal unless it is whole
   const distanceNumber: Format['distanceNumber'] = (metres, unit) =>
     n.trimmed(metres / metresPer(unit), 1);
+  const volumeNumber: Format['volumeNumber'] = (metres, unit) => {
+    const tenths = Math.round(metres / (metresPer(unit) / 10));
+    return tenths < 1000 ? n.decimal(tenths / 10, 1) : n.whole(metres / metresPer(unit));
+  };
   const distance = (metres: number, unit: DistanceUnit) =>
     measure(distanceNumber(metres, unit), unit);
   const paceWithUnit = (sPerKm: number, unit: DistanceUnit) =>
     measure(pace(sPerKm, unit), paceUnit(unit));
+  const speed = (sPerKm: number, unit: DistanceUnit) =>
+    measure(speedNumber(3600 / sPerKm, unit), speedUnit(unit));
   const wholeMetres = (metres: number) => measure(n.trimmed(metres, 0), 'm');
 
   const measures: Measures<Measure> = {
@@ -136,7 +160,8 @@ export function englishFormat(regionCode: string | undefined): Format {
     paceCeiling: (sPerKm, unit) => [...word('no faster than'), ...paceWithUnit(sPerKm, unit)],
     paceRange: ({ fast, slow }, unit) =>
       measure(`${pace(fast, unit)}–${pace(slow, unit)}`, paceUnit(unit)),
-    speed: (sPerKm, unit) => measure(speedNumber(3600 / sPerKm, unit), speedUnit(unit)),
+    speed,
+    speedCeiling: (sPerKm, unit) => [...word('up to'), ...speed(sPerKm, unit)],
     speedRange: ({ fast, slow }, unit) =>
       measure(
         `${speedNumber(3600 / slow, unit)}–${speedNumber(3600 / fast, unit)}`,
@@ -149,6 +174,7 @@ export function englishFormat(regionCode: string | undefined): Format {
       const name = unit === 'mi' ? RACE_DISTANCES.get(metres) : undefined;
       return name ? [name] : distance(metres, unit);
     },
+    volume: (metres, unit) => measure(volumeNumber(metres, unit), unit),
     climb: (metres, unit) =>
       unit === 'mi'
         ? measure(n.trimmed(Math.round(metres * FEET_PER_METRE), 0), 'ft')
@@ -173,6 +199,11 @@ export function englishFormat(regionCode: string | undefined): Format {
       }
     },
     duration,
+    minutes: (minutes) => measure(String(minutes), 'min'),
+    totalTime: (seconds) => {
+      const { hours, minutes } = hoursAndMinutes(seconds);
+      return measure(`${hours}:${pad2(minutes)}`, 'h');
+    },
     // "45 min", "3 h 02"
     activityTime: (seconds) => {
       const { hours, minutes } = hoursAndMinutes(Math.max(60, seconds));
@@ -191,6 +222,12 @@ export function englishFormat(regionCode: string | undefined): Format {
     about: (seconds) => [...word('about'), ...duration(seconds)],
     raceTime: (seconds) => number(clock(seconds)),
     raceRange: (fastS, slowS) => number(`${clock(fastS)}–${clock(slowS)}`),
+    heartRate: (bpm) => measure(String(bpm), 'bpm'),
+    heartRateRange: (min, max) => measure(`${min}–${max}`, 'bpm'),
+    sets: (sets, of) => [
+      ...measure(String(sets), '×'),
+      ...('reps' in of ? number(String(of.reps)) : measure(String(of.seconds), 's')),
+    ],
     temperature: (degrees, unit) => measure(n.trimmed(degrees, 1), `°${unit}`),
     elevation: (height, unit) => measure(n.whole(height), unit),
   };
@@ -204,7 +241,9 @@ export function englishFormat(regionCode: string | undefined): Format {
     speedNumber,
     speedUnit,
     distanceNumber,
+    volumeNumber,
     vdot: (vdot) => n.decimal(vdot, 1),
+    timeOfDay: (hours, minutes) => `${pad2(hours)}:${pad2(minutes)}`,
     weekday,
     month,
   };

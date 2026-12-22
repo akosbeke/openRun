@@ -25,7 +25,6 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
-import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import type { Propose } from '../lib/planStore';
@@ -293,7 +292,7 @@ describe('Workout', () => {
     expect(kicker()).toBe('Race');
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(figures()).toContain('Distance 10 km');
-    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+    expect(screen.getByText(text.format.raceTime(race.targetTimeS))).toBeTruthy();
     expect(whyItems()).toEqual(race.why.map((r) => explain(r, 'km')));
   });
 
@@ -866,7 +865,7 @@ describe('Workout for the goal race', () => {
         raceResult={{ distanceM: race.distanceM, timeS: 2970, date: race.date }}
       />,
     );
-    expect(screen.getByText(`Your result: ${formatRaceTime(2970)}`)).toBeTruthy();
+    expect(screen.getByText(`Your result: ${text.format.raceTime(2970)}`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit result' }));
     const sheet = screen.getByRole('dialog', { name: 'Your race result' });
@@ -1250,7 +1249,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`;
+  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout

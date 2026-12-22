@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { FC } from 'react';
 import { chainEnd, chainPart } from '@openrun/engine';
 import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
@@ -27,26 +28,25 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { raceSession, weekOn } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import { onFirstClick } from '../lib/navigation';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 // Such as "Spring 10K, 14 March"
-function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit): string {
+function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit, text: Text): string {
   const { request } = plan;
-  const name = planName(request, unit);
+  const name = planName(request, unit, text);
   if (request.kind !== 'race') {
     const n = plan.weeks.length;
     return `${name}, ${plan.openEnded ? 'open-ended' : `${n} ${n === 1 ? 'week' : 'weeks'}`}`;
   }
   const race = raceSession(plan);
   if (!race) throw new Error('Race plan has no race session');
-  const year = race.date.slice(0, 4);
-  const day = formatDate(race.date, 'dayMonth');
-  return `${name}, ${day}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
+  const thisYear = race.date.slice(0, 4) === today.slice(0, 4);
+  return `${name}, ${text.format.date(race.date, thisYear ? 'dayMonth' : 'dayMonthYear')}`;
 }
 
 type Editable = {
@@ -115,6 +115,7 @@ export const PlanScreen: FC<
 > = (props) => {
   const { plan, date, today, activities, readOnly } = props;
   const unit = useUnit();
+  const text = useText();
   const [sheet, setSheet] = useState<
     | 'adjust'
     | 'raceTime'
@@ -144,7 +145,9 @@ export const PlanScreen: FC<
             </BackLink>
           }
           title={title}
-          sub={[planDates(plan, end), ...(outcome ? [OUTCOME_NAMES[outcome]] : [])].join(' · ')}
+          sub={[planDates(plan, text, end), ...(outcome ? [OUTCOME_NAMES[outcome]] : [])].join(
+            ' · ',
+          )}
         />
         <PlanOverview
           plan={plan}
@@ -192,7 +195,7 @@ export const PlanScreen: FC<
     <div className="plan">
       <ScreenHeader
         title="Plan"
-        sub={headerLine(plan, today, unit)}
+        sub={headerLine(plan, today, unit, text)}
         action={
           <IconButton
             icon="sliders"

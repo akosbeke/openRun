@@ -6,7 +6,7 @@ import { pastRows } from '../components/PastRows';
 import type { PastRow } from '../components/PastRows';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
-import { monthTitle } from '../lib/progressText';
+import { useText } from '../lib/text';
 
 type Month = { month: string; rows: PastRow[] };
 
@@ -27,6 +27,7 @@ export const AllActivities: FC<{
   activities: readonly ActivityRecord[];
   date: IsoDate;
 }> = ({ counted, activities, date }) => {
+  const { format } = useText();
   const months = useMemo(
     () => byMonth(pastRows(counted, activities, date)),
     [counted, activities, date],
@@ -40,7 +41,7 @@ export const AllActivities: FC<{
         </Panel>
       ) : (
         months.map(({ month, rows }) => {
-          const title = monthTitle(month);
+          const title = format.date(month, 'monthYear');
           return (
             <Panel key={month} title={title} label={title}>
               <ul className="past-run-list">{rows.map((item) => item.row)}</ul>

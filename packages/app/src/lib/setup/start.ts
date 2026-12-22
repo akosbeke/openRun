@@ -2,7 +2,6 @@ import { PlanTooLongError, generatePlan, withUnit } from '@openrun/engine';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 import { addDays, nextMonday } from '../dates';
-import { formatDate } from '../format';
 import { faultOf } from '../problemMessage';
 import type { OwnMessages } from '../problemMessage';
 import { draftToRequest } from './draft';
@@ -27,13 +26,13 @@ function weeksFrom(d: SetupDraft, startDate: IsoDate, unit: DistanceUnit): numbe
   return generatePlan(withUnit(request, unit)).weeks.length;
 }
 
-const OWN: OwnMessages = {
+const own = (text: Text): OwnMessages => ({
   'plan-too-short': ({ params }) =>
     `Too close to race day: this race needs at least ${params.minWeeks} weeks. Pick a later race date.`,
   'plan-too-long': ({ params: { start } }) =>
-    `Race is too far away: earliest sensible start is ${formatDate(start, 'weekday')} ${formatDate(start, 'short')}.`,
+    `Race is too far away: earliest sensible start is ${text.format.date(start, 'weekdayShort')}.`,
   'race-before-start': 'The race is on or before this start date. Pick a later race date.',
-};
+});
 
 export function startOptions(
   d: SetupDraft,
@@ -48,7 +47,7 @@ export function startOptions(
     } catch (e) {
       if (e instanceof PlanTooLongError) suggested ??= e.suggestedStartDate;
       const fault = faultOf(e);
-      const message = setupMessage(e, text, unit, OWN);
+      const message = setupMessage(e, text, unit, own(text));
       return { label, date, ok: false, message, ...(fault !== undefined && { fault }) };
     }
   };

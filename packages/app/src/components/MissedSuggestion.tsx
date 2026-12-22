@@ -1,8 +1,8 @@
 import type { FC } from 'react';
 import { missedSuggestion } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
+import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -14,6 +14,7 @@ export const MissedSuggestion: FC<{
   onDismiss: (args: DismissArgs) => void;
   goTo: (date: IsoDate) => void;
 }> = ({ plan, today, pendingIds, propose, onDismiss, goTo }) => {
+  const { format } = useText();
   const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
@@ -25,7 +26,7 @@ export const MissedSuggestion: FC<{
           <p>
             {fullWeek
               ? 'You’ve missed a week of runs.'
-              : `You’ve missed ${missed} runs since ${formatDate(since, 'weekday')} ${formatDate(since, 'short')}.`}
+              : `You’ve missed ${missed} runs since ${format.date(since, 'weekdayShort')}.`}
           </p>
           <p>Ease back in?</p>
         </>

@@ -2,7 +2,6 @@ import type { RunRecord, TrackPoint } from '@openrun/engine';
 import { applyOperation, fingerprint } from '@openrun/training';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
-import { planName } from '../session';
 import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
 import type { Client, SendAnswer } from './client';
@@ -92,7 +91,7 @@ export const hasTraining = (doc: TrainingDocument): boolean =>
 export function summaryOf(doc: TrainingDocument, updatedAt?: string): Summary {
   const request = doc.chain?.current.plan.request;
   return {
-    ...(request !== undefined && { plan: planName(request, doc.unit ?? 'km') }),
+    ...(request !== undefined && { plan: { request, unit: doc.unit ?? 'km' } }),
     ...(request?.kind === 'race' && { race: request.race.date }),
     runs: doc.runs.length,
     training: hasTraining(doc),

@@ -17,7 +17,6 @@ import { Notice } from '../../../components/ui/Notice';
 import { Panel } from '../../../components/ui/Panel';
 import { Row } from '../../../components/ui/Row';
 import { planRange, raceSession } from '../../../lib/dates';
-import { formatDate, formatDistance } from '../../../lib/format';
 import type { Loaded } from '../../../lib/planSource';
 import { onFirstClick } from '../../../lib/navigation';
 import { setupHash } from '../../../lib/route';
@@ -88,17 +87,19 @@ function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: Dist
   }
 }
 
-function summary(plan: Plan, unit: DistanceUnit): string {
+function summary(plan: Plan, unit: DistanceUnit, text: Text): string {
   const { start, end } = planRange(plan);
   const last = raceSession(plan)?.date ?? end;
   const length = plan.openEnded ? 'open-ended' : `${plan.weeks.length} weeks`;
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   const metres = plan.weeks.reduce((sum, w) => sum + (w.plannedDistanceM ?? 0), 0);
   const unitM = metresPer(unit);
-  const total = byDistance ? [formatDistance(Math.round(metres / unitM) * unitM, unit)] : [];
-  return [`${formatDate(start, 'short')} – ${formatDate(last, 'short')}`, length, ...total].join(
-    ' · ',
-  );
+  const total = byDistance ? [text.format.distance(Math.round(metres / unitM) * unitM, unit)] : [];
+  return [
+    `${text.format.date(start, 'short')} – ${text.format.date(last, 'short')}`,
+    length,
+    ...total,
+  ].join(' · ');
 }
 
 // confirmReplace: creating the plan abandons the stored one, so the runner is asked first
@@ -116,7 +117,7 @@ export const PreviewStep: FC<{
     [draft, fixedStart, text, unit],
   );
   useLoggedFault(preview.ok ? undefined : preview.fault);
-  const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
+  const facts = useMemo(() => builtFrom(draft, unit, text), [draft, unit, text]);
   const [confirming, setConfirming] = useState(false);
 
   const create = () => {
@@ -139,8 +140,8 @@ export const PreviewStep: FC<{
     <SetupFrame
       {...frame}
       {...(preview.ok && {
-        title: planName(preview.request, unit),
-        why: summary(preview.plan, unit),
+        title: planName(preview.request, unit, text),
+        why: summary(preview.plan, unit, text),
       })}
       footer={footer}
     >

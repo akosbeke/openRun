@@ -10,7 +10,6 @@ import {
   unitSplits,
 } from '@openrun/engine';
 import type {
-  DistanceUnit,
   IsoDate,
   PersonalRecords,
   Plan,
@@ -38,14 +37,6 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { findSession } from '../lib/dates';
-import {
-  formatClimb,
-  formatDate,
-  formatPace,
-  formatPaceWithUnit,
-  formatRaceTime,
-  formatRunDistance,
-} from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
@@ -64,10 +55,10 @@ const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
   slow: 'slow',
 };
 
-const paceOf = (kph: number, unit: DistanceUnit) => formatPace(3600 / kph, unit);
-
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
+  const { format } = useText();
+  const paceOf = (kph: number) => format.pace(3600 / kph, unit);
   return (
     <Panel title="Plan vs actual" label="Plan vs actual">
       {/* The roles stay when the styles lay its rows out in two lines, for large text */}
@@ -94,9 +85,9 @@ function Reps({ planned }: { planned: RunPlanned }) {
               <th scope="row" role="rowheader">
                 Rep {i + 1}
               </th>
-              <td role="cell">{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
+              <td role="cell">{rep.kph === undefined ? '–' : paceOf(rep.kph)}</td>
               <td className="table-faint" role="cell">
-                {paceOf(rep.band.maxKph, unit)}–{paceOf(rep.band.minKph, unit)}
+                {paceOf(rep.band.maxKph)}–{paceOf(rep.band.minKph)}
               </td>
               <td role="cell">
                 {rep.verdict === 'inBand' && (
@@ -143,6 +134,7 @@ function BestEfforts({
   track: readonly TrackPoint[];
   records: PersonalRecords<RunSummary> | undefined;
 }) {
+  const { format } = useText();
   const efforts = runBestEfforts(run, track, records);
   if (efforts.length === 0) return null;
   return (
@@ -153,7 +145,7 @@ function BestEfforts({
             <Row
               title={recordName(distanceM)}
               {...(record && { sub: 'Your record' })}
-              value={formatRaceTime(timeS)}
+              value={format.raceTime(timeS)}
             />
           </li>
         ))}
@@ -271,8 +263,8 @@ function LinkRun({
             session,
             run,
             title: text.runName(session.nameId),
-            sub: `${formatDate(session.date, 'weekday')} ${formatDate(session.date, 'short')}`,
-            value: sessionSize(session, unit),
+            sub: text.format.date(session.date, 'weekdayShort'),
+            value: sessionSize(session, unit, text.format),
           }))}
           onLink={onLink}
           onClose={() => setOpen(false)}
@@ -382,7 +374,7 @@ export function RunScreen({
       <PageHeader
         back={<BackToActivity date={date} />}
         title={planned ? text.runName(planned.nameId) : 'Run'}
-        sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')} · ${
+        sub={`${text.format.date(run.date, 'weekdayShort')} · ${
           run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
         }`}
       />
@@ -390,20 +382,25 @@ export function RunScreen({
         <Figures
           columns={3}
           figures={[
-            { label: 'Distance', value: formatRunDistance(run.distanceM, unit) },
-            { label: 'Time', value: formatRaceTime(run.movingS) },
+            { label: 'Distance', value: text.format.runDistanceParts(run.distanceM, unit) },
+            { label: 'Time', value: text.format.raceTimeParts(run.movingS) },
             {
               label: 'Avg pace',
-              value: pace === undefined ? '–' : formatPaceWithUnit(pace, unit),
+              value:
+                pace === undefined
+                  ? [{ text: '–', num: true }]
+                  : text.format.paceWithUnitParts(pace, unit),
             },
-            ...(hr ? [{ label: 'Avg HR', value: `${hr.avg} bpm` }] : []),
-            ...(effort === undefined ? [] : [{ label: 'Effort', value: `${effort} /10` }]),
+            ...(hr ? [{ label: 'Avg HR', value: text.format.heartRateParts(hr.avg) }] : []),
+            ...(effort === undefined
+              ? []
+              : [{ label: 'Effort', value: text.format.measureParts(String(effort), '/10') }]),
             ...(run.ascentM === undefined
               ? []
-              : [{ label: 'Climb', value: formatClimb(run.ascentM, unit) }]),
+              : [{ label: 'Climb', value: text.format.climbParts(run.ascentM, unit) }]),
             ...(run.descentM === undefined
               ? []
-              : [{ label: 'Descent', value: formatClimb(run.descentM, unit) }]),
+              : [{ label: 'Descent', value: text.format.climbParts(run.descentM, unit) }]),
           ]}
         />
         {planned?.shape && (

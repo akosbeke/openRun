@@ -99,6 +99,42 @@ const TODAY: Rows = {
     [[120, 'mi'], '394_ft'],
     [[1200, 'mi'], '3937_ft'],
   ],
+  volumeNumber: [
+    [[0, 'km'], '0.0'],
+    [[99_949, 'km'], '99.9'],
+    [[99_950, 'km'], '100'],
+    [[1_418_200, 'km'], '1,418'],
+    [[34_340, 'mi'], '21.3'],
+    [[160_900, 'mi'], '100'],
+  ],
+  volume: [
+    [[34_340, 'km'], '34.3_km'],
+    [[1_931_212.8, 'mi'], '1,200_mi'],
+  ],
+  totalTime: [
+    [[29], '0:00_h'],
+    [[19_320], '5:22_h'],
+    [[526_800], '146:20_h'],
+  ],
+  minutes: [
+    [[5], '5_min'],
+    [[75], '75_min'],
+  ],
+  speedCeiling: [
+    [[370, 'km'], 'up to 9.7_km/h'],
+    [[370, 'mi'], 'up to 6.0_mph'],
+  ],
+  sets: [
+    [[4, { reps: 5 }], '4_×_5'],
+    [[3, { seconds: 40 }], '3_×_40_s'],
+  ],
+  heartRate: [[[142], '142_bpm']],
+  heartRateRange: [[[120, 150], '120–150_bpm']],
+  timeOfDay: [
+    [[9, 5], '09:05'],
+    [[0, 0], '00:00'],
+    [[21, 30], '21:30'],
+  ],
   duration: [
     [[0], '0_min'],
     [[29], '0_min'],
@@ -167,6 +203,12 @@ const TODAY: Rows = {
     [['2026-12-31', 'long'], 'Thu 31 Dec 2026'],
     [['2027-01-01', 'long'], 'Fri 1 Jan 2027'],
     [['2028-02-29', 'full'], 'Tuesday 29 February'],
+    [['2026-09-05', 'shortYear'], '5 Sep 2026'],
+    [['2026-09-05', 'dayMonthYear'], '5 September 2026'],
+    [['2026-09-05', 'monthYear'], 'September 2026'],
+    [['2026-09-05', 'weekdayDay'], 'Sat 5'],
+    [['2026-09-05', 'weekdayShort'], 'Sat 5 Sep'],
+    [['2026-09-05', 'dayNameShort'], 'Saturday 5 Sep'],
   ],
   dateRange: [
     [['2026-12-23', '2026-12-23'], '23 Dec'],
@@ -221,6 +263,18 @@ describe('formats without a region', () => {
     expect([f().month(0, 'short'), f().month(11, 'long')]).toEqual(['Jan', 'December']);
   });
 
+  it('shortens weekdays and months to a letter', () => {
+    expect([f().weekday('tue', 'narrow'), f().month(1, 'narrow')]).toEqual(['T', 'F']);
+  });
+
+  it('rolls a day that does not exist over to the next month', () => {
+    expect(f().date('2027-02-30', 'weekdayShort')).toBe('Tue 2 Mar');
+  });
+
+  it('names a month alone', () => {
+    expect(f().date('2026-12', 'monthYear')).toBe('December 2026');
+  });
+
   it('refuses a month outside the year', () => {
     expect(() => f().month(12, 'short')).toThrow(RangeError);
   });
@@ -235,6 +289,8 @@ describe('measures in parts', () => {
     ['pace range', f().paceRangeParts({ fast: 299, slow: 309 }, 'km'), ['[4:59–5:09]', '/km']],
     ['pace ceiling', f().paceCeilingParts(370, 'km'), ['no faster than', '[6:10]', '/km']],
     ['speed', f().speedParts(300, 'mi'), ['[7.5]', 'mph']],
+    ['speed ceiling', f('DE').speedCeilingParts(370, 'km'), ['up to', '[9,7]', 'km/h']],
+    ['volume', f().volumeParts(1_418_200, 'km'), ['[1,418]', 'km']],
     [
       'speed range',
       f('DE').speedRangeParts({ fast: 300, slow: 308 }, 'km'),
@@ -262,6 +318,8 @@ describe('formats by region', () => {
     expect(f('DE').speed(300, 'km')).toBe('12,0 km/h');
     expect(f('DE').vdot(45.2)).toBe('45,2');
     expect(f('DE').whole(1234)).toBe('1.234');
+    expect(f('DE').volume(34_340, 'km')).toBe('34,3 km');
+    expect(f('DE').volume(1_418_200, 'km')).toBe('1.418 km');
     expect(f('HU').whole(12345)).toBe('12\u00a0345');
     expect(f('IE').distance(5200, 'km')).toBe('5.2 km');
     expect(f('US').whole(1234)).toBe('1,234');
@@ -290,6 +348,15 @@ describe('formats by region', () => {
     ]);
     expect(f('GB').date('2026-12-21', 'short')).toBe('21 Dec');
     expect(f('CA').date('2026-12-21', 'short')).toBe('21 Dec');
+    const joint = ['shortYear', 'dayMonthYear', 'monthYear', 'weekdayDay', 'weekdayShort'] as const;
+    expect([...joint, 'dayNameShort' as const].map((s) => f('US').date('2026-12-21', s))).toEqual([
+      'Dec 21, 2026',
+      'December 21, 2026',
+      'December 2026',
+      'Mon 21',
+      'Mon, Dec 21',
+      'Monday, Dec 21',
+    ]);
     expect(f('US').dateRange('2026-12-21', '2026-12-21')).toBe('Dec 21');
     expect(f('US').dateRange('2026-12-21', '2026-12-24')).toBe('Dec 21–24');
     expect(f('US').dateRange('2026-12-30', '2027-01-03')).toBe('Dec 30–Jan 3');

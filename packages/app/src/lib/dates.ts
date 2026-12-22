@@ -8,6 +8,7 @@ import type {
   TuneUpSession,
   Week,
 } from '@openrun/engine';
+import type { Measure } from '@openrun/text';
 
 const DAY_MS = 86_400_000;
 
@@ -47,6 +48,12 @@ export function changeMondays(
     .filter((monday) => !done.some((date) => date >= monday));
 }
 
+const word = (text: string): Measure => [{ text, num: false }];
+const counted = (n: number, unit: string): Measure => [
+  { text: String(n), num: true },
+  ...word(n === 1 ? unit : `${unit}s`),
+];
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // How long ago an ISO instant was, in its largest whole unit; a time ahead of now is just now
@@ -59,15 +66,16 @@ export function ago(at: string, now: Date): string {
   return `${plural(Math.floor(hours / 24), 'day')} ago`;
 }
 
-export function raceCountdown(from: IsoDate, to: IsoDate): { label: string; value: string } {
+export function raceCountdown(from: IsoDate, to: IsoDate): { label: string; value: Measure } {
   const days = Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-  if (days === 0) return { label: 'Race', value: 'Today' };
-  if (days < 0) return { label: 'Race was', value: `${plural(-days, 'day')} ago` };
+  if (days === 0) return { label: 'Race', value: word('Today') };
+  if (days < 0) return { label: 'Race was', value: [...counted(-days, 'day'), ...word('ago')] };
   const weeks = Math.floor(days / 7);
   const rest = days % 7;
-  const value = [weeks > 0 && plural(weeks, 'week'), rest > 0 && plural(rest, 'day')]
-    .filter(Boolean)
-    .join(' ');
+  const value = [
+    ...(weeks > 0 ? counted(weeks, 'week') : []),
+    ...(rest > 0 ? counted(rest, 'day') : []),
+  ];
   return { label: 'Race in', value };
 }
 

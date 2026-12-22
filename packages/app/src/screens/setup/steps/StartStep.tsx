@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
 import { localToday } from '../../../lib/dates';
-import { formatDate } from '../../../lib/format';
 import { useLoggedFault } from '../../../lib/problemMessage';
 import { startOptions } from '../../../lib/setup/start';
 import { useText } from '../../../lib/text';
@@ -11,7 +10,8 @@ import type { StepProps } from '../StepProps';
 
 export const StartStep: FC<StepProps> = ({ draft, update }) => {
   const unit = useUnit();
-  const options = startOptions(draft, localToday(new Date()), unit, useText());
+  const text = useText();
+  const options = startOptions(draft, localToday(new Date()), unit, text);
   const faults = new Set(options.flatMap((o) => (!o.ok && o.fault !== undefined ? [o.fault] : [])));
   useLoggedFault(faults.size > 0 ? [...faults].join('; ') : undefined);
   const okDates = options.flatMap((o) => (o.ok ? [o.date] : []));
@@ -25,7 +25,7 @@ export const StartStep: FC<StepProps> = ({ draft, update }) => {
     <div className="setup-fields">
       <ChoiceGroup label="Start date" hideLabel>
         {options.map((o) => {
-          const day = `${formatDate(o.date, 'weekday')} ${formatDate(o.date, 'short')}`;
+          const day = text.format.date(o.date, 'weekdayShort');
           return (
             <ChoiceRow
               key={o.label}

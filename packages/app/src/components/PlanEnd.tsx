@@ -1,17 +1,10 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan, Problem } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { followerStart } from '@openrun/training';
 import type { ArchivedPlan, ChainState } from '@openrun/training';
 import type { ArchiveList } from '../lib/archiveStore';
-import {
-  formatDate,
-  formatDistance,
-  formatPaceCeiling,
-  formatPaceWithUnit,
-  formatRaceTime,
-  unbroken,
-} from '../lib/format';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
 import { wordProblem } from '../lib/problemMessage';
@@ -50,13 +43,17 @@ const Status = ({ text }: { text: string }) => (
   </p>
 );
 
-function nextText({ plan, lined }: NonNullable<Chain['next']>, unit: DistanceUnit): string {
+function nextText(
+  { plan, lined }: NonNullable<Chain['next']>,
+  unit: DistanceUnit,
+  text: Text,
+): string {
   if (plan.request.kind === 'recovery') {
     const n = plan.weeks.length;
     return `Recovery, ${n} ${n === 1 ? 'week' : 'weeks'}`;
   }
   if (!lined && plan.openEnded) return 'Easy running until you pick a goal';
-  return `${planName(plan.request, unit)}, starts ${formatDate(plan.request.startDate, 'short')}`;
+  return `${planName(plan.request, unit, text)}, starts ${text.format.date(plan.request.startDate, 'short')}`;
 }
 
 function NextPlan({
@@ -80,10 +77,10 @@ function NextPlan({
   const waiting = next?.lined ? undefined : lined;
   return (
     <Group title="Next plan">
-      {next && <Row title={nextText(next, unit)} href={toHash({ name: 'next' }, date)} />}
+      {next && <Row title={nextText(next, unit, text)} href={toHash({ name: 'next' }, date)} />}
       {waiting && (
         <Row
-          title={`${planName(waiting, unit)}, starts ${formatDate(
+          title={`${planName(waiting, unit, text)}, starts ${text.format.date(
             followerStart(plan, next?.plan) ?? waiting.startDate,
             'short',
           )}`}
@@ -126,15 +123,19 @@ function runDistance(plan: Plan): { doneM: number; plannedM: number } {
   return { doneM, plannedM };
 }
 
-function pastText({ plan, outcome, raceResult, end }: ArchivedPlan, unit: DistanceUnit): string {
+function pastText(
+  { plan, outcome, raceResult, end }: ArchivedPlan,
+  unit: DistanceUnit,
+  text: Text,
+): string {
   const { doneM, plannedM } = runDistance(plan);
   return [
-    planDates(plan, end),
+    planDates(plan, text, end),
     OUTCOME_NAMES[outcome],
     ...(plannedM > 0
-      ? [`${formatDistance(doneM, unit)} of ${formatDistance(plannedM, unit)}`]
+      ? [`${text.format.distance(doneM, unit)} of ${text.format.distance(plannedM, unit)}`]
       : []),
-    ...(raceResult ? [`Race ${formatRaceTime(raceResult.timeS)}`] : []),
+    ...(raceResult ? [`Race ${text.format.raceTime(raceResult.timeS)}`] : []),
   ].join(' · ');
 }
 
@@ -143,6 +144,7 @@ export const hasPastPlans = ({ entries, dropped, indexReadable }: ArchiveList) =
 
 export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
   const unit = useUnit();
+  const text = useText();
   const { entries, dropped, indexReadable } = archive;
   const notice = !indexReadable
     ? "Past plans couldn't be read."
@@ -156,8 +158,8 @@ export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: Is
         {entries.map((entry) => (
           <li key={entry.id}>
             <Row
-              title={planName(entry.plan.request, unit)}
-              sub={pastText(entry, unit)}
+              title={planName(entry.plan.request, unit, text)}
+              sub={pastText(entry, unit, text)}
               href={toHash({ name: 'past', id: entry.id }, date)}
             />
           </li>
@@ -226,7 +228,7 @@ const ZonePanel = ({
         {rows.map(([name, value]) => (
           <tr key={name}>
             <th scope="row">{name}</th>
-            <td className="table-faint">{unbroken(value)}</td>
+            <td className="table-faint">{value}</td>
           </tr>
         ))}
       </tbody>
@@ -238,14 +240,14 @@ export function PlanDetails({ plan }: { plan: Plan }) {
   const unit = useUnit();
   const text = useText();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
-  const pace = (sPerKm: number) => formatPaceWithUnit(sPerKm, unit);
+  const pace = (sPerKm: number) => text.format.unbroken.paceWithUnit(sPerKm, unit);
   return (
     <>
       {paces && (
         <ZonePanel
           title="Pace zones"
           rows={[
-            ['Easy', formatPaceCeiling(paces.easyCeiling, unit)],
+            ['Easy', text.format.unbroken.paceCeiling(paces.easyCeiling, unit)],
             ['Marathon', pace(paces.marathon)],
             ['Threshold', pace(paces.threshold)],
             ['Interval', pace(paces.interval)],
@@ -257,14 +259,17 @@ export function PlanDetails({ plan }: { plan: Plan }) {
         <ZonePanel
           title="Heart rate zones"
           className="table table-tight plan-hr-zones"
-          rows={hrZones.map((zone, i) => [`Zone ${i + 1}`, `${zone.min}–${zone.max} bpm`])}
+          rows={hrZones.map((zone, i) => [
+            `Zone ${i + 1}`,
+            text.format.unbroken.heartRateRange(zone.min, zone.max),
+          ])}
         />
       )}
       <Panel title="Plan details" label="Plan details">
         <p className="plan-text">
           {vdot === undefined
             ? 'Paces by effort'
-            : `VDOT ${vdot.toFixed(1)}${vdotEstimated ? ' (estimated)' : ''}`}
+            : `VDOT ${text.format.vdot(vdot)}${vdotEstimated ? ' (estimated)' : ''}`}
         </p>
         {plan.warnings.length > 0 && (
           <>

@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import type { Block, RunSession, Step } from '@openrun/engine';
-import { splitMeasure, unbroken } from '../lib/format';
-import { EFFORT_NAMES, stepGoal, stepName, stepSections, stepTarget } from '../lib/session';
+import { EFFORT_NAMES, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';
 
@@ -16,8 +16,9 @@ function StepRow({
   mode,
 }: StepProps & { step: Step; heading?: string | undefined }) {
   const unit = useUnit();
+  const text = useText();
   const { effort } = step.target;
-  const target = stepTarget(step, mode, unit);
+  const target = stepTarget(step, mode, unit, text.format.unbroken);
   return (
     <div className="step">
       <span
@@ -32,10 +33,10 @@ function StepRow({
         {heading === undefined ? stepName(step, mode) : <h2>{heading}</h2>}{' '}
         <span className="step-goal">
           {heading !== undefined && step.kind !== 'run' && `${stepName(step, mode)} `}
-          <Measure parts={splitMeasure(stepGoal(step, session, unit)).parts} />
+          <Measure parts={stepGoalParts(step, session, unit, text)} />
         </span>
       </div>
-      <span className="step-target">{unbroken(target)}</span>
+      <span className="step-target">{target}</span>
     </div>
   );
 }

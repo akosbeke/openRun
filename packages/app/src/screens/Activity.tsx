@@ -20,9 +20,9 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ProgressView } from '../components/VolumeSection';
-import { formatDate } from '../lib/format';
-import { formatHours, formatVolume, monthLine } from '../lib/progressText';
+import { monthLine } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 // The rest is on the page of all activities
@@ -32,6 +32,7 @@ const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't 
 
 function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
   const unit = useUnit();
+  const text = useText();
   const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
   const first = total.start;
   return (
@@ -39,13 +40,13 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
       <Figures
         columns={3}
         figures={[
-          { label: 'Runs', value: String(total.runs) },
-          { label: 'Distance', value: `${formatVolume(total.distanceM, unit)} ${unit}` },
-          { label: 'Time', value: `${formatHours(total.movingS)} h` },
+          { label: 'Runs', value: [{ text: String(total.runs), num: true }] },
+          { label: 'Distance', value: text.format.volumeParts(total.distanceM, unit) },
+          { label: 'Time', value: text.format.totalTimeParts(total.movingS) },
         ]}
       />
       <p className="activity-note">
-        {`Since ${formatDate(first, 'short')} ${first.slice(0, 4)}, every run in Apple Health.`}
+        {`Since ${text.format.date(first, 'shortYear')}, every run in Apple Health.`}
       </p>
     </Panel>
   );
@@ -81,13 +82,14 @@ export const Activity: FC<{
   recordsPending,
 }) => {
   const unit = useUnit();
+  const text = useText();
   const hasRuns = counted.length > 0;
   const past = useMemo(() => pastRows(counted, activities, date), [counted, activities, date]);
   return (
     <div className="activity">
       <ScreenHeader
         title="Activity"
-        sub={monthLine(counted, today, unit)}
+        sub={monthLine(counted, today, unit, text)}
         action={
           <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
         }

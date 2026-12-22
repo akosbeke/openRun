@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react';
+import { textFor } from '@openrun/text';
 import { useState } from 'react';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft, SetupStep } from '../lib/setup/draft';
+import { TextContext } from '../lib/text';
 import { UnitContext } from '../lib/unit';
 import { SetupFlow } from '../screens/setup/SetupFlow';
 import { applyPatch } from '../screens/setup/useSetupDraft';
@@ -18,10 +20,12 @@ export function renderStep(
     confirmReplace = false,
     fixedStart,
     unit = 'km',
+    region,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
     unit?: DistanceUnit;
+    region?: string;
   } = {},
 ) {
   const clear = vi.fn();
@@ -43,10 +47,13 @@ export function renderStep(
       />
     );
   };
+  const text = textFor('en', region);
   const inUnit = (value: DistanceUnit) => (
-    <UnitContext.Provider value={value}>
-      <Harness />
-    </UnitContext.Provider>
+    <TextContext.Provider value={text}>
+      <UnitContext.Provider value={value}>
+        <Harness />
+      </UnitContext.Provider>
+    </TextContext.Provider>
   );
   const { rerender } = render(inUnit(unit));
   const setUnit = (value: DistanceUnit) => rerender(inUnit(value));

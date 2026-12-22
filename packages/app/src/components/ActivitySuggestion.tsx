@@ -1,7 +1,6 @@
 import type { FC } from 'react';
 import { activitySuggestion } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
-import { formatHoursMinutes } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';
 import { Button } from './ui/Button';
@@ -24,7 +23,7 @@ export const ActivitySuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
-  const { activityNoun } = useText();
+  const { activityNoun, format } = useText();
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
@@ -35,7 +34,7 @@ export const ActivitySuggestion: FC<{
       text={
         <>
           <p>
-            {`Your ${formatHoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
+            {`Your ${format.hoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
           </p>
           <p>Go easier on it?</p>
         </>

@@ -1,4 +1,4 @@
-import { formatTime, parseTime } from './time';
+import { parseTime } from './time';
 
 describe('parseTime', () => {
   it('reads minutes and seconds', () => {
@@ -20,12 +20,4 @@ describe('parseTime', () => {
       expect(parseTime(text)).toBeNull();
     },
   );
-});
-
-describe('formatTime', () => {
-  it('writes seconds as m:ss or h:mm:ss', () => {
-    expect(formatTime(3120)).toBe('52:00');
-    expect(formatTime(307)).toBe('5:07');
-    expect(formatTime(6330)).toBe('1:45:30');
-  });
 });

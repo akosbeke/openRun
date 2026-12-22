@@ -298,15 +298,16 @@ test.describe('fitness step', () => {
     await week(page);
     await expectStep(page, 'fitness');
     const hints = page.locator('p').and(page.getByRole('status'));
-    await expect(hints).toHaveText(['', '']);
-    const room = await hints.first().evaluate((hint) => {
-      const { parentElement: parent, nextElementSibling: next } = hint;
-      const before = parent?.offsetHeight ?? 0;
-      next?.remove();
-      hint.remove();
-      return before - (parent?.offsetHeight ?? 0);
+    // For the time, the date, the weekly volume and the longest run
+    await expect(hints).toHaveText(['', '', '', '']);
+    const [before, after] = await hints.evaluateAll((all) => {
+      const parents = all.map((hint) => hint.parentElement);
+      const heights = () => parents.map((parent) => parent?.offsetHeight);
+      const withHints = heights();
+      all.forEach((hint) => hint.remove());
+      return [withHints, heights()];
     });
-    expect(room).toBe(0);
+    expect(before).toEqual(after);
   });
 });
 

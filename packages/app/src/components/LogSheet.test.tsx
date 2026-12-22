@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { LogSheet } from './LogSheet';
 
 const text = textFor('en');
@@ -28,10 +29,12 @@ const open = (
   id: string,
   initialWhere: 'treadmill' | 'outdoors' = 'treadmill',
   today: string = TODAY,
+  region = 'IE',
 ) => {
   const onSave = vi.fn<(plan: Plan) => void>();
   const onClose = vi.fn();
-  render(
+  renderInRegion(
+    region,
     <LogSheet
       plan={benchmark}
       run={run(id)}
@@ -63,6 +66,15 @@ describe('LogSheet', () => {
     const { dialog } = open(EASY);
     within(dialog).getByRole('heading', { level: 2, name: 'Log run' });
     within(dialog).getByText('Tue 1 Dec');
+  });
+
+  it('shows speeds and their change in the numbers of the region', () => {
+    const { dialog } = open(CRUISE, 'treadmill', TODAY, 'DE');
+    const [first] = rows(dialog);
+    if (!first) throw new Error('expected a rep row');
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(first.textContent).toContain('11,5 km/h');
+    expect(first.textContent).toContain('+0,1');
   });
 
   it('treadmill rows start at the planned speed and step by 0.1', () => {

@@ -11,7 +11,6 @@ import {
   sessionState,
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { formatDate } from '../lib/format';
 import { focusOn } from '../lib/pageFocus';
 import { dayEffort } from '../lib/session';
 import { useText } from '../lib/text';
@@ -101,7 +100,7 @@ function WeekPage({
           {sessions.map((s) => (
             <Bar key={s.id} session={s} longest={longest} ctx={ctx} />
           ))}
-          <span className="week-number">{formatDate(day, 'day')}</span>
+          <span className="week-number">{text.format.date(day, 'day')}</span>
         </button>
       ))}
     </div>

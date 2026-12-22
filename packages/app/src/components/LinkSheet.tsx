@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
+import type { Text } from '@openrun/text';
 import { isAppleSource, logFor, needsSpeeds } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, RunSummary, TreadmillEntry } from '@openrun/engine';
-import { formatDate, formatRaceTime, formatRunDistance } from '../lib/format';
 import { useProblemMessage } from '../lib/problemMessage';
 import { LogSheet } from './LogSheet';
 import { SheetForm } from './SheetForm';
@@ -26,20 +26,21 @@ export type LinkRow = {
 export const LINK_RUN = 'Link a run';
 
 // Apple's own app is left out, as in the runs list
-export const runDetails = ({ movingS, source }: RunSummary): string =>
-  `${formatRaceTime(movingS)}${isAppleSource(source.bundleId) ? '' : ` · ${source.app}`}`;
+export const runDetails = ({ movingS, source }: RunSummary, text: Text): string =>
+  `${text.format.raceTime(movingS)}${isAppleSource(source.bundleId) ? '' : ` · ${source.app}`}`;
 
 export const runLinkRows = (
   session: RunSession,
   runs: readonly RunSummary[],
   unit: DistanceUnit,
+  text: Text,
 ): LinkRow[] =>
   runs.map((run) => ({
     session,
     run,
-    title: `${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`,
-    sub: runDetails(run),
-    value: formatRunDistance(run.distanceM, unit),
+    title: text.format.date(run.date, 'weekdayShort'),
+    sub: runDetails(run, text),
+    value: text.format.runDistance(run.distanceM, unit),
   }));
 
 // A tap links, or first asks for the speeds of a treadmill run

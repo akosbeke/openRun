@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { IsoDate } from '@openrun/engine';
 import {
@@ -10,12 +11,13 @@ import {
 } from '@openrun/training';
 import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { vi } from 'vitest';
-import { formatDate } from '../lib/format';
 import { planName } from '../lib/session';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';
 import { fixturePlans } from '../test/plans';
 import { RecheckCard, RecheckPreview, heldOn } from './RecheckCard';
+
+const text = textFor('en');
 
 vi.mock('../lib/haptics', () => ({ tapHaptic: vi.fn() }));
 
@@ -91,7 +93,7 @@ describe('RecheckPreview', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('.preview-date')?.textContent)).toEqual(
       expected.diff.days.map(
-        (d) => `${formatDate(d.date, 'weekday')} ${formatDate(d.date, 'day')}`,
+        (d) => `${text.format.date(d.date, 'weekday')} ${text.format.date(d.date, 'day')}`,
       ),
     );
     // On the phone's plan Saturday's easy run would come to Thursday; on the server's it is gone
@@ -201,7 +203,7 @@ describe('RecheckPreview', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        `This starts ${planName(fixturePlans.benchmark.request, 'km')} in place of the plan on your server.`,
+        `This starts ${planName(fixturePlans.benchmark.request, 'km', text)} in place of the plan on your server.`,
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
@@ -232,7 +234,7 @@ describe('RecheckPreview', () => {
 
   it('a bug while working out the preview is thrown, not shown as a change it cannot show', () => {
     const broken = { ...held, args: undefined } as unknown as Operation;
-    expect(() => heldOn(server, server, broken)).toThrow(TypeError);
+    expect(() => heldOn(server, server, broken, text)).toThrow(TypeError);
   });
 
   it('offers only Drop it when the change on the caught-up plan is not what the server made', () => {

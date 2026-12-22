@@ -9,7 +9,6 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
-import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
@@ -51,7 +50,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
       )}
       {conditioned.map(({ sessionId, date, conditions }) => (
         <p key={sessionId} className="pace-note">
-          {formatDate(date, 'short')} · {NOT_COUNTED[conditions]}
+          {text.format.date(date, 'short')} · {NOT_COUNTED[conditions]}
         </p>
       ))}
       {unpaced.length > 0 && (
@@ -60,7 +59,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
             <li key={s.sessionId}>
               <Row
                 title={text.runName(s.nameId)}
-                sub={`${formatDate(s.date, 'short')} · no rep paces recorded`}
+                sub={`${text.format.date(s.date, 'short')} · no rep paces recorded`}
               />
             </li>
           ))}
@@ -71,8 +70,9 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
 }
 
 function Check({ check }: { check: PaceCheck }) {
+  const { format } = useText();
   const [kind, setKind] = useState<Kind>('speed');
-  const since = formatDate(check.sinceDate, 'short');
+  const since = format.date(check.sinceDate, 'short');
   return (
     <>
       <Panel>

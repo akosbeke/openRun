@@ -1,5 +1,5 @@
 import { generatePlan } from '@openrun/engine';
-import type { Plan, TuneUpSession } from '@openrun/engine';
+import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
@@ -20,6 +20,7 @@ import {
   weekEnd,
   weekOn,
 } from './dates';
+import { wordsOf } from '../test/measure';
 
 const { benchmark, marathon315, baseOpenEnded } = fixturePlans;
 
@@ -159,22 +160,34 @@ describe('mid-week lead-in week', () => {
 
 describe('raceCountdown', () => {
   const RACE = '2027-03-14';
+  const said = (from: IsoDate) => {
+    const { label, value } = raceCountdown(from, RACE);
+    return { label, value: wordsOf(value) };
+  };
   it('counts whole weeks and leftover days before the race', () => {
-    expect(raceCountdown('2026-12-20', RACE)).toEqual({ label: 'Race in', value: '12 weeks' });
-    expect(raceCountdown('2027-03-05', RACE)).toEqual({
+    expect(said('2026-12-20')).toEqual({ label: 'Race in', value: '12 weeks' });
+    expect(said('2027-03-05')).toEqual({
       label: 'Race in',
       value: '1 week 2 days',
     });
-    expect(raceCountdown('2027-03-06', RACE).value).toBe('1 week 1 day');
-    expect(raceCountdown('2027-03-09', RACE).value).toBe('5 days');
-    expect(raceCountdown('2027-03-13', RACE).value).toBe('1 day');
+    expect(said('2027-03-06').value).toBe('1 week 1 day');
+    expect(said('2027-03-09').value).toBe('5 days');
+    expect(said('2027-03-13').value).toBe('1 day');
+  });
+  it('sets its numbers apart from its words', () => {
+    expect(raceCountdown('2027-03-05', RACE).value).toEqual([
+      { text: '1', num: true },
+      { text: 'week', num: false },
+      { text: '2', num: true },
+      { text: 'days', num: false },
+    ]);
   });
   it('says today on the race date', () => {
-    expect(raceCountdown(RACE, RACE)).toEqual({ label: 'Race', value: 'Today' });
+    expect(said(RACE)).toEqual({ label: 'Race', value: 'Today' });
   });
   it('counts days since a past race', () => {
-    expect(raceCountdown('2027-03-15', RACE)).toEqual({ label: 'Race was', value: '1 day ago' });
-    expect(raceCountdown('2027-03-24', RACE).value).toBe('10 days ago');
+    expect(said('2027-03-15')).toEqual({ label: 'Race was', value: '1 day ago' });
+    expect(said('2027-03-24').value).toBe('10 days ago');
   });
 });
 

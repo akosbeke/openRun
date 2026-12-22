@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import { skipSuggestion } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { findSession } from '../lib/dates';
-import { SKIP_WORDS, formatDate } from '../lib/format';
+import { SKIP_WORDS } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -33,7 +33,7 @@ export const SkipSuggestion: FC<{
         text={
           <>
             <p>
-              {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${text.sessionName(session, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
+              {`Skipped ${session.date === today ? 'today' : text.format.date(session.date, 'dayName')}’s ${text.sessionName(session, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
             </p>
             <p>{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
           </>

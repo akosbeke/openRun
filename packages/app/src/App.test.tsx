@@ -30,7 +30,6 @@ import {
 import type { HistoryEntry, Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
-import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
 import { PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
@@ -1838,7 +1837,7 @@ describe('App', () => {
     storeDraft(draft);
     window.location.hash = '#/setup/start';
     render(<App />);
-    expect(await screen.findByText(formatDate(start, 'long'))).toBeTruthy();
+    expect(await screen.findByText(text.format.date(start, 'long'))).toBeTruthy();
     window.location.hash = '#/setup/preview';
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1947,7 +1946,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km')}`,
+        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km', text.format)}`,
       }),
     ).toBeTruthy();
   });
@@ -2059,7 +2058,7 @@ describe('App', () => {
     });
     const past = await screen.findByRole('region', { name: 'Past plans' });
     const [row] = within(past).getAllByRole('link');
-    expect(row?.textContent).toContain(`Race ${formatRaceTime(2970)}`);
+    expect(row?.textContent).toContain(`Race ${text.format.raceTime(2970)}`);
   });
 
   const RESULT_UNARCHIVED =

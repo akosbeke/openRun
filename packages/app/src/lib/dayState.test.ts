@@ -4,7 +4,6 @@ import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/en
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';
-import { formatDate } from './format';
 import { sessionSize } from './session';
 import {
   barHeight,
@@ -173,10 +172,10 @@ describe('sessionSeconds', () => {
 
 describe('dayTitle', () => {
   it('names today, yesterday, tomorrow and otherwise the weekday', () => {
-    expect(dayTitle('2026-11-26', '2026-11-26')).toBe('Today');
-    expect(dayTitle('2026-11-25', '2026-11-26')).toBe('Yesterday');
-    expect(dayTitle('2026-11-27', '2026-11-26')).toBe('Tomorrow');
-    expect(dayTitle('2026-11-28', '2026-11-26')).toBe('Saturday');
+    expect(dayTitle('2026-11-26', '2026-11-26', text)).toBe('Today');
+    expect(dayTitle('2026-11-25', '2026-11-26', text)).toBe('Yesterday');
+    expect(dayTitle('2026-11-27', '2026-11-26', text)).toBe('Tomorrow');
+    expect(dayTitle('2026-11-28', '2026-11-26', text)).toBe('Saturday');
   });
 });
 
@@ -246,7 +245,7 @@ describe('dayLabel', () => {
     const p = logged(plan, run, 'done');
     const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km', text);
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km', text.format)}, done`,
     );
   });
 
@@ -261,7 +260,7 @@ describe('dayLabel', () => {
       text,
     );
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km', text.format)}, done, Strength ${strength.minutes} min`,
     );
   });
 
@@ -270,7 +269,7 @@ describe('dayLabel', () => {
     const day = [hike];
     expect(mainSession(day)).toBe(hike);
     expect(dayLabel(HIKE_DAY, day, c, 'km', text)).toBe(
-      `${formatDate(HIKE_DAY, 'full')}, Hike 3 h, planned`,
+      `${text.format.date(HIKE_DAY, 'full')}, Hike 3 h, planned`,
     );
   });
 
@@ -291,7 +290,7 @@ describe('dayLabel', () => {
     const { start, end } = planRange(plan);
     for (const date of [addDays(start, -1), addDays(end, 1)]) {
       expect(dayLabel(date, [], ctx(start), 'km', text)).toBe(
-        `${formatDate(date, 'full')}, outside this plan`,
+        `${text.format.date(date, 'full')}, outside this plan`,
       );
     }
     for (const date of [start, end]) {

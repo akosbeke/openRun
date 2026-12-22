@@ -803,7 +803,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (id === NEXT) {
       const next = loadedPlan?.next;
       return next
-        ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit) }
+        ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit, text) }
         : 'No plan follows this one yet.';
     }
     const loaded = loadArchived(readStorage, id);
@@ -813,7 +813,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return {
       id: entry.id,
       plan: entry.plan,
-      title: planName(entry.plan.request, unit),
+      title: planName(entry.plan.request, unit, text),
       outcome: entry.outcome,
       archivedOn: localToday(new Date(entry.archivedAt)),
       ...(entry.end !== undefined && { end: entry.end }),

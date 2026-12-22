@@ -1,20 +1,12 @@
 import { useId } from 'react';
 import type { FC } from 'react';
+import { WEEKDAYS } from '@openrun/engine';
 import type { Weekday } from '@openrun/engine';
-
-export const WEEKDAYS: readonly { day: Weekday; short: string; name: string }[] = [
-  { day: 'mon', short: 'M', name: 'Monday' },
-  { day: 'tue', short: 'T', name: 'Tuesday' },
-  { day: 'wed', short: 'W', name: 'Wednesday' },
-  { day: 'thu', short: 'T', name: 'Thursday' },
-  { day: 'fri', short: 'F', name: 'Friday' },
-  { day: 'sat', short: 'S', name: 'Saturday' },
-  { day: 'sun', short: 'S', name: 'Sunday' },
-];
+import { useText } from '../../lib/text';
 
 export function toggleDay(days: readonly Weekday[], day: Weekday): Weekday[] {
   const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day];
-  return WEEKDAYS.map((w) => w.day).filter((d) => next.includes(d));
+  return WEEKDAYS.filter((d) => next.includes(d));
 }
 
 export const DayPicker: FC<{
@@ -24,22 +16,23 @@ export const DayPicker: FC<{
   disabled?: readonly Weekday[];
 }> = ({ label, selected, onToggle, disabled = [] }) => {
   const id = useId();
+  const { format } = useText();
   return (
     <div className="setup-field" role="group" aria-labelledby={id}>
       <span id={id} className="setup-label">
         {label}
       </span>
       <div className="daypicker">
-        {WEEKDAYS.map(({ day, short, name }) => (
+        {WEEKDAYS.map((day) => (
           <button
             key={day}
             type="button"
-            aria-label={name}
+            aria-label={format.weekday(day, 'long')}
             aria-pressed={selected.includes(day)}
             disabled={disabled.includes(day)}
             onClick={() => onToggle(day)}
           >
-            {short}
+            {format.weekday(day, 'narrow')}
           </button>
         ))}
       </div>

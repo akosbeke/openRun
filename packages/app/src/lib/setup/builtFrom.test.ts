@@ -1,6 +1,9 @@
+import { textFor } from '@openrun/text';
 import type { DistanceUnit } from '@openrun/engine';
 import { builtFrom } from './builtFrom';
 import type { SetupDraft } from './draft';
+
+const words = textFor('en');
 
 const race: SetupDraft = {
   v: 1,
@@ -28,11 +31,11 @@ const race: SetupDraft = {
 };
 
 const text = (d: SetupDraft, step: string, unit: DistanceUnit = 'km') =>
-  builtFrom(d, unit).find((s) => s.step === step)?.text;
+  builtFrom(d, unit, words).find((s) => s.step === step)?.text;
 
 describe('builtFrom', () => {
   it('writes one sentence per answered step of a race plan, in path order', () => {
-    expect(builtFrom(race, 'km')).toEqual([
+    expect(builtFrom(race, 'km', words)).toEqual([
       { step: 'race', text: '10K on Sun 24 Jan, flat course.' },
       { step: 'you', text: 'Level 4, age 35, no injuries in the last year.' },
       { step: 'week', text: '4 runs a week on Mon, Tue, Thu, Sat, long run on Mon.' },
@@ -61,7 +64,7 @@ describe('builtFrom', () => {
 
   it('describes a base plan and its length', () => {
     const d: SetupDraft = { ...race, kind: 'base', base: { ceilingKm: 40, weeks: 12 } };
-    expect(builtFrom(d, 'km')[0]).toEqual({
+    expect(builtFrom(d, 'km', words)[0]).toEqual({
       step: 'base',
       text: 'Base building up to 40 km a week, for 12 weeks.',
     });
@@ -76,7 +79,7 @@ describe('builtFrom', () => {
       kind: 'recovery',
       recovery: { distance: 'half', date: '2026-11-15' },
     };
-    expect(builtFrom(d, 'km')[0]).toEqual({
+    expect(builtFrom(d, 'km', words)[0]).toEqual({
       step: 'recovery',
       text: 'Recovering from a half marathon on Sun 15 Nov.',
     });
@@ -84,7 +87,7 @@ describe('builtFrom', () => {
 
   it('describes run/walk without a fitness sentence', () => {
     const d: SetupDraft = { ...race, kind: 'runWalk', runWalk: { minutes: 5 } };
-    expect(builtFrom(d, 'km').map((s) => s.step)).toEqual([
+    expect(builtFrom(d, 'km', words).map((s) => s.step)).toEqual([
       'you',
       'week',
       'runWalk',
