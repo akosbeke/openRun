@@ -287,6 +287,23 @@ describe('fitness, profile and strength tools', () => {
     expect(call(data, 'fitness').text).toContain('1 Dec: VDOT 47.0 · "Update paces from training"');
   });
 
+  it('keeps the activity behind a change from an assistant that may not see runs', () => {
+    const note = { kind: 'easeAfter', type: 'hike' } as const;
+    const cause = { kind: 'change', note, changeId: 'c1' } as const;
+    const data = raceData({ fitness: [{ date: '2026-12-01', vdot: 47, cause }] });
+    const shown = (grants: Grants) => {
+      const r = call(data, 'fitness', {}, grants);
+      return { text: r.text, log: JSON.stringify((r.data as { log: unknown[] }).log) };
+    };
+    const open = shown({ ...DEFAULT_GRANTS, runs: 'see' });
+    expect(open.text).toContain('Ease after your hike');
+    expect(open.log).toContain('Ease after your hike');
+    const hidden = shown({ ...DEFAULT_GRANTS, runs: 'none' });
+    expect(hidden.text).toContain('Ease after your activity');
+    expect(hidden.log).toContain('Ease after your activity');
+    expect(hidden.text + hidden.log).not.toContain('hike');
+  });
+
   it('gives the current VDOT, its race estimates and best efforts per distance', () => {
     const data = raceData({ fitness: log, runs: [hrRun, ...RUNS] });
     const r = call(data, 'fitness');

@@ -572,6 +572,22 @@ describe('suggestions and accept_suggestion', () => {
 });
 
 describe('apply_change', () => {
+  it('words a change previewed before midnight for the day it is applied on', () => {
+    const data = raceData();
+    const before = context(data);
+    expect(call(before, 'hot_day', { date: TODAY, temperature: 30 }).text).toContain(
+      'Hot today: 30 °C',
+    );
+    const after = {
+      ...before,
+      data: { ...data, today: '2026-12-10' },
+      apply: (p: Preview) => `Applied: ${p.label}.`,
+    };
+    const applied = call(after, 'apply_change', { preview_id: 'id-1' });
+    expect(applied.text).toBe('Applied: Hot on 9 Dec: 30 °C.');
+    expect(applied.data).toMatchObject({ label: 'Hot on 9 Dec: 30 °C' });
+  });
+
   const data = raceData();
 
   it('hands the preview to the host and returns its text', () => {

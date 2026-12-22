@@ -377,14 +377,17 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
-  const { label, note, operation } = preview;
+  const { note, operation } = preview;
+  // Worded again, as the day can have changed since the preview
+  const context = { unit: unitOf(ctx.data), today: ctx.data.today };
+  const label = note === undefined ? preview.label : changeLabel(note, context);
   const named = { label, ...(note !== undefined && { note }) };
   // An activity suggestion holds how hard the activity was, which is runs data
   const hidden =
     ctx.grants.runs === 'none' &&
     (operation.op === 'shortenForActivity' || operation.op === 'easeForActivity');
   return {
-    text: ctx.apply(preview),
+    text: ctx.apply({ ...preview, label }),
     data: hidden ? named : { ...named, operation },
   };
 }
