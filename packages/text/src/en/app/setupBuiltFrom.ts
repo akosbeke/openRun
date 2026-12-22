@@ -1,4 +1,4 @@
-import { distanceMetres, metresPer } from '@openrun/engine';
+import { STANDARD_DISTANCES, distanceMetres, metresPer } from '@openrun/engine';
 import type {
   Distance,
   DistanceUnit,
@@ -12,7 +12,6 @@ import type {
   Weekday,
 } from '@openrun/engine';
 import type { Format } from '../../format.js';
-import { RACES } from '../../namedDistances.js';
 import type { Plural } from '../../plural.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
 
@@ -69,7 +68,7 @@ export function builtFromText(f: Format, plural: Plural) {
   const typedDistance = (km: number, unit: DistanceUnit) =>
     f.measure(f.trimmed((km * 1000) / metresPer(unit), 2), unit);
   const result = ({ distanceM, timeS, date }: RaceResult, unit: DistanceUnit) => {
-    const race = RACES.find((d) => distanceMetres(d) === distanceM);
+    const race = STANDARD_DISTANCES.find((d) => distanceMetres(d) === distanceM);
     return `${distance(race ?? { customM: distanceM }, unit)} in ${f.raceTime(timeS)} on ${f.date(date, 'short')}`;
   };
 

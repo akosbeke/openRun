@@ -60,7 +60,7 @@ describe('places', () => {
 });
 
 describe('race distances', () => {
-  it('names each on a button, as a title and in a sentence', () => {
+  it('names each on a button and as a title', () => {
     expect(shared.distanceLabel).toEqual({
       '1k': '1K',
       mile: '1 mile',
@@ -77,31 +77,6 @@ describe('race distances', () => {
       half: 'Half marathon',
       marathon: 'Marathon',
     });
-    expect(shared.distanceInSentence).toEqual({
-      '1k': '1K',
-      mile: '1 mile',
-      '5k': '5K',
-      '10k': '10K',
-      half: 'half marathon',
-      marathon: 'marathon',
-    });
-  });
-});
-
-describe('ago', () => {
-  it.each([
-    [-5, 'just now'],
-    [0, 'just now'],
-    [1, '1 minute ago'],
-    [2, '2 minutes ago'],
-    [59, '59 minutes ago'],
-    [60, '1 hour ago'],
-    [300, '5 hours ago'],
-    [1439, '23 hours ago'],
-    [1440, '1 day ago'],
-    [21_600, '15 days ago'],
-  ])('%s minutes is %s', (minutes, said) => {
-    expect(shared.ago(minutes)).toBe(said);
   });
 });
 

@@ -146,6 +146,13 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'plans' ||
   (route.name === 'pastWorkout' && route.plan === NEXT);
 
+const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
+
+// The same change refused for the same reason reads the same
+const eachOnce = (refused: readonly RefusedChange[]): readonly RefusedChange[] => [
+  ...new Map(refused.map((r) => [JSON.stringify([r.change, r.reason]), r])).values(),
+];
+
 // A read-only view never calls what changes a plan
 const refuse = () => {
   throw new Error('A read-only plan cannot be changed');
@@ -572,7 +579,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       const taken = sync.refusals();
       if (taken.length === 0) return;
       sync.dismissRefusals();
-      setRefused((shown) => [...shown, ...taken]);
+      setRefused((shown) => eachOnce([...shown, ...taken]));
     };
     take();
     return sync.subscribe(take);
@@ -841,29 +848,29 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const context = { unit, today };
   const saves = !unreadable && blocked === undefined;
   const notices: AppNotice[] = [
-    ...(unreadable ? [{ code: 'unreadable', text: words.unreadable }] : []),
-    ...(blocked !== undefined ? [{ code: 'notSaving', text: words.notSaving[blocked] }] : []),
+    ...(unreadable ? [notice('unreadable', words.unreadable)] : []),
+    ...(blocked !== undefined ? [notice('notSaving', words.notSaving[blocked])] : []),
     ...(!unreadable && !loadedPlan && noPlanNotice !== undefined
-      ? [{ code: 'noPlan', text: noPlanNotice }]
+      ? [notice('noPlan', noPlanNotice)]
       : []),
     // The notices above say that nothing is saved
-    ...(!saves ? [] : unsaved || writeFailed ? [{ code: 'unsaved', text: words.unsaved }] : []),
+    ...(!saves ? [] : unsaved || writeFailed ? [notice('unsaved', words.unsaved)] : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
-      ? [{ code: 'logUnsaved', text: words.logUnsaved }]
+      ? [notice('logUnsaved', words.logUnsaved)]
       : []),
-    ...(saves && resultNotice ? [{ code: 'resultUnarchived', text: words.resultUnarchived }] : []),
+    ...(saves && resultNotice ? [notice('resultUnarchived', words.resultUnarchived)] : []),
     ...(linedDropped === undefined
       ? []
-      : [{ code: 'nextNotRestored', text: text.plan.next.notRestored(linedDropped, unit) }]),
+      : [notice('nextNotRestored', text.plan.next.notRestored(linedDropped, unit))]),
     // A race result that misses Past plans has its own notice
     ...(saves && archiveFailed && !resultNotice
-      ? [{ code: 'archiveFailed', text: words.archiveFailed }]
+      ? [notice('archiveFailed', words.archiveFailed)]
       : []),
-    // Each once, as shown. The list only grows, so a notice keeps its place
-    ...[
-      ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
-    ].map((text, i) => ({ code: `refused-${i}`, text })),
+    // The list only grows, so a notice keeps its place
+    ...refused.map(({ change, reason }, i) =>
+      notice(`refused-${i}`, words.refused(change, reason, context)),
+    ),
   ];
 
   const warnings = <AppNotices notices={notices} />;

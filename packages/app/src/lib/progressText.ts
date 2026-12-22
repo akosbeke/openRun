@@ -1,13 +1,5 @@
 import { isAppleSource } from '@openrun/engine';
-import type {
-  DistanceUnit,
-  IsoDate,
-  PeriodVolume,
-  RunSummary,
-  VolumeBucket,
-  VolumePeriod,
-  VolumeRun,
-} from '@openrun/engine';
+import type { DistanceUnit, IsoDate, RunSummary, VolumeRun } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 
 export function monthLine(
@@ -21,27 +13,6 @@ export function monthLine(
   const metres = month.reduce((sum, r) => sum + r.distanceM, 0);
   return text.progress.monthTotal(metres, today, unit);
 }
-
-// Eight years or more shorten to two digits
-export const bucketLabel = (
-  period: VolumePeriod,
-  b: VolumeBucket,
-  count: number,
-  text: Text,
-): string => text.progress.volume.bar(period, b.start, count > 7);
-
-export const volumeLabel = (
-  period: VolumePeriod,
-  v: PeriodVolume,
-  unit: DistanceUnit,
-  text: Text,
-): string =>
-  text.progress.volume.label(
-    period,
-    v,
-    v.buckets.filter((b) => !b.future && b.distanceM > 0),
-    unit,
-  );
 
 export function runName(
   { planned, source }: Pick<RunSummary, 'planned' | 'source'>,

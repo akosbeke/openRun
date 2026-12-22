@@ -1,7 +1,7 @@
 import { textFor } from '@openrun/text';
 import { RECORD_DISTANCES_M, periodVolume } from '@openrun/engine';
 import type { VolumePeriod, VolumeRun } from '@openrun/engine';
-import { bucketLabel, monthLine, runName, volumeLabel } from './progressText';
+import { monthLine, runName } from './progressText';
 
 const text = textFor('en');
 
@@ -28,26 +28,6 @@ describe('the title of a period', () => {
   });
 });
 
-describe('bucketLabel', () => {
-  it('labels days, weeks, months and years', () => {
-    const label = (period: VolumePeriod, anchor: VolumeRun['date']) =>
-      volume([], period, anchor).buckets.map((b) => bucketLabel(period, b, 7, text));
-    expect(label('week', '2026-12-10')[0]).toBe('Mon');
-    expect(label('month', '2026-12-10')[1]).toBe('7 Dec');
-    expect(label('year', '2026-12-10').at(-1)).toBe('D');
-    expect(label('all', '2026-12-10')).toEqual(['2026']);
-  });
-});
-
-describe('bucketLabel with many years', () => {
-  const [first] = volume([run('2016-03-01', 5)], 'all', '2026-12-10').buckets;
-  it('keeps the year up to seven bars and shortens it from eight', () => {
-    if (first === undefined) throw new Error('No bucket');
-    expect(bucketLabel('all', first, 7, text)).toBe('2016');
-    expect(bucketLabel('all', first, 8, text)).toBe('16');
-  });
-});
-
 describe('monthLine', () => {
   const runs = [run('2026-12-02', 10), run('2026-12-04', 42.5), run('2026-11-30', 7)];
   it('adds up the month of today', () => {
@@ -58,54 +38,6 @@ describe('monthLine', () => {
   });
   it('is undefined without a run this month', () => {
     expect(monthLine(runs, '2027-01-02', 'km', text)).toBeUndefined();
-  });
-});
-
-describe('volumeLabel', () => {
-  it('lists each day with distance in a week', () => {
-    const runs = [
-      run('2026-12-07', 13),
-      run('2026-12-09', 8),
-      run('2026-12-10', 8.3),
-      run('2026-12-13', 5),
-    ];
-    expect(volumeLabel('week', volume(runs, 'week', '2026-12-10'), 'km', text)).toBe(
-      'Kilometres per day, 7–13 Dec: Monday 13, Wednesday 8, Thursday 8.3, Sunday 5',
-    );
-  });
-
-  it('lists each week in a month and leaves out future weeks', () => {
-    const runs = [run('2026-12-02', 18.2), run('2026-12-08', 34.3)];
-    expect(volumeLabel('month', volume(runs, 'month', '2026-12-10'), 'km', text)).toBe(
-      'Kilometres per week, December 2026: week of 1 Dec 18.2, week of 7 Dec 34.3',
-    );
-  });
-
-  it('lists each month in a year', () => {
-    const runs = [run('2026-01-10', 62), run('2026-02-10', 70)];
-    expect(volumeLabel('year', volume(runs, 'year', '2026-12-10'), 'km', text)).toBe(
-      'Kilometres per month, 2026: January 62, February 70',
-    );
-  });
-
-  it('lists each year in all time', () => {
-    const runs = [run('2024-05-01', 40), run('2026-05-01', 1190)];
-    expect(volumeLabel('all', volume(runs, 'all', '2026-12-10'), 'km', text)).toBe(
-      'Kilometres per year, all time: 2024 40, 2026 1190',
-    );
-  });
-
-  it('counts in miles', () => {
-    const runs = [run('2026-12-07', 16.09344), run('2026-12-09', 8)];
-    expect(volumeLabel('week', volume(runs, 'week', '2026-12-10'), 'mi', text)).toBe(
-      'Miles per day, 7–13 Dec: Monday 10, Wednesday 5',
-    );
-  });
-
-  it('says no runs when nothing was run', () => {
-    expect(volumeLabel('week', volume([], 'week', '2026-12-15'), 'km', text)).toBe(
-      'Kilometres per day, 14–20 Dec: no runs',
-    );
   });
 });
 

@@ -14,6 +14,7 @@ export { CHANGE_NOTE_KINDS, checkChangeNote } from './changenote.js';
 export type { ChangeNote } from './changenote.js';
 export { WEEKDAYS, daysBetween, isInstant, weekdayOf, windowEnd } from './dates.js';
 export { RUN_NAME_IDS, runNameId } from './library.js';
+export { STANDARD_DISTANCES } from './phases.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';

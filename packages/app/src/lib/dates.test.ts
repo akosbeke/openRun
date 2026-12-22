@@ -237,18 +237,18 @@ describe('changeMondays', () => {
   });
 });
 
-describe('ago', () => {
+describe('minutesSince', () => {
   const now = new Date('2026-12-16T12:00:00Z');
   it.each([
-    ['2026-12-16T11:59:30Z', 'just now'],
-    ['2026-12-16T11:59:00Z', '1 minute ago'],
-    ['2026-12-16T11:58:00Z', '2 minutes ago'],
-    ['2026-12-16T11:00:00Z', '1 hour ago'],
-    ['2026-12-16T07:00:00Z', '5 hours ago'],
-    ['2026-12-15T12:00:00Z', '1 day ago'],
-    ['2026-12-01T12:00:00Z', '15 days ago'],
-    ['2026-12-16T12:05:00Z', 'just now'],
-  ])('%s is %s', (at, text) => {
-    expect(shared.ago(minutesSince(at, now))).toBe(text);
+    ['2026-12-16T11:59:30Z', 0],
+    ['2026-12-16T11:59:00Z', 1],
+    ['2026-12-16T11:58:00Z', 2],
+    ['2026-12-16T11:00:00Z', 60],
+    ['2026-12-16T07:00:00Z', 300],
+    ['2026-12-15T12:00:00Z', 1440],
+    ['2026-12-01T12:00:00Z', 21_600],
+    ['2026-12-16T12:05:00Z', -5],
+  ])('%s is %i minutes ago', (at, minutes) => {
+    expect(minutesSince(at, now)).toBe(minutes);
   });
 });

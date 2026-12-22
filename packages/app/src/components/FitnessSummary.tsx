@@ -1,7 +1,6 @@
 import type { FC } from 'react';
-import { raceEstimates } from '@openrun/engine';
+import { STANDARD_DISTANCES, raceEstimates } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import { RACE_DISTANCES } from '../lib/distances';
 import { tenKChange, trendLabel, trendPath, trendPoints } from '../lib/fitnessTrend';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -14,7 +13,7 @@ export const RaceEstimates: FC<{ entry: FitnessEntry }> = ({ entry }) => {
     <Figures
       columns={2}
       figures={raceEstimates(entry.vdot).map((e, i) => {
-        const distance = RACE_DISTANCES[i];
+        const distance = STANDARD_DISTANCES[i];
         if (distance === undefined) throw new Error(`No name for race estimate ${i}`);
         return { label: shared.distanceLabel[distance], value: format.raceTimeParts(e.timeS) };
       })}

@@ -2,8 +2,7 @@ import { fitnessBasis } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import type { FitnessSource, Text } from '@openrun/text';
 
-function fitnessSource(plan: Plan): FitnessSource {
-  const result = fitnessBasis(plan.request);
+function fitnessSource(plan: Plan, result: ReturnType<typeof fitnessBasis>): FitnessSource {
   if (plan.profile.vdotEstimated || !result) return { from: 'level' };
   const { source } = result;
   if (source === undefined) return { from: 'entered', race: result };
@@ -32,8 +31,9 @@ export function fitnessSourceLines(
   use: 'ownLine' | 'inSentence' = 'inSentence',
 ): string[] {
   const { fitness } = text.progress;
-  const first = fitness.source(fitnessSource(plan), use, unit);
-  if (fitnessBasis(plan.request)?.source) return [first];
+  const result = fitnessBasis(plan.request);
+  const first = fitness.source(fitnessSource(plan, result), use, unit);
+  if (result?.source) return [first];
   const trial = plan.weeks
     .flatMap((w) => w.sessions)
     .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k' && s.date >= today);

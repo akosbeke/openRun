@@ -11,7 +11,7 @@ import { ConnectSheet } from './ConnectSheet';
 import type { Connected } from './ConnectSheet';
 import { DisconnectSheet } from './DisconnectSheet';
 import { KeepWhichSheet } from './KeepWhichSheet';
-import { StatusNotes, restoreNote } from './RestoreRow';
+import { StatusNotes, exportNote, restoreNote } from './RestoreRow';
 import { Button } from './ui/Button';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
@@ -198,7 +198,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
         </Group>
       )}
       <StatusNotes
-        notes={[restoreNote(undefined, text), gaps ? text.data.exports.problem.gaps : undefined]}
+        notes={[restoreNote(undefined, text), exportNote(gaps ? 'gaps' : undefined, text)]}
       />
       {open?.kind === 'connect' && (
         <ConnectSheet

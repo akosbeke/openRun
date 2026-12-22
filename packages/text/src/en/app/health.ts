@@ -1,6 +1,7 @@
 import type { IsoDate, PaceSuggestion, RunNameId } from '@openrun/engine';
 import type { Format } from '../../format.js';
 import { runName } from '../runNames.js';
+import type { PlanText } from './plan.js';
 
 type Notification = { title: string; body: string };
 
@@ -14,7 +15,7 @@ const PACE_NOTIFICATIONS: Record<PaceSuggestion['direction'], Notification> = {
 const FILLS_IN = "Runs fill in as they're read; you can keep using openRun.";
 
 // Apple Health: the access, past runs, and what the import of finished runs says
-export function healthText(f: Format) {
+export function healthText(f: Format, { session }: PlanText) {
   return {
     title: 'Apple Health',
     // The row in Settings and its sheet
@@ -58,7 +59,7 @@ export function healthText(f: Format) {
     // Posted by iOS after an import
     notification: {
       effort: (run: RunNameId): Notification => ({
-        title: 'How did it feel?',
+        title: session.howDidItFeel,
         body: `Add the effort for ${runName(run)}.`,
       }),
       treadmill: (run: RunNameId): Notification => ({

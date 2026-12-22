@@ -1,15 +1,15 @@
 // How to add text: each area of the app has a file here, a function called in english() (src/text.ts).
 // An entry is one whole sentence or label, named after its use. The app never joins texts: an entry
 // takes minutes, metres, dates, counts, codes (a NearDay, a distance) or a PlanRequest, and has
-// ": string" as its result when it picks between texts. A piece of a sentence below (ago, planName,
-// ...InSentence) is for the entries of this package, which get this group, or to stand all alone.
+// ": string" as its result when it picks between texts. A piece of a sentence is in fragments.ts, for
+// the entries of this package only.
 // Counts: a whole text per form, with plural. Lists: list. A link or bold word: Rich (src/rich.ts).
 import { distanceMetres } from '@openrun/engine';
 import type { DistanceUnit, PlanKind, PlanRequest, SkipReason, Style } from '@openrun/engine';
 import type { NearDay, Place, ResultForm, StepGroup } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural, PluralForms } from '../../plural.js';
-import { DISTANCES_IN_SENTENCE, DISTANCE_LABELS, DISTANCE_TITLES } from '../distances.js';
+import { DISTANCE_LABELS, DISTANCE_TITLES } from '../distances.js';
 
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Today',
@@ -47,26 +47,12 @@ const NEAR_DAY_TITLES: Record<NearDay, string> = {
   tomorrow: 'Tomorrow',
 };
 
-const NEAR_DAYS_IN_SENTENCE: Record<NearDay, string> = {
-  yesterday: 'yesterday',
-  today: 'today',
-  tomorrow: 'tomorrow',
-};
-
 const SKIP_REASON_TITLES: Record<SkipReason, string> = {
   ill: 'Ill',
   injured: 'Injured',
   noTime: 'No time',
   tiredOrSore: 'Tired or sore',
   other: 'Other',
-};
-
-const SKIP_REASONS_IN_SENTENCE: Record<SkipReason, string> = {
-  ill: 'ill',
-  injured: 'injured',
-  noTime: 'no time',
-  tiredOrSore: 'tired or sore',
-  other: 'other',
 };
 
 const STEP_GROUPS: Record<StepGroup, string> = {
@@ -117,9 +103,6 @@ export function sharedText(f: Format, plural: Plural) {
   const DAYS: PluralForms = { one: 'day', other: 'days' };
 
   return {
-    // The app still joins ago, planName, unplannedRun and the ...InSentence entries into sentences.
-    // Each join leaves with its area; in Task 10 of #114 those with no use on their own leave Text
-
     // Buttons
     back: 'Back',
     cancel: 'Cancel',
@@ -134,14 +117,10 @@ export function sharedText(f: Format, plural: Plural) {
     place: PLACE_NAMES,
     backTo: BACK_TO,
 
-    // Title: on its own. InSentence: in the middle of a sentence
     nearDayTitle: NEAR_DAY_TITLES,
-    nearDayInSentence: NEAR_DAYS_IN_SENTENCE,
     skipReasonTitle: SKIP_REASON_TITLES,
-    skipReasonInSentence: SKIP_REASONS_IN_SENTENCE,
     distanceLabel: DISTANCE_LABELS,
     distanceTitle: DISTANCE_TITLES,
-    distanceInSentence: DISTANCES_IN_SENTENCE,
 
     // The name of a run that no session was planned for
     unplannedRun: 'Run',
@@ -173,20 +152,6 @@ export function sharedText(f: Format, plural: Plural) {
     raceTimeHint: 'Write the time as 22:30 or 1:05:00.',
     pickMonday: 'Pick a Monday inside your plan, from today on.',
 
-    // How long ago something was, in its largest whole unit; a time still to come is just now
-    ago: (minutes: number): string => {
-      if (minutes < 1) return 'just now';
-      if (minutes < 60) {
-        return plural(minutes, { one: `${minutes} minute ago`, other: `${minutes} minutes ago` });
-      }
-      const hours = Math.floor(minutes / 60);
-      if (hours < 24) {
-        return plural(hours, { one: `${hours} hour ago`, other: `${hours} hours ago` });
-      }
-      const days = Math.floor(hours / 24);
-      return plural(days, { one: `${days} day ago`, other: `${days} days ago` });
-    },
-
     // days: until the race, below zero once it was
     raceCountdown: (days: number): { label: string; value: Measure } => {
       if (days === 0) return { label: 'Race', value: word('Today') };
@@ -200,7 +165,7 @@ export function sharedText(f: Format, plural: Plural) {
       return { label: 'Race in', value };
     },
 
-    // The race's name, else its distance, else the kind of plan
+    // The race's name, else its distance, else the kind of plan. The app shows it only on its own
     planName: (request: PlanRequest, unit: DistanceUnit): string => {
       if (request.kind !== 'race') return PLANS_BY_KIND[request.kind];
       const { name, distance } = request.race;

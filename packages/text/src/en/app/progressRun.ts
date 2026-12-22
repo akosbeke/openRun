@@ -11,11 +11,6 @@ import type { Format } from '../../format.js';
 import { runName } from '../runNames.js';
 import type { PlanText } from './plan.js';
 
-const LOCATIONS: Record<RunRecord['location'], string> = {
-  outdoor: 'Outdoor',
-  indoor: 'Indoor',
-};
-
 const VERDICTS: Record<RepVerdict, string> = {
   inBand: 'in range',
   fast: 'fast',
@@ -25,9 +20,12 @@ const VERDICTS: Record<RepVerdict, string> = {
 const SPLIT_UNITS: Record<DistanceUnit, string> = { km: 'Km', mi: 'Mile' };
 
 // The page of a run
-export function progressRunText(f: Format, { details, session: { figure } }: PlanText) {
+export function progressRunText(f: Format, { details, session: { figure, page } }: PlanText) {
   return {
-    location: LOCATIONS,
+    location: { outdoor: page.where.outdoor, indoor: 'Indoor' } satisfies Record<
+      RunRecord['location'],
+      string
+    >,
     figure: {
       distance: figure.distance,
       time: figure.time,

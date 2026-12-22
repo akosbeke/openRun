@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { distanceMetres } from '@openrun/engine';
+import { STANDARD_DISTANCES, distanceMetres } from '@openrun/engine';
 import type { StandardDistance } from '@openrun/engine';
 import type { ResultForm, Text } from '@openrun/text';
 import { Button } from '../../../components/ui/Button';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
-import { RACE_DISTANCES } from '../../../lib/distances';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { parseTime } from '../../../lib/setup/time';
 import { useText } from '../../../lib/text';
@@ -20,7 +19,7 @@ type Option = { label: string; distanceM: number };
 
 export const raceOptions = (
   { shared }: Text,
-  distances: readonly StandardDistance[] = RACE_DISTANCES,
+  distances: readonly StandardDistance[] = STANDARD_DISTANCES,
 ): Option[] =>
   distances.map((d) => ({ label: shared.distanceLabel[d], distanceM: distanceMetres(d) }));
 

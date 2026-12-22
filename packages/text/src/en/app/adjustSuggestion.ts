@@ -11,7 +11,7 @@ import type {
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { activityNoun, distanceNames } from '../names.js';
-import type { Shared } from './shared.js';
+import { NEAR_DAYS_IN_SENTENCE, SKIP_REASONS_IN_SENTENCE } from './fragments.js';
 
 const RUNS_IN_SENTENCE: Record<ActivitySuggestion['run'], string> = {
   long: 'long run',
@@ -29,11 +29,7 @@ const SKIP_ACTIONS: Record<SkipSuggestion['kind'], string> = {
 };
 
 // The cards that offer a change. title: read out by screen readers
-export function suggestionText(
-  f: Format,
-  plural: Plural,
-  { nearDayInSentence, skipReasonInSentence }: Shared,
-) {
+export function suggestionText(f: Format, plural: Plural) {
   const { sessionName } = distanceNames(f);
   return {
     activity: {
@@ -48,8 +44,8 @@ export function suggestionText(
           runDay,
         }: Pick<ActivitySuggestion, 'when' | 'comparison' | 'run' | 'runDay'>,
       ): string => {
-        const activity = `${f.hoursMinutes(durationS)} ${activityNoun(type)} ${nearDayInSentence[when]}`;
-        const planned = `${RUNS_IN_SENTENCE[run]} ${nearDayInSentence[runDay]}`;
+        const activity = `${f.hoursMinutes(durationS)} ${activityNoun(type)} ${NEAR_DAYS_IN_SENTENCE[when]}`;
+        const planned = `${RUNS_IN_SENTENCE[run]} ${NEAR_DAYS_IN_SENTENCE[runDay]}`;
         switch (comparison) {
           case 'harder':
             return `Your ${activity} was harder than your ${planned}.`;
@@ -102,7 +98,7 @@ export function suggestionText(
         today: IsoDate,
         unit: DistanceUnit,
       ): string => {
-        const what = `${sessionName(session, unit)} · ${skipReasonInSentence[reason]}`;
+        const what = `${sessionName(session, unit)} · ${SKIP_REASONS_IN_SENTENCE[reason]}`;
         return session.date === today
           ? `Skipped today’s ${what}`
           : `Skipped ${f.date(session.date, 'dayName')}’s ${what}`;

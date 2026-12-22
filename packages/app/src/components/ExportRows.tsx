@@ -8,7 +8,7 @@ import { useRestore } from '../lib/restore/useRestore';
 import { useText } from '../lib/text';
 import { useWipe } from '../lib/wipe/useWipe';
 import { DeleteRow } from './DeleteRow';
-import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
+import { RestoreRow, StatusNotes, exportNote, restoreNote } from './RestoreRow';
 import { RestoreSheet } from './RestoreSheet';
 import { Group } from './ui/Group';
 import { Icon } from './ui/Icon';
@@ -110,7 +110,7 @@ export function ExportRows({
       <StatusNotes
         notes={[
           restoreNote(restore.problem, text),
-          !sheetOpen && exporter.note ? exports.problem[exporter.note] : undefined,
+          exportNote(sheetOpen ? undefined : exporter.note, text),
         ]}
       />
       {restore.summary && (

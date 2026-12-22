@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { FC } from 'react';
 import { periodVolume, shiftPeriod } from '@openrun/engine';
 import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
-import { bucketLabel, volumeLabel } from '../lib/progressText';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
@@ -19,7 +18,7 @@ const PERIODS: readonly VolumePeriod[] = ['week', 'month', 'year', 'all'];
 
 const MAX_BAR = 68;
 const MIN_BAR = 5;
-// Over this many bars the numbers over them would touch, and the gaps shrink
+// Over this many bars the numbers over them would touch, the gaps shrink and years get two digits
 const MAX_NUMBERED = 7;
 // Over this many bars only every second one has a label
 const MAX_LABELLED = 16;
@@ -98,7 +97,12 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
           <div
             className="volume-chart"
             role="img"
-            aria-label={volumeLabel(period, volume, unit, text)}
+            aria-label={words.label(
+              period,
+              volume,
+              volume.buckets.filter((b) => !b.future && b.distanceM > 0),
+              unit,
+            )}
             style={columns}
           >
             {volume.buckets.map((b) => (
@@ -127,7 +131,7 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
               <span key={b.start} className="volume-label">
                 {count > MAX_LABELLED && (count - 1 - i) % 2 === 1
                   ? ''
-                  : bucketLabel(period, b, count, text)}
+                  : words.bar(period, b.start, dense)}
               </span>
             ))}
           </div>

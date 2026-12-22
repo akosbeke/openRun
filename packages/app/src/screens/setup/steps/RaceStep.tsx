@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
+import { STANDARD_DISTANCES } from '@openrun/engine';
 import type { Distance } from '@openrun/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
-import { RACE_DISTANCES } from '../../../lib/distances';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { parseTime } from '../../../lib/setup/time';
 import { useText } from '../../../lib/text';
@@ -59,7 +59,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         />
       </label>
       <ChoiceGroup label={words.distance} columns={5}>
-        {RACE_DISTANCES.map((id) => (
+        {STANDARD_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
             variant="chip"

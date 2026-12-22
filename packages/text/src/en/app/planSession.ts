@@ -16,7 +16,7 @@ import type { Format, Measure } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { exercise } from '../exercises.js';
 import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
-import type { Shared } from './shared.js';
+import { SKIP_REASONS_IN_SENTENCE } from './fragments.js';
 
 type Unbroken = { readonly unbroken?: boolean };
 type DaySession = { readonly session: Session; readonly state: SessionState };
@@ -110,7 +110,7 @@ function activityNote(state: SessionState, effort: Effort | undefined): string |
 }
 
 // A session of the plan: in rows and labels, on its panel and on its page
-export function sessionText(f: Format, plural: Plural, { skipReasonInSentence }: Shared) {
+export function sessionText(f: Format, plural: Plural) {
   const { sessionName, unbrokenSessionName } = distanceNames(f);
 
   const size = (s: Session, unit: DistanceUnit, { unbroken = false }: Unbroken = {}): string => {
@@ -287,7 +287,7 @@ export function sessionText(f: Format, plural: Plural, { skipReasonInSentence }:
     // What the log of a run says, on one line
     log: ({ status, skipReason, where, effort }: SessionLog): string =>
       (status === 'skipped'
-        ? ['Skipped', ...(skipReason ? [skipReasonInSentence[skipReason]] : [])]
+        ? ['Skipped', ...(skipReason ? [SKIP_REASONS_IN_SENTENCE[skipReason]] : [])]
         : [
             'Done',
             ...(where ? [WHERE[where]] : []),

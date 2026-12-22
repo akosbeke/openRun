@@ -77,7 +77,7 @@ export function planText(
   };
 
   return {
-    session: sessionText(f, plural, shared),
+    session: sessionText(f, plural),
 
     today: {
       pickGoal: 'Pick your next goal',

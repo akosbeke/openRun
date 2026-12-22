@@ -145,24 +145,35 @@ describe('RecheckPreview', () => {
     expect(drop.onClose).toHaveBeenCalledOnce();
   });
 
-  it('turns Apply and Drop it off while the call runs, and stays open with the error after a failure', async () => {
-    const sync = fakeSync();
-    let fail: (e: Error) => void = () => undefined;
-    sync.applyRecheck.mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { onClose } = showPreview(sync);
+  it.each([
+    [
+      'Apply',
+      'applyRecheck',
+      "Couldn't apply the change. Try again.",
+      'Could not apply the change again',
+    ],
+    ['Drop it', 'dropRecheck', "Couldn't drop the change. Try again.", 'Could not drop the change'],
+  ] as const)(
+    '%s turns both buttons off while the call runs, and stays open with the error after a failure',
+    async (name, call, shown, logged) => {
+      const sync = fakeSync();
+      let fail: (e: Error) => void = () => undefined;
+      sync[call].mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { onClose } = showPreview(sync);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
-    expect((button('Drop it') as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
+      expect((button('Drop it') as HTMLButtonElement).disabled).toBe(true);
 
-    await act(async () => fail(new Error('disk full')));
-    expect(screen.getByRole('alert').textContent).toBe("Couldn't apply the change. Try again.");
-    expect((button('Apply') as HTMLButtonElement).disabled).toBe(false);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith('Could not apply the change again', 'Error');
-    error.mockRestore();
-  });
+      await act(async () => fail(new Error('disk full')));
+      expect(screen.getByRole('alert').textContent).toBe(shown);
+      expect((button(name) as HTMLButtonElement).disabled).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(logged, 'Error');
+      error.mockRestore();
+    },
+  );
 
   it.each(['apply', 'drop'] as const)(
     'closes after a failed %s once the choice was recorded, leaving the error to Settings',

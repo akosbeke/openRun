@@ -5,7 +5,7 @@ import { ConnectSheet } from '../components/ConnectSheet';
 import type { Connected } from '../components/ConnectSheet';
 import { RestorePreview } from '../components/ExportRows';
 import { KeepWhichSheet } from '../components/KeepWhichSheet';
-import { StatusNotes, restoreNote } from '../components/RestoreRow';
+import { StatusNotes, exportNote, restoreNote } from '../components/RestoreRow';
 import { RichText } from '../components/RichText';
 import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
@@ -237,10 +237,7 @@ export const Welcome: FC<Props> = ({
           }}
         />
         <StatusNotes
-          notes={[
-            restoreNote(restore.problem, text),
-            gaps ? text.data.exports.problem.gaps : undefined,
-          ]}
+          notes={[restoreNote(restore.problem, text), exportNote(gaps ? 'gaps' : undefined, text)]}
         />
       </div>
       {open?.kind === 'connect' && (

@@ -3,6 +3,7 @@ import type { ConnectProblem, SyncedChange } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import type { ChangeContext } from '../changes.js';
+import { agoText } from './fragments.js';
 import type { Shared } from './shared.js';
 
 // One side's training
@@ -37,7 +38,7 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
 export function serverText(
   f: Format,
   plural: Plural,
-  { ago, planName }: Shared,
+  { planName }: Shared,
   changeName: (change: SyncedChange, context: ChangeContext) => string,
   unreadableHere: string,
 ) {
@@ -48,7 +49,7 @@ export function serverText(
     status: {
       upToDate: 'Up to date',
       // minutes: since then
-      synced: (minutes: number) => `Synced ${ago(minutes)}`,
+      synced: (minutes: number) => `Synced ${agoText(plural, minutes)}`,
       waiting: (n: number): string =>
         n === 0
           ? 'No changes waiting'
@@ -141,7 +142,7 @@ export function serverText(
         return [
           ...(named.length > 0 ? [named.join(', ')] : []),
           plural(runs, { one: `${runs} run`, other: `${runs} runs` }),
-          ...(changedMinutes === undefined ? [] : [`changed ${ago(changedMinutes)}`]),
+          ...(changedMinutes === undefined ? [] : [`changed ${agoText(plural, changedMinutes)}`]),
         ].join(' · ');
       },
       working: 'Working…',

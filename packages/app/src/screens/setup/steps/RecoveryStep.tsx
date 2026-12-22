@@ -1,6 +1,6 @@
 import type { FC } from 'react';
+import { STANDARD_DISTANCES } from '@openrun/engine';
 import { isValidIsoDate } from '../../../lib/dates';
-import { RACE_DISTANCES } from '../../../lib/distances';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { setAnswer } from '../StepProps';
@@ -18,7 +18,7 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
   return (
     <div className="setup-fields">
       <ChoiceGroup label={setup.recovery.distance}>
-        {RACE_DISTANCES.map((id) => (
+        {STANDARD_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
             label={shared.distanceTitle[id]}

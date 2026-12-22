@@ -6,7 +6,6 @@ import { distanceNames } from '../names.js';
 import { proposalText } from './adjustProposal.js';
 import { suggestionText } from './adjustSuggestion.js';
 import type { PlanText } from './plan.js';
-import type { Shared } from './shared.js';
 
 type InUnit = Record<DistanceUnit, string>;
 type RangeM = { readonly leastM: number; readonly mostM: number };
@@ -17,13 +16,8 @@ const RUNNING: Record<Trip['running'], string> = {
   easy: 'Yes, easy runs only',
 };
 
-const RAN_AT: Record<NonNullable<SessionLog['where']>, string> = {
-  treadmill: 'Treadmill',
-  outdoors: 'Outdoors',
-};
-
 // The sheets that change the plan or log a run, the preview of a change, and the suggestions
-export function adjustText(f: Format, plural: Plural, shared: Shared, plan: PlanText) {
+export function adjustText(f: Format, plural: Plural, plan: PlanText) {
   const { sessionName } = distanceNames(f);
 
   // Rounded up, so the least length shown is one the engine takes
@@ -36,7 +30,7 @@ export function adjustText(f: Format, plural: Plural, shared: Shared, plan: Plan
 
   return {
     proposal: proposalText(f, plural, plan),
-    suggestion: suggestionText(f, plural, shared),
+    suggestion: suggestionText(f, plural),
 
     // What can be changed about the plan. title: also of the option's own sheet
     title: 'Adjust your plan',
@@ -197,7 +191,10 @@ export function adjustText(f: Format, plural: Plural, shared: Shared, plan: Plan
     log: {
       outcome: 'Outcome',
       where: 'Where you ran',
-      ranAt: RAN_AT,
+      ranAt: {
+        treadmill: plan.session.page.where.treadmill,
+        outdoors: 'Outdoors',
+      } satisfies Record<NonNullable<SessionLog['where']>, string>,
       addPaces: 'Add your rep paces',
       addPacesHint: 'They count for your pace suggestions.',
       rep: (n: number) => `Rep ${n}`,

@@ -16,6 +16,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import {
+  STANDARD_DISTANCES,
   distanceMetres,
   linkableRuns,
   logFor,
@@ -47,7 +48,6 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
-import { RACE_DISTANCES } from '../lib/distances';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
@@ -235,7 +235,7 @@ function timeTrialTime(run: RunSummary | undefined): number | undefined {
 }
 
 // The distances Update race time offers
-const RESULT_DISTANCES_M = RACE_DISTANCES.map(distanceMetres);
+const RESULT_DISTANCES_M = STANDARD_DISTANCES.map(distanceMetres);
 
 // A tune-up takes its result from its day on
 const takesResult = (distanceM: number, date: IsoDate, today: IsoDate) =>
