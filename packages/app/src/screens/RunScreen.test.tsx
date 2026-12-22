@@ -41,7 +41,12 @@ const ZONES: ResolvedZones = {
 const RECORDS = '#/records?date=2026-12-15';
 
 // What a page needs to link its run, for tests that don't
-const linking = { pendingTreadmill: [], onLink: vi.fn(), onUnlink: vi.fn() };
+const linking = {
+  pendingTreadmill: [],
+  linkedRunIds: new Set<string>(),
+  onLink: vi.fn(),
+  onUnlink: vi.fn(),
+};
 
 const show = (
   run: RunRecord = tempo,
@@ -59,6 +64,7 @@ const show = (
     onDelete?: () => Promise<void>;
     track?: TrackState;
     pendingTreadmill?: PendingTreadmill[];
+    linkedRunIds?: ReadonlySet<string>;
     onLink?: OnLink;
     onUnlink?: (runId: string) => void;
   } = {},
@@ -641,6 +647,12 @@ describe('RunScreen linking', () => {
   it('offers nothing for a run that is linked already', () => {
     show(run, { plan: linkedTo() });
     expect(offer()).toBeNull();
+  });
+
+  it('offers nothing, and nothing to unlink, for a run linked in another plan', () => {
+    show(run, { plan: benchmark, linkedRunIds: new Set(['w1']) });
+    expect(offer()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull();
   });
 
   const pending = (workoutId: string): PendingTreadmill => ({

@@ -2975,6 +2975,19 @@ describe('App run screen', () => {
     expect(storedChain().history).toHaveLength(1);
   });
 
+  it('does not offer a run linked in the plan a new one replaced', async () => {
+    archivePlan(readWriteStorage, {
+      id: 'old',
+      plan: linkedPlan(),
+      history: [],
+      outcome: 'abandoned',
+      archivedAt: '2026-11-27T08:00:00.000Z',
+    });
+    await openRun(outdoorOn('2026-11-26'));
+    expect(screen.queryByRole('button', { name: LINK })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull();
+  });
+
   it('links an indoor run with the speeds typed for it, and nothing when cancelled', async () => {
     await openRun({ ...record(false), effort: 7 });
     pickCruise();

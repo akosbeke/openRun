@@ -293,6 +293,29 @@ describe('createTrainingStore', () => {
     ]);
   });
 
+  it('a change made while a track cannot be written leaves the plan unwritten', async () => {
+    const { storage, tracks, store } = started();
+    tracks.failing.add('w1');
+    const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    store.dispatch(op({ op: 'dismissGoal', args: {} }));
+    expect((await saving).saved).toBe(false);
+    expect(storage.writes).toEqual([]);
+  });
+
+  it.each([RUN_SUMMARIES_KEY, IMPORT_KEY])(
+    'a change made while %s misses the disk leaves the plan unwritten',
+    async (key) => {
+      const { storage, store } = started(async (keys) => {
+        if (keys.includes(key)) throw new Error('Could not save');
+      });
+      const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+      store.dispatch(op({ op: 'dismissGoal', args: {} }));
+      await expect(saving).rejects.toThrow('Could not save');
+      expect(store.dispatch(setHr).saved).toBe(false);
+      expect(storage.writes).not.toContain(PLAN_KEY);
+    },
+  );
+
   it('a change made as a run save finishes writes the chain itself', async () => {
     const { storage, store } = started();
     let during: ReturnType<typeof store.dispatch> | undefined;

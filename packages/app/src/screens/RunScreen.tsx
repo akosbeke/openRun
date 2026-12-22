@@ -164,9 +164,11 @@ function BestEfforts({
   );
 }
 
-// pendingTreadmill: the treadmill runs that wait for their speeds
+// pendingTreadmill: the treadmill runs that wait for their speeds; linkedRunIds: the runs linked in
+// any plan
 type LinkProps = {
   pendingTreadmill: readonly PendingTreadmill[];
+  linkedRunIds: ReadonlySet<string>;
   onLink: OnLink;
   onUnlink: (runId: string) => void;
 };
@@ -174,13 +176,14 @@ type LinkProps = {
 const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
-// The planned runs a run can be linked to; none for one waiting for its treadmill speeds
+// The planned runs a run can be linked to; none for one linked in another plan or waiting for its
+// treadmill speeds
 function offeredSessions(
   run: RunSummary,
   plan: Plan,
-  pendingTreadmill: readonly PendingTreadmill[],
+  { pendingTreadmill, linkedRunIds }: Pick<LinkProps, 'pendingTreadmill' | 'linkedRunIds'>,
 ): RunSession[] {
-  if (pendingTreadmill.some((t) => t.workoutId === run.id)) return [];
+  if (linkedRunIds.has(run.id) || pendingTreadmill.some((t) => t.workoutId === run.id)) return [];
   const waiting = pendingTreadmill.map((t) => t.sessionId);
   return linkableSessions(plan, run.date, waiting);
 }
@@ -198,9 +201,9 @@ function PlannedLink({
   run,
   plan,
   linked,
-  pendingTreadmill,
   onLink,
   onUnlink,
+  ...taken
 }: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
   const unit = useUnit();
   const [open, setOpen] = useState(false);
@@ -243,7 +246,7 @@ function PlannedLink({
       </>
     );
   }
-  const sessions = offeredSessions(run, plan, pendingTreadmill);
+  const sessions = offeredSessions(run, plan, taken);
   if (sessions.length === 0) return null;
   return (
     <>

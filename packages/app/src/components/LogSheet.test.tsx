@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { logFor, logSession, pacedReps } from '@openrun/engine';
+import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
+import { ENGINE_BUG_MESSAGE } from '../lib/setup/errors';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
@@ -494,6 +495,19 @@ describe('LogSheet', () => {
       save(dialog);
       expect(onLink).toHaveBeenCalledExactlyOnceWith({ effort: 7, repKph: [11.5, 11.4, 11.4] });
       expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('says the link cannot be made when the plan would break', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { dialog, onLink, onClose } = openLinking(7);
+      onLink.mockImplementation(() => {
+        throw new PlanInvariantError('week numbering', 1, 'broken');
+      });
+      save(dialog);
+      expect(within(dialog).getByRole('alert').textContent).toBe(ENGINE_BUG_MESSAGE);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
     });
 
     it('asks for the effort when the run has none', () => {

@@ -19,7 +19,7 @@ import type {
 import { applyOperation } from './apply.js';
 import { rebuildNext, withNext } from './chain.js';
 import { checkDocument } from './check.js';
-import { emptyDocument } from './document.js';
+import { emptyDocument, linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { makeOperation } from './operation.js';
@@ -449,7 +449,7 @@ describe('applyOperation: linkRun and unlinkRun', () => {
   it('logs the session and gives the run its planned name and shape', () => {
     const doc = holding(start(), run('r1', first.date, { effort: 6 }), run('r2', first.date));
     const { doc: after, outcome } = applyOperation(doc, link(first.id));
-    expect(outcome).toEqual({ kind: 'log', warnings: [] });
+    expect(outcome).toEqual({ kind: 'none' });
     expect(logFor(planOf(after), first.id)).toEqual({ ...byHand, effort: 6, runId: 'r1' });
     expect(chainOf(after).current.history).toEqual([]);
     const [linked, other] = ['r1', 'r2'].map((id) => after.runs.find((r) => r.id === id));
@@ -562,23 +562,30 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     expect(again.outcome.state.fromWatch).toEqual([]);
   });
 
-  it('links without the snapshot, with a warning, when the run cannot take it', () => {
-    const name = 'x'.repeat(1000);
-    const renamed = {
-      ...plan,
-      weeks: plan.weeks.map((w) => ({
-        ...w,
-        sessions: w.sessions.map((s) => (s.id === first.id ? { ...s, name } : s)),
-      })),
-    };
-    const doc = holding(start(renamed), run('r1', first.date));
-    const { doc: after, outcome } = applyOperation(doc, link(first.id));
-    expect(outcome).toEqual({
-      kind: 'log',
-      warnings: [expect.stringContaining('Keeping the run r1 without its planned session')],
-    });
-    expect(logFor(planOf(after), first.id)?.runId).toBe('r1');
-    expect(after.runs).toEqual(doc.runs);
+  it('refuses a run already linked in the current plan and leaves the document as it was', () => {
+    const doc = applied(holding(start(), run('r1', first.date)), link(first.id));
+    const copy = structuredClone(doc);
+    refused('runId', doc, link(third.id, { moveEntryId: 'm2' }));
+    expect(doc).toEqual(copy);
+  });
+
+  it('refuses a run linked in the plan a new one replaced', () => {
+    const restarted = applied(
+      holding(start(), run('r1', first.date)),
+      link(first.id),
+      make({ op: 'startPlan', args: { request: plan.request, id: 'p9', unit: 'km' } }),
+    );
+    expect(planOf(restarted)).not.toHaveProperty('log');
+    expect(restarted.pastPlans).toHaveLength(1);
+    expect([...linkedRunIds(restarted)]).toEqual(['r1']);
+    refused('runId', restarted, link(first.id));
+  });
+
+  it('refuses a run linked in the plan that follows', () => {
+    const next = logSession(plan, { ...byHand, runId: 'r1' }, TODAY);
+    const doc = holding(docOf(plan, next), run('r1', first.date));
+    expect([...linkedRunIds(doc)]).toEqual(['r1']);
+    refused('runId', doc, link(first.id));
   });
 
   it('refuses to link a run the document does not hold', () => {

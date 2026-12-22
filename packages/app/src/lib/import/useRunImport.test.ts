@@ -602,6 +602,31 @@ describe('useRunImport', () => {
     expect(op?.op === 'importRuns' && op.args.treadmill).toEqual([read[1]]);
   });
 
+  it('a pass whose import saves while the run is unlinked does not bring it back', async () => {
+    const [item] = treadmill;
+    if (!item) throw new Error('expected a treadmill run');
+    const state = { fromWatch: [], treadmill: [{ ...item, workoutId: 'w1' }] };
+    let release: () => void = () => undefined;
+    store.dispatchRuns.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              outcome: outcome({ state }),
+              saved: true,
+              archiveFailed: false,
+              logUnsaved: false,
+            });
+        }),
+    );
+    const { result: hook } = mount();
+    await waitFor(() => expect(store.dispatchRuns).toHaveBeenCalledOnce());
+    act(() => hook.current.forgetTreadmill('w1'));
+    release();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    expect(hook.current.pendingTreadmill).toEqual([]);
+  });
+
   it('makes a new undo entry id for each import', async () => {
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());

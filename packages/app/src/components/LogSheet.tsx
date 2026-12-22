@@ -17,7 +17,7 @@ import type {
 } from '@openrun/engine';
 import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { invalidMessage } from '../lib/setup/errors';
+import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -153,8 +153,7 @@ export const LogSheet: FC<
       else onLog(logEntry());
       onClose();
     } catch (e) {
-      if (!(e instanceof InvalidRequestError)) throw e;
-      setError(FIELD_MESSAGES[e.field] ?? invalidMessage(e));
+      setError(engineErrorMessage(e, FIELD_MESSAGES));
     }
   };
 

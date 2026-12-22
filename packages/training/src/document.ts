@@ -19,6 +19,15 @@ export type TrainingDocument = {
   readonly hr: HrSetting;
 };
 
+// The runs a log names in the current plan, the one that follows or a past plan
+export function linkedRunIds({
+  chain,
+  pastPlans,
+}: Pick<TrainingDocument, 'chain' | 'pastPlans'>): ReadonlySet<string> {
+  const plans = [chain?.current.plan, chain?.next?.plan, ...pastPlans.map((e) => e.plan)];
+  return new Set(plans.flatMap((p) => p?.log?.flatMap((l) => l.runId ?? []) ?? []));
+}
+
 export const emptyDocument: TrainingDocument = {
   pastPlans: [],
   fitness: [],

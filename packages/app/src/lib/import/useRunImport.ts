@@ -107,6 +107,10 @@ export function useRunImport({
   const again = useRef(false);
   // Unlinked runs, as a pass may have read the import state before
   const forgotten = useRef(new Set<string>());
+  const withoutForgotten = useCallback(
+    (list: ImportState['treadmill']) => [...forgotten.current].reduce(withoutTreadmillRun, list),
+    [],
+  );
   const forgetTreadmill = useCallback((runId: string) => {
     forgotten.current.add(runId);
     setTreadmill((prev) => withoutTreadmillRun(prev, runId));
@@ -190,7 +194,7 @@ export function useRunImport({
       op: 'importRuns' as const,
       args: {
         ...input,
-        treadmill: [...forgotten.current].reduce(withoutTreadmillRun, input.treadmill),
+        treadmill: withoutForgotten(input.treadmill),
         moveEntryId: newId(now),
       },
     }));
@@ -206,11 +210,8 @@ export function useRunImport({
     // Unacknowledged runs come back on a later pass
     if (!saved) throw new Error('The imported runs were not saved');
     // Same content keeps the same list, so the watch sync does not run again for nothing
-    setTreadmill((prev) =>
-      JSON.stringify(prev) === JSON.stringify(outcome.state.treadmill)
-        ? prev
-        : outcome.state.treadmill,
-    );
+    const waiting = withoutForgotten(outcome.state.treadmill);
+    setTreadmill((prev) => (JSON.stringify(prev) === JSON.stringify(waiting) ? prev : waiting));
     await flushStorage([PLAN_KEY, IMPORT_KEY]);
     const activities = await saveActivityPass();
     // A notification that cannot be posted must not hold back the acknowledgement
@@ -228,7 +229,7 @@ export function useRunImport({
     await followDeletions();
     if (outcome.waiting || failed > 0) return true;
     return activities.failed ? 'activities' : false;
-  }, [followDeletions, saveActivityPass]);
+  }, [followDeletions, saveActivityPass, withoutForgotten]);
 
   // One pass at a time; requests made meanwhile run one more pass. finished() releases
   // the background time HealthKit gave the app, also after a failure.

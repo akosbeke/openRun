@@ -10,7 +10,7 @@ import type {
 } from '@openrun/engine';
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
-import { advance, archived, rebuildNext } from '@openrun/training';
+import { advance, archived, linkedRunIds, rebuildNext } from '@openrun/training';
 import type { ArchivedPlan, ChainState } from '@openrun/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
@@ -364,23 +364,15 @@ function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes
   if (lost.has('pastPlans')) keep(ARCHIVE_KEY, ARCHIVE_REJECTED_KEY);
 }
 
-const linkedRuns = (plans: readonly Plan[]): Set<string> =>
-  new Set(plans.flatMap((p) => p.log?.flatMap((l) => l.runId ?? []) ?? []));
-
-const chainPlans = (chain: ChainState): Plan[] => [
-  chain.current.plan,
-  ...(chain.next ? [chain.next.plan] : []),
-];
-
 function countUnlogged(
   here: ChainState,
   chain: ChainState,
   { past, displaced }: FilePlans,
   runIds: ReadonlySet<string>,
 ): number {
-  const pastPlans = [...past.values(), ...displaced].map((e) => e.plan);
-  const linked = linkedRuns([...chainPlans(chain), ...pastPlans]);
-  return [...linkedRuns(chainPlans(here))].filter((id) => runIds.has(id) && !linked.has(id)).length;
+  const linked = linkedRunIds({ chain, pastPlans: [...past.values(), ...displaced] });
+  const linkedHere = linkedRunIds({ chain: here, pastPlans: [] });
+  return [...linkedHere].filter((id) => runIds.has(id) && !linked.has(id)).length;
 }
 
 // The unit the app will have after the restore

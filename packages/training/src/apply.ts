@@ -35,6 +35,7 @@ import {
   withNext,
 } from './chain.js';
 import type { ArchivedPlan } from './archive.js';
+import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, proposalOf } from './operation.js';
@@ -253,16 +254,18 @@ function logged(
   return { doc: { ...written(doc, after, op.today), runs }, outcome: { kind: 'log', warnings } };
 }
 
-// The run keeps the planned name and shape, as an imported one does; a snapshot the run cannot take
-// leaves it as it is, with a warning
+// The run keeps the planned name and shape, as an imported one does
 function linked(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'linkRun' }>,
-): { doc: TrainingDocument; outcome: Outcome } {
+): TrainingDocument {
   const { runId, sessionId, treadmill } = op.args;
   const { plan } = chainOf(doc).current;
   const run = doc.runs.find((r) => r.id === runId);
   if (run === undefined) throw new InvalidRequestError('runId', 'is not a stored run');
+  if (linkedRunIds(doc).has(runId)) {
+    throw new InvalidRequestError('runId', 'is already linked to a session');
+  }
   if (op.waiting.includes(sessionId)) {
     throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds');
   }
@@ -273,19 +276,9 @@ function linked(
     runAt(link.plan, link.sessionId),
     logFor(link.plan, link.sessionId),
   );
-  let withPlanned = run;
-  const warnings: string[] = [];
-  try {
-    withPlanned = checkRunSummary({ ...run, planned });
-  } catch (e) {
-    if (!(e instanceof InvalidRequestError)) throw e;
-    warnings.push(`Keeping the run ${runId} without its planned session: ${e.message}`);
-  }
+  const withPlanned = checkRunSummary({ ...run, planned });
   const runs = doc.runs.map((r) => (r === run ? withPlanned : r));
-  return {
-    doc: { ...written(doc, after, op.today, cause), runs },
-    outcome: { kind: 'log', warnings },
-  };
+  return { ...written(doc, after, op.today, cause), runs };
 }
 
 function withoutPlanned(run: RunSummary): RunSummary {
@@ -406,7 +399,7 @@ export function applyOperation(
     case 'deleteRuns':
       return { doc: withoutRuns(doc, op), outcome: NONE };
     case 'linkRun':
-      return linked(doc, op);
+      return { doc: linked(doc, op), outcome: NONE };
     case 'unlinkRun':
       return { doc: unlinked(doc, op), outcome: NONE };
     case 'recordActivities': {
