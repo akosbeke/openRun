@@ -33,12 +33,16 @@ final class WatchPairing: NSObject, WCSessionDelegate {
         return session.activationState == .activated ? session.isPaired : nil
     }
 
+    // Only the first of the requests that wait activates: WCSession crashes when two threads do at once
     private func activate(_ session: PairingSession) async {
         let id = UUID()
         await withCheckedContinuation { continuation in
-            lock.withLock { waiting[id] = continuation }
+            lock.lock()
+            let isFirst = waiting.isEmpty
+            waiting[id] = continuation
+            lock.unlock()
             DispatchQueue.global().asyncAfter(deadline: .now() + limit) { [weak self] in self?.resume(id) }
-            session.activate()
+            if isFirst { session.activate() }
         }
     }
 
