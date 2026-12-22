@@ -34,11 +34,11 @@ function read(text: Text, doc: TrainingDocument): string[] {
   ];
 }
 
-// A plan made and changed by a runner who reads it in this language after every step
-function planIn(text: Text): { doc: TrainingDocument; said: string[] } {
+// A plan made and changed. readIt: what happens to it after every step
+function changedPlan(readIt: (doc: TrainingDocument) => void): TrainingDocument {
   const args = { request: benchmarkRequest(), id: 'p1', unit: 'km' } as const;
   let { doc } = applyOperation(emptyDocument, makeOperation({ op: 'startPlan', args }, NOW, []));
-  const said = read(text, doc);
+  readIt(doc);
   const easyRun = chainOf(doc)
     .current.plan.weeks.flatMap((w) => w.sessions)
     .find((s) => s.kind === 'run' && s.nameId === 'easy' && s.date > TODAY);
@@ -54,16 +54,21 @@ function planIn(text: Text): { doc: TrainingDocument; said: string[] } {
     const note = changeNote(change, chainOf(doc).current.plan, 'km');
     const op = makeOperation({ ...change, entry: { id: `e${i}`, note } }, NOW, []);
     ({ doc } = applyOperation(doc, op));
-    said.push(...read(text, doc));
+    readIt(doc);
   });
-  return { doc, said };
+  return doc;
 }
 
 it('makes and changes the same plan in every language', () => {
-  const plans = (Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).map((l) =>
-    planIn(textFor(l)),
-  );
-  expect(new Set(plans.map(({ said }) => said.join('\n'))).size).toBe(plans.length);
-  expect(new Set(plans.map(({ doc }) => fingerprint(doc))).size).toBe(1);
-  expect(chainOf(plans[0]?.doc ?? emptyDocument).current.history).toHaveLength(4);
+  const unread = changedPlan(() => undefined);
+  expect(chainOf(unread).current.history).toHaveLength(4);
+
+  const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[];
+  const texts = languages.map((language) => {
+    const said: string[] = [];
+    const doc = changedPlan((at) => said.push(...read(textFor(language), at)));
+    expect(fingerprint(doc)).toBe(fingerprint(unread));
+    return said.join('\n');
+  });
+  expect(new Set(texts).size).toBe(languages.length);
 });

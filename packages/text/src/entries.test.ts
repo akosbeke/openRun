@@ -1,4 +1,5 @@
 import { entriesOf } from './entries.js';
+import { EXAMPLES } from './examples.js';
 import { LANGUAGES, textFor } from './text.js';
 import type { Text } from './text.js';
 
@@ -28,6 +29,15 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
     [
       'the same first letter',
       'format.month.narrow[0]',
+      'format.month.narrow[2]',
+      'format.month.narrow[3]',
+      'format.month.narrow[5]',
+      'format.month.narrow[6]',
+      'format.month.narrow[7]',
+      'format.month.narrow[8]',
+      'format.month.narrow[9]',
+      'format.month.narrow[10]',
+      'format.month.narrow[11]',
       'plan.overview.phaseLetter.taper',
       'plan.overview.phaseLetter.recovery',
     ],
@@ -74,6 +84,10 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
   ],
 };
 
+// Words that an English sentence hardly does without, and no other language has
+const ENGLISH_WORD =
+  /(?<!\p{L})(?:the|and|your|you|with|from|this|for|week|weeks|day|days|plan|race|pace|paces|training|runs|running|session|sessions)(?!\p{L})/iu;
+
 function sameAsEnglish(language: Offered): string[] {
   return [...entriesOf(textFor(language))].flatMap(([entry, lines]) => {
     const said = english.get(entry) ?? [];
@@ -106,9 +120,36 @@ describe.each(languages.filter((l) => l !== 'en'))('beside English: %s', (langua
     const listed = SAME_AS_ENGLISH[language].flatMap(([, ...entries]) => entries);
     expect(sameAsEnglish(language).sort()).toEqual(listed.sort());
   });
+
+  it('keeps no English word', () => {
+    const kept = [...entriesOf(textFor(language))].flatMap(([entry, lines]) =>
+      lines.filter((line) => ENGLISH_WORD.test(line)).map((line) => `${entry}: ${line}`),
+    );
+    expect(kept).toEqual([]);
+  });
+});
+
+it('has an entry for every text', () => {
+  const notText = ['language', 'plan.session.titleHasLength'];
+  // The other forms of format hold the same values
+  const otherForm = /^format\.(?:unbroken\.|\w+Parts$)/;
+  const pathsIn = (value: object, path = ''): string[] =>
+    Object.entries(value).flatMap(([key, inside]: [string, unknown]) =>
+      typeof inside === 'object' && inside !== null && !Array.isArray(inside)
+        ? pathsIn(inside, `${path}${key}.`)
+        : [`${path}${key}`],
+    );
+  const entries = [...english.keys()];
+  const missing = pathsIn(textFor('en')).filter(
+    (path) => !otherForm.test(path) && !entries.some((e) => e === path || e.startsWith(`${path}.`)),
+  );
+  expect(missing).toEqual(notText);
 });
 
 it('refuses an entry with values and no example', () => {
   const text = { ...textFor('en'), added: (n: number) => `${n} added` } as Text;
   expect(() => entriesOf(text)).toThrow('No example for added');
+  expect(() => entriesOf(textFor('en'), { ...EXAMPLES, sessionName: {} })).toThrow(
+    'No example for sessionName',
+  );
 });

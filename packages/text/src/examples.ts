@@ -20,6 +20,7 @@ import type {
 import type { LostData, SyncedOperation } from './codes.js';
 import { EXERCISE_NAMES } from './en/exercises.js';
 import type { Format } from './format.js';
+import type { LostCounts } from './lostData.js';
 import type { Text } from './text.js';
 
 // Values for the entries that take some, the same for every language, so that each entry can be read
@@ -314,7 +315,7 @@ const REASONS: {
   ],
   INJURY_GROWTH_REDUCED: null,
   RUN_WALK_WEEK: [{ row: 1 }, { row: 5 }],
-  VOLUME_LIMITED_BY_RUNS: [{ runsPerWeek: 4 }],
+  VOLUME_LIMITED_BY_RUNS: [{ runsPerWeek: 4 }, { runsPerWeek: 1 }],
   RUNS_REDUCED: [{ from: 4, to: 3, week: 7 }],
   TIME_TRIAL_SKIPPED: [{ week: 5 }],
   AWAY_EASY: [{ week: 5 }],
@@ -451,25 +452,25 @@ const OPERATIONS: Record<SyncedOperation, null> = {
 };
 
 // How many of each can't be read
-const LOST: Record<LostData, number> = {
-  run: 3,
-  activity: 2,
-  track: 5,
-  pastPlan: 1,
-  history: 2,
-  log: 2,
-  nextPlan: 1,
-  linedUp: 1,
-  raceResult: 1,
-  racePlanId: 1,
-  fitness: 1,
-  unit: 1,
-  theme: 1,
-  language: 1,
-  heartRate: 1,
-  runs: 1,
-  activities: 1,
-  pastPlans: 1,
+const LOST: Record<LostData, Some<number>> = {
+  run: [3, 1],
+  activity: [2, 1],
+  track: [5, 1],
+  pastPlan: [1, 2],
+  history: [2, 1],
+  log: [2, 1],
+  nextPlan: [1],
+  linedUp: [1],
+  raceResult: [1],
+  racePlanId: [1],
+  fitness: [1],
+  unit: [1],
+  theme: [1],
+  language: [1],
+  heartRate: [1],
+  runs: [1],
+  activities: [1],
+  pastPlans: [1],
 };
 
 const WATCH_STEPS: { readonly [C in StepCode]: Some<[StepLabel & { readonly step: C }]> } = {
@@ -488,7 +489,10 @@ const WATCH_STEPS: { readonly [C in StepCode]: Some<[StepLabel & { readonly step
   ],
 };
 
-const SESSION_NAMES: Record<string, Some<[Session, 'km']>> = {
+// The other kinds have the names of runName, tuneUpName and activityName
+type NamedHere = Exclude<Session['kind'], 'run' | 'tuneUp' | 'activity'>;
+
+const SESSION_NAMES: { readonly [K in NamedHere]: Some<[Session & { readonly kind: K }, 'km']> } = {
   race: [
     [{ ...RACE_DAY, distanceM: 5000 }, 'km'],
     [RACE_DAY, 'km'],
@@ -528,6 +532,21 @@ export const EXAMPLES: Examples<Shown> = {
         { code: 'TIME_TRIAL_SKIPPED', params: { week: 5 } },
         { code: 'TIME_TRIAL_SKIPPED', params: { week: 9 } },
       ],
+      'km',
+    ],
+    [
+      [2, 3].flatMap((week): Reason[] => [
+        { code: 'QUALITY_FIT_TO_WEEK', params: { from: 2, to: 1, week } },
+        {
+          code: 'STRENGTH_DOWNGRADED',
+          params: {
+            from: { type: 'lower', intensity: 'moderate' },
+            to: { type: 'core', intensity: 'light' },
+            week,
+          },
+        },
+        { code: 'STRENGTH_DROPPED', params: { type: 'lower', week } },
+      ]),
       'km',
     ],
   ],
@@ -600,11 +619,32 @@ export const EXAMPLES: Examples<Shown> = {
       short: [['2026-12-21', 'short']],
       shortYear: [['2026-12-21', 'shortYear']],
       long: [['2026-12-21', 'long']],
-      full: [['2026-12-21', 'full']],
+      full: [
+        ['2026-12-21', 'full'],
+        ['2026-01-21', 'full'],
+        ['2026-02-21', 'full'],
+        ['2026-03-21', 'full'],
+        ['2026-04-21', 'full'],
+        ['2026-05-21', 'full'],
+        ['2026-06-21', 'full'],
+        ['2026-07-21', 'full'],
+        ['2026-08-21', 'full'],
+        ['2026-09-21', 'full'],
+        ['2026-10-21', 'full'],
+        ['2026-11-21', 'full'],
+      ],
       dayMonth: [['2026-12-21', 'dayMonth']],
       dayMonthYear: [['2026-12-21', 'dayMonthYear']],
       monthYear: [['2026-12-21', 'monthYear']],
-      weekday: [['2026-12-21', 'weekday']],
+      weekday: [
+        ['2026-12-21', 'weekday'],
+        ['2026-12-22', 'weekday'],
+        ['2026-12-23', 'weekday'],
+        ['2026-12-24', 'weekday'],
+        ['2026-12-25', 'weekday'],
+        ['2026-12-26', 'weekday'],
+        ['2026-12-27', 'weekday'],
+      ],
       weekdayDay: [['2026-12-21', 'weekdayDay']],
       weekdayShort: [['2026-12-21', 'weekdayShort']],
       dayName: [['2026-12-21', 'dayName']],
@@ -652,6 +692,16 @@ export const EXAMPLES: Examples<Shown> = {
       narrow: [
         [2, 'narrow'],
         [8, 'narrow'],
+        [0, 'narrow'],
+        [1, 'narrow'],
+        [3, 'narrow'],
+        [4, 'narrow'],
+        [5, 'narrow'],
+        [6, 'narrow'],
+        [7, 'narrow'],
+        [9, 'narrow'],
+        [10, 'narrow'],
+        [11, 'narrow'],
       ],
     },
   },
@@ -679,7 +729,7 @@ export const EXAMPLES: Examples<Shown> = {
       [5, 10],
     ],
     base: { weeks: [[1], [8]] },
-    runWalk: { canRun: [[10]] },
+    runWalk: { canRun: [[10], [1]] },
     start: { planLength: [[1], [12]] },
     strength: { tooFewDays: [[2, 1]] },
     preview: { dates: [['2026-11-23', '2027-01-24']], planLength: [[1], [12]] },
@@ -692,6 +742,7 @@ export const EXAMPLES: Examples<Shown> = {
       base: [
         [{ ceilingKm: 50 }, 'km'],
         [{ ceilingKm: 42.5, weeks: 8 }, 'km'],
+        [{ ceilingKm: 42.5, weeks: 1 }, 'km'],
       ],
       recovery: [
         [{ distance: 'marathon', date: '2026-11-22' }, 'km'],
@@ -762,6 +813,8 @@ export const EXAMPLES: Examples<Shown> = {
         ['done', undefined],
         ['done', 3],
         ['past', 5],
+        ['done', 1],
+        ['done', 5],
       ],
       forActivity: [[MOVED], [{ code: 'SHORTENED_FOR_ACTIVITY', type: 'swim' }]],
       dayLabel: [
@@ -799,7 +852,7 @@ export const EXAMPLES: Examples<Shown> = {
         [{ sessionId: 'run', date: TODAY, status: 'skipped', skipReason: 'tiredOrSore' }],
         [{ sessionId: 'run', date: TODAY, status: 'skipped', skipReason: 'other' }],
       ],
-      runsOnDay: [[2]],
+      runsOnDay: [[2], [1]],
       hrZone: [[2]],
       times: [[1], [6]],
       strengthItem: [
@@ -813,7 +866,10 @@ export const EXAMPLES: Examples<Shown> = {
         [PLANS.race, '2026-12-27', TODAY, 'km'],
         [NAMED_PLAN, '2027-01-24', TODAY, 'km'],
       ],
-      weeks: [[PLANS.recovery, 3, 'km']],
+      weeks: [
+        [PLANS.recovery, 3, 'km'],
+        [PLANS.recovery, 1, 'km'],
+      ],
       openEnded: [[PLANS.base, 'km']],
     },
     overview: {
@@ -950,7 +1006,10 @@ export const EXAMPLES: Examples<Shown> = {
       ['runs', 9, 5],
       ['activities', 18, 30],
     ],
-    notification: { effort: [['easy'], ['reps-400']], treadmill: [['reps-400']] },
+    notification: {
+      effort: [['easy'], ['reps-400'], ['threshold-speed'], ['long-fast-finish']],
+      treadmill: [['reps-400']],
+    },
   },
 
   progress: {
@@ -1002,6 +1061,10 @@ export const EXAMPLES: Examples<Shown> = {
           'km',
         ],
         ['all', { start: '2024-01-01', end: '2026-12-31' }, [], 'km'],
+        ['week', { start: '2026-12-07', end: '2026-12-13' }, [], 'mi'],
+        ['month', { start: '2026-12-01', end: '2026-12-31' }, [], 'mi'],
+        ['year', { start: '2026-01-01', end: '2026-12-31' }, [], 'mi'],
+        ['all', { start: '2024-01-01', end: '2026-12-31' }, [], 'mi'],
       ],
     },
     records: {
@@ -1147,8 +1210,14 @@ export const EXAMPLES: Examples<Shown> = {
         notice: [
           [{ note: { kind: 'easeBackIn' } }, 0, CONTEXT],
           [{ op: 'undo' }, 2, CONTEXT],
+          [{ op: 'undo' }, 1, CONTEXT],
         ],
-        start: [[PLANS.race, 'km']],
+        start: [
+          [PLANS.race, 'km'],
+          [PLANS.runWalk, 'km'],
+          [PLANS.base, 'km'],
+          [PLANS.recovery, 'km'],
+        ],
       },
     },
     restore: {
@@ -1174,7 +1243,10 @@ export const EXAMPLES: Examples<Shown> = {
         [0, true],
       ],
       unlogged: [[1], [3]],
-      lost: byCode(keysOf(LOST), (kind) => [[{ [kind]: LOST[kind] }]]),
+      lost: byCode(keysOf(LOST), (kind) => {
+        const [first, ...others] = LOST[kind];
+        return [[{ [kind]: first }], ...others.map((n): [LostCounts] => [{ [kind]: n }])];
+      }),
     },
     remove: { disconnects: [['run.example.com']] },
     notice: {

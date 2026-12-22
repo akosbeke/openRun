@@ -42,9 +42,11 @@ it('shows a row by its number, with the English and the translation', () => {
 });
 
 it('starts with the rows to look at first, each with another way to say it', () => {
-  const [, first = ''] = reviewPage('hu').split('<section id="first">');
-  expect(first).toMatch(
-    /^<h2>Ezeket nézd meg először<\/h2>.*?<div class="translated">Napló<\/div>.*?<b>Vagy:<\/b> Aktivitás/s,
+  const { firstTitle, or, unsure } = REVIEWS.hu;
+  const [, first = ''] = reviewPage('hu').split(/<section id="[^"]*">/);
+  expect(first.startsWith(`<h2>${firstTitle}</h2>`)).toBe(true);
+  expect([...first.matchAll(/<b>(.*?)<\/b> ([^<]*)/g)].map(([, b, other]) => [b, other])).toEqual(
+    unsure.map((row) => [`${or}:`, row.or]),
   );
 });
 
@@ -55,5 +57,6 @@ it('says how to call it for a language without a list', () => {
   };
   expect(main(['en'], write, undefined, (s) => errors.push(s))).toBe(1);
   expect(main([], write, undefined, (s) => errors.push(s))).toBe(1);
-  expect(errors).toEqual(['usage: text:review -- <hu>', 'usage: text:review -- <hu>']);
+  const usage = `usage: text:review -- <${languages.join(' | ')}>`;
+  expect(errors).toEqual([usage, usage]);
 });

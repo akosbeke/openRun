@@ -28,7 +28,9 @@ function said(name: string, call: Call, examples: unknown): Entry[] {
   if (Array.isArray(examples)) {
     return [[name, (examples as unknown[][]).flatMap((args) => linesOf(call(...args)))]];
   }
-  if (!isObject(examples)) throw new Error(`No example for ${name}`);
+  if (!isObject(examples) || Object.keys(examples).length === 0) {
+    throw new Error(`No example for ${name}`);
+  }
   return Object.entries(examples).flatMap(([key, some]) => said(`${name}.${key}`, call, some));
 }
 
@@ -43,7 +45,10 @@ function walk(name: string, value: unknown, examples: unknown): Entry[] {
 
 // Every text of a language by the path of its entry, in the order of the entries. One with values is
 // said with each of its examples
-export function entriesOf(text: Text): ReadonlyMap<string, readonly string[]> {
+export function entriesOf(
+  text: Text,
+  examples: unknown = EXAMPLES,
+): ReadonlyMap<string, readonly string[]> {
   // The other forms of format hold the same values
   const format = Object.entries(text.format).filter(
     ([name]) => name !== 'unbroken' && !name.endsWith('Parts'),
@@ -51,6 +56,6 @@ export function entriesOf(text: Text): ReadonlyMap<string, readonly string[]> {
   // Which language it is, not a text
   const texts = Object.entries(text).filter(([name]) => name !== 'language');
   return new Map(
-    walk('', { ...Object.fromEntries(texts), format: Object.fromEntries(format) }, EXAMPLES),
+    walk('', { ...Object.fromEntries(texts), format: Object.fromEntries(format) }, examples),
   );
 }

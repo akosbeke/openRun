@@ -186,6 +186,8 @@ export const HUNGARIAN: ReviewWords = {
     },
     {
       entry: 'reason.VOLUME_LIMITED_BY_RUNS',
+      english:
+        'Weekly volume stops growing at what 4 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
       or: 'Heti 4 futással ennél több már csak túl hosszú könnyű futásokkal férne bele. Még egy futónappal tovább nőhet.',
     },
     {
