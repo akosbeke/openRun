@@ -48,5 +48,9 @@ export function entriesOf(text: Text): ReadonlyMap<string, readonly string[]> {
   const format = Object.entries(text.format).filter(
     ([name]) => name !== 'unbroken' && !name.endsWith('Parts'),
   );
-  return new Map(walk('', { ...text, format: Object.fromEntries(format) }, EXAMPLES));
+  // Which language it is, not a text
+  const texts = Object.entries(text).filter(([name]) => name !== 'language');
+  return new Map(
+    walk('', { ...Object.fromEntries(texts), format: Object.fromEntries(format) }, EXAMPLES),
+  );
 }

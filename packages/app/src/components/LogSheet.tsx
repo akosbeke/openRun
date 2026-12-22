@@ -19,7 +19,7 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '@openrun/text';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -136,8 +136,7 @@ export const LogSheet: FC<
   // In km/h whatever the unit, as a log takes a speed run outdoors only on the km/h grid
   const plannedOutdoors = pacedReps(run, 'km').map((r) => r.plannedKph);
   const [outdoorKph, setOutdoorKph] = useState<readonly number[]>(savedOutdoors ?? plannedOutdoors);
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const outdoors = where === 'outdoors';
   const hasReps = status === 'done' && countsForPaceCheck(run);
   const showReps = hasReps && (!outdoors || withPaces);
@@ -178,7 +177,7 @@ export const LogSheet: FC<
       else onLog(logEntry());
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

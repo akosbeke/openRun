@@ -1,5 +1,5 @@
 import type { DistanceUnit, ResolvedZones } from '@openrun/engine';
-import type { ThemeChoice } from '../../codes.js';
+import type { Device, ThemeChoice } from '../../codes.js';
 import type { PlanText } from './plan.js';
 import { zonesText } from './settingsZones.js';
 
@@ -17,6 +17,9 @@ const ZONES_FROM: Record<ResolvedZones['maxHrFrom'], string> = {
 };
 
 const THEMES: Record<ThemeChoice, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+// The language that the device is set to
+const SAME_AS: Record<Device, string> = { iPhone: 'Same as phone', browser: 'Same as browser' };
 
 // Settings and the heart rate zones. The Watch and Health have their own files
 export function settingsText({ details }: PlanText) {
@@ -38,6 +41,7 @@ export function settingsText({ details }: PlanText) {
     },
     noServer: 'Not connected',
     theme: { label: 'Theme', option: THEMES },
+    language: { label: 'Language', sameAs: SAME_AS },
     source: { title: 'Source code and licence', licence: 'MPL-2.0' },
     footer: (version: string) => `openRun ${version} · open source · no tracking`,
 

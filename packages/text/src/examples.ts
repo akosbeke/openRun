@@ -465,6 +465,7 @@ const LOST: Record<LostData, number> = {
   fitness: 1,
   unit: 1,
   theme: 1,
+  language: 1,
   heartRate: 1,
   runs: 1,
   activities: 1,

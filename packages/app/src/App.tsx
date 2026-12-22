@@ -91,7 +91,7 @@ import { retryStoredFormat } from './lib/storedFormat';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
-import { useText } from './lib/text';
+import { useLanguageSetting, useText } from './lib/text';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
@@ -271,6 +271,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [regionUnit, setRegionUnit] = useState<DistanceUnit>('km');
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
+  const { choice: language, choose: chooseLanguage } = useLanguageSetting();
   const native = Capacitor.isNativePlatform();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
@@ -1073,6 +1074,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onTheme={(next) => {
               applyTheme(next);
               setTheme(next);
+            }}
+            language={language}
+            onLanguage={(next) => {
+              if (!chooseLanguage(next)) setUnsaved(true);
             }}
             version={__APP_VERSION__}
             server={{ ...server, flow: connectFlow }}

@@ -15,6 +15,7 @@ import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect'
 import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
+import { LANGUAGE_KEY } from '../language';
 import { isRecord } from '@openrun/training';
 import { saveChain } from '../planStore';
 import { MAX_HISTORY } from '@openrun/training';
@@ -56,6 +57,7 @@ const MISSING_KINDS: Record<Missing['kind'], true> = {
   fitness: true,
   unit: true,
   theme: true,
+  language: true,
   heartRate: true,
   runs: true,
   run: true,
@@ -134,12 +136,14 @@ function writePastPlans(raw: unknown, { data, gaps }: Parts): Map<string, Record
 
 function writeSettings(raw: unknown, { data, gaps }: Parts): void {
   const settings = isRecord(raw) ? raw : {};
-  const { unit, theme, heartRate } = settings;
-  // null is a unit never chosen; the loaders check the rest
+  const { unit, theme, language, heartRate } = settings;
+  // null is a unit never chosen, and no language is that of the device; the loaders check the rest
   if (typeof unit === 'string') data.set(UNIT_KEY, unit);
   else if (unit !== null) gaps.push({ kind: 'unit' });
   if (typeof theme === 'string') data.set(THEME_KEY, theme);
   else gaps.push({ kind: 'theme' });
+  if (typeof language === 'string') data.set(LANGUAGE_KEY, language);
+  else if (language !== undefined) gaps.push({ kind: 'language' });
   if (heartRate === undefined) gaps.push({ kind: 'heartRate' });
   else data.set(HR_KEY, JSON.stringify(heartRate));
 }

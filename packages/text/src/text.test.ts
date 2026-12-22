@@ -1,6 +1,13 @@
 import { distanceNames } from './en/names.js';
 import { LANGUAGES, textFor } from './text.js';
 
+it.each(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[])(
+  'says its language: %s',
+  (language) => {
+    expect(textFor(language).language).toBe(language);
+  },
+);
+
 describe('text in a region', () => {
   const german = textFor('en', 'DE');
   const american = textFor('en', 'US');

@@ -5,15 +5,18 @@ export type ChoiceVariant = 'line' | 'chip';
 
 export const ChoiceRow: FC<{
   label: string;
+  // Of the label, when it is not that of the app
+  lang?: string;
   detail?: string | undefined;
   tag?: string | undefined;
   selected: boolean;
   disabled?: boolean;
   onSelect: () => void;
   variant?: ChoiceVariant;
-}> = ({ label, detail, tag, selected, disabled = false, onSelect, variant = 'line' }) => (
+}> = ({ label, lang, detail, tag, selected, disabled = false, onSelect, variant = 'line' }) => (
   <button
     type="button"
+    lang={lang}
     className={`choice choice-${variant}`}
     aria-pressed={selected}
     disabled={disabled}

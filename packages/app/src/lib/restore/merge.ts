@@ -18,6 +18,7 @@ import type { ExportSnapshot, Missing } from '../export/collect';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { saveHrSetting } from '../hrSetting';
 import { IMPORT_KEY } from '../import/importState';
+import { LANGUAGE_KEY } from '../language';
 import { newId, saveChain } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
@@ -324,10 +325,11 @@ function mergeActivities(
 // for the export, a default may stand for a value that was not read
 function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']> {
   if (!lost.has('storedFiles')) return lost;
-  const { unit, theme, heartRate } = snapshot.settings;
+  const { unit, theme, language, heartRate } = snapshot.settings;
   const absent = new Set(lost);
   if (unit === null) absent.add('unit');
   if (theme === 'system') absent.add('theme');
+  if (language === undefined) absent.add('language');
   if (Object.keys(heartRate).length === 0) absent.add('heartRate');
   if (snapshot.fitness.length === 0) absent.add('fitness');
   return absent;
@@ -336,7 +338,7 @@ function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']
 function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes) {
   const { snapshot } = file;
   const absent = notInFile(file);
-  const { unit, theme, heartRate } = snapshot.settings;
+  const { unit, theme, language, heartRate } = snapshot.settings;
   saveChain(changes, chain);
   if (absent.has('fitness')) changes.remove.push(FITNESS_KEY);
   else saveFitnessLog(changes, snapshot.fitness);
@@ -347,6 +349,10 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
   if (!absent.has('theme')) {
     if (theme === 'system') changes.remove.push(THEME_KEY);
     else changes.setItem(THEME_KEY, theme);
+  }
+  if (!absent.has('language')) {
+    if (language === undefined) changes.remove.push(LANGUAGE_KEY);
+    else changes.setItem(LANGUAGE_KEY, language);
   }
   if (!absent.has('heartRate')) saveHrSetting(changes, heartRate);
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);

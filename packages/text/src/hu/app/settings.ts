@@ -25,6 +25,10 @@ export function settingsText({ details }: PlanText): Text['settings'] {
     },
     noServer: 'Nincs csatlakoztatva',
     theme: { label: 'Téma', option: { system: 'Auto', light: 'Világos', dark: 'Sötét' } },
+    language: {
+      label: 'Nyelv',
+      sameAs: { iPhone: 'Mint a telefonon', browser: 'Mint a böngészőben' },
+    },
     source: { title: 'Forráskód és licenc', licence: 'MPL-2.0' },
     footer: (version) => `openRun ${version} · nyílt forráskódú · követés nélkül`,
 

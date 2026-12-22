@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { ResultFields, raceOptions } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -21,8 +21,7 @@ export const RaceTimeSheet: FC<{
     initial?.timeS === undefined ? undefined : { ...initial, timeS: initial.timeS },
   );
   const text = useText();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
 
   const submit = () => {
     if (result?.date === undefined) throw new Error('Preview change needs a complete result');
@@ -33,7 +32,7 @@ export const RaceTimeSheet: FC<{
       propose({ op: 'recalibrate', args: { result: raceResult } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

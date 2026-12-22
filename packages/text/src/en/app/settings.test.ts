@@ -10,6 +10,13 @@ it('words the unit and the theme for each choice', () => {
   });
 });
 
+it('names the language row and the choice that follows the device', () => {
+  expect(settings.language).toEqual({
+    label: 'Language',
+    sameAs: { iPhone: 'Same as phone', browser: 'Same as browser' },
+  });
+});
+
 it('says which unit the plan is still in', () => {
   expect(settings.planStillIn).toEqual({
     km: 'Your plan is still in km',

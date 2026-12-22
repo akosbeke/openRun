@@ -56,6 +56,7 @@ export function restoreText(
     fitness: () => 'the fitness history',
     unit: () => 'the unit',
     theme: () => 'the theme',
+    language: () => 'the language',
     heartRate: () => 'the heart-rate settings',
     runs: () => 'the runs',
     activities: () => 'the activities',

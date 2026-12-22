@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
+import { LANGUAGE_NAMES } from '@openrun/text';
 import type { WatchRefusal } from '@openrun/text';
 import { BackLink } from '../components/BackLink';
+import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
 import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
@@ -16,6 +18,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
+import type { LanguageChoice } from '../lib/language';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { planCanFollow } from '../lib/unit';
@@ -142,6 +145,8 @@ export type SettingsProps = {
   };
   theme: Theme;
   onTheme(theme: Theme): void;
+  language: LanguageChoice;
+  onLanguage(language: LanguageChoice): void;
   version: string;
   server: ServerSync;
 };
@@ -163,12 +168,15 @@ export function Settings({
   health,
   theme,
   onTheme,
+  language,
+  onLanguage,
   version,
   server,
 }: SettingsProps) {
-  const { health: healthWords, settings: words, shared } = useText();
+  const { health: healthWords, language: spoken, settings: words, shared } = useText();
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const canFollow = useMemo(
     () => plan !== undefined && planCanFollow(plan, unit, today, pendingIds),
     [plan, unit, today, pendingIds],
@@ -247,6 +255,16 @@ export function Settings({
             />
           }
         />
+        <Row
+          title={words.language.label}
+          sub={language === 'device' ? LANGUAGE_NAMES[spoken] : undefined}
+          value={
+            language === 'device'
+              ? words.language.sameAs[native ? 'iPhone' : 'browser']
+              : LANGUAGE_NAMES[language]
+          }
+          onClick={() => setLanguageOpen(true)}
+        />
       </Group>
       <Group>
         <Row title={shared.place.data} href={toHash({ name: 'settingsData' }, date)} />
@@ -263,6 +281,14 @@ export function Settings({
           pendingIds={pendingIds}
           propose={propose}
           onClose={() => setUnitOpen(false)}
+        />
+      )}
+      {languageOpen && (
+        <LanguageSheet
+          native={native}
+          choice={language}
+          onChange={onLanguage}
+          onClose={() => setLanguageOpen(false)}
         />
       )}
       {healthOpen && access !== undefined && (

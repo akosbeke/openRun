@@ -6,7 +6,7 @@ import { DayPicker, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
+import { mondayMessages, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
@@ -28,8 +28,7 @@ export const DaysSheet: FC<{
   const [edited, setEdited] = useState<Draft>();
   const text = useText();
   const { adjust, shared } = text;
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   // A run imported while the sheet is open can take the picked Monday away
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
 
@@ -77,7 +76,7 @@ export const DaysSheet: FC<{
       propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, mondayMessages(text)));
+      setError(e, mondayMessages);
     }
   };
 

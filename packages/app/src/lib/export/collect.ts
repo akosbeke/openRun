@@ -11,12 +11,14 @@ import type {
   RunSummary,
 } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
+import type { Language } from '@openrun/text';
 import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
 import { MAX_HISTORY } from '@openrun/training';
 import type { ArchivedPlan, ChainState, HistoryEntry } from '@openrun/training';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
+import { LANGUAGE_KEY, loadLanguage } from '../language';
 import { isPlan, isRecord, readHistory } from '@openrun/training';
 import { PLAN_KEY, loadPlan } from '../planStore';
 import type { PlanStorage } from '../planStore';
@@ -39,6 +41,7 @@ export type Missing = {
     | 'fitness'
     | 'unit'
     | 'theme'
+    | 'language'
     | 'heartRate'
     | 'runs'
     | 'run'
@@ -67,6 +70,7 @@ export type ExportSnapshot = {
   readonly settings: {
     readonly unit: DistanceUnit | null; // null: never chosen
     readonly theme: Theme;
+    readonly language?: Language; // left out: that of the device
     readonly heartRate: HrSetting;
   };
   readonly training: ExportTraining | null;
@@ -214,6 +218,9 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   const theme = loadTheme(storage);
   const storedTheme = storage.getItem(THEME_KEY);
   if (storedTheme !== null && storedTheme !== theme) missing.push({ kind: 'theme' });
+  const language = loadLanguage(storage);
+  const storedLanguage = storage.getItem(LANGUAGE_KEY);
+  if (storedLanguage !== null && storedLanguage !== language) missing.push({ kind: 'language' });
   const heartRate = readHeartRate(storage, today);
   if (heartRate === undefined) missing.push({ kind: 'heartRate' });
 
@@ -226,7 +233,12 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   else if (stored.dropped > 0) missing.push({ kind: 'activity', count: stored.dropped });
 
   return {
-    settings: { unit, theme, heartRate: heartRate ?? {} },
+    settings: {
+      unit,
+      theme,
+      ...(language !== 'device' && { language }),
+      heartRate: heartRate ?? {},
+    },
     training,
     pastPlans: archive.entries,
     fitness: fitnessLog.kind === 'ok' ? fitnessLog.log : [],

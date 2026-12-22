@@ -272,6 +272,18 @@ describe('createWatchSync', () => {
     expect(entries.every((e) => e.language === 'en')).toBe(true);
   });
 
+  it('notes the language of the names sent, also when it changes while they are sent', async () => {
+    const { plugin, storage } = setup();
+    let words = textFor('hu');
+    const watch = createWatchSync({ plugin, storage, now: () => new Date(), text: () => words });
+    const sending = watch.sync([plan], TODAY, [], [], 'km');
+    words = textFor('en');
+    await sending;
+    const languages = Object.values(loadSent(storage)).map((e) => e.language);
+    expect(languages.length).toBeGreaterThan(0);
+    expect(new Set(languages)).toEqual(new Set(['hu']));
+  });
+
   it.each([
     ['no language', { language: undefined }, {}],
     ['a step named in words', {}, { warmup: { name: 'Warm-up' } }],

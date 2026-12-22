@@ -6,7 +6,7 @@ import type { NamedDistance } from '@openrun/text';
 import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { parseTime } from '../lib/setup/time';
 import { useText } from '../lib/text';
 import { toKm, useUnit } from '../lib/unit';
@@ -42,8 +42,7 @@ export const TuneUpSheet: FC<{
   const [other, setOther] = useState('');
   const [typedName, setTypedName] = useState<string>();
   const [goalTime, setGoalTime] = useState('');
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const hintId = useId();
 
   const main = raceSession(plan);
@@ -82,7 +81,7 @@ export const TuneUpSheet: FC<{
       propose({ op: 'addTuneUp', args: { race } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, adjust.dateProblem));
+      setError(e, (words) => words.adjust.dateProblem);
     }
   };
 

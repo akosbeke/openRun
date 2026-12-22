@@ -6,7 +6,7 @@ import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { replanMessages, useProblemMessage } from '../lib/problemMessage';
+import { replanMessages, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -27,8 +27,7 @@ export const StyleSheet: FC<{
   const [edited, setEdited] = useState<Style>();
   const unit = useUnit();
   const text = useText();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   // A run imported while the sheet is open can take the picked Monday away
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
 
@@ -60,7 +59,7 @@ export const StyleSheet: FC<{
       propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, replanMessages(text, unit)));
+      setError(e, (words) => replanMessages(words, unit));
     }
   };
 

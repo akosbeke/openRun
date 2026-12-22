@@ -4,7 +4,7 @@ import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@openrun/e
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import type { PlanChangeBody } from '@openrun/training';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -28,8 +28,7 @@ export const HeatSheet: FC<{
   const shown = (c: number) => (fahrenheit ? toF(c) : c);
   const recorded = conditionsOn(plan, session.date).heat;
   const [text, setText] = useState(recorded ? String(shown(recorded.celsius)) : '');
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const hintId = useId();
 
   const value = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
@@ -39,7 +38,7 @@ export const HeatSheet: FC<{
       propose(body, typed === undefined ? {} : { value: typed });
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

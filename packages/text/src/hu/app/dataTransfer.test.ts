@@ -118,6 +118,7 @@ describe('restore', () => {
         runs: 1,
         heartRate: 1,
         theme: 1,
+        language: 1,
         unit: 1,
         fitness: 1,
         racePlanId: 1,
@@ -131,7 +132,7 @@ describe('restore', () => {
         activity: 1,
         run: 2,
       },
-      '2 futás, 1 tevékenység, 3 futás részletei, 1 korábbi terv, 2 módosítás, 1 naplóbejegyzés, a következő terv, a beállított következő terv, egy versenyeredmény, az edzettségi előzmények, a mértékegység, a téma, a pulzusbeállítások, a futások, a tevékenységek, a korábbi tervek',
+      '2 futás, 1 tevékenység, 3 futás részletei, 1 korábbi terv, 2 módosítás, 1 naplóbejegyzés, a következő terv, a beállított következő terv, egy versenyeredmény, az edzettségi előzmények, a mértékegység, a téma, a nyelv, a pulzusbeállítások, a futások, a tevékenységek, a korábbi tervek',
     ],
   ])('names what cannot be read: %j', (counts, said) => {
     expect(restore.lost(counts)).toBe(said);

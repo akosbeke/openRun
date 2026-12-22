@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { textFor } from '@openrun/text';
 import { afterEach, vi } from 'vitest';
+import { LANGUAGE_KEY } from '../lib/language';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { DRAFT_KEY } from '../lib/setup/storage';
-import { DEFAULT_TEXT, TextContext, useText } from '../lib/text';
+import { TextContext, useText } from '../lib/text';
 import { ErrorBoundary } from './ErrorBoundary';
+
+const TEXT = textFor('en');
 
 function Broken(): never {
   throw new Error('render failed');
@@ -45,11 +49,11 @@ describe('ErrorBoundary', () => {
   ])('shows %s', (_, error, heading) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const text = error && {
-      ...DEFAULT_TEXT,
-      shell: { ...DEFAULT_TEXT.shell, error: { ...DEFAULT_TEXT.shell.error, ...error } },
+      ...TEXT,
+      shell: { ...TEXT.shell, error: { ...TEXT.shell.error, ...error } },
     };
     render(
-      <TextContext.Provider value={text as typeof DEFAULT_TEXT}>
+      <TextContext.Provider value={text as typeof TEXT}>
         <ErrorBoundary>
           <Broken />
         </ErrorBoundary>
@@ -59,17 +63,31 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: 'Reset saved plan' })).toBeTruthy();
   });
 
+  it('takes the chosen language when the app has no text', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    localStorage.setItem(LANGUAGE_KEY, 'hu');
+    render(
+      <TextContext.Provider value={undefined as unknown as typeof TEXT}>
+        <ErrorBoundary>
+          <Broken />
+        </ErrorBoundary>
+      </TextContext.Provider>,
+    );
+    localStorage.removeItem(LANGUAGE_KEY);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      textFor('hu').shell.error.title,
+    );
+  });
+
   it('shows its sentence when an entry of the text is what broke', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const Week = () => <p>{useText().plan.week.title(3)}</p>;
     const title = (): never => {
       throw new Error('no words for this');
     };
-    const { plan } = DEFAULT_TEXT;
+    const { plan } = TEXT;
     render(
-      <TextContext.Provider
-        value={{ ...DEFAULT_TEXT, plan: { ...plan, week: { ...plan.week, title } } }}
-      >
+      <TextContext.Provider value={{ ...TEXT, plan: { ...plan, week: { ...plan.week, title } } }}>
         <ErrorBoundary>
           <Week />
         </ErrorBoundary>

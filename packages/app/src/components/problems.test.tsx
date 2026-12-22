@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { logSession, pacedReps, repeatWeek, summarize } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -19,10 +19,14 @@ import {
   setRaceResult,
 } from '@openrun/training';
 import type { ChainState, OperationBody, PlanChangeBody } from '@openrun/training';
-import type { ReactElement } from 'react';
+import { textFor } from '@openrun/text';
+import type { Language } from '@openrun/text';
+import { useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import type { SetupDraft } from '../lib/setup/draft';
+import { TextContext } from '../lib/text';
 import { UnitContext } from '../lib/unit';
 import { RunScreen } from '../screens/RunScreen';
 import { Zones } from '../screens/Zones';
@@ -125,8 +129,18 @@ const log =
 
 type Cause = () => unknown;
 
+let speak: (language: Language) => void;
+const InLanguage = ({ children }: { children: ReactNode }) => {
+  const [language, setLanguage] = useState<Language>('en');
+  speak = (next) => act(() => setLanguage(next));
+  return <TextContext.Provider value={textFor(language)}>{children}</TextContext.Provider>;
+};
 const shown = (ui: ReactElement, unit: DistanceUnit) =>
-  render(<UnitContext.Provider value={unit}>{ui}</UnitContext.Provider>);
+  render(
+    <InLanguage>
+      <UnitContext.Provider value={unit}>{ui}</UnitContext.Provider>
+    </InLanguage>,
+  );
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -1441,5 +1455,58 @@ describe('the sentence for each thing a runner can get wrong', () => {
 
   it.each(NEXT)('next plan: a race %s', (...row) => {
     expect(showNext(row)).toBe(row[1]);
+  });
+
+  const firstOfEach = [...new Map([...ROWS].reverse().map((row) => [row[0], row])).values()];
+  it('has a row for every sheet', () => {
+    expect(firstOfEach.map(([sheet]) => sheet).sort()).toEqual(Object.keys(SHEETS).sort());
+  });
+
+  const followsLanguage = (english: string) => {
+    speak('hu');
+    const hungarian = screen.getByRole('alert').textContent;
+    expect(hungarian).toMatch(/\S/);
+    expect(hungarian).not.toBe(english);
+    speak('en');
+    expect(screen.getByRole('alert').textContent).toBe(english);
+  };
+
+  it.each(firstOfEach)(
+    'changes its language while it is shown: %s, %s',
+    (sheet, _cause, sentence, make, unit = 'km') => {
+      SHEETS[sheet](make, unit);
+      followsLanguage(sentence);
+    },
+  );
+
+  it.each([STAYS[0], STAYS[10]] as Stay[])(
+    'changes its language while it is shown: %s, %s',
+    (...row) => {
+      showStay(row);
+      followsLanguage(row[2]);
+    },
+  );
+
+  it('changes its language while it is shown: zones', () => {
+    const [row] = ZONES as [Zone];
+    showZone(row);
+    followsLanguage(row[1]);
+  });
+
+  it('changes its language while it is shown: zones that could not be saved', () => {
+    shown(
+      <Zones
+        setting={{}}
+        healthBirthDate="1990-06-01"
+        today={TODAY}
+        onSave={() => false}
+        date={TODAY}
+      />,
+      'km',
+    );
+    press('Raise max heart rate');
+    const english = screen.getByRole('alert').textContent ?? '';
+    expect(english).toBe(textFor('en').settings.zones.saveFailed);
+    followsLanguage(english);
   });
 });

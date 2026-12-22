@@ -1,9 +1,10 @@
 import { Component } from 'react';
 import type { ContextType, ReactNode } from 'react';
+import { storedText } from '../lib/language';
 import { PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { flushStorage, writeStorage } from '../lib/storage';
-import { DEFAULT_TEXT, TextContext } from '../lib/text';
+import { TextContext } from '../lib/text';
 import { errorName } from '../lib/wipe/launch';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -42,7 +43,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   override render() {
     if (!this.state.failed) return this.props.children;
     // Whatever broke, this page has its words
-    const words = (this.context ?? DEFAULT_TEXT).shell.error;
+    const words = (this.context ?? storedText()).shell.error;
     return (
       <main className="shell">
         <div className="plan">

@@ -38,7 +38,7 @@ import { Row } from '../components/ui/Row';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -175,8 +175,7 @@ function UnlinkRun({
   const [open, setOpen] = useState(false);
   const { progress, shared } = useText();
   const { unlink } = progress.run;
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const close = () => {
     setOpen(false);
     setError(undefined);
@@ -186,7 +185,7 @@ function UnlinkRun({
       onUnlink();
       close();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
   return (

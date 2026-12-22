@@ -736,7 +736,11 @@ light for the top level, T3 to T5 for the pages).
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
   connected", both with no dot. It opens the Your server page.
-- **Appearance:** the theme, as System, Light or Dark.
+- **Appearance:**
+  - **Theme:** System, Light or Dark.
+  - **Language:** opens a sheet with "Same as phone" ("Same as browser" on the web) and each language
+    by its own name. Without a choice the row says which language the device gives. The app and the
+    open sheet change with the tap.
 - **Your data:** one row in a panel of its own, with no group label. It opens the Your data page.
 - **About:** source code and licence, with the version under it.
 - **Not built yet:**

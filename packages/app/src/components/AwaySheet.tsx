@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import { TRIP_MAX_DAYS } from '@openrun/engine';
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
-import { startMessage, useProblemMessage } from '../lib/problemMessage';
+import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -24,8 +24,7 @@ export const AwaySheet: FC<{
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
 
   const valid = start !== '' && end !== '' && start <= end;
 
@@ -35,19 +34,19 @@ export const AwaySheet: FC<{
       propose({ op: 'goAway', args: { trip } });
       onClose();
     } catch (e) {
-      const atStart = startMessage(plan, start, today, text);
-      const tooLong = text.problem(
-        { code: 'trip-too-long', params: { days: TRIP_MAX_DAYS } },
-        unit,
-      );
-      setError(
-        problemMessage(e, {
+      setError(e, (words) => {
+        const atStart = startMessage(plan, start, today, words);
+        const tooLong = words.problem(
+          { code: 'trip-too-long', params: { days: TRIP_MAX_DAYS } },
+          unit,
+        );
+        return {
           'date-past': atStart,
           'date-outside-plan': atStart,
           'bad-date': ({ params }) => (params.date === 'start' ? atStart : tooLong),
           'date-year': ({ params }) => (params.date === 'start' ? atStart : tooLong),
-        }),
-      );
+        };
+      });
     }
   };
 

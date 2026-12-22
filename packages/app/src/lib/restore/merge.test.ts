@@ -31,6 +31,7 @@ import { IMPORT_KEY } from '../import/importState';
 import { PLAN_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
+import { LANGUAGE_KEY } from '../language';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -764,12 +765,13 @@ describe('mergeRestore: settings and working state', () => {
   it('keeps a setting the file lost, and rebuilds a lost fitness log', () => {
     const storage = memoryStorage();
     const file = fileOf((f) => {
-      f.settings = { unit: 'x', theme: 'x', heartRate: 'x' };
+      f.settings = { unit: 'x', theme: 'x', language: 'de', heartRate: 'x' };
       f.fitness = 'x';
     });
     const { changes } = merge(file, storage);
     const touched = [...changes.set.keys(), ...changes.remove];
-    for (const key of [UNIT_KEY, THEME_KEY, HR_KEY]) expect(touched).not.toContain(key);
+    for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY])
+      expect(touched).not.toContain(key);
     expect(changes.remove).toContain(FITNESS_KEY);
   });
 
@@ -787,7 +789,8 @@ describe('mergeRestore: settings and working state', () => {
       const file = storedFiles({ unit: null, theme: 'system', heartRate: {} }, []);
       const merged = merge(file, storage);
       const touched = [...merged.changes.set.keys(), ...merged.changes.remove];
-      for (const key of [UNIT_KEY, THEME_KEY, HR_KEY]) expect(touched).not.toContain(key);
+      for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY])
+        expect(touched).not.toContain(key);
       expect(merged.changes.set.has(FITNESS_KEY)).toBe(false);
       expect(merged.changes.remove).toContain(FITNESS_KEY);
       apply(storage, merged);
@@ -797,11 +800,14 @@ describe('mergeRestore: settings and working state', () => {
     it('restores the settings and fitness log that the file does have', () => {
       const { fitness } = example.snapshot;
       const { set } = merge(
-        storedFiles({ unit: 'mi', theme: 'dark', heartRate: { maxHr: 190 } }, [...fitness]),
+        storedFiles({ unit: 'mi', theme: 'dark', language: 'hu', heartRate: { maxHr: 190 } }, [
+          ...fitness,
+        ]),
         memoryStorage(),
       ).changes;
       expect(set.get(UNIT_KEY)).toBe('mi');
       expect(set.get(THEME_KEY)).toBe('dark');
+      expect(set.get(LANGUAGE_KEY)).toBe('hu');
       expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
       expect(JSON.parse(set.get(FITNESS_KEY) ?? '')).toEqual(fitness);
     });
@@ -820,6 +826,29 @@ describe('mergeRestore: settings and working state', () => {
     expect(set.get(UNIT_KEY)).toBe('mi');
     expect(set.get(THEME_KEY)).toBe('dark');
     expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
+  });
+
+  it('takes the language of the file, which is that of the device when none was chosen', () => {
+    const none = memoryStorage();
+    none.data.set(LANGUAGE_KEY, 'hu');
+    restore(example, none);
+    expect(none.data.has(LANGUAGE_KEY)).toBe(false);
+
+    const hungarian = memoryStorage();
+    hungarian.data.set(LANGUAGE_KEY, 'en');
+    restore(
+      fileOf((f) => (f.settings.language = 'hu')),
+      hungarian,
+    );
+    expect(hungarian.data.get(LANGUAGE_KEY)).toBe('hu');
+
+    const unknown = memoryStorage();
+    unknown.data.set(LANGUAGE_KEY, 'hu');
+    restore(
+      fileOf((f) => (f.settings.language = 'de')),
+      unknown,
+    );
+    expect(unknown.data.get(LANGUAGE_KEY)).toBe('hu');
   });
 
   it('clears working state but not the Watch or backfill keys', () => {

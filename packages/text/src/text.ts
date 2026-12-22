@@ -44,6 +44,7 @@ import { problemText as hungarianProblem } from './hu/problems.js';
 import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
 import { watchStep as hungarianWatchStep } from './hu/watch.js';
+import type { Language } from './languages.js';
 import { listIn } from './list.js';
 import { pluralIn } from './plural.js';
 
@@ -70,6 +71,7 @@ export function english(region?: string) {
     exercise,
     format,
     health: healthText(format, plan),
+    language: 'en' as Language,
     phaseName: PHASE_NAMES,
     plan,
     problem,
@@ -110,6 +112,7 @@ export function hungarian(region?: string): Text {
     exercise: hungarianExercise,
     format,
     health: hungarianHealth(format, plan),
+    language: 'hu',
     phaseName: hungarianNames.PHASE_NAMES,
     plan,
     problem,
@@ -129,7 +132,7 @@ export function hungarian(region?: string): Text {
   };
 }
 
-export const LANGUAGES = { en: english, hu: hungarian };
+export const LANGUAGES = { en: english, hu: hungarian } satisfies Record<Language, unknown>;
 
 export function textFor(language: keyof typeof LANGUAGES, region?: string): Text {
   return LANGUAGES[language](region);

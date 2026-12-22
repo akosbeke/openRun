@@ -77,7 +77,7 @@ The fields come in this order.
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                                                                                       |
 | `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                                                                               |
-| `language`  | Optional. The language the runner chose, as a language tag such as `"hu"`. Reserved: version 5 never writes it, and a restore ignores it.                                                        |
+| `language`  | Optional. The language the runner chose, as a language tag: `"en"` or `"hu"`. Left out when the app follows the device. A restore keeps the setting of the device when it doesn't know the tag.  |
 | `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `restHr` (resting bpm, 30-100; 60 is used when it is missing), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
 
 ### `training`
@@ -262,6 +262,7 @@ past plan, and none when they concern the current or next plan.
 | `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                                                                       |
 | `unit`        |          |         | The unit setting could not be read. `settings.unit` is `null`.                                                                                   |
 | `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
+| `language`    |          |         | The language setting could not be read. `settings.language` is left out.                                                                         |
 | `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
 | `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
 | `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
@@ -321,9 +322,10 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   unless it is the same plan. `training.next` is built again from the plan before it, with its `log`
   kept. If the file's plan has ended since, openRun moves on to the plan that follows, and the ended
   one goes to past plans.
-- **Settings and fitness history:** replaced by the file's. `unit`, `theme` or `heartRate` stays as it
-  is on the device when the file's value couldn't be read. A fitness history that couldn't be read is
-  built again from the plans.
+- **Settings and fitness history:** replaced by the file's. `unit`, `theme`, `language` or
+  `heartRate` stays as it is on the device when the file's value couldn't be read. Without a `language`
+  the app follows the device again. A fitness history that couldn't be read is built again from the
+  plans.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the

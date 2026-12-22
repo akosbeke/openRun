@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { textFor } from '@openrun/text';
 import { vi } from 'vitest';
+import { TextContext } from '../../lib/text';
 import { renderInRegion } from '../../test/region';
 import { DistanceField } from './DistanceField';
 
@@ -28,6 +30,25 @@ describe('DistanceField', () => {
     expect(type('42,2')).toBe(42.2);
     expect(type('42.2')).toBe(42.2);
     expect(hint()).toBe('');
+  });
+
+  it('keeps a distance as typed when the language changes, and reads it the same', () => {
+    const onChange = vi.fn();
+    const inLanguage = (language: 'en' | 'hu') => (
+      <TextContext.Provider value={textFor(language)}>
+        <DistanceField label={LABEL} km={undefined} onChange={onChange} />
+      </TextContext.Provider>
+    );
+    const { rerender } = render(inLanguage('en'));
+    const input = screen.getByLabelText<HTMLInputElement>(LABEL.km);
+    fireEvent.change(input, { target: { value: '7.5' } });
+    rerender(inLanguage('hu'));
+    expect(input.value).toBe('7.5');
+    fireEvent.blur(input);
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(onChange.mock.calls).toEqual([[7.5]]);
+    fireEvent.change(input, { target: { value: '7.55' } });
+    expect(onChange).toHaveBeenLastCalledWith(7.55);
   });
 
   it('shows a stored distance in the numbers of the region', () => {
