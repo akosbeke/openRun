@@ -80,7 +80,10 @@ export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      const entries = Object.entries(parsed).filter(([, e]) => isUsable(e));
+      const all = Object.entries(parsed);
+      const entries = all.filter(([, e]) => isUsable(e));
+      const dropped = all.length - entries.length;
+      if (dropped > 0) console.warn(`Dropped ${dropped} unusable records of workouts sent`);
       return { sent: Object.fromEntries(entries) as Sent, readable: true };
     }
   } catch (e) {

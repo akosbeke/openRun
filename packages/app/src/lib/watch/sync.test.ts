@@ -276,7 +276,9 @@ describe('createWatchSync', () => {
     expect(Object.keys(others).length).toBeGreaterThan(0);
     const bad = { ...p0, ...entry, workout: { ...p0.workout, ...workout } };
     storage.setItem(SENT_KEY, JSON.stringify({ p0: bad, ...others }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(loadSent(storage)).toEqual(others);
+    expect(warn.mock.calls).toEqual([['Dropped 1 unusable records of workouts sent']]);
   });
 
   it('does not send a session listed in skip', async () => {
