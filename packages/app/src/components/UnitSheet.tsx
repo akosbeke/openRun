@@ -11,13 +11,11 @@ import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 
-const own = (text: Text): OwnMessages => ({
+const own = (text: Text, unit: DistanceUnit): OwnMessages => ({
   ...mondayMessages(text),
   // A week with only a race holds nothing to re-plan
-  'changes-nothing': 'This change does not affect the weeks left in your plan.',
+  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
 });
-
-const WORDS: Record<DistanceUnit, string> = { km: 'kilometres', mi: 'miles' };
 
 // Only for a plan that can follow the unit (planCanFollow). pendingIds: the treadmill runs waiting
 // for their speeds
@@ -38,20 +36,18 @@ export const UnitSheet: FC<{
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
   if (from === undefined) return null;
 
-  const title = `Plan in ${WORDS[unit]} too?`;
-
   const submit = () => {
     try {
       propose({ op: 'changeUnit', args: { from, unit } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, own(text)));
+      setError(problemMessage(e, own(text, unit)));
     }
   };
 
   return (
     <SheetForm
-      title={title}
+      title={text.adjust.unit.title[unit]}
       onClose={onClose}
       error={error}
       actions={
@@ -63,9 +59,7 @@ export const UnitSheet: FC<{
         </>
       }
     >
-      <p className="body">
-        {`Runs are re-planned to round ${WORDS[unit]}, so weekly distances shift a little.`}
-      </p>
+      <p className="body">{text.adjust.unit.body[unit]}</p>
       <StartMonday
         mondays={mondays}
         today={today}

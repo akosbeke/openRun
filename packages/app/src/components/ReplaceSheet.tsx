@@ -4,27 +4,26 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-const TITLE = 'Start a new plan?';
-
 export const ReplaceSheet: FC<{ onConfirm: () => void; onCancel: () => void }> = ({
   onConfirm,
   onCancel,
 }) => {
-  const { shared } = useText();
+  const { adjust, shared } = useText();
+  const words = adjust.replace;
   return (
     <SheetForm
-      title={TITLE}
+      title={words.title}
       onClose={onCancel}
       actions={
         <>
-          <Button onClick={onFirstClick(onConfirm)}>Start new plan</Button>
+          <Button onClick={onFirstClick(onConfirm)}>{words.confirm}</Button>
           <Button kind="quiet" onClick={onCancel}>
             {shared.cancel}
           </Button>
         </>
       }
     >
-      <p className="body">Your current plan will be kept under Past plans as abandoned.</p>
+      <p className="body">{words.body}</p>
     </SheetForm>
   );
 };

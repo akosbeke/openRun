@@ -9,8 +9,6 @@ import { ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-const TITLE = 'Your race result';
-
 // The goal race's result, at its distance; onSave throws an engine error the runner can fix.
 // timeS: the time saved before, to edit
 export const RaceResultSheet: FC<{
@@ -21,7 +19,7 @@ export const RaceResultSheet: FC<{
   onClose: () => void;
 }> = ({ distanceM, date, timeS, onSave, onClose }) => {
   const unit = useUnit();
-  const { format, shared } = useText();
+  const { adjust, format, shared } = useText();
   const [result, setResult] = useState<DraftResult>();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
@@ -38,7 +36,7 @@ export const RaceResultSheet: FC<{
 
   return (
     <SheetForm
-      title={TITLE}
+      title={adjust.raceResult}
       onClose={onClose}
       error={error}
       actions={

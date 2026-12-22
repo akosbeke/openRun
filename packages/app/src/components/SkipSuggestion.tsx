@@ -18,29 +18,27 @@ export const SkipSuggestion: FC<{
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, today, propose, onDismiss }) => {
   const unit = useUnit();
-  const text = useText();
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.skip;
   const [open, setOpen] = useState(false);
   const suggestion = skipSuggestion(plan, today);
   const session = suggestion && findSession(plan, suggestion.sessionId);
   if (!suggestion || !session) return null;
   const close = () => setOpen(false);
-  const away = suggestion.kind === 'away';
   return (
     <>
       <Notice
-        label="Skipped run"
+        label={words.title}
         text={
           <>
-            <p>
-              {`Skipped ${session.date === today ? 'today' : text.format.date(session.date, 'dayName')}’s ${text.sessionName(session, unit)} · ${text.shared.skipReasonInSentence[suggestion.reason]}`}
-            </p>
-            <p>{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
+            <p>{words.summary(session, suggestion.reason, today, unit)}</p>
+            <p>{words.question[suggestion.kind]}</p>
           </>
         }
       >
-        <Button onClick={() => setOpen(true)}>{away ? 'Take days off' : 'Ease off'}</Button>
+        <Button onClick={() => setOpen(true)}>{words.action[suggestion.kind]}</Button>
         <Button kind="quiet" onClick={() => onDismiss({ kind: 'skip' })}>
-          {text.shared.notNow}
+          {shared.notNow}
         </Button>
       </Notice>
       {open && suggestion.kind === 'away' && (

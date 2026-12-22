@@ -7,7 +7,6 @@ import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
 import { parseTime } from '../lib/setup/time';
 import { useText } from '../lib/text';
 import { toKm, useUnit } from '../lib/unit';
@@ -23,11 +22,6 @@ const PRESETS: readonly { distance: NamedDistance; distanceM: number }[] = [
   { distance: 'half', distanceM: distanceMetres('half') },
 ];
 
-const OWN: OwnMessages = {
-  'date-past': 'Pick a date from today on.',
-  'date-outside-plan': 'Pick a date inside your plan.',
-};
-
 const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
   const value = parseDecimal(text);
   return value !== undefined && value > 0 ? Math.round(toKm(value, unit) * 1000) : undefined;
@@ -41,6 +35,8 @@ export const TuneUpSheet: FC<{
 }> = ({ plan, today, propose, onClose }) => {
   const unit = useUnit();
   const text = useText();
+  const { adjust } = text;
+  const words = adjust.tuneUp;
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<NamedDistance | 'other'>();
   const [other, setOther] = useState('');
@@ -86,13 +82,13 @@ export const TuneUpSheet: FC<{
       propose({ op: 'addTuneUp', args: { race } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, OWN));
+      setError(problemMessage(e, adjust.dateProblem));
     }
   };
 
   return (
     <SheetForm
-      title="Add a tune-up race"
+      title={adjust.option.tuneUp.title}
       onClose={onClose}
       error={error}
       actions={
@@ -108,7 +104,7 @@ export const TuneUpSheet: FC<{
     >
       <div className="setup-fields">
         <label className="setup-field">
-          <span className="setup-label">Name</span>
+          <span className="setup-label">{words.name}</span>
           <input
             className="setup-input"
             type="text"
@@ -119,7 +115,7 @@ export const TuneUpSheet: FC<{
           />
         </label>
         <label className="setup-field">
-          <span className="setup-label">Date</span>
+          <span className="setup-label">{adjust.date}</span>
           <input
             className="setup-input setup-input-num"
             type="date"
@@ -129,7 +125,7 @@ export const TuneUpSheet: FC<{
           />
         </label>
         <fieldset className="setup-field">
-          <legend className="setup-label">Distance</legend>
+          <legend className="setup-label">{words.distance}</legend>
           <div className="choice-list">
             {[...presets.map((p) => p.distance), 'other' as const].map((option) => (
               <label key={option} className="choice-line">
@@ -139,13 +135,13 @@ export const TuneUpSheet: FC<{
                   checked={choice === option}
                   onChange={() => changed(setChoice)(option)}
                 />
-                {option === 'other' ? 'Other' : text.shared.distanceLabel[option]}
+                {option === 'other' ? words.other : text.shared.distanceLabel[option]}
               </label>
             ))}
           </div>
           {choice === 'other' && (
             <DistanceInput
-              label={unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
+              label={words.otherDistance[unit]}
               placeholder={text.format.trimmed(7.5, 1)}
               value={other}
               onChange={changed(setOther)}
@@ -154,7 +150,7 @@ export const TuneUpSheet: FC<{
         </fieldset>
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">Goal time</span>
+            <span className="setup-label">{words.goalTime}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -165,7 +161,7 @@ export const TuneUpSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            Leave empty to use your predicted time.
+            {words.goalTimeHint}
           </span>
           <Hint>{goalTimeS === null && text.shared.raceTimeHint}</Hint>
         </div>

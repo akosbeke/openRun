@@ -7,7 +7,7 @@ import type { Sync } from '../lib/sync/controller';
 import { changeLabel, changeOf, isRefusal } from '../lib/sync/queue';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
-import { ChangePreview, RECHECK_TEXT, behindText } from './ChangePreview';
+import { ChangePreview } from './ChangePreview';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -135,7 +135,7 @@ export const RecheckPreview: FC<{
     >
       {held.kind === 'start' ? (
         <>
-          <p className="preview-warnings">{RECHECK_TEXT}</p>
+          <p className="preview-warnings">{text.adjust.proposal.recheck.why}</p>
           <p className="body">{text.data.recheckStart(held.request, held.unit)}</p>
         </>
       ) : (
@@ -144,7 +144,7 @@ export const RecheckPreview: FC<{
           on your server&apos;s plan.
         </p>
       )}
-      {behind > 0 && <p className="sheet-note">{behindText(behind)}</p>}
+      {behind > 0 && <p className="sheet-note">{text.adjust.proposal.recheck.behind(behind)}</p>}
     </SheetForm>
   );
 };

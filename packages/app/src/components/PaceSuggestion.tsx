@@ -28,13 +28,12 @@ export const PaceSuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, today, pendingIds, date, propose, onDismiss }) => {
-  const { format, shared } = useText();
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.pace;
   const suggestion = suggested(plan, today, pendingIds);
   if (!suggestion) return null;
-  const feel = suggestion.direction === 'up' ? 'easier' : 'harder';
-  const text = `Your last sessions look ${feel} than planned. Update paces to VDOT ${format.vdot(suggestion.toVdot)}?`;
   return (
-    <Notice label="Pace suggestion" text={text}>
+    <Notice label={words.title} text={words.summary(suggestion.direction, suggestion.toVdot)}>
       <Button
         onClick={() =>
           propose(
@@ -43,13 +42,13 @@ export const PaceSuggestion: FC<{
           )
         }
       >
-        Review
+        {words.review}
       </Button>
       <Button kind="quiet" onClick={() => onDismiss({ kind: 'pace' })}>
         {shared.notNow}
       </Button>
       <Button kind="quiet" href={toHash({ name: 'insights' }, date)}>
-        Why
+        {words.why}
       </Button>
     </Notice>
   );

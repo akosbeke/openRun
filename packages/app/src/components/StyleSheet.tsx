@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { styleOn } from '@openrun/engine';
-import type { IsoDate, Plan, Style } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Style } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
@@ -10,14 +10,15 @@ import type { Propose } from '../lib/planStore';
 import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
 import type { OwnMessages } from '../lib/problemMessage';
 import { useText } from '../lib/text';
+import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 
-const own = (text: Text): OwnMessages => ({
+const own = (text: Text, unit: DistanceUnit): OwnMessages => ({
   ...mondayMessages(text),
   // The sheet keeps Preview off for an unchanged style, so the plan changed under it
-  'changes-nothing': 'This change does not affect the weeks left in your plan.',
+  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
 });
 
 const sameStyle = (a: Style, b: Style) => a.volume === b.volume && a.difficulty === b.difficulty;
@@ -32,6 +33,7 @@ export const StyleSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Style>();
+  const unit = useUnit();
   const text = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
@@ -41,7 +43,7 @@ export const StyleSheet: FC<{
   if (from === undefined) {
     return (
       <SheetForm
-        title="Volume and difficulty"
+        title={text.adjust.option.style.title}
         onClose={onClose}
         actions={
           <Button kind="quiet" onClick={onClose}>
@@ -49,7 +51,7 @@ export const StyleSheet: FC<{
           </Button>
         }
       >
-        <p className="setup-hint">Your plan has no full week left to change.</p>
+        <p className="setup-hint">{text.adjust.noWeekLeft}</p>
       </SheetForm>
     );
   }
@@ -66,13 +68,13 @@ export const StyleSheet: FC<{
       propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, own(text)));
+      setError(problemMessage(e, own(text, unit)));
     }
   };
 
   return (
     <SheetForm
-      title="Volume and difficulty"
+      title={text.adjust.option.style.title}
       onClose={onClose}
       error={error}
       actions={

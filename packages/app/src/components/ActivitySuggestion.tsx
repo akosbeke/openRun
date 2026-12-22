@@ -6,14 +6,6 @@ import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
-const COMPARISON_WORDS = {
-  harder: 'harder than',
-  aboutAs: 'about as hard as',
-  nearly: 'nearly as hard as',
-};
-
-const RUN_WORDS = { long: 'long run', quality: 'workout' };
-
 export const ActivitySuggestion: FC<{
   plan: Plan;
   activities: readonly ActivityRecord[];
@@ -23,20 +15,18 @@ export const ActivitySuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
-  const { activityNoun, format, shared } = useText();
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.activity;
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
-  const name = activityNoun(activity.type);
   return (
     <Notice
-      label="Big activity"
+      label={words.title}
       text={
         <>
-          <p>
-            {`Your ${format.hoursMinutes(activity.durationS)} ${name} ${shared.nearDayInSentence[suggestion.when]} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${shared.nearDayInSentence[suggestion.runDay]}.`}
-          </p>
-          <p>Go easier on it?</p>
+          <p>{words.summary(activity, suggestion)}</p>
+          <p>{words.question}</p>
         </>
       }
     >
@@ -49,7 +39,7 @@ export const ActivitySuggestion: FC<{
             )
           }
         >
-          Shorten it
+          {words.shorten}
         </Button>
       )}
       {suggestion.canEase && (
@@ -61,7 +51,7 @@ export const ActivitySuggestion: FC<{
             )
           }
         >
-          Make it easy
+          {words.ease}
         </Button>
       )}
       <Button

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { EngineError, problemOf } from '@openrun/engine';
-import type { DistanceUnit, Problem, ProblemCode } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Problem, ProblemCode } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 import { describeError } from '@openrun/training';
 import { useText } from './text';
@@ -28,6 +28,14 @@ export const mondayMessages = ({ shared: { pickMonday } }: Text): OwnMessages =>
   'date-past': pickMonday,
   'date-outside-plan': pickMonday,
 });
+
+// Why time away or at altitude can't start on a date: before today, or outside the plan
+export function startMessage(plan: Plan, start: IsoDate, today: IsoDate, { adjust }: Text): string {
+  const words = adjust.startProblem;
+  const first = plan.weeks[0]?.startDate;
+  if (start < today) return words.past;
+  return first !== undefined && start < first ? words.beforePlan(first) : words.afterPlan;
+}
 
 // What to log for an engine error without a problem, which is a fault the runner can't fix. Not its
 // message, which can hold values of the plan or of the runner's health

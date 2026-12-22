@@ -221,3 +221,5 @@ export function planText(
     climb: (metres: number, unit: DistanceUnit) => `${f.climb(metres, unit)} climb`,
   };
 }
+
+export type PlanText = ReturnType<typeof planText>;

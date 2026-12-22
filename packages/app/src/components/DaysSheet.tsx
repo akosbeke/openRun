@@ -2,23 +2,16 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { WEEKDAYS, runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
-import type { Text } from '@openrun/text';
 import { DayPicker, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
-
-const own = (text: Text): OwnMessages => ({
-  ...mondayMessages(text),
-  'long-run-day': 'Long run day must be one of the available days.',
-});
 
 // The long run day stays unset until picked, as in setup
 type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
@@ -34,6 +27,7 @@ export const DaysSheet: FC<{
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Draft>();
   const text = useText();
+  const { adjust, shared } = text;
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
@@ -42,15 +36,15 @@ export const DaysSheet: FC<{
   if (from === undefined) {
     return (
       <SheetForm
-        title="Change running days"
+        title={adjust.option.days.title}
         onClose={onClose}
         actions={
           <Button kind="quiet" onClick={onClose}>
-            {text.shared.cancel}
+            {shared.cancel}
           </Button>
         }
       >
-        <p className="setup-hint">Your plan has no full week left to change.</p>
+        <p className="setup-hint">{adjust.noWeekLeft}</p>
       </SheetForm>
     );
   }
@@ -83,22 +77,22 @@ export const DaysSheet: FC<{
       propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, own(text)));
+      setError(problemMessage(e, { ...mondayMessages(text), ...adjust.days.problem }));
     }
   };
 
   return (
     <SheetForm
-      title="Change running days"
+      title={adjust.option.days.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            {text.shared.previewChange}
+            {shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            {text.shared.cancel}
+            {shared.cancel}
           </Button>
         </>
       }
@@ -114,28 +108,29 @@ export const DaysSheet: FC<{
           }}
         />
         <Stepper
-          label="Runs per week"
+          label={shared.runDays.perWeek}
           value={runsPerWeek}
           min={plan.request.kind === 'race' ? 2 : 1}
           max={7}
-          decreaseLabel="Fewer runs"
-          increaseLabel="More runs"
+          decreaseLabel={shared.runDays.fewer}
+          increaseLabel={shared.runDays.more}
           onChange={(n) => edit({ ...draft, runsPerWeek: n })}
         />
-        <DayPicker label="Days you can run" selected={availableDays} onToggle={toggleAvailable} />
         <DayPicker
-          label="Long run day"
+          label={shared.runDays.available}
+          selected={availableDays}
+          onToggle={toggleAvailable}
+        />
+        <DayPicker
+          label={shared.runDays.longRun}
           selected={longRunDay === undefined ? [] : [longRunDay]}
           disabled={WEEKDAYS.filter((d) => !availableDays.includes(d))}
           onToggle={(day) => edit({ ...draft, longRunDay: day })}
         />
         <Hint>
-          {availableDays.length > 0 && runsPerWeek > availableDays.length && (
-            <>
-              {runsPerWeek} runs need {runsPerWeek} days, and you picked {availableDays.length}. Add
-              a day or run less often.
-            </>
-          )}
+          {availableDays.length > 0 &&
+            runsPerWeek > availableDays.length &&
+            shared.runDays.tooFew(runsPerWeek, availableDays.length)}
         </Hint>
       </div>
     </SheetForm>

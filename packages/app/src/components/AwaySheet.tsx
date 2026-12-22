@@ -1,19 +1,15 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-
+import { TRIP_MAX_DAYS } from '@openrun/engine';
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { startMessage, useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
+import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-const TOO_LONG = 'A trip can be up to 28 days. For longer, start a new plan.';
-
-const RUNNING: { value: Trip['running']; label: string }[] = [
-  { value: 'none', label: "No, it's a break" },
-  { value: 'easy', label: 'Yes, easy runs only' },
-];
+const RUNNING: readonly Trip['running'][] = ['none', 'easy'];
 
 export const AwaySheet: FC<{
   plan: Plan;
@@ -22,7 +18,9 @@ export const AwaySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, initial, propose, onClose }) => {
-  const { format, shared } = useText();
+  const unit = useUnit();
+  const text = useText();
+  const { adjust, shared } = text;
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
@@ -37,19 +35,17 @@ export const AwaySheet: FC<{
       propose({ op: 'goAway', args: { trip } });
       onClose();
     } catch (e) {
-      const first = plan.weeks[0]?.startDate;
-      const startMessage =
-        start < today
-          ? 'Pick a start date from today on.'
-          : first !== undefined && start < first
-            ? `Your plan starts on ${format.date(first, 'short')}.`
-            : 'Your plan ends before that date.';
+      const atStart = startMessage(plan, start, today, text);
+      const tooLong = text.problem(
+        { code: 'trip-too-long', params: { days: TRIP_MAX_DAYS } },
+        unit,
+      );
       setError(
         problemMessage(e, {
-          'date-past': startMessage,
-          'date-outside-plan': startMessage,
-          'bad-date': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
-          'date-year': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
+          'date-past': atStart,
+          'date-outside-plan': atStart,
+          'bad-date': ({ params }) => (params.date === 'start' ? atStart : tooLong),
+          'date-year': ({ params }) => (params.date === 'start' ? atStart : tooLong),
         }),
       );
     }
@@ -73,7 +69,7 @@ export const AwaySheet: FC<{
 
   return (
     <SheetForm
-      title="Going away"
+      title={adjust.option.away.title}
       onClose={onClose}
       error={error}
       actions={
@@ -88,12 +84,12 @@ export const AwaySheet: FC<{
       }
     >
       <div className="setup-fields">
-        {dateField('From', start, today, setStart)}
-        {dateField('To', end, start || today, setEnd)}
+        {dateField(adjust.from, start, today, setStart)}
+        {dateField(adjust.to, end, start || today, setEnd)}
         <fieldset className="setup-field">
-          <legend className="setup-label">Will you run while you're away?</legend>
+          <legend className="setup-label">{adjust.away.runningQuestion}</legend>
           <div className="choice-list">
-            {RUNNING.map(({ value, label }) => (
+            {RUNNING.map((value) => (
               <label key={value} className="choice-line">
                 <input
                   type="radio"
@@ -104,7 +100,7 @@ export const AwaySheet: FC<{
                     setError(undefined);
                   }}
                 />
-                {label}
+                {adjust.away.running[value]}
               </label>
             ))}
           </div>

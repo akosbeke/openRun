@@ -1,3 +1,4 @@
+import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { planText } from './en/app/plan.js';
 import { setupText } from './en/app/setup.js';
@@ -30,18 +31,20 @@ export function english(region?: string) {
   const shared = sharedText(format, plural);
   const problem = problemText(format);
   const setup = setupText(format, plural, shared);
+  const plan = planText(format, plural, shared, problem, setup);
   return {
     ...distanceNames(format),
     ...reasonTexts(format, plural, list),
     activityName,
     activityNoun,
+    adjust: adjustText(format, plural, shared, plan),
     change: changeText(format),
     data: dataText(shared),
     effortName: EFFORT_NAMES,
     exercise,
     format,
     phaseName: PHASE_NAMES,
-    plan: planText(format, plural, shared, problem, setup),
+    plan,
     problem,
     runName,
     setup,

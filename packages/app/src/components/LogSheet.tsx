@@ -29,15 +29,9 @@ import { SwitchRow } from './ui/Switch';
 
 type Where = NonNullable<SessionLog['where']>;
 
-const STATUSES: { value: SessionLog['status']; label: string }[] = [
-  { value: 'done', label: 'Done' },
-  { value: 'skipped', label: 'Skipped' },
-];
+const STATUSES: readonly SessionLog['status'][] = ['done', 'skipped'];
 
-const PLACES: { value: Where; label: string }[] = [
-  { value: 'treadmill', label: 'Treadmill' },
-  { value: 'outdoors', label: 'Outdoors' },
-];
+const PLACES: readonly Where[] = ['treadmill', 'outdoors'];
 
 const REASONS: readonly SkipReason[] = ['noTime', 'ill', 'injured', 'tiredOrSore', 'other'];
 
@@ -119,6 +113,8 @@ export const LogSheet: FC<
 > = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
   const unit = useUnit();
   const text = useText();
+  const words = text.adjust.log;
+  const { figure, logRun, state } = text.plan.session;
   const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
@@ -188,7 +184,7 @@ export const LogSheet: FC<
 
   return (
     <SheetForm
-      title={onLink ? text.runName(run.nameId) : 'Log run'}
+      title={onLink ? text.runName(run.nameId) : logRun}
       sub={text.format.date(day, 'weekdayShort')}
       onClose={onClose}
       error={error}
@@ -203,24 +199,24 @@ export const LogSheet: FC<
     >
       {!onLink && (
         <Segmented
-          label="Outcome"
-          options={STATUSES}
+          label={words.outcome}
+          options={STATUSES.map((value) => ({ value, label: state[value] }))}
           value={status}
           onChange={(s) => edit(() => setStatus(s))}
         />
       )}
       {!onLink && status === 'done' && (
         <Segmented
-          label="Where you ran"
-          options={PLACES}
+          label={words.where}
+          options={PLACES.map((value) => ({ value, label: words.ranAt[value] }))}
           value={where}
           onChange={(w) => edit(() => setWhere(w))}
         />
       )}
       {hasReps && outdoors && (
         <SwitchRow
-          title="Add your rep paces"
-          sub="They count for your pace suggestions."
+          title={words.addPaces}
+          sub={words.addPacesHint}
           on={withPaces}
           onChange={() => edit(() => setWithPaces((on) => !on))}
         />
@@ -252,12 +248,12 @@ export const LogSheet: FC<
             const minusTenths = outdoors ? 1 : -1;
             return (
               <li key={i}>
-                <div className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
+                <div className="log-rep" role="group" aria-label={words.rep(i + 1)}>
                   <span className="log-rep-goal">{text.format.stepGoal(rep.goal, unit)}</span>
                   <div className="stepper">
                     <button
                       type="button"
-                      aria-label={outdoors ? 'Faster' : 'Slower'}
+                      aria-label={outdoors ? words.faster : words.slower}
                       onClick={() => set(minusTenths)}
                     >
                       −
@@ -272,7 +268,7 @@ export const LogSheet: FC<
                     </output>
                     <button
                       type="button"
-                      aria-label={outdoors ? 'Slower' : 'Faster'}
+                      aria-label={outdoors ? words.slower : words.faster}
                       onClick={() => set(-minusTenths)}
                     >
                       +
@@ -287,8 +283,8 @@ export const LogSheet: FC<
       )}
       {status === 'done' ? (
         <div className="setup-field">
-          <p className="setup-label">Effort</p>
-          <div className="log-choices log-effort" role="group" aria-label="Effort">
+          <p className="setup-label">{figure.effort}</p>
+          <div className="log-choices log-effort" role="group" aria-label={figure.effort}>
             {EFFORTS.map((n) => (
               <button
                 key={n}
@@ -303,8 +299,8 @@ export const LogSheet: FC<
         </div>
       ) : (
         <div className="setup-field">
-          <p className="setup-label">Reason</p>
-          <div className="log-choices" role="group" aria-label="Reason">
+          <p className="setup-label">{words.reason}</p>
+          <div className="log-choices" role="group" aria-label={words.reason}>
             {REASONS.map((reason) => (
               <button
                 key={reason}

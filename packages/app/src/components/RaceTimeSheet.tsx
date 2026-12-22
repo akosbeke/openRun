@@ -33,13 +33,13 @@ export const RaceTimeSheet: FC<{
       propose({ op: 'recalibrate', args: { result: raceResult } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, { 'result-after-race': 'Date must not be after the race date.' }));
+      setError(problemMessage(e, text.adjust.raceTime.problem));
     }
   };
 
   return (
     <SheetForm
-      title="Update race time"
+      title={text.adjust.option.raceTime.title}
       onClose={onClose}
       error={error}
       actions={

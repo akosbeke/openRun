@@ -158,6 +158,7 @@ export {
   RECORD_DISTANCES_M,
   REST_HR_RANGE,
   STRENGTH_MINUTES,
+  TRIP_MAX_DAYS,
   WATCH_DAYS,
   ZONE_LIMIT_RANGE,
 } from './tables.js';
